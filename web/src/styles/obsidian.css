@@ -35,6 +35,7 @@
   :is(
     .dialog,
     .dock-window,
+    .custom-lobby,
     .movable-window,
     .match-ready,
     .loading-panel,
@@ -55,7 +56,15 @@
    gradient; `--window-stone` is how thick its stone shows. Menus and
    popovers are too small for it and keep a hairline border. */
 .overlay-theme
-  :is(.dialog, .dock-window, .movable-window, .match-ready, .loading-panel, .rt-BaseDialogContent) {
+  :is(
+    .dialog,
+    .dock-window,
+    .custom-lobby,
+    .movable-window,
+    .match-ready,
+    .loading-panel,
+    .rt-BaseDialogContent
+  ) {
   --window-stone: 11px;
   isolation: isolate;
   border-color: transparent;
@@ -71,6 +80,7 @@
   :is(
     .dialog,
     .dock-window,
+    .custom-lobby,
     .movable-window,
     .match-ready,
     .loading-panel,

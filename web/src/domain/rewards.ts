@@ -25,27 +25,27 @@ const KINDS: Record<ItemKind, { name: string; physical: boolean; about: string }
   dye: {
     name: "Dye",
     physical: true,
-    about: "A dye for your fighter's gear. Wearing a dye comes in a later update.",
+    about: "Dyes your gear. Not wearable yet.",
   },
   banner: {
     name: "Banner",
     physical: true,
-    about: "A banner to fly as your own. Flying a banner comes in a later update.",
+    about: "Not usable yet.",
   },
   title: {
     name: "Title",
     physical: false,
-    about: "A title worn with your name. Choose one on the Titles tab.",
+    about: "Shown with your name.",
   },
   spell_look: {
     name: "Spell look",
     physical: false,
-    about: "A new look for one of your spells.",
+    about: "Changes how a spell looks.",
   },
   weapon_glow: {
     name: "Infusion",
     physical: false,
-    about: "Light infused into a weapon. Choose one per hand on the Infusions tab.",
+    about: "Changes how a weapon looks.",
   },
 };
 
@@ -106,7 +106,6 @@ export type Inventory = {
   experience: number;
   wallet: Wallet;
   items: (Item & { acquired: number })[];
-  catalogueSize: number;
   odds: Odds;
   /** The weapon glow worn on each weapon (`<class id>.main` or `.off`),
    * ADR 0150. */
@@ -285,16 +284,7 @@ export function parseInventory(raw: unknown): Inventory | null {
   const odds = parseOdds(v.odds);
   const glows = parseGlows(v.glows);
   const forge = parseForge(v.forge);
-  if (
-    !level ||
-    !wallet ||
-    !odds ||
-    !glows ||
-    !forge ||
-    !count(v.experience) ||
-    !count(v.catalogue_size)
-  )
-    return null;
+  if (!level || !wallet || !odds || !glows || !forge || !count(v.experience)) return null;
   const items: Inventory["items"] = [];
   for (const raw of v.items) {
     const item = parseItem(raw);
@@ -307,7 +297,6 @@ export function parseInventory(raw: unknown): Inventory | null {
     experience: v.experience,
     wallet,
     items,
-    catalogueSize: v.catalogue_size,
     odds,
     glows,
     forge,
@@ -337,6 +326,17 @@ export function parseCrafted(raw: unknown): { item: Item; wallet: Wallet } | nul
   return item && wallet ? { item, wallet } : null;
 }
 
+/** The forge's list as its window shows it: the owned ones first, each part
+ * from the cheapest up. */
+export function forgeOrder(items: ForgeItem[], owned: ReadonlySet<string>): ForgeItem[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(owned.has(b.id)) - Number(owned.has(a.id)) ||
+      a.materials - b.materials ||
+      a.name.localeCompare(b.name),
+  );
+}
+
 /** A forge item as a row shows it: owned, affordable, or how far short. */
 export function forgeRow(
   item: ForgeItem,
@@ -351,11 +351,11 @@ export function forgeRow(
 
 const REFUSALS: Record<string, string> = {
   too_poor: "Not enough Materials.",
-  already_owned: "You own it already.",
-  not_craftable: "The forge does not make that.",
+  already_owned: "You already own that.",
+  not_craftable: "That cannot be forged.",
   unknown_item: "That item no longer exists.",
   not_owned: "You do not own that.",
-  no_such_weapon: "That class holds no such weapon.",
+  no_such_weapon: "That class does not use that weapon.",
   not_a_glow: "That is not an infusion.",
   not_a_title: "That is not a title.",
   not_logged_in: "Log in to use the forge, infusions and titles.",
@@ -364,7 +364,7 @@ const REFUSALS: Record<string, string> = {
 };
 /** What a refused forge, infusion or title request means to the player. */
 export const refusalText = (code: string | null) =>
-  (code && REFUSALS[code]) ?? "That did not work. Try again.";
+  (code && REFUSALS[code]) ?? "Something went wrong. Try again.";
 
 /** The weapon key a glow is worn on (`<class id>.<hand>`). */
 export const weaponKey = (classId: string, hand: Hand) => `${classId}.${hand}`;
@@ -406,12 +406,12 @@ export const levelShare = (level: Level) => Math.min(1, level.into / level.neede
 /** The lines a rewards screen lists, in order. */
 export function rewardLines(reward: Reward): string[] {
   const lines = [`+${grouped(reward.experience)} experience`];
-  if (reward.after.level > reward.before.level) lines.push(`Level up: ${reward.after.level}`);
+  if (reward.after.level > reward.before.level) lines.push(`Level ${reward.after.level}`);
   lines.push(`+${grouped(reward.marks)} Marks`);
   if (reward.glory > 0 || reward.gloryCapped)
     lines.push(
       reward.gloryCapped
-        ? `+${grouped(reward.glory)} Glory (weekly cap of ${grouped(reward.wallet.gloryCap)} reached)`
+        ? `+${grouped(reward.glory)} Glory (weekly cap)`
         : `+${grouped(reward.glory)} Glory`,
     );
   if (reward.firstWin) lines.push("First win of the day");
@@ -426,18 +426,40 @@ export function dropText(drop: Drop) {
 
 /** What became of a duplicate. */
 export function duplicateText(drop: Drop, materials: number) {
-  return drop.duplicate ? `Already owned: salvaged into ${grouped(materials)} Materials.` : null;
+  return drop.duplicate ? `Duplicate: +${grouped(materials)} Materials` : null;
 }
 
-/** The odds as shown to players. */
-export function oddsLines(odds: Odds): string[] {
+/** The published odds, in groups of a name and its value. */
+export function oddsTable(
+  odds: Odds,
+): { title: string; rows: { name: string; value: string; rarity?: Rarity }[] }[] {
   const share = (value: number) =>
     `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
   return [
-    `Each finished queue match: a ${share(odds.dropPercent)} chance of a drop, ${share(odds.dropWinPercent)} after a win.`,
-    `A drop is certain after ${odds.guaranteedAfter} matches in a row without one.`,
-    `A drop is ${RARITIES.map((name) => `${rarityName(name)} ${share(odds.rarityPercent[name])}`).join(", ")}.`,
-    `The epic or legendary chance rises by ${share(odds.epicRisePercent)} with every match without one, so one comes within ${odds.epicAtMost} matches. Yours is ${share(odds.epicNowPercent)} now.`,
+    {
+      title: "Chance per queue match",
+      rows: [
+        { name: "Per match", value: share(odds.dropPercent) },
+        { name: "Win", value: share(odds.dropWinPercent) },
+        { name: "Guaranteed after", value: `${odds.guaranteedAfter} matches without a drop` },
+      ],
+    },
+    {
+      title: "Rarity of a drop",
+      rows: RARITIES.map((rarity) => ({
+        name: rarityName(rarity),
+        value: share(odds.rarityPercent[rarity]),
+        rarity,
+      })),
+    },
+    {
+      title: "Epic or legendary",
+      rows: [
+        { name: "Your chance now", value: share(odds.epicNowPercent) },
+        { name: "Added per match without one", value: `+${share(odds.epicRisePercent)}` },
+        { name: "Guaranteed within", value: `${odds.epicAtMost} matches` },
+      ],
+    },
   ];
 }
 
@@ -456,11 +478,11 @@ export function rewardChatLines(reward: Reward): string[] {
   ].filter((bonus) => bonus !== null);
   const lines = [`Rewards: ${paid.join(", ")}${bonuses.length ? ` (${bonuses.join(", ")})` : ""}.`];
   if (reward.after.level > reward.before.level)
-    lines.push(`Level up! You reached level ${reward.after.level}.`);
+    lines.push(`You reached level ${reward.after.level}.`);
   if (reward.drop)
     lines.push(
       reward.drop.duplicate
-        ? `You received ${dropName(reward.drop)}, already owned: salvaged into ${grouped(reward.materials)} Materials.`
+        ? `You received ${dropName(reward.drop)}, a duplicate: +${grouped(reward.materials)} Materials.`
         : `You received ${dropName(reward.drop)}.`,
     );
   return lines;

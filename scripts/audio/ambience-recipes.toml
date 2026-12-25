@@ -1,0 +1,99 @@
+# How scripts/audio/ambience_sounds.py makes the hub's ambience (ADR 0199)
+# from private recordings: `library` is a Sonniss GDC 2026 recording, `take`
+# an ElevenLabs one. The alternatives are numbered from 1; `use` is the one
+# in the game.
+#
+# A loop is `seconds` long (its length in assets/data/ambience.toml, less the
+# two pads): from `from` seconds on, its end crossed into its beginning, or
+# with `pieces`, made of pieces that long drawn from between `from` and `to`,
+# for takes shorter than the loop. `even` takes out that share (0 to 1) of
+# the swells the recording has, since the engine makes its own. `low` and
+# `high` are the frequencies (Hz) it is cut below and above.
+
+[loops.wind]
+seconds = 29
+use = 1
+stereo = true
+alternatives = [
+  { library = "eye-storm", from = 94, low = 60, high = 1600, even = 0.7 },
+  { library = "highland-wind", from = 4, low = 60, high = 1100, even = 0.7 },
+  { library = "wind-whip", from = 0.2, to = 8, pieces = 3, low = 80, high = 1500, even = 0.7 },
+]
+
+[loops.gust]
+seconds = 19
+use = 1
+stereo = true
+alternatives = [
+  { library = "berlin-trees", from = 0, low = 250, high = 3000, even = 0.8 },
+  { library = "chimney-wind", from = 38, low = 60, high = 1200, even = 0.8 },
+  { library = "gusts-vents", from = 88, low = 80, high = 1500, even = 0.8 },
+]
+
+[loops.leaves]
+seconds = 23
+use = 1
+alternatives = [
+  { library = "berlin-trees", from = 22, low = 700, high = 9000, even = 0.8 },
+  { library = "berlin-trees", from = 100, low = 1400, high = 12000, even = 0.8 },
+]
+
+[loops.fire]
+seconds = 17
+use = 1
+alternatives = [
+  { library = "pine-campfire", from = 66, low = 130, high = 9000, even = 0.3 },
+  { library = "witch-fire", from = 22, low = 150, high = 9000, even = 0.3 },
+  { library = "fire-loop", from = 0.1, to = 12, pieces = 3, low = 120, high = 9000, even = 0.3 },
+]
+
+[loops.fountain]
+seconds = 21
+use = 2
+alternatives = [
+  { take = "fountain-1", from = 0.4, to = 7.6, pieces = 2.4, low = 120, high = 9000, even = 0.7 },
+  { take = "fountain-2", from = 0.4, to = 7.6, pieces = 2.4, low = 120, high = 9000, even = 0.7 },
+]
+
+[loops.waterfall]
+seconds = 16
+use = 1
+alternatives = [
+  { take = "waterfall-1", from = 0.3, to = 6.7, pieces = 2.6, low = 50, high = 3000, even = 0.7 },
+  { take = "waterfall-2", from = 0.3, to = 6.7, pieces = 2.6, low = 50, high = 3000, even = 0.7 },
+]
+
+[loops.forge]
+seconds = 25
+# The recording, chosen by the user (2026-12-24), under a few single ember
+# pops of the campfire.
+use = 2
+alternatives = [
+  { take = "forge-1", from = 0.4, to = 6.2, pieces = 2.6, low = 45, high = 3500, even = 0.8, pops = 7 },
+  { library = "witch-fire", from = 110, low = 35, high = 700, even = 0.8, pops = 7 },
+]
+
+[loops.church]
+seconds = 27
+use = 1
+alternatives = [
+  { take = "church-1", from = 0.9, to = 5.7, pieces = 3.6, low = 90, high = 4000, even = 0.9 },
+  { take = "church-2", from = 0.9, to = 4.3, pieces = 3.0, low = 90, high = 4000, even = 0.9 },
+]
+
+# Steps: each foot of a take cut out by itself.
+[steps.stone]
+count = 7
+use = 2
+alternatives = [
+  { take = "step-stone-1", low = 70, high = 6000 },
+  { take = "step-stone-2", low = 70, high = 6000 },
+]
+
+[steps.dirt]
+count = 7
+use = 2
+alternatives = [
+  { take = "step-dirt-1", low = 70, high = 6000 },
+  { take = "step-dirt-2", low = 70, high = 6000 },
+]

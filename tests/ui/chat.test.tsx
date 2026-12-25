@@ -119,7 +119,6 @@ it("whispers with /w in a purple field, opens a tab per partner and ignores play
   expect(document.activeElement).toBe(field);
   expect(field.value).toBe("/w Rook#0042 ");
   expect(field.classList.contains("whispering")).toBe(true);
-  expect(screen.getByText("Whispering to Rook#0042")).toBeTruthy();
   await user.keyboard("psst{Enter}");
   expect(fake.sent().at(-1)).toEqual({ type: "whisper", to: "Rook#0042", text: "psst" });
   // Typing it by hand turns purple only once the handle and a space are in.

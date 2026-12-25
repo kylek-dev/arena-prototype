@@ -265,7 +265,7 @@ mod tests {
             assert!((reach - 1.0).abs() < off + 0.02, "{reach}");
         }
         // One edge is no wake, and a new frame starts without any.
-        fx.update(0.016, registry.emitters(), |_, _, _| None);
+        fx.update(0.016, registry.emitters(), |_, _, _, _| None);
         fx.wake(
             registry,
             &moments.wake,

@@ -118,7 +118,7 @@ it("displays the authoritative MM:SS countdown, warning minute, and expired stat
   expect(timer.className).toContain("expired");
 });
 
-it("renders the Time's up · draw banner in local practice with a working Reset practice control", () => {
+it("renders the Draw · Time's up banner in local practice with a working Reset practice control", () => {
   engine.set(
     snapshot({
       tick: MAX_TICKS,
@@ -131,8 +131,8 @@ it("renders the Time's up · draw banner in local practice with a working Reset 
   render(<RoundClock />);
   const banner = screen.getByRole("status");
   expect(banner.className).toContain("time-limit");
-  expect(banner.textContent).toContain("Time's up · draw");
-  expect(banner.textContent).toContain("Round time limit reached");
+  expect(banner.textContent).toContain("Draw · Time's up");
+  expect(banner.textContent).toContain("Time's up");
   const reset = screen.getByRole("button", { name: "Reset practice" });
   fireEvent.click(reset);
   expect(input.readInput()[5]).toBe(1);
@@ -173,16 +173,14 @@ it("renders networked match outcomes without a Reset practice button", () => {
   engine.set(netSnap("time_limit_draw"));
   render(<RoundClock />);
   expect(screen.getByRole("timer").textContent).toBe("00:00");
-  expect(screen.getByRole("status").textContent).toContain("Time's up · draw");
-  expect(screen.getByRole("status").textContent).toContain(
-    "Round time limit reached · match closing shortly",
-  );
+  expect(screen.getByRole("status").textContent).toContain("Draw · Time's up");
+  expect(screen.getByRole("status").textContent).toContain("Match closing");
   expect(screen.queryByRole("button", { name: "Reset practice" })).toBeNull();
 
   act(() => engine.set(netSnap("won")));
   expect(screen.getByRole("status").className).toContain("victory");
   expect(screen.getByRole("status").textContent).toContain("Victory");
-  expect(screen.getByRole("status").textContent).toContain("Match closing shortly");
+  expect(screen.getByRole("status").textContent).toContain("Match closing");
 
   act(() => engine.set(netSnap("lost")));
   expect(screen.getByRole("status").className).toContain("defeat");
@@ -275,7 +273,7 @@ it("suppresses the round result banner whenever MatchStatus owns the banner slot
   );
   // During the 5s finished linger, RoundClock renders the banner and MatchStatus is absent.
   expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByRole("status").textContent).toContain("Round time limit reached");
+  expect(screen.getByRole("status").textContent).toContain("Time's up");
 
   // Once MatchOver closes the socket — even before engine resets to local practice —
   // RoundClock yields immediately so only MatchStatus renders (no duplicate/contradictory banner).
@@ -288,7 +286,7 @@ it("suppresses the round result banner whenever MatchStatus owns the banner slot
     }),
   );
   expect(screen.getAllByRole("status")).toHaveLength(1);
-  expect(screen.getByRole("status").textContent).toContain("Time's up · draw · The match is over.");
+  expect(screen.getByRole("status").textContent).toContain("Draw · Time's up · The match is over.");
   expect(screen.getByRole("status").textContent).not.toContain("match closing shortly");
 });
 

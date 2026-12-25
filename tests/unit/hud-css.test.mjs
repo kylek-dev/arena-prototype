@@ -318,17 +318,17 @@ test('cast labels sit over the fill, sized to it, and nameplate fills round less
   assert.doesNotMatch(plates, /\.nameplate-cast-label\s*\{[^}]*inset:/);
 });
 
-test('the class picker shows the class colour on the name, never an edge stripe or a circle (ADR 0097)', () => {
+test('the class dropdown shows the class colour on the name, never an edge stripe or a circle (ADR 0097)', () => {
   // Declarations only: comments may explain what must not be there.
   const css = readFileSync(
-    new URL('../../web/src/features/class-picker/class-picker.css', import.meta.url),
+    new URL('../../web/src/features/class-picker/class-select.css', import.meta.url),
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /border-(left|right|top|bottom)\s*:/);
   assert.doesNotMatch(css, /inset/);
   assert.doesNotMatch(css, /border-radius:\s*(50%|999)/);
   assert.doesNotMatch(css, /(^|[\s;{])transform:/);
-  assert.match(css, /\.class-picker-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
+  assert.match(css, /\.class-label-name\s*\{[^}]*color:\s*var\(--class-colour\)/);
 });
 
 test('aura edges take one palette colour per dispel type, all four sides (ADR 0105)', () => {
@@ -355,7 +355,7 @@ test('aura edges take one palette colour per dispel type, all four sides (ADR 01
 });
 
 test('the Play window keeps its tab row while a tall tab scrolls under it', () => {
-  // A tall panel (the Class tab's picker) once squeezed Radix's tab list,
+  // A tall panel once squeezed Radix's tab list,
   // which scrolls sideways and so may shrink to nothing, and slid over it.
   const css = readFileSync(new URL('../../web/src/ui/dock.css', import.meta.url), 'utf8').replace(
     /\/\*[\s\S]*?\*\//g,

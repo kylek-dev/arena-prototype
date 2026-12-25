@@ -731,6 +731,27 @@ impl VenueAssets {
         }
     }
 
+    /// A box of `surface` standing as `transform` says, or a hexagonal
+    /// prism, its texture running on from its neighbours'.
+    fn block(
+        &self,
+        meshes: &mut Assets<Mesh>,
+        surface: Surface,
+        transform: &Transform,
+        hexagonal: bool,
+    ) -> (Mesh3d, MeshMaterial3d<StandardMaterial>) {
+        let (_, tile) = surface.texture();
+        let mesh = if hexagonal {
+            textures::tiled_hexagon(transform, tile)
+        } else {
+            textures::tiled_cube(transform, tile)
+        };
+        (
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(self.material(surface)),
+        )
+    }
+
     fn material(&self, surface: Surface) -> Handle<StandardMaterial> {
         self.surfaces
             .iter()
@@ -761,17 +782,8 @@ pub(crate) fn spawn(
     map: &MapFile,
 ) {
     for piece in boxes(map) {
-        let (_, tile) = piece.surface.texture();
-        let mesh = if piece.hexagonal() {
-            textures::tiled_hexagon(&piece.transform, tile)
-        } else {
-            textures::tiled_cube(&piece.transform, tile)
-        };
-        let mut entity = commands.spawn((
-            VenueEntity,
-            Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(assets.material(piece.surface)),
-        ));
+        let block = assets.block(meshes, piece.surface, &piece.transform, piece.hexagonal());
+        let mut entity = commands.spawn((VenueEntity, block));
         match piece.obstacle() {
             Some(collider) => entity.insert(collider),
             None => entity.insert(piece.transform),

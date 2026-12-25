@@ -12,8 +12,8 @@
 # Ghouls, against the proof's Necromancer); Mithridate when nearly dead,
 # Waxed Coat when hurt, Theriac behind a sleeping target; Purging Salts on
 # what it takes, Quicksilver Tonic out of snares, Quarantine Shroud on a
-# hurt ally. Mana regenerates only 2 a second, so the strains and the
-# utility keep reserves for each other (Bile Needle is free). The first rule that fires each tick wins; with
+# hurt ally. Mana regenerates only 1.5 a second in combat, so the strains
+# and the utility keep reserves for each other (Bile Needle is free). The first rule that fires each tick wins; with
 # none, the bot presses its attack input (it casts Bile Needle). Every
 # threshold is proposed, user to tune.
 
@@ -73,6 +73,16 @@ when = [
   { type = "InCombat" },
 ]
 
+# Quicksilver Tonic first when snared with an enemy on it: it is off the
+# global cooldown, costs less Mana than Purging Salts and carries it away
+# (ADR 0191, slower Mana in combat).
+[[rules]]
+ability = "quicksilver_tonic"
+when = [
+  { type = "Snared" },
+  { type = "EnemiesWithin", within_mm = 8_000, at_least = 1 },
+]
+
 # Purging Salts on itself, then on an ally, bearing what it takes (a
 # Poison or Nature damage over time, a root or a slow).
 
@@ -91,8 +101,8 @@ when = [
   { type = "ResourceAtLeast", resource = "Mana", amount = 25 },
 ]
 
-# Quicksilver Tonic out of a root or slow once Purging Salts is spent or
-# unaffordable (off the global cooldown).
+# Quicksilver Tonic out of any other root or slow once Purging Salts is
+# spent or unaffordable (off the global cooldown).
 [[rules]]
 ability = "quicksilver_tonic"
 when = [

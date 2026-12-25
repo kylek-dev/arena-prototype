@@ -8,8 +8,10 @@ import * as commands from "../../web/src/runtime/commands";
 import { createFriends } from "../../web/src/runtime/friends";
 import { accountService, friendsService } from "../../web/src/state/account";
 import {
+  APPEARANCE_KEY,
   beforeMatch,
   characterKits,
+  characterMade,
   customizerVisible,
   readPreview,
   returnToLauncher,
@@ -105,17 +107,46 @@ it("covers the arena until Enter, which starts a practice round and asks for the
   expect(screen.getByRole("navigation", { name: "Windows" })).toBeTruthy();
 });
 
+it("makes the first character from here, then enters the game", () => {
+  vi.spyOn(commands, "dispatch").mockImplementation(() => {});
+  localStorage.removeItem(APPEARANCE_KEY);
+  characterMade.set(false);
+  render(<App />);
+  const create = () => screen.queryByRole("button", { name: "Create your character" });
+  fireEvent.click(create()!);
+  // The page makes way for the close-up; the game still waits.
+  expect(screen.queryByRole("region", { name: "Launcher" })).toBeNull();
+  expect(screen.getByRole("complementary", { name: "Appearance" })).toBeTruthy();
+  expect(beforeMatch.get()).toBe(true);
+  // Closing it is not a choice: back to the page, still without one.
+  fireEvent.click(screen.getByRole("button", { name: "Close appearance" }));
+  expect(create()).not.toBeNull();
+  expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
+  fireEvent.click(create()!);
+  fireEvent.click(screen.getByRole("button", { name: "Enter the game" }));
+  expect(customizerVisible.get()).toBe(false);
+  expect(beforeMatch.get()).toBe(false);
+  expect(fake.queue.hub.get().status).toBe("joining");
+  // Kept, even the look it began with; from now on the mirror changes it.
+  expect(localStorage.getItem(APPEARANCE_KEY)).not.toBeNull();
+  act(() => returnToLauncher());
+  expect(page()).toBeTruthy();
+  expect(create()).toBeNull();
+});
+
+it("offers no first character to someone who has one", () => {
+  characterMade.set(true);
+  render(<LauncherPage />, { wrapper: TooltipProvider });
+  expect(screen.queryByRole("button", { name: "Create your character" })).toBeNull();
+});
+
 it("says whether the arena is still loading, ready, or failed", () => {
   render(<LauncherPage />, { wrapper: TooltipProvider });
-  expect(screen.getByRole("status").textContent).toBe(
-    "The arena is loading. You can enter now or when it is ready.",
-  );
+  expect(screen.getByRole("status").textContent).toBe("Loading");
   act(() => engine.set({ ...snapshot(), frames: 60 }));
-  expect(screen.getByRole("status").textContent).toBe("The arena is ready.");
+  expect(screen.getByRole("status").textContent).toBe("");
   act(() => error.set("WebGL2 is unavailable."));
-  expect(screen.getByRole("status").textContent).toBe(
-    "The arena could not be started. Enter it to see why.",
-  );
+  expect(screen.getByRole("status").textContent).toBe("The game could not start.");
 });
 
 it("puts the account in the top bar and has no friends list", async () => {
@@ -143,7 +174,7 @@ it("shows the party with Leave party", async () => {
     render(<LauncherPage />, { wrapper: TooltipProvider });
   });
   const party = screen.getByRole("group", { name: "Party" });
-  expect(party.textContent).toContain("You are in a party of 2. You lead the party.");
+  expect(party.textContent).toContain("Party of 2 · You lead");
   // The party code stays internal.
   expect(party.textContent).not.toContain("K7P2QX");
   fireEvent.click(within(party).getByRole("button", { name: "Leave party" }));
@@ -235,7 +266,7 @@ it("words a post the door refuses for the role", async () => {
 it("says when there is no news, or it cannot be loaded", async () => {
   newsDoor([]);
   const { unmount } = await act(async () => render(<LauncherPage />, { wrapper: TooltipProvider }));
-  expect(screen.getByText("There is no news yet.")).toBeTruthy();
+  expect(screen.getByText("No news yet.")).toBeTruthy();
   unmount();
   // A fresh page (news already shown stays shown when a later read fails).
   news.set(NO_NEWS);
@@ -243,7 +274,7 @@ it("says when there is no news, or it cannot be loaded", async () => {
   await act(async () => {
     render(<LauncherPage />, { wrapper: TooltipProvider });
   });
-  expect(screen.getByText("News cannot be loaded at the moment.")).toBeTruthy();
+  expect(screen.getByText("News could not be loaded.")).toBeTruthy();
 });
 
 it("lets an admin post and delete news", async () => {

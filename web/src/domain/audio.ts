@@ -7,6 +7,10 @@ export interface AudioPreferences {
   /** Percent, 0 to 100. */
   master: number;
   effects: number;
+  /** The hub's wind, water, fires and steps (ADR 0199). */
+  ambience: number;
+  /** The interface's own sounds (ADR 0197). */
+  interface: number;
   muted: boolean;
   muteInBackground: boolean;
 }
@@ -17,6 +21,8 @@ export const defaultAudio: AudioPreferences = {
   version: 1,
   master: 80,
   effects: 100,
+  ambience: 100,
+  interface: 100,
   muted: false,
   muteInBackground: true,
 };
@@ -41,6 +47,9 @@ export function parseAudio(value: unknown): AudioPreferences | null {
     version: 1,
     master: volume(v.master, defaultAudio.master),
     effects: volume(v.effects, defaultAudio.effects),
+    ambience: volume(v.ambience, defaultAudio.ambience),
+    // The checkbox beside this volume is gone (ADR 0198): off is now volume 0.
+    interface: v.interfaceSounds === false ? 0 : volume(v.interface, defaultAudio.interface),
     muted: flag(v.muted, defaultAudio.muted),
     muteInBackground: flag(v.muteInBackground, defaultAudio.muteInBackground),
   };
@@ -49,8 +58,13 @@ export function parseAudio(value: unknown): AudioPreferences | null {
 /** A volume slider's level: squared, so each step sounds like one. */
 export const volumeGain = (percent: number) => (percent / 100) ** 2;
 
-/** Whether the player has sound at all: with none, none is even loaded. */
+/** Whether the player hears spells at all: if not, none is even loaded. */
 export const wantsSound = (p: AudioPreferences) => !p.muted && p.master > 0 && p.effects > 0;
+/** The same for the interface's sounds. */
+export const wantsUiSound = (p: AudioPreferences) => !p.muted && p.master > 0 && p.interface > 0;
+
+/** The same for the hub's ambience. */
+export const wantsAmbience = (p: AudioPreferences) => !p.muted && p.master > 0 && p.ambience > 0;
 
 /** What the engine says once as it starts (`Sounds::setup_json`). */
 export interface AudioSetup {

@@ -242,9 +242,9 @@ it("provides an explicit unlock for saved locked profiles without silently chang
   press(screen.getByRole("button", { name: "Pulse spell" }));
   expect(pressingSpell.get()).toBe(false);
   expect(preferences.get().profiles[0].config.assignmentsLocked).toBe(true);
-  await user.click(screen.getByRole("button", { name: "Unlock spell dragging" }));
+  await user.click(screen.getByRole("button", { name: "Unlock action bars" }));
   expect(preferences.get().profiles[0].config.assignmentsLocked).toBe(false);
-  expect(screen.queryByRole("button", { name: "Unlock spell dragging" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Unlock action bars" })).toBeNull();
   hitTarget(screen.getByRole("button", { name: "Slot 5 empty" }));
   press(screen.getByRole("button", { name: "Pulse spell" }));
   moveSpell();

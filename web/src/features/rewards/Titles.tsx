@@ -1,10 +1,4 @@
-import {
-  itemMatches,
-  rarityName,
-  titledName,
-  titlePosition,
-  type Inventory,
-} from "../../domain/rewards";
+import { itemMatches, rarityName, titledName, type Inventory } from "../../domain/rewards";
 import { listed } from "../../domain/collection";
 import { matches } from "../../domain/search";
 import { equipTitle, forgeState } from "../../state/inventory";
@@ -24,12 +18,6 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
   // `equipTitle` takes no second choice until then.
   return (
     <section className="titles" aria-label="Titles">
-      <div className="title-preview kit-well">
-        <span className="inventory-section-title">Shown as</span>
-        <span className="title-preview-name" data-testid="title-preview">
-          <TitledName name={name} title={worn} />
-        </span>
-      </div>
       {found.length === 0 && (
         <p className="search-nothing" role="status">
           No title matches “{query.trim()}”.
@@ -63,8 +51,7 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
                 <TitledName name={name} title={title} />
               </span>
               <span className="title-choice-detail">
-                {rarityName(title.rarity)} ·{" "}
-                {titlePosition(title) === "prefix" ? "before the name" : "after the name"}
+                {rarityName(title.rarity)}
                 {!title.owned && " · Not owned"}
               </span>
             </button>

@@ -821,11 +821,11 @@ fn a_dummy_stands_still_but_the_cuts_still_open() {
     let (mine, tear) = (
         Position {
             x: its.x,
-            z: its.z + 4_000,
+            z: its.z - 4_000,
         },
         Position {
             x: its.x + 3_000,
-            z: its.z + 4_000,
+            z: its.z - 4_000,
         },
     );
     fighters[me].position = mine;

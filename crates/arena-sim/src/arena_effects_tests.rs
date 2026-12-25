@@ -10,6 +10,8 @@ use crate::spells::{Control, Polarity, max_resource};
 /// pool full and nothing on cooldown.
 fn duel(team_size: usize, spacing: i32) -> Arena {
     let mut arena = Arena::practice(fixture(), team_size).unwrap();
+    // Exact health in every test (ADR 0191 has its own).
+    arena.health_permille = 0;
     for (index, fighter) in arena.fighters.iter_mut().enumerate() {
         fighter.position = Position {
             x: index as i32 * spacing,

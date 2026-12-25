@@ -45,6 +45,7 @@ A **rewarded match** is a queue match, ranked or unranked, that lasted at least 
   - banners;
   - titles;
   - **spell looks:** variants of Mend, Pulse, Quell and Rift Bolt with another colour, shape or particle style ("Rift Bolt: Verdant Flame").
+- **Only what can be used drops** (amended 2026-12-25, [ADR 0198](0198-interface-text.md)): titles and infusions. Dyes, banners and spell looks stay in the catalogue and with their owners, and drop again once they can be worn.
 - **Owned, not yet worn.** Owning an item changes nothing in a match. Wearing dyes, banners and titles, and drawing spell looks, is slice 4. The names are original; none uses the working title.
 
 ### The economy database

@@ -48,19 +48,15 @@
   display: grid;
   gap: 16px;
 }
-.launcher-hero h1 {
-  margin: 0;
-  font-size: clamp(30px, 4vw, 44px);
-  font-weight: 600;
-  letter-spacing: -0.03em;
-}
-.launcher-hero p {
-  margin: 0;
-}
 .launcher-page-enter {
   display: grid;
   justify-items: start;
   gap: 8px;
+}
+.launcher-page-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 .launcher-hero .party {
   display: grid;
@@ -139,7 +135,9 @@
   padding: 6px 8px;
 }
 .news-field textarea {
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  max-height: 60vh;
 }
 .news-actions {
   display: flex;

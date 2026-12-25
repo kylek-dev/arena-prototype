@@ -1,9 +1,10 @@
 //! Films every infusion (weapon glow, ADR 0150 and 0180) one after another
 //! on the player's own weapons: `cargo run -p arena-proclab -- --vfx-lab
 //! <class> --infusions --camera blade --film DIR`, a folder of frames each.
-//! The player stands ready, then strikes ([`STRIKE_AT`]; a class without
-//! the dagger moves runs instead), so the light over the still blade, what
-//! falls off it and the trail behind it are all in one short loop.
+//! The player stands ready, runs ([`RUNS`]), stands again and strikes
+//! ([`STRIKE_AT`]), so the light over the still blade, what falls off it on
+//! the run and the trail behind a real swing are all in one short loop.
+//! `ARENA_INFUSIONS=ID,ID` films only those.
 //! `--ground pale` lays the hub's pale sunlit stone under them, `--ground
 //! dark` dark stone and a dark wall behind: a light has to hold over both.
 use bevy::prelude::*;
@@ -16,16 +17,21 @@ use crate::{
     weapon_glow::Trying,
 };
 
-/// Seconds an infusion is shown, and when the blade moves.
-const PERIOD: f32 = 4.0;
-pub(super) const STRIKE_AT: f32 = 2.8;
+/// Seconds an infusion is shown, from when to when the player runs, and
+/// when it strikes.
+const PERIOD: f32 = 5.2;
+const RUNS: (f32, f32) = (1.8, 3.0);
+pub(super) const STRIKE_AT: f32 = 3.9;
 
 /// One entry an infusion, by its id.
 pub(super) fn only(lab: &mut Lab) {
     let first = lab.entries[0].clone();
+    let asked = std::env::var("ARENA_INFUSIONS").unwrap_or_default();
+    let chosen = |id: &str| asked.is_empty() || asked.split(',').any(|one| one == id);
     lab.entries = Registry::embedded()
         .glows()
         .iter()
+        .filter(|glow| chosen(&glow.id))
         .map(|glow| Entry {
             look: glow.id.clone(),
             period: PERIOD,
@@ -35,10 +41,14 @@ pub(super) fn only(lab: &mut Lab) {
         .collect();
 }
 
-/// Whether the player fights with daggers, whose slash the lab can ask for.
-fn slashes(practice: &Practice) -> bool {
+/// The strike the player's weapon makes: the daggers' own slash, or the
+/// kits' plain one.
+fn strike(practice: &Practice) -> ClipName {
     let class = practice.arena.fighters()[0].class;
-    Registry::embedded().stance(class) == Some(Stance::Daggers)
+    match Registry::embedded().stance(class) {
+        Some(Stance::Daggers) => ClipName::DaggerSlash,
+        _ => ClipName::Attack,
+    }
 }
 
 /// Puts the current infusion on both hands and strikes.
@@ -54,15 +64,16 @@ pub(super) fn stage(
         return;
     }
     trying.set_if_neq(Trying::parse(&lab.current().look));
-    if before < STRIKE_AT && lab.clock >= STRIKE_AT && slashes(&practice) {
+    if before < STRIKE_AT && lab.clock >= STRIKE_AT {
         let tick = practice.arena.tick();
-        practice.vfx.ask(0, tick, ClipName::DaggerSlash);
+        let clip = strike(&practice);
+        practice.vfx.ask(0, tick, clip);
     }
 }
 
 /// The player's keys, before the rules take them.
 pub(super) fn steer(staging: Res<Staging>, lab: Res<Lab>, mut practice: ResMut<Practice>) {
-    if staging.infusions && lab.clock >= STRIKE_AT && !slashes(&practice) {
+    if staging.infusions && (RUNS.0..RUNS.1).contains(&lab.clock) {
         practice.movement = Vec2::NEG_Y;
     }
 }
@@ -118,5 +129,6 @@ mod tests {
         let glows = Registry::embedded().glows();
         assert_eq!(shown, glows.iter().map(|g| &g.id).collect::<Vec<_>>());
         assert!(lab.entries.iter().all(|e| e.period > STRIKE_AT + 1.0));
+        const { assert!(RUNS.0 > 1.5 && RUNS.1 < STRIKE_AT) };
     }
 }

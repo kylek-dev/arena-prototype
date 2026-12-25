@@ -45,16 +45,16 @@ describe("the Wildkeeper's tooltips", () => {
       return spell ? spellDescription(spell, context) : "";
     };
     for (const id of ["seedbloom", "heartwood_mend", "lichen_mantle", "draw_out_the_venom"])
-      expect(text(id), id).toContain("or one within 15 m of your hound that it sees");
-    expect(text("seedbloom")).toContain("Each pulse that restores health gives 2 Life Essence");
-    expect(text("lichen_mantle")).toContain("Drained in full, it gives you 5 Life Essence");
-    expect(text("pack_oath")).toContain("healed 750 (Magic)");
+      expect(text(id), id).toContain("an ally in your hound's sight within 15 m of it");
+    expect(text("seedbloom")).toContain("Each pulse that restores health builds 2 Life Essence");
+    expect(text("lichen_mantle")).toContain("Used up in full, it gives you 5 Life Essence");
+    expect(text("pack_oath")).toContain("for 750 each second");
     expect(text("send_the_hound")).toContain("takes 15% of every blow on them");
     expect(text("harry_bite")).toContain(
-      "slows them by 50% for 3 seconds, at most once every 6 seconds",
+      "slows by 50% for 3 seconds, at most once every 6 seconds",
     );
     // Every spell it pays for costs Life Essence.
     for (const spell of SPELLS.filter((row) => row.class === "wildkeeper" && row.cost > 0))
-      expect(spellDescription(spell, context), spell.id).toContain(`${spell.cost} Life Essence`);
+      expect(spellFacts(spell)[0].value, spell.id).toBe(`${spell.cost} Life Essence`);
   });
 });

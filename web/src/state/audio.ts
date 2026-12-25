@@ -37,6 +37,6 @@ export function updateAudio(patch: Partial<Omit<AudioPreferences, "version">>) {
     localStorage.setItem(AUDIO_KEY, JSON.stringify(next));
     audioSaveError.set("");
   } catch {
-    audioSaveError.set("Sound settings apply now but could not be saved on this device.");
+    audioSaveError.set("Sound settings could not be saved on this device.");
   }
 }

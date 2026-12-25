@@ -52,14 +52,14 @@ export function helpLine(command: CommandInfo) {
   const aliases = command.aliases?.length
     ? ` (also ${command.aliases.map((alias) => `/${alias}`).join(", ")})`
     : "";
-  return `/${command.name}${usage}${aliases} — ${command.description}`;
+  return `/${command.name}${usage}${aliases}: ${command.description}`;
 }
 
 /** `/help`: every command this player may use, from the registry. */
 export function helpText(registry: readonly CommandInfo[], admin: boolean): string[] {
   const shown = registry.filter((command) => admin || !command.admin);
   return [
-    "Commands (type // to start a message with /):",
+    "Commands:",
     ...shown.filter((command) => !command.admin).map(helpLine),
     ...(admin ? ["Admin commands:", ...shown.filter((c) => c.admin).map(helpLine)] : []),
   ];

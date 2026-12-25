@@ -8,7 +8,11 @@ import { matchHistory } from "../../web/src/state/match-history";
 import { inventory } from "../../web/src/state/inventory";
 import { InventoryWindow } from "../../web/src/features/rewards/InventoryWindow";
 import { CharacterWindow } from "../../web/src/features/character/CharacterWindow";
-import { inventoryTab } from "../../web/src/state/windows";
+import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
+import { matchQueue } from "../../web/src/state/network";
+import { rankedChosen } from "../../web/src/state/ranked";
+import { inventoryTab, playTab } from "../../web/src/state/windows";
+import { fakeQueue } from "./fake-queue";
 import { inventoryUnseen } from "../../web/src/state/progress";
 
 type Reply = { status: number; body?: unknown } | "offline";
@@ -74,7 +78,7 @@ it("offers login and sign-up to a guest", async () => {
   const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: GUEST } });
   await account.refresh();
   bar();
-  expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Log in" }).getAttribute("href")).toBe("/api/auth/login");
   expect(screen.getByRole("link", { name: "Sign up" }).getAttribute("href")).toBe(
     "/api/auth/login?sign_up",
@@ -86,15 +90,15 @@ it("says when the door has no login or cannot be reached", async () => {
   const off = fakeAccount({ "/api/auth/me": { status: 200, body: { ...GUEST, login: false } } });
   await off.account.refresh();
   const { rerender } = bar();
-  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(
-    /does not offer accounts/,
-  );
+  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(/^Guest/);
   expect(screen.queryByRole("link", { name: "Log in" })).toBeNull();
   const offline = fakeAccount({ "/api/auth/me": "offline" });
   await offline.account.refresh();
   rerender(<AccountBar />);
   expect(offline.account.state.get().status).toBe("unavailable");
-  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(/cannot be reached/);
+  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(
+    /could not be reached/,
+  );
 });
 
 it("logs out through WorkOS's page, and everywhere through its own route", async () => {
@@ -171,7 +175,7 @@ it("refreshes in place when there is no WorkOS session to end", async () => {
   await account.refresh();
   bar();
   await pick("Log out");
-  expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
 });
 
 it("asks before deleting, and explains a retry when WorkOS is unreachable", async () => {
@@ -186,7 +190,7 @@ it("asks before deleting, and explains a retry when WorkOS is unreachable", asyn
   bar();
   await pick("Delete account…");
   expect(calls.some((call) => call.url === "/api/auth/delete")).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Keep account" }));
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("alertdialog")).toBeNull();
   await pick("Delete account…");
   expect(screen.getByRole("alertdialog", { name: "Delete account" })).toBeTruthy();
@@ -197,7 +201,7 @@ it("asks before deleting, and explains a retry when WorkOS is unreachable", asyn
   expect(screen.getByRole("alertdialog", { name: "Delete account" })).toBeTruthy();
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Delete account" })));
   expect(calls.filter((call) => call.url === "/api/auth/delete")).toHaveLength(2);
-  expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
@@ -220,7 +224,6 @@ it("asks a logged-in player without a name to choose one", async () => {
   });
   await account.refresh();
   bar();
-  expect(screen.getByText("You are logged in without a player name.")).toBeTruthy();
   expect(screen.getByRole("dialog", { name: "Choose your name" })).toBeTruthy();
   // No Cancel without a name; closing the dialog leaves a way back.
   expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
@@ -235,7 +238,9 @@ it("says accounts cannot be reached when the door answers me with an error", asy
   await account.refresh();
   bar();
   expect(account.state.get().status).toBe("unavailable");
-  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(/cannot be reached/);
+  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(
+    /could not be reached/,
+  );
 });
 
 it("explains offline actions and plain-text refusals", async () => {
@@ -247,9 +252,9 @@ it("explains offline actions and plain-text refusals", async () => {
   await account.refresh();
   bar();
   await pick("Log out");
-  expect(screen.getByRole("alert").textContent).toMatch(/could not reach the server/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/server could not be reached/i);
   await pick("Log out everywhere");
-  expect(screen.getByRole("alert").textContent).toMatch(/not allowed/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/from its own address/);
 });
 
 it("never opens a non-web logout link, and refreshes instead", async () => {
@@ -264,7 +269,7 @@ it("never opens a non-web logout link, and refreshes instead", async () => {
   bar();
   await pick("Log out");
   expect(visited).toEqual([]);
-  expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
 });
 
 it("sends one request for a quick double click", async () => {
@@ -289,9 +294,7 @@ it("re-checks login when the door no longer offers it, and after the page return
   await account.refresh();
   bar();
   await pick("Log out");
-  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(
-    /does not offer accounts/,
-  );
+  expect(screen.getByRole("group", { name: "Account" }).textContent).toMatch(/^Guest/);
   // Back from WorkOS's page through the back/forward cache: nothing waits.
   act(() => account.state.set({ ...account.state.get(), busy: "logout" }));
   await act(async () => account.resume());
@@ -308,7 +311,7 @@ it("keeps the account shown when a refresh after an action fails", async () => {
   await account.refresh();
   bar();
   await pick("Log out");
-  expect(screen.getByRole("alert").textContent).toMatch(/could not reach the server/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/server could not be reached/i);
   expect(screen.getByText("Rook#0042")).toBeTruthy();
 });
 
@@ -337,7 +340,7 @@ it("lets a player without a name choose one, and shows the door's number", async
     method: "POST",
     body: { name: "Badword" },
   });
-  expect(screen.getByRole("alert").textContent).toMatch(/not allowed/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/name is not allowed/);
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Ash" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(screen.getByText("Ash#1000")).toBeTruthy();
@@ -365,7 +368,7 @@ it("explains full names and the rename wait", async () => {
   expect(screen.getByRole("alert").textContent).toMatch(/too many players have that name/i);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(screen.getByRole("alert").textContent).toMatch(/changed your name recently/i);
-  expect(screen.getByText(/a different name in 3 days/i)).toBeTruthy();
+  expect(screen.getByText(/change your name again in 3 days/i)).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   expect(screen.queryByRole("textbox")).toBeNull();
 });
@@ -383,7 +386,7 @@ it("handles name answers without a reason, offline, and after logging out elsewh
   await pick("Change name…");
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Ash" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
-  expect(screen.getByRole("alert").textContent).toMatch(/could not reach the server/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/server could not be reached/i);
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(screen.getByRole("alert").textContent).toMatch(/too many requests/i);
   // Cancel clears the old refusal.
@@ -393,7 +396,7 @@ it("handles name answers without a reason, offline, and after logging out elsewh
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Ash" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save name" })));
   expect(calls.filter((call) => call.url === "/api/auth/me")).toHaveLength(2);
-  expect(screen.getByText(/playing as a guest/i)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Log in" })).toBeTruthy();
 });
 
 it("changes the display name beside the handle, within its rules and wait (ADR 0151)", async () => {
@@ -415,7 +418,7 @@ it("changes the display name beside the handle, within its rules and wait (ADR 0
   expect(screen.queryByText(/^as /)).toBeNull();
   await pick("Change display name…");
   const dialog = screen.getByRole("dialog", { name: "Change display name" });
-  expect(dialog.textContent).toMatch(/still use Rook#0042/);
+  expect(dialog.textContent).toMatch(/whispers use Rook#0042/);
   const field = within(dialog).getByRole("textbox");
   expect(field.getAttribute("placeholder")).toBe("Rook");
   // A space never passes, so a name cannot pose as a title or a handle.
@@ -428,7 +431,7 @@ it("changes the display name beside the handle, within its rules and wait (ADR 0
   await act(async () =>
     fireEvent.click(within(dialog).getByRole("button", { name: "Save display name" })),
   );
-  expect(screen.getByRole("alert").textContent).toMatch(/not allowed/i);
+  expect(screen.getByRole("alert").textContent).toMatch(/name is not allowed/);
   fireEvent.change(field, { target: { value: "Rooky" } });
   await act(async () =>
     fireEvent.click(within(dialog).getByRole("button", { name: "Save display name" })),
@@ -444,7 +447,7 @@ it("changes the display name beside the handle, within its rules and wait (ADR 0
   expect(screen.getByText("as Rooky")).toBeTruthy();
   // Another change within a day waits.
   await pick("Change display name…");
-  expect(screen.getByText(/a different display name in 20 hours/i)).toBeTruthy();
+  expect(screen.getByText(/change your display name again in 20 hours/i)).toBeTruthy();
   fireEvent.change(screen.getByRole("textbox"), { target: { value: "Rookie" } });
   await act(async () => fireEvent.click(screen.getByRole("button", { name: "Save display name" })));
   expect(screen.getByRole("alert").textContent).toMatch(/changed your name recently/i);
@@ -508,7 +511,7 @@ it("shows the match history, each match opening into both teams' scores", async 
   expect(within(table).getByText("Opponents")).toBeTruthy();
 });
 
-it("the in-game Inventory window shows its tabs, the level and currencies under them, and the collection; the Character window the ranked standings", async () => {
+it("the Inventory window shows the currencies, the Character window the name and level, and Play's ranked queue each bracket's standing", async () => {
   const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: ROOK } });
   await account.refresh();
   const odds = {
@@ -591,31 +594,20 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   });
   // A new item is marked until the window opens.
   inventoryUnseen.set(true);
-  inventoryTab.set("collection");
+  inventoryTab.set("bags");
   const shown = render(<InventoryWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
   expect(inventoryUnseen.get()).toBe(false);
-  // The ranked standings left the inventory for the Character window.
   expect(fetched).toEqual(["/api/inventory"]);
   const dialog = () => screen.getByRole("dialog", { name: "Inventory" });
-  expect(within(dialog()).queryByRole("region", { name: "Ranked" })).toBeNull();
-  const tabs = within(dialog()).getAllByRole("tab");
-  expect(tabs).toHaveLength(5);
-  ["Bags", "Infusions", "Forge", "Titles", "Collection"].forEach((name, i) =>
-    expect(within(dialog()).getByRole("tab", { name: new RegExp(`^${name}`) })).toBe(tabs[i]),
-  );
-  within(dialog()).getByText(/^0 of \d+ items collected/);
   shown.unmount();
   const character = render(<CharacterWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
-  expect(fetched.sort()).toEqual(["/api/inventory", "/api/inventory", "/api/ranked"]);
+  // The ranked standings left this window for the Play window (ADR 0192).
+  expect(fetched).toEqual(["/api/inventory", "/api/inventory"]);
   const sheet = screen.getByRole("dialog", { name: "Character" });
   expect(within(sheet).getByRole("heading", { level: 3, name: "Rook" })).toBeTruthy();
-  const rankedRows = within(sheet).getByRole("region", { name: "Ranked" });
-  expect(rankedRows.textContent).toContain("Vanguard II · 1450 points");
-  expect(rankedRows.textContent).toContain("9 won · 5 lost");
-  expect(rankedRows.textContent).toContain("Placements · 2 of 5 played");
-  expect(rankedRows.textContent).toContain("Unrated");
+  expect(within(sheet).queryByText(/ranked/i)).toBeNull();
   expect(
     within(sheet).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
   ).toBe("Level 3 · 50 / 1,200");
@@ -623,21 +615,29 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   render(<InventoryWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
   expect(fetched.filter((path) => path === "/api/inventory")).toHaveLength(3);
-  expect(
-    within(dialog()).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
-  ).toBe("Level 3 · 50 / 1,200");
+  expect(within(dialog()).queryByRole("meter")).toBeNull();
   const currencies = within(dialog()).getByLabelText("Currencies");
   expect(currencies.textContent).toContain("Marks1,240");
   expect(currencies.textContent).toContain("(60 / 1,000 this week)");
   expect(currencies.textContent).toContain("Materials45");
-  expect(within(dialog()).getByText("2 of 24 items collected.")).toBeTruthy();
-  // One list: the two owned first, the rarer before the other.
-  const items = within(within(dialog()).getByRole("list", { name: "All items" })).getAllByRole(
-    "listitem",
-  );
-  expect(items.map((row) => row.dataset.owned).slice(0, 3)).toEqual(["true", "true", "false"]);
-  expect(items[0].textContent).toContain("Quell: Frostbind");
-  expect(items[0].className).toContain("rarity-epic");
-  expect(within(dialog()).getByText("Drop rates")).toBeTruthy();
-  expect(within(dialog()).getByText(/A drop is certain after 5 matches/)).toBeTruthy();
+  cleanup();
+  const fake = fakeQueue();
+  matchQueue.set(fake.queue);
+  playTab.set("queue");
+  rankedChosen.set(true);
+  render(<PlayWindow />, { wrapper: TooltipProvider });
+  await act(async () => {});
+  expect(fetched).toContain("/api/ranked");
+  const solo = screen.getByRole("button", {
+    name: "Ranked 1v1, Vanguard II · 1450, 9 won · 5 lost",
+  });
+  expect(solo.textContent).toContain("9 won · 5 lost");
+  // A bracket never played has no record to show.
+  const pair = screen.getByRole("button", { name: /^Ranked 2v2, Unrated/ });
+  expect(pair.textContent).not.toContain("won");
+  expect(
+    screen.getByRole("button", { name: /^Ranked 3v3, Placements · 2 of 5/ }).textContent,
+  ).toContain("1 won · 1 lost");
+  rankedChosen.set(false);
+  matchQueue.set(null);
 });

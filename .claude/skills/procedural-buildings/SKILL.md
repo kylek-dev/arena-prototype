@@ -120,7 +120,7 @@ Reuse the hall's parts and proportions, but vary the massing for each purpose: a
   - Make neighbouring parts differ in width: steps widen 5 cm a tread, kneelers stand 3 cm wider than the coping.
   - Raise a step 1 cm above a plinth it crosses.
   - At corners, let one side's merlons own the corner and stop the other side's against them, caps included.
-- **Read the `FLUSH` line** the build prints: same-facing coplanar faces from different solids. Most are hidden contacts (lining backs at t = −0.6, under-cornice tops); judge the rest by location, and check in game.
+- **Read the `SETTLED` line** the build prints: how many faces shared a plane with another and were sunk clear of it. A build that cannot part them fails and names the places.
 - **Cutters must not overlap each other.** Overlapping cutters once made the exact boolean delete a whole wall. `use_self` is now on and the build raises if a wall loses faces, but keep cutter outlines apart anyway: a hood or recess must clear the string course and the next window.
 - **Clear the courses.** Check every opening's top (the `apex()` of the hood's outer offset) against the string course and cornice heights before building. On the hall: ground windows reach 4.84 against a string course at 5.74; upper windows 9.58 against corbels at 9.95.
 - **Mind the roof.** Things on a tower's sides must clear the roof line, `roof_top(y)`: the roof climbs the tower, so the side oculi were dropped.
@@ -175,10 +175,10 @@ Existing palettes: `black` (the hall), `granite`, `sandstone` (brown slate), `re
 
 ## Placement
 
-The hub's sun is the lighting preset's key light (`assets/lighting.json`: keyPitch 51.6, keyYaw −31.5). It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
+The hub's sun is the lighting preset's key light (`assets/lighting.json`), turned by `assets/hub/look.json` `keyAngles` in the hub. It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
 
 - **Face south or west.** Only fronts facing south (`facing` 180) or west (270) are lit. A front facing east or north stands in permanent shadow and can't be judged: the pilot's first lot, facing east, had to move.
-- **The town** ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md), `planning/HUB-TOWN-PLAN.md`): the plaza's walkable square (±40 m) plus `assets/hub/town.json`'s streets and squares, inside a town wall at ±120 m. Districts: market (east), craft (west), guild (north), residential (south). `buildings.json` lists what stands where.
+- **The hub** ([ADR 0195](../../../docs/decisions/0195-black-minster-hub.md), `planning/HUB-PLAN.md`): one close under the Black Minster, `assets/hub/town.json`'s areas. Its light is `assets/hub/look.json`'s. `buildings.json` lists what stands where. The town of ADR 0081 is gone; `town_designs.py` and `districts/` with it (their parts are in Git's history), and designs now live in `minster_designs.py` and `close_designs.py`. What this skill says of the town's lots, districts and wall is how it was done there.
 - **Lots.** A building's face stands `front + 0.8 m` (`RECESS`) behind `at`. Put `at` on the edge of the street or square it faces, so its doorway's plan reaches into it. Street furniture (`"centre": true`) stands with its middle at `at`, inside the walkable area, its blocks keeping bodies out.
 - **Footprints.** Work out each model's extent (walls plus jetty, eaves and verge: `models.json` `size`) before placing it, and keep 0.5 m between neighbours' eaves and 2 m inside the town wall.
 - **Tests guard it.**
@@ -235,7 +235,7 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 
 **Decals stay outside.** `place_decals` skips any wall face whose point 30 cm outward lies in the plan's `interior`. An enterable design needs its `interior` rectangles right for that, as well as for the rules.
 
-**Layered small parts.** Many thin overlapping parts on one surface (notices on a board) need layers: put each part one layer above everything it overlaps, with layers 9 mm apart. The flush check groups faces into 3 mm bands, so separations of 3 mm or more are safe.
+**Layered small parts.** Many thin overlapping parts on one surface (notices on a board) need layers: put each part one layer above everything it overlaps, with layers 9 mm apart. The build parts whatever is nearer than 1.8 mm.
 
 **Canvas and tents** (`districts/tourney.py`, verified on the pavilions, marquee and grandstand):
 - **Canvas.** Map the `cloth` and `plaster` roles to the user's `heavy-canvas` set and stripe with `CLOTH` (the palette's colour); `tent_sets(palette)` gives the tents' whole set map. Hems (`hem`), seam bands and crowns are thin strips of the trim roles, 12–18 mm out, alternate ones 4 mm apart.
@@ -259,8 +259,9 @@ The town's shared parts and the market quarter live in `scripts/hub/town_designs
 - **Gilt** wears `gold-filigree` everywhere. Never a large flat gold block: use `finial(b, x, y, z, s)` (collar, ball, spike), `kite_shield` for arms (gilt rim, painted field, gilt cross), and frame plaques in moulded stone.
 
 **Flicker check.**
-- **`FLUSH`** counts coplanar same-facing faces from different solids that share area (a polygon clip, not bounding boxes). `FLUSH_DETAIL=1` prints each pair's materials and extents.
-- **Acceptable:** only hidden contacts, such as a slab's top under its roof courses or a lantern's posts at its glass.
+- **The build parts faces that share a plane** (`scripts/hub/flush_faces.py`; the `SETTLED` line counts them, a build that cannot fails): the lesser face sinks 3.5 mm into its own solid. Lay things on others by 2.5 mm or more to keep the order you want.
+- **Between models:** `uv run --no-project --with numpy==2.2.6 python -m unittest discover -s tests/unit -p test_hub_flush.py`.
+- **Hairs.** Long ledges, laps and open joints 1 to 5 cm wide also flicker from 15 m on, being under a pixel wide, most of all when a lamp lights them from below (the forge's slate laps, 2026-12-25). Leave them to the texture, make them 8 cm or more, or fill the joint. No check finds these: turn the camera in the game.
 
 **Workflow.**
 - **Build times.** Fast builds take about 10 s. A full build takes about 30 s to 3 minutes: the occlusion bake (CPU; the GPU was no faster here) and the review renders (EEVEE in software under WSL) are most of it, and each build prints `TIME` lines per stage. Queue full builds in the background.

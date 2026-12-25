@@ -151,8 +151,8 @@ export const hairColors: Swatch[] = [
   hair("blonde", "Blonde", "hair-blonde"),
   hair("light-blonde", "Light blonde", "hair-light-blonde"),
   hair("platinum", "Platinum", "hair-platinum"),
-  hair("dark-grey", "Dark grey", "hair-dark-grey"),
-  hair("grey", "Grey", "hair-grey"),
+  hair("dark-grey", "Dark gray", "hair-dark-grey"),
+  hair("grey", "Gray", "hair-grey"),
   hair("silver", "Silver", "hair-silver"),
   hair("white", "White", "hair-white"),
 ];
@@ -181,7 +181,7 @@ export const graveHairColors: Swatch[] = [
   grave("strawberry", "Strawberry blonde", "grave-hair-strawberry"),
   grave("blonde", "Blonde", "grave-hair-blonde"),
   grave("platinum", "Platinum", "grave-hair-platinum"),
-  grave("grey", "Grey", "grave-hair-grey"),
+  grave("grey", "Gray", "grave-hair-grey"),
   grave("white", "White", "grave-hair-white"),
   grave("crimson", "Crimson", "ember-3"),
   grave("violet", "Violet", "arcane-4"),
@@ -216,7 +216,7 @@ export const eyeColors: Swatch[] = [
   iris("green", "Green", "eye-green"),
   iris("blue", "Blue", "eye-blue"),
   iris("light-blue", "Light blue", "eye-light-blue"),
-  iris("grey", "Grey", "eye-grey"),
+  iris("grey", "Gray", "eye-grey"),
 ];
 export const eyeSet: ColorSet = { options: eyeColors, aliases: { violet: "blue" } };
 

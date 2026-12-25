@@ -25,6 +25,7 @@ mod gpu_textures;
 mod graphics;
 mod ground_areas;
 mod ground_reticle;
+mod haze;
 mod held_weapon;
 mod heraldry;
 mod hover;
@@ -39,10 +40,12 @@ mod masked_moves;
 mod nameplates;
 mod network;
 mod occlusion;
+mod outline;
 mod palette;
 mod pipeline_pacing;
 mod prism;
 mod props;
+mod proving;
 mod relay_thread;
 mod render_counts;
 pub mod scenery;
@@ -55,19 +58,20 @@ mod spell_clips;
 mod spell_vfx;
 mod stances;
 mod startup;
+mod stations;
 mod stature;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod swing_clip;
 mod target_marker;
 mod textures;
+mod vapour;
 mod venue;
 pub mod vfx_lab;
 mod waist;
 mod water;
 mod weapon_glow;
 mod weapon_hold;
-mod weapons;
 
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
@@ -216,6 +220,11 @@ struct Practice {
     /// behind its target faces it, ADR 0106), for the camera to follow
     /// on the next frame: steering would otherwise turn the player back.
     turned: Option<f32>,
+    /// The Proving Ground's units, while it is open (ADR 0194).
+    zone: Option<proving::Zone>,
+    /// The player's last cast to go off in practice and how many have, for
+    /// the panel's overlays.
+    landed: Option<(SpellId, u32)>,
 }
 impl Default for Practice {
     /// The first practice round: everyone the player default class (slice
@@ -264,19 +273,28 @@ impl Practice {
 
     /// A fresh round on `map` seating `classes` (the player first).
     fn seated(map: &MapFile, classes: Vec<Class>) -> Self {
-        let class = classes[0];
-        let arena = Arena::seated(map.layout.clone(), &classes)
+        let mut arena = Arena::seated(map.layout.clone(), &classes)
             .expect("validated map, practice size and offered class");
+        arena.set_practice(true);
         let facings = spawn_facings(arena.fighters());
-        let previous = fighter_positions(&arena);
         Self {
-            arena,
-            player_class: class,
-            player_stats: StatPoints::NONE,
-            previous,
-            movement: Vec2::ZERO,
             facing: facings[0],
             facings,
+            ..Self::of(arena)
+        }
+    }
+
+    /// Local play of `arena`, everyone facing as the rules have them.
+    fn of(arena: Arena) -> Self {
+        let player = &arena.fighters()[0];
+        Self {
+            player_class: player.class,
+            facing: network::yaw(player.facing),
+            facings: Vec::new(),
+            previous: fighter_positions(&arena),
+            arena,
+            player_stats: StatPoints::NONE,
+            movement: Vec2::ZERO,
             selected: None,
             target_seen: None,
             cast: None,
@@ -303,6 +321,8 @@ impl Practice {
             scoreboard: None,
             catch_up: CatchUp::default(),
             turned: None,
+            zone: None,
+            landed: None,
         }
     }
 
@@ -513,11 +533,11 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
+        .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .init_resource::<hub::HealingShades>()
-        .init_resource::<hub::TankShades>()
         .add_plugins(plugins)
         .add_plugins(gpu_textures::GpuTexturesPlugin)
         .add_plugins(startup::StartupPlugin)
@@ -525,10 +545,15 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(pipeline_pacing::PipelinePacingPlugin)
         .add_plugins((
             spell_vfx::fx::FxPlugin,
+            spell_vfx::skin::SkinPlugin,
             anchor_markers::RiftPlugin,
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,
             water::WaterPlugin,
+            stations::StationsPlugin,
+            proving::ProvingPlugin,
+            haze::HazePlugin,
+            vapour::VapourPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
@@ -548,18 +573,21 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     lighting::read_settings.pipe(lighting::apply),
                 )
                     .chain(),
-                weapons::read_selection.pipe(weapons::apply),
                 (
                     appearance::read,
+                    // The admin panel's asks and the zone's clock (ADR 0194).
+                    (proving::command, proving::clock).chain(),
                     // Before `network_receive`, so a frame that ends a match
                     // never replays a hidden gap into the fresh practice round.
                     practice_catch_up,
                     // The VFX lab plays its own practice rounds, never a
                     // match or the hub (ADR 0130): the feed stays unread.
-                    network_receive.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                    (network_receive, proving::arrive)
+                        .chain()
+                        .run_if(not(resource_exists::<vfx_lab::Lab>)),
                     grow_fighter_visuals,
                     apply_map_edits,
-                    hub::venue,
+                    (hub::venue, proving::make_ink, proving::stage).chain(),
                     hub::dress_training_dummies,
                     read_controls,
                 )
@@ -605,14 +633,11 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 animation::animate,
                 // Then the weapons, where this frame's arms have them.
                 (character_animation::animate, held_weapon::place).chain(),
-                weapons::fit_to_body,
-                weapons::animate,
-                weapons::animate_staff,
                 lightning::tag_hands,
             )
                 .chain(),
         )
-        .add_systems(Update, fire::tag)
+        .add_systems(Update, (fire::tag, spell_vfx::palms::find))
         .add_systems(
             PostUpdate,
             (
@@ -640,11 +665,12 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 lightning::draw
                     .after(bevy::transform::TransformSystems::Propagate)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122) and
-                // their blades, and the trails of glowing ones (ADR 0150).
+                // Effects follow this frame's drawn units (ADR 0122), their
+                // blades and palms, and the trails of glowing ones (ADR 0150).
                 (
                     spell_vfx::blades::follow,
                     weapon_glow::follow,
+                    spell_vfx::palms::track,
                     spell_vfx::draw,
                 )
                     .chain()
@@ -751,20 +777,15 @@ fn setup(
     // The venue itself is spawned (and respawned after edits) from the
     // active map by `rebuild_venue`; its materials and textures load once.
     let venue_assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images);
-    // The hub's floor tiles load with the venue's, so the loading screen
-    // waits for both; its models load after it, a few at a time
+    // The hub's models load after the loading screen, a few at a time
     // (`hub::load_models`).
-    let hub_assets = hub::HubAssets::new(&mut materials, &mut meshes);
     commands.insert_resource(textures::ArenaTextures::load(
         &asset_server,
-        venue_assets
-            .texture_sets()
-            .into_iter()
-            .chain(hub_assets.texture_sets()),
-        hub_assets.normal_sets(),
+        venue_assets.texture_sets(),
+        [],
     ));
     commands.insert_resource(venue_assets);
-    commands.insert_resource(hub_assets);
+    commands.insert_resource(hub::HubAssets::new());
     commands.insert_resource(sky::Sky::load(&asset_server));
     let teal = material(&mut materials, palette::color(palette::TEAL_4));
     let orange = material(&mut materials, palette::color(palette::EMBER_4));
@@ -800,13 +821,6 @@ fn setup(
                     body.insert(appearance::PlayerBody);
                 }
                 body.with_children(|body| {
-                    if index == 0 && weapons::EQUIPPED {
-                        body.spawn((
-                            weapons::EquipmentCarrier,
-                            Transform::default(),
-                            Visibility::default(),
-                        ));
-                    }
                     humanoid.spawn(body, &character_meshes, index);
                 });
             });
@@ -853,6 +867,8 @@ fn setup(
         bevy::render::view::ColorGrading::default(),
         graphics::arena_exposure(),
         platform::read_graphics().msaa(),
+        haze::mist(false),
+        graphics::light_grid(),
         Transform::from_translation(focus + Vec3::new(0.0, 7.8, 10.3)).looking_at(focus, Vec3::Y),
     ));
     if !graphics::webgl2() {
@@ -877,7 +893,8 @@ fn apply_map_edits(
     net: Res<Net>,
 ) {
     // A network match plays on the server's map; edits wait until it ends.
-    if net.session.is_some() {
+    // So do they while the Proving Ground is open, on ground of its own.
+    if net.session.is_some() || practice.zone.is_some() {
         return;
     }
     let Some((revision, json)) = platform::read_map() else {
@@ -963,7 +980,11 @@ fn read_controls(
     (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
-    lab: Option<Res<vfx_lab::Lab>>,
+    (lab, mut panel, hub): (
+        Option<Res<vfx_lab::Lab>>,
+        ResMut<proving::Panel>,
+        Res<hub::Hub>,
+    ),
 ) {
     let mut input = platform::read_input();
     // The rules (or the server's snapshot) just felled the target.
@@ -993,7 +1014,14 @@ fn read_controls(
         && class != practice.player_class
     {
         practice.player_class = class;
-        input.reset = true;
+        // In the Proving Ground the player changes where it stands.
+        if practice.zone.is_none() {
+            input.reset = true;
+        } else if let Some(events) = practice.arena.change_class(0, class) {
+            let stats = practice.player_stats;
+            practice.set_player_stats(stats);
+            apply_practice_events(&mut practice, events);
+        }
     }
     // Other stat points apply at once, the round going on (ADR 0168).
     if let Some(stats) = input.practice_stats
@@ -1063,7 +1091,9 @@ fn read_controls(
             ..default()
         };
     }
-    if input.reset || input.team_size.is_some() {
+    if input.reset && practice.zone.is_some() && input.team_size.is_none() {
+        proving::enter(&mut practice, &mut orbit);
+    } else if input.reset || input.team_size.is_some() {
         let size = input
             .team_size
             .unwrap_or(practice.arena.fighters().len() / 2);
@@ -1092,8 +1122,16 @@ fn read_controls(
             .and_then(|(camera, view)| camera.viewport_to_world(view, cursor).ok())
             .and_then(aiming::floor_point)
     };
+    // A click puts down what the admin panel is placing (ADR 0194).
+    if panel.places(&practice)
+        && let Some(point) = input.click.and_then(floor_at)
+    {
+        input.click = None;
+        proving::placed(&mut panel, &mut practice, &mut orbit, point);
+    }
     update_aim(&mut practice, &mut input, floor_at, platform::read_hover());
     if input.click.is_some() || input.focus_click.is_some() {
+        let in_world = !practice.arena.slots().is_empty();
         // The arena's pillars hide units in a match; the plaza is open.
         let open: Vec<prism::Prism> = Vec::new();
         let blockers = if practice.arena.slots().is_empty() {
@@ -1121,6 +1159,22 @@ fn read_controls(
                 })
             })
         };
+        // A right click on a station uses it (ADR 0193), or hears from the
+        // page that it is too far. A unit before it takes the click, but
+        // for the player's own body, which stands between them and what
+        // they walk up to.
+        let at = fighter_world(&practice.arena.fighters()[0]);
+        let station = input
+            .focus_click
+            .filter(|cursor| in_world && pick(*cursor).is_none_or(|unit| unit == 0))
+            .and_then(|cursor| {
+                let (camera, view) = cameras.single().ok()?;
+                stations::clicked(&hub, camera.viewport_to_world(view, cursor).ok()?, at)
+            });
+        if let Some(id) = station {
+            input.focus_click = None;
+            platform::interact_station(id);
+        }
         if let Some(unit) = update_world_clicks(&mut practice, &input, pick) {
             let tags = unit_tags(&practice.arena);
             if let Some(tag) = tags.get(unit).filter(|tag| !tag.is_empty()) {
@@ -1404,7 +1458,7 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
                     target: Some(target),
                 });
             } else {
-                practice.feedback = "Select a target first";
+                practice.feedback = "Select a target";
             }
         }
         if let Some((spell, point)) = practice.cast_at.take() {
@@ -1458,13 +1512,21 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
                 target: Some(target),
             });
         } else {
-            practice.feedback = "Select a target first";
+            practice.feedback = "Select a target";
         }
     }
     if let Some((spell, point)) = practice.cast_at.take() {
         input.action = Some(CastAction::CastAt { spell, point });
     }
-    let events = practice.arena.advance(&[input]);
+    let mut inputs = vec![input];
+    let Practice { arena, zone, .. } = &mut *practice;
+    if let Some(zone) = zone {
+        zone.steer(arena, &mut inputs);
+    }
+    let events = arena.advance(&inputs);
+    if let Some(zone) = zone {
+        zone.settle(arena);
+    }
     apply_practice_events(&mut practice, events);
 }
 
@@ -1629,6 +1691,10 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
+                if actor == 0 {
+                    let count = practice.landed.map_or(0, |(_, count)| count);
+                    practice.landed = Some((spell, count + 1));
+                }
                 spell_vfx::on_completed(practice, actor, target, spell);
             }
             // A summon's rising and eating draw their looks (ADR 0127).
@@ -1662,15 +1728,15 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 spell,
                 ..
             } => spell_vfx::on_applied(practice, actor, target, spell, None),
-            // A purge lays nothing: what it took off its enemy draws it.
+            // A purge lays nothing: what it took off its enemy draws it; so
+            // does what a cleanse moved onto its caster (Shoulder the Wound).
             ArenaEvent::Dispelled {
                 actor,
                 target,
                 spell,
-                ..
-            } if spell_vfx::purges(spell) => {
-                spell_vfx::on_applied(practice, actor, target, spell, None);
-            }
+                aura_caster,
+                aura,
+            } => spell_vfx::on_dispelled(practice, (actor, target), spell, (aura_caster, aura)),
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,
@@ -1722,7 +1788,7 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 practice.feedback = "Time's up · draw · reset to play again";
             }
             ArenaEvent::Finished(_) => {
-                practice.feedback = "Round complete · reset to play again";
+                practice.feedback = "Round complete";
             }
             // A second jump press in flight or cancelling while idle is harmless.
             ArenaEvent::Rejected {
@@ -1763,20 +1829,20 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
     match check {
         Ok(()) => "Ready",
         Err(arena_sim::arena::Rejection::OutOfRange) => "Out of range",
-        Err(arena_sim::arena::Rejection::Cooldown) => "Recharging",
+        Err(arena_sim::arena::Rejection::Cooldown) => "On cooldown",
         Err(arena_sim::arena::Rejection::GlobalCooldown) => "Global cooldown",
         Err(arena_sim::arena::Rejection::AlreadyCasting) => "Casting",
         Err(arena_sim::arena::Rejection::NotEnoughResource) => "Not enough resource",
         Err(arena_sim::arena::Rejection::Silenced) => "Locked out",
-        Err(arena_sim::arena::Rejection::Stunned) => "Lost control",
+        Err(arena_sim::arena::Rejection::Stunned) => "Crowd controlled",
         Err(arena_sim::arena::Rejection::Disarmed) => "Disarmed",
-        Err(arena_sim::arena::Rejection::NotInKit) => "Not in your kit",
+        Err(arena_sim::arena::Rejection::NotInKit) => "Not your class's spell",
         Err(arena_sim::arena::Rejection::Moving) => "Stand still to cast",
         Err(arena_sim::arena::Rejection::LineOfSight) => "Line of sight blocked",
         Err(arena_sim::arena::Rejection::NotFacing) => FACING_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidPoint) => INVALID_POINT_FEEDBACK,
         Err(arena_sim::arena::Rejection::InvalidTarget) => "Invalid target",
-        Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+        Err(arena_sim::arena::Rejection::Untargetable) => "Cannot be targeted",
         Err(arena_sim::arena::Rejection::CannotAct) => "Can't act now",
         Err(arena_sim::arena::Rejection::Rooted) => "Rooted",
         // A ground spell's point is the reticle's business, judged where
@@ -1789,10 +1855,10 @@ fn spell_status(arena: &Arena, spell: SpellId, target: Option<usize>) -> &'stati
         Err(arena_sim::arena::Rejection::NoCompanion) => "No companion",
         Err(arena_sim::arena::Rejection::NoBond) => "No bond",
         // A spell that needs one of the caster's ground anchors (ADR 0117).
-        Err(arena_sim::arena::Rejection::NoAnchor) => "None in reach",
+        Err(arena_sim::arena::Rejection::NoAnchor) => "No Tear in reach",
         // Before the round only friendly spells (ADR 0119).
         Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
-        Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+        Err(arena_sim::arena::Rejection::NoSwings) => "No weapon attacks here",
         // The player is down while teammates may fight on: not the round's end.
         Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
         Err(_) => "Round complete",
@@ -1808,18 +1874,18 @@ fn attack_status(arena: &Arena, target: usize) -> &'static str {
         Some(Attack::Weapon) => match arena.can_attack(0, target) {
             Ok(()) => "Ready",
             Err(arena_sim::arena::Rejection::InvalidTarget) => "Select an enemy",
-            Err(arena_sim::arena::Rejection::Untargetable) => "Untargetable",
+            Err(arena_sim::arena::Rejection::Untargetable) => "Cannot be targeted",
             Err(arena_sim::arena::Rejection::Preparation) => "After the gates open",
-            Err(arena_sim::arena::Rejection::NoSwings) => "Weapons rest here",
+            Err(arena_sim::arena::Rejection::NoSwings) => "No weapon attacks here",
             Err(arena_sim::arena::Rejection::InvalidActor) => "You are defeated",
             Err(_) => "Round complete",
         },
-        None => "Not in your kit",
+        None => "Not your class's spell",
     }
 }
 
 /// Feedback when a defeated player tries to act while the round goes on.
-const DEFEATED_FEEDBACK: &str = "You are defeated · your team fights on";
+const DEFEATED_FEEDBACK: &str = "You are defeated";
 
 /// Feedback when a melee blow needs its enemy in front (ADR 0167).
 const FACING_FEEDBACK: &str = "You are facing the wrong way";
@@ -1893,8 +1959,8 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
     match reason {
         arena_sim::arena::InterruptReason::Interrupted => "Cast interrupted",
         arena_sim::arena::InterruptReason::Moved => "Cast cancelled by movement",
-        arena_sim::arena::InterruptReason::OutOfRange => "Out of range · move closer",
-        arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::InterruptReason::OutOfRange => "Out of range",
+        arena_sim::arena::InterruptReason::LineOfSight => "Line of sight blocked",
         arena_sim::arena::InterruptReason::NotFacing => FACING_FEEDBACK,
         _ => "Cast cancelled",
     }
@@ -1902,17 +1968,17 @@ fn interrupt_feedback(reason: arena_sim::arena::InterruptReason) -> &'static str
 
 fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
     match reason {
-        arena_sim::arena::Rejection::OutOfRange => "Out of range · move closer",
-        arena_sim::arena::Rejection::Cooldown => "Pulse is recharging",
-        arena_sim::arena::Rejection::GlobalCooldown => "Global cooldown active",
+        arena_sim::arena::Rejection::OutOfRange => "Out of range",
+        arena_sim::arena::Rejection::Cooldown => "On cooldown",
+        arena_sim::arena::Rejection::GlobalCooldown => "Global cooldown",
         arena_sim::arena::Rejection::AlreadyCasting => "Already casting",
         arena_sim::arena::Rejection::NotEnoughResource => "Not enough resource",
         arena_sim::arena::Rejection::Moving => "Stand still to cast",
-        arena_sim::arena::Rejection::Silenced => "Casting locked out",
+        arena_sim::arena::Rejection::Silenced => "Locked out",
         arena_sim::arena::Rejection::Stunned => "You can't act while crowd controlled",
         arena_sim::arena::Rejection::Disarmed => "You are disarmed",
         arena_sim::arena::Rejection::NotInKit => "Your class does not have that spell",
-        arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked by pillar",
+        arena_sim::arena::Rejection::LineOfSight => "Line of sight blocked",
         arena_sim::arena::Rejection::NotFacing => FACING_FEEDBACK,
         // A ground cast's point off the open floor (ADR 0101).
         arena_sim::arena::Rejection::InvalidPoint => INVALID_POINT_FEEDBACK,
@@ -1920,11 +1986,11 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Untargetable => "That target can't be targeted now",
         arena_sim::arena::Rejection::CannotAct => "You can't act now",
         // A charge or leap while rooted (ADR 0106).
-        arena_sim::arena::Rejection::Rooted => "You can't do that while rooted",
+        arena_sim::arena::Rejection::Rooted => "Rooted",
         // A charge or a leap needs a run-up (ADR 0106).
-        arena_sim::arena::Rejection::TooClose => "Too close · back off",
+        arena_sim::arena::Rejection::TooClose => "Too close",
         // Too few of the caster's summons (ADR 0110).
-        arena_sim::arena::Rejection::NoSummons => "You have no summons for that",
+        arena_sim::arena::Rejection::NoSummons => "No summons",
         // A companion down or out of control (ADR 0111).
         arena_sim::arena::Rejection::NoCompanion => "Your companion can't do that now",
         arena_sim::arena::Rejection::NoBond => "You have no bond",
@@ -1934,10 +2000,10 @@ fn rejection_feedback(reason: arena_sim::arena::Rejection) -> &'static str {
         arena_sim::arena::Rejection::Preparation => "Only friendly spells until the gates open",
         // A weapon's attack where auto attacks are off (ADR 0125).
         arena_sim::arena::Rejection::NoSwings => "Weapons don't swing here",
-        arena_sim::arena::Rejection::MatchOver => "Round complete · reset to play again",
+        arena_sim::arena::Rejection::MatchOver => "Round complete",
         // The player's own fighter is down; in a team match the round goes on.
         arena_sim::arena::Rejection::InvalidActor => DEFEATED_FEEDBACK,
-        _ => "Command rejected",
+        _ => "Not possible now",
     }
 }
 
@@ -1980,8 +2046,11 @@ fn network_receive(
             platform::network_handles("null");
             platform::network_tags("null");
             platform::network_cosmetics("null");
-            restart(&mut practice, &mut orbit, &map.0, 1);
-            practice.feedback = "Left the match · practice round";
+            // A Proving Ground the server's world never replaced stays.
+            if practice.zone.is_none() {
+                restart(&mut practice, &mut orbit, &map.0, 1);
+                practice.feedback = "Left the match · practice round";
+            }
         }
         return;
     };
@@ -2004,6 +2073,11 @@ fn network_receive(
     } = &mut *net;
     let session = session.get_or_insert_default();
     let rejections = session.receive(&feed, now, &map.0.layout);
+    // The Proving Ground closes in the frame the match or the hub world
+    // stands, so the arena is not drawn between them.
+    if practice.zone.is_some() && session.stands() {
+        restart(&mut practice, &mut orbit, &map.0, 1);
+    }
     let appearances_version = session.appearances_version();
     if appearances_version != *last_appearances_version {
         let json = session.appearances_json();
@@ -2257,6 +2331,21 @@ fn network_receive(
                     to,
                     spell,
                 } => spell_vfx::on_spread(&mut practice, actor, (from, to), spell),
+                network::Shown::Dispelled {
+                    actor,
+                    target,
+                    spell,
+                    aura_caster,
+                    aura,
+                } => match aura_caster {
+                    Some(aura_caster) => spell_vfx::on_dispelled(
+                        &mut practice,
+                        (actor, target),
+                        spell,
+                        (aura_caster, aura),
+                    ),
+                    None => spell_vfx::on_applied(&mut practice, actor, target, spell, None),
+                },
                 network::Shown::Transferred { from, to, link } => {
                     spell_vfx::on_transferred(&mut practice, (from, to), link);
                 }
@@ -2314,13 +2403,17 @@ fn present(
     spec_cam: Res<SpectatorCamera>,
     startup: Res<startup::State>,
     (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
-    obstacles: Query<(&camera::Obstacle, Has<hub::PlazaObstacle>)>,
+    obstacles: Query<(
+        &camera::Obstacle,
+        Has<hub::PlazaObstacle>,
+        Has<proving::ZoneEntity>,
+    )>,
     added_obstacles: Query<(), Added<camera::Obstacle>>,
     mut removed_obstacles: RemovedComponents<camera::Obstacle>,
     mut cached_obstacles: Local<Vec<camera::Obstacle>>,
-    mut cached_for_hub: Local<bool>,
+    mut cached_for: Local<(bool, bool)>,
     fixed: Res<Time<Fixed>>,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Option<Res<Time<Real>>>),
     mut fighters: Query<(&FighterVisual, &mut Transform, &mut Visibility), Without<Camera>>,
     mut cameras: Query<&mut Transform, (With<Camera>, Without<FighterVisual>)>,
     net: Option<Res<Net>>,
@@ -2365,20 +2458,29 @@ fn present(
     let obstacles_changed =
         !added_obstacles.is_empty() || removed_obstacles.read().next().is_some();
     // In a hub world the boom meets only the plaza, never the hidden arena.
-    let in_hub = hub.as_ref().is_some_and(|hub| hub.active());
+    // Nor the arena in the Proving Ground.
+    let scene = (
+        hub.as_ref().is_some_and(|hub| hub.active()),
+        practice.zone.is_some(),
+    );
     if obstacles_changed
-        || *cached_for_hub != in_hub
+        || *cached_for != scene
         || (cached_obstacles.is_empty() && !obstacles.is_empty())
     {
-        *cached_for_hub = in_hub;
+        *cached_for = scene;
         cached_obstacles.clear();
         cached_obstacles.extend(
             obstacles
                 .iter()
-                .filter(|(_, plaza)| *plaza == in_hub)
-                .map(|(obstacle, _)| *obstacle),
+                .filter(|(_, plaza, zone)| (*plaza, *zone) == scene)
+                .map(|(obstacle, ..)| *obstacle),
         );
     }
+    // Time may be slowed or stopped in the Proving Ground; the camera is not.
+    let camera_secs = match real {
+        Some(real) if practice.zone.is_some() => real.delta_secs().min(0.25),
+        _ => time.delta_secs(),
+    };
     practice.combat_text.advance(time.delta_secs());
     practice.cast_ends.advance(time.delta_secs());
     practice.combat_log.advance(time.delta_secs());
@@ -2419,7 +2521,7 @@ fn present(
             orbit.shown = if sweep.is_some() {
                 orbit.distance
             } else {
-                camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
+                camera::ease_zoom(orbit.shown, orbit.distance, camera_secs)
             };
             // The eyes and chest of the body followed, however tall it is.
             let focus = positions[follow_actor]
@@ -2438,7 +2540,7 @@ fn present(
                     direction,
                     orbit.shown,
                     orbit.eye.filter(|_| sweep.is_none()),
-                    time.delta_secs(),
+                    camera_secs,
                     &cached_obstacles,
                 )
             };
@@ -2537,6 +2639,7 @@ fn publish(
     mut json: Local<String>,
     mut spells: Local<SpellsJson>,
     counts: EngineCounts,
+    sensed: Option<Res<stations::Sensed>>,
 ) {
     use std::fmt::Write;
     let spectating = net
@@ -2695,6 +2798,13 @@ fn publish(
         {
             json.push_str(r#","tankDummy":true"#);
         }
+        // The Proving Ground's own names (ADR 0194).
+        if let Some(name) = practice.zone.as_ref().and_then(|zone| zone.name(actor)) {
+            let _ = write!(json, r#","label":"{name}""#);
+        }
+        if practice.zone.as_ref().is_some_and(|zone| zone.quiet(actor)) {
+            json.push_str(r#","quiet":true"#);
+        }
         // Stealth (ADR 0112): a unit hidden from this player (no plate, no
         // place: its frame shows it unseen), and a stealthed one it sees.
         if practice.hidden(actor) {
@@ -2746,6 +2856,13 @@ fn publish(
             let _ = write!(json, r#""{}""#, tags[actor]);
         }
         _ => json.push_str("null"),
+    }
+    if let Some(sensed) = sensed.filter(|_| in_world) {
+        let _ = write!(
+            json,
+            r#","station":{}"#,
+            sensed.json(hovered.is_some_and(|unit| unit != 0), camera_view)
+        );
     }
     let _ = write!(
         json,
@@ -2911,7 +3028,11 @@ fn publish(
     if let Some(draws) = &counts.draws {
         let _ = write!(json, r#","draws":{}"#, draws.json());
     }
-    json.push_str("}}");
+    json.push('}');
+    if practice.zone.is_some() {
+        json.push_str(r#","proving":true"#);
+    }
+    json.push('}');
     platform::publish(&json);
 }
 
@@ -3093,7 +3214,7 @@ impl SpellsJson {
 
 /// The player's own spells for the action bar and spellbook (ADR 0109):
 /// those of its kit, keyed by data id. A spell the kit lacks is left out;
-/// the page reads its absence as "Not in your kit".
+/// the page reads its absence as "Not your class's spell".
 fn write_spells_json(json: &mut String, arena: &Arena, selected: Option<usize>, rate: f64) {
     use std::fmt::Write;
     let player = &arena.fighters()[0];
@@ -3626,17 +3747,18 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
         fn arena_input() -> js_sys::Array;
         fn arena_hover() -> js_sys::Array;
         fn arena_graphics() -> js_sys::Array;
-        fn arena_weapons() -> js_sys::Array;
+        fn arena_sheathed() -> bool;
         fn arena_lighting() -> js_sys::Array;
         fn arena_state(json: &str);
         fn arena_interact(tag: &str);
+        fn arena_interact_station(id: &str);
         fn arena_map() -> js_sys::Array;
         fn arena_map_status(json: &str);
         fn arena_appearance() -> js_sys::Array;
@@ -3757,13 +3879,9 @@ mod platform {
         let at = super::graphics::VALUE_COUNT as u32 + 1;
         arena_graphics().get(at).as_f64()
     }
-    pub fn read_weapons() -> super::weapons::Selection {
-        let values = arena_weapons();
-        super::weapons::Selection::from_values(values.get(0).as_f64(), values.get(1).as_f64())
-    }
-    /// The local player's sheath keybind state (the weapon channel's third value).
+    /// The local player's sheath keybind state.
     pub fn read_sheathed() -> bool {
-        arena_weapons().get(2).as_f64() == Some(1.0)
+        arena_sheathed()
     }
     pub fn read_lighting() -> super::lighting::Settings {
         let values = arena_lighting();
@@ -3860,8 +3978,27 @@ mod platform {
     pub fn interact_unit(tag: &str) {
         arena_interact(tag);
     }
+    /// A right click on a station of the hub (ADR 0193).
+    pub fn interact_station(id: &str) {
+        arena_interact_station(id);
+    }
     pub fn publish(json: &str) {
         arena_state(json);
+    }
+    #[wasm_bindgen(
+        inline_js = "export function arena_admin() { return globalThis.arenaShell.readAdmin?.(); } export function arena_admin_state(json) { globalThis.arenaShell.onAdmin?.(JSON.parse(json)); }"
+    )]
+    extern "C" {
+        fn arena_admin() -> Option<String>;
+        fn arena_admin_state(json: &str);
+    }
+    /// What the admin panel asked since the last call, as a JSON list of
+    /// commands (ADR 0194); almost always nothing.
+    pub fn read_admin() -> Option<String> {
+        arena_admin()
+    }
+    pub fn admin_state(json: &str) {
+        arena_admin_state(json);
     }
 }
 
@@ -4462,7 +4599,7 @@ mod tests {
         step(&mut world, &mut session, Some(slip));
         let (cooldown, status) = bar(&world, &session);
         assert!(cooldown > 0.0);
-        assert_eq!(status, "Recharging");
+        assert_eq!(status, "On cooldown");
         // Shade Pact on the dummy: Shadeslip to it is free, so ready.
         step(&mut world, &mut session, Some(pact));
         assert!(world.fighters()[me].cooldown_remaining(slip) > 0);
@@ -4473,7 +4610,7 @@ mod tests {
         assert!(!world.is_free_cast(me, slip, Some(dummy)));
         let (cooldown, status) = bar(&world, &session);
         assert!(cooldown > 0.0);
-        assert_eq!(status, "Recharging");
+        assert_eq!(status, "On cooldown");
     }
 
     /// The user, 2026-12-18: "Cooldowns are reset on refresh." The server
@@ -4570,7 +4707,7 @@ mod tests {
             json.push('}');
             let value: serde_json::Value = serde_json::from_str(&json).unwrap();
             assert!(value["shadeslip"]["cooldown"].as_f64().unwrap() > 0.0);
-            assert_eq!(value["shadeslip"]["status"], "Recharging", "tick {ticks}");
+            assert_eq!(value["shadeslip"]["status"], "On cooldown", "tick {ticks}");
             server.step(&[]);
             ticks += 1;
         }
@@ -4808,7 +4945,7 @@ mod tests {
         assert_eq!(attack_status(&arena, 1), "You are defeated");
         assert_eq!(
             rejection_feedback(arena_sim::arena::Rejection::InvalidActor),
-            "You are defeated · your team fights on"
+            "You are defeated"
         );
         // Once the server decides the round, it is the round that is over.
         let over = Arena::restore(
@@ -5157,6 +5294,7 @@ mod tests {
     #[test]
     fn network_matches_show_the_servers_state_from_this_seat_and_send_only_intent() {
         use arena_protocol::{ClientMessage, ServerMessage, Snapshot, Welcome};
+        let _alone = platform::NETWORK_TESTS.lock();
         let mut app = App::new();
         app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
@@ -5997,10 +6135,7 @@ mod tests {
             },
         ));
         app.world_mut().run_schedule(FixedUpdate);
-        assert_eq!(
-            app.world().resource::<Practice>().feedback,
-            "Out of range · move closer"
-        );
+        assert_eq!(app.world().resource::<Practice>().feedback, "Out of range");
         // Beside the player's spawn room, past its side wall: in range,
         // not open floor.
         let wall = Position {
@@ -6975,13 +7110,16 @@ mod platform {
         values
     }
     pub fn read_lighting() -> super::lighting::Settings {
-        super::lighting::Settings::from_values(overrides::<{ super::lighting::VALUE_COUNT }>(
-            "ARENA_LIGHTING",
-        ))
+        let mut settings = super::lighting::Settings::from_values(overrides::<
+            { super::lighting::VALUE_COUNT },
+        >("ARENA_LIGHTING"));
+        if let Some(exposure) = *HUB_EXPOSURE.lock().unwrap() {
+            settings.hub_exposure = exposure;
+        }
+        settings
     }
-    pub fn read_weapons() -> super::weapons::Selection {
-        super::weapons::Selection::from_values(None, None)
-    }
+    /// The hub's exposure a still tries in place of the preset's.
+    pub static HUB_EXPOSURE: std::sync::Mutex<Option<f32>> = std::sync::Mutex::new(None);
     pub fn read_sheathed() -> bool {
         false
     }
@@ -7028,7 +7166,17 @@ mod platform {
         super::Input::default()
     }
     pub fn publish(_: &str) {}
+    /// There is no admin panel natively; `ARENA_PROVING` opens the Proving
+    /// Ground there, for offscreen stills.
+    pub fn read_admin() -> Option<String> {
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        let mut asked = None;
+        ASKED.call_once(|| asked = std::env::var("ARENA_PROVING").ok());
+        asked
+    }
+    pub fn admin_state(_: &str) {}
     pub fn interact_unit(_: &str) {}
+    pub fn interact_station(_: &str) {}
     /// The VFX lab is opened natively through `vfx_lab::native::run`,
     /// whose picker is the keyboard and the window's title.
     pub fn lab_request() -> Option<String> {
@@ -7041,6 +7189,9 @@ mod platform {
     pub fn lab_show(_: usize) {}
     /// Tests stand in for the browser's socket through these: the feed's
     /// frames are consumed when read.
+    /// Held by each test that feeds the network: they share one feed.
+    #[cfg(test)]
+    pub static NETWORK_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
     pub static NETWORK: std::sync::Mutex<Option<super::network::Feed>> =
         std::sync::Mutex::new(None);
     pub static SENT: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(Vec::new());

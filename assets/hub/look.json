@@ -1,0 +1,35 @@
+{
+  "arrivalPitch": 0.085,
+  "keyLight": 1300,
+  "keyColor": [1, 0.88, 0.73],
+  "keyAngles": [40, -55],
+  "fillLight": 1150,
+  "fillColor": [0.66, 0.74, 1],
+  "fillAngles": [120, 30],
+  "fillAround": 0.4,
+  "ambient": 120,
+  "skyLight": 1200,
+  "skyBrightness": 300,
+  "haze": {
+    "mistColor": [0.3, 0.31, 0.36],
+    "mist": 0.007,
+    "sunScatter": 0.35,
+    "sunSpread": 8,
+    "shafts": 0.16,
+    "air": 0.05,
+    "airAbove": 0.03,
+    "airLight": 3.0,
+    "steps": [6, 24]
+  },
+  "vapour": {
+    "wind": [0.32, -0.14],
+    "smokeColor": [0.012, 0.012, 0.014],
+    "smokeLit": [0.2, 0.085, 0.035],
+    "smoke": 1.0,
+    "mistColor": [0.13, 0.14, 0.17],
+    "mist": 0.48,
+    "warm": 0.13,
+    "cold": 0.07
+  },
+  "contrast": 1.02
+}

@@ -119,7 +119,7 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   const launcher = screen.getByRole("navigation", { name: "Windows" });
   // One row of icon buttons, only icons (no keys on them), the game menu last.
   const buttons = within(launcher).getAllByRole("button");
-  expect(buttons.map((b) => b.textContent)).toEqual(Array(9).fill(""));
+  expect(buttons.map((b) => b.textContent)).toEqual(Array(8).fill(""));
   expect(buttons.every((b) => b.querySelector("img.launcher-icon"))).toBe(true);
   expect(buttons.map((b) => b.dataset.menu)).toEqual([
     "play",
@@ -129,7 +129,6 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
     "inventory",
     "spells",
     "rites",
-    "customize",
     "menu",
   ]);
   await user.click(within(launcher).getByRole("button", { name: "Spells" }));
@@ -162,7 +161,7 @@ it("opens Spells with the existing P binding and names it in binding settings", 
   expect(preferences.get().profiles[0].config.bindings.spellbook[0]?.code).toBe("KeyP");
 });
 
-it("opens the Character window with U, from the launcher and from the game menu", async () => {
+it("opens the Character window with U and from the launcher, not from the game menu", async () => {
   const user = userEvent.setup();
   render(<App />);
   expect(preferences.get().profiles[0].config.bindings.character[0]?.code).toBe("KeyU");
@@ -176,11 +175,9 @@ it("opens the Character window with U, from the launcher and from the game menu"
   await user.click(screen.getByRole("button", { name: "Close Character" }));
   await user.keyboard("{Escape}");
   const menu = screen.getByRole("dialog", { name: "Game menu" });
-  await user.click(within(menu).getByRole("button", { name: "Character" }));
-  expect(screen.queryByRole("dialog", { name: "Game menu" })).toBeNull();
-  expect(screen.getByRole("dialog", { name: "Character" })).toBeTruthy();
+  expect(within(menu).queryByRole("button", { name: "Character" })).toBeNull();
+  await user.keyboard("{Escape}");
   // It is named, and rebindable, in the binding settings.
-  await user.click(screen.getByRole("button", { name: "Close Character" }));
   await user.keyboard("o");
   await user.click(screen.getByRole("button", { name: "Keybindings" }));
   await user.type(screen.getByLabelText("Search actions"), "character");

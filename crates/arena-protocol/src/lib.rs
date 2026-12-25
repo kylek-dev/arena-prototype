@@ -643,7 +643,15 @@ pub const PROTOCOL_VERSION: u16 = 58;
 ///     (ADR 0175).
 /// 72: a player who runs straight into something stops at it and is not
 ///     pushed aside; what they graze they still glide past (ADR 0190).
-pub const RULES_VERSION: u32 = 72;
+/// 73: health comes back out of combat, resources may regenerate at another
+///     rate there, and helping a friend in combat or a summon's fight holds
+///     a player in combat (ADR 0191).
+/// 75: the hub is the close of the Black Minster, a new and smaller map
+///     (ADR 0195).
+/// 76: in the hub a body stops at the stone it faces: the forge's bay, the
+///     mirror's niche, the gate's and the minster's fronts and the altar's
+///     steps are walked up to their walls (ADR 0195 amended).
+pub const RULES_VERSION: u32 = 76;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

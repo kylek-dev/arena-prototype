@@ -112,7 +112,7 @@ export function measureFrames(ready: () => boolean) {
     const active = ready() && !document.hidden;
     if (active && last !== null) timing.add(now, now - last);
     last = active ? now : null;
-    if (debugEnabled && diagnosticsVisible.get() && now - published >= 250) {
+    if (diagnosticsVisible.get() && now - published >= 250) {
       frameTiming.set(summary(now));
       published = now;
     }

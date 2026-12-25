@@ -11,7 +11,6 @@ export type GraphicsPreset = "low" | "medium" | "high" | "ultra";
 export interface GraphicsPreferences {
   version: 1;
   antialiasing: Antialiasing;
-  modelDetail: "low" | "high";
   bloom: boolean;
   shadows: ShadowQuality;
   ambientOcclusion: boolean;
@@ -47,7 +46,6 @@ export const shadowQualities: readonly ShadowQuality[] = ["off", "low", "medium"
 export const defaultGraphics: GraphicsPreferences = {
   version: 1,
   antialiasing: "msaa4",
-  modelDetail: "high",
   bloom: true,
   shadows: "high",
   ambientOcclusion: true,
@@ -64,28 +62,24 @@ export function supportsAntialiasing(mode: Antialiasing, renderer: Renderer | un
 const presets: Record<GraphicsPreset, Omit<GraphicsPreferences, "version">> = {
   low: {
     antialiasing: "fxaa",
-    modelDetail: "low",
     bloom: false,
     shadows: "low",
     ambientOcclusion: false,
   },
   medium: {
     antialiasing: "smaa",
-    modelDetail: "high",
     bloom: true,
     shadows: "medium",
     ambientOcclusion: true,
   },
   high: {
     antialiasing: "msaa4",
-    modelDetail: "high",
     bloom: true,
     shadows: "high",
     ambientOcclusion: true,
   },
   ultra: {
     antialiasing: "taa",
-    modelDetail: "high",
     bloom: true,
     shadows: "ultra",
     ambientOcclusion: true,
@@ -125,7 +119,6 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
   if (
     v.version !== 1 ||
     !antialiasingModes.includes(v.antialiasing as Antialiasing) ||
-    (v.modelDetail !== "low" && v.modelDetail !== "high") ||
     (v.bloom !== undefined && typeof v.bloom !== "boolean") ||
     (v.shadows !== undefined &&
       typeof v.shadows !== "boolean" &&
@@ -147,7 +140,6 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
   return {
     version: 1,
     antialiasing: v.antialiasing as Antialiasing,
-    modelDetail: v.modelDetail,
     bloom: v.bloom !== false,
     // Preferences saved before shadows existed turn them on; those saved
     // when shadows were on or off keep that at the quality shipped then.
@@ -169,7 +161,7 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
 export function graphicsValues(value: GraphicsPreferences, reducedMotion = false): number[] {
   return [
     value.antialiasing === "msaa4" ? 4 : 1,
-    value.modelDetail === "high" ? 1 : 0,
+    1, // the stand-in characters' detail, a setting until ADR 0198
     value.bloom ? 1 : 0,
     value.shadows === "off" ? 0 : 1,
     antialiasingModes.indexOf(value.antialiasing),

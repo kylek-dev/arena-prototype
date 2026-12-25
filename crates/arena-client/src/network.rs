@@ -154,6 +154,17 @@ pub enum Shown {
         /// Started over (`AuraRefreshed`) rather than laid.
         refreshed: bool,
     },
+    /// `actor`'s `spell` took `aura_caster`'s `aura` off `target`: a purge
+    /// or a cleanse that moves harm onto its caster draws it
+    /// ([`crate::spell_vfx::on_dispelled`]); `aura_caster` is `None` when
+    /// the view does not hold that unit.
+    Dispelled {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+        aura_caster: Option<usize>,
+        aura: SpellId,
+    },
     /// `actor`'s strain of `spell` jumped from `from` to `to` (ADR 0116),
     /// for its thread (ADR 0127: Catching Fever).
     Spread {
@@ -1405,14 +1416,19 @@ impl Session {
                 actor,
                 target,
                 spell,
-                ..
-            } if crate::spell_vfx::purges(spell.into()) => Shown::Applied {
-                actor: local(actor)?,
-                target: local(target)?,
-                spell: spell.into(),
-                effect: None,
-                refreshed: false,
-            },
+                aura_caster,
+                aura,
+            } if crate::spell_vfx::purges(spell.into())
+                || crate::spell_vfx::transfers(spell.into()) =>
+            {
+                Shown::Dispelled {
+                    actor: local(actor)?,
+                    target: local(target)?,
+                    spell: spell.into(),
+                    aura_caster: local(aura_caster),
+                    aura: aura.into(),
+                }
+            }
             WireEvent::Spread {
                 actor,
                 from,
@@ -1813,6 +1829,16 @@ impl Session {
             logged,
             world: a.world.clone(),
         })
+    }
+
+    /// The connection it last heard from.
+    pub fn generation(&self) -> Option<u32> {
+        self.greeted
+    }
+
+    /// Whether the server's world or match is there to be drawn.
+    pub fn stands(&self) -> bool {
+        self.hub || !self.snapshots.is_empty()
     }
 
     /// Whether this connection is in a hub world (ADR 0057).

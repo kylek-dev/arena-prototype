@@ -216,33 +216,91 @@
   font-size: 11px;
   color: var(--gray-11);
 }
-.inventory-count {
-  margin: 0;
-}
 .inventory-status {
   margin: 0;
   min-height: 1.4em;
   font-size: 12px;
   color: var(--gray-11);
 }
-.inventory-section-title {
-  margin: 0;
+
+/* The published drop rates: a quiet line that opens onto the numbers. */
+.drop-rates {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.drop-rates-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--gray-11);
+}
+.drop-rates-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: var(--cursor-game-set);
+}
+.drop-rates-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid var(--pal-gold-4);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.drop-rates-toggle[aria-expanded="true"]::after {
+  margin-top: 3px;
+  rotate: 225deg;
+}
+.drop-rates-toggle:is(:hover, [aria-expanded="true"]) {
+  color: var(--pal-gold-5);
+}
+.drop-rates-toggle:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: 2px;
+}
+.drop-rates-tables {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.drop-rates-tables[hidden] {
+  display: none;
+}
+.drop-rates-tables h4 {
+  margin: 0 0 3px;
   color: var(--pal-gold-4);
   font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
-.inventory-odds summary {
-  cursor: var(--cursor-game-set);
-  font-size: 13px;
+.drop-rates-tables dl {
+  margin: 0;
 }
-.inventory-odds ul {
-  margin: 6px 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
-  font-size: 12px;
+.drop-rates-tables dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 18px;
+}
+.drop-rates-tables dt {
+  color: var(--rarity, var(--gray-12));
+}
+.drop-rates-tables dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.drop-rates-tables p {
+  margin: 0;
+  color: var(--gray-11);
 }
 
 /* An item's icon: its painted square, or a tile in its rarity's colour
@@ -274,42 +332,11 @@
   color: var(--rarity, var(--gray-12));
 }
 
-/* Rows of items (Collection): a small icon, the name in
-   its rarity's colour, whether it is owned at the right. */
-.item-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.item-row {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 8px 3px 3px;
-  font-size: 13px;
-}
-.item-row > .item-icon {
-  width: 34px;
-  height: 34px;
-  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
-}
-.item-kind {
-  color: var(--gray-11);
-  font-size: 12px;
-}
-
-/* The bags: square slots like the action bar's (the stone kit's), a
-   filled one ringed in its rarity's colour. */
+/* The bags: square slots like the action bar's (the stone kit's), as wide as
+   the window lets them, a filled one ringed in its rarity's colour. The size
+   is the dragged picture's. */
 .bags {
   --bag-slot-size: 40px;
-}
-.bags-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 .bags-count {
   font-variant-numeric: tabular-nums;
@@ -317,21 +344,22 @@
 .bag-grid {
   display: grid;
   gap: 2px;
-  justify-content: start;
-  justify-self: start;
   padding: 4px;
 }
 .bag-slot {
   position: relative;
-  width: var(--bag-slot-size);
-  height: var(--bag-slot-size);
+  width: 100%;
+  aspect-ratio: 1;
   box-sizing: border-box;
   touch-action: none;
   user-select: none;
-  cursor: grab;
+  cursor: var(--cursor-grab);
+}
+.bag-slot:active {
+  cursor: var(--cursor-grabbing);
 }
 .bag-slot.empty {
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .bag-slot:hover:not(.empty) {
   --kit-ring: var(--rarity);
@@ -437,18 +465,7 @@
   opacity: 0.6;
 }
 
-/* The Titles tab: the name as shown, then each title as it reads. */
-.title-preview {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-}
-.title-preview-name {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--gray-12);
-}
+/* The Titles tab: each title as it reads with the name. */
 .title-list {
   margin: 0;
   padding: 0;
@@ -477,61 +494,63 @@
   color: var(--gray-11);
 }
 
-/* The Forge tab (ADR 0150): square rows like the item list, the rarity's colour on the name only. */
-.forge ul {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.forge-row {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 8px;
-  font-size: 13px;
-}
-.forge-name {
-  color: var(--rarity);
-}
-.forge-row > .item-icon {
-  width: 28px;
-  height: 28px;
-  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
-}
-.forge-label {
-  display: grid;
-  min-width: 0;
-}
-.forge-name {
-  white-space: nowrap;
+/* The forge's window (ADR 0193): the infusions' list, and under it the
+   wallet beside the button that forges. */
+.forge-window .dock-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-right: 0;
+  padding: 12px 0 0;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.forge-kind,
-.forge-owned {
-  color: var(--gray-11);
-  font-size: 12px;
+.forge-window .dock-window-body > :not(.forge) {
+  margin-inline: 14px;
 }
-.forge-kind,
+.forge {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.forge-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The scrollbar keeps clear of the window's frame. */
+  --kit-panel-right: 10px;
+  margin-right: 4px;
+  padding: 0 10px 0 14px;
+  overflow-y: auto;
+}
 .forge-price {
-  white-space: nowrap;
-}
-.forge-price {
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  text-align: right;
+  color: var(--pal-obsidian-12);
 }
-.forge-row.short .forge-price {
-  color: var(--gray-11);
+.forge-price[data-short="true"] {
+  color: var(--pal-ember-5);
+}
+.forge-anvil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  flex: none;
+  margin: 0 2px 1px;
+  padding: 18px 12px 9px;
 }
 .forge-result {
-  margin: 6px 0 0;
+  grid-column: 1 / -1;
+  margin: 0;
   min-height: 1.4em;
-  font-size: 12px;
-  color: var(--gray-11);
+  font-size: 13px;
+  color: var(--pal-gold-5);
+}
+.forge-make {
+  min-width: 140px;
+  min-height: 46px;
+  font: inherit;
+  font-size: 16px;
 }
 /* In-game notices (ADRs 0089, 0090): what a match paid, a rank change and
    a party member's drop, stacked under the queue bar. Square corners and

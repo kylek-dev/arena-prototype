@@ -275,7 +275,7 @@ it("the queue bar shows the queue, time waited, expected wait and players, with 
   expect(bar.textContent).toContain("In queue · 3v3");
   expect(bar.textContent).toContain("1:23");
   expect(bar.textContent).toContain("Expected wait about 3 min · 4 players in queue");
-  fireEvent.click(within(bar).getByRole("button", { name: "Cancel" }));
+  fireEvent.click(within(bar).getByRole("button", { name: "Leave queue" }));
   expect(fake.sent().at(-1)).toEqual({ type: "cancel" });
   fake.say({ type: "stopped", reason: "cancelled" });
   fake.say(ALONE);
@@ -326,7 +326,7 @@ it("the match-ready window counts down, shows acceptances and takes Accept or De
   expect(window.hasAttribute("data-keyboard-owner")).toBe(false);
   fireEvent.click(within(window).getByRole("button", { name: "Accept" }));
   expect(fake.sent().at(-1)).toEqual({ type: "accept" });
-  expect(window.textContent).toContain("You have accepted. Waiting for");
+  expect(window.textContent).toContain("Waiting for players:");
   expect(within(window).queryByRole("button", { name: "Decline" })).toBeNull();
   // Someone did not accept: the window closes and the bar explains.
   fake.say({ type: "requeued", mode: "2v2" });
@@ -357,8 +357,13 @@ it("a party member waits for the leader to choose the queue", () => {
   act(() => fake.queue.joinParty("K7P2QX"));
   fake.open();
   fake.say({ type: "party", code: "K7P2QX", members: 2, leader: false, queue: null });
-  expect(screen.getByText("The party leader selects the queue.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "2v2" })).toBeNull();
+  expect(screen.getByText("Only the party leader can queue.")).toBeTruthy();
+  // The queues are there to see, and start nothing.
+  const pairs = screen.getByRole("button", { name: "2v2" });
+  expect(pairs.getAttribute("aria-disabled")).toBe("true");
+  const sent = fake.sent().length;
+  fireEvent.click(pairs);
+  expect(fake.sent()).toHaveLength(sent);
 });
 
 it("the bar explains why online play stopped and can be dismissed", () => {
@@ -366,7 +371,7 @@ it("the bar explains why online play stopped and can be dismissed", () => {
   render(<QueueBar />);
   act(() => fake.queue.queue("1v1"));
   fake.drop();
-  expect(screen.getByRole("status").textContent).toContain("The matchmaker could not be reached");
+  expect(screen.getByRole("status").textContent).toContain("The server could not be reached");
   fireEvent.click(screen.getByRole("button", { name: "OK" }));
   expect(screen.queryByRole("status")).toBeNull();
 });
@@ -433,15 +438,17 @@ it("the Play window switches to ranked queues, with each bracket's standing", as
   expect(reads).toEqual([]);
   await act(async () => fireEvent.click(within(kind).getByRole("radio", { name: "Ranked" })));
   expect(reads).toEqual(["/api/ranked"]);
-  expect(screen.getByText("Preseason").closest("p")?.textContent).toBe(
-    "PreseasonRatings never decay",
-  );
-  const pairs = screen.getByRole("button", { name: "Ranked 2v2, Vanguard II · 1450" });
+  expect(screen.getByText("Preseason").closest("p")?.textContent).toBe("Preseason");
+  const pairs = screen.getByRole("button", {
+    name: "Ranked 2v2, Vanguard II · 1450, 0 won · 0 lost",
+  });
   expect(pairs.textContent).toContain("Vanguard II1450 points");
   const solo = screen.getByRole("button", { name: "Ranked 1v1, Unrated · 5 placement matches" });
   expect(solo.textContent).toContain("Unrated");
   expect(solo.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(0);
-  const trios = screen.getByRole("button", { name: "Ranked 3v3, Placements · 2 of 5 played" });
+  const trios = screen.getByRole("button", {
+    name: "Ranked 3v3, Placements · 2 of 5 played, 0 won · 0 lost",
+  });
   expect(trios.textContent).toContain("Placements");
   expect(trios.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(2);
   fireEvent.click(pairs);
@@ -452,12 +459,12 @@ it("the Play window switches to ranked queues, with each bracket's standing", as
   expect(screen.getByRole("status", { name: "Queue" }).textContent).toContain(
     "In queue · Ranked 2v2",
   );
-  expect(screen.getByText("Searching for a ranked 2v2 match.")).toBeTruthy();
+  expect(screen.getByText("Searching: ranked 2v2")).toBeTruthy();
   // A leaver's refusal is told in the window.
   fake.say({ type: "stopped", reason: "cancelled" });
   fake.say(ALONE);
   fake.say({ type: "refused", code: "ranked_locked" });
-  expect(screen.getByText(/ranked is closed to you for a few minutes/)).toBeTruthy();
+  expect(screen.getByText(/Ranked is locked for a few minutes/)).toBeTruthy();
 });
 
 it("a guest sees ranked closed until they log in", async () => {
@@ -466,9 +473,7 @@ it("a guest sees ranked closed until they log in", async () => {
   playTab.set("queue");
   rankedChosen.set(true);
   render(<PlayWindow />, { wrapper: TooltipProvider });
-  expect(screen.getAllByText("Log in on the launcher page to play ranked.").length).toBeGreaterThan(
-    0,
-  );
+  expect(screen.getAllByText("Log in from the launcher to play ranked.").length).toBeGreaterThan(0);
   const button = screen.getByRole("button", { name: /^Ranked 1v1/ });
   expect(button.getAttribute("aria-disabled")).toBe("true");
 });
@@ -531,7 +536,7 @@ describe("rewards, rank changes and party drops in game", () => {
     fake.say(rewarded(EPIC));
     const notice = screen.getByRole("status", { name: "Match rewards" });
     expect(notice.textContent).toContain("+150 experience");
-    expect(notice.textContent).toContain("Epic drop!");
+    expect(notice.textContent).toContain("Epic drop");
     expect(notice.textContent).toContain("Epic spell look: Quell: Frostbind");
     expect(chatText(fake)).toEqual([
       "Rewards: +150 experience, +40 Marks, +30 Glory.",

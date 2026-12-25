@@ -9,6 +9,10 @@
 //! (the line from the caster toward its target): the warning ADR 0102
 //! gives a telegraph, for a cast's own time (the Tidesinger's kit file).
 //! Unlit, just above the floor and under the reticle, palette colours.
+//! A spell whose look asks for `decal = "outline"` (visuals.toml) draws no
+//! fill in any phase, and its zone's ring as a thin, soft line, so the
+//! look's own pool fills the circle; its telegraph and warning rings stay
+//! as every area's, so the danger still reads.
 //! Presentation only: the areas and casts are the server's state. Cone
 //! telegraphs and a line's lasting area are not drawn yet (no data uses
 //! them).
@@ -36,6 +40,9 @@ const STACK: f32 = 0.0004;
 const STACK_LEVELS: usize = 32;
 /// Over-bright, so the thresholded bloom gives the ring a soft glow.
 const GLOW: f32 = 1.4;
+/// An outline zone's ring (`decal = "outline"`): a line this wide (m),
+/// brightest along its middle and fading to nothing at both edges.
+const OUTLINE_BAND: f32 = 0.14;
 
 /// One decal to draw: where, its outline, whose and in which phase.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,6 +51,8 @@ pub(crate) struct Decal {
     pub(crate) footprint: Footprint,
     pub(crate) hostile: bool,
     pub(crate) phase: Phase,
+    /// Its spell's look asks for the outline alone (`decal = "outline"`).
+    pub(crate) outline: bool,
 }
 
 /// A decal's outline on the floor.
@@ -74,6 +83,14 @@ pub(crate) fn radius_of(spell: arena_sim::spells::SpellId) -> Option<u32> {
     }
 }
 
+/// Whether `spell`'s look draws its decals as an outline alone.
+fn outline(spell: arena_sim::spells::SpellId) -> bool {
+    crate::spell_vfx::registry::Registry::embedded()
+        .look(spell)
+        .decal
+        == crate::spell_vfx::fx_data::DecalStyle::Outline
+}
+
 /// Every circle area in `arena`, owner by owner, hostile when its owner is
 /// on the other side from the player (actor 0).
 pub(crate) fn decals(arena: &Arena) -> Vec<Decal> {
@@ -92,6 +109,7 @@ pub(crate) fn decals(arena: &Arena) -> Vec<Decal> {
                     },
                     hostile,
                     phase: area.phase(),
+                    outline: outline(area.spell),
                 })
             })
         })
@@ -109,13 +127,15 @@ pub(crate) fn flaring(arena: &Arena) -> Vec<Decal> {
         .flat_map(|(owner, fighter)| {
             let hostile = arena.team(owner) != own;
             fighter.anchors.iter().filter_map(move |anchor| {
+                let spell = anchor.flare?.spell;
                 Some(Decal {
                     at: world(anchor.centre),
                     footprint: Footprint::Circle {
-                        radius_mm: crate::spell_vfx::circle(anchor.flare?.spell)?,
+                        radius_mm: crate::spell_vfx::circle(spell)?,
                     },
                     hostile,
                     phase: Phase::Warning,
+                    outline: outline(spell),
                 })
             })
         })
@@ -179,6 +199,7 @@ pub(crate) fn casting(arena: &Arena, shows: impl Fn(usize) -> bool) -> Vec<Decal
                 footprint,
                 hostile,
                 phase: Phase::Telegraph,
+                outline: outline(cast.spell),
             })
         })
         .collect()
@@ -192,13 +213,16 @@ pub(crate) struct DecalPart {
 }
 
 /// Materials by [ally, hostile] × [telegraph, warning, zone], for the ring
-/// and the fill; rings by (radius mm, zone), strips' frames by (length mm,
-/// width mm), and the unit disc and strip for fills.
+/// and the fill, and by side for an outline zone's soft line; rings by
+/// (radius mm, zone), outline lines by radius mm, strips' frames by
+/// (length mm, width mm), and the unit disc and strip for fills.
 #[derive(Resource)]
 pub(crate) struct DecalAssets {
     ring: [[Handle<StandardMaterial>; 3]; 2],
     fill: [[Handle<StandardMaterial>; 3]; 2],
+    soft: [Handle<StandardMaterial>; 2],
     rings: HashMap<(u32, bool), Handle<Mesh>>,
+    lines: HashMap<u32, Handle<Mesh>>,
     frames: HashMap<(u32, u32), Handle<Mesh>>,
     disc: Handle<Mesh>,
     strip: Handle<Mesh>,
@@ -224,6 +248,16 @@ fn look(hostile: bool, phase: Phase) -> [(palette::Swatch, f32); 2] {
         (false, Phase::Telegraph) => [(TEAL_4, 0.7), (TEAL_3, 0.06)],
         (false, Phase::Warning) => [(TEAL_5, 0.9), (TEAL_4, 0.22)],
         (false, Phase::Zone) => [(TEAL_3, 0.7), (TEAL_2, 0.2)],
+    }
+}
+
+/// An outline zone's soft line (`decal = "outline"`): its side's swatch
+/// and its opacity along the middle of the line.
+fn outline_look(hostile: bool) -> (palette::Swatch, f32) {
+    if hostile {
+        (palette::EMBER_3, 0.7)
+    } else {
+        (palette::TEAL_4, 0.6)
     }
 }
 
@@ -263,10 +297,16 @@ pub(crate) fn spawn(
     };
     let ring = set(0);
     let fill = set(1);
+    let soft = [false, true].map(|hostile| {
+        let (swatch, alpha) = outline_look(hostile);
+        material(swatch, alpha)
+    });
     DecalAssets {
         ring,
         fill,
+        soft,
         rings: HashMap::new(),
+        lines: HashMap::new(),
         frames: HashMap::new(),
         disc: meshes.add(annulus(0.0, 1.0)),
         strip: meshes.add(frame(1.0, 1.0, 0.5)),
@@ -301,13 +341,26 @@ pub(crate) fn place(
             *visibility = Visibility::Hidden;
             continue;
         };
+        // An outline draws no fill, in any phase.
+        if decal.outline && !part.ring {
+            *visibility = Visibility::Hidden;
+            continue;
+        }
         let zone = decal.phase == Phase::Zone;
-        let band = if zone { ZONE_BAND } else { TELEGRAPH_BAND };
+        // An outline zone's ring is the soft line.
+        let soft = zone && decal.outline;
+        let band = match (zone, soft) {
+            (_, true) => OUTLINE_BAND,
+            (true, false) => ZONE_BAND,
+            (false, _) => TELEGRAPH_BAND,
+        };
         let at = decal.at + Vec3::Y * (LIFT + STACK * (part.index % STACK_LEVELS) as f32);
         let side = usize::from(decal.hostile);
         let phase = phase_index(decal.phase);
         let (wanted_material, rotation) = (
-            if part.ring {
+            if soft {
+                assets.soft[side].clone()
+            } else if part.ring {
                 assets.ring[side][phase].clone()
             } else {
                 assets.fill[side][phase].clone()
@@ -321,6 +374,15 @@ pub(crate) fn place(
         // frame's own plane, where the two would flicker).
         let mut inset = Vec3::ZERO;
         let (wanted_mesh, scale) = match (decal.footprint, part.ring) {
+            (Footprint::Circle { radius_mm }, true) if soft => {
+                let metres = radius_mm as f32 / 1000.0;
+                let line = assets
+                    .lines
+                    .entry(radius_mm)
+                    .or_insert_with(|| meshes.add(soft_line(metres, OUTLINE_BAND)))
+                    .clone();
+                (line, Vec3::ONE)
+            }
             (Footprint::Circle { radius_mm }, true) => {
                 let metres = radius_mm as f32 / 1000.0;
                 let inner = (metres - band).max(0.0);
@@ -399,6 +461,50 @@ pub(crate) fn place(
         }
         assets.spawned += 1;
     }
+}
+
+/// A soft line round a circle of `radius` (m), `band` wide inward from it:
+/// opaque along its middle, fading to nothing at both edges (vertex
+/// alpha, which the material multiplies).
+fn soft_line(radius: f32, band: f32) -> Mesh {
+    use bevy::{
+        asset::RenderAssetUsages,
+        mesh::{Indices, PrimitiveTopology},
+    };
+    const SEGMENTS: u32 = 128;
+    let band = band.min(radius);
+    let loops = [
+        (radius - band, 0.0),
+        (radius - band * 0.5, 1.0),
+        (radius, 0.0),
+    ];
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut colors: Vec<[f32; 4]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    for step in 0..SEGMENTS {
+        let angle = step as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
+        let (sin, cos) = angle.sin_cos();
+        for (r, alpha) in loops {
+            positions.push([cos * r, 0.0, sin * r]);
+            colors.push([1.0, 1.0, 1.0, alpha]);
+        }
+        let next = (step + 1) % SEGMENTS;
+        for lane in 0..2 {
+            let (a, b) = (step * 3 + lane, step * 3 + lane + 1);
+            let (c, d) = (next * 3 + lane, next * 3 + lane + 1);
+            indices.extend([a, c, b, b, c, d]);
+        }
+    }
+    let count = positions.len();
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::default(),
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; count])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, vec![[0.0, 0.0]; count])
+    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, colors)
+    .with_inserted_indices(Indices::U32(indices))
 }
 
 /// A level rectangle's outline from the origin along +Z: `length` long,
@@ -503,12 +609,14 @@ mod tests {
                     footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: false,
                     phase: Phase::Telegraph,
+                    outline: false,
                 },
                 Decal {
                     at: Vec3::new(-1.0, 0.0, 4.0),
                     footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: true,
                     phase: Phase::Zone,
+                    outline: false,
                 },
             ]
         );
@@ -628,5 +736,95 @@ mod tests {
             assert_eq!(ring.at, Vec3::new(2.0, 0.0, 0.0));
             assert_eq!(ring.phase, Phase::Warning);
         }
+    }
+
+    #[test]
+    fn an_outline_look_draws_no_fill_and_its_zone_as_a_soft_line() {
+        let seated = Arena::seated(
+            arena_map::colosseum().layout,
+            &[Class::Bloodbinder, Class::Bloodbinder],
+        )
+        .unwrap();
+        let mut fighters = seated.fighters().to_vec();
+        // The player's healing pool, and the enemy's root pool in its
+        // warning (its last 20 ticks of delay).
+        fighters[0].areas = vec![area(
+            "crimson_font",
+            Stage::Zone,
+            60,
+            Position { x: 2_000, z: 0 },
+        )];
+        fighters[1].areas = vec![area(
+            "congealing_pool",
+            Stage::Telegraph,
+            5,
+            Position { x: -2_000, z: 0 },
+        )];
+        let arena = Arena::restore(seated.layout().clone(), 0, fighters, None).unwrap();
+        let drawn = decals(&arena);
+        assert!(drawn.iter().all(|decal| decal.outline), "{drawn:?}");
+        assert_eq!(drawn[1].phase, Phase::Warning);
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .insert_resource(Practice { arena, ..default() })
+            .add_systems(Update, place);
+        let world = app.world_mut();
+        let assets = world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            world.resource_scope(|_, mut materials: Mut<Assets<StandardMaterial>>| {
+                spawn(&mut meshes, &mut materials)
+            })
+        });
+        let (ring, soft) = (assets.ring.clone(), assets.soft.clone());
+        app.world_mut().insert_resource(assets);
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let mut parts: Vec<_> = world
+            .query::<(
+                &DecalPart,
+                &Visibility,
+                &Mesh3d,
+                &MeshMaterial3d<StandardMaterial>,
+            )>()
+            .iter(world)
+            .map(|(part, v, mesh, m)| (*part, *v, mesh.0.clone(), m.0.clone()))
+            .collect();
+        parts.sort_by_key(|(part, ..)| (part.index, !part.ring));
+        let visible: Vec<_> = parts
+            .iter()
+            .map(|(part, v, ..)| (part.ring, *v == Visibility::Inherited))
+            .collect();
+        // Rings only: no fill in the zone or the warning.
+        assert_eq!(
+            visible,
+            [(true, true), (false, false), (true, true), (false, false)]
+        );
+        // The zone's ring is the side's soft line; the warning's ring is
+        // every area's, so the danger still reads.
+        assert_eq!(parts[0].3, soft[0]);
+        assert_eq!(parts[2].3, ring[1][1]);
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        let line = meshes.get(&parts[0].2).unwrap();
+        let Some(bevy::mesh::VertexAttributeValues::Float32x4(colors)) =
+            line.attribute(Mesh::ATTRIBUTE_COLOR)
+        else {
+            panic!("the soft line fades by vertex alpha");
+        };
+        assert!(colors.iter().any(|c| c[3] == 0.0) && colors.iter().any(|c| c[3] == 1.0));
+        let radius = line
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+            .unwrap()
+            .as_float3()
+            .unwrap()
+            .iter()
+            .map(|p| Vec2::new(p[0], p[2]).length())
+            .fold((f32::MAX, 0.0f32), |(a, b), r| (a.min(r), b.max(r)));
+        assert!((radius.1 - 5.0).abs() < 1e-3 && (radius.1 - radius.0 - OUTLINE_BAND).abs() < 1e-3);
+        // Softer than a zone's ring: no more opaque, and thinner.
+        for hostile in [false, true] {
+            assert!(outline_look(hostile).1 <= look(hostile, Phase::Zone)[0].1);
+        }
+        const { assert!(OUTLINE_BAND / 2.0 < ZONE_BAND) };
     }
 }

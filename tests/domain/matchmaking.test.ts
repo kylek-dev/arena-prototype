@@ -176,7 +176,7 @@ describe("queue wording", () => {
       players: "3 players in queue",
     });
     expect(queueStatus({ ...queued, expectedMs: null, waiting: 1 }, 1000)).toMatchObject({
-      expected: "Not enough recent matches to estimate",
+      expected: "Wait unknown",
       players: "1 player in queue",
     });
   });
@@ -205,10 +205,8 @@ describe("queue wording", () => {
       at({ party: { code: "K7P2QX", members, leader, mates: [] } });
     expect(queueBlocked(IDLE_QUEUE, "1v1")).toBeNull();
     expect(queueBlocked(party(2, true), "2v2")).toBeNull();
-    expect(queueBlocked(party(2, true), "1v1")).toBe("The 1v1 queue does not accept parties.");
-    expect(queueBlocked(party(3, true), "2v2")).toBe(
-      "This queue accepts parties of up to 2 players.",
-    );
+    expect(queueBlocked(party(2, true), "1v1")).toBe("1v1 is solo only.");
+    expect(queueBlocked(party(3, true), "2v2")).toBe("Parties of up to 2 only.");
     expect(queueBlocked(party(2, false), "3v3")).toContain("leader");
     expect(noticeText("not_accepted")).toContain("in time");
     expect(noticeText("member_declined")).toContain("party member declined");
@@ -344,7 +342,7 @@ describe("custom lobbies", () => {
       canStart: false,
       members: [{ id: 1, slot: "team_a", host: true, you: true, handle: null }],
     };
-    expect(lobbyReadinessText(lobby)).toBe("Need 1 more on Team B to start.");
+    expect(lobbyReadinessText(lobby)).toBe("Team B needs 1");
     expect(
       lobbyReadinessText({
         ...lobby,
@@ -354,7 +352,7 @@ describe("custom lobbies", () => {
           { id: 2, slot: "team_b", host: false, you: false, handle: null },
         ],
       }),
-    ).toBe("Both teams are full. Ready to start.");
+    ).toBe("Ready to start");
     expect(queueBlocked({ ...IDLE_QUEUE, lobby }, "1v1")).toContain("custom lobby");
   });
 });
@@ -420,17 +418,15 @@ it("names ranked queues and parses their messages and rating changes", () => {
     { ...rated, after: { ...standing, tier: "apex" } },
   ])
     expect(parseQueueMessage(JSON.stringify(bad))).toBeNull();
-  expect(noticeText("ranked_locked")).toContain("ranked is closed to you");
+  expect(noticeText("ranked_locked")).toContain("Ranked is locked");
   // A guest cannot queue ranked; the unranked queue stays open to them.
   expect(queueBlocked(IDLE_QUEUE, "ranked_1v1", false)).toBe(
-    "Log in on the launcher page to play ranked.",
+    "Log in from the launcher to play ranked.",
   );
   expect(queueBlocked(IDLE_QUEUE, "1v1", false)).toBeNull();
   expect(queueBlocked(IDLE_QUEUE, "ranked_1v1", true)).toBeNull();
   const party = { code: "K7P2QX", members: 2, leader: true, mates: [] };
-  expect(queueBlocked({ ...IDLE_QUEUE, party }, "ranked_1v1", true)).toBe(
-    "The 1v1 queue does not accept parties.",
-  );
+  expect(queueBlocked({ ...IDLE_QUEUE, party }, "ranked_1v1", true)).toBe("1v1 is solo only.");
   const searching: QueueState = { ...IDLE_QUEUE, phase: "queued", mode: "ranked_3v3", since: 0 };
   expect(queueStatus(searching, 0)?.title).toBe("In queue · Ranked 3v3");
 });

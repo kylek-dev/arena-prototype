@@ -193,6 +193,19 @@ out_of_combat_ms = 6_000
 min_rate_percent = -100
 max_rate_percent = 200
 
+# Health out of combat (ADR 0191): a living player regains this share
+# of maximum health a second, from the moment combat ends (above) until the
+# next blow, in even steps of `every_ms` (whole ticks, at most 1_000). Never
+# in stealth, and healing-taken modifiers change it like a heal. Summons and
+# practice posts do not regain any. The numbers are permille (5 is 0.5%, a
+# full bar in 200 s): `match_permille` counts in matches, `world_permille`
+# in hub worlds and local practice.
+# 0.5% everywhere: the user, 2026-12-25 ("should take like multiple mins")
+[health_regen]
+match_permille = 5
+world_permille = 5
+every_ms = 200
+
 # Summoned units (ADR 0110). A unit's `health_percent` is a share of
 # `reference_health`, the reference pool kit percentages are written
 # against (ADR 0091); class pools may differ from it (`health_pool` in each
@@ -326,7 +339,7 @@ id = "Lifeblood"
 id = "break_free"
 name = "Break Free"
 # Its tooltip (ADR 0121): placeholders are filled from the data.
-tooltip = "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay."
+tooltip = "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced."
 # Its painted icon (ADR 0120); every shared ability names one.
 icon_id = "break-free"
 target_type = "Self"

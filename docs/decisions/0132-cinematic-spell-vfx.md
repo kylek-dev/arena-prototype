@@ -78,7 +78,7 @@ Until an array is whole, nothing draws with it: without the painted layers the n
 
 ### Limits
 
-At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 meshes and ribbons a frame (1,200, 192 and 48), 96 impacts, 6 lights, ribbons of 60 m at most, a light's range 20 m, a hit pause 120 ms. Past a cap the oldest or the extra is dropped, never grown for.
+At most 16 emitters a moment (8 before), 2,400 particles, 384 sprites and 96 meshes and ribbons a frame (1,200, 192 and 48), 96 impacts, 6 lights, ribbons of 60 m at most, a light's range 20 m, a hit pause 120 ms. Past a cap the oldest or the extra is dropped, never grown for. Ordinary auras, queued first and standing for seconds, fill at most two thirds of the sprites and meshes (2026-12-24: six Bloodbinders in their lasting marks could fill all 96 and leave flights, zones and blows undrawn); what controls a unit, and links, may use the rest.
 
 ## Alternatives considered
 

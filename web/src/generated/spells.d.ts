@@ -1081,6 +1081,11 @@ export type PassiveRow = {
   /** Its painted icon (ADR 0120): `assets/icons/spells/<icon>-{128,256}.webp`;
    * null for a test passive without one, which shows a text symbol. */
   readonly icon: string | null;
+  /** What it does, in words (ADR 0121). */
+  readonly text?: string;
+  /** Without a `text`: the passive ability of its name whose tooltip says
+   * what it does (Brimming). Neither on a test passive. */
+  readonly ability?: SpellKey;
   /** Holds its `ability`'s auras while the class's `resource` is at least
    * `atLeast` (ADR 0108): Brimming at 80 Flux. Unit frames mark it on the
    * resource's bar; tooltips name it (`{threshold}`, ADR 0121). */

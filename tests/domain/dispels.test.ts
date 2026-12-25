@@ -74,7 +74,7 @@ describe("dispel types (ADR 0105)", () => {
     const none = aura({ debuff: false, dispel: "None", kind: "immunity" });
     const can = { colours: true, hostile: true, purges: MAGIC };
     expect(dispelView(magic, can)).toEqual({
-      label: "Magic: you can purge this",
+      label: "Magic, purgeable",
       type: "Magic",
       edge: "magic",
     });
@@ -89,7 +89,7 @@ describe("dispel types (ADR 0105)", () => {
     });
     // The option off: the words stay, the edge goes.
     expect(dispelView(magic, { ...can, colours: false })).toEqual({
-      label: "Magic: you can purge this",
+      label: "Magic, purgeable",
       type: "Magic",
     });
     // The player's and allies' buffs show nothing.

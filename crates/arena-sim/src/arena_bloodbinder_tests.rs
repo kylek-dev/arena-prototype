@@ -50,6 +50,8 @@ fn duel(team_size: usize) -> Arena {
     let classes = vec![Class::TestMelee; team_size * 2];
     let mut arena = Arena::seated(fixture(), &classes).unwrap();
     arena.set_auto_attacks(false);
+    // Exact health in every test (ADR 0191 has its own).
+    arena.health_permille = 0;
     arena.fighters[0] = Combatant::of_class(BLOODBINDER, AT, 0);
     for actor in 1..arena.fighters.len() {
         arena.fighters[actor].position = if actor % 2 == 1 {

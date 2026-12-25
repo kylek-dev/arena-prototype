@@ -62,3 +62,15 @@ Phase 3 Bloodbinder step e (`auto/bloodbinder-visuals`). The client now draws ea
 ## Amended 2026-12-21: Crimson Font heals its caster
 
 The user: "Crimson Font should allow you to also be healed from it ... clotting ward as well should also be applied to yourself as well." An ability with a `health_cost` may set `heals_caster`. Its heals then reach the caster, and its zone gives the caster a place, as an exception to Lifeprice (validation refuses `heals_caster` without a health cost). Crimson Font is the only such ability. Clotting Ward, a shield and not a heal, now targets `Friendly`, the caster included. The other health-cost heals still never land on their caster. Rules version 61.
+
+## Amended 2026-12-23: a link's own tether
+
+The user, on the Bloodbinder's links: the green line between the players should go, Communion of Blood's red swirl round both is enough, and Kinbond's (also seen in Threadwalk, which travels it) should be "a blood line connecting them instead of the green". A link spell's second-generation look may set `tether` (visuals.toml, `[fx.<id>]`): `"line"` (the default: the side-coloured placeholder above), `"hidden"` (none) or `"blood"`, a dark, wet strand of blood that sags and wavers, uneven in width, with slow crimson pulses running from the caster to the bearer and drops gathering under it and falling (`bond_tether.rs`; a camera-facing ribbon of vertex colours, unlit and alpha blended, the same on both web builds). Where two links bind one pair the most visible style is drawn. The strand kept no side colour (changed 2026-12-24, below). The registry refuses `tether` on a look none of whose abilities lays a link. Kinbond draws blood, Communion of Blood none. Hiding is unchanged: a tether still needs both ends shown and standing.
+
+### Amended 2026-12-24: whose bond it is, and none invisible
+
+Accepted in principle at the user's request 2026-12-24; the look is pending the user's review.
+
+- **The strand has a faint edge.** The user decided that Kinbond's cord must show whose it is: it keeps its blood and gains an edge in the colour the plain line uses (`bond_tether::side`, the one source; there is no player setting for these colours today, and one would belong there), teal for the viewer's team, ember for the other. The first version, a bright rim, was too strong for the user (2026-12-25), so the edge is now a thin, soft, less saturated band drawn behind the blood, which it never colours; it gives off no glow, and readable on a second look is enough. Its opacity is one number, `links.side_edge` in visuals.toml (0.5).
+- **Communion of Blood has the same edge.** On the aura of a link whose `tether` is `"hidden"`, the look's `accent` is the side's colour, at the same `links.side_edge`: one soft ring just outside the ring of blood at the waist. No line returns.
+- **A bond is never invisible.** A unit shows only a few auras (`auras_per_unit`). What controls it still comes first; a link's look now comes next, before every ordinary aura. Where such a look still has no place on either end that bears it, the plain line is drawn between the two until it has.

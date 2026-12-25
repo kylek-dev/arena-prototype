@@ -36,7 +36,11 @@ fn has_copy(path: &Path) -> bool {
     let folder = ["characters", "hub", "props", "textures"]
         .iter()
         .any(|folder| path.starts_with(folder));
-    image && folder && path != Path::new(crate::sky::PATH)
+    image
+        && folder
+        && ![crate::sky::PATH, crate::sky::DUSK_PATH]
+            .map(Path::new)
+            .contains(&path)
 }
 
 /// `a/b.jpg` to `a/b.jpg.ktx2`.

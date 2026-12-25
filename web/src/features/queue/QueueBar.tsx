@@ -79,7 +79,7 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
           )}
         </div>
         <Button size="1" variant="soft" color="gray" onClick={() => queue.cancel()}>
-          Cancel
+          Leave queue
         </Button>
       </div>
     );
@@ -97,8 +97,7 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
             </strong>
           </div>
           <div className="queue-bar-detail">
-            {state.lobby.members.length} {state.lobby.members.length === 1 ? "player" : "players"}{" "}
-            in the lobby.
+            {state.lobby.members.length} {state.lobby.members.length === 1 ? "player" : "players"}
           </div>
         </div>
         <Button

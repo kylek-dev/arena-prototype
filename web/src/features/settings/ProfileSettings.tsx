@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { parsePreferences } from "../../domain/preferences/schema";
+import { NOT_A_PROFILE, ProfileError, parsePreferences } from "../../domain/preferences/schema";
 import {
   importProfiles,
   profileTransition,
@@ -8,6 +8,9 @@ import {
 import { preferences, setPreferences, persistence, saveMessage } from "../../state/config";
 import { useStore } from "../../state/store";
 import { Group, Row } from "./controls";
+/** What to tell about a refusal; anything unexpected gets `other`. */
+const problem = (error: unknown, other: string) =>
+  error instanceof ProfileError ? error.message : other;
 export function ProfileSettings() {
   const p = useStore(preferences, (s) => s),
     save = useStore(saveMessage, (s) => s);
@@ -21,7 +24,7 @@ export function ProfileSettings() {
       setMessage("Profile updated.");
       setConfirm(null);
     } catch (e) {
-      setMessage(String(e));
+      setMessage(problem(e, "Something went wrong. Try again."));
     }
   }
   function exportProfiles() {
@@ -38,7 +41,7 @@ export function ProfileSettings() {
     <div className="settings-stack">
       <Group
         title="Profile"
-        description="Profiles hold your keys, bars, layout and interface settings. They stay in this browser; nothing syncs to your account."
+        description="Keys, bars, layout and interface settings. Saved in this browser."
       >
         <Row label="Active profile">
           <select value={p.active} onChange={(e) => run({ type: "select", id: e.target.value })}>
@@ -49,7 +52,7 @@ export function ProfileSettings() {
             ))}
           </select>
         </Row>
-        <Row label="Profile name" hint="For Create, Duplicate and Rename.">
+        <Row label="Profile name">
           <input maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
         </Row>
         <div className="settings-actions">
@@ -63,20 +66,20 @@ export function ProfileSettings() {
             className="kit-button"
             onClick={() => run({ type: "duplicate", id: crypto.randomUUID(), name })}
           >
-            Duplicate active
+            Duplicate
           </button>
           <button className="kit-button" onClick={() => run({ type: "rename", name })}>
-            Rename active
+            Rename
           </button>
           <button
             className="kit-button"
             disabled={p.profiles.length === 1}
             onClick={() => setConfirm("delete")}
           >
-            Delete active
+            Delete
           </button>
           <button className="kit-button" onClick={() => setConfirm("restore")}>
-            Restore active defaults
+            Restore defaults
           </button>
         </div>
       </Group>
@@ -89,22 +92,22 @@ export function ProfileSettings() {
             persistence.flush();
           }}
         >
-          Retry saving
+          Retry
         </button>
       )}
       {persistence.blocked && (
         <button className="kit-button" onClick={() => setConfirm("recover")}>
-          Replace preserved storage with current profiles
+          Replace saved profiles
         </button>
       )}
       {confirm && (
         <div className="notice">
           <p>
             {confirm === "recover"
-              ? "Overwrite preserved storage? Export it manually first if you need to keep it."
+              ? "Replace the saved profiles? This cannot be undone."
               : confirm === "delete"
-                ? "Delete the active profile and its configuration?"
-                : "Restore all defaults for the active profile?"}
+                ? "Delete this profile?"
+                : "Restore this profile's defaults?"}
           </p>
           <button
             className="kit-button"
@@ -124,15 +127,12 @@ export function ProfileSettings() {
           </button>
         </div>
       )}
-      <Group
-        title="Import and export"
-        description="Import adds profiles with unique names; it never overwrites existing ones."
-      >
+      <Group title="Import and export" description="Importing never replaces your profiles.">
         <label className="settings-field">
-          Profile JSON (import / export)
+          Profile text
           <textarea rows={6} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
-        <Row label="Read JSON file">
+        <Row label="Load file">
           <input
             type="file"
             accept="application/json,.json"
@@ -140,13 +140,13 @@ export function ProfileSettings() {
               const f = e.target.files?.[0];
               if (!f) return;
               if (f.size > 200_000) {
-                setMessage("Maximum import size is 200 KB.");
+                setMessage("That file is too large (200 KB at most).");
                 return;
               }
               try {
                 setText(await f.text());
               } catch {
-                setMessage("Could not read file.");
+                setMessage("That file could not be read.");
               }
             }}
           />
@@ -164,13 +164,13 @@ export function ProfileSettings() {
                     crypto.randomUUID(),
                   ),
                 );
-                setMessage("Imported profiles with fresh IDs.");
+                setMessage("Profiles imported.");
               } catch (e) {
-                setMessage(String(e));
+                setMessage(problem(e, NOT_A_PROFILE));
               }
             }}
           >
-            Import as new profiles
+            Import
           </button>
         </div>
       </Group>

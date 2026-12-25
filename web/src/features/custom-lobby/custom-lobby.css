@@ -11,37 +11,20 @@
   pointer-events: none;
 }
 
+/* A window like the dock's (kit.css): stone ground, the stone frame
+   (obsidian.css), a header, a scrolling body and a footer. */
 .custom-lobby {
+  position: relative;
   pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
   width: min(860px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
-  overflow: auto;
-  display: grid;
-  gap: 14px;
-  padding: 20px;
+  /* Keeps the header and body inside the stone. */
+  padding: 9px;
   color: var(--gray-12);
-  background: var(--color-panel-solid);
-  border: 1px solid var(--gray-7);
-  border-radius: var(--radius-4);
-  box-shadow: var(--window-shadow);
-}
-
-.custom-lobby-header {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-.custom-lobby-heading {
-  display: grid;
-  gap: 2px;
-}
-
-.custom-lobby-heading h2 {
-  margin: 0;
-  font-size: 20px;
+  border: 1px solid transparent;
 }
 
 .custom-lobby-header-actions {
@@ -49,32 +32,20 @@
   gap: 8px;
 }
 
+.custom-lobby-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-right: 4px;
+  padding: 12px 14px;
+  overflow-y: auto;
+  display: grid;
+  gap: 14px;
+}
+
 .custom-lobby-invite {
   display: grid;
   gap: 6px;
   padding: 10px 12px;
-  background: var(--gray-2);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
-}
-
-/* This member's class (ADR 0097): one line, the picker below when open. */
-.custom-lobby-class {
-  display: grid;
-  gap: 8px;
-  padding: 10px 12px;
-  background: var(--gray-2);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
-}
-.custom-lobby-class-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-.custom-lobby-class-row > .class-chosen {
-  flex: 1 1 auto;
 }
 
 .custom-lobby-code-row {
@@ -129,21 +100,15 @@
   display: grid;
   gap: 10px;
   padding: 12px;
-  background: var(--gray-2);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
 }
 
-.custom-lobby-column.team-a {
-  border-top: 3px solid var(--pal-sky-4);
+/* A team is told by its name's colour. */
+.custom-lobby-column.team-a h3 {
+  color: var(--pal-sky-6);
 }
 
-.custom-lobby-column.team-b {
-  border-top: 3px solid var(--pal-ember-4);
-}
-
-.custom-lobby-column.spectator {
-  border-top: 3px solid var(--pal-stone-4);
+.custom-lobby-column.team-b h3 {
+  color: var(--pal-ember-5);
 }
 
 .custom-lobby-column-head {
@@ -173,24 +138,20 @@
 }
 
 .custom-lobby-empty {
-  padding: 8px;
+  padding: 8px 0;
   font-size: 12px;
-  color: var(--gray-10);
-  border: 1px dashed var(--gray-6);
-  border-radius: var(--radius-2);
+  color: var(--pal-obsidian-10);
 }
 
 .custom-lobby-member {
   display: grid;
   gap: 6px;
-  padding: 8px;
-  background: var(--gray-3);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-2);
+  padding: 8px 0;
 }
 
-.custom-lobby-member.you {
-  border-color: var(--pal-sky-4);
+/* A hairline of the stone's edge between two players. */
+.custom-lobby-member + .custom-lobby-member {
+  border-top: 1px solid color-mix(in srgb, var(--pal-obsidian-12) 9%, transparent);
 }
 
 .custom-lobby-member-identity {
@@ -206,20 +167,16 @@
 }
 
 .custom-lobby-badge {
-  padding: 1px 6px;
-  border-radius: var(--radius-2);
   font-size: 11px;
   font-weight: 600;
 }
 
 .custom-lobby-badge.you {
-  background: var(--pal-sky-2);
-  color: var(--pal-sky-7);
+  color: var(--pal-sky-6);
 }
 
 .custom-lobby-badge.host {
-  background: var(--pal-gold-2);
-  color: var(--pal-gold-6);
+  color: var(--pal-gold-5);
 }
 
 .custom-lobby-member-actions {
@@ -240,8 +197,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: 8px;
-  border-top: 1px solid var(--gray-6);
+  /* Room for the divider at its top, and clear of the frame's gold. */
+  margin: 0 2px 1px;
+  padding: 18px 12px 9px;
 }
 
 .custom-lobby-status {

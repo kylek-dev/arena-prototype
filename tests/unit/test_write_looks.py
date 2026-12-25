@@ -46,6 +46,27 @@ class WriteLooks(unittest.TestCase):
                          {'kind': 'mesh', 'mesh': 'splinters', 'sprite': 'rough-glass'})
         self.assertTrue(data['emitters']['tw-cut']['pin'])
 
+    def test_a_look_may_say_how_its_decal_and_tether_are_drawn(self):
+        made = dict(self.looks['twin-cut'])
+        made['decal'], made['tether'] = 'outline', 'blood'
+        look = tomllib.loads(writer.merge(FILE, 'Blades', {'twin-cut': made}))['fx']['twin-cut']
+        self.assertEqual((look['decal'], look['tether']), ('outline', 'blood'))
+        plain = tomllib.loads(writer.merge(FILE, 'Blades', self.looks))['fx']['twin-cut']
+        self.assertNotIn('decal', plain)
+        self.assertNotIn('tether', plain)
+        self.assertEqual(writer.look('c', 'damage', ('a', 'b'), [], tether='hidden')['tether'], 'hidden')
+
+    def test_a_looks_other_fields_are_written_as_given(self):
+        sprite = writer.helper('sprite')
+        looks = {'crust': writer.look(
+            'Crust: blood set on the body.', 'defensive', ('ember-3', 'ember-1'),
+            parts=[('aura', None, {'cr-drip': sprite('fleck', size=[0.1])})],
+            skin={'regions': ['chest', 'arms'], 'pattern': 'veins', 'pulse': [0.5, 1.0]})}
+        look = tomllib.loads(writer.merge(FILE, 'Crust', looks))['fx']['crust']
+        self.assertEqual(look['aura'], {'emit': ['cr-drip']})
+        self.assertEqual(look['skin'], {'regions': ['chest', 'arms'], 'pattern': 'veins',
+                                        'pulse': [0.5, 1.0]})
+
     def test_a_particle_emitter_keeps_its_own_shape(self):
         made = writer.helper('particles')('spark', shape='sphere')
         self.assertEqual(made, {'kind': 'particles', 'sprite': 'spark', 'shape': 'sphere'})

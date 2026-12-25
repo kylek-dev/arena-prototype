@@ -100,11 +100,12 @@ pub const SCRIPT: [Step; 27] = [
     Step::Cast("seedbloom"),
     Step::Cast("heartwood_mend"),
     Step::Cast("sap_draught"),
+    // The hound leaves the opponent standing for the rest of the script.
+    Step::Guard,
     Step::Cast("mossguard"),
     Step::OnAlly("lichen_mantle"),
     Step::Cast("pack_oath"),
     Step::Canopy,
-    Step::Guard,
     Step::Cast("trade_ground"),
     Step::Cast("sink_to_the_roots"),
     Step::Heel,
@@ -255,6 +256,12 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
     };
     // The builder, while a step waits.
     let filler = || ready(arena, "briarcut", FOE).then(|| (cast("briarcut", FOE), false));
+    // Seedbloom on its own wounds, while a step waits for Life Essence
+    // without hurting the opponent (ADR 0191: slow in combat).
+    let mending = || {
+        (me.health < me.max_health() && !holds(me, "seedbloom") && ready(arena, "seedbloom", ME))
+            .then(|| (cast("seedbloom", ME), false))
+    };
     let on = |key: &'static str, target: usize| {
         ready(arena, key, target).then(|| (cast(key, target), true))
     };
@@ -266,7 +273,7 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
         Step::Harry => send(FOE),
         Step::Guard => send(ALLY),
         Step::Heel => send(ME),
-        Step::OnAlly(key) => on(key, ALLY),
+        Step::OnAlly(key) => on(key, ALLY).or_else(mending),
         Step::Canopy => {
             let point = arena.fighters()[ALLY].position;
             (me.active_cast.is_none()
@@ -284,6 +291,7 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
                     true,
                 )
             })
+            .or_else(mending)
         }
         // Sharp Bark waits for a cast to stop (not the keeper's own).
         Step::Cast("sharp_bark") => opponent
@@ -306,6 +314,11 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
         // casts nothing meanwhile (no heal of its own in the way).
         Step::Cast("stand_over") => (me.health < me.max_health() * stand_below() / 100)
             .then(|| own("stand_over"))
+            .flatten(),
+        Step::Cast(key @ ("mossguard" | "pack_oath")) => own(key).or_else(mending),
+        // Sink to the Roots waits for a wound to heal.
+        Step::Cast("sink_to_the_roots") => (me.health < me.max_health())
+            .then(|| own("sink_to_the_roots"))
             .flatten(),
         Step::Cast(key) => own(key).or_else(filler),
         Step::Finish => {
@@ -341,7 +354,8 @@ struct Foe {
 /// The opponent's command this tick, if any, for the script's `current`
 /// step: Rift Bolt for Sharp Bark, Bulwark for Gnaw Away, Blight and
 /// Hobble for the cleanses, Rift Bolts and Pulses at the keeper until it
-/// is low enough for Stand Over, and one Rift Bolt into its link.
+/// is low enough for Stand Over, one Rift Bolt into its link, and a blow
+/// on an unhurt keeper for Sink to the Roots to heal.
 fn opponent_acts(arena: &Arena, current: Option<Step>, foe: &mut Foe) -> Option<ArenaCommand> {
     let me = &arena.fighters()[ME];
     let opponent = &arena.fighters()[FOE];
@@ -360,6 +374,12 @@ fn opponent_acts(arena: &Arena, current: Option<Step>, foe: &mut Foe) -> Option<
             cast(key, target)
         })
     };
+    let strike = || {
+        ["rift_bolt", "pulse"]
+            .into_iter()
+            .find(|key| can(key, ME))
+            .map(|key| cast(key, ME))
+    };
     // One Rift Bolt into Stand Over's link, for the hound's share.
     if holds(me, "stand_over") && !foe.linked {
         return once(&mut foe.linked, "rift_bolt", ME);
@@ -370,11 +390,9 @@ fn opponent_acts(arena: &Arena, current: Option<Step>, foe: &mut Foe) -> Option<
         Some(Step::Cast("draw_out_the_venom")) => once(&mut foe.blight, "blight", ME),
         Some(Step::Cast("loping_stride")) => once(&mut foe.hobble, "hobble", ME),
         Some(Step::Cast("stand_over")) if me.health >= me.max_health() * stand_below() / 100 => {
-            ["rift_bolt", "pulse"]
-                .into_iter()
-                .find(|key| can(key, ME))
-                .map(|key| cast(key, ME))
+            strike()
         }
+        Some(Step::Cast("sink_to_the_roots")) if me.health == me.max_health() => strike(),
         _ => None,
     }
 }

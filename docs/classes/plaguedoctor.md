@@ -6,7 +6,9 @@ slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
 taken as recommended while the user was away; see Open questions.
 **Resource:** Mana + Toxicity.
 - **Mana** (0–100) pays for utility, crowd control, defensives and the
-  strains. Starts full, regenerates 2 per second, never decays. It is the
+  strains. Starts full, regenerates 1.5 per second in combat and 5 out of
+  it ([ADR 0191](../decisions/0191-regeneration-in-and-out-of-combat.md);
+  2 at all times until 2026-12-24), never decays. It is the
   long-fight limit: every strain, control or utility button drains the
   pool, while Bile Needle, the basic spell, is free (proposed, to
   confirm).
@@ -695,12 +697,12 @@ Taken as recommended on 2026-12-14 while the user was away (Phase 3 slice
 6. Theriac heals 10% (3,000); was 15%.
 7. Bile Needle, the basic spell, costs no Mana (like the Necromancer's
    Pallid Bolt; at 3 Mana a cast it starved the kit, which lost every
-   measured match). Mana still regenerates 2 a second. The alternative:
+   measured match). Mana regenerated 2 a second then (ADR 0191 now). The alternative:
    keep the 3 Mana and regenerate 5 a second.
 
 Defaults taken where the text left a number open (also to confirm):
 health 30,000; the attack input casts Bile Needle; Mana regenerates 2 a
-second; area crowd control caps at 3; strains pulse every 3 s within 5 m
+second (now by ADR 0191); area crowd control caps at 3; strains pulse every 3 s within 5 m
 to at most 3 hosts, Wasting Ague copies lasting 5 s at most; Toxicity +5
 per jump, +1 per strain tick, +1 per Fume Flask tick and enemy (3 at
 most); dispels as listed under each ability (Sallow Fever Poison; crowd

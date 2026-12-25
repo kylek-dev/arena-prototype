@@ -7,11 +7,17 @@ import { createAccount } from "../../web/src/runtime/account";
 import { installInput } from "../../web/src/runtime/input-router";
 import { beforeMatch, characterKits, customizerVisible } from "../../web/src/state/appearance";
 import { accountService, friendsService } from "../../web/src/state/account";
+import { useStation } from "../../web/src/runtime/stations";
 import { createFriends } from "../../web/src/runtime/friends";
 import { persistence, preferences } from "../../web/src/state/config";
 import { matchQueue } from "../../web/src/state/network";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
-import { friendsWindowVisible, playTab, playWindowVisible } from "../../web/src/state/windows";
+import {
+  friendsWindowVisible,
+  openClassChoice,
+  playTab,
+  playWindowVisible,
+} from "../../web/src/state/windows";
 import { humanKit } from "../domain/kit-fixture";
 import { MENU_IDS, menuIcons } from "../../web/src/features/launcher/menu-icons";
 import { fakeQueue } from "./fake-queue";
@@ -72,11 +78,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   const user = userEvent.setup();
   render(<App />);
   await user.hover(launcher().getByRole("button", { name: "Play" }));
-  await waitFor(() =>
-    expect(screen.getByRole("tooltip").textContent).toBe(
-      "Play: practice, join a public queue, or host a custom match.",
-    ),
-  );
+  await waitFor(() => expect(screen.getByRole("tooltip").textContent).toBe("Play"));
   await user.click(launcher().getByRole("button", { name: "Play" }));
   const play = screen.getByRole("dialog", { name: "Play" });
   // Tabs along the bottom, opening on Queue.
@@ -86,7 +88,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
     within(tabs)
       .getAllByRole("tab")
       .map((tab) => tab.textContent?.replace(/^(.+)\1$/, "$1")),
-  ).toEqual(["Practice", "Queue", "Host", "Class"]);
+  ).toEqual(["Practice", "Queue", "Host"]);
   expect(within(play).getByRole("tab", { name: /^Queue/, selected: true })).toBeTruthy();
   // The active tab keeps Radix's own state, which draws its bold label and underline.
   expect(
@@ -99,7 +101,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   expect(within(play).getByRole("button", { name: "Host custom match" })).toBeTruthy();
   expect(within(play).getByRole("textbox", { name: "Custom lobby code" })).toBeTruthy();
   await user.click(within(play).getByRole("tab", { name: /^Practice/ }));
-  expect(within(play).getByRole("combobox", { name: "Practice mode" })).toBeTruthy();
+  expect(within(play).getByRole("combobox", { name: "Team size" })).toBeTruthy();
   expect(within(play).getByRole("button", { name: "Reset practice" })).toBeTruthy();
   // No account or party invitations in game.
   expect(within(play).queryByRole("group", { name: "Party" })).toBeNull();
@@ -112,13 +114,14 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   expect(screen.queryByRole("dialog", { name: "Play" })).toBeNull();
 
   await user.click(launcher().getByRole("button", { name: "Friends" }));
-  expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toMatch(/account/);
+  expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toContain("Loading");
   await user.click(launcher().getByRole("button", { name: "Spells" }));
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();
   await user.click(launcher().getByRole("button", { name: "Spells" }));
   expect(interaction.get().panel).toBeNull();
-  await user.click(launcher().getByRole("button", { name: "Customize character" }));
-  expect(customizerVisible.get()).toBe(true);
+  // The look and the forge are the hub's stations' (ADR 0193).
+  for (const gone of ["Customize character", "Forge"])
+    expect(launcher().queryByRole("button", { name: gone })).toBeNull();
 });
 
 it("closes the launcher's windows with Escape before opening the menu", async () => {
@@ -140,7 +143,7 @@ it("shows friends to a logged-in player, and asks guests to log in on the launch
   friendsWindowVisible.set(true);
   const { unmount } = render(<App />);
   expect(screen.getByRole("dialog", { name: "Friends" }).textContent).toMatch(
-    /Log in on the launcher page to use the friends list\./,
+    /Log in from the launcher to add friends\./,
   );
   unmount();
   await logIn("00112233445566ff");
@@ -183,7 +186,7 @@ it("is a row of icon buttons in the bottom-right corner, ending with the game me
   render(<App />);
   expect(preferences.get().profiles[0].config.frames.launcher).toMatchObject({ x: 1, y: 1 });
   const buttons = launcher().getAllByRole("button");
-  expect(buttons).toHaveLength(9);
+  expect(buttons).toHaveLength(8);
   // Each button shows only its painted icon: no key on it.
   for (const button of buttons) {
     expect(button.querySelector("img.launcher-icon")).toBeTruthy();
@@ -215,7 +218,6 @@ it("finds each button's icon among the prepared files, by id", () => {
     "inventory",
     "spells",
     "rites",
-    "customize",
     "menu",
   ]);
 });
@@ -224,7 +226,7 @@ it("goes back to the launcher page from the menu, outside a match", async () => 
   const user = userEvent.setup();
   render(<App />);
   await user.keyboard("{Escape}");
-  await user.click(screen.getByRole("button", { name: "Launcher page" }));
+  await user.click(screen.getByRole("button", { name: "Launcher" }));
   expect(screen.getByRole("region", { name: "Launcher" })).toBeTruthy();
   expect(beforeMatch.get()).toBe(true);
   beforeMatch.set(false);
@@ -243,7 +245,7 @@ it("shows a party already formed, with Leave party, but no invite or join", () =
   });
   // The party code stays internal.
   expect(party.textContent).not.toContain("K7P2QX");
-  expect(party.textContent).toContain("You are in a party of 2.");
+  expect(party.textContent).toContain("Party of 2");
   expect(within(party).queryByRole("button", { name: /Copy invite link/ })).toBeNull();
   within(party).getByRole("button", { name: "Leave party" }).click();
   expect(fake.sent().at(-1)).toEqual({ type: "leave_party" });
@@ -253,10 +255,32 @@ it("closes the windows when a full-screen overlay opens, so Escape reaches it", 
   const user = userEvent.setup();
   render(<App />);
   await user.click(launcher().getByRole("button", { name: "Play" }));
-  await user.click(launcher().getByRole("button", { name: "Customize character" }));
+  act(() => {
+    engine.set({
+      ...snapshot(),
+      hub: true,
+      station: { near: "mirror", within: ["mirror"], hovered: null },
+    });
+    useStation("mirror");
+  });
+  expect(customizerVisible.get()).toBe(true);
   expect(playWindowVisible.get()).toBe(false);
   // With a window reopened behind the customizer, Escape still closes the customizer.
   act(() => friendsWindowVisible.set(true));
+  await user.keyboard("{Escape}");
+  expect(customizerVisible.get()).toBe(false);
+});
+
+it("closes a Character window opened over a full-screen page before the page (ADR 0192)", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  act(() => customizerVisible.set(true));
+  act(() => openClassChoice());
+  expect(document.querySelector(".window-dock.raised")).toBeTruthy();
+  (document.activeElement as HTMLElement).blur();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Character" })).toBeNull();
+  expect(customizerVisible.get()).toBe(true);
   await user.keyboard("{Escape}");
   expect(customizerVisible.get()).toBe(false);
 });
@@ -344,23 +368,7 @@ it("shows the selected Play tab and leaves the keys with the game after a tab is
   await user.keyboard("{/w}");
 });
 
-it("choosing a class with the mouse hands the keys back to the game (ADR 0097)", async () => {
-  const user = userEvent.setup();
-  render(<App />);
-  await user.click(launcher().getByRole("button", { name: "Play" }));
-  const play = screen.getByRole("dialog", { name: "Play" });
-  await user.click(within(play).getByRole("tab", { name: /^Class/ }));
-  const name = CLASSES.find((entry) => entry.id === PLAYER_DEFAULT_CLASS)?.name ?? "";
-  await user.click(within(play).getByRole("radio", { name }));
-  expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
-  // The game has the keys again: W walks.
-  await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
-  await user.keyboard("{w>}");
-  expect(router.sample()[1]).toBe(-1);
-  await user.keyboard("{/w}");
-});
-
-it("choosing a class on a challenge card hands the keys back to the game (ADR 0097)", async () => {
+it("choosing a class from a challenge card hands the keys back to the game (ADR 0097)", async () => {
   const user = userEvent.setup();
   const fake = fakeQueue();
   matchQueue.set(fake.queue);
@@ -369,7 +377,8 @@ it("choosing a class on a challenge card hands the keys back to the game (ADR 00
   render(<App />);
   fake.say({ type: "challenged", from: "Wren#0007", remaining_ms: 30_000 });
   const card = screen.getByRole("group", { name: "Challenge from Wren#0007" });
-  const list = within(card).getByRole("combobox", { name: "Your class" });
+  await user.click(within(card).getByRole("button", { name: "Change class" }));
+  const list = screen.getByRole("combobox", { name: "Class" });
   const pick =
     CLASSES.find(
       (entry) => entry.playable && !entry.customOnly && entry.id !== PLAYER_DEFAULT_CLASS,

@@ -156,7 +156,7 @@ describe("stat points at the door", () => {
   });
 
   it("a refused build is told in plain words, for a challenge too", () => {
-    expect(noticeText("invalid_stats")).toMatch(/does not accept these stat points/);
+    expect(noticeText("invalid_stats")).toMatch(/stat points are not valid/);
     expect(CHALLENGE_REFUSALS.has("invalid_stats")).toBe(true);
     expect(challengeText({ with: "Rook#42", code: "invalid_stats", mine: true })).toBe(
       noticeText("invalid_stats"),

@@ -37,7 +37,7 @@ import {
 import { installFocusPolicy, isTextEntry, openDropdown } from "./focus";
 import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
-import { closeLauncherWindows } from "../state/windows";
+import { characterWindowVisible, closeLauncherWindows } from "../state/windows";
 import { popupMenu } from "../state/popup-menu";
 // Precedence: conflict > capture > quick bind > text entry > Escape stops a cast >
 // modal/typing > layout > gameplay (see domain/bindings/escape.ts).
@@ -280,7 +280,7 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       if (e.code === "Escape" && mode.capture?.action !== "menu") {
         e.preventDefault();
         interaction.set({ ...mode, capture: null, quick: false, hovered: null });
-        captureMessage.set("Capture cancelled.");
+        captureMessage.set("Canceled.");
         return;
       }
       captureChord(chord(e), e);
@@ -307,11 +307,12 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       if (!e.repeat) setPanel(null);
       return;
     }
-    // The windows drawn over the custom lobby or the scoreboard (ADR 0124)
-    // close before them.
+    // The windows drawn over a full-screen page close before it: any over the
+    // custom lobby or the scoreboard (ADR 0124), the Character window over
+    // the launcher page and the customizer too (ADR 0192).
     if (
       e.code === "Escape" &&
-      (customLobbyVisible.get() || scoreboardVisible.get()) &&
+      (customLobbyVisible.get() || scoreboardVisible.get() || characterWindowVisible.get()) &&
       !mode.panel &&
       !isTextEntry(document.activeElement) &&
       closeLauncherWindows()

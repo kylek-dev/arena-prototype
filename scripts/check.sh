@@ -37,6 +37,9 @@ if command -v uv >/dev/null 2>&1; then
   # Likewise the spell sound tool's, on sounds they make themselves (ADR 0135).
   PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with numpy==2.2.6 --with soundfile==0.14.0 \
     python -m unittest discover -s tests/unit -p 'test_spell_sounds.py'
+  # And the search for faces that flicker in the hub (ADR 0195).
+  PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with numpy==2.2.6 \
+    python -m unittest discover -s tests/unit -p 'test_hub_flush.py'
 fi
 # The hub town plan the rules compile in matches its sources (ADR 0081).
 python3 scripts/hub/build_town_plan.py --check

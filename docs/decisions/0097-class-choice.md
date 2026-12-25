@@ -1,5 +1,7 @@
 # ADR 0097: Class choice in the game
 
+Changed by [ADR 0192](0192-one-home-for-each-thing.md) (2026-12-24): the class is chosen in the Character window only, from a dropdown; the rules stand.
+
 Date: 2026-12-12. **Status: proposed (implemented on `auto/class-choice-ui`, slice 0.7 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)).** Follows [ADR 0095](0095-classes-and-per-player-kits.md) (classes and per-player kits), [ADR 0046](0046-queues-parties-and-home-screen.md) (queues and parties) and [ADR 0060](0060-hub-challenges.md) (hub challenges).
 
 ## Context

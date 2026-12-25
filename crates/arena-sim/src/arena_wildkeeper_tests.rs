@@ -349,7 +349,9 @@ fn seedbloom_heals_over_time_and_gives_essence_only_on_pulses_that_restore_healt
     // A full ally: the pulses heal nothing and give nothing.
     set_essence(&mut arena, 0);
     cast(&mut arena, 0, "seedbloom", 2);
-    let regen = |ticks: u32| ticks / 30;
+    // Out of combat, its faster rate.
+    let rate = class_kit(KEEPER).resources[0].regen_out_of_combat.unwrap();
+    let regen = |ticks: u32| (ticks / rate.every_ticks as u32 + 1) * rate.amount;
     idle(&mut arena, ticks + 1);
     assert!(essence(&arena) <= regen(ticks + 2), "{}", essence(&arena));
     // A hurt ally: each pulse heals and gives its essence.

@@ -41,6 +41,7 @@ import { HubCover } from "../features/hub/HubCover";
 import { Diagnostics } from "../features/diagnostics/Diagnostics";
 import { MapEditor } from "../features/map-editor/MapEditor";
 import { Customizer } from "../features/customizer/Customizer";
+import { StationPrompt } from "../features/stations/StationPrompt";
 import { StealthTint } from "../features/stealth/StealthTint";
 import { beforeMatch, customizerVisible } from "../state/appearance";
 import { LauncherPage } from "../features/launcher-page/LauncherPage";
@@ -113,7 +114,7 @@ export function App() {
       <TooltipProvider disabled={dragging || mode.quick || mode.layout || !!mode.capture}>
         {save && (
           <p className="save-notice" role="alert">
-            {save} Open Menu → Settings → Profiles to export or recover.
+            {save} Open Settings → Profiles.
           </p>
         )}
         {/* The close-up hides the combat HUD so the character is unobstructed. */}
@@ -140,6 +141,7 @@ export function App() {
                 <PlayerAuras />
                 <ControlAlert />
                 <UnitTooltip />
+                <StationPrompt />
                 <ActionBars />
                 <SpellDragPreview />
                 <CombatErrors />

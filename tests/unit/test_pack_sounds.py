@@ -80,6 +80,40 @@ class PackSounds(unittest.TestCase):
         self.assertTrue(any('two.ogg is missing' in line for line in said), said)
         self.assertEqual(list(index['sounds']), ['spell/one'])
 
+    def test_the_interface_has_a_bundle_of_its_own(self):
+        (self.root / 'assets/data/ui-sounds.json').write_text(
+            json.dumps({'sounds': {'tab': {'length_ms': 200}, 'press': {'length_ms': 100}}}))
+        self.add(one=ogg(1), two=ogg(0.5))
+        (self.private.parent / 'ui').mkdir()
+        (self.private.parent / 'ui/tab.ogg').write_bytes(ogg(0.2))
+        said, index = self.run_main()
+        self.assertTrue(any('press.ogg is missing' in line for line in said), said)
+        self.assertEqual(sorted(index['sounds']), ['spell/one', 'spell/two'])
+        interface = json.loads((self.out / 'ui/index.json').read_text())
+        self.assertEqual(list(interface['sounds']), ['ui/tab'])
+        self.assertTrue((self.out / 'ui' / interface['bundle']).is_file())
+
+    def test_the_hub_has_a_bundle_of_its_own(self):
+        (self.root / 'assets/data/ambience.toml').write_text(
+            '[sounds]\n"ambience/wind" = { length_ms = 200, loop = true }\n')
+        self.add(one=ogg(1), two=ogg(0.5))
+        (self.private.parent / 'ambience').mkdir()
+        (self.private.parent / 'ambience/wind.ogg').write_bytes(ogg(0.2))
+        _, index = self.run_main()
+        self.assertEqual(sorted(index['sounds']), ['spell/one', 'spell/two'])
+        ambience = json.loads((self.out / 'ambience/index.json').read_text())
+        self.assertEqual(list(ambience['sounds']), ['ambience/wind'])
+
+    def test_the_recipes_make_exactly_the_hubs_sounds(self):
+        import tomllib
+        game = tomllib.loads((ROOT / 'assets/data/ambience.toml').read_text())
+        recipes = tomllib.loads((ROOT / 'scripts/audio/ambience-recipes.toml').read_text())
+        made = {f'ambience/{name}': round(recipe['seconds'] * 1000 + 2 * game['loop_pad_ms'])
+                for name, recipe in recipes['loops'].items()}
+        for name, recipe in recipes['steps'].items():
+            made |= {f'ambience/{name}-{i + 1}': 350 for i in range(recipe['count'])}
+        self.assertEqual({name: sound['length_ms'] for name, sound in game['sounds'].items()}, made)
+
     def test_the_environment_names_another_folder(self):
         self.add(one=ogg(1), two=ogg(0.5))
         moved = self.private.parents[1].rename(self.root.parent / 'elsewhere')

@@ -1,5 +1,7 @@
 # ADR 0153: Inventory tabs, bags and the Character window
 
+Changed by [ADR 0192](0192-one-home-for-each-thing.md) (2026-12-24): no Forge or Collection tab, 120 bag slots, and ranked standings in the Play window.
+
 Date: 2026-12-21. Status: built overnight at the user's request (an autonomous run, no questions asked); every choice below is the agent's, recorded for the user's review. The look awaits the user's judgement in the game (docs/UI-REVIEW.md). **Numbering:** other agents were adding ADRs the same night (0150's amendment, names and titles); 0153 was picked to leave room for them, and may need renumbering when the branches meet.
 
 ## Context

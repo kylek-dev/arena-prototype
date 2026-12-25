@@ -1,6 +1,6 @@
 import { inMatch as inMatchOf } from "../../domain/network";
-import { Button, Text } from "@radix-ui/themes";
-import { useEffect, useId, useRef, useState } from "react";
+import { Button } from "@radix-ui/themes";
+import { useEffect, useRef, useState } from "react";
 import {
   memberLabel,
   memberName,
@@ -26,7 +26,7 @@ import { customizerVisible } from "../../state/appearance";
 import { matchQueue, networkLink } from "../../state/network";
 import { customLobbyVisible, error, scoreboardVisible, setPanel } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
-import { ChosenClass, ClassPicker } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
@@ -48,36 +48,6 @@ const LOBBY_NOTICES = new Set([
   "class_custom_only",
 ]);
 
-/** This member's class (ADR 0097): shown in one line, with the picker
- * opened below on request. A change is sent at once and counts when the
- * host starts. */
-function LobbyClass() {
-  const [open, setOpen] = useState(false);
-  const picker = useId();
-  return (
-    <section className="custom-lobby-class" aria-label="Your class">
-      <div className="custom-lobby-class-row">
-        <span className="custom-lobby-code-label">Your class</span>
-        <ChosenClass custom />
-        <Button
-          size="1"
-          variant="soft"
-          color="gray"
-          aria-expanded={open}
-          aria-controls={picker}
-          onClick={() => setOpen(!open)}
-        >
-          {open ? "Done" : "Change class"}
-        </Button>
-      </div>
-      {/* Kept in the page while closed, so the toggle always names it. */}
-      <div id={picker} hidden={!open}>
-        <ClassPicker label="Your class" custom />
-      </div>
-    </section>
-  );
-}
-
 function LobbyInvite({ code }: { code: string }) {
   const link = customInviteLink(window.location, code);
   const [copied, setCopied] = useState<"yes" | "failed" | null>(null);
@@ -90,11 +60,11 @@ function LobbyInvite({ code }: { code: string }) {
     }
   };
   return (
-    <div className="custom-lobby-invite">
+    <div className="custom-lobby-invite kit-well">
       <div className="custom-lobby-code-row">
         <span className="custom-lobby-code-label">Invite code</span>
         <strong className="custom-lobby-code">{code}</strong>
-        <Button size="1" variant="soft" onClick={copy}>
+        <Button className="kit-button" size="1" variant="soft" onClick={copy}>
           {copied === "yes" ? "Link copied" : "Copy invite link"}
         </Button>
       </div>
@@ -143,7 +113,7 @@ function MemberRow({
           {member.slot === "spectator" ? (
             <>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="gray"
@@ -154,7 +124,7 @@ function MemberRow({
                 Team A
               </Button>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="gray"
@@ -168,7 +138,7 @@ function MemberRow({
           ) : (
             <>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="gray"
@@ -178,7 +148,7 @@ function MemberRow({
                 {otherTeamLabel}
               </Button>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="gray"
@@ -193,7 +163,7 @@ function MemberRow({
           {!member.you && (
             <>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="gray"
@@ -203,7 +173,7 @@ function MemberRow({
                 Make host
               </Button>
               <Button
-                className="action-button"
+                className="action-button kit-button"
                 size="1"
                 variant="surface"
                 color="red"
@@ -262,7 +232,7 @@ function SlotColumn({
         : `Join ${title}`;
 
   return (
-    <section className={`custom-lobby-column ${tone}`} aria-label={title}>
+    <section className={`custom-lobby-column kit-well ${tone}`} aria-label={title}>
       <header className="custom-lobby-column-head">
         <h3>{title}</h3>
         <span className="custom-lobby-capacity">
@@ -289,6 +259,7 @@ function SlotColumn({
       </ul>
       {!inSlot && (
         <Button
+          className="kit-button"
           size="1"
           variant="soft"
           color="gray"
@@ -358,22 +329,17 @@ export function CustomLobby() {
   return (
     <div className="custom-lobby-backdrop">
       <section
-        className="custom-lobby"
+        className="custom-lobby kit-panel"
         role="dialog"
         aria-modal="false"
         aria-labelledby="custom-lobby-title"
         aria-describedby="custom-lobby-status"
       >
-        <header className="custom-lobby-header">
-          <div className="custom-lobby-heading">
-            <h2 id="custom-lobby-title">Custom match · {modeLabel(lobby.mode)}</h2>
-            <Text size="1" color="gray">
-              Invite friends by code or link. Player and spectator tickets are issued when the host
-              starts.
-            </Text>
-          </div>
+        <header className="custom-lobby-header kit-header">
+          <h2 id="custom-lobby-title">Custom match · {modeLabel(lobby.mode)}</h2>
           <div className="custom-lobby-header-actions">
             <Button
+              className="kit-button"
               size="1"
               variant="soft"
               color="gray"
@@ -382,6 +348,7 @@ export function CustomLobby() {
               Minimize
             </Button>
             <Button
+              className="kit-button"
               size="1"
               variant="soft"
               color="red"
@@ -395,136 +362,140 @@ export function CustomLobby() {
           </div>
         </header>
 
-        <LobbyInvite key={lobby.code} code={lobby.code} />
+        <div className="custom-lobby-body kit-above-divider">
+          <LobbyInvite key={lobby.code} code={lobby.code} />
 
-        <div className="custom-lobby-settings" role="group" aria-label="Match settings">
-          <label className="custom-lobby-field">
-            <span>Size</span>
-            <select
-              aria-label="Match size"
-              value={lobby.mode}
-              disabled={!lobby.host}
-              onChange={(event) => queue.setLobbyMode(event.target.value as QueueMode)}
-            >
-              {QUEUE_MODES.map((mode) => (
-                <option key={mode.id} value={mode.id}>
-                  {mode.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="custom-lobby-field">
-            <span>Map</span>
-            <select
-              aria-label="Arena map"
-              value={lobby.settings.map}
-              disabled={!lobby.host}
-              onChange={(event) =>
-                queue.setLobbySettings({
-                  ...lobby.settings,
-                  map: event.target.value as CustomMapId,
-                })
-              }
-            >
-              {CUSTOM_MAPS.map((map) => (
-                <option key={map.id} value={map.id}>
-                  {map.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="custom-lobby-field">
-            <span>Round limit</span>
-            <select
-              aria-label="Round time limit"
-              value={lobby.settings.roundSeconds}
-              disabled={!lobby.host}
-              onChange={(event) =>
-                queue.setLobbySettings({
-                  ...lobby.settings,
-                  roundSeconds: Number(event.target.value) as typeof lobby.settings.roundSeconds,
-                })
-              }
-            >
-              {ALLOWED_ROUND_SECONDS.map((seconds) => (
-                <option key={seconds} value={seconds}>
-                  {formatRoundLimit(seconds)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="custom-lobby-field">
-            <span>Spectators</span>
-            <select
-              aria-label="Allow spectators"
-              value={lobby.settings.allowSpectators ? "allowed" : "off"}
-              disabled={!lobby.host}
-              onChange={(event) =>
-                queue.setLobbySettings({
-                  ...lobby.settings,
-                  allowSpectators: event.target.value === "allowed",
-                })
-              }
-            >
-              <option value="allowed">Allowed</option>
-              <option value="off">Off</option>
-            </select>
-          </label>
+          <div className="custom-lobby-settings" role="group" aria-label="Match settings">
+            <label className="custom-lobby-field">
+              <span>Size</span>
+              <select
+                aria-label="Match size"
+                value={lobby.mode}
+                disabled={!lobby.host}
+                onChange={(event) => queue.setLobbyMode(event.target.value as QueueMode)}
+              >
+                {QUEUE_MODES.map((mode) => (
+                  <option key={mode.id} value={mode.id}>
+                    {mode.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="custom-lobby-field">
+              <span>Map</span>
+              <select
+                aria-label="Arena map"
+                value={lobby.settings.map}
+                disabled={!lobby.host}
+                onChange={(event) =>
+                  queue.setLobbySettings({
+                    ...lobby.settings,
+                    map: event.target.value as CustomMapId,
+                  })
+                }
+              >
+                {CUSTOM_MAPS.map((map) => (
+                  <option key={map.id} value={map.id}>
+                    {map.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="custom-lobby-field">
+              <span>Round limit</span>
+              <select
+                aria-label="Round time limit"
+                value={lobby.settings.roundSeconds}
+                disabled={!lobby.host}
+                onChange={(event) =>
+                  queue.setLobbySettings({
+                    ...lobby.settings,
+                    roundSeconds: Number(event.target.value) as typeof lobby.settings.roundSeconds,
+                  })
+                }
+              >
+                {ALLOWED_ROUND_SECONDS.map((seconds) => (
+                  <option key={seconds} value={seconds}>
+                    {formatRoundLimit(seconds)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="custom-lobby-field">
+              <span>Spectators</span>
+              <select
+                aria-label="Allow spectators"
+                value={lobby.settings.allowSpectators ? "allowed" : "off"}
+                disabled={!lobby.host}
+                onChange={(event) =>
+                  queue.setLobbySettings({
+                    ...lobby.settings,
+                    allowSpectators: event.target.value === "allowed",
+                  })
+                }
+              >
+                <option value="allowed">Allowed</option>
+                <option value="off">Off</option>
+              </select>
+            </label>
+          </div>
+
+          {/* A change is sent at once and counts when the host starts. */}
+          <ClassLine custom />
+
+          <div className="custom-lobby-columns">
+            <SlotColumn
+              title="Team A"
+              slot="team_a"
+              tone="team-a"
+              capacity={teamSize}
+              members={teamA}
+              teamAFull={teamAFull}
+              teamBFull={teamBFull}
+              spectatorsFull={spectatorsFull}
+              lobby={lobby}
+              queue={queue}
+            />
+            <SlotColumn
+              title="Team B"
+              slot="team_b"
+              tone="team-b"
+              capacity={teamSize}
+              members={teamB}
+              teamAFull={teamAFull}
+              teamBFull={teamBFull}
+              spectatorsFull={spectatorsFull}
+              lobby={lobby}
+              queue={queue}
+            />
+            <SlotColumn
+              title="Spectators"
+              slot="spectator"
+              tone="spectator"
+              capacity={lobby.spectatorSlots}
+              members={spectators}
+              teamAFull={teamAFull}
+              teamBFull={teamBFull}
+              spectatorsFull={spectatorsFull}
+              lobby={lobby}
+              queue={queue}
+            />
+          </div>
+
+          {notice && (
+            <p className="custom-lobby-notice" role="status">
+              {notice}
+            </p>
+          )}
         </div>
 
-        <LobbyClass />
-
-        <div className="custom-lobby-columns">
-          <SlotColumn
-            title="Team A"
-            slot="team_a"
-            tone="team-a"
-            capacity={teamSize}
-            members={teamA}
-            teamAFull={teamAFull}
-            teamBFull={teamBFull}
-            spectatorsFull={spectatorsFull}
-            lobby={lobby}
-            queue={queue}
-          />
-          <SlotColumn
-            title="Team B"
-            slot="team_b"
-            tone="team-b"
-            capacity={teamSize}
-            members={teamB}
-            teamAFull={teamAFull}
-            teamBFull={teamBFull}
-            spectatorsFull={spectatorsFull}
-            lobby={lobby}
-            queue={queue}
-          />
-          <SlotColumn
-            title="Spectators"
-            slot="spectator"
-            tone="spectator"
-            capacity={lobby.spectatorSlots}
-            members={spectators}
-            teamAFull={teamAFull}
-            teamBFull={teamBFull}
-            spectatorsFull={spectatorsFull}
-            lobby={lobby}
-            queue={queue}
-          />
-        </div>
-
-        {notice && (
-          <p className="custom-lobby-notice" role="status">
-            {notice}
-          </p>
-        )}
-
-        <footer className="custom-lobby-footer">
+        <footer className="custom-lobby-footer kit-divided">
           <p id="custom-lobby-status" className="custom-lobby-status">
             {readiness}
           </p>
           {lobby.host && (
             <Button
+              className="kit-button kit-main"
               size="2"
               disabled={!lobby.canStart || starting}
               title={lobby.canStart ? undefined : readiness}

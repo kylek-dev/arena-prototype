@@ -2,6 +2,8 @@
 
 Date: 2026-12-08. **Status: proposed (implemented on `feat/hub-buildings`: the engine and all four districts; each district pending the user's browser review)**. Builds on [ADR 0057](0057-hub-on-the-world-server.md) (hub worlds), [ADR 0072](0072-black-stone-town-wall.md) (the town wall), [ADR 0076](0076-procedural-black-stone-hall-pilot.md) (procedural buildings) and ADRs 0077–0080 (texture library, cottage, weathering, trims and decals).
 
+The town was replaced on 2026-12-24 by [ADR 0195](0195-black-minster-hub.md).
+
 Revised by [ADR 0084](0084-open-town-and-back-wards.md): the whole town is walkable, buildings are the obstacles, and the empty corners are built up.
 
 Revised by [ADR 0085](0085-plaza-frontage-and-infill.md): house fronts frame the plaza, two alleys and more houses fill the town, and the forge moves to the end of Smithy Lane.
@@ -41,7 +43,7 @@ Decoration (trim, awnings, signs, clutter) is never collision. Enterable buildin
 
 **One storey to walk.** Interiors are single-storey to walk. Galleries and stairs, where drawn, are dressing, blocked off by `blocks`.
 
-**The town grows to a 240 m square** (the wall moves from 60 m to 120 m), with four districts off the plaza: a market quarter (east), a craft quarter (west), a guild quarter (north) and residential terraces on the arrival road (south). The plan, standards and progress are in `planning/HUB-TOWN-PLAN.md`. Each district is built, checked and committed in turn.
+**The town grows to a 240 m square** (the wall moves from 60 m to 120 m), with four districts off the plaza: a market quarter (east), a craft quarter (west), a guild quarter (north) and residential terraces on the arrival road (south). The plan, standards and progress were in `planning/HUB-TOWN-PLAN.md`, removed with the town. Each district is built, checked and committed in turn.
 
 ## Consequences
 

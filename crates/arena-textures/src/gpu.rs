@@ -45,7 +45,7 @@ impl Role {
 
 /// Whether the browser may ask for a compressed copy of `path`, which is
 /// relative to the assets folder. The client has the same rule
-/// (`gpu_textures::has_copy`): the sky is read on the CPU for the sky light
+/// (`gpu_textures::has_copy`): the skies are read on the CPU for the sky light
 /// and the spell sheets are cut into layers there, so those stay as they are.
 pub fn wanted(path: &Path) -> bool {
     let image = path
@@ -54,7 +54,11 @@ pub fn wanted(path: &Path) -> bool {
     let folder = ["characters", "hub", "props", "textures"]
         .iter()
         .any(|folder| path.starts_with(folder));
-    image && folder && path != Path::new("textures/sky.png")
+    image
+        && folder
+        && !["textures/sky.png", "textures/sky-dusk.png"]
+            .map(Path::new)
+            .contains(&path)
 }
 
 /// The JSON of a `.gltf` or the first chunk of a `.glb`.
@@ -399,6 +403,7 @@ mod tests {
             ("hub/models/textures/a.jpg", true),
             ("characters/kits/images/b.png", true),
             ("textures/sky.png", false),
+            ("textures/sky-dusk.png", false),
             ("vfx/sheets.png", false),
             ("hub/models/a.glb", false),
             ("textures/wood-planks.png.ktx2", false),

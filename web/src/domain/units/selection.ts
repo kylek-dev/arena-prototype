@@ -33,6 +33,9 @@ export type Entity = {
   /** A hub world's healing dummy (ADR 0075 amended): a post kept at low
    * health on purpose, so it never raises the low health alert. */
   healingDummy?: boolean;
+  /** The Proving Ground's floor names it: its plate shows only while it is
+   * the target or under the cursor (ADR 0194). */
+  quiet?: boolean;
   /** In a network match: a stealthed enemy beyond its detection radius
    * (ADR 0112). The server sends nothing of where it is or what it does:
    * no plate, and its frame shows it unseen. */

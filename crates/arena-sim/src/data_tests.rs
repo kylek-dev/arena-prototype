@@ -308,6 +308,11 @@ fn fixture_kit_keeps_the_old_health_and_resource() {
                 every_ticks: 3,
                 amount: 1
             }),
+            // The same out of combat unless the data says otherwise.
+            regen_out_of_combat: Some(crate::spells::Regen {
+                every_ticks: 3,
+                amount: 1
+            }),
             decay: None,
             decay_when: crate::data::DecayWhen::Always,
             decay_after: 0,
@@ -7591,7 +7596,8 @@ fn the_wildkeeper_guide_matches_its_data() {
     let essence = &class.resources[0];
     assert_eq!(essence.id, "LifeEssence");
     let regen = essence.regen.unwrap();
-    assert_eq!(regen.every_ms, 1_000, "the guide says a second");
+    let rested = essence.regen_out_of_combat.unwrap();
+    assert_eq!(1_000 % rested.every_ms, 0, "the guide says a second");
     let gain = |trigger: GainTrigger| {
         essence
             .gains
@@ -7612,8 +7618,12 @@ fn the_wildkeeper_guide_matches_its_data() {
         .unwrap();
     for phrase in [
         format!(
-            "Life Essence 0–{}, {} at the start, +{} a second",
-            essence.max, essence.start, regen.amount
+            "Life Essence 0–{}, {} at the start, +{} every {} s in combat, +{} a second out of it",
+            essence.max,
+            essence.start,
+            regen.amount,
+            seconds(regen.every_ms),
+            rested.amount * (1_000 / rested.every_ms)
         ),
         format!("Seedbloom pulses that heal +{}", pulse.amount),
         format!("Briarcut +{briarcut}"),
@@ -7802,6 +7812,399 @@ fn shipped_tooltips_are_valid() {
                 ability.id
             );
         }
+    }
+}
+
+/// The words and numbers a tooltip types rather than fills are the data's.
+#[test]
+fn typed_tooltip_words_match_the_data() {
+    let data = CombatData::embedded();
+    let ability = |id: &str| data.ability(data.spell_id(id).unwrap());
+    let says = |id: &str, words: &str| {
+        let tooltip = ability(id).tooltip.as_deref().unwrap();
+        assert!(tooltip.contains(words), "{id}: {words:?} in {tooltip:?}");
+    };
+    // Vein Hook heals for half of its damage, three times that on a Surge.
+    let leech = |branch: &[EffectData]| match branch {
+        [EffectData::Damage { leech_percent, .. }] => *leech_percent,
+        other => panic!("{other:?}"),
+    };
+    let EffectData::Conditional {
+        then, otherwise, ..
+    } = &ability("vein_hook").effects[0]
+    else {
+        panic!("Vein Hook turns on its Surge");
+    };
+    assert_eq!((leech(otherwise), leech(then)), (50, 150));
+    says("vein_hook", "heals you for half of it");
+    says("arterial_surge", "heals three times as much");
+    // Moonless Hour doubles two builders' Dread.
+    for id in ["twinfang_cut", "crescent_toss"] {
+        let gain = |branch: &[EffectData]| match branch {
+            [EffectData::GainResource { amount, .. }] => *amount,
+            other => panic!("{other:?}"),
+        };
+        let (then, otherwise) = ability(id)
+            .effects
+            .iter()
+            .find_map(|e| match e {
+                EffectData::Conditional {
+                    then, otherwise, ..
+                } => Some((gain(then), gain(otherwise))),
+                _ => None,
+            })
+            .unwrap();
+        assert_eq!(then, 2 * otherwise, "{id}");
+        says("moonless_hour", &ability(id).name);
+    }
+    says("moonless_hour", "build twice the Dread");
+    // One effect each: the Salts' root or slow, the Canticle's rinse.
+    assert!(matches!(
+        ability("purging_salts").effects[1],
+        EffectData::Cleanse {
+            roots_and_slows: true,
+            max: Some(1),
+            ..
+        }
+    ));
+    says("purging_salts", "one root or slow");
+    let channel = ability("floodtide_canticle").channel.as_ref().unwrap();
+    assert!(matches!(
+        channel.on_complete[..],
+        [EffectData::Cleanse { max: Some(1), .. }]
+    ));
+    says("floodtide_canticle", "removes one harmful effect");
+    // The Refrain's count is filled, its noun typed for one.
+    assert!(matches!(
+        ability("clearing_refrain").effects[0],
+        EffectData::Cleanse { max: Some(1), .. }
+    ));
+}
+
+/// Whether a spell is off the global cooldown is the Cast fact's to say, from
+/// the data: no shipped tooltip repeats it.
+#[test]
+fn tooltips_leave_the_global_cooldown_to_the_cast_fact() {
+    let data = CombatData::embedded();
+    for &spell in SpellId::all() {
+        let ability = data.ability(spell);
+        if let Some(template) = &ability.tooltip {
+            assert!(
+                !template.to_lowercase().contains("off the global cooldown"),
+                "{}: {template:?}",
+                ability.id
+            );
+        }
+    }
+}
+
+/// Every passive of a playable roster class says what it does: with its own
+/// `text`, written here from the data so a retune that leaves one stale
+/// fails, or through the tooltip of the passive ability of its name.
+#[test]
+fn passive_texts_match_the_data() {
+    let data = CombatData::embedded();
+    let name = |id: &str| data.ability(data.spell_id(id).unwrap()).name.clone();
+    let names = |ids: &[String]| ids.iter().map(|id| name(id)).collect::<Vec<_>>();
+    let mut texts: BTreeMap<String, String> = BTreeMap::new();
+    let mut borne = Vec::new();
+    for class in Class::ALL
+        .into_iter()
+        .filter(|class| class.on_roster())
+        .filter_map(|class| data.class_of(class))
+        .filter(|class| class.playable)
+    {
+        for passive in &class.passives {
+            if let Some(text) = &passive.text {
+                texts.insert(passive.id.clone(), text.clone());
+                continue;
+            }
+            let own = passive.effects.iter().any(|effect| match effect {
+                PassiveEffectData::Proc { ability }
+                | PassiveEffectData::Threshold { ability, .. } => {
+                    let ability = data.ability(data.spell_id(ability).unwrap());
+                    ability.name == passive.name && ability.tooltip.is_some()
+                }
+                _ => false,
+            });
+            assert!(own, "{} says nothing", passive.id);
+            borne.push(passive.name.clone());
+        }
+    }
+    borne.sort();
+    assert_eq!(
+        borne,
+        ["Arterial Surge", "Brimming", "Sun Tithe", "White Heat"]
+    );
+    let effects = |id: &str| -> Vec<PassiveEffectData> {
+        Class::ALL
+            .into_iter()
+            .filter_map(|class| data.class_of(class))
+            .flat_map(|class| &class.passives)
+            .find(|passive| passive.id == id)
+            .unwrap()
+            .effects
+            .clone()
+    };
+    let gains = |id: &str| -> Vec<GainData> {
+        effects(id)
+            .into_iter()
+            .filter_map(|effect| match effect {
+                PassiveEffectData::ResourceGain { gain, .. } => Some(gain),
+                _ => None,
+            })
+            .collect()
+    };
+    let unit = |id: &str| {
+        Class::ALL
+            .into_iter()
+            .filter_map(|class| data.class_of(class))
+            .flat_map(|class| &class.units)
+            .find(|unit| unit.id == id)
+            .unwrap()
+    };
+    let mut expect = |id: &str, text: String| {
+        assert_eq!(texts.remove(id).as_deref(), Some(text.as_str()), "{id}");
+    };
+
+    let blood = gains("lifeprice");
+    assert_eq!(blood.len(), 3);
+    assert_eq!(blood[2].caps.len(), 1);
+    assert_eq!(
+        (blood[0].amount, blood[0].every_percent, blood[2].amount),
+        (blood[2].amount, blood[2].every_percent, blood[0].amount)
+    );
+    // Every health cost of the class counts.
+    let paid: Vec<_> = SpellId::all()
+        .iter()
+        .map(|&spell| data.ability(spell))
+        .filter(|ability| ability.health_cost > 0 && !ability.id.starts_with("test"))
+        .collect();
+    assert!(paid.iter().all(|a| blood[0].abilities.contains(&a.id)));
+    expect(
+        "lifeprice",
+        format!(
+            "You build {} Blood per {}% of health you pay and {} per {}% you lose to damage. {} builds at most {}.",
+            blood[0].amount,
+            blood[0].every_percent.unwrap(),
+            blood[1].amount,
+            blood[1].every_percent.unwrap(),
+            name(&blood[2].caps[0].ability),
+            blood[2].caps[0].max,
+        ),
+    );
+    let [
+        PassiveEffectData::HealingDone {
+            percent: 0,
+            missing_health: Some(missing),
+            ..
+        },
+    ] = &effects("bled_thin")[..]
+    else {
+        panic!("Bled Thin heals more with missing health");
+    };
+    expect(
+        "bled_thin",
+        format!(
+            "You heal for {}% more per {}% of health you are missing, up to {}%.",
+            missing.percent, missing.every_percent, missing.max_percent
+        ),
+    );
+    let momentum = gains("spectacle");
+    assert_eq!(momentum.len(), 3);
+    assert!(
+        momentum
+            .iter()
+            .all(|gain| gain.amount == momentum[0].amount)
+    );
+    assert_eq!(momentum[2].max_per_cast, Some(momentum[2].amount));
+    expect(
+        "spectacle",
+        format!(
+            "Interrupting with {}, landing {}, or moving enemies with {} builds {} Momentum.",
+            names(&momentum[0].abilities).join(" or "),
+            names(&momentum[1].abilities).join(" or "),
+            names(&momentum[2].abilities).join(" or "),
+            momentum[0].amount,
+        ),
+    );
+    let souls = gains("ledger_of_souls");
+    assert_eq!(souls.len(), 3);
+    assert!(souls.iter().all(|gain| gain.amount == 1));
+    assert_eq!(souls[0].every_pulse, Some(2));
+    assert_eq!(souls[0].unless_aura, souls[1].while_aura);
+    expect(
+        "ledger_of_souls",
+        format!(
+            "{} gives a Soul every second pulse, or every pulse during {}. {} gives a Soul when it removes something.",
+            names(&souls[0].abilities).join(" or "),
+            name(souls[1].while_aura.as_deref().unwrap()),
+            names(&souls[2].abilities).join(" or "),
+        ),
+    );
+    let host = gains("the_hollow_host");
+    assert_eq!(
+        (host[0].trigger, host[1].trigger),
+        (GainTrigger::OnPetHit, GainTrigger::OnPetDeath)
+    );
+    expect(
+        "the_hollow_host",
+        format!(
+            "Each Ghoul claw builds {} Suffering and restarts your {}. Each of your Ghouls that an enemy kills builds {}.",
+            host[0].amount,
+            name("hollow_brand"),
+            host[1].amount,
+        ),
+    );
+    let dark = gains("from_the_dark");
+    let ambush = effects("from_the_dark")
+        .into_iter()
+        .find_map(|effect| match effect {
+            PassiveEffectData::AmbushDamage { percent } => Some(percent),
+            _ => None,
+        })
+        .unwrap();
+    assert!(effects("from_the_dark").contains(&PassiveEffectData::AmbushUnparried));
+    let [veiled, behind] = &dark[..] else {
+        panic!("{dark:?}");
+    };
+    assert!(
+        veiled
+            .abilities
+            .iter()
+            .all(|id| behind.abilities.contains(id))
+    );
+    let listed = |mut words: Vec<String>| {
+        let last = words.pop().unwrap();
+        format!("{} and {last}", words.join(", "))
+    };
+    let others: Vec<String> = behind
+        .abilities
+        .iter()
+        .filter(|id| !veiled.abilities.contains(id))
+        .cloned()
+        .collect();
+    expect(
+        "from_the_dark",
+        format!(
+            "Attacks from the Veil deal {ambush}% more damage and cannot be parried, and {} build {} more Dread. From behind, those three, {} build {} more.",
+            listed(names(&veiled.abilities)),
+            veiled.amount,
+            listed(names(&others)),
+            behind.amount,
+        ),
+    );
+    expect(
+        "catching_fever",
+        format!(
+            "Your strains jump to nearby enemies. Each jump builds {} Toxicity.",
+            gains("catching_fever")[0].amount
+        ),
+    );
+    let [
+        PassiveEffectData::TargetAurasDamage {
+            auras,
+            category: Some(DamageCategory::Poison),
+            percent,
+        },
+    ] = &effects("virulent_load")[..]
+    else {
+        panic!("Virulent Load raises Poison damage");
+    };
+    assert_eq!(auras.len(), 2);
+    expect(
+        "virulent_load",
+        format!("Enemies with both of your strains take {percent}% more Poison damage from you."),
+    );
+    let flux = &gains("restless_space")[0];
+    let [a, b, c] = &names(&flux.abilities)[..] else {
+        panic!("{flux:?}");
+    };
+    expect(
+        "restless_space",
+        format!(
+            "Each enemy moved by {a}, {b} or {c} builds {} Flux.",
+            flux.amount
+        ),
+    );
+    let beat = &gains("call_and_response")[0];
+    expect(
+        "call_and_response",
+        format!(
+            "A spell completed within {} seconds of one from your other school builds {} Cadence. Spells off the global cooldown do not count.",
+            beat.window_ms.unwrap() / 1_000,
+            beat.amount,
+        ),
+    );
+    let hound = effects("rootbound_hound");
+    let down = hound
+        .iter()
+        .find_map(|effect| match effect {
+            PassiveEffectData::HealingDone {
+                percent,
+                companion_down: true,
+                ..
+            } => Some(*percent),
+            _ => None,
+        })
+        .unwrap();
+    expect(
+        "rootbound_hound",
+        format!(
+            "Your hound fights beside you and regrows {} seconds after it is killed. While it is down, you heal for {down}% more.",
+            unit("rootbound_hound")
+                .companion
+                .as_ref()
+                .unwrap()
+                .regrow_ms
+                / 1_000,
+        ),
+    );
+    // Through the Hound is its relayed spells' own `relay`.
+    let relayed: Vec<_> = SpellId::all()
+        .iter()
+        .map(|&spell| data.ability(spell))
+        .filter(|ability| !ability.id.starts_with("test"))
+        .filter_map(|ability| {
+            let relay = ability.relay.as_ref()?;
+            (relay.range_mm > 0).then(|| (ability.name.clone(), relay.range_mm))
+        })
+        .collect();
+    let reach = relayed[0].1;
+    assert!(relayed.iter().all(|(_, mm)| *mm == reach));
+    expect(
+        "through_the_hound",
+        format!(
+            "{} also reach allies your hound sees within {} m of it.",
+            listed(relayed.into_iter().map(|(name, _)| name).collect()),
+            reach / 1_000,
+        ),
+    );
+    assert!(texts.is_empty(), "unchecked: {texts:?}");
+}
+
+/// A passive's `text` is plain words: never empty, over-long or with a
+/// placeholder nothing would fill.
+#[test]
+fn passive_texts_are_plain_words() {
+    let with = |text: &str| {
+        format!(
+            "{}\n[[passives]]\nid = \"worded\"\nname = \"Worded\"\ntext = \"{text}\"\neffects = [{{ type = \"GlobalCooldown\", percent = 60 }}]\n",
+            FIXTURE_CLASSES[TEST]
+        )
+    };
+    let load = |text: &str| load(FIXTURE_COMBAT, [FIXTURE_CLASSES[PD], &with(text)]);
+    assert!(load("Quickens your casts.").is_ok());
+    let long = "a".repeat(crate::tooltip::MAX_TOOLTIP_CHARS + 1);
+    for (text, expected) in [
+        (" ", "`text` is empty"),
+        ("Quickens by {percent}.", "no placeholders"),
+        (long.as_str(), "is longer than"),
+    ] {
+        assert_error(
+            &load(text).unwrap_err(),
+            &["passive `worded`", "`text`", expected],
+        );
     }
 }
 
@@ -8652,12 +9055,9 @@ fn the_sunwarden_guide_matches_its_data() {
             _ => None,
         })
         .unwrap();
-    // White Heat's tooltip names its Zeal too.
+    // White Heat's tooltip reads its Zeal from the data.
     let tooltip = ability("white_heat").tooltip.as_deref().unwrap();
-    assert!(
-        tooltip.contains(&format!("{white_heat} Zeal or more")),
-        "{tooltip:?}"
-    );
+    assert!(tooltip.contains("At {threshold} or more"), "{tooltip:?}");
     for phrase in [
         format!("above {white_heat} for White Heat"),
         format!("Sundown below {below}%"),
@@ -10396,13 +10796,14 @@ fn the_plaguedoctor_guide_matches_its_data() {
     // Mana: bounds, a full start, its regeneration a second; Bile Needle
     // free.
     assert_eq!(mana.start, mana.max, "the guide says full at the start");
-    let regen = mana.regen.unwrap();
-    assert_eq!(1_000 % regen.every_ms, 0);
-    let per_second = regen.amount * (1_000 / regen.every_ms);
+    let per_second =
+        |rate: Option<Rate>| rate.map(|r| f64::from(r.amount) * 1_000.0 / f64::from(r.every_ms));
+    let fighting = per_second(mana.regen).unwrap();
+    let rested = per_second(mana.regen_out_of_combat).unwrap();
     has(
         &guide.resource,
         &format!(
-            "Mana 0–{}, full at the start, +{per_second} a second",
+            "Mana 0–{}, starts full, +{fighting} a second in combat, +{rested} out of it",
             mana.max
         ),
     );

@@ -53,36 +53,44 @@ const MAX_REACH: f32 = 3.0;
 /// greatsword is richer than a dagger without burying it.
 pub(crate) const REFERENCE_LENGTH: f32 = 0.6;
 
-/// What moves over the burning blade (`weapon_glow.wesl`): shapes in its
-/// light, each its own motion, not only its own colour.
+/// What an infusion has made of the blade (`weapon_glow.wesl`): its matter,
+/// where its light breaks out of that, and how each moves.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Pattern {
-    /// Streaks of light running up the faces, a broken white-hot edge.
+    /// Steel from the fire, hot in patches, under flaking scale.
     #[default]
-    Streaks,
-    /// Arcs crawling and jumping across the blade, flickering.
+    Forge,
+    /// Metal burnt black, its branched scars glowing; arcs at odd moments.
     Storm,
-    /// Plates of rime grown in from the edges, deepest at the guard.
+    /// Dirty white rime in splinters from both edges, over cold black steel.
     Frost,
-    /// A dark that bites in from the edges in torn teeth, lit where it ends.
+    /// Black that eats the light in bites; scraps of it left in the middle.
     Void,
-    /// Molten light pulsing in cracks over the dark steel.
+    /// Basalt plates, lava in the cracks between them.
     Molten,
-    /// Glyphs scrolling up the middle of the blade.
+    /// Rough letters burnt into black steel, each flaring and dying alone.
     Runes,
-    /// Runnels creeping in from the edges, beads running along them.
+    /// Bile, thick and dark, bright where it is thin, on eaten metal.
     Venom,
-    /// Clear facets with bright seams, a few catching the light, glints.
+    /// Grey rock broken open on raw crystal, its faces dark or lit.
     Crystal,
-    /// Licks of ghost fire racing up from the edges, flickering.
+    /// Ragged tongues of dead fire off a black blade.
     Spectral,
-    /// A lit fuller up the middle, a soft shimmer.
-    Radiant,
-    /// Dark smoke torn off the edges, embers winking in it.
+    /// Scorched gilding lifting off, a strong light behind its cracks.
+    Gilt,
+    /// Charcoal under white ash, alive only down in its cracks.
     Smoke,
-    /// A cold sheen sweeping up the steel now and then.
+    /// Steel scored by a whetstone, oiled, its bevel bare.
     Sheen,
+    /// Clear black ice, clouded and split, light deep in it.
+    Ice,
+    /// Wet blood, near black where it is thick, running to the point.
+    Blood,
+    /// A black blade split down a crooked line, light standing in the gap.
+    Rift,
+    /// Tarnished cratered silver, a cold light crossing it.
+    Lunar,
 }
 
 impl Pattern {
@@ -105,23 +113,30 @@ pub(crate) struct GlowFile {
     pub lean: Option<Lean>,
     /// The saturated swatch of the light in the air round it, deep far out.
     pub outer: String,
-    /// Brightness of the light behind the edge and of the pattern.
+    /// Brightness of its light.
     pub body: f32,
-    /// Brightness of the line along its cutting edge.
+    /// Brightness of the bare metal along its cutting edge.
     pub edge: f32,
     /// Brightness of its outline, where the eye grazes the steel.
     pub rim: f32,
-    /// How far the blade is its own light rather than steel, 0 to 1.
+    /// How far the blade is the infusion's matter rather than its own
+    /// steel, 0 to 1.
     #[serde(default = "burning")]
     pub veil: f32,
-    /// Brightness of the hot line up its middle.
+    /// Brightness of its hottest places.
     #[serde(default = "one")]
     pub heart: f32,
+    /// How much of it is dark crust and soot rather than light, 0 to 1.
+    #[serde(default = "middle")]
+    pub grime: f32,
     /// Brightness of the aura, the light in the air round the blade (0: none
     /// is drawn), and how far it reaches from the blade's line on a dagger
     /// 0.3 m long (m); further on a longer blade, by the square root.
     pub halo: f32,
     pub halo_width: f32,
+    /// How far smoke tears that air into rags and soot, 0 (whole) to 1.
+    #[serde(default = "burning")]
+    pub rag: f32,
     /// How much its light also covers what is behind it where it shines, 0
     /// to 1, so its colour holds over the pale sunlit floor.
     #[serde(default)]
@@ -132,7 +147,7 @@ pub(crate) struct GlowFile {
     /// Blade lengths a second its light runs up toward the tip.
     #[serde(default)]
     pub flow: f32,
-    /// How deep its breathing goes (0 to 1), and breaths a second.
+    /// How deep it gutters (0 to 1), and flickers a second, uneven ones.
     #[serde(default)]
     pub pulse: [f32; 2],
     /// What it leaves behind while the blade moves.
@@ -150,9 +165,6 @@ pub(crate) struct GlowFile {
     /// 0 to 1.
     #[serde(default)]
     pub dark: f32,
-    /// Brightness of a band of light that runs up its edges now and then.
-    #[serde(default)]
-    pub surge: f32,
     /// How fast the aura's lobes run toward the tip, or toward the guard
     /// when negative; 0: each sways in its place.
     #[serde(default)]
@@ -241,7 +253,7 @@ pub(crate) struct StudsFile {
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
 /// its own pace about `speed` turns a second, `radius` metres out, drifting
-/// up and down it: sprite and particle emitters run at each.
+/// up and down it: sprite, mesh and particle emitters run at each.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct OrbitFile {
@@ -276,7 +288,7 @@ pub(crate) struct Lean {
 
 /// A glow's trail: ribbon emitters drawn like a weapon swing's wake (ADR
 /// 0144), their sizes and offsets in blade lengths, while the tip moves at
-/// least `speed` m/s.
+/// least `speed` m/s beside its bearer: a swing, not a run (ADR 0196).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TrailFile {
@@ -293,6 +305,8 @@ pub(crate) struct Glow {
     pub outer: Vec3,
     pub veil: f32,
     pub heart: f32,
+    pub grime: f32,
+    pub rag: f32,
     pub body: f32,
     pub edge: f32,
     pub rim: f32,
@@ -308,7 +322,6 @@ pub(crate) struct Glow {
     pub pattern_scale: f32,
     pub pattern_speed: f32,
     pub dark: f32,
-    pub surge: f32,
     pub drift: f32,
     pub light: Option<GlowLight>,
     /// Each list's emitters, and from and to along the blade.
@@ -376,6 +389,9 @@ fn check_list(
             Some(e) if !kinds.contains(&e.kind) => errors.push(format!(
                 "{PATH}: `{at}` `{name}` is a {:?}; here only {kinds:?}",
                 e.kind
+            )),
+            Some(e) if e.at == fx_data::At::Palm => errors.push(format!(
+                "{PATH}: `{at}` `{name}`: `at = \"palm\"` is a caster's hand as it casts; a blade has none"
             )),
             Some(_) => {}
         }
@@ -457,7 +473,8 @@ pub(crate) fn check(
             ("pattern_scale", glow.pattern_scale, MAX_PATTERN),
             ("pattern_speed", glow.pattern_speed, MAX_PATTERN),
             ("dark", glow.dark, 1.0),
-            ("surge", glow.surge, MAX_BRIGHTNESS),
+            ("grime", glow.grime, 1.0),
+            ("rag", glow.rag, 1.0),
         ] {
             range(errors, &format!("{at}.{name}"), value, 0.0, most);
         }
@@ -600,7 +617,7 @@ fn check_more(
         check_list(
             &format!("{at}.emit"),
             &orbit.emit,
-            &[Kind::Sprite, Kind::Particles],
+            &[Kind::Sprite, Kind::Mesh, Kind::Particles],
             emitters,
             errors,
         );
@@ -707,6 +724,8 @@ pub(crate) fn resolve(
                 outer: linear(&file.outer),
                 veil: file.veil,
                 heart: file.heart,
+                grime: file.grime,
+                rag: file.rag,
                 body: file.body,
                 edge: file.edge,
                 rim: file.rim,
@@ -722,7 +741,6 @@ pub(crate) fn resolve(
                 pattern_scale: file.pattern_scale,
                 pattern_speed: file.pattern_speed,
                 dark: file.dark,
-                surge: file.surge,
                 drift: file.drift,
                 light: file.light.as_ref().map(|light| GlowLight {
                     brightness: light.brightness,

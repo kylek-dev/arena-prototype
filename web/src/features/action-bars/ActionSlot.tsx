@@ -81,10 +81,9 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
             description={
               rite.errors > 0
-                ? `This rite has ${rite.errors} ${rite.errors === 1 ? "problem" : "problems"}. Fix ${rite.errors === 1 ? "it" : "them"} in Rites.`
-                : "Rite: no line of it casts a spell of yours now."
+                ? `${rite.errors} ${rite.errors === 1 ? "problem" : "problems"}. Open Rites to fix.`
+                : "No line applies now."
             }
-            footer="Edit it in Rites."
           />
         ) : rite && ability ? (
           <SpellDetails
@@ -95,13 +94,13 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
               rite.errors > 0
                 ? ` (${rite.errors} ${rite.errors === 1 ? "problem" : "problems"})`
                 : ""
-            }. Its next press casts this. Edit it in Rites.`}
+            }`}
           />
         ) : weapon ? (
           <TooltipCard
             title="Attack"
             shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
-            description="Turns your auto attack on: your weapon swings at your target whenever it is in reach, goes with your target when you change it and stops when you have none. No cast and no global cooldown."
+            description="Your weapon swings at your target while it is in reach. Off the global cooldown."
             footer={weaponStatus === "Ready" ? undefined : weaponStatus}
           />
         ) : ability ? (
@@ -111,16 +110,16 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
             shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
             instruction={
               locked
-                ? "Assignments locked. Unlock in Settings → Action bars."
-                : "Drag to move or swap · Shift-drag to copy. Drop on the arena to remove."
+                ? "Locked. Unlock in Settings → Action bars."
+                : "Drag to move · Shift-drag to copy · Drop outside to remove"
             }
           />
         ) : (
           <TooltipCard
             title="Empty slot"
             shortcut={pair?.filter(Boolean).map(label).join(" / ") || "Unbound"}
-            description="Place a spell from Spells."
-            footer={locked ? "Assignments locked. Unlock in Settings → Action bars." : undefined}
+            description="Drag a spell here."
+            footer={locked ? "Locked. Unlock in Settings → Action bars." : undefined}
           />
         )
       }

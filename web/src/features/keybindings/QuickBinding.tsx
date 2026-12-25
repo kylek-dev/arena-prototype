@@ -1,19 +1,20 @@
 import { interaction } from "../../state/session";
+import { useConfigSelector } from "../../state/config";
 import { useStore } from "../../state/store";
 import { captureMessage, acceptBinding } from "../../state/binding-capture";
+import { actionName } from "./BindingsEditor";
+
 export function QuickBinding() {
   const mode = useStore(interaction, (s) => s),
-    message = useStore(captureMessage, (s) => s);
+    message = useStore(captureMessage, (s) => s),
+    bars = useConfigSelector((c) => c.bars);
   if (!mode.quick) return null;
   return (
     <aside className="mode-toolbar" aria-label="Quick binding">
-      <strong>Quick binding · gameplay paused</strong>
-      <p>
-        Hover or Tab to a slot, then press a key (Shift chords supported). Primary binding is
-        updated. Use Settings for secondary bindings. Escape exits without casting.
-      </p>
+      <strong>Quick binding</strong>
+      <p>Point at a slot and press a key. Escape exits.</p>
       <p role="status">
-        {message || (mode.hovered ? `Selected ${mode.hovered}` : "Select a visible slot")}
+        {message || (mode.hovered ? actionName(`slot:${mode.hovered}`, bars) : "No slot selected")}
       </p>
       <button
         disabled={!mode.hovered}
@@ -21,7 +22,7 @@ export function QuickBinding() {
           if (mode.hovered) acceptBinding(`slot:${mode.hovered}`, 0, null);
         }}
       >
-        Unbind primary
+        Clear key
       </button>
       <button onClick={() => interaction.set({ ...mode, quick: false, hovered: null })}>
         Done

@@ -6,6 +6,7 @@
 //! mixes off the game's thread (web/src/runtime/audio.ts). [`listen`] is the
 //! only way in, and gives the mixer no place for a unit the viewer is not
 //! shown, so it cannot be heard (ADR 0112).
+mod ambience;
 mod mixer;
 mod sounds;
 #[cfg(test)]
@@ -26,6 +27,7 @@ impl Plugin for AudioPlugin {
         // Right after the visuals, so a blow is heard on the frame it is
         // seen to land.
         app.add_systems(PostUpdate, play.after(crate::spell_vfx::draw));
+        ambience::build(app);
     }
 }
 

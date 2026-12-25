@@ -28,6 +28,8 @@ export function ActionBars() {
           <section
             className={`action-bar${hideEmpty ? " hide-empty" : ""}`}
             aria-label={`Action bar ${bar.id}`}
+            // Its spells have sounds of their own.
+            data-ui-sound="none"
             style={{
               gridTemplateColumns: `repeat(${bar.vertical ? bar.rows : Math.ceil(bar.slots.length / bar.rows)}, var(--action-slot-size, 64px))`,
             }}
