@@ -761,6 +761,7 @@
   top: 0;
   bottom: 0;
   border-radius: 0 2px 2px 0;
+  transform-origin: 0 50%;
   background: linear-gradient(180deg, var(--pal-gold-5), var(--pal-ember-4));
   box-shadow: 0 0 10px color-mix(in srgb, var(--pal-ember-4) 60%, transparent);
   pointer-events: none;
@@ -785,7 +786,7 @@
 }
 @keyframes health-trail-drain {
   to {
-    width: 0;
+    transform: scaleX(0);
     opacity: 0.2;
   }
 }
