@@ -724,7 +724,7 @@ effects = [
 ]
 ```
 
-**On the HUD.** Each aura's tooltip names its type ("Magic", "Cannot be dispelled"); an enemy's buff says "Magic: you can purge this" when the player's kit has a purge of that type, "Magic" when not, and "Cannot be purged" for `None`. The interface option "Colour buffs and debuffs by dispel type" (off by default) edges each debuff in its type's colour, and an enemy's buff the player can purge in Magic's.
+**On the HUD.** Each aura's tooltip names its type ("Magic", "Cannot be dispelled"); an enemy's buff says "Magic, purgeable" when the player's kit has a purge of that type, "Magic" when not, and "Cannot be purged" for `None`. The interface option "Color buffs and debuffs by dispel type" (off by default) edges each debuff in its type's colour, and an enemy's buff the player can purge in Magic's.
 
 ### 4.8 Movement
 

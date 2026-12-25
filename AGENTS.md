@@ -12,6 +12,7 @@ Build an original browser-first arena combat game. Arena Prototype is a placehol
 - Carry authorized tasks through implementation and relevant verification. Do not introduce repeated confirmation steps for ordinary reversible work.
 - Do what was asked. List other work worth doing at the end and leave it alone.
 - Think independently: check other agents' conclusions against the code or the evidence before acting on them.
+- Every text a player reads follows the voice guide and glossary of [ADR 0198](docs/decisions/0198-interface-text.md): short, plain, American spelling, one word per thing. `tests/unit/player-text.test.mjs` checks the part a script can.
 - Keep code, game rules, docs, and operational instructions readable as text. Prefer focused patches and ordinary open source tools over editor-only workflows.
 - Use pinned dependencies and their version-specific documentation. Do not guess APIs from a different Bevy release.
 - Keep the simulation independent of graphics, OS clocks, network I/O, and model APIs. Pass commands and ticks explicitly. Specify command ordering.
