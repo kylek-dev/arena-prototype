@@ -375,7 +375,7 @@ function Box({
   };
   return (
     <section
-      className={`chat-box${focused ? " typing" : ""}`}
+      className={`chat-box kit-plate${focused ? " typing" : ""}`}
       aria-label="Chat"
       data-keyboard-owner={focused ? "true" : undefined}
       style={{ width: size.width, height: size.height }}
@@ -454,7 +454,7 @@ function Box({
         </p>
       )}
       {focused && suggestions.length > 0 && (
-        <ul className="chat-suggestions" role="listbox" aria-label="Whisper suggestions">
+        <ul className="chat-suggestions kit-tooltip" role="listbox" aria-label="Whisper suggestions">
           {suggestions.map((handle, index) => (
             <li
               key={handle}
@@ -472,7 +472,7 @@ function Box({
       )}
       <input
         ref={field}
-        className={`chat-input${whisperingTo ? " whispering" : ""}`}
+        className={`chat-input kit-field${whisperingTo ? " whispering" : ""}`}
         value={draft}
         placeholder={
           focused

@@ -63,6 +63,24 @@
   text-shadow: 0 1px 2px var(--pal-obsidian-1);
 }
 
+/* A plate for a small part of the fight's HUD (the clock, a notice, the chat
+   box): the tooltip's ground in the plain worn rim of a button. The rim lies
+   over the plate's own 1 px border, so it takes no room. */
+.overlay-theme .kit-plate {
+  color: var(--pal-obsidian-12);
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent),
+      color-mix(in srgb, var(--pal-obsidian-1) 40%, transparent)
+    ),
+    var(--kit-panel) 0 0 / var(--kit-panel-size),
+    var(--pal-obsidian-2);
+  border: 1px solid transparent;
+  border-radius: 0;
+  border-image: var(--kit-button) var(--kit-button-slice) / var(--kit-button-width) round stretch;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
+}
+
 /* A recess in the ground: rows, groups and the bag's bed. */
 .overlay-theme .kit-well {
   background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
