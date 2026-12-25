@@ -63,7 +63,7 @@ export function roundResultLabel(
     case "draw":
       return "Draw";
     case "time_limit_draw":
-      return "Time's up · draw";
+      return "Draw · Time's up";
     default:
       return null;
   }
@@ -170,13 +170,6 @@ export function roundResultBanner(
   const label = roundResultLabel(result, spectating);
   if (!label || !result) return null;
   const tone = roundResultTone(result);
-  const detail =
-    result === "time_limit_draw"
-      ? networked
-        ? "Round time limit reached · match closing shortly"
-        : "Round time limit reached"
-      : networked
-        ? "Match closing shortly"
-        : "Round complete";
+  const detail = networked ? "Match closing" : "Round complete";
   return { label, detail, tone };
 }

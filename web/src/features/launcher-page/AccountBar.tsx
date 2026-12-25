@@ -44,7 +44,7 @@ function ChooseName({ account, me, close }: { account: Account; me: Me; close: (
     >
       <label className="account-name-field">
         <Text size="2">Name</Text>
-        <Hint text="Use 3 to 16 letters and digits, starting with a letter. A number is assigned automatically.">
+        <Hint text="3–16 letters and digits, starting with a letter. A number is added.">
           <input
             value={name}
             maxLength={16}
@@ -57,7 +57,7 @@ function ChooseName({ account, me, close }: { account: Account; me: Me; close: (
       </label>
       {wait && (
         <Text size="1" color="gray">
-          You can choose a different name {wait}. Changes to capitalization are allowed at any time.
+          You can change your name again {wait}. Capitalization can change any time.
         </Text>
       )}
       {error && (
@@ -118,12 +118,11 @@ export function ChooseDisplayName({
       }}
     >
       <Text size="2" color="gray">
-        Shown over your character and to other players in matches and the hub. Friends, whispers and
-        invites still use {me.handle}. Others may use the same display name.
+        Shown over your character and in matches. Friends and whispers use {me.handle}.
       </Text>
       <label className="account-name-field">
         <Text size="2">Display name</Text>
-        <Hint text="Use 3 to 16 letters and digits, starting with a letter. Your player name's own is the default.">
+        <Hint text="3–16 letters and digits, starting with a letter.">
           <input
             value={name}
             maxLength={16}
@@ -136,8 +135,7 @@ export function ChooseDisplayName({
       </label>
       {wait && (
         <Text size="1" color="gray">
-          You can choose a different display name {wait}. Changes to capitalization are allowed at
-          any time.
+          You can change your display name again {wait}. Capitalization can change any time.
         </Text>
       )}
       {error && (
@@ -173,8 +171,8 @@ function DeleteAccount({ account, close }: { account: Account; close: () => void
   return (
     <div className="account-confirm" role="alertdialog" aria-label="Delete account">
       <Text size="2">
-        Delete your account? Your name, friends and blocks are removed here, and your login is
-        removed at WorkOS. This cannot be undone.
+        Delete your account? Your login, name, friends, items and ratings are deleted. This cannot
+        be undone.
       </Text>
       {error && (
         <Text size="1" className="account-error" role="alert">
@@ -191,7 +189,7 @@ function DeleteAccount({ account, close }: { account: Account; close: () => void
             close();
           }}
         >
-          Keep account
+          Cancel
         </Button>
         <Button
           color="red"
@@ -281,14 +279,9 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
           <span aria-hidden="true">▾</span>
         </button>
       ) : (
-        <>
-          <Text size="1" color="gray">
-            You are logged in without a player name.
-          </Text>
-          <Button size="2" onClick={() => setDialog("name")}>
-            Choose your name
-          </Button>
-        </>
+        <Button size="2" onClick={() => setDialog("name")}>
+          Choose your name
+        </Button>
       )}
       {open && (
         <div className="account-menu-list" role="menu" aria-label="Account" ref={list}>
@@ -313,7 +306,6 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
             type="button"
             role="menuitem"
             disabled={busy}
-            title="Ends your sessions on every device and browser"
             onClick={() => choose(() => void account.logoutEverywhere())}
           >
             Log out everywhere
@@ -397,13 +389,15 @@ export function AccountBar() {
         </Button>
       </div>
     ) : null;
-  const guestName = (note: string) => (
+  const guestName = (note?: string) => (
     <div className="account-bar" role="group" aria-label="Account">
       <div className="account-bar-who">
         <span className="account-handle">{guest ?? "Guest"}</span>
-        <Text size="1" color="gray">
-          {note}
-        </Text>
+        {note && (
+          <Text size="1" color="gray">
+            {note}
+          </Text>
+        )}
       </div>
     </div>
   );
@@ -411,24 +405,19 @@ export function AccountBar() {
     return (
       <div className="account-bar" role="group" aria-label="Account">
         <Text size="2" color="gray">
-          Checking your account.
+          Loading
         </Text>
       </div>
     );
-  if (state.status === "unavailable")
-    return guestName("Playing as a guest. Accounts cannot be reached at the moment.");
-  if (!state.me?.login)
-    return guestName("Playing as a guest. This server does not offer accounts.");
+  if (state.status === "unavailable") return guestName("Accounts could not be reached.");
+  if (!state.me?.login) return guestName();
   if (!state.me.account)
     return (
       <div className="account-bar" role="group" aria-label="Account">
         <div className="account-bar-who">
           <span className="account-handle">{guest ?? "Guest"}</span>
-          <Text size="1" color="gray">
-            Playing as a guest.
-          </Text>
         </div>
-        <Hint text="Log in to keep a player name, add friends and use public chat.">
+        <Hint text="Keep your name, items and friends.">
           <Button variant="soft" asChild>
             <a href={LOGIN_URL}>Log in</a>
           </Button>

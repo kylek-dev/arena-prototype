@@ -143,9 +143,9 @@ it("lists requests, friends with presence, sent requests and blocks as rows", as
   ]);
   expect(screen.getByRole("button", { name: "Accept Cyd#0003" })).toBeTruthy();
   // Only friends who are on can be invited or whispered.
-  expect(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to group" })).toBeTruthy();
+  expect(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to party" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Actions for Ash#1000" }));
-  expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Invite to group" })).toBeNull();
+  expect(menuOf("Zed#0001").queryByRole("menuitem", { name: "Invite to party" })).toBeNull();
   expect(menuOf("Dot#0004").getByRole("menuitem", { name: "Withdraw request" })).toBeTruthy();
   expect(menuOf("Eve#0005").getByRole("menuitem", { name: "Unblock" })).toBeTruthy();
 });
@@ -189,12 +189,12 @@ it("offers party invitations in the in-game Friends window", async () => {
   });
   const menu = menuOf("Ash#1000");
   expect(menu.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-    "Invite to group",
+    "Invite to party",
     "Whisper",
     "Remove friend",
     "Block",
   ]);
-  fireEvent.click(menu.getByRole("menuitem", { name: "Invite to group" }));
+  fireEvent.click(menu.getByRole("menuitem", { name: "Invite to party" }));
   expect(fake.sent().at(-1)).toEqual({ type: "invite", handle: "Ash#1000" });
 });
 
@@ -220,9 +220,7 @@ it("adds through a prompt, accepts, removes and blocks after confirming, and wor
   expect(field.getAttribute("placeholder")).toBe("Name#0000");
   fireEvent.change(field, { target: { value: "Nobody" } });
   await act(async () => fireEvent.click(form.getByRole("button", { name: "Send request" })));
-  expect(screen.getByRole("alert").textContent).toBe(
-    "Enter the player's name and number, for example Name#0000.",
-  );
+  expect(screen.getByRole("alert").textContent).toBe("Enter a name and number, like Name#0000.");
   expect(calls.some((c) => c.url === "/api/friends/request")).toBe(false);
   fireEvent.change(field, { target: { value: "Nobody#0009" } });
   await act(async () => fireEvent.click(form.getByRole("button", { name: "Send request" })));
@@ -246,9 +244,7 @@ it("adds through a prompt, accepts, removes and blocks after confirming, and wor
   fireEvent.click(screen.getByRole("menuitem", { name: "Block" }));
   await act(async () => fireEvent.click(screen.getByRole("menuitem", { name: "Confirm block" })));
   expect(calls.some((c) => c.url === "/api/friends/block")).toBe(true);
-  expect(screen.getByRole("status").textContent).toMatch(
-    /^Ash#1000 is blocked and can no longer send you requests or invitations\./,
-  );
+  expect(screen.getByRole("status").textContent).toMatch(/^Ash#1000 is blocked\./);
 });
 
 it("asks a player without a name to choose one, and shows nothing to guests", async () => {
@@ -257,7 +253,7 @@ it("asks a player without a name to choose one, and shows nothing to guests", as
   });
   await account.refresh();
   const { container, rerender } = render(<Friends />);
-  expect(screen.getByText("Choose a player name before adding friends.")).toBeTruthy();
+  expect(screen.getByText("Choose your name to add friends.")).toBeTruthy();
   const guest = fakeDoor({ "/api/auth/me": { status: 200, body: { ...ROOK, account: null } } });
   await guest.account.refresh();
   rerender(<Friends />);
@@ -275,11 +271,11 @@ it("invites a friend over the queue and says when it arrived", async () => {
   await act(async () => {
     render(<Friends />);
   });
-  fireEvent.click(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to group" }));
+  fireEvent.click(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to party" }));
   fake.open();
   expect(fake.sent().at(-1)).toEqual({ type: "invite", handle: "Ash#1000" });
   fake.say({ type: "invite_sent", to: "Ash#1000" });
-  expect(screen.getByRole("status").textContent).toMatch(/^Invitation sent to Ash#1000\./);
+  expect(screen.getByRole("status").textContent).toMatch(/^Invite sent to Ash#1000\./);
 });
 
 it("prompts for a friend's invite and joins by its code, or just dismisses", () => {
@@ -413,7 +409,7 @@ it("tells the player why an accepted invite could not be joined", () => {
   fake.say({ type: "refused", code: "lobby_full" });
   const failed = screen.getByRole("group", { name: "Invite could not be joined" });
   expect(failed.textContent).toMatch(
-    /The invitation from Ash#1000 could not be accepted\. This custom lobby is full\./,
+    /The invite from Ash#1000 could not be accepted\. This lobby is full\./,
   );
   fireEvent.click(within(failed).getByRole("button", { name: "OK" }));
   expect(screen.queryByRole("group")).toBeNull();
@@ -437,14 +433,14 @@ it("waits for one invite at a time and words invite refusals", async () => {
   await act(async () => {
     render(<Friends />);
   });
-  fireEvent.click(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to group" }));
+  fireEvent.click(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to party" }));
   // While one invitation is on its way, no other is offered.
-  expect(menuOf("Ash#1000").queryByRole("menuitem", { name: "Invite to group" })).toBeNull();
+  expect(menuOf("Ash#1000").queryByRole("menuitem", { name: "Invite to party" })).toBeNull();
   fake.queue.invite("Ash#1000");
   expect(fake.sent().filter((m) => m.type === "invite")).toHaveLength(1);
   fake.say({ type: "invite_sent", to: "Ash#1000" });
   fireEvent.click(screen.getByRole("button", { name: "Actions for Ash#1000" }));
-  expect(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to group" })).toBeTruthy();
+  expect(menuOf("Ash#1000").getByRole("menuitem", { name: "Invite to party" })).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
   expect(screen.queryByRole("status")).toBeNull();
 });

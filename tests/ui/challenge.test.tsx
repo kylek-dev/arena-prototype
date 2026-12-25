@@ -87,10 +87,10 @@ it("challenges a player in the hub, waits, and can withdraw", () => {
   expect(fake.sent().at(-1)).toEqual({ type: "challenge", handle: "Zed#0001" });
   fake.say({ type: "challenge_sent", to: "Zed#0001" });
   expect(screen.getByRole("group", { name: "Challenge to Zed#0001" }).textContent).toContain(
-    "Your challenge to Zed#0001 is waiting for an answer.",
+    "Your challenge to Zed#0001 is waiting.",
   );
   menuOn("Team1", 3);
-  expect(challengeItem().textContent).toContain("waiting for an answer");
+  expect(challengeItem().textContent).toContain("Your challenge is waiting.");
   fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
   expect(fake.sent().at(-1)).toEqual({ type: "withdraw_challenge" });
   expect(screen.queryByRole("group", { name: "Challenge to Zed#0001" })).toBeNull();
@@ -112,13 +112,13 @@ it("tells the challenger how it ended, or why it was refused", () => {
   fake.say({ type: "challenge_sent", to: "Zed#0001" });
   fake.say({ type: "challenge_ended", with: "Zed#0001", reason: "expired" });
   expect(screen.getByRole("group", { name: "Challenge notice" }).textContent).toContain(
-    "did not answer your challenge in time",
+    "did not answer your challenge.",
   );
   // Refused: told, and nothing is waiting.
   act(() => fake.queue.challenge("Nobody#0009"));
   fake.say({ type: "refused", code: "no_such_player" });
   expect(screen.getByRole("group", { name: "Challenge notice" }).textContent).toContain(
-    "Nobody#0009 cannot be challenged here.",
+    "Nobody#0009 cannot be challenged.",
   );
   expect(fake.queue.state.get().challenging).toBeNull();
   // A refused new challenge leaves the earlier one standing.
@@ -145,7 +145,7 @@ it("answers another player's challenge: accepting leads to the match", () => {
   fake.say({ type: "refused", code: "party_busy" });
   expect(card()).not.toBeNull();
   expect(screen.getByRole("group", { name: "Challenge notice" }).textContent).toContain(
-    "while searching for a match",
+    "Leave the queue",
   );
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   expect(screen.getByRole("button", { name: "Accepted" }).hasAttribute("disabled")).toBe(true);
@@ -185,9 +185,7 @@ it("declines, and drops cards the challenger takes back", () => {
   fireEvent.click(screen.getByRole("button", { name: "Accept" }));
   fake.say({ type: "refused", code: "challenge_gone" });
   expect(screen.queryByRole("group", { name: "Challenge from Zed#0001" })).toBeNull();
-  expect(screen.getByRole("group", { name: "Challenge notice" }).textContent).toContain(
-    "no longer open",
-  );
+  expect(screen.getByRole("group", { name: "Challenge notice" }).textContent).toContain("is over");
 });
 
 it("offers challenges only in the hub", () => {
@@ -200,7 +198,7 @@ it("offers challenges only in the hub", () => {
   );
   render(<UnitMenu />);
   menuOn("Team1", 3);
-  expect(challengeItem().textContent).toContain("Challenges are available in the hub.");
+  expect(challengeItem().textContent).toContain("Challenges work only in the hub.");
 });
 
 it("tells challenges both ways apart, and forgets them out of the hub or after a match", () => {

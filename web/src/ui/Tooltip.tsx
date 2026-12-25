@@ -40,7 +40,8 @@ export function Hint({
   /** A look of its own for this tooltip (`kit-tooltip`, styles/kit.css). */
   className?: string;
 }) {
-  const disabled = useContext(Suppressed);
+  // A control whose label says it all has no text, and shows no tooltip.
+  const disabled = useContext(Suppressed) || !text;
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (disabled) setOpen(false);

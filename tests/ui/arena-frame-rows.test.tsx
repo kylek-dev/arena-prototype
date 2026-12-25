@@ -100,7 +100,7 @@ it("hides the cast's target with the setting off, from the unit frame settings",
     </>,
   );
   expect(container.querySelector(".arena-cast-target")?.textContent).toBe("→ at Teammate 1");
-  const toggle = screen.getByRole("checkbox", { name: /Show who arena enemies are casting at/ });
+  const toggle = screen.getByRole("checkbox", { name: /Show enemy cast targets/ });
   expect((toggle as HTMLInputElement).checked).toBe(true);
   act(() => toggle.click());
   expect((toggle as HTMLInputElement).checked).toBe(false);

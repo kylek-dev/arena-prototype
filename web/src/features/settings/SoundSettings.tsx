@@ -10,12 +10,8 @@ export function SoundSettings() {
   const error = useStore(audioSaveError, (v) => v);
   const missing = useStore(soundStatus, (s) => s === "missing");
   const key = useConfigSelector((c) => c.bindings.toggleMute)?.find(Boolean);
-  const volume = (
-    field: "master" | "effects" | "ambience" | "interface",
-    name: string,
-    hint: string,
-  ) => (
-    <Row label={name} hint={hint} value={`${preferences[field]}%`}>
+  const volume = (field: "master" | "effects" | "ambience" | "interface", name: string) => (
+    <Row label={name} value={`${preferences[field]}%`}>
       <input
         type="range"
         min={VOLUME.min}
@@ -31,37 +27,23 @@ export function SoundSettings() {
   );
   return (
     <div className="settings-stack">
-      {missing && (
-        <p role="status">
-          This copy of the game has no sounds in it, or they could not be loaded, so it plays
-          silently.
-        </p>
-      )}
-      <Group title="Volume" description="Applies immediately. Saved on this device.">
-        {volume("master", "Master volume", "Everything the game plays.")}
-        {volume("effects", "Effects volume", "Spells and their impacts.")}
-        {volume("ambience", "Ambience volume", "Wind, water, fires and footsteps in the hub.")}
-        {volume("interface", "Interface volume", "Windows, buttons and alerts.")}
-        <Check
-          label="Interface sounds"
-          checked={preferences.interfaceSounds}
-          onChange={(interfaceSounds) => updateAudio({ interfaceSounds })}
-        />
+      {missing && <p role="status">Sounds could not be loaded.</p>}
+      <Group title="Volume">
+        {volume("master", "Master")}
+        {volume("effects", "Effects")}
+        {volume("ambience", "Ambience")}
+        {volume("interface", "Interface")}
       </Group>
       <Group title="Mute">
         <Check
           label="Mute"
-          hint={
-            key
-              ? `Toggle in game with ${label(key)}.`
-              : "No key toggles it (set one in Keybindings)."
-          }
+          hint={key ? `Key: ${label(key)}` : "No key set"}
           checked={preferences.muted}
           onChange={(muted) => updateAudio({ muted })}
         />
         <Check
           label="Mute while the tab is in the background"
-          hint="A match found still sounds."
+          hint="Match found still plays."
           checked={preferences.muteInBackground}
           onChange={(muteInBackground) => updateAudio({ muteInBackground })}
         />

@@ -215,7 +215,7 @@ describe("network match identity", () => {
       action: { kind: "dismiss", label: "Dismiss" },
     });
     expect(matchMessage(ended, false, null, "time_limit_draw")).toEqual({
-      text: "Time's up · draw · The match is over.",
+      text: "Draw · Time's up · The match is over.",
       tone: "warning",
       action: { kind: "dismiss", label: "Dismiss" },
     });
@@ -225,14 +225,14 @@ describe("network match identity", () => {
       action: { kind: "dismiss", label: "Dismiss" },
     });
     expect(matchMessage({ ...ended, ended: "Replaced" }, true, null, "time_limit_draw")).toEqual({
-      text: "This seat is now playing in another tab or window.",
+      text: "You are playing in another tab.",
       tone: "info",
       action: { kind: "rejoin", label: "Play here" },
     });
     expect(
       matchMessage({ ...ended, ended: "Replaced", spectator: true }, true, null, null),
     ).toEqual({
-      text: "This spectator view is now open in another tab or window.",
+      text: "You are spectating in another tab.",
       tone: "info",
       action: { kind: "rejoin", label: "Watch here" },
     });

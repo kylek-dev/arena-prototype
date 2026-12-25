@@ -280,7 +280,7 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       if (e.code === "Escape" && mode.capture?.action !== "menu") {
         e.preventDefault();
         interaction.set({ ...mode, capture: null, quick: false, hovered: null });
-        captureMessage.set("Capture cancelled.");
+        captureMessage.set("Canceled.");
         return;
       }
       captureChord(chord(e), e);

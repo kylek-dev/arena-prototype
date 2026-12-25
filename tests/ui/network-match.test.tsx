@@ -254,18 +254,14 @@ it("tells the player about connecting, waiting, reconnecting, the end and a rejo
   fake.open();
   expect(screen.getByRole("status").textContent).toContain("Joining the match…");
   fake.report("waiting");
-  expect(screen.getByRole("status").textContent).toContain(
-    "Waiting for every player to join · you are seat 2…",
-  );
+  expect(screen.getByRole("status").textContent).toContain("Waiting for players");
   // With a roster, the banner counts who has joined.
   act(() => engine.set(networkSnapshot()));
-  expect(screen.getByRole("status").textContent).toContain(
-    "Waiting for every player to join (2 of 4 joined) · you are seat 2…",
-  );
+  expect(screen.getByRole("status").textContent).toContain("Waiting for players (2 of 4 joined)");
   fake.report("playing");
   expect(screen.queryByRole("status")).toBeNull();
   fake.drop();
-  expect(screen.getByRole("status").textContent).toContain("Connection lost · reconnecting…");
+  expect(screen.getByRole("status").textContent).toContain("Connection lost. Reconnecting…");
   expect(screen.getByRole("status").className).toContain("warning");
   fake.retry();
   fake.open();
@@ -277,15 +273,13 @@ it("tells the player about connecting, waiting, reconnecting, the end and a rejo
   // Leaving a running match on purpose still offers to rejoin it.
   act(() => link.join(ticket));
   act(() => link.leave());
-  expect(screen.getByRole("status").textContent).toContain("A match you joined is still open.");
+  expect(screen.getByRole("status").textContent).toContain("Your match is still running.");
   fireEvent.click(screen.getByRole("button", { name: "Rejoin match" }));
   expect(link.state.get().phase).toBe("connecting");
   // Losing the seat to another tab offers to take it back here.
   fake.open();
   fake.closeWith(8);
-  expect(screen.getByRole("status").textContent).toContain(
-    "This seat is now playing in another tab or window.",
-  );
+  expect(screen.getByRole("status").textContent).toContain("You are playing in another tab.");
   fireEvent.click(screen.getByRole("button", { name: "Play here" }));
   expect(link.state.get().phase).toBe("connecting");
   // Leaving a finished match forgets it, so no stale Rejoin prompt appears.
@@ -308,19 +302,19 @@ it("offers leaving in the menu during a match and hides practice-only controls",
     </TooltipProvider>,
   );
   expect(document.querySelector(".game-menu > .rt-Text")?.textContent).toBe("Practice");
-  expect(screen.getByRole("combobox", { name: "Practice mode" })).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "Team size" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Reset practice" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Leave match" })).toBeNull();
   act(() => link.join(ticket));
-  expect(screen.getByText("Network match")).toBeTruthy();
-  expect(screen.queryByRole("combobox", { name: "Practice mode" })).toBeNull();
+  expect(document.querySelector(".game-menu > .rt-Text")?.textContent).toBe("Match");
+  expect(screen.queryByRole("combobox", { name: "Team size" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Reset practice" })).toBeNull();
-  expect(screen.getByText("These options are available outside a match.")).toBeTruthy();
+  expect(screen.getByText("Not available during a match.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Leave match" }));
   expect(link.state.get().phase).toBe("idle");
   expect(link.read()).toEqual([]);
   // Back in practice, the match can be rejoined from the menu.
-  fireEvent.click(screen.getByRole("button", { name: "Rejoin last match" }));
+  fireEvent.click(screen.getByRole("button", { name: "Rejoin match" }));
   expect(link.state.get().phase).toBe("connecting");
   characterKits.set([]);
 });
@@ -400,7 +394,7 @@ it("retains the time-limit draw outcome in MatchStatus after MatchOver closes th
     engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
   );
   const banner = screen.getByRole("status");
-  expect(banner.textContent).toContain("Time's up · draw · The match is over.");
+  expect(banner.textContent).toContain("Draw · Time's up · The match is over.");
   expect(banner.className).toContain("warning");
   // Dismissing clears the remembered outcome for subsequent matches.
   fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -444,7 +438,7 @@ it("preserves MatchOver outcome across batched/reconnecting closes and never lea
   act(() =>
     engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
   );
-  expect(screen.getByRole("status").textContent).toContain("Time's up · draw · The match is over.");
+  expect(screen.getByRole("status").textContent).toContain("Draw · Time's up · The match is over.");
 
   // 2) Reconnecting while final snapshot drains, engine resets to practice, then MatchOver closes.
   act(() => link.join(ticket));
@@ -456,7 +450,7 @@ it("preserves MatchOver outcome across batched/reconnecting closes and never lea
     engine.set(snapshot({ tick: 0, maxRoundTicks: 36_000, tickRate: 30, roundResult: null })),
   );
   fake.report("closed", "MatchOver");
-  expect(screen.getByRole("status").textContent).toContain("Time's up · draw · The match is over.");
+  expect(screen.getByRole("status").textContent).toContain("Draw · Time's up · The match is over.");
 
   // 3) Fast rematch: engine still carries prior match's finished snapshot while new socket opens
   //    (before Bevy processes Welcome / reports status). Prior outcome must NOT leak.

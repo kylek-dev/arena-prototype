@@ -122,7 +122,6 @@ it("suppresses during exclusive modes and drags but previews/selects in layout m
   expect(screen.getByText("Selected: Unit tooltip")).toBeTruthy();
   fireEvent.click(screen.getByLabelText("Visible"));
   expect(config().frames.unitTooltip.visible).toBe(false);
-  expect(screen.getByText("Unit tooltip · layout preview")).toBeTruthy();
   act(() => interaction.set({ ...interaction.get(), layout: false }));
   expect(screen.queryByRole("tooltip")).toBeNull();
 });

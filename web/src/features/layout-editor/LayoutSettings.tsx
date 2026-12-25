@@ -1,7 +1,6 @@
 import { Button } from "../../ui/Button";
 import { barLayout, GRID_SIZE, type Layout, type LayoutGrid } from "../../domain/layout/model";
 import {
-  UI_SCALE,
   CHAT_SIZE,
   clampChatSize,
   defaultConfig,
@@ -21,7 +20,6 @@ export function LayoutSettings() {
   const frames = useConfigSelector((c) => c.frames);
   const castBarAttached = useConfigSelector((c) => c.castBarAttached);
   const chatSize = useConfigSelector((c) => c.chatSize);
-  const uiScale = useConfigSelector((c) => c.uiScale);
   const grid = useConfigSelector((c) => c.layoutGrid);
   const setGrid = (next: Partial<LayoutGrid>) =>
     updateConfig((c) => ({ ...c, layoutGrid: { ...c.layoutGrid, ...next } }));
@@ -54,11 +52,9 @@ export function LayoutSettings() {
 
   return (
     <div className="settings-stack">
-      <p className="setting-hint">
-        {editing
-          ? "Click a frame or bar to select it. Drag anywhere on it to move it; arrow keys also work. Drag this window by its title."
-          : "Edit on canvas to select frames and bars, then move, scale, hide or lock them."}
-      </p>
+      {editing && (
+        <p className="setting-hint">Drag a frame, or select it and use the arrow keys.</p>
+      )}
       {editing && value ? (
         <Group title={`Selected: ${frameName(selected!, bars)}`}>
           <Check
@@ -149,7 +145,7 @@ export function LayoutSettings() {
       {editing && (
         <Group
           title="Action bars"
-          description={`${bars.length} of ${MAX_BARS}. Removing a bar also removes its keys.`}
+          description={`${bars.length} of ${MAX_BARS}. Removing a bar clears its keys.`}
         >
           <div className="settings-actions">
             <Button variant="soft" disabled={bars.length >= MAX_BARS} onClick={addBar}>
@@ -177,7 +173,7 @@ export function LayoutSettings() {
         />
         <Check
           label="Snap to grid"
-          hint="A moved frame's corner lands on the grid, and a frame near the middle centres on it. Arrow keys move a whole step. Snapping works with the grid hidden too."
+          hint="Frames also snap to the middle of the screen."
           checked={grid.snap}
           onChange={(snap) => setGrid({ snap })}
         />
@@ -193,16 +189,6 @@ export function LayoutSettings() {
         </Row>
       </Group>
       <Group title="Whole layout">
-        <Row label="Interface scale" value={`${Math.round(uiScale * 100)}%`}>
-          <input
-            type="range"
-            min={UI_SCALE.min}
-            max={UI_SCALE.max}
-            step={UI_SCALE.step}
-            value={uiScale}
-            onChange={(e) => updateConfig((c) => ({ ...c, uiScale: +e.target.value }))}
-          />
-        </Row>
         <Check
           label="Attach player cast bar to the player frame"
           checked={castBarAttached}
@@ -226,7 +212,7 @@ export function LayoutSettings() {
           >
             Reset all positions
           </Button>
-          <Button onClick={() => setMode("layout")}>{editing ? "Done" : "Edit on canvas"}</Button>
+          <Button onClick={() => setMode("layout")}>{editing ? "Done" : "Edit layout"}</Button>
         </div>
       </Group>
     </div>

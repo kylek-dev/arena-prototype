@@ -52,7 +52,6 @@ export function ClassGuide({ row, heading = true }: { row: ClassRow; heading?: b
           <p className="class-guide-role-line">{roleLine(row)}</p>
         </header>
       )}
-      <p className="class-guide-summary">{row.summary}</p>
       {notice && <p className="class-guide-notice">{notice}</p>}
       {guide.role && (
         <section className="class-guide-section" aria-label="Role">
@@ -95,7 +94,7 @@ export function ClassGuide({ row, heading = true }: { row: ClassRow; heading?: b
       <section className="class-guide-section" aria-label="Abilities">
         <h4>Abilities</h4>
         {kit.length === 0 ? (
-          <p className="class-guide-empty">Its abilities arrive with its kit.</p>
+          <p className="class-guide-empty">In development</p>
         ) : (
           <ol className="class-guide-abilities">
             {kit.map((key) => (

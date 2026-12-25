@@ -136,9 +136,9 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
       within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { name }),
     );
   choose("Face", "Broad");
-  choose("Eye colour", "Green");
+  choose("Eye color", "Green");
   // The beard follows the hair colour until it has been given its own.
-  choose("Hair colour", "Black");
+  choose("Hair color", "Black");
   expect(appearance.get()).toMatchObject({
     hairColor: "black",
     facialHairColor: "black",
@@ -146,9 +146,9 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
     groups: expect.objectContaining({ face: "broad" }),
   });
   expect(appearance.get().browColor).toBe("black");
-  choose("Facial hair colour", "Ginger");
-  choose("Eyebrow colour", "Dark brown");
-  choose("Hair colour", "Blonde");
+  choose("Facial hair color", "Ginger");
+  choose("Eyebrow color", "Dark brown");
+  choose("Hair color", "Blonde");
   expect(appearance.get()).toMatchObject({
     hairColor: "blonde",
     facialHairColor: "ginger",
@@ -158,15 +158,15 @@ it("finished kits choose a face, an eye colour and a separate facial hair colour
   act(() => appearance.set({ ...appearance.get(), hairColor: "crimson", eyes: "violet" }));
   const checked = (group: string) =>
     within(screen.getByRole("radiogroup", { name: group })).getByRole("radio", { checked: true });
-  expect(checked("Hair colour").getAttribute("aria-label")).toBe("Auburn");
-  expect(checked("Eye colour").getAttribute("aria-label")).toBe("Blue");
+  expect(checked("Hair color").getAttribute("aria-label")).toBe("Auburn");
+  expect(checked("Eye color").getAttribute("aria-label")).toBe("Blue");
   const spec = JSON.parse((readAppearance() as [number, string])[1]);
   expect(spec.morphs).toEqual([
     { node: "Body_Head", weights: [1, 0] },
     { node: "Brows_Natural", weights: [1, 0] },
     { node: "Hair_SweptBack", weights: [1, 0] },
   ]);
-  // Eye colour is a tint on these kits, not a texture list.
+  // Eye color is a tint on these kits, not a texture list.
   expect(screen.queryByRole("radiogroup", { name: "Eyes" })).toBeNull();
 });
 
@@ -219,7 +219,7 @@ it("hides the facial hair picker on a body without beards", () => {
   fireEvent.click(screen.getByRole("tab", { name: "Head" }));
   expect(screen.getByRole("radiogroup", { name: "Hairstyle" })).toBeTruthy();
   expect(screen.queryByRole("radiogroup", { name: "Facial hair" })).toBeNull();
-  expect(screen.queryByRole("radiogroup", { name: "Facial hair colour" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Facial hair color" })).toBeNull();
 });
 
 it("offers the undead ancestry with complexions and eye glows instead of skin tones and eye colours", () => {
@@ -260,10 +260,10 @@ it("offers the undead ancestry with complexions and eye glows instead of skin to
   );
   expect(appearance.get().variants.Skin).toBe("ashen");
   fireEvent.click(screen.getByRole("tab", { name: "Head" }));
-  expect(screen.queryByRole("radiogroup", { name: "Eye colour" })).toBeNull();
+  expect(screen.queryByRole("radiogroup", { name: "Eye color" })).toBeNull();
   // Their hair keeps its own shades, brows with it.
-  expect(screen.queryByRole("radiogroup", { name: "Eyebrow colour" })).toBeNull();
-  const hair = within(screen.getByRole("radiogroup", { name: "Hair colour" }));
+  expect(screen.queryByRole("radiogroup", { name: "Eyebrow color" })).toBeNull();
+  const hair = within(screen.getByRole("radiogroup", { name: "Hair color" }));
   expect(hair.getByRole("radio", { name: "Crimson" })).toBeTruthy();
   expect(hair.queryByRole("radio", { name: "Light brown" })).toBeNull();
   fireEvent.click(

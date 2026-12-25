@@ -43,7 +43,7 @@ function LinkStatus({ link }: { link: Link }) {
   const message = matchMessage(
     state,
     !!remembered,
-    joined !== null && seats !== null ? { joined, seats, seat: state.status?.seat ?? null } : null,
+    joined !== null && seats !== null ? { joined, seats } : null,
     effectiveResult,
   );
   if (!message || (scoreboardOpen && state.phase === "ended" && state.ended === "MatchOver")) {

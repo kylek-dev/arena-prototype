@@ -67,8 +67,8 @@ function Match({ match, now }: { match: HistoryMatch; now: number }) {
             <th scope="col">Player</th>
             <th scope="col">Damage</th>
             <th scope="col">Healing</th>
-            <th scope="col">Taken</th>
-            <th scope="col">Kills</th>
+            <th scope="col">Damage taken</th>
+            <th scope="col">Killing blows</th>
           </tr>
         </thead>
         <Team label="Your team" players={mine} />
@@ -88,19 +88,19 @@ export function MatchHistory() {
   if (state.status === "unavailable")
     return (
       <Text size="2" color="gray" role="status">
-        Match history cannot be loaded at the moment.
+        Match history could not be loaded.
       </Text>
     );
   if (state.status !== "ready" && state.matches.length === 0)
     return (
       <Text size="2" color="gray" role="status">
-        Loading your matches.
+        Loading
       </Text>
     );
   if (state.matches.length === 0)
     return (
       <Text size="2" color="gray" role="status">
-        No matches yet. Finished matches you play while logged in appear here.
+        No matches yet.
       </Text>
     );
   const tally = record(state.matches);

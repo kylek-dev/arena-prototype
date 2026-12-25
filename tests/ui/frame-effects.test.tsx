@@ -49,7 +49,7 @@ it("shows how a cast ended on the frame's cast bar, then clears it", () => {
   ended(1, "cancelled");
   const bar = screen.getByRole("status", { name: "target cast Rift Bolt cancelled" });
   expect(bar.classList).toContain("cancelled");
-  expect(bar.textContent).toBe("Cancelled");
+  expect(bar.textContent).toBe("Canceled");
   // It drains back from where the cast stood: 27 of 45 ticks.
   expect(bar.querySelector<HTMLElement>(".cast-fill")?.style.width).toBe("60%");
   act(() => vi.advanceTimersByTime(ENDING_MS.cancelled));

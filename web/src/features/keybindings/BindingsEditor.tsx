@@ -91,7 +91,7 @@ const GROUPS: { id: string; title: string; actions: string[] }[] = [
 ];
 
 /** An action's name: a built-in's own, or a slot's bar, place and spell. */
-function actionName(action: string, bars: readonly Bar[] = []) {
+export function actionName(action: string, bars: readonly Bar[] = []) {
   if (!action.startsWith("slot:")) return NAMES[action] ?? action;
   const id = action.slice(5);
   for (const [b, bar] of bars.entries()) {
@@ -109,7 +109,7 @@ export function BindingConflict() {
   const bars = useConfigSelector((c) => c.bars);
   return (
     pending && (
-      <Modal title="Binding conflict" close={() => pendingBinding.set(null)}>
+      <Modal title="Key already used" close={() => pendingBinding.set(null)}>
         <p>
           {label(pending.value)} is assigned to{" "}
           {pending.conflicts
@@ -117,7 +117,7 @@ export function BindingConflict() {
               (c) => `${actionName(c.action, bars)} (${c.entry === 0 ? "primary" : "secondary"})`,
             )
             .join(", ")}
-          . Replace those bindings?
+          . Replace?
         </p>
         <div className="row">
           <button
@@ -207,23 +207,23 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
       </div>
       <p role="status" className="bindings-status">
         {capture
-          ? `Press a key, the middle or a side mouse button, or turn the wheel for ${actionName(capture.action, bars)} · Escape cancels`
+          ? `Press a key for ${actionName(capture.action, bars)}${capture.action === "menu" ? "" : " · Escape cancels"}`
           : message}
       </p>
       {capture && (
         <Modal
           title={`Bind ${actionName(capture.action, bars)}`}
-          description={`Press a physical key, the middle or a side mouse button, or turn the mouse wheel for the ${capture.entry === 0 ? "primary" : "secondary"} binding. Shift chords are supported. ${capture.action === "menu" ? "Escape can be assigned here; use Cancel to leave." : "Escape cancels."} Browser/OS shortcuts remain reserved.`}
+          description={`Press a key, a mouse button or the wheel, alone or with Shift.${capture.action === "menu" ? "" : " Escape cancels."}`}
           className="capture-dialog"
           escapeBlocked
           close={() => interaction.set({ ...interaction.get(), capture: null })}
         >
-          <p role="status">{message || "Waiting for a supported key…"}</p>
+          <p role="status">{message || "Waiting for a key…"}</p>
           <button
             className="kit-button"
             onClick={() => interaction.set({ ...interaction.get(), capture: null })}
           >
-            Cancel capture
+            Cancel
           </button>
         </Modal>
       )}
@@ -285,9 +285,7 @@ export function BindingsEditor({ query: asked = "" }: { query?: string }) {
       {!asked && !shown.length && <p className="bindings-empty">No action matches “{search}”.</p>}
       <div className="bindings-footer" hidden={!!asked}>
         <p className="setting-hint">
-          Keys are physical positions, so a printed letter may differ on non-US keyboards. Plain
-          keys and Shift chords work; Ctrl, Alt, Meta and function keys stay with the browser. An
-          unbound Shift+Tab leaves the game for the page.
+          Ctrl, Alt, Meta and function keys are reserved by the browser.
         </p>
         <button
           type="button"

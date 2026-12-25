@@ -114,7 +114,7 @@ export function App() {
       <TooltipProvider disabled={dragging || mode.quick || mode.layout || !!mode.capture}>
         {save && (
           <p className="save-notice" role="alert">
-            {save} Open Menu → Settings → Profiles to export or recover.
+            {save} Open Settings → Profiles.
           </p>
         )}
         {/* The close-up hides the combat HUD so the character is unobstructed. */}

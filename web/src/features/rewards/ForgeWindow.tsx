@@ -32,9 +32,9 @@ export function ForgeWindow() {
       ) : (
         <p className="inventory-message" role="status">
           {guest
-            ? "Log in on the launcher page to forge infusions."
+            ? "Log in from the launcher to forge infusions."
             : state.status === "unavailable"
-              ? "The forge is unavailable at the moment."
+              ? "The forge could not be loaded."
               : "Loading"}
         </p>
       )}

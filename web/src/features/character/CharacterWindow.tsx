@@ -18,7 +18,6 @@ import {
 } from "../../state/windows";
 import { Button } from "../../ui/Button";
 import { DockWindow } from "../../ui/DockWindow";
-import { Hint } from "../../ui/Tooltip";
 import { ClassGuide } from "../class-guide/ClassGuide";
 import { ClassSelect, useChosenClass } from "../class-picker/ClassSelect";
 import { StatPoints } from "./StatPoints";
@@ -30,9 +29,9 @@ const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 const NO_QUEUE = createStore(IDLE_QUEUE);
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
-const TABS: readonly { id: CharacterTab; label: string; hint: string }[] = [
-  { id: "stats", label: "Stats", hint: "Spend your class's stat points." },
-  { id: "guide", label: "Class guide", hint: "How to play your class, and its abilities." },
+const TABS: readonly { id: CharacterTab; label: string }[] = [
+  { id: "stats", label: "Stats" },
+  { id: "guide", label: "Class guide" },
 ];
 
 /** The character's name as the world shows it, with its title. */
@@ -132,20 +131,15 @@ export function CharacterWindow() {
       >
         <Tabs.List className="play-tabs-list kit-tabs" aria-label="Character" size="1">
           {TABS.map((entry) => (
-            // The tooltip sits inside the trigger, as in the Play window.
             <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
-              <Hint text={entry.hint} className="kit-tooltip">
-                <span className="kit-tab-label">{entry.label}</span>
-              </Hint>
+              <span className="kit-tab-label">{entry.label}</span>
             </Tabs.Trigger>
           ))}
         </Tabs.List>
         <div className="character-head">
           {!guest && <CharacterName />}
           <ClassSelect custom={custom} />
-          {playing && (
-            <p className="character-note">Class and stat changes apply from your next match.</p>
-          )}
+          {playing && <p className="character-note">Applies from your next match.</p>}
         </div>
         {/* Another class's guide, or another tab, opens at its top. */}
         <Tabs.Content
@@ -158,7 +152,7 @@ export function CharacterWindow() {
       </Tabs.Root>
       <div className="character-foot kit-divided">
         {guest ? (
-          <p className="play-status">Log in on the launcher page to earn levels.</p>
+          <p className="play-status">Log in from the launcher to earn levels.</p>
         ) : (
           <Level />
         )}

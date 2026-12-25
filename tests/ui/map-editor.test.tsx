@@ -384,7 +384,7 @@ it("applies a typed inspector value when the plan is clicked, and spinner steps 
   const { plan } = layOutPlan();
   fireEvent.click(items().getByRole("button", { name: "Pillar 1" }));
   const pillar = () => within(screen.getByRole("region", { name: "Selected pillar" }));
-  const x = pillar().getByRole("spinbutton", { name: /Centre X/ });
+  const x = pillar().getByRole("spinbutton", { name: /Center X/ });
   x.focus();
   fireEvent.change(x, { target: { value: "-25" } });
   expect(sentMap().map.pillars[0].x).toBe(-21);
@@ -394,7 +394,7 @@ it("applies a typed inspector value when the plan is clicked, and spinner steps 
   expect(screen.getByRole("region", { name: "Map settings" })).toBeTruthy();
 
   fireEvent.click(items().getByRole("button", { name: "Pillar 2" }));
-  const z = pillar().getByRole("spinbutton", { name: /Centre Z/ });
+  const z = pillar().getByRole("spinbutton", { name: /Center Z/ });
   // A spinner click changes the value and releases the pointer on the field.
   fireEvent.change(z, { target: { value: "-14.5" } });
   fireEvent.pointerUp(z);
@@ -577,5 +577,5 @@ it("asks before replacing a server map, and words refusals without problems", as
   await act(async () =>
     fireEvent.click(screen.getByRole("button", { name: "Save colosseum to server" })),
   );
-  expect(screen.getByRole("alert").textContent).toMatch(/not allowed to use server maps/);
+  expect(screen.getByRole("alert").textContent).toMatch(/from its own address/);
 });

@@ -78,7 +78,7 @@ describe("hub worlds through the door (ADR 0057)", () => {
 
   it("explains refusals, including the world server not answering", () => {
     for (const code of HUB_REFUSALS) expect(hubNoticeText(code)).toBeTruthy();
-    expect(hubNoticeText("hub_unavailable")).toMatch(/not answering/);
+    expect(hubNoticeText("hub_unavailable")).toMatch(/could not be reached/);
     expect(hubNoticeText("left")).toBeNull();
   });
 

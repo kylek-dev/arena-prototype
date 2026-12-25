@@ -46,7 +46,7 @@ test('move, target, attack, finish and reset through real browser controls', asy
   await page.keyboard.press('1');
   await expect.poll(async () => (await state(page)).target.health).toBe(75);
   await page.keyboard.press('1');
-  await expect(page.locator('#attack-status')).toContainText('Recharging');
+  await expect(page.locator('#attack-status')).toContainText('On cooldown');
   expect((await state(page)).target.health).toBe(75);
   for (const health of [50, 25, 0]) {
     await expect.poll(async () => (await state(page)).cooldown).toBe(0);

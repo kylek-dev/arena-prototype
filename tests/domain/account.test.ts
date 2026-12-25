@@ -129,5 +129,5 @@ it("checks names as the door does, and words the rename wait", () => {
   expect(renameWait(now + 600, now)).toBe("within the hour");
   expect(renameWait(now + 5 * 3600, now)).toBe("in 5 hours");
   expect(renameWait(now + 3 * 86_400, now)).toBe("in 3 days");
-  expect(accountErrorText("name_full")).toMatch(/pick another/i);
+  expect(accountErrorText("name_full")).toMatch(/choose another/i);
 });

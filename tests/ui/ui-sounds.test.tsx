@@ -114,11 +114,11 @@ it("loads once touched, wanted and past the loading screen, and is silent under 
   await touched();
   playUi("press");
   expect([opened, await sounds()]).toEqual([0, []]);
-  updateAudio({ interfaceSounds: false });
+  updateAudio({ interface: 0 });
   engine.set(playing());
   await pass(1000);
   expect(opened).toBe(0);
-  updateAudio({ interfaceSounds: true });
+  updateAudio({ interface: 100 });
   await pass(100);
   playUi("forge");
   expect([opened, await sounds()]).toEqual([1, [file("forge")]]);
@@ -224,18 +224,15 @@ it("sounds one window for another once, and a closed one", async () => {
 it("previews the interface's volume at the level just set, and goes quiet at once", async () => {
   await touched();
   render(<SoundSettings />);
-  fireEvent.input(screen.getByLabelText("Interface volume"), { target: { value: "50" } });
+  fireEvent.input(screen.getByLabelText("Interface"), { target: { value: "50" } });
   expect(audio.get().interface).toBe(50);
   expect(bus!.gain.setTargetAtTime.mock.calls.at(-1)![0]).toBeCloseTo(0.64 * 0.25);
   expect(await sounds()).toEqual([file("press")]);
   updateAudio({ master: 50 });
   expect(bus!.gain.setTargetAtTime.mock.calls.at(-1)![0]).toBeCloseTo(0.25 * 0.25);
-  const box = screen.getByRole("checkbox", { name: "Interface sounds" });
-  fireEvent.click(box);
+  fireEvent.input(screen.getByLabelText("Interface"), { target: { value: "0" } });
   expect(await sounds()).toEqual([]);
   expect(bus!.gain.setTargetAtTime.mock.calls.at(-1)![0]).toBe(0);
-  fireEvent.click(box);
-  expect(await sounds()).toEqual([file("toggle")]);
 });
 
 it("hears the forge, what is worn, refusals and a dragged spell", async () => {

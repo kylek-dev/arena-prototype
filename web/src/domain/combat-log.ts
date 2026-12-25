@@ -501,7 +501,7 @@ export function lineText(
   if (redundant(event)) return null;
   switch (event.kind) {
     case "hit": {
-      const absorbed = context.absorbed ? ` — ${formatAmount(context.absorbed)} absorbed` : "";
+      const absorbed = context.absorbed ? ` (${formatAmount(context.absorbed)} absorbed)` : "";
       return `${capital(sourceBy(event.source, event.spell, event.actor, units))} ${event.critical ? "critically hits" : "hits"} ${object(event.target, units)} for ${formatAmount(event.amount)}${blowTag(event.source, event.spell)}${absorbed}`;
     }
     case "heal":
@@ -515,9 +515,9 @@ export function lineText(
       return `${subject(event.target, units)} ${event.target === units.player ? "parry" : "parries"} ${sourceBy(event.source, event.spell, event.actor, units)}`;
     case "auraApplied":
     case "auraRefreshed": {
-      const time = ` — ${formatTicks(event.ticks, rate)}`;
+      const time = ` (${formatTicks(event.ticks, rate)})`;
       if (event.kind === "auraRefreshed")
-        return `${capital(spellBy(event.spell, event.actor, units))} is renewed on ${object(event.target, units)}${time}`;
+        return `${capital(spellBy(event.spell, event.actor, units))} is refreshed on ${object(event.target, units)}${time}`;
       const verb = event.aura?.debuff
         ? event.target === units.player
           ? "suffer"
@@ -536,7 +536,7 @@ export function lineText(
         case "broken":
           return `${what} on ${on} breaks`;
         case "replaced":
-          return `${what} on ${on} is pushed off by a newer aura`;
+          return `${what} on ${on} is replaced`;
         case "consumed":
           return `${what} on ${on} is consumed`;
         default:
@@ -546,15 +546,15 @@ export function lineText(
     case "auraCleared":
       return `${capital(spellBy(event.spell, event.actor, units))} is cleared from ${object(event.target, units)} by death (${formatTicks(event.ticks, rate)} left)`;
     case "control":
-      return `${capital(spellBy(event.spell, event.actor, units))} ${CONTROL_VERBS[event.control]} ${object(event.target, units)} for ${formatTicks(event.ticks, rate)} — ${CONTROL_NAMES[event.control]} DR ${event.dr.step}/${event.dr.of}`;
+      return `${capital(spellBy(event.spell, event.actor, units))} ${CONTROL_VERBS[event.control]} ${object(event.target, units)} for ${formatTicks(event.ticks, rate)} (${CONTROL_NAMES[event.control]} DR ${event.dr.step}/${event.dr.of})`;
     case "controlBroken":
       return `${event.by === null ? "Damage" : `Damage from ${object(event.by, units)}`} breaks ${spellBy(event.spell, event.actor, units)} on ${object(event.target, units)}`;
     case "controlResisted":
-      return `${subject(event.target, units)} ${event.target === units.player ? "are" : "is"} immune to ${spellBy(event.spell, event.actor, units)} — ${event.reason === "diminished" ? `${CONTROL_NAMES[event.control]} DR` : "immune"}`;
+      return `${subject(event.target, units)} ${event.target === units.player ? "are" : "is"} immune to ${spellBy(event.spell, event.actor, units)}${event.reason === "diminished" ? ` (${CONTROL_NAMES[event.control]} DR)` : ""}`;
     case "interrupt": {
       const school = SPELL_BY_KEY.get(event.stopped)?.school;
       const lock =
-        school && event.ticks > 0 ? ` — ${school} locked ${formatTicks(event.ticks, rate)}` : "";
+        school && event.ticks > 0 ? ` (${school} locked ${formatTicks(event.ticks, rate)})` : "";
       return `${capital(spellBy(event.spell, event.actor, units))} interrupts ${possessive(event.target, units)} ${spellName(event.stopped)}${lock}`;
     }
     case "dispel":
@@ -576,13 +576,13 @@ export function lineText(
       return `${capital(spellBy(event.spell, event.actor, units))} ${moved}`;
     }
     case "displaceResisted":
-      return `${subject(event.target, units)} ${event.target === units.player ? "hold" : "holds"} against ${spellBy(event.spell, event.actor, units)} — ${event.reason === "rooted" ? "rooted" : event.reason === "diminished" ? "Displacement DR" : "immune"}`;
+      return `${subject(event.target, units)} ${event.target === units.player ? "hold" : "holds"} against ${spellBy(event.spell, event.actor, units)} (${event.reason === "rooted" ? "rooted" : event.reason === "diminished" ? "Displacement DR" : "immune"})`;
     case "summoned":
-      return `${capital(spellBy(event.spell, event.actor, units))} raises ${nameOf(event.target, units)}`;
+      return `${capital(spellBy(event.spell, event.actor, units))} summons ${nameOf(event.target, units)}`;
     case "transfer": {
       const amount = formatAmount(event.amount);
       if (event.transfer === "swapped")
-        return `${capital(spellBy(event.spell, event.actor, units))} moved ${amount} health from ${object(event.from, units)} to ${object(event.to, units)}`;
+        return `${capital(spellBy(event.spell, event.actor, units))} moves ${amount} health from ${object(event.from, units)} to ${object(event.to, units)}`;
       const what =
         event.transfer === "echoed" || event.transfer === "overhealed" ? "healing" : "damage";
       if (event.spell === null)
@@ -593,17 +593,17 @@ export function lineText(
           ? `Your ${spellName(event.spell)}`
           : spellName(event.spell);
       const from = event.from === units.player ? "" : ` from ${nameOf(event.from, units)}`;
-      return `${link} moved ${amount} ${what}${from} to ${object(event.to, units)}`;
+      return `${link} moves ${amount} ${what}${from} to ${object(event.to, units)}`;
     }
     case "spread":
-      return `${spellName(event.spell)} spread from ${object(event.from, units)} to ${object(event.to, units)}`;
+      return `${spellName(event.spell)} spreads from ${object(event.from, units)} to ${object(event.to, units)}`;
     case "died": {
       const blow =
         event.killer === null || event.source === null
           ? ""
-          : ` — killing blow: ${sourceBy(event.source, event.spell, event.killer, units)}`;
+          : `. Killing blow: ${sourceBy(event.source, event.spell, event.killer, units)}`;
       const cleared = context.cleared?.length
-        ? `; cleared ${context.cleared.map((aura) => spellName((aura as { spell: SpellKey }).spell)).join(", ")}`
+        ? `. Cleared: ${context.cleared.map((aura) => spellName((aura as { spell: SpellKey }).spell)).join(", ")}`
         : "";
       return `${subject(event.actor, units)} ${event.actor === units.player ? "die" : "dies"}${blow}${cleared}`;
     }

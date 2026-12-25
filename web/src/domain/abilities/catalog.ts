@@ -169,9 +169,9 @@ export function spellMaxCooldown(state: Snapshot | null, ability: AbilityId = "p
 
 /** The status the engine gives a spell the player's kit lacks; the engine
  * publishes its kit only (ADR 0109), so a missing spell reads so. */
-export const NOT_IN_KIT = "Not in your kit";
+export const NOT_IN_KIT = "Not your class's spell";
 
-/** The engine's status for `ability`: its kit entry's, "Not in your kit"
+/** The engine's status for `ability`: its kit entry's, "Not your class's spell"
  * for a spell the published kit lacks, `undefined` from an older engine
  * that publishes no spells. */
 export function engineStatus(state: Snapshot, ability: AbilityId): string | undefined {
@@ -180,7 +180,7 @@ export function engineStatus(state: Snapshot, ability: AbilityId): string | unde
 }
 
 export function availability(state: Snapshot | null, ability: AbilityId = "pulse"): string {
-  if (!isEngineReady(state)) return "Loading arena";
+  if (!isEngineReady(state)) return "Loading";
   if (state.won) return "Round complete";
   const spec = state.spells?.[ability];
   if (state.spells && !spec) return NOT_IN_KIT;
@@ -189,13 +189,13 @@ export function availability(state: Snapshot | null, ability: AbilityId = "pulse
     if (spec.lockout > 0) {
       return `${spellSchool(ability)} locked out · ${spec.lockout.toFixed(1)} s`;
     }
-    if (spec.cooldown > 0) return `Recharging · ${spec.cooldown.toFixed(1)} s`;
+    if (spec.cooldown > 0) return `Cooldown · ${spec.cooldown.toFixed(1)} s`;
     return spec.status;
   }
   if (!state.selected) return SPELLS[ability].friendly ? "Ready" : "Select a target";
   if (state.selectedPlayer && !SPELLS[ability].friendly) return "Invalid target";
   const cd = spellCooldown(state, ability);
-  if (cd > 0) return `Recharging · ${cd.toFixed(1)} s`;
+  if (cd > 0) return `Cooldown · ${cd.toFixed(1)} s`;
   return state.attackStatus;
 }
 
