@@ -41,3 +41,5 @@ The user listened: the touches and results stay; `window_open` is take 3. They t
 - **Two styles.** What the hand does stays dry foley. What the game announces (`queue_joined`, `match_found`, `invite`, `whisper`, `level_up`, `reward` and the items) is a short orchestral cue: horns, low brass, strings, wordless choir and dark shimmer in a warm hall. No drums, knocks, clangs or bright chimes.
 - **Two families.** Queue, match found, invite and level up are rising horn calls. Reward, rare, epic and legendary come from one idea, a rising harp figure in dark shimmer, that gains strings, then choir, then full horns.
 - Cues are stereo and keep their tails. They sit a little above the touches; match found is under the legendary item.
+
+**2026-12-24, the user's picks:** window open 3, queue joined 11, match found 11, invite 11, whisper 11, reward, level up and the items 13 (take numbers). The other takes stay in the private takes folder for later use, at the user's request.
