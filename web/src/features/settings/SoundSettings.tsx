@@ -56,7 +56,7 @@ export function SoundSettings() {
         />
         <Check
           label="Mute while the tab is in the background"
-          hint="Sound comes back when you return to the game's tab."
+          hint="A match found still sounds."
           checked={preferences.muteInBackground}
           onChange={(muteInBackground) => updateAudio({ muteInBackground })}
         />

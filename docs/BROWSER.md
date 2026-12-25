@@ -115,7 +115,7 @@ To hear it:
 
 The interface has sounds of its own ([ADR 0197](decisions/0197-interface-sounds.md)), in a second bundle from `../pitborn-assets/audio/ui/`; the build prints a second `Sounds: packed 22 …` line. They play on the launcher page too. After changing them, `python3 scripts/audio/pack_sounds.py && npm run build` is enough: no engine build.
 
-**Settings → Sound** has the master, effects and interface volumes, **Interface sounds** on or off, **Mute**, and **Mute while the tab is in the background** (on by default), kept on this device. **M** mutes and unmutes in the hub, in a match and while spectating, and says so on screen; rebind it in Settings → Keybindings. A saved profile that already used M keeps it, and the mute key is then unbound.
+**Settings → Sound** has the master, effects and interface volumes, **Interface sounds** on or off, **Mute**, and **Mute while the tab is in the background** (on by default; a match found still sounds), kept on this device. **M** mutes and unmutes in the hub, in a match and while spectating, and says so on screen; rebind it in Settings → Keybindings. A saved profile that already used M keeps it, and the mute key is then unbound.
 
 **Human listening is pending**; docs/UI-REVIEW.md lists what to check.
 

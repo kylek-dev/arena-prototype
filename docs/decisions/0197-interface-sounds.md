@@ -24,7 +24,7 @@ The user asked for interface sounds from ElevenLabs, at most 3,000 credits, with
 
 ## Consequences
 
-- A match found while the tab is in the background is silent unless the player turns off "Mute while the tab is in the background".
+- A match found is heard while the tab is in the background, whatever "Mute while the tab is in the background" says (the user, 2026-12-24); every other sound keeps to it. Mute, the volumes and Interface sounds still silence it.
 - A window not built on `web/src/ui/` needs `useWindowSound()`, or its store named in `ui-sound-events.ts` (the custom lobby, the scoreboard and the close-up are).
 - During the first load the interface is silent.
 

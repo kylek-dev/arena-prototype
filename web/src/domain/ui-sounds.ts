@@ -53,6 +53,9 @@ export interface UiSoundRow {
   /** The most its speed strays to either side, as a share. */
   pitch: number;
 }
+/** Heard with the tab in the background, whatever "Mute while the tab is in the
+ * background" says: missing it costs the player a match. */
+export const HEARD_IN_BACKGROUND: ReadonlySet<UiSound> = new Set<UiSound>(["match_found"]);
 export const uiSoundRows: Record<UiSound, UiSoundRow> = data.events;
 export const uiSoundFiles: Record<string, { length_ms: number; gain: number }> = data.sounds;
 /** How many may sound at once, and how far a level strays (dB). */

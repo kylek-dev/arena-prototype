@@ -279,3 +279,20 @@ it("beats for the last five seconds shown, not for the first number seen", async
   }
   expect(beats).toEqual([5, 4, 2, 1]);
 });
+
+it("sounds a match found in a background tab, and nothing else there", async () => {
+  await touched();
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  playUi("invite");
+  expect(await sounds()).toEqual([]);
+  playUi("window_close");
+  playUi("match_found");
+  expect(await sounds()).toEqual([file("match_found")]);
+  updateAudio({ muted: true });
+  playUi("match_found");
+  expect(await sounds()).toEqual([]);
+  updateAudio({ muted: false, muteInBackground: false });
+  playUi("invite");
+  expect(await sounds()).toEqual([file("invite")]);
+  hidden.mockRestore();
+});

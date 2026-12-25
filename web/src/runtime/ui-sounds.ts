@@ -7,6 +7,7 @@
 import { parseSoundIndex, volumeGain, wantsUiSound } from "../domain/audio";
 import {
   createUiSoundGate,
+  HEARD_IN_BACKGROUND,
   type UiSound,
   uiSoundFiles,
   uiSoundRows,
@@ -49,15 +50,12 @@ export function installUiSounds(open: () => AudioContext | null) {
   const gate = createUiSoundGate();
   const buffers = new Map<string, AudioBuffer>();
 
-  const heard = () => {
-    const p = audio.get();
-    return wantsUiSound(p) && !(document.hidden && p.muteInBackground);
-  };
+  const inBackground = () => document.hidden && audio.get().muteInBackground;
 
   function applyVolume() {
     if (!bus) return;
     const p = audio.get();
-    const level = heard() ? volumeGain(p.master) * volumeGain(p.interface) : 0;
+    const level = wantsUiSound(p) ? volumeGain(p.master) * volumeGain(p.interface) : 0;
     bus.gain.setTargetAtTime(level, bus.context.currentTime, VOLUME_GLIDE);
   }
 
@@ -109,11 +107,11 @@ export function installUiSounds(open: () => AudioContext | null) {
 
   function play() {
     flush = undefined;
-    const events = asked;
+    const events = inBackground() ? asked.filter((e) => HEARD_IN_BACKGROUND.has(e)) : asked;
     asked = [];
     // Not under a loading screen, nor saved up while the browser holds
     // sound back.
-    if (!bus || bus.context.state !== "running" || !heard() || !settled()) return;
+    if (!bus || bus.context.state !== "running" || !wantsUiSound(audio.get()) || !settled()) return;
     const event = gate(events, performance.now());
     if (!event) return;
     const row = uiSoundRows[event];
@@ -152,7 +150,6 @@ export function installUiSounds(open: () => AudioContext | null) {
       },
       passive,
     );
-  document.addEventListener("visibilitychange", applyVolume, { signal: events.signal });
   const stops = [
     engine.subscribe(check),
     audio.subscribe(() => {
