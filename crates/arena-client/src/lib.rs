@@ -480,6 +480,17 @@ pub fn run() {
     let mut app = App::new();
     // `?vfxlab=<class or look>` opens the VFX lab (ADR 0130).
     if let Some(what) = platform::lab_request() {
+        // `?vfxlab=<class>:fight`: its weapon swings instead of its spells.
+        let (what, fight) = match what.strip_suffix(":fight") {
+            Some(class) => (class.to_owned(), true),
+            None => (what, false),
+        };
+        if fight {
+            app.insert_resource(vfx_lab::Staging {
+                fight,
+                ..Default::default()
+            });
+        }
         app.insert_resource(vfx_lab::LabRequest(what));
     }
     build(

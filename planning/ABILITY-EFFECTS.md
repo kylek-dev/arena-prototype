@@ -6,7 +6,8 @@ The user, 2026-12-25: auto attacks stay faint; the important effects are on
 the abilities; an effect tells what the ability does, never a coloured swipe
 along the blade. Written 2026-12-25; "draws today" is read from
 `assets/data/visuals.toml` (moment, count and sprite). Two are done as
-samples; the rest wait for the user's yes. "Keep" means a ribbon that
+samples and liked ("im good with it"); the Nightblade is built since, and
+the other classes wait for the user's look at it. "Keep" means a ribbon that
 already is the ability's own matter.
 
 "Weapon wake": its clip is a dagger swing, so the weapon's own faint trace
@@ -15,6 +16,12 @@ abilities share it, all the Nightblade's: twinfang_cut, quiet_severance, hollow_
 
 Not here: abilities that draw none of these. Summons' natural weapons (the
 Ghoul's claw, the hound's bite) also swipe, in tints of their own.
+
+Shared art: `scripts/vfx/render_told.py` makes `cleft`, `pour`, `gobs`,
+`wound`, `scar`, `crater`, `stones` and `rubble`, tinted per look, so other
+classes can use them. The infusions' blood art (branch `pass/infusions-2`,
+`scripts/vfx`) would suit Bursting Vessels, Thinned Blood, Sweeping Cut,
+Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Bloodbinder
 
@@ -70,19 +77,19 @@ Ghoul's claw, the hound's bite) also swipe, in tints of their own.
 
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
-| Twinfang Cut | 1,650 in two cuts, +20 Dread, renews Gloomscar | swing 2×ribbon-energy; impact blade-cut; **weapon wake** | two punctures bleeding dark, sucked back to the caster (the Dread gained) |
-| Quiet Severance | 66 per Dread spent | swing 2×ribbon-energy/ribbon-ink; impact rift-cut; **weapon wake** | keep the one silent line, on the victim only: the body parts along it, then the red |
-| Hollow Rend | 13 shadow per Dread over 12 s, and Gloomscar | impact 1×ribbon-ink; **weapon wake** | **done**: torn out of the chest toward the caster; an open hole that empties until it ends |
-| Twilight Reel | 2,640 to the target, 1,320 around, +10 Dread each | swing 4×ribbon-energy/ribbon-ink; impact blade-cut; **weapon wake** | the floor's shadows wrenched round once; a dark gash on each one struck |
-| Dusk Verdict | 3,960 below a health threshold, or 5,280 from behind or the Veil | swing 2×ribbon-energy/ribbon-ink; impact blade-cut/rift-cut; **weapon wake** | the light goes out over the victim, then the red verdict; no swipe |
-| Severed Word | interrupts, locks the school | swing 1×ribbon-energy; impact rift-cut; **weapon wake** | the spoken word itself cut: the cast's light parts in two and drops |
-| Hiltfall | stun 3-5 s by Dread, no damage | **weapon wake** | **done**: a knock, the floor breaks, and the debris hangs still round the head until the stun ends |
-| Crescent Toss | 990 at range, slow 50%, +10 Dread | projectile 1×ribbon-ink; projectile blade-cut; impact blade-cut; **weapon wake** | keep the thrown blade; the slow should pull the victim's shadow long behind them |
-| Pinned Shadows | root 3 s | projectile 2×ribbon-energy/ribbon-ink; **weapon wake** | keep: the shadow nailed to the floor, straining; lose the hand's swipe |
-| Crossed Blades | damage taken -30% for 6 s | cast blade-cut; aura blade-cut | keep: crossed steel before the chest, sparking only when it is struck |
+| Twinfang Cut | 1,650 in two cuts, +20 Dread, renews Gloomscar | swing 2×ribbon-energy; impact blade-cut; **weapon wake** | **done**: two punctures, sucked back to the caster (the Dread gained) |
+| Quiet Severance | 66 per Dread spent | swing 2×ribbon-energy/ribbon-ink; impact rift-cut; **weapon wake** | **done**: one silent line on the victim, a beat, then the cut opens and bleeds |
+| Hollow Rend | 13 shadow per Dread over 12 s, and Gloomscar | impact 1×ribbon-ink; **weapon wake** | **done**: torn out of the chest toward the caster; an open hole that runs down the leg until it ends |
+| Twilight Reel | 2,640 to the target, 1,320 around, +10 Dread each | swing 4×ribbon-energy/ribbon-ink; impact blade-cut; **weapon wake** | **done**: the floor's shadows wrenched round once, out to its reach |
+| Dusk Verdict | 3,960 below a health threshold, or 5,280 from behind or the Veil | swing 2×ribbon-energy/ribbon-ink; impact blade-cut/rift-cut; **weapon wake** | **done**: a slab of black iron falls on the victim; the floor breaks red under it |
+| Severed Word | interrupts, locks the school | swing 1×ribbon-energy; impact rift-cut; **weapon wake** | **done**: the spoken word, a ring of signs, cut in two and dropped. The lockout after it has no event to draw on |
+| Hiltfall | stun 3-5 s by Dread, no damage | **weapon wake** | **done**: a knock, the floor breaks, and stones hang still round the head until the stun ends |
+| Crescent Toss | 990 at range, slow 50%, +10 Dread | projectile 1×ribbon-ink; projectile blade-cut; impact blade-cut; **weapon wake** | **done**: the thrown blade kept; the victim's shadow drags at the heels while slowed |
+| Pinned Shadows | root 3 s | projectile 2×ribbon-energy/ribbon-ink; **weapon wake** | **done**: kept; the root now starts when the stake lands |
+| Crossed Blades | damage taken -30% for 6 s | cast blade-cut; aura blade-cut | **done**: crossed steel on the body. Sparks when it is struck need an event for a softened blow |
 | Shadeslip | steps behind a unit | cast rift-cut; trail 1×ribbon-ink; trail rift-cut | keep: a slit closes here, opens there |
-| Moonrun | frees, immune, +60% speed for 4 s | cast blade-cut | the broken root or slow left lying at the start; dark dragged from the heels |
-| Gloomscar | healing -30% for 12 s | impact blade-cut | keep the shut black scar; the white stroke before it can go |
+| Moonrun | frees, immune, +60% speed for 4 s | cast blade-cut | **done**: the broken hold left at the start; dark dragged from the heels |
+| Gloomscar | healing -30% for 12 s | impact blade-cut | **done**: a stitched seam across the chest; no white stroke. The least sure to be read as less healing |
 | Shade Pact | 30% of an ally's harm moves over for 6 s | projectile 1×ribbon-ink | keep: the ally's shadow joined to the caster's; blows run down it |
 
 ## Plague Doctor
