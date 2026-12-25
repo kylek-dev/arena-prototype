@@ -379,6 +379,30 @@ Made by the user in the Meshy web app (24.5k triangles, 2K maps); reduced to
 tall, colour 1024 px, normal and baked occlusion 512 px. SHA-256
 `c5d74648f85cfb27dc0b54ca96743393a3b20426eb2215962061a806854b971e`.
 
+`assets/hub/models/mirror-of-unmaking.glb` and
+`assets/hub/models/soul-forge.glb`: the hub's two stations
+([ADR 0193](../docs/decisions/0193-hub-stations.md)), original pieces
+generated with Meshy on 2026-12-24 from concepts the user approved.
+Concepts by `nano-banana-pro`, image to image (9 credits each): the mirror
+`01a2ab04-4461-7525-b5e6-62c25d8127a5`, the forge
+`01a2ab04-4fb4-71d8-9942-ce8ea262f0ba`. Models by `meshy-7.1` with
+`meshy-7` 4K PBR textures (30 credits each): the mirror
+`01a2ab06-f778-737a-8bb4-829a05f80af9` (655k triangles), the forge
+`01a2ab06-fd8f-719c-ba3f-b0b9889205c2` (1.35M). Reduced to 40k and 60k by edge
+collapse in `scripts/hub/build_hub_models.py`; colour 4096 px, normal 2048,
+metal and roughness 1024, baked occlusion 1024; the glass (flattened) and the
+molten parts split off as materials of their own. The raw files are kept
+outside the repository. SHA-256
+`c64ba229936426611c1ae908bd8e87059f39c10eea700a238c01be59cdf49e96` and
+`9b975a088f09f8bcb37a0321ac2e114d57efac7f07d88d00d70c87e7d95b362d`.
+A first pair, 87 credits, was refused by the user (stone arms and hands held
+both) and nothing of it is used: concepts
+`01a2aae4-6373-730a-962a-6d1315df6242`,
+`01a2aae4-72e5-75bc-a01d-1a8204e61e26` and
+`01a2aae5-003a-7259-bbe8-6b3400188528`, models
+`01a2aae5-084a-7523-b293-05529daae480` and
+`01a2aae6-071b-7404-8199-b2d6e6993196`.
+
 Every other hub model but
 the fountain was removed from the game on 2026-12-06 (ADR 0071); the section
 below records where they came from.

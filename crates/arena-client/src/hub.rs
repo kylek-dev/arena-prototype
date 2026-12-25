@@ -202,7 +202,7 @@ impl Model {
         (0..manifest().ids.len()).map(Model)
     }
 
-    fn from_id(id: &str) -> Option<Model> {
+    pub(crate) fn from_id(id: &str) -> Option<Model> {
         manifest()
             .ids
             .iter()
@@ -220,7 +220,7 @@ impl Model {
     }
 
     /// Its finished size, `[across, up, depth]` in metres.
-    fn size(self) -> Vec3 {
+    pub(crate) fn size(self) -> Vec3 {
         manifest().sizes[self.0]
     }
 
@@ -247,9 +247,9 @@ impl Model {
     /// The boxes the camera meets, placed by `transform`: a planned
     /// building's solids (none for street furniture), or an unplanned one's
     /// whole size from the ground up.
-    /// Buildings turn by quarter turns (ADR 0081), so the boxes stay
-    /// axis-aligned.
-    fn solids(self, transform: &Transform) -> Vec<[Vec3; 2]> {
+    /// Buildings turn by quarter turns (ADR 0081), so their boxes stay
+    /// as they are; a station turned otherwise gets the boxes round its.
+    pub(crate) fn solids(self, transform: &Transform) -> Vec<[Vec3; 2]> {
         let size = self.size();
         let boxes = manifest().solids[self.0].clone().unwrap_or_else(|| {
             vec![[
@@ -260,8 +260,17 @@ impl Model {
         boxes
             .into_iter()
             .map(|[lo, hi]| {
-                let (a, b) = (transform.transform_point(lo), transform.transform_point(hi));
-                [a.min(b), a.max(b)]
+                let corners = [
+                    lo,
+                    Vec3::new(lo.x, lo.y, hi.z),
+                    Vec3::new(hi.x, hi.y, lo.z),
+                    hi,
+                ]
+                .map(|corner| transform.transform_point(corner));
+                [
+                    corners.into_iter().fold(Vec3::MAX, Vec3::min),
+                    corners.into_iter().fold(Vec3::MIN, Vec3::max),
+                ]
             })
             .collect()
     }
@@ -456,7 +465,7 @@ pub(crate) fn buildings() -> Vec<(Model, Transform)> {
 }
 
 /// The models to place: the layout's, less those the scenery stands in for,
-/// and the Meshy buildings.
+/// the Meshy buildings and the stations.
 pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
     let replaced = scenery().replaces;
     let mut placed: Vec<_> = layout()
@@ -464,6 +473,11 @@ pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
         .filter(|(model, _)| !replaced.iter().any(|id| id == model.id()))
         .collect();
     placed.extend(buildings());
+    placed.extend(
+        crate::stations::stations()
+            .iter()
+            .map(|station| (station.model, station.transform)),
+    );
     placed
 }
 
@@ -486,6 +500,12 @@ fn draw_reach(size: Vec3) -> f32 {
     } else {
         fade.building_reach
     }
+}
+
+/// How far a placed model's parts are drawn, for one added to it.
+pub(crate) fn draw_range(model: Model) -> bevy::camera::visibility::VisibilityRange {
+    let fade = crate::shadow_casters::Settings::get().fade;
+    fade.range(draw_reach(model.size()))
 }
 
 /// The reach of what is always drawn: farther than any camera gets. It still
@@ -1250,16 +1270,21 @@ fn town_wall() -> Mesh {
     wall.build()
 }
 
+/// Each building's solids.
+pub(crate) fn building_walls() -> Vec<[Vec3; 2]> {
+    buildings()
+        .iter()
+        .filter(|(model, _)| !model.is_low_prop())
+        .flat_map(|(model, transform)| model.solids(transform))
+        .collect()
+}
+
 /// The enclosing boxes the camera meets besides the floor and columns:
 /// each building's solids and the town wall (to 30 m up, so the boom never
 /// looks in from beyond it). Planting and hay are no walls: standing on or
 /// beside a hedge leaves the camera alone (ADR 0169).
 fn camera_walls() -> Vec<[Vec3; 2]> {
-    let mut boxes: Vec<[Vec3; 2]> = buildings()
-        .iter()
-        .filter(|(model, _)| !model.is_low_prop())
-        .flat_map(|(model, transform)| model.solids(transform))
-        .collect();
+    let mut boxes = building_walls();
     boxes.extend(
         wall_runs()
             .into_iter()
@@ -1402,6 +1427,20 @@ fn spawn_plaza(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &HubA
         placed
             .insert(DrawReach(draw_reach(model.size())))
             .observe(limit_draw_reach);
+        let station = crate::stations::stations()
+            .iter()
+            .position(|station| station.model == model && station.transform == transform);
+        if let Some(station) = station {
+            placed
+                .insert(crate::stations::Lit::new(station))
+                .observe(crate::stations::dress);
+            for [lo, hi] in model.solids(&transform) {
+                let (transform, obstacle) = crate::camera::solid_object(
+                    Transform::from_translation((lo + hi) / 2.0).with_scale(hi - lo),
+                );
+                commands.spawn((Plaza, PlazaObstacle, transform, obstacle));
+            }
+        }
     }
     for (surface, mesh, material) in &assets.scenery {
         commands.spawn((

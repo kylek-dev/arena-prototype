@@ -16,6 +16,8 @@ front), places every plan as the client places the model, and writes:
   parts of it that stand at different heights; street planting without a plan
   is measured the same way (ADR 0169); a building's whole footprint, and a town
   block without a `top`, is too tall to stand on (ADR 0141);
+  A station (ADR 0193, `assets/hub/stations.json`) is measured like a prop,
+  whichever way it faces, its parts above `STATION_STEP` too tall to stand on;
 - `assets/hub/anchors.json`: each building's NPC and interaction anchors in
   world metres, for spawning vendors and interactables later.
 
@@ -34,6 +36,7 @@ import block_heights  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 TOWN = ROOT / "assets/hub/town.json"
 BUILDINGS = ROOT / "assets/hub/buildings.json"
+STATIONS = ROOT / "assets/hub/stations.json"
 MODELS = ROOT / "assets/hub/models/models.json"
 PLAN_RS = ROOT / "crates/arena-sim/src/hub_plan.rs"
 ANCHORS = ROOT / "assets/hub/anchors.json"
@@ -45,6 +48,10 @@ DOOR_REACH = 1.2
 # Solids starting below this height (lintels, ceilings and roofs start
 # above it) are obstacles: town_designs.HEADROOM.
 HEADROOM = 2.4
+# A station's steps may be stood on; its coals and stones may not (metres).
+STATION_STEP = 0.7
+# Parts this close in height are one surface (metres).
+STATION_LEVEL = 0.1
 
 
 def placement(building, model):
@@ -92,6 +99,29 @@ def mm(rect):
 def overlap(a, b):
     """The overlap of two rectangles along x and z (negative: apart)."""
     return min(a[2], b[2]) - max(a[0], b[0]), min(a[3], b[3]) - max(a[1], b[1])
+
+
+def station_blocks(station, model):
+    """A station's blocks: its model measured in small pieces, each the
+    rectangle round the piece once turned to `facing` (any angle)."""
+    angle = math.radians(180 - station["facing"])
+    cos, sin = math.cos(angle), math.sin(angle)
+    across, _, depth = model["size"]
+    tris = block_heights.triangles(MODELS.parent / f"{station['model']}.glb")
+    # What is too tall to stand on is all of one height, so it merges into
+    # few blocks.
+    cap = STATION_STEP + 0.05
+    tris = [tuple((x, min(y, cap), z) for x, y, z in tri) for tri in tris
+            if min(p[1] for p in tri) < HEADROOM]
+    pieces = block_heights.surfaces(tris, [-across / 2, -depth / 2, across / 2, depth / 2], STATION_LEVEL)
+    out = []
+    for n, (rect, height) in enumerate(pieces):
+        corners = [(x * cos + z * sin + station["at"][0], -x * sin + z * cos + station["at"][1])
+                   for x in (rect[0], rect[2]) for z in (rect[1], rect[3])]
+        xs, zs = zip(*corners)
+        out.append((f"{station['id']} station part {n + 1}", [min(xs), min(zs), max(xs), max(zs)],
+                    None if height > STATION_STEP else height))
+    return out
 
 
 def plan():
@@ -180,6 +210,8 @@ def plan():
             anchors.append({"building": name, "kind": anchor["kind"], "at": [round(x, 3), round(z, 3)],
                             "facing": (anchor.get("facing", 0) + building["facing"] - 180) % 360,
                             **({"note": anchor["note"]} if "note" in anchor else {})})
+    for station in json.loads(STATIONS.read_text())["stations"]:
+        blocks += station_blocks(station, models[station["model"]])
     if errors:
         raise SystemExit("\n".join(errors))
     return areas, blocks, anchors

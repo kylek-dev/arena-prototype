@@ -4233,6 +4233,35 @@
       ]
     }
   },
+  "mirror-of-unmaking": {
+    "size": [
+      3.0,
+      4.4,
+      3.0
+    ],
+    "triangles": 39999,
+    "flush_pairs_lifted": 12,
+    "colour": 4096,
+    "normal": 2048,
+    "source": "mirror-2-raw.glb",
+    "occlusion": {
+      "size": 1024,
+      "mean": 0.75
+    },
+    "plan": {
+      "solids": [
+        [
+          -0.9,
+          0.0,
+          -0.25,
+          0.9,
+          4.4,
+          0.25
+        ]
+      ]
+    },
+    "front": 1.5
+  },
   "oakhewn-joinery": {
     "size": [
       10.1,
@@ -5642,6 +5671,43 @@
       "solids": [],
       "anchors": []
     }
+  },
+  "soul-forge": {
+    "size": [
+      4.077,
+      3.3,
+      4.019
+    ],
+    "triangles": 60000,
+    "flush_pairs_lifted": 13,
+    "colour": 4096,
+    "normal": 2048,
+    "source": "forge-2-raw.glb",
+    "occlusion": {
+      "size": 1024,
+      "mean": 0.531
+    },
+    "plan": {
+      "solids": [
+        [
+          -1.71,
+          0.0,
+          -0.72,
+          1.71,
+          3.3,
+          0.31
+        ],
+        [
+          -1.2,
+          0.0,
+          -1.39,
+          1.2,
+          1.5,
+          1.04
+        ]
+      ]
+    },
+    "front": 2.009
   },
   "south-gatehouse": {
     "size": [
