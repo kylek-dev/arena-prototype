@@ -152,7 +152,7 @@
   );
   border: 0;
   border-bottom-right-radius: var(--radius-3);
-  cursor: nwse-resize;
+  cursor: var(--cursor-resize);
   touch-action: none;
   opacity: 0.6;
 }

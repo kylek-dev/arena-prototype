@@ -63,25 +63,70 @@
   box-sizing: border-box;
 }
 /* The game's own cursor (cursor-art.css) wherever the system arrow or hand
-   would show, Radix Themes' controls included. Text fields keep the text
-   caret; drags, resizes and disabled controls keep their own cursors. */
+   would show, Radix Themes' controls included. Its states (text, drags,
+   resizes, disabled controls) are the same cursor with a mark: a system
+   cursor is never asked for (tests/unit/cursors.test.mjs). */
 :root {
   cursor: var(--cursor-game-set);
 }
 .radix-themes {
   --cursor-button: var(--cursor-game-set);
   --cursor-checkbox: var(--cursor-game-set);
+  --cursor-disabled: var(--cursor-not-allowed);
   --cursor-link: var(--cursor-game-set);
   --cursor-menu-item: var(--cursor-game-set);
   --cursor-radio: var(--cursor-game-set);
   --cursor-slider-thumb: var(--cursor-game-set);
+  --cursor-slider-thumb-active: var(--cursor-game-set);
   --cursor-switch: var(--cursor-game-set);
 }
 :where(
   input:not([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
   textarea
 ) {
-  cursor: text;
+  cursor: var(--cursor-text);
+}
+/* The browser and Radix Themes name a system cursor for these outright. */
+a,
+label,
+select,
+option,
+summary,
+input:is([type="checkbox"], [type="radio"], [type="range"], [type="button"], [type="submit"]),
+.rt-reset:where(legend),
+.rt-CheckboxCardsRoot,
+.rt-RadioCardsRoot,
+.rt-BaseMenuLabel,
+.rt-SelectLabel,
+.rt-TooltipText {
+  cursor: var(--cursor-game-set);
+}
+input:disabled,
+textarea:disabled,
+select:disabled,
+.rt-BaseMenuItem:where([data-disabled]),
+.rt-SelectItem:where([data-disabled]) {
+  cursor: var(--cursor-not-allowed);
+}
+.rt-reset:where(input, textarea),
+.rt-TextFieldSlot,
+.rt-TextFieldInput:where(:disabled, :read-only),
+.rt-TextAreaInput,
+.rt-TextAreaInput:where(:disabled, :read-only) {
+  cursor: var(--cursor-text);
+}
+/* Over the world (runtime/world-cursor.ts). */
+canvas[data-cursor="attack"] {
+  cursor: var(--cursor-attack);
+}
+canvas[data-cursor="help"] {
+  cursor: var(--cursor-help);
+}
+canvas[data-cursor="interact"] {
+  cursor: var(--cursor-interact);
+}
+canvas[data-cursor="interact-far"] {
+  cursor: var(--cursor-interact-far);
 }
 body {
   margin: 0;
@@ -139,7 +184,7 @@ button:not(.rt-Button):hover:not(:disabled) {
 }
 button:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
+  cursor: var(--cursor-not-allowed);
 }
 button[aria-pressed="true"],
 .selected {

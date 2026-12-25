@@ -69,7 +69,10 @@
   user-select: none;
 }
 .spellbook-entry[data-spell-draggable="true"] {
-  cursor: grab;
+  cursor: var(--cursor-grab);
+}
+.spellbook-entry[data-spell-draggable="true"]:active {
+  cursor: var(--cursor-grabbing);
 }
 .overlay-theme .spellbook-entry:focus-visible {
   outline: 2px solid var(--pal-gold-4);

@@ -437,22 +437,8 @@ def cursor():
         out = OUT / name
         image.save(out, "PNG", optimize=True)
         print(f"{out.relative_to(ROOT)}: {width}x{height}, {out.stat().st_size:,} bytes")
-    tip_x = max(0, round((tip[0] - x0) * scale))
-    tip_y = max(0, round((tip[1] - y0) * scale))
-    lines = [
-        "/* The game's cursor (assets/ui/cursor.png and its double for high-DPI",
-        "   screens) with its click point at the crystal's tip, in CSS pixels;",
-        "   the system arrow stands in if the image can't load. */",
-        ":root {",
-        f'  --cursor-game: url("../../../assets/ui/cursor.png") {tip_x} {tip_y}, auto;',
-        "  --cursor-game-set:",
-        '    image-set(url("../../../assets/ui/cursor.png") 1x, url("../../../assets/ui/cursor@2x.png") 2x) '
-        f"{tip_x}",
-        f"    {tip_y},",
-        "    auto;",
-        "}",
-    ]
-    write_css(ROOT / "web/src/styles/cursor-art.css", lines)
+    x, y = (max(0, round((t - o) * scale)) for t, o in zip(tip, (x0, y0)))
+    print(f"click point {x} {y}: TIP in build_cursors.py, which makes its states; run it next")
 
 
 def main():

@@ -144,7 +144,9 @@
   padding: 6px 8px;
 }
 .news-field textarea {
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  max-height: 60vh;
 }
 .news-actions {
   display: flex;
