@@ -35,22 +35,22 @@ export function itemIcon(
  * the same. */
 export type InfusionTint = { core: string; glow: string; accent: string };
 export const INFUSION_TINTS: Record<string, InfusionTint> = {
-  "glow-ember-temper": { core: "gold-5", glow: "ember-4", accent: "ember-3" },
-  "glow-rime-whisper": { core: "sky-8", glow: "sky-4", accent: "sky-3" },
+  "glow-ember-temper": { core: "gold-5", glow: "ember-4", accent: "obsidian-3" },
+  "glow-rime-whisper": { core: "sky-7", glow: "sky-4", accent: "night-3" },
   "glow-crimson-oath": { core: "ember-6", glow: "ember-3", accent: "obsidian-2" },
   "glow-hollow-star": { core: "sky-8", glow: "arcane-4", accent: "obsidian-1" },
-  "glow-whetstone-gleam": { core: "sky-8", glow: "stone-7", accent: "obsidian-10" },
-  "glow-adders-weep": { core: "leaf-7", glow: "leaf-5", accent: "leaf-3" },
+  "glow-whetstone-gleam": { core: "sky-8", glow: "stone-7", accent: "obsidian-5" },
+  "glow-adders-weep": { core: "leaf-6", glow: "leaf-4", accent: "leaf-1" },
   "glow-ashen-shroud": { core: "gold-5", glow: "ember-4", accent: "obsidian-3" },
-  "glow-scrivened-steel": { core: "gold-6", glow: "gold-4", accent: "gold-3" },
-  "glow-hoarfrost-creep": { core: "sky-8", glow: "sky-5", accent: "cerulean-1" },
-  "glow-cinder-fissure": { core: "gold-5", glow: "ember-4", accent: "obsidian-2" },
-  "glow-thunder-vein": { core: "sky-8", glow: "sky-4", accent: "sky-3" },
-  "glow-geodeheart": { core: "arcane-6", glow: "arcane-4", accent: "arcane-2" },
-  "glow-wandering-moons": { core: "sky-8", glow: "sky-5", accent: "sky-3" },
-  "glow-pale-procession": { core: "sky-7", glow: "teal-5", accent: "teal-3" },
+  "glow-scrivened-steel": { core: "gold-6", glow: "gold-4", accent: "obsidian-3" },
+  "glow-hoarfrost-creep": { core: "sky-7", glow: "stone-6", accent: "night-2" },
+  "glow-cinder-fissure": { core: "gold-5", glow: "ember-4", accent: "obsidian-3" },
+  "glow-thunder-vein": { core: "sky-8", glow: "sky-4", accent: "obsidian-3" },
+  "glow-geodeheart": { core: "arcane-6", glow: "arcane-4", accent: "obsidian-7" },
+  "glow-wandering-moons": { core: "sky-8", glow: "sky-5", accent: "night-4" },
+  "glow-pale-procession": { core: "sky-7", glow: "teal-4", accent: "teal-1" },
   "glow-starless-maw": { core: "sky-8", glow: "arcane-4", accent: "obsidian-1" },
-  "glow-vigil-dawn": { core: "sand-8", glow: "gold-5", accent: "gold-3" },
+  "glow-vigil-dawn": { core: "sand-8", glow: "gold-4", accent: "obsidian-3" },
 };
 
 /** The CSS custom properties an icon tile reads for an infusion without a

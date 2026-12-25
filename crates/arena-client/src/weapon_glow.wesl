@@ -1,23 +1,22 @@
-// A weapon glow (ADR 0150, 0180; `weapon_glow.rs`), an infusion to players,
-// in two draws. The shell is the blade drawn again on its own steel: it
-// burns in the glow's saturated colour, shaded so its form still reads, with
-// a white-hot heart up the middle, a crisp hot edge and tip, and shapes in
-// the glow's own pattern (streaks, arcs, rime, a dark that bites in from the
-// edge, cracks, glyphs, beads, facets, ghost fire, smoke or a sheen). It
-// never leaves the steel.
+// A weapon glow (ADR 0150, 0180, 0196; `weapon_glow.rs`), an infusion to
+// players, in two draws. The shell is the blade drawn again on its own
+// steel, as the matter its infusion has made of it: scale and forge heat,
+// rime, wet blood, basalt split by lava, burnt metal under an arc. Most of
+// it is dark and rough, lit like the steel it replaces; its light breaks
+// out in places, uneven, and gutters. It never leaves the steel.
 //
 // The aura is the light in the air: one quad that faces the eye along the
 // blade's line, several blade widths wide, filled with a few large soft
-// round lobes that drift and breathe along the blade, and a small hot spot
-// in each. It knows nothing of the blade's outline, so no bubble can show
+// lobes torn by smoke that rises in the world, with soot between them. It
+// knows nothing of the blade's outline, so no bubble can show
 // it; every lobe ends inside the quad, so the quad has no edge at any
 // angle, and seen along the blade it is a round light. The quad is drawn in
 // slices, from a little behind the blade to its own depth, each with
 // its share of the light: a leg or the floor close behind the blade hides
 // them one after another, so the light sinks into it with no hard line, and
 // needs no depth texture for that. A body before the blade hides them all:
-// the light shows round it, never on it. Its deep colour covers a little of what
-// is behind it, so it holds over the pale floor; the rest adds.
+// the light shows round it, never on it. Its deep colour and its soot cover
+// some of what is behind it, so it holds over the pale floor; the rest adds.
 //
 // Light above 1 feeds bloom, where it is on. Nothing depends on bloom.
 //
@@ -33,27 +32,28 @@ import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag, mesh_no
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Glow {
-    // The white-hot edge (linear); w: the edge line's brightness.
+    // Its hottest colour (linear); w: the brightness of its bare edge.
     core: vec4<f32>,
     // The blade's own light; w: its brightness over the faces.
     glow: vec4<f32>,
     // The outline's brightness, the aura's, how far the aura reaches from
     // a blade 0.3 m long (m), and how much the light covers.
     light: vec4<f32>,
-    // How deep it breathes, breaths a second, blade lengths a second its
+    // How deep it gutters, flickers a second, blade lengths a second its
     // light runs up the blade, how broken its edge line is.
     moves: vec4<f32>,
     // x: 1 for the aura, 0 for the shell; y: the pattern; z, w: its grain
     // and speed (1: its own).
     mode: vec4<f32>,
-    // How far the aura darkens toward the accent, the brightness of a band
-    // running up the blade, how fast the aura's lobes run toward the tip
-    // (m/s), and the brightness of the hot line up the middle.
+    // How far the aura darkens toward the accent, how much of the blade is
+    // dark crust rather than light, how fast the aura's lobes run toward
+    // the tip (m/s), and the brightness of its hottest places.
     more: vec4<f32>,
-    // The accent (linear): smoke, crust, the void's black; w: unused.
+    // The accent (linear): soot, crust, the void's black; w: how far its
+    // smoke tears the aura.
     accent: vec4<f32>,
     // The aura's saturated colour (linear); w: how far the blade is its
-    // light rather than steel.
+    // infusion's matter rather than the weapon's own steel.
     outer: vec4<f32>,
 };
 
@@ -85,6 +85,10 @@ struct VertexOutput {
     @location(7) @interpolate(flat) span: vec2<f32>,
     // Its slice's share of the light.
     @location(8) @interpolate(flat) share: f32,
+    // How strongly it burns now, and each lobe's hot spot: the same all over
+    // the quad, so worked out once a corner.
+    @location(9) @interpolate(flat) burns: vec4<f32>,
+    @location(10) @interpolate(flat) strength: f32,
 };
 
 const TAU: f32 = 6.2831853;
@@ -96,7 +100,7 @@ const SLICES_BEHIND: f32 = 0.45;
 const SLICES_BEFORE: f32 = 0.04;
 
 // The patterns, as `[glows.*] pattern` names them (`glows::Pattern`).
-const STREAKS: f32 = 0.0;
+const FORGE: f32 = 0.0;
 const STORM: f32 = 1.0;
 const FROST: f32 = 2.0;
 const HOLLOW: f32 = 3.0;
@@ -105,9 +109,13 @@ const RUNES: f32 = 5.0;
 const VENOM: f32 = 6.0;
 const CRYSTAL: f32 = 7.0;
 const SPECTRAL: f32 = 8.0;
-const RADIANT: f32 = 9.0;
+const GILT: f32 = 9.0;
 const SMOKE: f32 = 10.0;
 const SHEEN: f32 = 11.0;
+const ICE: f32 = 12.0;
+const BLOOD: f32 = 13.0;
+const RIFT: f32 = 14.0;
+const LUNAR: f32 = 15.0;
 
 fn is(pattern: f32) -> bool {
     return abs(glow.mode.y - pattern) < 0.5;
@@ -144,7 +152,13 @@ fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
     let deep = view.clip_from_world * vec4<f32>(end, 1.0);
     out.clip.z = clamp(deep.z / max(deep.w, 0.01), 0.0, 1.0) * out.clip.w;
     out.world = world;
-    out.normal = facing;
+    // Where on the screen's own axes it is from the heel (m): the smoke
+    // rises there, however the blade is held.
+    out.normal = vec3<f32>(
+        dot(world - a, view.world_from_view[0].xyz),
+        dot(world - a, view.world_from_view[1].xyz),
+        0.0,
+    );
     out.blade = v.blade;
     out.length = distance(heel, tip);
     out.side = 0.0;
@@ -152,7 +166,21 @@ fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
     out.span = vec2<f32>(seen, reach);
     out.share = v.size.x;
     out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let t = globals.time;
+    let pace = glow.mode.w;
+    out.strength = glow.light.y * (1.0 - glow.moves.x * (1.0 - gutter(t * glow.moves.y, out.seed)));
+    if is(STORM) {
+        // It flares with the great arcs.
+        out.strength *= mix(0.8, 1.5, arcing(t * pace, out.seed));
+    }
+    out.burns = vec4<f32>(lobe_burns(0.0, out.seed), lobe_burns(1.0, out.seed), lobe_burns(2.0, out.seed), lobe_burns(3.0, out.seed));
     return out;
+}
+
+// How hot lobe `k` burns now, each guttering in its own time.
+fn lobe_burns(k: f32, seed: f32) -> f32 {
+    let burns = gutter(globals.time * (1.6 + 1.5 * hash(vec3(k, seed, 9.0))) * glow.mode.w, k * 5.3 + seed);
+    return burns * burns * 1.7;
 }
 
 @vertex
@@ -176,6 +204,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.at = vec2<f32>(0.0);
     out.span = vec2<f32>(0.0);
     out.share = 1.0;
+    out.burns = vec4<f32>(0.0);
+    out.strength = 0.0;
     out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
     return out;
 }
@@ -186,27 +216,38 @@ fn hash(p: vec3<f32>) -> f32 {
     return fract((q.x + q.y) * q.z);
 }
 
-// Smooth noise, 0 to 1.
-fn noise(p: vec3<f32>) -> f32 {
+// Smooth noise over a plane, 0 to 1; `seed` picks which.
+fn noise(p: vec2<f32>, seed: f32) -> f32 {
     let cell = floor(p);
     let f = fract(p);
     let u = f * f * (3.0 - 2.0 * f);
-    let low = mix(
-        mix(hash(cell), hash(cell + vec3(1.0, 0.0, 0.0)), u.x),
-        mix(hash(cell + vec3(0.0, 1.0, 0.0)), hash(cell + vec3(1.0, 1.0, 0.0)), u.x),
+    return mix(
+        mix(hash(vec3(cell, seed)), hash(vec3(cell + vec2(1.0, 0.0), seed)), u.x),
+        mix(hash(vec3(cell + vec2(0.0, 1.0), seed)), hash(vec3(cell + vec2(1.0, 1.0), seed)), u.x),
         u.y,
     );
-    let high = mix(
-        mix(hash(cell + vec3(0.0, 0.0, 1.0)), hash(cell + vec3(1.0, 0.0, 1.0)), u.x),
-        mix(hash(cell + vec3(0.0, 1.0, 1.0)), hash(cell + vec3(1.0, 1.0, 1.0)), u.x),
-        u.y,
-    );
-    return mix(low, high, u.z);
 }
 
-// Three octaves of it, 0 to 1.
-fn fbm(p: vec3<f32>) -> f32 {
-    return noise(p) * 0.5 + noise(p * 2.03 + vec3(1.7)) * 0.3 + noise(p * 4.01 + vec3(3.1)) * 0.2;
+// Three octaves of it, each turned, 0 to 1.
+fn fbm(p: vec2<f32>, seed: f32) -> f32 {
+    let q = vec2<f32>(p.x * 0.8 - p.y * 0.6, p.x * 0.6 + p.y * 0.8) * 2.13;
+    let r = vec2<f32>(q.x * 0.6 - q.y * 0.8, q.x * 0.8 + q.y * 0.6) * 2.07;
+    return noise(p, seed) * 0.52 + noise(q, seed + 3.7) * 0.3 + noise(r, seed + 7.9) * 0.18;
+}
+
+// Smooth noise in time, 0 to 1.
+fn wander(t: f32, seed: f32) -> f32 {
+    let f = fract(t);
+    return mix(hash(vec3(floor(t), seed, 7.7)), hash(vec3(floor(t) + 1.0, seed, 7.7)), f * f * (3.0 - 2.0 * f));
+}
+
+// A fire's own unevenness: slow swells, quick stutter and now and then a
+// drop, 0 to 1. Never a wave.
+fn gutter(t: f32, seed: f32) -> f32 {
+    let slow = wander(t, seed);
+    let quick = wander(t * 4.3, seed + 1.0);
+    let drop = smoothstep(0.12, 0.3, wander(t * 1.7, seed + 2.0));
+    return (slow * 0.55 + quick * 0.45) * (0.45 + 0.55 * drop);
 }
 
 // Cells: the distance to the nearest cell's point and the next nearest,
@@ -265,6 +306,13 @@ fn cut(x: f32, at: f32) -> f32 {
     return smoothstep(at - soft, at + soft, x);
 }
 
+// A vein where noise crosses its middle: `wide` in the noise's own measure,
+// thinner than a pixel never.
+fn vein(n: f32, wide: f32) -> f32 {
+    let half = max(wide, clamp(fwidth(n), 0.0, 0.2) * 0.8);
+    return 1.0 - smoothstep(half * 0.45, half * 1.25, abs(n - 0.5));
+}
+
 // A line where `x` nears 0, `wide` across but never thinner than a pixel, so
 // it does not break into dots far away.
 fn seam_line(x: f32, wide: f32) -> f32 {
@@ -273,10 +321,12 @@ fn seam_line(x: f32, wide: f32) -> f32 {
     return 1.0 - smoothstep(half * 0.6, half * 1.3, x);
 }
 
-// The glow's colour at strength `x`: deep, its own, then white-hot at 1.
-fn ramp(x: f32) -> vec3<f32> {
-    let low = mix(glow.outer.rgb, glow.glow.rgb, smoothstep(0.05, 0.6, x));
-    return mix(low, glow.core.rgb, smoothstep(0.65, 1.0, x));
+// Its light at heat `x`, as metal cools: nothing, deep, its own colour,
+// and its hottest only at the very top.
+fn fire(x: f32) -> vec3<f32> {
+    let deep = glow.outer.rgb * (0.55 * smoothstep(0.02, 0.45, x));
+    let own = mix(deep, glow.glow.rgb * 1.1, smoothstep(0.26, 0.6, x));
+    return mix(own, glow.core.rgb * glow.more.w * 1.25, smoothstep(0.66, 0.95, x));
 }
 
 // A soft round light: 1 in its middle, and exactly 0 from `reach` out.
@@ -285,7 +335,7 @@ fn soft(d: vec2<f32>, reach: f32) -> f32 {
     return x * x * x;
 }
 
-const LOBES: i32 = 5;
+const LOBES: i32 = 4;
 
 // The light in the air round the blade.
 fn air(in: VertexOutput) -> vec4<f32> {
@@ -293,14 +343,9 @@ fn air(in: VertexOutput) -> vec4<f32> {
     let pace = glow.mode.w;
     let seen = in.span.x;
     let reach = in.span.y;
-    let breath = 0.5 + 0.5 * sin(t * glow.moves.y * TAU + in.seed * 5.0);
-    var h = glow.light.y * (1.0 - glow.moves.x * breath);
-    if is(STORM) {
-        // It flares with the arcs.
-        h *= 0.55 + 0.45 * step(0.45, hash(vec3(floor(t * 14.0 * pace), in.seed, 2.0)));
-    } else if is(SPECTRAL) || is(SMOKE) {
-        h *= 0.85 + 0.15 * sin(t * 11.0 * pace + in.seed) * sin(t * 6.1 * pace);
-    }
+    // A blade a few pixels wide has only this to be seen by: stronger there.
+    let pixel = length(fwidth(in.at));
+    let h = in.strength * (1.15 + 1.05 * smoothstep(0.004, 0.012, pixel));
     // Large lobes, each its own size, strength and slow sway; together they
     // are the haze. A lobe's furthest point is 0.98 of the reach.
     var haze = 0.0;
@@ -310,45 +355,103 @@ fn air(in: VertexOutput) -> vec4<f32> {
         let kf = f32(k);
         let own = hash(vec3(kf, in.seed, 5.0));
         let other = hash(vec3(kf, in.seed, 9.0));
-        let up = fract((kf + 0.5 + 0.5 * (own - 0.5)) / f32(LOBES) + run);
+        let up = fract((kf + 0.5 + 0.7 * (own - 0.5)) / f32(LOBES) + run);
         // One leaving at the tip dies away, as the next is born at the heel.
         let alive = select(1.0, smoothstep(0.0, 0.15, up) * smoothstep(1.0, 0.8, up), glow.more.z != 0.0);
         let sway = vec2<f32>(sin(t * (0.5 + own) + kf * 2.4), sin(t * (0.7 + 0.6 * other) + kf * 4.1 + in.seed));
         let centre = vec2<f32>(up * seen, 0.0) + sway * vec2<f32>(0.05, 0.16) * reach;
         let wide = reach * (0.5 + 0.3 * other) * (1.0 + 0.02 * sway.x);
-        let d = in.at - centre;
         // Weaker at the guard, where the hand and the hip are.
         let away = 0.4 + 0.6 * smoothstep(0.0, 0.45, up);
-        haze += soft(d, wide) * (0.35 + 0.65 * own) * alive * away;
+        haze += soft(in.at - centre, wide) * (0.35 + 0.65 * own) * alive * away;
         // Its hot spot, near the steel.
         let spot = vec2<f32>(up * seen, sway.y * 0.05 * reach);
-        hot += soft(in.at - spot, reach * (0.24 + 0.16 * own)) * (0.55 + 0.45 * sin(t * (1.1 + other) * pace + kf * 1.9)) * alive * away;
+        hot += soft(in.at - spot, reach * (0.2 + 0.18 * own)) * in.burns[k] * alive * away;
     }
-    // A line of light close by the steel, joining them.
+    // The quad's empty corners.
+    if haze + hot < 0.0005 {
+        return vec4<f32>(0.0);
+    }
+    // Smoke rising past it in the world, bent by its own turning, tears the
+    // light into rags and leaves soot where it is thick. It hangs from the
+    // blade, so it goes where the blade goes.
+    let rag = glow.accent.w;
+    let place = in.normal.xy;
+    let rise = vec2<f32>(0.0, t * 0.5 * pace);
+    let drift = (place - rise) * vec2<f32>(13.0, 8.5);
+    let bend = vec2<f32>(noise(drift * 0.8 + 3.0, in.seed), noise(drift * 0.8 + 11.0, in.seed + 1.0)) - 0.5;
+    let thick = fbm(drift + bend * 2.6, in.seed + 2.0);
+    let torn = smoothstep(0.26, 0.66, thick + 0.12 * haze);
+    // Near the steel the light holds together, farther out it is rags.
     let along = clamp(in.at.x, 0.0, seen);
-    let close = soft(in.at - vec2<f32>(along, 0.0), reach * 0.42);
-    let dense = 1.0 - exp(-1.4 * haze);
-    let bright = 1.0 - exp(-(1.3 * hot + 0.3 * close));
-    let outer = glow.outer.rgb;
+    let close = soft(in.at - vec2<f32>(along, 0.0), reach * 0.5);
+    let whole = mix(1.0, mix(0.12, 1.75, torn), rag * (1.0 - 0.45 * close));
+    let dense = 1.0 - exp(-1.5 * haze * whole);
+    let bright = 1.0 - exp(-1.3 * hot * mix(1.0, 0.35 + torn, rag));
+    let soot = rag * smoothstep(0.52, 0.24, thick) * smoothstep(0.02, 0.5, haze);
+    // Smoke dulls its colour; only by the steel is it pure.
+    let outer = mix(vec3<f32>(dot(glow.outer.rgb, vec3<f32>(0.3, 0.5, 0.2))), glow.outer.rgb, 0.84 + 0.16 * bright);
     let dark = glow.more.x;
-    // A charred blade's air is soot with little fire in it.
-    let ash = select(1.0, 0.2, is(SMOKE));
     // Deep and saturated far out, its full colour nearer, its own hot light
     // at the steel; a dark one is stained shadow far out.
-    let deep = mix(outer * 0.95, outer * 0.22 * ash + glow.accent.rgb * 0.05, dark);
+    let deep = mix(outer * 0.8, outer * 0.12 + glow.accent.rgb * 0.05, dark);
     // Thinning twice as fast as it covers, so that over the dark too it dies
     // away and never ends.
-    let lit = (deep * dense * (0.35 + 0.65 * dense) + outer * 1.5 * bright * (1.0 - 0.45 * dark) * ash + glow.glow.rgb * 0.5 * bright * bright * ash) * h;
-    let cover = clamp((dense * mix(0.3 + 0.4 * dense, 0.85, dark) + 0.3 * bright) * min(h, 1.2) * glow.light.w, 0.0, 0.92);
+    let ash = 1.0 - 0.75 * dark;
+    // What light a dark one has not eaten yet hangs in the thick of its
+    // smoke, and parts it from a dark ground.
+    let brink = dark * dense * smoothstep(0.4, 0.78, thick) * (0.6 + 0.7 * bright);
+    let lit = (deep * dense * (0.25 + 0.75 * dense) + outer * 2.4 * brink + outer * 1.35 * bright * ash
+        + glow.glow.rgb * 0.95 * bright * bright * ash) * h * (1.0 - 0.6 * soot)
+        + glow.accent.rgb * 0.3 * soot * min(h, 1.0);
+    let cover = clamp((dense * mix(0.3 + 0.4 * dense, 0.85, dark) + 0.3 * bright + 0.55 * soot) * min(h, 1.2) * glow.light.w, 0.0, 0.92);
+    var arc = 0.0;
+    if is(STORM) {
+        arc = leaps(in, t * pace, pixel);
+    }
     // One slice's part of it: all of them over each other are exactly this.
     let part = 1.0 - pow(1.0 - cover, in.share);
-    return vec4<f32>(lit * select(in.share, part / cover, cover > 0.001), part);
+    return vec4<f32>(lit * select(in.share, part / cover, cover > 0.001)
+        + mix(glow.glow.rgb, glow.core.rgb * 2.2, smoothstep(0.35, 0.9, arc)) * arc * in.share, part);
 }
 
-struct Shell {
-    lit: vec3<f32>,
-    cover: f32,
-};
+// Arcs that leave the blade, jump through the air and come back to it, each
+// somewhere else at every stutter: one always, a second mostly, and both
+// great ones while `arcing`. `pixel` is handed in: browsers refuse a
+// derivative taken after `air`'s early return.
+fn leaps(in: VertexOutput, t: f32, pixel: f32) -> f32 {
+    let great = arcing(t, in.seed);
+    let wide = (0.0011 + 0.0009 * great) + 0.7 * pixel;
+    var arc = 0.0;
+    for (var k = 0; k < 2; k++) {
+        let own = in.seed + f32(k) * 13.0;
+        let roll = floor(t * (13.0 + 6.0 * f32(k)));
+        let start = hash(vec3(roll, own, 1.0)) * 0.6 * in.span.x;
+        let long = (0.22 + 0.25 * hash(vec3(roll, own, 2.0)) + 0.25 * great) * in.span.x;
+        let x = (in.at.x - start) / max(long, 0.01);
+        let side = select(-1.0, 1.0, hash(vec3(roll, own, 3.0)) > 0.5);
+        let bow = 4.0 * x * (1.0 - x) * side * (0.12 + 0.2 * hash(vec3(roll, own, 4.0)) + 0.1 * great) * in.span.y;
+        // Pinned to the blade at both ends, wild between; its light runs
+        // thick and thin along it.
+        let loose = smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
+        let kink = loose * ((noise(vec2(in.at.x * 38.0, roll), own) - 0.5) * 0.075
+            + (noise(vec2(in.at.x * 101.0, roll), own) - 0.5) * 0.03
+            + (noise(vec2(in.at.x * 260.0, roll), own) - 0.5) * 0.009);
+        let full = 0.45 + 0.75 * noise(vec2(in.at.x * 70.0, roll), own + 4.0);
+        let d = abs(in.at.y - bow - kink);
+        let on = step(0.0, x) * step(x, 1.0);
+        let alight = max(great, select(step(0.35, hash(vec3(roll, own, 5.0))), 1.0, k == 0) * 0.8);
+        arc = max(arc, alight * full * on * (smoothstep(wide * 1.6, wide * 0.4, d) + 0.3 * smoothstep(wide * 8.0, 0.0, d)));
+    }
+    return arc;
+}
+
+// Whether an arc burns now, 0 or 1: struck at odd moments, a few stutters
+// together, then nothing.
+fn arcing(t: f32, seed: f32) -> f32 {
+    let burst = step(0.42, wander(t * 2.3, seed + 11.0));
+    return burst * step(0.35, hash(vec3(floor(t * 17.0), seed, 2.0)));
+}
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -359,6 +462,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // From the signed side, so a face that spans the blade knows its middle.
     let edge = abs(in.side);
     let side = in.side;
+    let seed = in.seed;
     let t = globals.time;
     let grain = glow.mode.z;
     let pace = glow.mode.w;
@@ -366,208 +470,274 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let light = glow.glow.rgb;
     let accent = glow.accent.rgb;
     let outer = glow.outer.rgb;
-    let edge_bright = glow.core.w;
     let body = glow.glow.w;
-    let rim_bright = glow.light.x;
-    let cover = glow.light.w;
-    let torn = glow.moves.w;
+    let veil = glow.outer.w;
+    let grime = glow.more.y;
     let eye = normalize(view.world_position - in.world);
-    let facing = abs(dot(normalize(in.normal), eye));
-    // It breathes, each blade in its own time.
-    let breath = 0.5 + 0.5 * sin(t * glow.moves.y * TAU + in.seed * 5.0);
-    let pulse = 1.0 - glow.moves.x * breath;
-    // Metres up the blade, and the same running toward the tip.
+    let normal = normalize(in.normal);
+    let facing = abs(dot(normal, eye));
+    // Metres up the blade and across it: a blade is about this wide for its
+    // length, so what is drawn on it is as long as it is broad.
     let m = along * in.length;
-    let up = (along - t * glow.moves.z) * in.length;
-    // The point of the blade, its last three centimetres, where both edges
-    // meet.
+    let at = vec2<f32>(m, side * 0.045 * sqrt(in.length)) * grain;
+    // The point of the blade, its last three centimetres.
     let tip = smoothstep(0.03, 0.004, (1.0 - along) * in.length);
-
-    // What every pattern shares. The cutting edge: a hot line at least a
-    // pixel and a half wide however far away, and the deep light behind it,
-    // gone before the middle. The outline where the eye grazes the steel.
-    let grown = clamp(fwidth(edge) * 1.2, 0.0, 0.3);
-    let line = max(smoothstep(0.94 - grown, 0.99 - grown * 0.5, edge), tip * tip);
-    let near = max(smoothstep(0.4, 1.0, edge), tip * 0.8);
-    let bank = near * near;
+    let near = max(smoothstep(0.35, 1.0, edge), tip * 0.8);
     let rim = pow(1.0 - facing, 3.0);
-    let inner = 1.0 - smoothstep(0.55, 0.8, edge);
-    // Broken in places, not an even wire.
-    let wear = noise(vec3(up * 34.0 * grain, side * 2.0, in.seed)) * 0.65
-        + noise(vec3(up * 90.0 * grain, side * 3.0, in.seed + 4.0)) * 0.35;
-    let broken = mix(1.0, cut(wear, 0.42), torn);
-    let edges = mix(light, core, 0.6) * edge_bright * line * broken
-        + light * edge_bright * 0.3 * smoothstep(0.72, 0.95, edge) * broken
-        + ramp(0.5 * bank) * body * bank * (1.0 - 0.5 * torn * (1.0 - wear))
-        + light * rim_bright * rim;
-    // The blade itself is its light, as far as `veil` says: saturated, and
-    // shaded like the steel it replaces, so its ridges and bevels read;
-    // deepest between the heart and the edge.
-    let bevel = 0.5 + 0.5 * dot(normalize(in.normal), normalize(vec3<f32>(0.35, 0.8, 0.3)));
-    let grainy = 0.75 + 0.5 * noise(vec3(up * 18.0 * grain, side * 2.2, in.seed));
-    let form = mix(0.35, 1.15, bevel) * grainy;
-    let hollow = 1.0 - 0.45 * smoothstep(0.1, 0.45, edge) * smoothstep(0.95, 0.6, edge);
-    let veil = mix(outer, light, 0.35 + 0.5 * bevel) * form * hollow * body * glow.outer.w;
-    // The white-hot line up its middle, thinning to the tip.
-    let slim = mix(0.2, 0.1, along) + grown * 0.6;
-    let heart = smoothstep(slim, slim * 0.25, edge) * smoothstep(1.0, 0.85, along);
-    let hot = (core * heart + light * 0.35 * smoothstep(slim * 2.4, 0.0, edge)) * glow.more.w;
+
+    // The crust on it: rough, lit from above like the steel it covers, with
+    // pits in it.
+    let rough = fbm(at * 72.0, seed);
+    let relief = clamp(0.5 + (rough - fbm(at * 72.0 + vec2<f32>(0.16, 0.22), seed)) * 3.0, 0.0, 1.5);
+    let pits = smoothstep(0.66, 0.78, noise(at * 240.0, seed + 3.0));
+    let bevel = 0.5 + 0.5 * dot(normal, normalize(vec3<f32>(0.35, 0.8, 0.3)));
+    let shade = mix(0.3, 1.25, bevel) * mix(0.35, 1.45, relief) * (1.0 - 0.6 * pits);
+    let crust = (accent * 1.5 + vec3<f32>(0.006)) * shade;
+
+    // Where it burns: patches a few centimetres long that wander up the
+    // blade and gutter, each on its own.
+    let zone = noise(vec2(m * 12.0 - t * glow.moves.z * 1.5, t * 0.23 * pace), seed);
+    let spot = noise(vec2(m * 31.0 * grain - t * glow.moves.z * 3.0, side * 0.9 + t * 0.4 * pace), seed + 5.0);
+    let coals = zone * 0.6 + spot * 0.4;
+    let gust = gutter(t * glow.moves.y + zone * 1.5, seed);
+    let pulse = 1.0 - glow.moves.x * (1.0 - gust);
+    // Bare metal along the cutting edge, chipped and dull in places.
+    let grown = clamp(fwidth(edge) * 1.2, 0.0, 0.3);
+    let line = max(smoothstep(0.93 - grown, 0.99 - grown * 0.5, edge), tip * tip * 0.7);
+    let chips = noise(vec2(m * 75.0 * grain, step(0.0, side) * 9.0), seed + 8.0) * 0.6
+        + noise(vec2(m * 23.0 * grain, step(0.0, side) * 5.0), seed + 9.0) * 0.4;
+    let whole = mix(1.0, cut(chips, 0.52), glow.moves.w);
+    let bare = line * whole * glow.core.w;
+
+    // Each pattern says how hot the blade is here (`heat`), what lies on it
+    // (`matter`), what shines on that (`sheen`), and how much of it there
+    // is (`cover`).
+    var heat = 0.0;
+    var matter = crust;
+    var sheen = mix(light, core, 0.35) * bare * (0.25 + 0.75 * coals);
+    var cover = veil;
+    // What a blade a few pixels wide shows of it all, from far off.
+    var glare = smoothstep(0.34, 0.68, coals + 0.1 * near);
+
+    if is(FORGE) {
+        // Steel from the fire: hottest along the edge and toward the point,
+        // cherry red then black toward the spine and the guard; scale lies
+        // on it in wide ragged sheets, thickest where it has cooled.
+        let h = coals * 0.45 + 0.34 * smoothstep(0.0, 0.8, along) + 0.5 * smoothstep(0.1, 1.0, edge) + (rough - 0.5) * 0.35;
+        let hot = smoothstep(0.38, 1.05, h);
+        let sheet = fbm(at * vec2(24.0, 46.0) + 7.0, seed + 6.0);
+        let flake = cut(sheet + grime * 0.22 - hot * 0.3, 0.45);
+        heat = hot * (1.0 - 0.9 * flake) * (0.75 + 0.5 * relief) + (1.0 - flake) * 0.1;
+        glare *= 0.3 + 0.7 * smoothstep(0.0, 0.7, along);
+    } else if is(ICE) {
+        // Clear black ice over the steel, clouded white where it is thick,
+        // split by old cracks; light lies deep in it, not on it.
+        let cloud = smoothstep(0.6, 0.9, fbm(at * vec2(20.0, 38.0), seed + 2.0) + 0.24 * near);
+        let c = cells(at * vec2(13.0, 20.0) + (rough - 0.5) * 0.4, seed + 4.0);
+        let split = seam_line(c.y - c.x, 0.03 + 0.05 * rough) * smoothstep(0.32, 0.5, spot);
+        let deep = smoothstep(0.35, 0.75, coals) * (0.35 + 0.9 * c.z) * (1.0 - cloud);
+        matter = crust + mix(outer, vec3<f32>(dot(core, vec3<f32>(0.33))), 0.6) * cloud * shade * 0.55;
+        heat = deep * 0.6 + 0.45 * smoothstep(0.3, 0.0, c.y - c.x) * smoothstep(0.35, 0.6, spot);
+        sheen += core * split * (0.35 + 0.6 * bevel) * body * 0.9 + core * pow(relief, 6.0) * 0.03;
+        glare = 0.2 + 0.75 * glare;
+    } else if is(BLOOD) {
+        // Wet blood: near black where it lies thick, red where it is thin,
+        // running in threads to the point, and it shines like a liquid.
+        let run = noise(vec2(m * 9.0 - t * 0.09 * pace, side * 2.6 + noise(vec2(m * 22.0, 1.0), seed) * 1.6), seed);
+        let clot = fbm(at * vec2(26.0, 70.0) - vec2(t * 0.02 * pace, 0.0), seed + 1.0);
+        let thick = smoothstep(0.36, 0.62, run * 0.55 + clot * 0.5);
+        let lip = thick * (1.0 - smoothstep(0.62, 0.74, run * 0.55 + clot * 0.5));
+        let wet = pow(clamp(bevel * 0.55 + relief * 0.4, 0.0, 1.0), 9.0) * thick;
+        matter = mix(outer * 0.42 * shade, outer * 0.05 + accent * shade, thick);
+        heat = (1.0 - thick) * (0.25 + 0.6 * smoothstep(0.35, 0.75, coals)) + lip * 0.4 * coals;
+        sheen = sheen * 0.7 + core * wet * 2.6 * body;
+        glare = 0.12 + 0.75 * glare;
+    } else if is(STORM) {
+        // Metal burnt black by lightning: the branched scars of it glow
+        // dully; an arc now and then follows one, white, and is gone.
+        let wind = (noise(at * 24.0, seed + 1.0) - 0.5) * 2.2;
+        let scar = fbm(at * vec2(20.0, 30.0) + wind, seed + 2.0);
+        let burn = vein(scar, 0.014) * smoothstep(0.35, 0.65, spot);
+        let roll = floor(t * 17.0 * pace);
+        let path = (noise(vec2(m * 17.0, roll * 1.7), seed) * 2.0 - 1.0) * 1.2
+            + (noise(vec2(m * 60.0, roll * 2.3), seed) - 0.5) * 0.7;
+        let window = smoothstep(0.42, 0.12, abs(along - hash(vec3(roll, seed, 4.0))));
+        let struck = arcing(t * pace, seed);
+        let d = abs(side - path);
+        let arc = (smoothstep(0.14 + grown, 0.03, d) + 0.3 * smoothstep(0.8, 0.0, d)) * window * struck;
+        heat = burn * (0.4 + 0.5 * coals + 0.6 * struck * window) + 0.2 * smoothstep(0.65, 0.85, coals);
+        sheen = sheen * 0.6 + mix(light, core, smoothstep(0.3, 0.9, arc)) * arc * body * 3.0;
+        glare = 0.8 * glare + 1.2 * window * struck;
+    } else if is(FROST) {
+        // Rime grown out from both edges in splinters, dirty white and
+        // thick at the guard, over steel gone blue-black with cold.
+        let splinter = noise(vec2(m * 130.0 * grain + side * 9.0, side * 1.1), seed) * 0.6
+            + noise(vec2(m * 47.0 * grain - side * 6.0, side * 1.7), seed + 1.0) * 0.4;
+        let creep = 0.26 + 0.34 * along - 0.12 * wander(t * 0.2 * pace, seed);
+        let depth = edge * 0.8 + (splinter - 0.5) * 0.85 + (coals - 0.5) * 0.45 - creep;
+        let rime = cut(depth, 0.0);
+        let front = rime * (1.0 - smoothstep(0.0, 0.16, depth));
+        let white = mix(outer * 1.3, core, 0.6) * (0.34 + 0.6 * bevel) * mix(0.35, 1.3, splinter) * mix(0.5, 1.2, relief);
+        matter = mix(crust, white * body, rime);
+        heat = (1.0 - rime) * smoothstep(0.5, 0.85, coals) * 0.5 + front * 0.62 * coals;
+        cover = max(cover, rime * 0.95);
+        glare = glare * 0.7 + 0.42;
+    } else if is(HOLLOW) {
+        // Black, and nothing on it: the light left is being eaten, thin
+        // torn bites of it along the middle, brightest where they end.
+        let gnaw = fbm(at * vec2(30.0, 55.0) + vec2(t * 0.1 * pace, 0.0), seed) * 0.7 + 0.3 * coals;
+        let bite = edge * 0.7 + (gnaw - 0.5) * 1.5;
+        let left = 1.0 - cut(bite, 0.3);
+        let lip = smoothstep(0.36, 0.3, bite) * smoothstep(0.2, 0.29, bite) * cut(chips, 0.42);
+        matter = accent * 0.6 * shade;
+        heat = min(left * 0.4 * smoothstep(0.3, 0.7, coals) * (0.4 + relief) + lip * (0.55 + 0.9 * coals) * (0.5 + gust), 0.92);
+        sheen = sheen * 0.35 * coals;
+        glare = 0.3 * near + smoothstep(0.44, 0.7, coals) * 0.8;
+    } else if is(MOLTEN) {
+        // Basalt: thick plates that do not fit, lava deep between them,
+        // skinned over in places and running where it is not.
+        let bent = at * 40.0 + (vec2<f32>(rough, coals) - 0.5) * 1.5;
+        let c = cells(bent, seed * 1.3);
+        let gap = c.y - c.x;
+        let open = 0.05 + 0.2 * smoothstep(0.4, 0.75, coals);
+        let crack = 1.0 - smoothstep(open * 0.5, open + clamp(fwidth(gap), 0.0, 0.2), gap);
+        let skin = smoothstep(0.35, 0.65, noise(at * 70.0 + vec2(t * 0.15 * pace, 0.0), seed + 2.0));
+        let lip = smoothstep(open + 0.28, open, gap);
+        matter = crust * (0.55 + 0.9 * c.z);
+        heat = crack * (0.35 + 0.8 * skin * (0.4 + coals)) + lip * 0.24 * coals;
+        glare *= 0.7;
+    } else if is(RUNES) {
+        // Letters cut deep and burnt in by a bad hand, no two alike: some
+        // white hot, some dying, some long dead, soot round each.
+        let size = 0.062 * grain;
+        let u = m / size + 0.2 * sin(side * 2.0 + seed);
+        let n = floor(u);
+        let own = hash(vec3(n, 3.7, seed));
+        let q = vec2<f32>(side / 0.66 * 0.5 + 0.5, fract(u)) + (vec2<f32>(rough, relief * 0.5) - 0.4) * vec2(0.1, 0.08);
+        let d = glyph(q, u32(own * 127.0)) + (rough - 0.5) * 0.06;
+        let on = step(edge, 0.72);
+        let mark = smoothstep(0.115, 0.045, d) * on;
+        let scorch = smoothstep(0.36, 0.08, d) * on;
+        let life = smoothstep(0.25, 0.8, gutter(t * 0.5 * pace + own * 9.0, n + seed));
+        heat = mark * (0.3 + 0.85 * life) + scorch * 0.2 * life;
+        matter = crust * (1.0 - 0.75 * scorch * (1.0 - life));
+        glare = 0.25 + 0.85 * life * step(0.3, fract(u)) * (0.5 + coals);
+    } else if is(VENOM) {
+        // Bile on metal it has eaten into: thick, dark and wet, bright only
+        // where it is thin; pits, slow bubbles, threads running to the point.
+        let ooze = fbm(at * vec2(24.0, 48.0) - vec2(t * 0.05 * pace, 0.0), seed) + 0.12 * near;
+        let wet = cut(ooze, 0.47);
+        let lip = wet * (1.0 - smoothstep(0.47, 0.54, ooze)) * smoothstep(0.35, 0.6, coals);
+        let c = cells(at * 85.0 - vec2(t * 0.5 * pace, 0.0), seed);
+        let bubble = wet * step(0.7, c.z) * smoothstep(0.34, 0.24, c.x) * smoothstep(0.1, 0.24, c.x);
+        let eaten = smoothstep(0.52, 0.6, noise(at * 120.0, seed + 6.0)) * (1.0 - wet);
+        let gloss = pow(clamp(bevel * 0.5 + relief * 0.42, 0.0, 1.0), 8.0) * wet;
+        matter = mix(crust * (1.0 - 0.7 * eaten), outer * 0.16 * shade, wet);
+        heat = lip * (0.3 + 0.7 * coals) + wet * 0.85 * smoothstep(0.34, 0.68, coals) * (0.3 + 0.9 * rough) + bubble * 0.6;
+        sheen = sheen * 0.6 + core * gloss * 0.7 * body;
+        glare = 0.2 + 0.85 * glare;
+    } else if is(CRYSTAL) {
+        // Raw geode: rough grey rock, broken open on crystal, each face of
+        // it dark or lit by how it lies to the eye.
+        let shell = fbm(at * vec2(13.0, 26.0), seed + 1.0) + 0.12 * near;
+        let open = cut(shell, 0.47);
+        let lip = open * (1.0 - smoothstep(0.47, 0.53, shell));
+        let c = cells(at * 62.0, seed);
+        let turn = fract(c.z * 7.0 + dot(eye, vec3<f32>(1.3, 0.9, 1.7)) * (0.6 + c.z) + wander(t * 0.3 * pace, c.z * 9.0) * 0.3);
+        let plane = turn * turn * turn;
+        let seam = seam_line(c.y - c.x, 0.05);
+        let rock = vec3<f32>(dot(accent, vec3<f32>(0.33))) * 1.3 + accent * 0.4;
+        matter = mix(rock * shade, outer * (0.06 + 0.4 * plane) * (0.5 + bevel), open);
+        heat = open * (plane * 0.95 * (0.5 + coals) + 0.16) * (1.0 - 0.7 * seam);
+        sheen = sheen * 0.6 + core * open * smoothstep(0.93, 1.0, turn) * body * 0.8 + light * lip * 0.12;
+        glare *= 0.85;
+    } else if is(SPECTRAL) {
+        // Dead fire: ragged tongues torn off a blade gone black, mostly
+        // smoke, pale only where a tongue is rooted.
+        let climb = t * glow.moves.z * 0.12;
+        let lick = fbm(vec2((m - climb) * 19.0, side * 1.5 + noise(vec2((m - climb) * 30.0, t * 0.7 * pace), seed) * 1.3) * grain, seed);
+        let tongue = lick + 0.2 * edge - 0.08 + (coals - 0.5) * 0.35;
+        let flame = smoothstep(0.4, 0.68, tongue);
+        let root = smoothstep(0.58, 0.8, tongue);
+        let hole = smoothstep(0.55, 0.72, noise(at * 58.0 - vec2(climb * 80.0, 0.0), seed + 3.0));
+        heat = (flame * 0.66 + root * 0.8) * (1.0 - 0.85 * hole) * (0.55 + 0.45 * gust);
+        glare = (0.15 + 0.85 * glare) * (0.55 + 0.45 * gust);
+    } else if is(GILT) {
+        // Old gilding, scorched and lifting off in scraps; behind it, and
+        // through every crack in it, a light too strong for it.
+        let leaf = fbm(at * vec2(38.0, 105.0), seed + 1.0);
+        let split = vein(fbm(at * 36.0 + 5.0, seed + 2.0), 0.018);
+        let gone = max(cut(leaf + 0.3 * (coals - 0.5) + 0.16 * near, 0.62), split * smoothstep(0.3, 0.55, coals));
+        let curl = smoothstep(0.43, 0.55, leaf) * (1.0 - gone);
+        matter = mix(outer * vec3<f32>(0.5, 0.42, 0.3) * shade, crust, 0.55 + 0.4 * curl);
+        heat = gone * (0.42 + 0.7 * coals * (0.5 + gust)) * (0.7 + 0.5 * rough) + 0.2 * curl * coals;
+        sheen += light * pow(clamp(relief * 0.75, 0.0, 1.0), 5.0) * 0.18 * (1.0 - gone);
+        glare = max(glare, 0.25);
+    } else if is(SMOKE) {
+        // Charcoal: checked black, white ash on its high places, the fire
+        // nearly out, alive only down in the cracks where the air gets in.
+        let c = cells(at * vec2(46.0, 62.0) + (rough - 0.5) * 0.8, seed * 1.7);
+        let gap = c.y - c.x;
+        let crack = seam_line(gap, 0.02 + 0.08 * rough * rough);
+        let breath = smoothstep(0.52, 0.78, coals * 0.9 + (gust - 0.5) * 0.2);
+        let ash = smoothstep(0.5, 0.75, fbm(at * 48.0, seed + 5.0)) * smoothstep(0.1, 0.35, gap);
+        matter = crust * (0.4 + 0.9 * c.z) + vec3<f32>(0.13, 0.12, 0.115) * ash * shade;
+        heat = crack * (0.2 + 0.75 * breath) + smoothstep(0.3, 0.05, gap) * breath * 0.34;
+        sheen = sheen * breath * 0.6;
+        glare = 0.12 + smoothstep(0.5, 0.75, coals) * 0.8;
+    } else if is(SHEEN) {
+        // A working edge: ground by hand on a coarse stone, scored across,
+        // black oil in the scores, a dull light on the bare bevel.
+        let score = noise(vec2(m * 420.0 + side * 34.0, side * 0.9), seed) * 0.55
+            + noise(vec2(m * 170.0 - side * 21.0, side * 0.7), seed + 1.0) * 0.45;
+        let ground = smoothstep(0.42, 0.62, edge + (coals - 0.5) * 0.3);
+        let oil = smoothstep(0.52, 0.72, fbm(at * vec2(18.0, 40.0), seed + 2.0)) * (1.0 - 0.6 * ground);
+        let polish = pow(clamp(bevel * 0.75 + (score - 0.5) * 0.9, 0.0, 1.0), 3.0);
+        matter = mix(crust, light * (0.1 + 1.35 * polish) * body, 0.3 + 0.7 * ground) * (1.0 - 0.8 * oil);
+        // A gleam that goes along it as the hand turns, broken by the scores.
+        let sweep = fract(t * 0.17 * pace + seed * 0.07) * 2.6 - 0.4;
+        let gleam = exp(-pow((along - sweep + side * 0.05) * in.length * 28.0, 2.0)) * score * score;
+        sheen = sheen * (0.5 + polish) + core * gleam * 2.6 * (0.3 + ground) + core * pow(polish, 2.0) * ground * 0.8;
+        glare = 0.5 + 0.45 * coals + gleam;
+    } else if is(LUNAR) {
+        // Tarnished silver, cratered; a cold light crosses it as it crosses
+        // a moon, and the rest is in shadow.
+        let c = cells(at * vec2(17.0, 24.0) + (rough - 0.5) * 0.25, seed);
+        let wide = 0.1 + 0.34 * c.z * c.z;
+        let bowl = smoothstep(wide, wide * 0.7, c.x);
+        let lip = smoothstep(wide * 0.75, wide, c.x) * smoothstep(wide * 1.35, wide, c.x);
+        let tarnish = fbm(at * 26.0, seed + 1.0);
+        let day = smoothstep(0.32, 0.72, 0.5 + 0.42 * sin(m * 11.0 - t * 0.35 * pace + seed) + (rough - 0.5) * 0.5 + 0.12 * side);
+        let dust = mix(light, vec3<f32>(dot(core, vec3<f32>(0.33))), 0.6) * mix(0.45, 1.0, smoothstep(0.3, 0.7, tarnish)) * mix(0.3, 1.2, bevel) * (0.5 + 0.7 * relief) * (1.0 - 0.8 * bowl) + core * lip * 0.3 * shade * bevel;
+        matter = crust + dust * day * body * 0.95;
+        heat = 0.3 * day * smoothstep(0.35, 0.7, tarnish);
+        sheen *= day;
+        glare = 0.25 + day * 0.75;
+    } else {
+        // A rift down a black blade: it has come apart along a crooked line
+        // and starlight stands in the gap, violet at its torn lips.
+        let bend = (noise(vec2(m * 15.0, t * 0.12 * pace), seed) - 0.5) * 1.5 + (noise(vec2(m * 58.0, t * 0.3 * pace), seed + 1.0) - 0.5) * 0.6;
+        let gape = (0.46 * smoothstep(0.36, 0.7, coals) + 0.03) * (0.6 + 0.6 * gust) * (0.4 + 1.2 * chips);
+        let d = abs(side - bend) + (rough - 0.5) * 0.12;
+        let open = smoothstep(gape + grown, gape * 0.55, d);
+        let lips = smoothstep(gape + 0.4, gape, d);
+        let branch = vein(fbm(at * 34.0 + 2.0, seed + 4.0), 0.018) * smoothstep(0.9, 0.2, d);
+        matter = accent * 0.8 * shade;
+        heat = open * (0.55 + 0.55 * coals) + lips * 0.4 * (0.3 + coals) + branch * 0.6 * coals;
+        sheen *= 0.45;
+        glare = 0.1 + smoothstep(0.36, 0.66, coals);
+    }
+
     // From far off (the game's own distance, a dagger four pixels wide) fine
-    // shapes would only sparkle: it settles into its colour. By metres a
-    // pixel, along whichever way is less foreshortened.
+    // shapes would only sparkle: it settles into the patches that burn and
+    // the dark between them. By metres a pixel, along whichever way is less
+    // foreshortened.
     let pixel = min(length(dpdx(in.world)), length(dpdy(in.world)));
     let far = 0.95 * smoothstep(0.003, 0.0075, pixel);
-    var s: Shell;
-    s.lit = edges + veil + hot;
-    s.cover = max(cover * max(bank * 0.6, line * broken), max(glow.outer.w, heart * min(glow.more.w, 1.0)));
-
-    if is(STORM) {
-        // Arcs crawling along the blade, each a jagged line re-rolled many
-        // times a second, lit only within a window that climbs the blade.
-        var arcs = 0.0;
-        for (var k = 0; k < 3; k++) {
-            let kf = f32(k);
-            let roll = floor(t * (9.0 + kf * 4.0) * pace + kf * 1.3 + in.seed);
-            let path = (noise(vec3(m * 14.0 * grain, kf * 7.1, roll * 1.7)) * 2.0 - 1.0) * 1.1
-                + (noise(vec3(m * 45.0 * grain, kf * 3.3, roll * 2.3)) - 0.5) * 0.4;
-            let d = abs(side - path);
-            let centre = fract(t * 0.7 * pace * (1.0 + kf * 0.3) + kf * 0.37 + in.seed * 0.11) * 1.4 - 0.2;
-            let window = smoothstep(0.45, 0.25, abs(along - centre));
-            let on = step(0.3, hash(vec3(roll, kf, in.seed)));
-            arcs += (smoothstep(0.1 + grown, 0.03, d) + smoothstep(0.3, 0.0, d) * 0.18) * window * on;
-        }
-        s.lit += ramp(arcs) * edge_bright * arcs;
-        s.cover += min(arcs, 1.0) * 0.4;
-    } else if is(FROST) {
-        // Rime: plates of ice grown in from both edges, deepest at the
-        // guard, their front creeping up and back; clear steel inside.
-        let c = cells(vec2(m * 34.0 * grain, side * 2.6), in.seed);
-        let front = 0.62 + 0.25 * sin(t * 0.25 * pace + in.seed);
-        let reach = 0.85 - 0.6 * smoothstep(front, front - 0.6, along);
-        let rime = cut(edge + (c.z - 0.5) * 0.35, reach);
-        let seam = seam_line(c.y - c.x, 0.07);
-        let plate = 0.12 + 0.88 * c.z * c.z;
-        s.lit += rime * (ramp(0.75 * plate) * body * plate * 0.8 + core * seam * edge_bright * 0.4);
-        s.cover = max(s.cover, rime * (0.25 + 0.5 * plate));
-    } else if is(HOLLOW) {
-        // A dark that bites into the blade from its edges in torn teeth,
-        // lit where it ends; the steel between is left to be seen.
-        let swirl = fbm(vec3(m * 16.0 * grain + t * 0.5 * pace, side * 2.5 - t * 0.3 * pace, t * 0.4 * pace));
-        let bite = edge + (swirl - 0.5) * 1.1;
-        let eaten = cut(bite, 0.62);
-        let lip = eaten * (1.0 - cut(bite, 0.72));
-        s.lit = edges * mix(1.0, 0.35, eaten * (1.0 - line)) + (veil + hot) * (1.0 - 0.9 * eaten) + light * lip * body * 1.2;
-        s.cover = max(s.cover, eaten * 0.95);
-    } else if is(MOLTEN) {
-        // Molten light in cracks over the dark steel, pulsing along them.
-        let c = cells(vec2(m * 16.0 * grain, side * 1.7), in.seed * 1.3);
-        let width = 0.05 + 0.05 * noise(vec3(m * 30.0, side * 5.0, 0.0));
-        let gap = c.y - c.x;
-        let crack = seam_line(gap, width * 0.8);
-        let warm = 1.0 - smoothstep(width, width * 4.0, gap);
-        let heat = 0.55 + 0.45 * sin(t * 1.3 * pace - m * 9.0 + c.z * 6.0);
-        s.lit += (ramp(0.5 + 0.5 * heat) * crack * 1.6 + outer * warm * 0.7) * body * heat;
-        s.cover = max(s.cover, max(crack * 0.8, 0.35 * inner * (1.0 - warm)));
-    } else if is(RUNES) {
-        // Glyphs climbing the middle of the blade, each flaring in turn,
-        // cut into bare steel.
-        let size = 0.05 * grain;
-        let u = (m - t * 0.06 * pace) / size;
-        let n = floor(u);
-        let inside = step(abs(side), 0.62);
-        let q = vec2<f32>(side / 0.62 * 0.5 + 0.5, fract(u));
-        let bits = u32(hash(vec3(n, 3.7, in.seed)) * 127.0);
-        let d = glyph(q, bits);
-        let mark = smoothstep(0.1, 0.05, d) * inside;
-        let haze = smoothstep(0.24, 0.05, d) * inside;
-        let flare = 0.55 + 0.45 * sin(t * 2.2 * pace + n * 1.7);
-        s.lit += (ramp(0.55 + 0.45 * flare) * mark * edge_bright + outer * haze * body) * flare;
-        s.cover = max(s.cover, mark * 0.6);
-    } else if is(VENOM) {
-        // Beads of poison running along the edges, runnels of it creeping in
-        // over the steel with a bright lip, a bubble here and there.
-        let ooze = fbm(vec3(m * 13.0 * grain + t * 0.25 * pace, side * 2.0, t * 0.3 * pace));
-        let thick = edge * 0.55 + ooze * 0.75;
-        let wet = cut(thick, 0.72);
-        let lip = wet * (1.0 - cut(thick, 0.8));
-        let c = cells(vec2(m * 30.0 * grain - t * 0.4 * pace, side * 3.0), in.seed);
-        let bubble = wet * step(0.55, c.z) * (1.0 - cut(c.x, 0.2));
-        let bead = cut(noise(vec3(m * 34.0 * grain - t * 1.2 * pace, step(0.0, side) * 9.0, in.seed)), 0.66) * near;
-        s.lit += outer * wet * body * 0.8 + light * lip * body * 1.3 + core * bubble * edge_bright * 0.35
-            + ramp(0.85) * bead * edge_bright * 0.6;
-        s.cover = max(s.cover, wet * 0.55 + bead * 0.3);
-    } else if is(CRYSTAL) {
-        // Facets: bright seams between clear planes, a few planes lit, and
-        // now and then a glint.
-        let c = cells(vec2(m * 20.0 * grain, side * 2.0), in.seed);
-        let seam = seam_line(c.y - c.x, 0.045);
-        let turn = 0.5 + 0.5 * sin(dot(in.world, vec3(7.0, 11.0, 5.0)) * 0.9 + c.z * 30.0 + t * 0.6 * pace);
-        let plane = pow(turn, 5.0) * (0.35 + 0.65 * near);
-        let glint = step(0.8, c.z) * pow(max(0.0, sin(t * 2.5 * pace + c.z * 40.0)), 16.0);
-        s.lit += ramp(0.8 * plane) * plane * body * 0.8 + light * seam * body * (0.35 + 0.65 * near)
-            + core * glint * edge_bright * 0.6;
-        s.cover = max(s.cover, cover * max(plane * 0.5, seam * 0.4));
-    } else if is(SPECTRAL) {
-        // Licks of ghost fire racing up from the edges, cut hard, flickering
-        // like a candle in a draught.
-        let wisp = fbm(vec3(up * 16.0 * grain, side * 1.6, t * 0.6 * pace + in.seed));
-        let flicker = 0.75 + 0.25 * sin(t * 13.0 * pace + in.seed) * sin(t * 7.3 * pace);
-        let tongue = edge * 0.5 + wisp * 0.8;
-        let lick = cut(tongue, 0.74);
-        let flame = cut(tongue, 0.9);
-        s.lit = (s.lit + mix(ramp(0.4), ramp(0.8), flame) * lick * body * 0.8) * flicker;
-        s.cover = max(s.cover, cover * lick * 0.7);
-    } else if is(RADIANT) {
-        // A lit fuller up the middle of clear steel, shimmering softly.
-        let shimmer = noise(vec3(m * 14.0 * grain, side, t * 0.8 * pace));
-        let fuller = smoothstep(0.1 + grown, 0.03, abs(side)) * smoothstep(0.92, 0.7, along);
-        let glowing = smoothstep(0.5, 0.0, abs(side)) * (1.0 - tip);
-        s.lit += ramp(0.65 + 0.35 * shimmer) * fuller * body * (0.6 + 0.6 * shimmer) + outer * glowing * body * 0.3;
-        s.cover = max(s.cover, cover * fuller * 0.6);
-    } else if is(SMOKE) {
-        // Charred black, split by a few thin cracks with embers in them,
-        // flecks winking along the edges.
-        let c = cells(vec2(m * 11.0 * grain, side * 1.1), in.seed * 1.7);
-        let gap = c.y - c.x;
-        let crack = seam_line(gap, 0.03);
-        let heat = 0.04 + 0.96 * smoothstep(0.42, 0.72, noise(vec3(up * 12.0, side * 1.5, t * 0.6 * pace + in.seed)));
-        let ember = cut(noise(vec3(m * 75.0, side * 3.0, t * 1.6 * pace)), 0.64) * bank;
-        let coal = accent * (0.5 + 1.5 * bevel) * grainy;
-        s.lit = coal + (ramp(0.35 + 0.5 * heat) * crack + outer * 0.35 * smoothstep(0.2, 0.0, gap)) * heat * body
-            + ramp(0.5 + 0.5 * ember) * ember * edge_bright
-            + mix(outer, light, 0.6) * line * broken * edge_bright * 0.5 + outer * rim_bright * rim;
-        s.cover = max(glow.outer.w, max(crack, ember));
-    } else if is(SHEEN) {
-        // Bare steel with a sheen sweeping up it now and then, slanted.
-        let sweep = fract(t * 0.28 * pace + in.seed * 0.07) * 1.8 - 0.4;
-        let off = (along - sweep + side * 0.08) * in.length;
-        let band = exp(-pow(off * 75.0, 2.0)) + 0.35 * exp(-pow((off + 0.035) * 160.0, 2.0));
-        // Polished: dark and bright by how it lies, like steel, not milk.
-        let polish = smoothstep(0.3, 0.9, bevel + 0.4 * (noise(vec3(side * 7.0, m * 9.0, in.seed)) - 0.5));
-        s.lit = edges + veil * mix(0.25, 1.7, polish) + hot + ramp(band) * band * edge_bright * 0.6;
-        s.cover = max(s.cover, cover * band * 0.5);
-    } else {
-        // Streaks of light running up the faces, thin and cut, more of them
-        // toward the edge.
-        let p = vec3<f32>(up * 16.0 * grain, side * 4.5, in.seed);
-        let streak = noise(p) * 0.6 + noise(p * vec3<f32>(2.7, 2.1, 1.0) + vec3<f32>(3.7)) * 0.4;
-        let lit = cut(streak + 0.22 * near, 0.72);
-        s.lit += ramp(0.35 + 0.5 * near) * lit * body * 0.7;
-        s.cover = max(s.cover, cover * lit * 0.5);
-    }
-
-    // A band of light running up the edges now and then.
-    let climb = fract(t * 0.35 * pace + in.seed * 0.13) * 1.6 - 0.3;
-    let band = exp(-pow((along - climb) * 6.0, 2.0)) * glow.more.y * max(bank, 0.12);
-    let near_lit = s.lit * pulse + mix(light, core, 0.5) * band;
-    // The same light, evened out: its own colour, and a wide soft heart.
-    let middle = 1.0 - smoothstep(0.0, 0.6, edge);
-    var even = (light * mix(1.1, 1.5, bevel) + core * 0.45 * middle * glow.more.w) * body * glow.outer.w
-        * (1.0 - 0.6 * glow.more.x) * pulse;
-    if is(SMOKE) {
-        // Coal, its embers only along the edges and in a few places.
-        let glint = smoothstep(0.66, 0.82, noise(vec3(m * 34.0, side, t * 0.8 * pace + in.seed)));
-        even = accent * (0.5 + 1.5 * bevel) + light * body * (0.9 * glint + 0.04 * smoothstep(0.5, 1.0, edge)) * pulse;
-    }
-    return vec4<f32>(mix(near_lit, even, far), clamp(mix(s.cover, glow.outer.w, far), 0.0, 0.97));
+    let rimmed = light * glow.light.x * rim * (0.2 + 0.8 * coals);
+    let close_lit = matter + (fire(clamp(heat, 0.0, 1.0)) * body + sheen) * pulse + rimmed;
+    let dim = mix(accent * 1.5, outer * 0.45, 0.6) * mix(0.35, 1.3, bevel);
+    let far_lit = dim + fire(clamp(glare * mix(1.3, 1.12, grime), 0.0, 1.0)) * body * 1.9 * pulse + rimmed;
+    let covers = clamp(max(cover, min(heat, 1.0) * 0.9), 0.0, 0.97);
+    return vec4<f32>(mix(close_lit * covers, far_lit * veil, far), mix(covers, veil, far));
 }
