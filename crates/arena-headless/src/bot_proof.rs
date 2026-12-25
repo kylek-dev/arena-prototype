@@ -21,7 +21,9 @@ use crate::runner::{HeadlessConfig, run_matches};
 pub const PROOF_MATCHES: usize = 4;
 pub const PROOF_TEAM_SIZES: [usize; 2] = [1, 2];
 pub const PROOF_ROUND_TICKS: u64 = 180 * TICKS_PER_SECOND;
-pub const PROOF_SEEDS: [u64; 4] = [1, 2, 3, 4];
+/// Seed 50 is there for the PlagueDoctor's Purging Salts, which its bots use
+/// in about one duel of fifty: seeds 1 to 4 meet it only by luck.
+pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 
 /// Each class with its own bot list and the opponents its proof plays:
 /// for the Gladiator and the Nightblade, itself, the classes proved before

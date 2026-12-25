@@ -62,6 +62,11 @@ Every tick a standing bot outside the preparation phase:
    thrown); before 2026-12-14 a stunned PlagueDoctor was refused 47 Bile
    Needles a match against the Gladiator.
 
+Which way it first strafes, turns past an obstacle or goes round a pillar is
+its own toss at its first decision (`Memory::first_side`); then the clock
+changes it. Before 2026-12-25 it followed the actor number, whose parity is
+the team ([ADR 0203](decisions/0203-drowned-cathedral-layout.md)).
+
 During the preparation phase ([ADR 0119](decisions/0119-preparation-phase.md))
 it only buffs itself, as before. The rules still judge every action.
 
@@ -223,7 +228,7 @@ classes proved before it and the default class; from the Sunwarden on one
 fixed opponent (the user's decision 2026-12-13: no sweep against every
 class, balance across classes is Phase 4.2's; the Riftcaller adds the
 default class, below), 1v1
-and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4,
+and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4 and 50,
 counting team 0's uses only. Each format counts on its own: its runs must
 use every ability of the kit that can apply there (an ability only for a
 teammate, aimed at `FriendlyNotSelf` such as Shade Pact, or paid in health

@@ -595,7 +595,7 @@ mod tests {
         let report = run_matches(
             &layout,
             &HeadlessConfig {
-                matches: 6,
+                matches: 40,
                 team_size: 2,
                 round_ticks: 60 * TICKS_PER_SECOND,
                 seed: 5,
@@ -606,7 +606,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(report.outcomes.matches_finished, 6);
+        assert_eq!(report.outcomes.matches_finished, 40);
         assert!(
             report.combat.los_blocks > 0,
             "expected LOS blocks around central pillar: {:?}",

@@ -31,8 +31,18 @@ The first of the planned arenas. The user's rules for all of them: no small obst
 
 Casts refused or broken by cover are about eleven times as many for Riftcallers as in the Colosseum (3v3: 9,879 against 874). Two Nightblade matches here ran into the time limit, 18 in the Colosseum.
 
-- **The second team wins more Nightblade mirrors, and it is not the map's side.** 1,000 further matches on other seeds: 575 against 421 in 3v3 and 542 against 444 in 2v2. With the two start rooms exchanged the counts are the same to within one match, so the lean follows the team's number and not the room. The Colosseum shows less of it (518 against 479, 499 against 461). Whether the order in which the rules or the bots take their turns causes it is not known; it is to be found before the map is opened to players.
+- **The table was measured with bots that leaned to the second team, now corrected.** A bot took its first side, for strafing and for passing an obstacle, by its actor number, whose parity is the team; so the two teams always turned opposite ways. That is even where the start rooms are mirror images of each other, as in the Colosseum, and not where they are a half turn of each other, as here: the second team won 58.8% of 8,000 Nightblade 3v3. Each bot now tosses for its side. It is not in the rules: with every pair of actors renumbered and the bodies left in place, Nightblade and Gladiator matches are the same tick for tick, and Riftcaller matches until a dispel picks at random (`crates/arena-headless/tests/actor_order.rs`).
+
+| 3v3, share won by the second team | Before | After (8,000 matches each) |
+| --- | --- | --- |
+| Nightblade, here | 58.8% (8,000) | 49.2% |
+| Riftcaller, here | not measured at length | 50.1% |
+| Nightblade, Colosseum | 50.2% (4,000) | 50.8% |
+| Riftcaller, Colosseum | 50.3% (4,000) | 49.7% |
+| Gladiator, Colosseum | 50.3% (4,000) | 49.7% |
+
+None of the shares after the change is further from half than chance allows (at most 1.5 standard deviations).
 
 ## Open
 
-The Nightblade lean above. Weather and its Reduced setting, real shapes, water, light and sound come with the art. The plan also asks for the sides to be drawn at random once the window's light makes them differ.
+Weather and its Reduced setting, real shapes, water, light and sound come with the art. The plan also asks for the sides to be drawn at random once the window's light makes them differ.
