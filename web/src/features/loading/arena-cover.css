@@ -3,11 +3,11 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 24px;
-  width: min(520px, 80vw);
 }
 .arena-cover-teams ul {
   display: grid;
   gap: 6px;
+  min-width: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -16,7 +16,13 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
+  min-width: 0;
   font-size: 14px;
+}
+.arena-cover-teams li > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .arena-cover-teams li > :last-child {
   color: var(--gray-11);

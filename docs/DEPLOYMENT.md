@@ -92,6 +92,7 @@ Changing the key invalidates every link already handed out.
 | Matches created per client address | burst 5, then 1 per 30 s | `arena-door` (code: `DoorConfig`) |
 | Allowed page origins (`/play`) | required without `--dev` | `arena-world --allow-origin` |
 | Allowed page origins (`/api/matches`) | the `--page` origin | `arena-door --allow-origin` |
+| How long a match waits for its players to load the map | 45 s from when it was made (0–60; 0 never waits) | `arena-world --load-seconds` |
 | Join link lifetime | 2 hours | `arena-door --ticket-minutes` |
 | How soon players leave the in-match state | about 6 s after the match ends (its 5 s scoreboard linger, asked every second); 21 minutes without `--world-status` | `arena-door --world-status` |
 | How soon a match's result and rewards arrive | within about 1 s of the round's end (asked every second; the world server reports a decided round while it lingers) | `arena-door --world-status`; the 1 s is code (`DoorConfig::match_check_every`) |

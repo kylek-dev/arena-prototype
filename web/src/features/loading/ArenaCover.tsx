@@ -28,6 +28,8 @@ export function ArenaCover() {
   const scene = useStore(engine, (s) => s);
   const link = connection ? state : null;
   const wanted = arenaWanted({ hub, link, prematch, customizing });
+  // The Proving Ground stands on ground of its own.
+  if (scene?.proving) return null;
   if (!arenaCovered(wanted, link, scene?.startup?.map)) return null;
   const name = scene?.startup?.map?.name ?? "Loading the arena";
   const loaded = link?.status?.loading?.loaded ?? [];

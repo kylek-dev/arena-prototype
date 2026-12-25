@@ -46,4 +46,7 @@ it("shows nothing behind the launcher page, which needs no arena", () => {
   expect(screen.queryByRole("status")).toBeNull();
   act(() => prematch.set(false));
   expect(screen.getByRole("status")).toBeTruthy();
+  // Nor does the Proving Ground, which stands on ground of its own.
+  act(() => engine.set({ ...engine.get()!, proving: true }));
+  expect(screen.queryByRole("status")).toBeNull();
 });
