@@ -9,6 +9,7 @@ import {
 import { useStore } from "../../state/store";
 import { useEffect, useRef } from "react";
 import {
+  adminWindowVisible,
   characterWindowVisible,
   classGuide,
   closeClassGuide,
@@ -18,6 +19,8 @@ import {
   playWindowVisible,
   ritesWindowVisible,
 } from "../../state/windows";
+import { AdminWindow } from "../admin/AdminWindow";
+import { useAdminPanelAllowed } from "../admin/access";
 import { InventoryWindow } from "../rewards/InventoryWindow";
 import { CharacterWindow } from "../character/CharacterWindow";
 import { HubWindow } from "../hub/HubWindow";
@@ -30,7 +33,7 @@ import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
 /** The window dock (playtest inbox): Spells, Rites, Friends, Play, Hub, Character,
- * Inventory and the class guide (ADR 0124) open here, at the left middle of the
+ * Inventory, the admin panel (ADR 0194) and the class guide (ADR 0124) open here, at the left middle of the
  * screen, each the same size, side by side in that order when several are
  * open. */
 export function WindowDock() {
@@ -43,6 +46,8 @@ export function WindowDock() {
   const inventory = useStore(inventoryWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
   const rites = useStore(ritesWindowVisible, (v) => v);
+  const adminAllowed = useAdminPanelAllowed();
+  const admin = useStore(adminWindowVisible, (v) => v) && adminAllowed;
   const guide = useStore(classGuide, (g) => g !== null);
   // Windows opened over the custom lobby or the scoreboard are drawn above
   // them. The class guide opened from the custom lobby's picker or the
@@ -59,8 +64,9 @@ export function WindowDock() {
   }, [overlay]);
   const showSpells = spells && !spectating;
   const showRites = rites && !spectating;
-  if (!showSpells && !showRites && !friends && !play && !hub && !character && !inventory && !guide)
-    return null;
+  const shown =
+    showSpells || showRites || friends || play || hub || character || inventory || admin || guide;
+  if (!shown) return null;
   return (
     <div className={overlay ? "window-dock raised" : "window-dock"}>
       {showSpells && (
@@ -80,6 +86,7 @@ export function WindowDock() {
       {hub && <HubWindow />}
       {character && <CharacterWindow />}
       {inventory && <InventoryWindow />}
+      {admin && <AdminWindow />}
       {guide && <ClassGuideWindow />}
     </div>
   );

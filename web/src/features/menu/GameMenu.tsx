@@ -4,30 +4,28 @@ import { Button } from "../../ui/Button";
 import { setMode, setPanel, selectedLayout } from "../../state/session";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
-import { debugEnabled, diagnosticsVisible } from "../../runtime/diagnostics";
-import { mapEditorVisible } from "../../state/map-editor";
-import { useMapEditorAllowed } from "../map-editor/access";
+import { useAdminPanelAllowed } from "../admin/access";
 import { returnToLauncher } from "../../state/appearance";
 import { leaveHub } from "../../runtime/hub";
 import { networkLink } from "../../state/network";
 import { createStore } from "../../state/store";
 import type { LinkState } from "../../domain/network";
-import { characterWindowVisible } from "../../state/windows";
+import { adminWindowVisible, characterWindowVisible } from "../../state/windows";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
 export function GameMenu() {
   const link = useStore(networkLink, (l) => l);
   const inMatch = useStore(link?.state ?? NO_LINK, inMatchOf);
-  const inWorld = useStore(engine, (s) => Boolean(s?.hub));
+  const inWorld = useStore(engine, (s) => Boolean(s?.hub && !s.proving));
+  const proving = useStore(engine, (s) => Boolean(s?.proving));
   const seat = useStore(link?.state ?? NO_LINK, (s) => s.status?.seat ?? null);
   const statusSpectator = useStore(link?.state ?? NO_LINK, (s) => Boolean(s.status?.spectator));
   const engineSpectating = useStore(engine, (s) => Boolean(s?.spectating));
   const spectating = statusSpectator || engineSpectating;
 
   const remembered = !inMatch ? link?.remembered() : null;
-  // Admins only (decided 2026-11-26); the door keeps map storage admin-only too.
-  const mapEditor = useMapEditorAllowed();
+  const adminPanel = useAdminPanelAllowed();
   return (
     <div className="stack game-menu">
       <Text size="2" color="gray" align="center">
@@ -37,7 +35,9 @@ export function GameMenu() {
             : `Network match${seat === null ? "" : `, seat ${seat + 1}`}`
           : inWorld
             ? "Hub"
-            : "Practice"}
+            : proving
+              ? "Proving Ground"
+              : "Practice"}
       </Text>
       <Button size="3" className="kit-ornate" onClick={() => setPanel(null)}>
         Resume
@@ -110,17 +110,17 @@ export function GameMenu() {
       <Button size="3" variant="surface" color="gray" onClick={() => setPanel("settings")}>
         Settings
       </Button>
-      {mapEditor && (
+      {adminPanel && (
         <Button
           size="3"
           variant="surface"
           color="gray"
           onClick={() => {
             setPanel(null);
-            mapEditorVisible.set(true);
+            adminWindowVisible.set(true);
           }}
         >
-          Map editor
+          Admin panel
         </Button>
       )}
       {!spectating && (
@@ -140,16 +140,6 @@ export function GameMenu() {
             Quick binding
           </Button>
         </>
-      )}
-      {debugEnabled && (
-        <Button
-          size="3"
-          variant="surface"
-          color="gray"
-          onClick={() => diagnosticsVisible.set(!diagnosticsVisible.get())}
-        >
-          Toggle diagnostics
-        </Button>
       )}
     </div>
   );

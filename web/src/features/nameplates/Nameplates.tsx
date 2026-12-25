@@ -13,6 +13,7 @@ import {
   headNamePx,
   headNames,
   headNameText,
+  heardNameplates,
   visibleNameplates,
 } from "../../domain/units/nameplates";
 import type { UnitTag } from "../../domain/units/tags";
@@ -39,15 +40,14 @@ export function Nameplates() {
   const roster = unitRoster(scene, null);
   const spectating = Boolean(scene.spectating);
   const selectedId = spectating ? null : roster.target?.id;
-  const plates = visibleNameplates(scene.nameplates ?? [], roster, preferences, spectating).map(
-    (plate) => {
-      const actor = scene.roster?.find((entry) => entry.id === plate.unit.id)?.actor ?? null;
-      const pressed = spectating
-        ? actor !== null && scene.spectatorFollow === actor
-        : plate.unit.id === selectedId;
-      return { ...plate, actor, pressed };
-    },
-  );
+  const heard = heardNameplates(scene.nameplates ?? [], roster, scene.hoveredUnit);
+  const plates = visibleNameplates(heard, roster, preferences, spectating).map((plate) => {
+    const actor = scene.roster?.find((entry) => entry.id === plate.unit.id)?.actor ?? null;
+    const pressed = spectating
+      ? actor !== null && scene.spectatorFollow === actor
+      : plate.unit.id === selectedId;
+    return { ...plate, actor, pressed };
+  });
   // Stacking works in screen pixels: each plate's box at its drawn size
   // (the bar and the name above it, and a cast bar or lockout hanging under
   // it), the target's larger when enlarged.
@@ -82,7 +82,7 @@ export function Nameplates() {
   // Names over heads (ADR 0151): on a unit's plate when it has one, else
   // alone where the plate would stand; the player's own when chosen.
   const standing = headNames(
-    scene.nameplates ?? [],
+    heard,
     scene.ownPlate,
     roster,
     { names, plates: preferences },

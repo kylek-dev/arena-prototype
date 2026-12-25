@@ -507,6 +507,7 @@ export function validateConfig(value: unknown): Config {
     "clearFocus",
     "combatLog",
     "deathRecap",
+    "adminPanel",
     "toggleMute",
   ]) {
     if (

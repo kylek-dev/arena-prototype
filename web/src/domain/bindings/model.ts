@@ -23,6 +23,7 @@ export const actions = [
   "character",
   "combatLog",
   "deathRecap",
+  "adminPanel",
   "quickBind",
   "layout",
   "toggleEnemyNameplates",
@@ -150,6 +151,7 @@ export function defaults(bars: Bar[]): Bindings {
     toggleEnemyNameplates: "KeyV",
     toggleSheath: "KeyZ",
     toggleMute: "KeyM",
+    adminPanel: "Backslash",
   }))
     result[action] = [chord({ code }), null];
   result.autorun = [chord({ code: "NumLock" }), chord({ code: "Backquote" })];

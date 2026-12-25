@@ -23,6 +23,7 @@ import {
   inventoryWindowVisible,
   ritesWindowVisible,
 } from "../state/windows";
+import { toggleAdminPanel } from "../state/proving";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
 import { drawWeapon, toggleSheath } from "../state/weapons";
@@ -245,6 +246,7 @@ export function dispatch(action: string) {
     "character",
     "combatLog",
     "deathRecap",
+    "adminPanel",
     "quickBind",
     "layout",
   ].includes(action);
@@ -297,6 +299,9 @@ export function dispatch(action: string) {
         break;
       case "deathRecap":
         toggleRecap(null);
+        break;
+      case "adminPanel":
+        toggleAdminPanel();
         break;
     }
     return;
@@ -373,6 +378,9 @@ export function dispatch(action: string) {
       break;
     case "deathRecap":
       toggleRecap(0);
+      break;
+    case "adminPanel":
+      toggleAdminPanel();
       break;
     case "quickBind":
       setMode("quick");

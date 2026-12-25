@@ -7,7 +7,7 @@ import {
   initial,
   parsePreferences,
 } from "../../web/src/domain/preferences/schema";
-import { visibleNameplates } from "../../web/src/domain/units/nameplates";
+import { heardNameplates, visibleNameplates } from "../../web/src/domain/units/nameplates";
 import { unitRoster } from "../../web/src/runtime/commands";
 import { snapshot } from "../ui/fixtures";
 
@@ -33,6 +33,21 @@ it("filters allies/enemies independently, never shows self, and ignores absent u
     visibleNameplates(plates, roster, { friendly: false, enemy: true }).map((p) => p.unit.id),
   ).toEqual([state.target.id]);
   expect(visibleNameplates(plates, roster, { friendly: false, enemy: false })).toEqual([]);
+});
+
+it("leaves a quiet unit without a plate until it is the target or pointed at", () => {
+  const state = snapshot();
+  const roster = unitRoster(state, null);
+  const quiet = { ...roster, target: { ...state.target, quiet: true } };
+  const plates = [{ tag: "Opponent1" as const, x: 0.2, y: 0.3 }];
+  expect(heardNameplates(plates, quiet, null)).toEqual(plates);
+  const other = {
+    ...quiet,
+    target: null,
+    opponents: [{ ...state.target, quiet: true }],
+  } as unknown as typeof roster;
+  expect(heardNameplates(plates, other, null)).toEqual([]);
+  expect(heardNameplates(plates, other, "Opponent1")).toEqual(plates);
 });
 
 it("validates projection bounds/identities and accepts older engines", () => {

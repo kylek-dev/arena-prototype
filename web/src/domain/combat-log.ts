@@ -325,6 +325,12 @@ function spellName(spell: SpellKey | null): string {
   return (spell && SPELL_BY_KEY.get(spell)?.name) || "Unknown spell";
 }
 
+/** What dealt a blow, by itself: its spell, or "Auto attack". */
+export function eventSpellName(event: { source: LogSource; spell: SpellKey | null }): string {
+  if (event.source === "auto") return "Auto attack";
+  return event.source === "world" ? "The arena" : spellName(event.spell);
+}
+
 /** A unit's name; an actor the page never saw named reads "Someone". */
 function nameOf(actor: number, units: LogUnits) {
   return units.names.get(actor) ?? "Someone";

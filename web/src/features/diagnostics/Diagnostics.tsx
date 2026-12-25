@@ -5,7 +5,6 @@ import { networkLink } from "../../state/network";
 import type { Link } from "../../runtime/network";
 import { useStore } from "../../state/store";
 import {
-  debugEnabled,
   diagnosticsVisible,
   frameTiming,
   metrics,
@@ -172,6 +171,6 @@ function PerformancePanel() {
 
 export function Diagnostics() {
   const visible = useStore(diagnosticsVisible, (s) => s);
-  if (!debugEnabled || !visible) return null;
+  if (!visible) return null;
   return <PerformancePanel />;
 }

@@ -5,6 +5,7 @@ import { readGraphics } from "../state/graphics";
 import { readWeapons } from "../state/weapons";
 import { readLighting } from "../state/lighting";
 import { loadStartupMap, onMapStatus, readMap } from "../state/map-editor";
+import { onAdmin, readAdmin } from "../state/proving";
 import {
   beforeMatch,
   customizerVisible,
@@ -173,6 +174,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readWeapons,
     readLighting,
     readMap,
+    readAdmin,
+    onAdmin,
     readAppearance,
     readPreview,
     onMapStatus,
