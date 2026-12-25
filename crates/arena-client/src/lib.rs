@@ -43,6 +43,7 @@ mod palette;
 mod pipeline_pacing;
 mod prism;
 mod props;
+mod proving;
 mod relay_thread;
 mod render_counts;
 pub mod scenery;
@@ -216,6 +217,11 @@ struct Practice {
     /// behind its target faces it, ADR 0106), for the camera to follow
     /// on the next frame: steering would otherwise turn the player back.
     turned: Option<f32>,
+    /// The Proving Ground's units, while it is open (ADR 0194).
+    zone: Option<proving::Zone>,
+    /// The player's last cast to go off in practice and how many have, for
+    /// the panel's overlays.
+    landed: Option<(SpellId, u32)>,
 }
 impl Default for Practice {
     /// The first practice round: everyone the player default class (slice
@@ -264,19 +270,27 @@ impl Practice {
 
     /// A fresh round on `map` seating `classes` (the player first).
     fn seated(map: &MapFile, classes: Vec<Class>) -> Self {
-        let class = classes[0];
         let arena = Arena::seated(map.layout.clone(), &classes)
             .expect("validated map, practice size and offered class");
         let facings = spawn_facings(arena.fighters());
-        let previous = fighter_positions(&arena);
         Self {
-            arena,
-            player_class: class,
-            player_stats: StatPoints::NONE,
-            previous,
-            movement: Vec2::ZERO,
             facing: facings[0],
             facings,
+            ..Self::of(arena)
+        }
+    }
+
+    /// Local play of `arena`, everyone facing as the rules have them.
+    fn of(arena: Arena) -> Self {
+        let player = &arena.fighters()[0];
+        Self {
+            player_class: player.class,
+            facing: network::yaw(player.facing),
+            facings: Vec::new(),
+            previous: fighter_positions(&arena),
+            arena,
+            player_stats: StatPoints::NONE,
+            movement: Vec2::ZERO,
             selected: None,
             target_seen: None,
             cast: None,
@@ -303,6 +317,8 @@ impl Practice {
             scoreboard: None,
             catch_up: CatchUp::default(),
             turned: None,
+            zone: None,
+            landed: None,
         }
     }
 
@@ -529,6 +545,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,
             water::WaterPlugin,
+            proving::ProvingPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
@@ -551,6 +568,8 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 weapons::read_selection.pipe(weapons::apply),
                 (
                     appearance::read,
+                    // The admin panel's asks and the zone's clock (ADR 0194).
+                    (proving::command, proving::clock).chain(),
                     // Before `network_receive`, so a frame that ends a match
                     // never replays a hidden gap into the fresh practice round.
                     practice_catch_up,
@@ -559,7 +578,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     network_receive.run_if(not(resource_exists::<vfx_lab::Lab>)),
                     grow_fighter_visuals,
                     apply_map_edits,
-                    hub::venue,
+                    (hub::venue, proving::stage).chain(),
                     hub::dress_training_dummies,
                     read_controls,
                 )
@@ -877,7 +896,8 @@ fn apply_map_edits(
     net: Res<Net>,
 ) {
     // A network match plays on the server's map; edits wait until it ends.
-    if net.session.is_some() {
+    // So do they while the Proving Ground is open, on ground of its own.
+    if net.session.is_some() || practice.zone.is_some() {
         return;
     }
     let Some((revision, json)) = platform::read_map() else {
@@ -963,7 +983,7 @@ fn read_controls(
     (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
     net: Res<Net>,
     mut cached_blockers: Local<Option<Vec<prism::Prism>>>,
-    lab: Option<Res<vfx_lab::Lab>>,
+    (lab, mut panel): (Option<Res<vfx_lab::Lab>>, ResMut<proving::Panel>),
 ) {
     let mut input = platform::read_input();
     // The rules (or the server's snapshot) just felled the target.
@@ -993,7 +1013,14 @@ fn read_controls(
         && class != practice.player_class
     {
         practice.player_class = class;
-        input.reset = true;
+        // In the Proving Ground the player changes where it stands.
+        if practice.zone.is_none() {
+            input.reset = true;
+        } else if let Some(events) = practice.arena.change_class(0, class) {
+            let stats = practice.player_stats;
+            practice.set_player_stats(stats);
+            apply_practice_events(&mut practice, events);
+        }
     }
     // Other stat points apply at once, the round going on (ADR 0168).
     if let Some(stats) = input.practice_stats
@@ -1063,7 +1090,9 @@ fn read_controls(
             ..default()
         };
     }
-    if input.reset || input.team_size.is_some() {
+    if input.reset && practice.zone.is_some() && input.team_size.is_none() {
+        proving::enter(&mut practice, &mut orbit);
+    } else if input.reset || input.team_size.is_some() {
         let size = input
             .team_size
             .unwrap_or(practice.arena.fighters().len() / 2);
@@ -1092,6 +1121,13 @@ fn read_controls(
             .and_then(|(camera, view)| camera.viewport_to_world(view, cursor).ok())
             .and_then(aiming::floor_point)
     };
+    // A click puts down what the admin panel is placing (ADR 0194).
+    if panel.placing.is_some()
+        && let Some(point) = input.click.and_then(floor_at)
+    {
+        input.click = None;
+        proving::placed(&mut panel, &mut practice, &mut orbit, point);
+    }
     update_aim(&mut practice, &mut input, floor_at, platform::read_hover());
     if input.click.is_some() || input.focus_click.is_some() {
         // The arena's pillars hide units in a match; the plaza is open.
@@ -1464,7 +1500,15 @@ fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
     if let Some((spell, point)) = practice.cast_at.take() {
         input.action = Some(CastAction::CastAt { spell, point });
     }
-    let events = practice.arena.advance(&[input]);
+    let mut inputs = vec![input];
+    let Practice { arena, zone, .. } = &mut *practice;
+    if let Some(zone) = zone {
+        zone.steer(arena, &mut inputs);
+    }
+    let events = arena.advance(&inputs);
+    if let Some(zone) = zone {
+        zone.settle(arena);
+    }
     apply_practice_events(&mut practice, events);
 }
 
@@ -1629,6 +1673,10 @@ fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
                 practice
                     .cast_ends
                     .record(actor, spell, cast_ends::Outcome::Completed);
+                if actor == 0 {
+                    let count = practice.landed.map_or(0, |(_, count)| count);
+                    practice.landed = Some((spell, count + 1));
+                }
                 spell_vfx::on_completed(practice, actor, target, spell);
             }
             // A summon's rising and eating draw their looks (ADR 0127).
@@ -1991,6 +2039,10 @@ fn network_receive(
         if map.0 != colosseum {
             map.0 = colosseum;
         }
+        // The Proving Ground closes as a match or a hub world opens.
+        if practice.zone.is_some() {
+            restart(&mut practice, &mut orbit, &map.0, 1);
+        }
         practice.feedback = "Connecting to the match…";
     }
     let Net {
@@ -2314,13 +2366,17 @@ fn present(
     spec_cam: Res<SpectatorCamera>,
     startup: Res<startup::State>,
     (preview, statures): (Res<appearance::Preview>, Res<stature::Statures>),
-    obstacles: Query<(&camera::Obstacle, Has<hub::PlazaObstacle>)>,
+    obstacles: Query<(
+        &camera::Obstacle,
+        Has<hub::PlazaObstacle>,
+        Has<proving::ZoneEntity>,
+    )>,
     added_obstacles: Query<(), Added<camera::Obstacle>>,
     mut removed_obstacles: RemovedComponents<camera::Obstacle>,
     mut cached_obstacles: Local<Vec<camera::Obstacle>>,
-    mut cached_for_hub: Local<bool>,
+    mut cached_for: Local<(bool, bool)>,
     fixed: Res<Time<Fixed>>,
-    time: Res<Time>,
+    (time, real): (Res<Time>, Option<Res<Time<Real>>>),
     mut fighters: Query<(&FighterVisual, &mut Transform, &mut Visibility), Without<Camera>>,
     mut cameras: Query<&mut Transform, (With<Camera>, Without<FighterVisual>)>,
     net: Option<Res<Net>>,
@@ -2365,20 +2421,29 @@ fn present(
     let obstacles_changed =
         !added_obstacles.is_empty() || removed_obstacles.read().next().is_some();
     // In a hub world the boom meets only the plaza, never the hidden arena.
-    let in_hub = hub.as_ref().is_some_and(|hub| hub.active());
+    // Nor the arena in the Proving Ground.
+    let scene = (
+        hub.as_ref().is_some_and(|hub| hub.active()),
+        practice.zone.is_some(),
+    );
     if obstacles_changed
-        || *cached_for_hub != in_hub
+        || *cached_for != scene
         || (cached_obstacles.is_empty() && !obstacles.is_empty())
     {
-        *cached_for_hub = in_hub;
+        *cached_for = scene;
         cached_obstacles.clear();
         cached_obstacles.extend(
             obstacles
                 .iter()
-                .filter(|(_, plaza)| *plaza == in_hub)
-                .map(|(obstacle, _)| *obstacle),
+                .filter(|(_, plaza, zone)| (*plaza, *zone) == scene)
+                .map(|(obstacle, ..)| *obstacle),
         );
     }
+    // Time may be slowed or stopped in the Proving Ground; the camera is not.
+    let camera_secs = match real {
+        Some(real) if practice.zone.is_some() => real.delta_secs().min(0.25),
+        _ => time.delta_secs(),
+    };
     practice.combat_text.advance(time.delta_secs());
     practice.cast_ends.advance(time.delta_secs());
     practice.combat_log.advance(time.delta_secs());
@@ -2419,7 +2484,7 @@ fn present(
             orbit.shown = if sweep.is_some() {
                 orbit.distance
             } else {
-                camera::ease_zoom(orbit.shown, orbit.distance, time.delta_secs())
+                camera::ease_zoom(orbit.shown, orbit.distance, camera_secs)
             };
             // The eyes and chest of the body followed, however tall it is.
             let focus = positions[follow_actor]
@@ -2438,7 +2503,7 @@ fn present(
                     direction,
                     orbit.shown,
                     orbit.eye.filter(|_| sweep.is_none()),
-                    time.delta_secs(),
+                    camera_secs,
                     &cached_obstacles,
                 )
             };
@@ -2695,6 +2760,13 @@ fn publish(
         {
             json.push_str(r#","tankDummy":true"#);
         }
+        // The Proving Ground's own names (ADR 0194).
+        if let Some(name) = practice.zone.as_ref().and_then(|zone| zone.name(actor)) {
+            let _ = write!(json, r#","label":"{name}""#);
+        }
+        if practice.zone.as_ref().is_some_and(|zone| zone.quiet(actor)) {
+            json.push_str(r#","quiet":true"#);
+        }
         // Stealth (ADR 0112): a unit hidden from this player (no plate, no
         // place: its frame shows it unseen), and a stealthed one it sees.
         if practice.hidden(actor) {
@@ -2911,7 +2983,11 @@ fn publish(
     if let Some(draws) = &counts.draws {
         let _ = write!(json, r#","draws":{}"#, draws.json());
     }
-    json.push_str("}}");
+    json.push('}');
+    if practice.zone.is_some() {
+        json.push_str(r#","proving":true"#);
+    }
+    json.push('}');
     platform::publish(&json);
 }
 
@@ -3862,6 +3938,21 @@ mod platform {
     }
     pub fn publish(json: &str) {
         arena_state(json);
+    }
+    #[wasm_bindgen(
+        inline_js = "export function arena_admin() { return globalThis.arenaShell.readAdmin?.(); } export function arena_admin_state(json) { globalThis.arenaShell.onAdmin?.(JSON.parse(json)); }"
+    )]
+    extern "C" {
+        fn arena_admin() -> Option<String>;
+        fn arena_admin_state(json: &str);
+    }
+    /// What the admin panel asked since the last call, as a JSON list of
+    /// commands (ADR 0194); almost always nothing.
+    pub fn read_admin() -> Option<String> {
+        arena_admin()
+    }
+    pub fn admin_state(json: &str) {
+        arena_admin_state(json);
     }
 }
 
@@ -7028,6 +7119,15 @@ mod platform {
         super::Input::default()
     }
     pub fn publish(_: &str) {}
+    /// There is no admin panel natively; `ARENA_PROVING` opens the Proving
+    /// Ground there, for offscreen stills.
+    pub fn read_admin() -> Option<String> {
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        let mut asked = None;
+        ASKED.call_once(|| asked = std::env::var("ARENA_PROVING").ok());
+        asked
+    }
+    pub fn admin_state(_: &str) {}
     pub fn interact_unit(_: &str) {}
     /// The VFX lab is opened natively through `vfx_lab::native::run`,
     /// whose picker is the keyboard and the window's title.
