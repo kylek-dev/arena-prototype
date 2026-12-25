@@ -1,0 +1,58 @@
+/* The combat mark (ADR 0202): a lozenge of black stone with struck sparks,
+   set on the top of the portrait's rim (without the portrait, in the free
+   corner beside the name). It stands out of the frame's flow, so entering
+   combat moves nothing. */
+.combat-mark {
+  --mark-size: 28px;
+  position: absolute;
+  z-index: 7;
+  left: calc(var(--socket-x) + var(--socket-w) / 2);
+  top: 9px;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  margin: calc(var(--mark-size) / -2) 0 0 calc(var(--mark-size) / -2);
+  pointer-events: none;
+}
+.unit-frame.mirrored .combat-mark {
+  left: calc(100% - var(--socket-x) - var(--socket-w) / 2);
+}
+.unit-frame.bare .combat-mark {
+  left: 10%;
+}
+.unit-frame.bare.mirrored .combat-mark {
+  left: 90%;
+}
+.combat-mark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px var(--pal-night-1));
+}
+.mark-stone {
+  fill: var(--pal-obsidian-1);
+  stroke: var(--pal-obsidian-8);
+  stroke-width: 1.2;
+}
+.mark-bevel {
+  fill: var(--pal-obsidian-3);
+  stroke: var(--pal-obsidian-1);
+  stroke-width: 1;
+}
+.mark-sparks {
+  fill: var(--pal-ember-4);
+}
+.mark-core {
+  fill: var(--pal-gold-6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combat-mark {
+    animation: combat-mark-in 220ms ease-out;
+  }
+}
+@keyframes combat-mark-in {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}

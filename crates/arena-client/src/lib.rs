@@ -1348,6 +1348,23 @@ fn update_movement(practice: &mut Practice, orbit: &Orbit, input: &Input) {
     practice.movement = Vec2::new(movement.x, movement.z);
 }
 
+/// Whether `actor` is in combat (ADR 0112), as the page may show it (ADR
+/// 0202): `null` for a unit hidden from this player in stealth. Its hidden
+/// form still carries the combat timer (resources are predicted from it),
+/// but no frame says of an unseen enemy whether it is fighting.
+fn combat_state_json(practice: &Practice, actor: usize) -> &'static str {
+    match practice.arena.fighters().get(actor) {
+        Some(fighter) if !practice.hidden(actor) => {
+            if fighter.tempo.in_combat() {
+                "true"
+            } else {
+                "false"
+            }
+        }
+        _ => "null",
+    }
+}
+
 /// The snapshot's tick and frame count, and the player's object up to its
 /// `"resources"` key: the local player (actor 0), with `inCombat` from
 /// the rules' combat timer (ADR 0112) for the page's rites.
@@ -2770,6 +2787,11 @@ fn publish(
         write_dr_json(&mut json, &fighter.diminishing, rate);
         json.push_str(r#","auras":"#);
         write_auras_json(&mut json, &fighter.auras, &tags);
+        let _ = write!(
+            json,
+            r#","inCombat":{}"#,
+            combat_state_json(&practice, actor)
+        );
         // Network matches say whether each player is attached.
         if let Some(connected) = practice
             .connected
@@ -7079,6 +7101,27 @@ mod tests {
         let practice = app.world().resource::<Practice>();
         assert!(practice.arena.fighters()[3].health < practice.arena.fighters()[3].max_health());
         assert!(head(practice).contains(r#""inCombat":true,"#));
+    }
+
+    #[test]
+    fn every_unit_says_whether_it_is_in_combat_unless_it_is_hidden() {
+        let states = |practice: &Practice| {
+            (0..4)
+                .map(|actor| combat_state_json(practice, actor))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(states(&rites_practice()), ["false"; 4]);
+        // The player strikes the far enemy (actor 3): both fight, their
+        // teammates do not.
+        let mut app = cast_once(rites_practice(), PULSE, Some(3));
+        let mut practice = app.world_mut().resource_mut::<Practice>();
+        assert_eq!(states(&practice), ["true", "false", "false", "true"]);
+        // Hidden in stealth (ADR 0112), it says nothing, fighting or not.
+        practice.hidden = vec![false, true, false, true];
+        assert!(practice.arena.fighters()[3].tempo.in_combat());
+        assert_eq!(states(&practice), ["true", "null", "false", "null"]);
+        // Nor does an actor there is not.
+        assert_eq!(combat_state_json(&practice, 99), "null");
     }
 }
 #[cfg(not(target_arch = "wasm32"))]

@@ -9,6 +9,7 @@ import { Placed } from "../../ui/Placed";
 import { controlLabel, priorityControl } from "../../domain/units/auras";
 import { isAuraFrameRole, UnitAuras } from "../auras/UnitAuras";
 import { UnitFrame } from "./UnitFrame";
+import { showsCombat } from "./CombatMark";
 import { PetFrames } from "./PetFrames";
 import { SAMPLE_CAST } from "../cast-bar/PlayerCastBar";
 import { hoveredFrame } from "../../runtime/unit-hover";
@@ -86,7 +87,7 @@ function TaggedFrame({
         tag.startsWith("Opponent")
           ? `Target ${unit?.name ?? tag}`
           : `Target ${tag}: ${unit?.name ?? "—"}`
-      }${heldBy ? ` (${heldBy})` : ""}`}
+      }${heldBy ? ` (${heldBy})` : ""}${showsCombat(unit) ? ", in combat" : ""}`}
       onMouseEnter={() => hoveredFrame.set(unit ? tag : null)}
       onMouseLeave={() => {
         if (hoveredFrame.get() === tag) hoveredFrame.set(null);

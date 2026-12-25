@@ -3,6 +3,7 @@ import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { ArenaRows } from "./ArenaRows";
+import { CombatMark, showsCombat } from "./CombatMark";
 import { HealthTrails, Spark, useHealthChanges } from "./health-effects";
 import { isLowHealth, isLowResource } from "../../domain/units/alerts";
 import type { Entity } from "../../domain/units/selection";
@@ -272,6 +273,7 @@ export function UnitFrame({
           </div>
         </div>
       )}
+      {showsCombat(unit) && <CombatMark />}
       {/* Arena (enemy) frames: the cast bar on its own row left of the
           frame, and the diminishing returns row under it (the user's
           request of 2026-12-21). */}

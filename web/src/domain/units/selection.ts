@@ -25,6 +25,10 @@ export type Entity = {
   lockoutSchool?: string | null;
   /** Authoritative active timed cast; `null` when idle. */
   cast?: ActiveCast | null;
+  /** Whether the rules hold the unit in combat (ADR 0112); absent where the
+   * player may not know it (an unseen enemy, ADR 0202) and from older
+   * engines. */
+  inCombat?: boolean;
   /** Buffs and debuffs, in the order they landed (ADR 0064); absent from
    * older engines. */
   auras?: Aura[];
