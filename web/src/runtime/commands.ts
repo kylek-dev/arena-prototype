@@ -25,6 +25,7 @@ import {
 } from "../state/windows";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
+import { useNearStation } from "./stations";
 import { drawWeapon, toggleSheath } from "../state/sheath";
 import {
   draggingSpell,
@@ -313,6 +314,9 @@ export function dispatch(action: string) {
       break;
     case "stopCasting":
       stopCasting();
+      break;
+    case "interact":
+      useNearStation();
       break;
     case "toggleSheath":
       toggleSheath();

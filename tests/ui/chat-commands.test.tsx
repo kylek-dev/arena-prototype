@@ -79,8 +79,10 @@ it("opens every panel by command", () => {
   expect(interaction.get().layout).toBe(true);
   opened("/quickbind");
   expect(interaction.get().quick).toBe(true);
+  // The look is changed at the hub's mirror (ADR 0193), not from here.
   opened("/customize");
-  expect(customizerVisible.get()).toBe(true);
+  expect(customizerVisible.get()).toBe(false);
+  expect(said.pop()).toMatch(/^Unknown command \/customize/);
   // Admins only, even on the local authoring server where the menu offers
   // the editor to anyone: everyone else is told the command is unknown.
   mapWritable.set(true);
@@ -105,8 +107,6 @@ it("opens every panel by command", () => {
     "No completed match is available.",
   ]);
   expect(scoreboardVisible.get()).toBe(false);
-  runSlash("/customize", ctx({ inMatch: true }));
-  expect(said.at(-1)).toBe("Customizing is unavailable during a match.");
   runSlash("/spellbook", ctx({ spectating: true }));
   expect(said.at(-1)).toBe("The spellbook is unavailable while spectating.");
 });

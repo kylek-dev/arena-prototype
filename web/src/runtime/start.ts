@@ -28,6 +28,7 @@ import {
 import { reconcileFocus } from "../domain/units/selection";
 import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
+import { interactStation, installStations } from "./stations";
 import { installUnitHover } from "./unit-hover";
 import { input, interactUnit } from "./commands";
 import { classById } from "../domain/classes";
@@ -72,6 +73,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const router = installInput(canvas, pointer.end);
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
+  const stopStations = installStations(canvas);
   const sound = installAudio();
   const uiSounds = installUiSounds(sound.open);
   const ambience = installAmbience(sound.open);
@@ -190,6 +192,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onAmbience: ambience.onCommands,
     // A right-click on a unit's body interacts with it (ADR 0146).
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
+    // A right click on the mirror or the forge (ADR 0193).
+    onInteractStation: interactStation,
     onState(raw) {
       try {
         // Fighters are named by their relayed handles in a network match,
@@ -282,6 +286,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     pointer.dispose();
     stopSpellDrop();
     unitHover.dispose();
+    stopStations();
     nameplateScene.set(null);
   };
 }

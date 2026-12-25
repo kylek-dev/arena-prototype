@@ -3,7 +3,7 @@ use crate::prism::Prism;
 use arena_map::MapFile;
 use bevy::prelude::*;
 
-fn box_hit(ray: Ray3d, min: Vec3, max: Vec3) -> Option<f32> {
+pub(crate) fn box_hit(ray: Ray3d, min: Vec3, max: Vec3) -> Option<f32> {
     let mut near = 0.0_f32;
     let mut far = f32::INFINITY;
     for axis in 0..3 {

@@ -8,8 +8,10 @@ import * as commands from "../../web/src/runtime/commands";
 import { createFriends } from "../../web/src/runtime/friends";
 import { accountService, friendsService } from "../../web/src/state/account";
 import {
+  APPEARANCE_KEY,
   beforeMatch,
   characterKits,
+  characterMade,
   customizerVisible,
   readPreview,
   returnToLauncher,
@@ -103,6 +105,39 @@ it("covers the arena until Enter, which starts a practice round and asks for the
   expect(reset).toHaveBeenCalledWith("reset");
   expect(screen.queryByRole("region", { name: "Launcher" })).toBeNull();
   expect(screen.getByRole("navigation", { name: "Windows" })).toBeTruthy();
+});
+
+it("makes the first character from here, then enters the game", () => {
+  vi.spyOn(commands, "dispatch").mockImplementation(() => {});
+  localStorage.removeItem(APPEARANCE_KEY);
+  characterMade.set(false);
+  render(<App />);
+  const create = () => screen.queryByRole("button", { name: "Create your character" });
+  fireEvent.click(create()!);
+  // The page makes way for the close-up; the game still waits.
+  expect(screen.queryByRole("region", { name: "Launcher" })).toBeNull();
+  expect(screen.getByRole("complementary", { name: "Appearance" })).toBeTruthy();
+  expect(beforeMatch.get()).toBe(true);
+  // Closing it is not a choice: back to the page, still without one.
+  fireEvent.click(screen.getByRole("button", { name: "Close appearance" }));
+  expect(create()).not.toBeNull();
+  expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
+  fireEvent.click(create()!);
+  fireEvent.click(screen.getByRole("button", { name: "Enter the game" }));
+  expect(customizerVisible.get()).toBe(false);
+  expect(beforeMatch.get()).toBe(false);
+  expect(fake.queue.hub.get().status).toBe("joining");
+  // Kept, even the look it began with; from now on the mirror changes it.
+  expect(localStorage.getItem(APPEARANCE_KEY)).not.toBeNull();
+  act(() => returnToLauncher());
+  expect(page()).toBeTruthy();
+  expect(create()).toBeNull();
+});
+
+it("offers no first character to someone who has one", () => {
+  characterMade.set(true);
+  render(<LauncherPage />, { wrapper: TooltipProvider });
+  expect(screen.queryByRole("button", { name: "Create your character" })).toBeNull();
 });
 
 it("says whether the arena is still loading, ready, or failed", () => {

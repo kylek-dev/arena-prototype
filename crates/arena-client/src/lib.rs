@@ -55,6 +55,7 @@ mod spell_clips;
 mod spell_vfx;
 mod stances;
 mod startup;
+mod stations;
 mod stature;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
@@ -529,6 +530,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             shade::ShadePlugin,
             weapon_glow::WeaponGlowPlugin,
             water::WaterPlugin,
+            stations::StationsPlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
@@ -1083,6 +1085,7 @@ fn read_controls(
     };
     update_aim(&mut practice, &mut input, floor_at, platform::read_hover());
     if input.click.is_some() || input.focus_click.is_some() {
+        let in_world = !practice.arena.slots().is_empty();
         // The arena's pillars hide units in a match; the plaza is open.
         let open: Vec<prism::Prism> = Vec::new();
         let blockers = if practice.arena.slots().is_empty() {
@@ -1110,6 +1113,22 @@ fn read_controls(
                 })
             })
         };
+        // A right click on a station uses it (ADR 0193), or hears from the
+        // page that it is too far. A unit before it takes the click, but
+        // for the player's own body, which stands between them and what
+        // they walk up to.
+        let at = fighter_world(&practice.arena.fighters()[0]);
+        let station = input
+            .focus_click
+            .filter(|cursor| in_world && pick(*cursor).is_none_or(|unit| unit == 0))
+            .and_then(|cursor| {
+                let (camera, view) = cameras.single().ok()?;
+                stations::clicked(camera.viewport_to_world(view, cursor).ok()?, at)
+            });
+        if let Some(id) = station {
+            input.focus_click = None;
+            platform::interact_station(id);
+        }
         if let Some(unit) = update_world_clicks(&mut practice, &input, pick) {
             let tags = unit_tags(&practice.arena);
             if let Some(tag) = tags.get(unit).filter(|tag| !tag.is_empty()) {
@@ -2526,6 +2545,7 @@ fn publish(
     mut json: Local<String>,
     mut spells: Local<SpellsJson>,
     counts: EngineCounts,
+    sensed: Option<Res<stations::Sensed>>,
 ) {
     use std::fmt::Write;
     let spectating = net
@@ -2735,6 +2755,13 @@ fn publish(
             let _ = write!(json, r#""{}""#, tags[actor]);
         }
         _ => json.push_str("null"),
+    }
+    if let Some(sensed) = sensed.filter(|_| in_world) {
+        let _ = write!(
+            json,
+            r#","station":{}"#,
+            sensed.json(hovered.is_some_and(|unit| unit != 0))
+        );
     }
     let _ = write!(
         json,
@@ -3615,7 +3642,7 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
@@ -3626,6 +3653,7 @@ mod platform {
         fn arena_lighting() -> js_sys::Array;
         fn arena_state(json: &str);
         fn arena_interact(tag: &str);
+        fn arena_interact_station(id: &str);
         fn arena_map() -> js_sys::Array;
         fn arena_map_status(json: &str);
         fn arena_appearance() -> js_sys::Array;
@@ -3844,6 +3872,10 @@ mod platform {
     /// with it by its reaction to the player.
     pub fn interact_unit(tag: &str) {
         arena_interact(tag);
+    }
+    /// A right click on a station of the hub (ADR 0193).
+    pub fn interact_station(id: &str) {
+        arena_interact_station(id);
     }
     pub fn publish(json: &str) {
         arena_state(json);
@@ -7011,6 +7043,7 @@ mod platform {
     }
     pub fn publish(_: &str) {}
     pub fn interact_unit(_: &str) {}
+    pub fn interact_station(_: &str) {}
     /// The VFX lab is opened natively through `vfx_lab::native::run`,
     /// whose picker is the keyboard and the window's title.
     pub fn lab_request() -> Option<String> {

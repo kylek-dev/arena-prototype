@@ -190,8 +190,9 @@ flicker.
 - **The town plan.** `build_town_plan.py` places every plan as the client places its model (`buildings.json`; `centre` places street furniture by its middle), adds `assets/hub/town.json`'s streets and squares, and writes:
   - `crates/arena-sim/src/hub_plan.rs`: the rules' walkable areas and blocks, each with its top: a solid's own, a furniture block's measured from its model (as are street models without a plan, [ADR 0169](../../docs/decisions/0169-hub-fountain-and-planting-as-they-look.md)) by `block_heights.py` (run it alone to list them), or too tall for a building's whole footprint ([ADR 0141](../../docs/decisions/0141-standing-on-low-obstacles.md));
   - `assets/hub/anchors.json`.
+- **Stations** ([ADR 0193](../../docs/decisions/0193-hub-stations.md)). `assets/hub/stations.json` places the mirror and the forge: `at` is the model's middle, `facing` where its front looks (0 north, 90 east; any angle), `reach` how far from its footprint's edge it can be used. Its model is measured in small pieces, those above 0.7 m too tall to stand on.
 - **Checks.** It refuses a doorway that doesn't reach 1.2 m into its room and a street, and two buildings whose solids overlap in plan.
-- **When to rerun it:** after moving a building, changing a plan or rebuilding a model with blocks. Then rebuild the world server: clients compare the map's digest.
+- **When to rerun it:** after moving a building or a station, changing a plan or rebuilding a model with blocks. Then rebuild the world server: clients compare the map's digest.
 
 ### Shared textures ([ADR 0082](../../docs/decisions/0082-hub-models-share-textures.md))
 

@@ -326,6 +326,17 @@ export function parseCrafted(raw: unknown): { item: Item; wallet: Wallet } | nul
   return item && wallet ? { item, wallet } : null;
 }
 
+/** The forge's list as its window shows it: the owned ones first, each part
+ * from the cheapest up. */
+export function forgeOrder(items: ForgeItem[], owned: ReadonlySet<string>): ForgeItem[] {
+  return [...items].sort(
+    (a, b) =>
+      Number(owned.has(b.id)) - Number(owned.has(a.id)) ||
+      a.materials - b.materials ||
+      a.name.localeCompare(b.name),
+  );
+}
+
 /** A forge item as a row shows it: owned, affordable, or how far short. */
 export function forgeRow(
   item: ForgeItem,

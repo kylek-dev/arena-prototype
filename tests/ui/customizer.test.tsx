@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { defaultAppearance } from "../../web/src/domain/appearance";
 import { Customizer } from "../../web/src/features/customizer/Customizer";
 import { GameMenu } from "../../web/src/features/menu/GameMenu";
-import { Launcher } from "../../web/src/features/launcher/Launcher";
+import { useStation } from "../../web/src/runtime/stations";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import {
   APPEARANCE_KEY,
@@ -19,8 +19,9 @@ import {
   PREVIEW_LEVEL_PITCH,
   remoteAppearances,
 } from "../../web/src/state/appearance";
-import { blocksGameplay, setPanel } from "../../web/src/state/session";
+import { blocksGameplay, engine, setPanel } from "../../web/src/state/session";
 import { finishedKit, humanKit } from "../domain/kit-fixture";
+import { snapshot } from "./fixtures";
 
 beforeEach(() => {
   localStorage.clear();
@@ -42,14 +43,14 @@ const open = () => {
   return render(<Customizer />, { wrapper: TooltipProvider });
 };
 
-it("opens from the launcher's C during play and closes with Done", () => {
-  render(
-    <TooltipProvider>
-      <Launcher />
-      <Customizer />
-    </TooltipProvider>,
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Customize character" }));
+it("opens at the mirror in the hub and closes with Done", () => {
+  engine.set({
+    ...snapshot(),
+    hub: true,
+    station: { near: "mirror", within: ["mirror"], hovered: null },
+  });
+  render(<Customizer />, { wrapper: TooltipProvider });
+  act(() => void useStation("mirror"));
   const panel = screen.getByRole("complementary", { name: "Appearance" });
   expect(within(panel).queryByRole("button", { name: "Enter the arena" })).toBeNull();
   expect(blocksGameplay()).toBe(true);

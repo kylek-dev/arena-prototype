@@ -11,12 +11,14 @@ import { useStore } from "../../state/store";
 import { useEffect, useRef } from "react";
 import {
   characterWindowVisible,
+  forgeWindowVisible,
   friendsWindowVisible,
   hubWindowVisible,
   inventoryWindowVisible,
   playWindowVisible,
   ritesWindowVisible,
 } from "../../state/windows";
+import { ForgeWindow } from "../rewards/ForgeWindow";
 import { InventoryWindow } from "../rewards/InventoryWindow";
 import { CharacterWindow } from "../character/CharacterWindow";
 import { HubWindow } from "../hub/HubWindow";
@@ -28,8 +30,9 @@ import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
 /** The window dock (playtest inbox): Spells, Rites, Friends, Play, Hub,
- * Character and Inventory open here, at the left middle of the screen, each
- * the same size, side by side in that order when several are open. */
+ * Character, Inventory and the Forge (ADR 0193) open here, at the left middle
+ * of the screen, each the same size, side by side in that order when several
+ * are open. */
 export function WindowDock() {
   const spells = useStore(interaction, (s) => s.panel === "spellbook");
   const spectating = useStore(engine, (s) => Boolean(s?.spectating));
@@ -38,6 +41,7 @@ export function WindowDock() {
   const play = useStore(playWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const forge = useStore(forgeWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
   const rites = useStore(ritesWindowVisible, (v) => v);
   // Windows opened over a full-screen page are drawn above it. The Character
@@ -57,7 +61,7 @@ export function WindowDock() {
   }, [overlay]);
   const showSpells = spells && !spectating;
   const showRites = rites && !spectating;
-  if (!showSpells && !showRites && !friends && !play && !hub && !character && !inventory)
+  if (!showSpells && !showRites && !friends && !play && !hub && !character && !inventory && !forge)
     return null;
   return (
     <div className={raised ? "window-dock raised" : "window-dock"}>
@@ -78,6 +82,7 @@ export function WindowDock() {
       {hub && <HubWindow />}
       {character && <CharacterWindow />}
       {inventory && <InventoryWindow />}
+      {forge && <ForgeWindow />}
     </div>
   );
 }

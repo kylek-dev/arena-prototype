@@ -119,7 +119,7 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
   const launcher = screen.getByRole("navigation", { name: "Windows" });
   // One row of icon buttons, only icons (no keys on them), the game menu last.
   const buttons = within(launcher).getAllByRole("button");
-  expect(buttons.map((b) => b.textContent)).toEqual(Array(9).fill(""));
+  expect(buttons.map((b) => b.textContent)).toEqual(Array(8).fill(""));
   expect(buttons.every((b) => b.querySelector("img.launcher-icon"))).toBe(true);
   expect(buttons.map((b) => b.dataset.menu)).toEqual([
     "play",
@@ -129,7 +129,6 @@ it("opens Spells from the launcher's S without taking gameplay focus", async () 
     "inventory",
     "spells",
     "rites",
-    "customize",
     "menu",
   ]);
   await user.click(within(launcher).getByRole("button", { name: "Spells" }));

@@ -16,7 +16,7 @@ import { isHandle } from "../domain/handles";
 import { isQueueMode, queueBlocked, queueId, type QueueMode } from "../domain/matchmaking";
 import type { Queue } from "./matchmaking";
 import { debugEnabled, diagnosticsVisible } from "./diagnostics";
-import { characterKits, customizerVisible } from "../state/appearance";
+import { customizerVisible } from "../state/appearance";
 import { accountService } from "../state/account";
 import { mapEditorVisible } from "../state/map-editor";
 import { networkLink } from "../state/network";
@@ -127,19 +127,6 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     run(_, ctx) {
       if (ctx.spectating) ctx.say("The spellbook is unavailable while spectating.");
       else setPanel("spellbook");
-    },
-  },
-  {
-    name: "customize",
-    description: "Customize your character.",
-    run(_, ctx) {
-      if (!characterKits.get().length)
-        ctx.say("Customization is unavailable because no character is loaded.");
-      else
-        outsideMatch(ctx, "Customizing", () => {
-          setPanel(null);
-          customizerVisible.set(true);
-        });
     },
   },
   {

@@ -62,6 +62,11 @@
   justify-items: start;
   gap: 8px;
 }
+.launcher-page-ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .launcher-hero .party {
   display: grid;
   gap: 6px;
