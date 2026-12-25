@@ -201,49 +201,66 @@ struct Plate {
     seam: f32,
 };
 
+// The least the point of the cell `o` away can lie from `f`, squared: a
+// cell's point keeps to the middle of it (`point_of`).
+fn least(o: vec3<f32>, f: vec3<f32>) -> f32 {
+    let gap = max(max(o + 0.1 - f, f - o - 0.9), vec3<f32>(0.0));
+    return dot(gap, gap);
+}
+
+// 0, 1, 2 as the cell itself and the ones either side of it: the nearest
+// first, so most of the others are passed over.
+fn beside(i: i32) -> f32 {
+    return select(f32(i), -1.0, i == 2);
+}
+
+// A cell whose point cannot matter is passed over without working it out:
+// the plate is the same as if every one were.
 fn plate(q: vec3<f32>) -> Plate {
     let cell = floor(q);
     let f = fract(q);
-    var nearest = 8.0;
-    var mine = vec3<f32>(0.0);
     var home = vec3<f32>(0.0);
-    for (var z = -1; z <= 1; z++) {
-        for (var y = -1; y <= 1; y++) {
-            for (var x = -1; x <= 1; x++) {
-                let o = vec3<f32>(f32(x), f32(y), f32(z));
-                let r = o + point_of(cell + o) - f;
-                let d = dot(r, r);
-                if d < nearest {
-                    nearest = d;
-                    mine = r;
-                    home = o;
-                }
-            }
+    var mine = point_of(cell) - f;
+    var nearest = dot(mine, mine);
+    for (var i = 1; i < 27; i++) {
+        let o = vec3<f32>(beside(i % 3), beside((i / 3) % 3), beside(i / 9));
+        if least(o, f) >= nearest {
+            continue;
+        }
+        let r = o + point_of(cell + o) - f;
+        let d = dot(r, r);
+        if d < nearest {
+            nearest = d;
+            mine = r;
+            home = o;
         }
     }
     // The edge: halfway to each neighbour's point, across the line to it.
+    // One `r` away lies at least (|r| - |mine|) / 2 off.
+    let own = sqrt(nearest);
     var inset = 8.0;
     var inward = vec3<f32>(0.0, 1.0, 0.0);
-    var seam = 0.0;
-    for (var z = -1; z <= 1; z++) {
-        for (var y = -1; y <= 1; y++) {
-            for (var x = -1; x <= 1; x++) {
-                let o = home + vec3<f32>(f32(x), f32(y), f32(z));
-                let r = o + point_of(cell + o) - f;
-                let across = r - mine;
-                if dot(across, across) > 1e-5 {
-                    let towards = normalize(across);
-                    let d = dot(0.5 * (mine + r), towards);
-                    if d < inset {
-                        inset = d;
-                        inward = -towards;
-                        // The same for the plates on both sides of it.
-                        seam = hash(cell * 2.0 + home + o + vec3(5.3, 1.7, 9.1));
-                    }
-                }
+    var across_to = home;
+    for (var i = 1; i < 27; i++) {
+        let o = home + vec3<f32>(beside(i % 3), beside((i / 3) % 3), beside(i / 9));
+        let far = 2.0 * inset + own;
+        if least(o, f) >= far * far {
+            continue;
+        }
+        let r = o + point_of(cell + o) - f;
+        let across = r - mine;
+        if dot(across, across) > 1e-5 {
+            let towards = normalize(across);
+            let d = dot(0.5 * (mine + r), towards);
+            if d < inset {
+                inset = d;
+                inward = -towards;
+                across_to = o;
             }
         }
     }
+    // The same for the plates on both sides of it.
+    let seam = hash(cell * 2.0 + home + across_to + vec3(5.3, 1.7, 9.1));
     var out: Plate;
     out.inset = inset;
     out.inward = inward;
@@ -305,10 +322,10 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     let torn = (fbm(p * 6.0 + vec3<f32>(seed)) - 0.5) * 0.22;
     let out_by = distance(p, skin.origin.xyz) / skin.origin.w + torn;
     let front = come * 1.25;
-    let grown = smoothstep(front, front - 0.07, out_by);
-    let at_front = smoothstep(0.09, 0.0, abs(out_by - front)) * (1.0 - step(0.999, come));
+    let grown = 1.0 - smoothstep(front - 0.07, front, out_by);
+    let at_front = (1.0 - smoothstep(0.0, 0.09, abs(out_by - front))) * (1.0 - step(0.999, come));
     // Just behind the front it is still wet, and sets as the front moves on.
-    let fresh = smoothstep(0.3, 0.0, front - out_by) * (1.0 - step(0.999, come));
+    let fresh = (1.0 - smoothstep(0.0, 0.3, front - out_by)) * (1.0 - step(0.999, come));
 
     // The pattern: how solid (0 to 1), how high it stands (m) and its
     // slope (m a metre, in the rest pose), how open to the sky (0 in a
@@ -486,7 +503,7 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     // spans much, so it never glitters) and a broader sheen in its colour.
     let coat_rough = max(mix(0.4, 0.09, gloss), clamp(pixel * 14.0, 0.0, 0.35));
     let metal_rough = mix(0.65, 0.3, gloss);
-    let schlick = pow(1.0 - turn, 5.0);
+    let schlick = pow(saturate(1.0 - turn), 5.0);
     let coat_f = 0.04 + 0.96 * schlick;
     let coat = ggx(towards, coat_rough) * coat_f * lit / (4.0 * turn * turn) * gloss * sheen;
     let metal = ggx(towards, metal_rough) * lit / (4.0 * turn * turn) * 0.1 * gloss * sheen;
@@ -497,7 +514,7 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
         vec3<f32>(0.68, 0.73, 0.82),
         smoothstep(-0.05, 0.6, up),
     );
-    let rim = 0.09 + 0.91 * pow(1.0 - facing, 4.0);
+    let rim = 0.09 + 0.91 * pow(saturate(1.0 - facing), 4.0);
 
     let fresh_hue = skin.edge.rgb * 0.45;
     // Worn edges pale toward steel, not toward a brighter red.
@@ -526,7 +543,7 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     // It crumbles piece by piece, each breaking first along its edge.
     let goes_at = piece * 0.85 + 0.05;
     let left = 1.0 - step(goes_at, gone);
-    let breaking = smoothstep(0.1, 0.0, goes_at - gone) * step(0.001, gone);
+    let breaking = (1.0 - smoothstep(0.0, 0.1, goes_at - gone)) * step(0.001, gone);
     let fading = 1.0 - smoothstep(0.85, 1.0, gone);
 
     let a = clamp(solid * skin.color.w * grown * left * fading, 0.0, 1.0);

@@ -29,4 +29,12 @@ The effects of ADR 0130 only place particles, sprites, ribbons and shapes at a b
 - Blood Tithe and Coagulant Skin can be drawn on the body itself; a whole-body tint (`pattern = "plain"`) is there for Bloodless Swoon.
 - Only bodies built from the character kits have regions. A summon or a stand-in with no kit shows no skin.
 - The head's mesh has the face presets (morph targets), which the twin follows; but the face should stay clear of lasting effects (the spell-vfx taste rules), so the Bloodbinder's skins leave it out.
-- The first skin drawn builds its pipeline then (it is not warmed behind the loading screen like the shadows): one hitch the first time.
+- ~~The first skin drawn builds its pipeline then: one hitch the first time.~~ Changed 2026-12-24, below.
+
+## Amendment: warmed, and dropped with its bearer (2026-12-24)
+
+From a review of the change, no look changed; pending the user's review with the rest.
+
+- **Warmed behind the loading screen.** One twin of each kind of mesh a skin may cover (its vertex layout, skinned, with morph targets or not), crumbled quite away so nothing shows, is drawn while a loading screen is up, in both renderers, and paced like every new pipeline (`pipeline_pacing.rs`). All looks share the pipeline. The kits' bodies have two kinds (the human woman's has morph targets, the others' none), so loading gains at most two pipelines, a colour pass each, no shadow or prepass.
+- **Gone with its match, world or slot.** What is worn is kept with the frame's other effects (`Effects`), so a new match or hub world, or a slot's new holder, drops it at once; a skin crumbling away covers no mesh that arrives meanwhile.
+- **Cheaper crust.** The search for a pixel's plate and its nearest edge passes over the cells whose point cannot matter: about 17 points worked out a pixel instead of 54 (20,000 random places, the same plate and edge every time).

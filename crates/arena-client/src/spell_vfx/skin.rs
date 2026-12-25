@@ -19,13 +19,22 @@
 //! [`MAX_SKINS`] at once on one body, each one more draw a mesh. A body
 //! with no kit (a summon's stand-in) has no regions, and shows none.
 //! Presentation only: it reads the auras the server sent, like the motes.
-use std::collections::HashMap;
+//!
+//! What is worn is part of the frame's effects ([`super::Effects`]): a new
+//! match or world, or a slot's new holder, drops it with them, and its
+//! twins go on that frame. Behind a loading screen one twin of each kind of
+//! mesh is drawn quite clear ([`warm`]), so the first skin of a fight waits
+//! for no pipeline.
+use std::collections::{HashMap, HashSet};
 
 use bevy::{
     camera::visibility::{DynamicSkinnedMeshBounds, VisibilitySystems},
     light::{NotShadowCaster, NotShadowReceiver},
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
-    mesh::{MeshTag, MeshVertexBufferLayoutRef, morph::MeshMorphWeights, skinning::SkinnedMesh},
+    mesh::{
+        MeshTag, MeshVertexAttributeId, MeshVertexBufferLayoutRef, VertexFormat,
+        morph::MeshMorphWeights, skinning::SkinnedMesh,
+    },
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{AsBindGroup, Face, ShaderType},
@@ -119,7 +128,8 @@ pub(crate) struct SkinTwin;
 /// A skin on one body: whose, which look's, how long it has been on and,
 /// once its aura is gone, how long it has been crumbling (s), and its
 /// twins by the mesh each covers.
-struct Worn {
+#[derive(Clone, Debug)]
+pub(crate) struct Worn {
     actor: usize,
     look: String,
     skin: Skin,
@@ -130,6 +140,10 @@ struct Worn {
 }
 
 impl Worn {
+    pub(super) fn on(&self, actor: usize) -> bool {
+        self.actor == actor
+    }
+
     /// How far it has come over the body and how far it has crumbled,
     /// 0 to 1.
     fn state(&self) -> (f32, f32) {
@@ -153,11 +167,34 @@ impl Worn {
     }
 }
 
-/// The skins worn now, and their materials by look.
+/// The worn skins' materials, by look.
 #[derive(Resource, Default)]
 pub(crate) struct Skins {
-    worn: Vec<Worn>,
     materials: HashMap<String, (SkinUniform, Handle<SkinMaterial>)>,
+}
+
+/// A twin drawn behind a loading screen for its pipeline alone.
+#[derive(Component)]
+pub(crate) struct WarmTwin;
+
+/// The mesh tag of a skin crumbled away: nothing of it shows.
+const CLEAR: u32 = 255 << 8;
+
+/// What makes Bevy build a skin another pipeline: the mesh's vertex layout
+/// (the mesh itself, if that cannot be read) and whether it is skinned and
+/// morphed. The looks all share theirs.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct Kind {
+    layout: Result<Vec<(MeshVertexAttributeId, VertexFormat)>, AssetId<Mesh>>,
+    skinned: bool,
+    morphed: bool,
+}
+
+/// The kinds of mesh warmed already, and the twins warming more.
+#[derive(Resource, Default)]
+pub(crate) struct Warmth {
+    done: HashSet<Kind>,
+    twins: Vec<(Kind, Entity)>,
 }
 
 pub(crate) struct SkinPlugin;
@@ -167,11 +204,13 @@ impl Plugin for SkinPlugin {
         bevy::asset::embedded_asset!(app, "skin.wesl");
         app.add_plugins(MaterialPlugin::<SkinMaterial>::default())
             .init_resource::<Skins>()
+            .init_resource::<Warmth>()
             .add_systems(
                 PostUpdate,
                 // As the shadows: after the frame's scenes have spawned,
                 // before anything looks at what is to be drawn.
-                wear.after(crate::shade::wear)
+                (wear, warm)
+                    .after(crate::shade::wear)
                     .before(bevy::asset::AssetEventSystems)
                     .before(bevy::transform::TransformSystems::Propagate)
                     .before(VisibilitySystems::CalculateBounds)
@@ -237,6 +276,119 @@ fn region_of(part: Entity, names: &Query<&Name>, parents: &Query<&ChildOf>) -> O
     None
 }
 
+/// A twin of a mesh of a body, `part`, on the same bones.
+fn twin(
+    commands: &mut Commands,
+    part: Entity,
+    (mesh, skinned, bounded, morph): (
+        &Mesh3d,
+        Option<&SkinnedMesh>,
+        bool,
+        Option<&MeshMorphWeights>,
+    ),
+    (material, tag): (Handle<SkinMaterial>, u32),
+) -> Entity {
+    let mut twin = commands.spawn((
+        Name::new("Skin"),
+        ChildOf(part),
+        mesh.clone(),
+        MeshMaterial3d(material),
+        MeshTag::new(tag),
+        Transform::default(),
+        Visibility::Inherited,
+        NotShadowCaster,
+        NotShadowReceiver,
+    ));
+    if let Some(skinned) = skinned {
+        twin.insert(skinned.clone());
+    }
+    if bounded {
+        twin.insert(DynamicSkinnedMeshBounds);
+    }
+    if let Some(morph) = morph {
+        twin.insert(morph.clone());
+    }
+    twin.id()
+}
+
+/// Behind a loading screen, draws one clear twin of each kind of mesh a
+/// skin may cover, so its pipeline is built there (`pipeline_pacing`
+/// spreads them); takes them off once the screen lifts.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn warm(
+    mut commands: Commands,
+    startup: Res<crate::startup::State>,
+    mut warmth: ResMut<Warmth>,
+    mut made: ResMut<Assets<SkinMaterial>>,
+    meshes: Res<Assets<Mesh>>,
+    bodies: Query<Entity, With<FighterVisual>>,
+    children: Query<&Children>,
+    parts: Query<(Part, &InheritedVisibility), With<MeshMaterial3d<StandardMaterial>>>,
+    names: Query<&Name>,
+    parents: Query<&ChildOf>,
+    alive: Query<(), With<WarmTwin>>,
+) {
+    let warmth = &mut *warmth;
+    if !startup.watching() {
+        for (kind, twin) in warmth.twins.drain(..) {
+            commands.entity(twin).try_despawn();
+            warmth.done.insert(kind);
+        }
+        return;
+    }
+    // One whose mesh went before the screen lifted may have built nothing.
+    warmth.twins.retain(|(_, twin)| alive.contains(*twin));
+    let registry = Registry::embedded();
+    let skins = arena_sim::spells::SpellId::all()
+        .iter()
+        .filter_map(|&spell| registry.look(spell).fx.as_ref()?.skin);
+    let mut any = None;
+    let mut regions = 0;
+    for skin in skins {
+        regions |= skin.regions;
+        any = Some(skin);
+    }
+    let Some(any) = any else {
+        return;
+    };
+    let mut material: Option<Handle<SkinMaterial>> = None;
+    for part in bodies
+        .iter()
+        .flat_map(|body| children.iter_descendants(body))
+    {
+        let Ok((of, seen)) = parts.get(part) else {
+            continue;
+        };
+        if !seen.get() || region_of(part, &names, &parents).is_none_or(|bit| regions & bit == 0) {
+            continue;
+        }
+        let Some(mesh) = meshes.get(of.0.id()) else {
+            continue;
+        };
+        let kind = Kind {
+            layout: match mesh.try_attributes() {
+                Ok(attributes) => Ok(attributes
+                    .map(|(attribute, _)| (attribute.id, attribute.format))
+                    .collect()),
+                Err(_) => Err(of.0.id()),
+            },
+            skinned: of.1.is_some(),
+            morphed: of.3.is_some(),
+        };
+        if warmth.done.contains(&kind) || warmth.twins.iter().any(|(other, _)| *other == kind) {
+            continue;
+        }
+        let material = material.get_or_insert_with(|| {
+            made.add(SkinMaterial {
+                look: SkinUniform::of(&any),
+            })
+        });
+        let twin = twin(&mut commands, part, of, (material.clone(), CLEAR));
+        commands.entity(twin).insert(WarmTwin);
+        warmth.twins.push((kind, twin));
+    }
+}
+
 type Part = (
     &'static Mesh3d,
     Option<&'static SkinnedMesh>,
@@ -249,7 +401,7 @@ type Part = (
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn wear(
     mut commands: Commands,
-    practice: Res<Practice>,
+    mut practice: ResMut<Practice>,
     time: Res<Time>,
     mut skins: ResMut<Skins>,
     mut made: ResMut<Assets<SkinMaterial>>,
@@ -259,20 +411,30 @@ pub(crate) fn wear(
     names: Query<&Name>,
     parents: Query<&ChildOf>,
     mut twins: Query<
-        (&mut MeshTag, &mut Mesh3d),
+        (Entity, &mut MeshTag, &mut Mesh3d),
         (With<SkinTwin>, Without<MeshMaterial3d<StandardMaterial>>),
     >,
 ) {
     let registry = Registry::embedded();
     let dt = time.delta_secs();
     let skins = &mut *skins;
+    let mut all = std::mem::take(&mut practice.vfx.skins);
+    // Whose skin was dropped with a match, a world or a slot's holder.
+    for (twin, ..) in &twins {
+        if !all
+            .iter()
+            .any(|worn| worn.twins.iter().any(|(_, of)| *of == twin))
+        {
+            commands.entity(twin).try_despawn();
+        }
+    }
     let count = practice.arena.fighters().len();
     let wanted: Vec<Vec<(String, Skin, u32)>> = (0..count)
         .map(|actor| borne(&practice, registry, actor))
         .collect();
     // Age what is worn; what is no longer borne crumbles, and goes once it
     // has (at once from a unit no longer shown).
-    skins.worn.retain_mut(|worn| {
+    all.retain_mut(|worn| {
         let still = wanted
             .get(worn.actor)
             .is_some_and(|list| list.iter().any(|(id, ..)| *id == worn.look));
@@ -298,12 +460,11 @@ pub(crate) fn wear(
     });
     for (actor, list) in wanted.into_iter().enumerate() {
         for (look, skin, seed) in list {
-            if !skins
-                .worn
+            if !all
                 .iter()
                 .any(|worn| worn.actor == actor && worn.look == look)
             {
-                skins.worn.push(Worn {
+                all.push(Worn {
                     actor,
                     look,
                     skin,
@@ -315,7 +476,7 @@ pub(crate) fn wear(
             }
         }
     }
-    if skins.worn.is_empty() {
+    if all.is_empty() {
         // Nobody wears one: their materials go, so none outlives its look.
         skins.materials.clear();
         return;
@@ -324,7 +485,7 @@ pub(crate) fn wear(
         .iter()
         .map(|(root, visual)| (visual.0, root))
         .collect();
-    for worn in &mut skins.worn {
+    for worn in &mut all {
         let uniform = SkinUniform::of(&worn.skin);
         let material = match skins.materials.get(&worn.look) {
             Some((was, handle)) if *was == uniform => handle.clone(),
@@ -343,44 +504,31 @@ pub(crate) fn wear(
             continue;
         };
         for part in children.iter_descendants(root) {
-            let Ok((mesh, skinned, bounded, morph)) = parts.get(part) else {
+            let Ok(of) = parts.get(part) else {
                 continue;
             };
             if region_of(part, &names, &parents).is_none_or(|bit| (worn.skin.regions & bit) == 0) {
                 continue;
             }
             if let Some(&(_, twin)) = worn.twins.iter().find(|(covered, _)| *covered == part) {
-                if let Ok((mut worn_tag, mut shape)) = twins.get_mut(twin) {
+                if let Ok((_, mut worn_tag, mut shape)) = twins.get_mut(twin) {
                     worn_tag.set_if_neq(MeshTag::new(tag));
                     // The body's model detail may change under it.
-                    shape.set_if_neq(mesh.clone());
+                    shape.set_if_neq(of.0.clone());
                 }
                 continue;
             }
-            let mut twin = commands.spawn((
-                Name::new("Skin"),
-                SkinTwin,
-                ChildOf(part),
-                mesh.clone(),
-                MeshMaterial3d(material.clone()),
-                MeshTag::new(tag),
-                Transform::default(),
-                Visibility::Inherited,
-                NotShadowCaster,
-                NotShadowReceiver,
-            ));
-            if let Some(skinned) = skinned {
-                twin.insert(skinned.clone());
+            // One crumbling away only leaves: a mesh that comes meanwhile
+            // (another kit) never had it.
+            if worn.ending.is_some() {
+                continue;
             }
-            if bounded {
-                twin.insert(DynamicSkinnedMeshBounds);
-            }
-            if let Some(morph) = morph {
-                twin.insert(morph.clone());
-            }
-            worn.twins.push((part, twin.id()));
+            let twin = twin(&mut commands, part, of, (material.clone(), tag));
+            commands.entity(twin).insert(SkinTwin);
+            worn.twins.push((part, twin));
         }
     }
+    practice.vfx.skins = all;
 }
 
 #[cfg(test)]
@@ -421,6 +569,30 @@ mod tests {
             .init_resource::<Assets<SkinMaterial>>()
             .add_systems(Update, wear);
         app
+    }
+
+    /// An app whose loading screen is up, warming skins.
+    fn loading() -> App {
+        let mut app = App::new();
+        app.init_resource::<crate::startup::State>()
+            .init_resource::<Warmth>()
+            .init_resource::<Assets<SkinMaterial>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .init_resource::<Assets<Mesh>>()
+            .add_systems(Update, warm);
+        app
+    }
+
+    /// `part` drawn as `mesh`, seen or not.
+    fn shape(app: &mut App, part: Entity, mesh: &Handle<Mesh>, seen: bool) {
+        let seen = if seen {
+            InheritedVisibility::VISIBLE
+        } else {
+            InheritedVisibility::HIDDEN
+        };
+        app.world_mut()
+            .entity_mut(part)
+            .insert((Mesh3d(mesh.clone()), seen));
     }
 
     /// A kit body for `actor`: region nodes, each with a mesh primitive
@@ -621,5 +793,119 @@ mod tests {
         app.world_mut().resource_mut::<Practice>().hidden = vec![true, false];
         app.update();
         assert_eq!(twins(&mut app), 0, "nothing hints at where it is");
+    }
+
+    /// One wearing Coagulant Skin a while, on its shins.
+    fn worn() -> (App, HashMap<&'static str, Entity>) {
+        let mut practice = round();
+        bear(&mut practice, 0, &["coagulant_skin"]);
+        let mut app = app(practice);
+        app.init_resource::<Assets<StandardMaterial>>();
+        let parts = body(&mut app, 0);
+        step(&mut app, 1.0);
+        assert!(twin_of(&mut app, parts["Body_Shins"]).is_some());
+        (app, parts)
+    }
+
+    #[test]
+    fn a_new_match_or_a_slots_new_holder_drops_a_skin_at_once() {
+        for new_match in [true, false] {
+            let (mut app, _) = worn();
+            let mut practice = app.world_mut().resource_mut::<Practice>();
+            bear(&mut practice, 0, &[]);
+            if new_match {
+                practice.vfx = crate::spell_vfx::Effects::default();
+            } else {
+                practice.vfx.forget(0);
+            }
+            app.update();
+            assert_eq!(twins(&mut app), 0, "no crumbling on another's body");
+            assert!(app.world().resource::<Skins>().materials.is_empty());
+        }
+        // Another slot's new holder leaves it be.
+        let (mut app, _) = worn();
+        let drawn = twins(&mut app);
+        app.world_mut().resource_mut::<Practice>().vfx.forget(1);
+        app.update();
+        assert_eq!(twins(&mut app), drawn);
+    }
+
+    #[test]
+    fn a_skin_crumbling_away_covers_no_mesh_that_comes_meanwhile() {
+        let (mut app, parts) = worn();
+        // Another mesh of `Body_Shins`, as another kit's comes in.
+        let arrive = |app: &mut App| {
+            let shins = parts["Body_Shins"];
+            let node = app.world().get::<ChildOf>(shins).unwrap().parent();
+            let own = app
+                .world()
+                .get::<MeshMaterial3d<StandardMaterial>>(shins)
+                .unwrap()
+                .clone();
+            app.world_mut()
+                .spawn((ChildOf(node), Mesh3d(Handle::default()), own))
+                .id()
+        };
+        let early = arrive(&mut app);
+        step(&mut app, 0.05);
+        assert!(
+            twin_of(&mut app, early).is_some(),
+            "covered while it is worn"
+        );
+        bear(&mut app.world_mut().resource_mut::<Practice>(), 0, &[]);
+        step(&mut app, 0.05);
+        let drawn = twins(&mut app);
+        assert!(drawn > 0, "still crumbling");
+        let late = arrive(&mut app);
+        step(&mut app, 0.05);
+        assert!(twin_of(&mut app, late).is_none());
+        assert_eq!(twins(&mut app), drawn);
+    }
+
+    #[test]
+    fn each_kind_of_mesh_is_warmed_once_and_clear_behind_the_loading_screen() {
+        let mut app = loading();
+        let parts = body(&mut app, 0);
+        let twin_body = body(&mut app, 1);
+        let mut add = |mesh: Mesh| app.world_mut().resource_mut::<Assets<Mesh>>().add(mesh);
+        let plain = add(Mesh::from(Cuboid::default()));
+        let alike = add(Mesh::from(Sphere::default()));
+        let bare = add(Mesh::from(Cuboid::default()).with_removed_attribute(Mesh::ATTRIBUTE_UV_0));
+        shape(&mut app, parts["Body_Chest"], &plain, true);
+        shape(&mut app, parts["Body_UpperArms"], &alike, true);
+        shape(&mut app, parts["Body_Head"], &bare, true);
+        shape(&mut app, parts["Body_Shins"], &bare, false);
+        shape(&mut app, parts["Hair_SweptBack"], &bare, true);
+        shape(&mut app, twin_body["Body_Chest"], &plain, true);
+        let warming = |app: &mut App| -> Vec<(Entity, u32)> {
+            let mut query = app
+                .world_mut()
+                .query_filtered::<(&ChildOf, &MeshTag), With<WarmTwin>>();
+            query
+                .iter(app.world())
+                .map(|(parent, tag)| (parent.parent(), tag.value))
+                .collect()
+        };
+        app.update();
+        app.update();
+        // One for the two meshes laid out alike; none for the face, the
+        // hair (no skin covers them) or what is not in view.
+        let [(_, tag)] = warming(&mut app)[..] else {
+            panic!("one twin: {:?}", warming(&mut app));
+        };
+        assert_eq!((tag >> 8) & 255, 255, "crumbled away: nothing shows");
+        // Another kind comes into view.
+        shape(&mut app, parts["Body_Shins"], &bare, true);
+        app.update();
+        assert_eq!(warming(&mut app).len(), 2);
+        // The screen lifts: they go, and are never needed again.
+        app.world_mut()
+            .resource_mut::<crate::startup::State>()
+            .finish_for_tests();
+        app.update();
+        assert!(warming(&mut app).is_empty());
+        app.insert_resource(crate::startup::State::default());
+        app.update();
+        assert!(warming(&mut app).is_empty(), "warmed already");
     }
 }

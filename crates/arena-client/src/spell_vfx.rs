@@ -328,6 +328,8 @@ pub(crate) struct Effects {
     pub(crate) edges: edges::Edges,
     /// What was drawn since the sounds last listened (ADR 0135).
     pub(crate) moments: Vec<crate::audio::Moment>,
+    /// The skins on the bodies now (ADR 0171).
+    pub(crate) skins: Vec<skin::Worn>,
     /// How each unit's animation is frozen by a blow, by actor
     /// ([`Effects::holds`]).
     holds: Vec<Hold>,
@@ -464,6 +466,7 @@ impl Effects {
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
+            skins: Vec::new(),
             moments: Vec::new(),
         }
     }
@@ -545,6 +548,7 @@ impl Effects {
         self.swings.retain(|swing| swing.unit != actor);
         self.fx.forget(actor);
         self.edges.forget(actor);
+        self.skins.retain(|worn| !worn.on(actor));
         if let Some(clip) = self.gestures.get_mut(actor) {
             *clip = None;
         }
