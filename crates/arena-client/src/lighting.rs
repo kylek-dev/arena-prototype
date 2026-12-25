@@ -114,13 +114,14 @@ impl Settings {
     /// hub's cool sky comes from all round: linear light over 1, since the
     /// brightness stays the setting's.
     fn around(self, lone_key: bool) -> Color {
+        let plain = GlobalAmbientLight::default().color;
         if !lone_key || self.ambient <= 0.0 {
-            return Color::WHITE;
+            return plain;
         }
         let share = self.fill * crate::hub::Look::get().fill_around / self.ambient;
         let [red, green, blue] = self.fill_color;
         let fill = Color::srgb(red, green, blue).to_linear() * share;
-        Color::linear_rgb(1.0 + fill.red, 1.0 + fill.green, 1.0 + fill.blue)
+        (plain.to_linear() + fill).into()
     }
     pub(crate) fn exposure(self) -> f32 {
         self.exposure
