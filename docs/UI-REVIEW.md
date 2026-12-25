@@ -1105,6 +1105,12 @@ Automated tests and native lab films only: no browser was run.
 - Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
 - a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
 
+2026-12-25: **four of sixteen built, pending the user's look; the other twelve wait for it.** Infusions with a shape and movement of their own ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), after "infusions are all a very similar effect and style": Crimson Oath, Thunder Vein, Hoarfrost Creep, Starless Maw. To look at:
+- are the four told apart at once at the game's distance, and is that the difference wanted;
+- is any of them too much on a dagger, or too little;
+- blood and mist reach down over the legs: in the way, or right;
+- what a swing leaves, and that a run leaves nothing.
+
 2026-12-25: **pending the user's look.** Short texts everywhere and the custom lobby in the stone kit ([ADR 0198](decisions/0198-interface-text.md), BROWSER.md scenario 143). To look at: whether a text is now missed anywhere, the refused-cast words in a fight, "Damage" for the Ruin stat, and the lobby at 1920×1080 and 800×600 with six players.
 
 2026-12-25: **built, pending the user's look.** Every spell text rewritten and passives with a text ([ADR 0121](decisions/0121-tooltips-from-data.md) as amended; where entries above quote a tooltip or say passives have none, this one replaces them). To look at, in the spellbook and the Character window's class guide:

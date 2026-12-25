@@ -34,7 +34,7 @@ Seen in stills of all sixteen from before: one recipe in sixteen hues. An evenly
 - **No straight hot lines.** The line up the middle and the even line along the edges are gone; the edge is chipped bare metal, bright only here and there.
 - **The air is torn.** The soft lobes of ADR 0180 stay, as wide as before, but smoke that rises in the world (it sinks from cold and wet ones) tears them into rags and leaves soot in them (`rag`). Dark beside the light makes it stronger.
 - **It gutters.** Brightness, hot spots and the light on the scene follow chance swells, stutters and drops, never a wave.
-- **Trails: a brief rag behind a real swing, nothing else.** The tip's speed is measured beside its bearer, so running, leaping or being thrown leaves none.
+- **Trails: a brief rag behind a real swing, nothing else.** The tip's speed is measured beside its bearer, so leaping or being thrown leaves none. **Corrected 2026-12-25:** it said running leaves none either; films showed small scraps at a run, because an arm carries a dagger's tip at up to 11 m/s and a greatsword's at up to 19, faster than some swings. [ADR 0200](0200-each-infusion-its-own-shape.md) draws a trail only while the hand strikes.
 
   | | Before | Now |
   | --- | --- | --- |
@@ -53,7 +53,7 @@ Seen in stills of all sixteen from before: one recipe in sixteen hues. An evenly
 
 ## Cost
 
-No added cost could be measured. Lab bench at 1920x1080 on an RTX 3070 Ti, one fighter with the infusion on both daggers, standing, mean time on the card a frame, old and new run one after the other (the card's clock differs from pair to pair, so only compare within one):
+No added cost could be measured. Lab bench at 1920x1080 on an RTX 3070 Ti, one fighter with the infusion on its weapon (a Riftcaller's staff head; this first said both daggers, corrected 2026-12-25), standing, mean time on the card a frame, old and new run one after the other (the card's clock differs from pair to pair, so only compare within one):
 
 | | Before | Now |
 | --- | --- | --- |
