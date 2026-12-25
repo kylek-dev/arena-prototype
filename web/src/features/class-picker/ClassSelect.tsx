@@ -108,6 +108,7 @@ export function ClassLine({ custom = false }: { custom?: boolean }) {
     <div className="class-line kit-well" role="group" aria-label="Your class">
       <ClassLabel row={row} detail={roleLine(row)} />
       <Button
+        className="kit-button"
         size="1"
         variant="soft"
         color="gray"
