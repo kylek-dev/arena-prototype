@@ -67,7 +67,6 @@ mod waist;
 mod water;
 mod weapon_glow;
 mod weapon_hold;
-mod weapons;
 
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
@@ -548,7 +547,6 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     lighting::read_settings.pipe(lighting::apply),
                 )
                     .chain(),
-                weapons::read_selection.pipe(weapons::apply),
                 (
                     appearance::read,
                     // Before `network_receive`, so a frame that ends a match
@@ -605,9 +603,6 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 animation::animate,
                 // Then the weapons, where this frame's arms have them.
                 (character_animation::animate, held_weapon::place).chain(),
-                weapons::fit_to_body,
-                weapons::animate,
-                weapons::animate_staff,
                 lightning::tag_hands,
             )
                 .chain(),
@@ -800,13 +795,6 @@ fn setup(
                     body.insert(appearance::PlayerBody);
                 }
                 body.with_children(|body| {
-                    if index == 0 && weapons::EQUIPPED {
-                        body.spawn((
-                            weapons::EquipmentCarrier,
-                            Transform::default(),
-                            Visibility::default(),
-                        ));
-                    }
                     humanoid.spawn(body, &character_meshes, index);
                 });
             });
@@ -3626,14 +3614,14 @@ mod platform {
     use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen(
-        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_weapons() { return globalThis.arenaShell.readWeapons?.() ?? []; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
+        inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
     )]
     extern "C" {
         fn arena_character() -> Option<String>;
         fn arena_input() -> js_sys::Array;
         fn arena_hover() -> js_sys::Array;
         fn arena_graphics() -> js_sys::Array;
-        fn arena_weapons() -> js_sys::Array;
+        fn arena_sheathed() -> bool;
         fn arena_lighting() -> js_sys::Array;
         fn arena_state(json: &str);
         fn arena_interact(tag: &str);
@@ -3757,13 +3745,9 @@ mod platform {
         let at = super::graphics::VALUE_COUNT as u32 + 1;
         arena_graphics().get(at).as_f64()
     }
-    pub fn read_weapons() -> super::weapons::Selection {
-        let values = arena_weapons();
-        super::weapons::Selection::from_values(values.get(0).as_f64(), values.get(1).as_f64())
-    }
-    /// The local player's sheath keybind state (the weapon channel's third value).
+    /// The local player's sheath keybind state.
     pub fn read_sheathed() -> bool {
-        arena_weapons().get(2).as_f64() == Some(1.0)
+        arena_sheathed()
     }
     pub fn read_lighting() -> super::lighting::Settings {
         let values = arena_lighting();
@@ -6978,9 +6962,6 @@ mod platform {
         super::lighting::Settings::from_values(overrides::<{ super::lighting::VALUE_COUNT }>(
             "ARENA_LIGHTING",
         ))
-    }
-    pub fn read_weapons() -> super::weapons::Selection {
-        super::weapons::Selection::from_values(None, None)
     }
     pub fn read_sheathed() -> bool {
         false

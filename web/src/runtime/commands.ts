@@ -25,7 +25,7 @@ import {
 } from "../state/windows";
 import { clearCombatLog, toggleCombatLog, toggleRecap } from "./combat-log";
 import { tabTarget, targetEnemyFor } from "./tab-targeting";
-import { drawWeapon, toggleSheath } from "../state/weapons";
+import { drawWeapon, toggleSheath } from "../state/sheath";
 import {
   draggingSpell,
   blocksGameplay,
