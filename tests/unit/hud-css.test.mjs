@@ -547,3 +547,23 @@ test("no rule clips a dock window itself: its tabs and shadow lie outside it (th
           assert.doesNotMatch(selector.trim(), itself, `${file}: ${selector.trim()} clips its window`);
   }
 });
+
+test('unit frames are as large as the default layout\'s test takes them to be (ADR 0202)', () => {
+  // tests/domain/default-layout.test.ts places frames of this size.
+  const read = (path) =>
+    readFileSync(new URL(`../../web/src/features/unit-frames/${path}`, import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+  const css = read('unit-frames.css');
+  const art = read('unit-frame-art.css');
+  assert.match(css, /width:\s*calc\(272px \* var\(--art-share\)\)/);
+  assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
+  assert.match(css, /margin-top:\s*calc\(var\(--list-gap, 41px\) - 33px\)/);
+  assert.match(css, /--cast-h:\s*29px;/);
+  assert.equal(Number(art.match(/--frame-tall:\s*([\d.]+);/)[1]), 0.35072);
+  // The two forms are painted nearly alike in shape: a few px at most.
+  const [, w, h] = art.match(/--art-ratio:\s*(\d+)\s*\/\s*(\d+);/).map(Number);
+  const room = 272 * 0.35072 - 272 / (w / h);
+  assert.ok(room >= 0 && room < 5, `room ${room}`);
+});

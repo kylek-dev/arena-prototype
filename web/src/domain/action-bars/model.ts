@@ -1,6 +1,6 @@
 import type { SpellKey } from "../casting";
 import { SPELLS } from "../../generated/spells.js";
-import { barLayout, type Layout } from "../layout/model";
+import { BAR_BACKGROUND, barLayout, layout, type Layout } from "../layout/model";
 export type AbilityId = SpellKey;
 const ids = (rows: typeof SPELLS) => rows.map((spell) => spell.id);
 const crowdControl = (spell: (typeof SPELLS)[number]) =>
@@ -54,7 +54,7 @@ function withAbility(slot: Slot, ability: AbilityId | null): Slot {
 export type Bar = { id: string; slots: Slot[]; rows: number; vertical: boolean; layout: Layout };
 export const MAX_BARS = 4;
 export const MAX_SLOTS = 12;
-export function newBar(id: string): Bar {
+export function newBar(id: string, index = 0): Bar {
   return {
     id,
     slots: Array.from({ length: 12 }, (_, i) => ({
@@ -63,7 +63,7 @@ export function newBar(id: string): Bar {
     })),
     rows: 1,
     vertical: false,
-    layout: barLayout(),
+    layout: barLayout(index),
   };
 }
 /** Places abilities a profile was never `offered` and has not placed (the
@@ -98,7 +98,8 @@ export function offerAbilities(bars: Bar[], offered: readonly AbilityId[]): Bar[
       .slice(0, Math.max(control.length, 1))
       .map((slot, index) => ({ ...slot, ability: control[index] ?? null }));
     bar.rows = Math.min(2, bar.slots.length);
-    bar.layout = { ...bar.layout, x: 1 };
+    // (A new profile puts it above the first: `placeBars`.)
+    bar.layout = layout(1, 0.92, BAR_BACKGROUND);
     out.push(bar);
   } else {
     fill(control);

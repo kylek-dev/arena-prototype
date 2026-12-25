@@ -3,6 +3,10 @@ import type { FrameParts } from "./frame-parts";
 export type Layout = {
   x: number;
   y: number;
+  /** Px added to where `x`/`y` put it (times the interface scale), so the
+   * default frames keep clear of each other on every screen (ADR 0202).
+   * Gone once the player moves the frame. */
+  px?: { x: number; y: number };
   scale: number;
   visible: boolean;
   locked: boolean;
@@ -16,6 +20,9 @@ export type Layout = {
   parts?: FrameParts;
   /** The px between the frames of a list; absent, `LIST_GAP.initial`. */
   gap?: number;
+  /** The chat box only: until the player sizes it, it narrows to the room
+   * beside the default action bars (`fittedChat`). */
+  fit?: true;
 };
 /** Unit frames' default background opacity: none (the bars carry them). */
 export const FRAME_BACKGROUND = 0;
@@ -31,19 +38,59 @@ export function layout(x = 0.04, y = 0.18, background?: number): Layout {
 export function unitFrameLayout(x: number, y: number): Layout {
   return { ...layout(x, y, FRAME_BACKGROUND), portrait: true };
 }
-/** An action bar's default place: centred at the bottom, no background. */
-export function barLayout(): Layout {
-  return layout(0.5, 0.92, BAR_BACKGROUND);
+/** A default place: `layout`, moved by `px` and drawn at `scale`. */
+export function placedAt(l: Layout, px: { x: number; y: number }, scale = l.scale): Layout {
+  return { ...l, px, scale };
+}
+/** The default action bars: their size, how far apart their rows are, and
+ * the px a full bar and its row take before the scale. */
+export const BARS = { scale: 0.85, pitch: 60, width: 824, height: 76, rows: 3 } as const;
+/** The player's cast bar stands on the third row, whether a class has it
+ * or not, so it is in the same place for every class. */
+export const CAST_BAR_LIFT = 192;
+/** The `index`th action bar's default place: rows from the bottom of the
+ * screen up, centred, no background; a fourth above the cast bar. */
+export function barLayout(index = 0): Layout {
+  const lift = index < BARS.rows ? BARS.pitch * index : CAST_BAR_LIFT + 44;
+  return placedAt(layout(0.5, 1, BAR_BACKGROUND), { x: 0, y: 0 - lift }, BARS.scale);
+}
+/** Every bar at its default place, each one row. */
+export function placeBars<T extends { rows: number; vertical: boolean; layout: Layout }>(
+  bars: readonly T[],
+): T[] {
+  return bars.map((bar, index) => ({
+    ...bar,
+    rows: 1,
+    vertical: false,
+    layout: barLayout(index),
+  }));
+}
+/** The size of a chat box that still fits (`Layout.fit`): beside the default
+ * action bars and under the party frames, no smaller than can be read. */
+export function fittedChat(
+  size: { width: number; height: number },
+  viewport: { width: number; height: number },
+  zoom: number,
+) {
+  const width = (viewport.width / 2 - 20) / zoom - (BARS.width * BARS.scale) / 2;
+  const height = (0.6 * viewport.height) / zoom - 290;
+  return {
+    width: Math.round(clamp(width, Math.min(260, size.width), size.width)),
+    height: Math.round(clamp(height, Math.min(140, size.height), size.height)),
+  };
 }
 // x/y are normalized fractions of the available top-left travel, not the viewport.
 export function position(
   l: Layout,
   viewport: { width: number; height: number },
   size: { width: number; height: number },
+  zoom = 1,
 ) {
+  const axis = (share: number, px: number, travel: number) =>
+    clamp(clamp(share, 0, 1) * travel + px * zoom, 0, travel);
   return {
-    left: clamp(l.x, 0, 1) * Math.max(0, viewport.width - size.width * l.scale),
-    top: clamp(l.y, 0, 1) * Math.max(0, viewport.height - size.height * l.scale),
+    left: axis(l.x, l.px?.x ?? 0, Math.max(0, viewport.width - size.width * l.scale)),
+    top: axis(l.y, l.px?.y ?? 0, Math.max(0, viewport.height - size.height * l.scale)),
   };
 }
 export function move(l: Layout, dx: number, dy: number, width: number, height: number): Layout {
@@ -64,10 +111,11 @@ export function anchorAt(
   viewport: { width: number; height: number },
   size: { width: number; height: number },
 ): Layout {
+  const { px: _, ...rest } = l;
   const travelX = viewport.width - size.width * l.scale;
   const travelY = viewport.height - size.height * l.scale;
   return {
-    ...l,
+    ...rest,
     x: travelX > 0 ? clamp(left / travelX, 0, 1) : 0,
     y: travelY > 0 ? clamp(top / travelY, 0, 1) : 0,
   };

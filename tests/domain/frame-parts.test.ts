@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { anchorAt, position } from "../../web/src/domain/layout/model";
 import {
   cleanParts,
   LIST_GAP,
@@ -12,6 +13,7 @@ import {
   defaultConfig,
   initial,
   parsePreferences,
+  switchClassBars,
   validateConfig,
 } from "../../web/src/domain/preferences/schema";
 
@@ -111,5 +113,65 @@ describe("unit frame parts (ADR 0202)", () => {
     expect(at(0, -95).y).toBe(-97);
     // Steps from the frame's corner.
     expect((at(21, 0).x + 30) % 8).toBe(0);
+  });
+});
+
+describe("a layout saved before the default of ADR 0202", () => {
+  const place = (x: number, y: number) => ({ x, y, scale: 1, visible: true, locked: false });
+  const unit = (x: number, y: number) => ({ ...place(x, y), background: 0, portrait: true });
+  /** The default places as every profile saved them until then. */
+  const frames = {
+    player: unit(0.03, 0.04),
+    target: unit(0.32, 0.17),
+    focus: unit(0.68, 0.23),
+    opponents: unit(0.97, 0.24),
+    team: unit(0.03, 0.4),
+    unitTooltip: place(1, 0.86),
+    castBar: place(0.5, 0.78),
+    chat: place(0, 1),
+    launcher: place(1, 1),
+    playerBuffs: place(0.985, 0.02),
+    playerDebuffs: place(0.985, 0.23),
+    controlAlert: place(0.5, 0.36),
+    performance: { ...place(0.78, 0.005), visible: false },
+  };
+  const bars = defaultConfig().bars.map((bar, index) => ({
+    ...bar,
+    rows: index + 1,
+    layout: { ...place(index ? 1 : 0.5, 0.92), background: 0 },
+  }));
+  const saved = { ...defaultConfig(), frames, bars, nameplateStyle: { stacking: "overlap" } };
+
+  it("keeps every place, untouched or not", () => {
+    const loaded = validateConfig(JSON.parse(JSON.stringify(saved)));
+    expect(loaded.frames).toEqual(frames);
+    expect(loaded.bars).toEqual(bars);
+    expect(loaded.nameplateStyle.stacking).toBe("overlap");
+    // One frame moved, one missing (a profile from before that frame).
+    const { castBar: _, ...older } = { ...frames, team: unit(0.4, 0.6) };
+    expect(validateConfig({ ...saved, frames: older }).frames).toEqual({
+      ...frames,
+      team: unit(0.4, 0.6),
+    });
+  });
+
+  it("switches classes and back at its own places", () => {
+    const sunwarden = switchClassBars(validateConfig(saved), "sunwarden");
+    expect(sunwarden.bars.map((bar) => bar.layout.y)).toEqual([0.92, 0.92, 0.8]);
+    expect(switchClassBars(sunwarden, "test").bars).toEqual(bars);
+  });
+
+  it("stands where it stood, and a default place becomes plain on a move", () => {
+    const screen = { width: 1256, height: 696 };
+    const size = { width: 336, height: 34 };
+    const bar = defaultConfig().frames.castBar;
+    const at = position(bar, screen, size);
+    expect(at).toEqual({ left: 460, top: 696 - 34 - 192 });
+    // The px follow the interface scale, and never push a frame off screen.
+    expect(position({ ...bar, scale: 1.5 }, screen, size, 1.5).top).toBe(696 - 51 - 288);
+    expect(position(bar, { width: 1256, height: 100 }, size).top).toBe(0);
+    const plain = anchorAt(bar, at.left, at.top, screen, size);
+    expect(plain).not.toHaveProperty("px");
+    expect(position(plain, screen, size)).toEqual(at);
   });
 });

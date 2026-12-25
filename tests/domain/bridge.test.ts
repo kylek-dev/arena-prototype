@@ -136,7 +136,7 @@ describe("engine snapshot boundary", () => {
     const old = defaultConfig();
     const { team: _team, ...frames } = old.frames;
     const migrated = validateConfig({ ...old, frames });
-    expect(migrated.frames.team.x).toBe(0.03);
+    expect(migrated.frames.team).toEqual(old.frames.team);
     expect(migrated.frames.opponents).toEqual(old.frames.opponents);
     expect(validateConfig(migrated)).toEqual(migrated);
   });

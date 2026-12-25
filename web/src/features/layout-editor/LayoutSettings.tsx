@@ -1,7 +1,13 @@
 import { Button } from "../../ui/Button";
 import { isList, isPartFrame, LIST_GAP } from "../../domain/layout/frame-parts";
 import { PartSettings } from "./PartSettings";
-import { barLayout, GRID_SIZE, type Layout, type LayoutGrid } from "../../domain/layout/model";
+import {
+  barLayout,
+  GRID_SIZE,
+  placeBars,
+  type Layout,
+  type LayoutGrid,
+} from "../../domain/layout/model";
 import {
   CHAT_SIZE,
   clampChatSize,
@@ -139,7 +145,9 @@ export function LayoutSettings() {
             <Button
               variant="soft"
               onClick={() => {
-                change(isFrame ? defaultConfig().frames[selected as FrameRole] : barLayout());
+                change(
+                  isFrame ? defaultConfig().frames[selected as FrameRole] : barLayout(selectedBar),
+                );
                 if (selected === "chat")
                   updateConfig((c) => ({
                     ...c,
@@ -221,7 +229,7 @@ export function LayoutSettings() {
               updateConfig((c) => ({
                 ...c,
                 frames: defaultConfig().frames,
-                bars: c.bars.map((b) => ({ ...b, layout: barLayout() })),
+                bars: placeBars(c.bars),
               }))
             }
           >

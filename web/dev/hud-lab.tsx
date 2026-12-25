@@ -5,8 +5,8 @@
  * a lockout, one enemy unseen), without the engine. `?class=` picks the
  * player's class, `?edit` opens the layout editor (`&frame=opponents`
  * and `&part=dr` select in it), `?scale=0.6` to 1.6 is the interface scale,
- * `?calm` a match with nobody fighting, and `?config=` a JSON configuration to
- * lay over the default (a saved layout). `?bg=` is a picture behind it.
+ * `?held` stuns the player, `?calm` a match with nobody fighting, and `?config=` a saved configuration, as
+ * JSON or the path of a file with it. `?bg=` is a picture behind it.
  * Not part of the production build (vite.config.ts lists its pages).
  */
 import "../src/app/fonts";
@@ -15,9 +15,12 @@ import "../src/styles/global.css";
 import { createRoot } from "react-dom/client";
 import { App } from "../src/app/App";
 import { adaptSnapshot } from "../src/bridge/snapshot";
-import { switchClassBars, validateConfig } from "../src/domain/preferences/schema";
-import { CLASSES, SPELLS } from "../src/generated/spells.js";
+import { defaultConfig, switchClassBars, validateConfig } from "../src/domain/preferences/schema";
+import { CLASSES, SPELLS, UNITS } from "../src/generated/spells.js";
 import { updateConfig } from "../src/state/config";
+import { selectedPart } from "../src/state/frame-parts";
+import { matchQueue } from "../src/state/network";
+import { fakeQueue } from "../../tests/ui/fake-queue";
 import { prematch } from "../src/state/session";
 import { engine, focus, nameplateScene, selectedLayout, setMode } from "../src/state/session";
 
@@ -65,7 +68,7 @@ const fighters = seats.map((row, actor) => ({
   auras: calm
     ? []
     : actor === 0
-      ? [...debuffs(3), ...buffs(4)]
+      ? [...(query.has("held") ? [held] : []), ...debuffs(3), ...buffs(4)]
       : actor === 5
         ? []
         : [...(actor === 3 ? [held] : []), ...debuffs(3), ...buffs(actor === 1 ? 4 : 2)],
@@ -84,6 +87,7 @@ const fighters = seats.map((row, actor) => ({
 }));
 if (!calm && fighters[1].cast) fighters[1].castTarget = 0;
 
+const summon = UNITS.find((row) => row.regrowMs === undefined && !row.untargetable)!;
 const plates = [
   ["Opponent1", 0.52, 0.4],
   ["Opponent2", 0.55, 0.415],
@@ -127,6 +131,22 @@ const raw = {
   resourceKinds: playing.resources.map(({ id, max }) => ({ id, max })),
   pulse: { damage: 900, range: 6, cooldown: 1 },
   nameplates: plates,
+  summons: calm
+    ? []
+    : [6, 8].map((actor) => ({
+        actor,
+        owner: 0,
+        tag: `Summon${actor}`,
+        kind: summon.id,
+        companion: false,
+        order: "Attack",
+        health: Math.round(summon.maxHealth * 0.7),
+        maxHealth: summon.maxHealth,
+        regrowMs: 0,
+        untargetable: false,
+        x: 0,
+        z: 0,
+      })),
   ownPlate: { x: 0.5, y: 0.55, metre: 0.06 },
   combatText: [],
   castEnds: [],
@@ -139,18 +159,31 @@ document.body.style.background = picture
   ? `center / cover url("${picture}")`
   : "linear-gradient(180deg, #3b4657, #59606a 45%, #6d675c 60%, #4b463f)";
 
+const named = query.get("config");
+const saved = named?.startsWith("/") ? await (await fetch(named)).text() : named;
 prematch.set(false);
 updateConfig(() => {
-  const saved = query.get("config");
-  const base = validateConfig(saved ? JSON.parse(saved) : null);
+  const base = saved ? validateConfig(JSON.parse(saved)) : defaultConfig();
   return { ...switchClassBars(base, playing.id), uiScale: Number(query.get("scale") ?? base.uiScale) };
 });
 const shown = adaptSnapshot(raw);
 engine.set(shown);
 nameplateScene.set(shown);
 focus.set(shown.roster![3].id);
+// The chat box, over a door that answers from the test suite's fixture.
+const door = fakeQueue();
+matchQueue.set(door.queue);
+door.queue.connect();
+door.open();
+for (const [from, text] of [
+  ["Rook#0042", "pillar, then swap"],
+  ["Ash#1200", "no trinket on the healer"],
+])
+  door.say({ type: "chat", from, admin: false, text, channel: "public" });
 createRoot(document.getElementById("overlay")!).render(<App />);
 if (query.has("edit")) {
   setMode("layout");
   selectedLayout.set(query.get("frame"));
+  if (query.has("part"))
+    selectedPart.set({ frame: query.get("frame"), part: query.get("part") } as never);
 }

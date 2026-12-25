@@ -248,6 +248,10 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
     { tag: "Opponent2" as const, x: 0.502, y: 0.499 },
     { tag: "Team1" as const, x: 0.1, y: 0.5 },
   ];
+  updateConfig((c) => ({
+    ...c,
+    nameplateStyle: { ...c.nameplateStyle, stacking: "overlap" },
+  }));
   engine.set(teamSnapshot(3, 1));
   nameplateScene.set({ ...teamSnapshot(3, 1), nameplates: plates });
   render(
@@ -258,7 +262,7 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   );
   const layer = document.querySelector<HTMLElement>(".nameplates")!;
   const plate = (name: RegExp) => screen.getByRole("button", { name });
-  // Defaults: overlapping plates overlap, the orbiting light marks the target.
+  // Overlapping plates overlap when asked to; by default the orbiting light marks the target.
   expect(plate(/Enemy Bot 2 health/).style.top).toBe("49.9%");
   expect(layer.dataset.highlight).toBe("orbit");
   fireEvent.change(screen.getByLabelText("Nameplate scale"), { target: { value: "1.3" } });

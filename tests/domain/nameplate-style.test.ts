@@ -69,7 +69,7 @@ describe("nameplate stacking", () => {
   it("defaults and cleans saved styles", () => {
     expect(defaultConfig().nameplateStyle).toEqual({
       scale: 1,
-      stacking: "overlap",
+      stacking: "stack",
       enemyColor: "red",
       friendlyColor: "green",
       target: "orbit",
@@ -77,7 +77,11 @@ describe("nameplate stacking", () => {
       fadeOthers: false,
     });
     const { nameplateStyle: _, ...old } = defaultConfig();
-    expect(validateConfig(old).nameplateStyle).toEqual(defaultConfig().nameplateStyle);
+    // A profile from before the setting overlaps, as it did (ADR 0202).
+    expect(validateConfig(old).nameplateStyle).toEqual({
+      ...defaultConfig().nameplateStyle,
+      stacking: "overlap",
+    });
     expect(
       validateConfig({
         ...old,
