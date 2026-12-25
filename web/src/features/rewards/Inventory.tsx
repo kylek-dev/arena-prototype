@@ -1,14 +1,13 @@
 import { Tabs, Text } from "@radix-ui/themes";
 import { useEffect, useState } from "react";
 import { shownName } from "../../domain/account";
-import { levelShare, levelText, type Inventory as InventoryRead } from "../../domain/rewards";
+import { type Inventory as InventoryRead } from "../../domain/rewards";
 import { LOADING_ACCOUNT } from "../../runtime/account";
 import { accountService } from "../../state/account";
 import { inventory, loadInventory } from "../../state/inventory";
 import { createStore, useStore } from "../../state/store";
 import { inventoryTab, type InventoryTab } from "../../state/windows";
 import { SearchField } from "../../ui/SearchField";
-import { Hint } from "../../ui/Tooltip";
 import "./rewards.css";
 import { Bags } from "./Bags";
 import { Infusions } from "./Infusions";
@@ -18,31 +17,17 @@ const number = new Intl.NumberFormat("en-US");
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
 
 /** The Inventory window's tabs (ADR 0153), in order. */
-export const INVENTORY_TABS: { id: InventoryTab; label: string; hint: string }[] = [
-  { id: "bags", label: "Bags", hint: "Your dyes and banners." },
-  { id: "infusions", label: "Infusions", hint: "Choose the infusion each weapon wears." },
-  { id: "titles", label: "Titles", hint: "Choose the title shown with your name." },
+export const INVENTORY_TABS: { id: InventoryTab; label: string }[] = [
+  { id: "bags", label: "Bags" },
+  { id: "infusions", label: "Infusions" },
+  { id: "titles", label: "Titles" },
 ];
 
-/** Level and currencies, under every tab. */
+/** The currencies, under every tab. */
 export function InventorySummary({ read }: { read: InventoryRead }) {
   const { wallet } = read;
   return (
     <div className="inventory-summary kit-divided">
-      <div className="inventory-level">
-        <div
-          className="rewards-bar kit-bar"
-          role="meter"
-          aria-label="Experience"
-          aria-valuemin={0}
-          aria-valuemax={read.level.needed}
-          aria-valuenow={read.level.into}
-          aria-valuetext={levelText(read.level)}
-        >
-          <span style={{ width: `${Math.round(levelShare(read.level) * 100)}%` }} />
-        </div>
-        <span className="inventory-level-text">{levelText(read.level)}</span>
-      </div>
       <dl className="inventory-wallet" aria-label="Currencies">
         <div>
           <dt>Marks</dt>
@@ -68,7 +53,8 @@ export function InventorySummary({ read }: { read: InventoryRead }) {
 }
 
 /** The logged-in player's items in tabs (ADRs 0090, 0150, 0153, 0192): Bags,
- * Infusions and Titles, with the level and currencies under every tab.
+ * Infusions and Titles, with the currencies under every tab; the
+ * level is in the Character window.
  * Nothing here changes a match. */
 export function Inventory() {
   const state = useStore(inventory, (i) => i);
@@ -83,14 +69,14 @@ export function Inventory() {
   if (state.status === "unavailable")
     return (
       <Text size="2" color="gray" role="status" className="inventory-message">
-        Your inventory cannot be loaded at the moment.
+        Inventory could not be loaded.
       </Text>
     );
   const read = state.inventory;
   if (!read)
     return (
       <Text size="2" color="gray" role="status" className="inventory-message">
-        Loading your inventory.
+        Loading
       </Text>
     );
   const query = asked.tab === tab ? asked.query : "";
@@ -104,11 +90,8 @@ export function Inventory() {
       >
         <Tabs.List className="play-tabs-list kit-tabs" aria-label="Inventory" size="1">
           {INVENTORY_TABS.map((entry) => (
-            // The tooltip sits inside the trigger, as in the Play window.
             <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
-              <Hint text={entry.hint} className="kit-tooltip">
-                <span className="kit-tab-label">{entry.label}</span>
-              </Hint>
+              <span className="kit-tab-label">{entry.label}</span>
             </Tabs.Trigger>
           ))}
         </Tabs.List>

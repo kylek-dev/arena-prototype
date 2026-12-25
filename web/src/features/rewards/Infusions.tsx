@@ -49,7 +49,7 @@ export function Infusions({ read, query }: { read: Inventory; query: string }) {
       ) : (
         row && (
           <Text size="1" color="gray" as="p">
-            The {row.name} holds no weapon to infuse.
+            The {row.name} has no weapon to infuse.
           </Text>
         )
       )}
@@ -98,12 +98,13 @@ export function Infusions({ read, query }: { read: Inventory; query: string }) {
                   <span className="choice-detail">{rarityName(glow.rarity)}</span>
                 </span>
                 <span className="choice-state">
-                  {worn === glow.id ? "Worn" : glow.owned ? "Owned" : "Not owned"}
-                  {!glow.owned && materials !== undefined && (
-                    <span className="choice-detail">
-                      Forge: {materials.toLocaleString("en-US")}
-                    </span>
-                  )}
+                  {worn === glow.id
+                    ? "Worn"
+                    : glow.owned
+                      ? "Owned"
+                      : materials === undefined
+                        ? "Not owned"
+                        : `${materials.toLocaleString("en-US")} Materials`}
                 </span>
               </button>
             </li>

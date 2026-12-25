@@ -42,24 +42,24 @@ export function observeSwingFacing(next: Snapshot, now = performance.now()) {
 
 /** The engine's feedback lines that name why a submitted cast was refused. */
 const REJECTED_FEEDBACK = [
-  "Select a target first",
-  "Out of range · move closer",
-  "Pulse is recharging",
-  "Global cooldown active",
+  "Select a target",
+  "Out of range",
+  "On cooldown",
+  "Global cooldown",
   "Already casting",
   "Not enough resource",
   "Stand still to cast",
-  "Casting locked out",
-  "Line of sight blocked by pillar",
+  "Locked out",
+  "Line of sight blocked",
   FACING_AWAY,
-  "Too close · back off",
-  "You have no summons for that",
-  "You can't do that while rooted",
+  "Too close",
+  "No summons",
+  "Rooted",
   "Can't target that location",
   "Aim at the ground",
-  "Round complete · reset to play again",
-  "You are defeated · your team fights on",
-  "Command rejected",
+  "Round complete",
+  "You are defeated",
+  "Not possible now",
 ];
 
 // Observe only submitted attempts, never turn passive availability into an error.

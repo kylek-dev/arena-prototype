@@ -26,9 +26,7 @@ export function InventoryWindow() {
       className="inventory-window kit-tabbed"
     >
       {me && !me.account ? (
-        <p className="play-status inventory-message">
-          Log in on the launcher page to keep levels and items.
-        </p>
+        <p className="play-status inventory-message">Log in from the launcher to earn items.</p>
       ) : (
         <Inventory />
       )}

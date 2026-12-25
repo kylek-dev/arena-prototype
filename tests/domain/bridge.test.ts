@@ -684,10 +684,10 @@ describe("engine snapshot boundary", () => {
   });
 
   it("has explicit availability for every unsupported activation state", () => {
-    expect(availability(null)).toBe("Loading arena");
+    expect(availability(null)).toBe("Loading");
     expect(availability(snapshot({ selected: false }))).toBe("Select a target");
     expect(availability(snapshot({ won: true }))).toBe("Round complete");
-    expect(availability(snapshot({ cooldown: 0.6 }))).toContain("Recharging");
+    expect(availability(snapshot({ cooldown: 0.6 }))).toContain("Cooldown · ");
     expect(canActivate(snapshot({ attackStatus: "Out of range" }))).toBe(false);
     expect(canActivate(snapshot({ attackStatus: "Line of sight blocked" }))).toBe(false);
     expect(canActivate(snapshot())).toBe(true);

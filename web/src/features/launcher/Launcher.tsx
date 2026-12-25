@@ -26,8 +26,8 @@ type Entry = {
   /** Its key, shown small in the corner (and as the button until its icon exists). */
   letter: string;
   name: string;
-  /** The full tooltip: what the window is for, or why it is not available. */
-  hint: string;
+  /** What the tooltip says in place of the name: news, or why it is not available. */
+  hint?: string;
   open: boolean;
   disabled: boolean;
   toggle: () => void;
@@ -36,7 +36,7 @@ type Entry = {
 };
 
 /** The in-game launcher (playtest inbox): a row of icon buttons, each with
- * its key in the corner and a full tooltip, that open the Play, Friends, Hub,
+ * its name in a tooltip, that open the Play, Friends, Hub,
  * Character, Inventory, Spells and Rites windows, and last the game menu.
  * Character's letter is its key, U (ADR 0153). The appearance and the forge
  * have no button: they open at their stations in the hub (ADR 0193).
@@ -64,7 +64,6 @@ export function Launcher() {
       id: "play",
       letter: "P",
       name: "Play",
-      hint: "Play: practice, join a public queue, or host a custom match.",
       open: play,
       disabled: false,
       toggle: () => (play ? playWindowVisible.set(false) : openPlay()),
@@ -73,7 +72,6 @@ export function Launcher() {
       id: "friends",
       letter: "F",
       name: "Friends",
-      hint: "Friends: view your friends, add players, and manage requests.",
       open: friends,
       disabled: false,
       toggle: () => friendsWindowVisible.set(!friends),
@@ -82,7 +80,6 @@ export function Launcher() {
       id: "hub",
       letter: "H",
       name: "Hub",
-      hint: "Hub: the players around you. Whisper to them, invite them, add them as friends or block them.",
       open: hub,
       disabled: false,
       toggle: () => hubWindowVisible.set(!hub),
@@ -91,7 +88,6 @@ export function Launcher() {
       id: "character",
       letter: "U",
       name: "Character",
-      hint: "Character: your class, its stats and its guide.",
       open: character,
       disabled: false,
       toggle: () => characterWindowVisible.set(!character),
@@ -100,7 +96,7 @@ export function Launcher() {
       id: "inventory",
       letter: "I",
       name: "Inventory",
-      hint: unseen ? "Inventory: new item." : "Inventory: your bags, infusions and titles.",
+      hint: unseen ? "Inventory: new item" : undefined,
       open: inventory,
       disabled: false,
       toggle: () => inventoryWindowVisible.set(!inventory),
@@ -110,9 +106,7 @@ export function Launcher() {
       id: "spells",
       letter: "S",
       name: "Spells",
-      hint: spectating
-        ? "Spells are unavailable while spectating."
-        : "Spells: drag spells onto your action bars.",
+      hint: spectating ? "Not available while spectating." : undefined,
       open: panel === "spellbook",
       disabled: spectating,
       toggle: () => setPanel(panel === "spellbook" ? null : "spellbook"),
@@ -121,9 +115,7 @@ export function Launcher() {
       id: "rites",
       letter: "R",
       name: "Rites",
-      hint: spectating
-        ? "Rites are unavailable while spectating."
-        : "Rites: write your own casting orders and put them on your action bars.",
+      hint: spectating ? "Not available while spectating." : undefined,
       open: rites,
       disabled: spectating,
       toggle: () => ritesWindowVisible.set(!rites),
@@ -132,7 +124,6 @@ export function Launcher() {
       id: "menu",
       letter: menuKey ? shortLabel(menuKey) : "",
       name: "Game menu",
-      hint: "Game menu: settings, key bindings, and leaving the game.",
       open: panel === "menu" || panel === "settings",
       disabled: false,
       toggle: () => setPanel("menu"),
@@ -148,7 +139,7 @@ export function Launcher() {
         {entries.map((entry) => {
           const icon = MENU_ICONS[entry.id];
           return (
-            <Hint key={entry.id} text={entry.hint} side="top">
+            <Hint key={entry.id} text={entry.hint ?? entry.name} side="top">
               <button
                 type="button"
                 className="launcher-button"

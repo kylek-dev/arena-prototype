@@ -33,17 +33,15 @@ it("says every player has joined while the countdown runs", () => {
     ({ phase: "waiting", seat: 0, spectator: false, countdownMs }) as unknown as NetworkStatus;
   const link = (countdownMs: number | null) =>
     ({ phase: "open", attempt: 0, ended: null, status: status(countdownMs) }) as LinkState;
-  expect(matchMessage(link(3000), false, { joined: 2, seats: 2, seat: 0 })?.text).toBe(
-    "Every player has joined · the match is about to begin · you are seat 1.",
-  );
+  expect(matchMessage(link(3000), false, { joined: 2, seats: 2 })?.text).toBe("Starting");
   const watching = {
     ...link(3000),
     status: { ...status(3000), seat: null, spectator: true },
   } as LinkState;
-  expect(matchMessage(watching, false, { joined: 2, seats: 2, seat: null })?.text).toBe(
-    "Spectating · every player has joined · the match is about to begin.",
+  expect(matchMessage(watching, false, { joined: 2, seats: 2 })?.text).toBe(
+    "Spectating · Starting",
   );
-  expect(matchMessage(link(null), false, { joined: 1, seats: 2, seat: 0 })?.text).toBe(
-    "Waiting for every player to join (1 of 2 joined) · you are seat 1…",
+  expect(matchMessage(link(null), false, { joined: 1, seats: 2 })?.text).toBe(
+    "Waiting for players (1 of 2 joined)",
   );
 });

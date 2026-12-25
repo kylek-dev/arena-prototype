@@ -100,32 +100,27 @@ it("offers a friend an invitation, a stranger friendship, and says why not other
   fireEvent.contextMenu(screen.getByText("Ash#1000").closest("button")!);
   expect(items()).toEqual([
     ["Whisper", false],
-    ["Invite to group", false],
+    ["Invite to party", false],
     ["Add friend", true],
-    ["Inspect", true],
     ["Challenge to a 1v1", true],
     ["Focus", false],
     ["Edit layout", false],
   ]);
-  // Not yet available: say so.
-  expect(screen.getByRole("menuitem", { name: /Inspect/ }).textContent).toContain(
-    "not available yet",
-  );
   fake.queue.connect();
   fake.open();
-  fireEvent.click(screen.getByRole("menuitem", { name: /^Invite to group/ }));
+  fireEvent.click(screen.getByRole("menuitem", { name: /^Invite to party/ }));
   expect(fake.sent().at(-1)).toEqual({ type: "invite", handle: "Ash#1000" });
   expect(screen.queryByRole("menu")).toBeNull();
   fireEvent.contextMenu(screen.getByText("Zed#0003").closest("button")!);
   expect(items().slice(0, 3)).toEqual([
     ["Whisper", true],
-    ["Invite to group", true],
+    ["Invite to party", true],
     ["Add friend", false],
   ]);
   expect(screen.getByRole("menuitem", { name: /^Whisper/ }).textContent).toContain(
     "Only friends can be whispered.",
   );
-  expect(screen.getByRole("menuitem", { name: /^Invite to group/ }).textContent).toContain(
+  expect(screen.getByRole("menuitem", { name: /^Invite to party/ }).textContent).toContain(
     "Only friends who are online",
   );
 });
@@ -134,7 +129,7 @@ it("keeps a practice bot to Focus and Edit layout, and the player frame to its o
   engine.set(teamSnapshot(3));
   view();
   fireEvent.contextMenu(screen.getByText("Teammate 1").closest("button")!);
-  expect(screen.getByRole("menuitem", { name: /^Invite to group/ }).textContent).toContain(
+  expect(screen.getByRole("menuitem", { name: /^Invite to party/ }).textContent).toContain(
     "Only players can be invited.",
   );
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
@@ -298,9 +293,8 @@ it("opens from a nameplate with Shift+right-click (without Edit layout); a plain
   });
   expect(items().map(([label]) => label)).toEqual([
     "Whisper",
-    "Invite to group",
+    "Invite to party",
     "Add friend",
-    "Inspect",
     "Challenge to a 1v1",
     "Focus",
   ]);
@@ -354,9 +348,8 @@ it("opens on a party member who is not in this match, and offers Leave party on 
   fireEvent.contextMenu(screen.getByRole("region", { name: "Ash#1000 status" }));
   expect(items()).toEqual([
     ["Whisper", false],
-    ["Invite to group", true],
+    ["Invite to party", true],
     ["Add friend", true],
-    ["Inspect", true],
     ["Challenge to a 1v1", true],
     ["Focus", true],
     ["Edit layout", false],
@@ -385,6 +378,6 @@ it("opens on a party member who is not in this match, and offers Leave party on 
   });
   fireEvent.contextMenu(screen.getByRole("region", { name: "player status" }));
   expect(screen.getByRole("menuitem", { name: /^Leave party/ }).textContent).toContain(
-    "while searching",
+    "Leave the queue first.",
   );
 });

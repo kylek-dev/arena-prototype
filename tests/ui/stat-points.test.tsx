@@ -55,9 +55,9 @@ describe("the Stats section", () => {
     ).toBeTruthy();
     expect(slider("Defense").value).toBe("12");
     expect(screen.getByText(`${total - 12} of ${total} points left`)).toBeTruthy();
-    slide("Ruin", 6);
+    slide("Damage", 6);
     expect(
-      within(screen.getByRole("group", { name: "Ruin" })).getByText(/more damage/),
+      within(screen.getByRole("group", { name: "Damage" })).getByText(/more damage/),
     ).toBeTruthy();
     // Past the points left, the others give theirs.
     slide("Critical strike", total);
@@ -112,7 +112,7 @@ describe("the Character window's stats", () => {
 
   it("are there for a guest, beside the log-in line", async () => {
     await show({ account: null, admin: false, login: true, handle: null, rename_at: null });
-    expect(screen.getByText(/Log in on the launcher page/)).toBeTruthy();
+    expect(screen.getByText(/Log in from the launcher/)).toBeTruthy();
     expect(screen.getByRole("slider", { name: "Defense points" })).toBeTruthy();
   });
 
@@ -120,9 +120,9 @@ describe("the Character window's stats", () => {
     const state = createStore<LinkState>({ phase: "open", attempt: 0, ended: null, status: null });
     networkLink.set({ state } as unknown as Link);
     await show({ account: null, admin: false, login: true, handle: null, rename_at: null });
-    expect(screen.getByText(/apply from your next match/)).toBeTruthy();
+    expect(screen.getByText(/Applies from your next match/)).toBeTruthy();
     act(() => state.set({ ...state.get(), world: true }));
-    expect(screen.queryByText(/apply from your next match/)).toBeNull();
+    expect(screen.queryByText(/Applies from your next match/)).toBeNull();
   });
 });
 

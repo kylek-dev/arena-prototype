@@ -537,7 +537,7 @@ Caddy's local authority signs 12-hour certificates and renews them every
 few hours. A browser that only clicked through the warning for one
 certificate keeps the page open on its old connection, but every new match
 connection gets the renewed certificate and fails (`WebSocket connection …
-failed`, "Connection lost · reconnecting"), with nothing in Caddy's log
+failed`, "Connection lost. Reconnecting…"), with nothing in Caddy's log
 (seen 2026-11-27). Trust the authority's root once instead; it is valid for
 ten years. On WSL2 with Windows browsers (current Windows user only):
 

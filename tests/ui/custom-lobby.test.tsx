@@ -392,7 +392,7 @@ it("handles non-host controls, spectator notices, kicks, and suppresses auto-ope
   // Kicked from the lobby shows the QueueBar warning notice.
   fake.say({ type: "lobby_left", reason: "kicked" });
   expect(screen.queryByRole("dialog")).toBeNull();
-  expect(screen.getByRole("status").textContent).toContain("removed you from the custom lobby");
+  expect(screen.getByRole("status").textContent).toContain("removed you from the lobby");
 });
 
 it("changes class above the lobby, Escape closing the Character window first, and closes it with the lobby", async () => {

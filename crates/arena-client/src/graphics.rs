@@ -111,7 +111,6 @@ impl Shadows {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Settings {
     pub antialiasing: Antialiasing,
-    pub high_detail: bool,
     pub bloom: bool,
     /// Shadow maps on the key light, and how good they are.
     pub shadows: Shadows,
@@ -124,7 +123,6 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             antialiasing: Antialiasing::Msaa4,
-            high_detail: true,
             bloom: true,
             shadows: Shadows::High,
             ambient_occlusion: true,
@@ -139,8 +137,9 @@ impl Default for Settings {
 pub const VALUE_COUNT: usize = 7;
 
 impl Settings {
-    /// `[samples, detail, bloom, shadows on, antialiasing, shadow quality,
-    /// ambient occlusion]`. Missing or invalid values take the defaults; an
+    /// `[samples, unused, bloom, shadows on, antialiasing, shadow quality,
+    /// ambient occlusion]`; the second was the model detail of the stand-in
+    /// characters until ADR 0198. Missing or invalid values take the defaults; an
     /// antialiasing mode, when sent, wins over the older sample count.
     pub fn from_values(values: [Option<f64>; VALUE_COUNT]) -> Self {
         let index = |at: usize, count: usize| {
@@ -162,7 +161,6 @@ impl Settings {
         };
         Self {
             antialiasing: antialiasing.supported(),
-            high_detail: values[1] != Some(0.0),
             bloom: values[2] != Some(0.0),
             shadows,
             ambient_occlusion: values[6] != Some(0.0),
@@ -230,19 +228,15 @@ pub(crate) enum CharacterPart {
 
 #[derive(Resource)]
 pub(crate) struct CharacterMeshes {
-    low: [Handle<Mesh>; 2],
-    high: [Handle<Mesh>; 2],
+    /// A stand-in character's body and head.
+    handles: [Handle<Mesh>; 2],
     applied: Option<Settings>,
 }
 
 impl CharacterMeshes {
     pub fn new(meshes: &mut Assets<Mesh>) -> Self {
         Self {
-            low: [
-                meshes.add(Capsule3d::new(0.5, 1.0)),
-                meshes.add(Sphere::new(0.5).mesh().uv(16, 12)),
-            ],
-            high: [
+            handles: [
                 meshes.add(Capsule3d::new(0.5, 1.0).mesh().longitudes(64).latitudes(32)),
                 meshes.add(Sphere::new(0.5).mesh().uv(48, 32)),
             ],
@@ -250,8 +244,8 @@ impl CharacterMeshes {
         }
     }
 
-    pub fn handles(&self, high_detail: bool) -> &[Handle<Mesh>; 2] {
-        if high_detail { &self.high } else { &self.low }
+    pub fn handles(&self) -> &[Handle<Mesh>; 2] {
+        &self.handles
     }
 }
 
@@ -292,7 +286,6 @@ pub(crate) fn apply(
     mut shadow_map: ResMut<bevy::light::DirectionalLightShadowMap>,
     mut occlusion: ResMut<super::occlusion::Baked>,
     cameras: Query<Entity, With<Camera3d>>,
-    mut parts: Query<(&CharacterPart, &mut Mesh3d)>,
     mut lights: Query<(Entity, &super::lighting::ArenaLight, &mut DirectionalLight)>,
 ) {
     let settings = super::platform::read_graphics();
@@ -326,14 +319,6 @@ pub(crate) fn apply(
         }
     }
     occlusion.enabled = settings.ambient_occlusion;
-    let handles = meshes.handles(settings.high_detail);
-    for (part, mut mesh) in &mut parts {
-        mesh.0 = handles[match part {
-            CharacterPart::Body => 0,
-            CharacterPart::Head => 1,
-        }]
-        .clone();
-    }
     meshes.applied = Some(settings);
 }
 
@@ -390,7 +375,6 @@ mod tests {
         let off = Settings::from_values(values(&[(0, 1.0), (1, 0.0), (2, 0.0)]));
         assert_eq!(off.msaa(), Msaa::Off);
         assert_eq!(off.antialiasing, Antialiasing::Off);
-        assert!(!off.high_detail);
         assert!(!Settings::from_values(values(&[(2, 0.0)])).bloom);
         // Shadows are on at the shipped quality unless the shell says
         // otherwise, as for an older shell.
@@ -466,31 +450,5 @@ mod tests {
             Filter::Gaussian
         );
         assert_eq!(Shadows::High.filtering(Antialiasing::Taa), Filter::Temporal);
-    }
-
-    #[test]
-    fn higher_detail_adds_geometry_without_changing_body_bounds() {
-        let mut assets = Assets::<Mesh>::default();
-        let meshes = CharacterMeshes::new(&mut assets);
-        for index in 0..2 {
-            let low = assets.get(&meshes.low[index]).unwrap();
-            let high = assets.get(&meshes.high[index]).unwrap();
-            assert!(high.count_vertices() > low.count_vertices());
-            let bounds = |mesh: &Mesh| {
-                let bevy::mesh::VertexAttributeValues::Float32x3(positions) =
-                    mesh.attribute(Mesh::ATTRIBUTE_POSITION).unwrap()
-                else {
-                    panic!("expected float positions");
-                };
-                positions.iter().fold(
-                    (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY)),
-                    |(min, max), p| (min.min(Vec3::from(*p)), max.max(Vec3::from(*p))),
-                )
-            };
-            let (low_min, low_max) = bounds(low);
-            let (high_min, high_max) = bounds(high);
-            assert!(low_min.abs_diff_eq(high_min, 0.0001));
-            assert!(low_max.abs_diff_eq(high_max, 0.0001));
-        }
     }
 }

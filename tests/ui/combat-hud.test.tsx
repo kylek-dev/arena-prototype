@@ -132,7 +132,7 @@ it("shows errors only after an attempted cast, refreshes repeated errors and exp
   act(() => engine.set(snapshot({ cooldown: 2 })));
   expect(area.textContent).toBe("");
   act(() => activateSlot("bar-1-s1"));
-  expect(area.textContent).toContain("Recharging");
+  expect(area.textContent).toContain("Cooldown · ");
   act(() => engine.set(snapshot()));
   act(() => activateSlot("bar-1-s1"));
   expect(area.textContent).toBe("");
@@ -169,13 +169,13 @@ it("says a melee blow faces the wrong way, for an ability and for a waiting swin
 });
 
 it("reports authoritative rejections only for submitted casts, not passive feedback", () => {
-  observeCastResult(snapshot({ tick: 31, feedback: "Command rejected" }));
+  observeCastResult(snapshot({ tick: 31, feedback: "Not possible now" }));
   expect(castError.get()).toBeNull();
   activateSlot("bar-1-s1");
-  observeCastResult(snapshot({ tick: 30, feedback: "Command rejected" }));
+  observeCastResult(snapshot({ tick: 30, feedback: "Not possible now" }));
   expect(castError.get()).toBeNull();
-  observeCastResult(snapshot({ tick: 31, feedback: "Command rejected" }));
-  expect(castError.get()?.message).toBe("Command rejected");
+  observeCastResult(snapshot({ tick: 31, feedback: "Not possible now" }));
+  expect(castError.get()?.message).toBe("Not possible now");
   activateSlot("bar-1-s1");
   observeCastResult(snapshot({ tick: 31, cooldown: 1 }));
   expect(castError.get()).toBeNull();
@@ -247,13 +247,13 @@ it("sends a press blocked by the GCD to the cast buffer and watches it until it 
   engine.set(snapshot({ cooldown: 5 }));
   activateSlot("bar-1-s1");
   expect(cast).not.toHaveBeenCalled();
-  expect(castError.get()?.message).toContain("Recharging");
+  expect(castError.get()?.message).toContain("Cooldown · ");
   // With the buffer off, a press during the GCD is rejected locally as before.
   updateConfig((c) => ({ ...c, castBufferMs: 0 }));
   engine.set(onGcd);
   activateSlot("bar-1-s1");
   expect(cast).not.toHaveBeenCalled();
-  expect(castError.get()?.message).toContain("Recharging");
+  expect(castError.get()?.message).toContain("Cooldown · ");
 });
 
 it("marks the slot whose spell the cast buffer holds", () => {

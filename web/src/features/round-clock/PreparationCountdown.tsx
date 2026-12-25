@@ -40,9 +40,7 @@ export function PreparationCountdown() {
       <span key={shown} className="preparation-countdown-seconds">
         {shown}
       </span>
-      <span className="preparation-countdown-detail">
-        Friendly spells only until the gates open
-      </span>
+      <span className="preparation-countdown-detail">Friendly spells only</span>
     </div>
   );
 }

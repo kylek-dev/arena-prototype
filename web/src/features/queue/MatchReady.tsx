@@ -61,9 +61,7 @@ function Window({ queue }: { queue: Queue }) {
         ))}
       </div>
       <p id="match-ready-detail" className="match-ready-detail">
-        {ready.you
-          ? `You have accepted. Waiting for ${ready.total - ready.accepted} more ${ready.total - ready.accepted === 1 ? "player" : "players"} (${ready.progress}).`
-          : `${ready.progress}. Accept within ${ready.seconds} seconds to keep your place in the queue.`}
+        {ready.you ? `Waiting for players: ${ready.progress}` : ready.progress}
       </p>
       {ready.you ? null : (
         <div className="match-ready-actions">

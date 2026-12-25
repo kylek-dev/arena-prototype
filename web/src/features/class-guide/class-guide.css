@@ -64,9 +64,6 @@
 .class-guide-header.has-emblem .class-guide-role-line {
   grid-column: 2 / -1;
 }
-.class-guide-summary {
-  color: var(--gray-12);
-}
 .class-guide-notice {
   padding: 6px 8px;
   color: var(--gray-11);

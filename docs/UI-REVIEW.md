@@ -1104,3 +1104,5 @@ Automated tests and native lab films only: no browser was run.
 - the trail: none at a run, a short torn rag on a swing. Too little or too much?
 - Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
 - a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
+
+2026-12-25: **pending the user's look.** Short texts everywhere and the custom lobby in the stone kit ([ADR 0198](decisions/0198-interface-text.md), BROWSER.md scenario 143). To look at: whether a text is now missed anywhere, the refused-cast words in a fight, "Damage" for the Ruin stat, and the lobby at 1920×1080 and 800×600 with six players.

@@ -90,7 +90,7 @@ it("words a reward and its drop", () => {
   const reward = parseRewarded(REWARDED)!;
   expect(rewardLines(reward)).toEqual([
     "+350 experience",
-    "Level up: 2",
+    "Level 2",
     "+140 Marks",
     "+30 Glory",
     "First win of the day",
@@ -103,7 +103,7 @@ it("words a reward and its drop", () => {
     first_win: false,
     streak: 0,
   })!;
-  expect(rewardLines(capped)).toContain("+0 Glory (weekly cap of 1,000 reached)");
+  expect(rewardLines(capped)).toContain("+0 Glory (weekly cap)");
   expect(rewardLines(capped)).not.toContain("First win of the day");
   const unranked = parseRewarded({ ...REWARDED, glory: 0, streak: 1 })!;
   expect(rewardLines(unranked).some((line) => line.includes("Glory"))).toBe(false);
@@ -111,7 +111,7 @@ it("words a reward and its drop", () => {
   expect(isBigDrop("legendary") && isBigDrop("epic") && !isBigDrop("rare")).toBe(true);
   expect(duplicateText(reward.drop!, 0)).toBeNull();
   expect(duplicateText({ ...reward.drop!, duplicate: true }, 400)).toBe(
-    "Already owned: salvaged into 400 Materials.",
+    "Duplicate: +400 Materials",
   );
   expect(levelText(reward.after)).toBe("Level 2 · 250 / 1,100");
 });
@@ -160,7 +160,7 @@ it("reads an inventory and words the published odds", () => {
   ).toEqual([
     [
       "Chance per queue match",
-      ["Any match", "25%"],
+      ["Per match", "25%"],
       ["Win", "35%"],
       ["Guaranteed after", "5 matches without a drop"],
     ],
@@ -174,8 +174,8 @@ it("reads an inventory and words the published odds", () => {
     ],
     [
       "Epic or legendary",
-      ["Share of your drops now", "14%"],
-      ["Every match without one", "+0.5%"],
+      ["Your chance now", "14%"],
+      ["Added per match without one", "+0.5%"],
       ["Guaranteed within", "198 matches"],
     ],
   ]);
@@ -226,7 +226,7 @@ it("words a reward and a party member's drop for the chat", () => {
   const reward = parseRewarded(REWARDED)!;
   expect(rewardChatLines(reward)).toEqual([
     "Rewards: +350 experience, +140 Marks, +30 Glory (first win of the day, 3 wins in a row).",
-    "Level up! You reached level 2.",
+    "You reached level 2.",
     "You received Rift Bolt: Starfall (legendary spell look).",
   ]);
   const dye = { id: "dye-moss", name: "Moss Dye", kind: "dye", rarity: "common", spell: null };
@@ -241,7 +241,7 @@ it("words a reward and a party member's drop for the chat", () => {
   })!;
   expect(rewardChatLines(duplicate)).toEqual([
     "Rewards: +350 experience, +140 Marks.",
-    "You received Moss Dye (common dye), already owned: salvaged into 5 Materials.",
+    "You received Moss Dye (common dye), a duplicate: +5 Materials.",
   ]);
   expect(partyDropText("Wren#0007", parseDrop({ ...dye, duplicate: false })!)).toBe(
     "Wren#0007 received Moss Dye (common dye).",
@@ -349,8 +349,8 @@ it("reads what the forge made and words every refusal", () => {
   expect(refusalText("too_poor")).toBe("Not enough Materials.");
   expect(refusalText("not_owned")).toBe("You do not own that.");
   expect(refusalText("not_a_glow")).toBe("That is not an infusion.");
-  expect(refusalText(null)).toBe("That did not work. Try again.");
-  expect(refusalText("something_new")).toBe("That did not work. Try again.");
+  expect(refusalText(null)).toBe("Something went wrong. Try again.");
+  expect(refusalText("something_new")).toBe("Something went wrong. Try again.");
 });
 
 it("names each hand a class wears a glow in and lists the glows owned", () => {

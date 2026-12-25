@@ -15,7 +15,7 @@ export function ownSummons(summons: readonly SummonUnit[] | undefined): SummonUn
 /** What a pet's row says of it: its order, or how long a killed
  * companion has before it regrows. */
 export function petStatus(unit: SummonUnit): string {
-  if (unit.regrowMs > 0) return `Regrows in ${Math.ceil(unit.regrowMs / 1000)}s`;
+  if (unit.regrowMs > 0) return `Regrows in ${Math.ceil(unit.regrowMs / 1000)} s`;
   return unit.order;
 }
 

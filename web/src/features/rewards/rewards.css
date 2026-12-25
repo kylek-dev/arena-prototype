@@ -222,14 +222,6 @@
   font-size: 12px;
   color: var(--gray-11);
 }
-.inventory-section-title {
-  margin: 0;
-  color: var(--pal-gold-4);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
 
 /* The published drop rates: a quiet line that opens onto the numbers. */
 .drop-rates {
@@ -473,18 +465,7 @@
   opacity: 0.6;
 }
 
-/* The Titles tab: the name as shown, then each title as it reads. */
-.title-preview {
-  display: grid;
-  gap: 4px;
-  padding: 10px 12px;
-}
-.title-preview-name {
-  font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  color: var(--gray-12);
-}
+/* The Titles tab: each title as it reads with the name. */
 .title-list {
   margin: 0;
   padding: 0;

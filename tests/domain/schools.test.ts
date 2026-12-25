@@ -120,7 +120,7 @@ describe("a published kit", () => {
     const state = adaptSnapshot({ ...snapshot(), maxHealth: 100, spells: kit(["rift_bolt"]) });
     expect(Object.keys(state.spells ?? {})).toEqual(["rift_bolt"]);
     expect(availability(state, "rift_bolt")).toBe("Ready");
-    expect(availability(state, "mend")).toBe("Not in your kit");
+    expect(availability(state, "mend")).toBe("Not your class's spell");
     expect(actionTint(state, "mend")).toBe("unavailable");
     // Keys the page does not know are ignored; a broken entry is not.
     expect(

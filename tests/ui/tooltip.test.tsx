@@ -100,7 +100,7 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
   expect(screen.getByText("1.43 s")).toBeTruthy();
   expect(screen.queryByText("4.5 s")).toBeNull();
   rerender(<SpellDetails state={null} instruction="Drag to place." />);
-  expect(screen.getByText("Loading arena")).toBeTruthy();
+  expect(screen.getByText("Loading")).toBeTruthy();
   // The data's facts need no engine.
   expect(screen.getByText("Cost")).toBeTruthy();
 });
@@ -148,7 +148,7 @@ it("shares spell details across slots and the spellbook, with live status and em
   expect(within(tooltip).getByText("Cost")).toBeTruthy();
   expect(within(tooltip).getByText(spellFacts(spellRow("pulse"))[0].value)).toBeTruthy();
   act(() => engine.set(snapshot({ cooldown: 0.6 })));
-  expect(within(tooltip).getByText("Recharging · 0.6 s")).toBeTruthy();
+  expect(within(tooltip).getByText("Cooldown · 0.6 s")).toBeTruthy();
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Empty slot")).toBeTruthy();
@@ -160,5 +160,5 @@ it("shares spell details across slots and the spellbook, with live status and em
   await user.tab();
   tooltip = await screen.findByRole("tooltip");
   expect(within(tooltip).getByText("Cost")).toBeTruthy();
-  expect(within(tooltip).getByText(/never casts/)).toBeTruthy();
+  expect(within(tooltip).getByText(/Drag to an action slot/)).toBeTruthy();
 });
