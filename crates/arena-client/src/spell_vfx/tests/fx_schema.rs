@@ -262,9 +262,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
             )
         );
     }
-    // Small enough for the web build: the 512 px layers come to under 3.6 MB.
+    // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_600_000 && glb.len() < 300_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 300_000);
 }
 
 #[test]
@@ -423,10 +423,10 @@ fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
         mentions(&with(fields).expect_err(fields), &[named]);
     }
     let errors = refused(
-        "[emitters.gs-cut]\nkind = \"sprite\"",
-        "[emitters.gs-cut]\nkind = \"sprite\"\npaint = \"torn\"",
+        "[emitters.gs-scar]\nkind = \"sprite\"",
+        "[emitters.gs-scar]\nkind = \"sprite\"\npaint = \"torn\"",
     );
-    mentions(&errors, &["gs-cut", "paint", "ribbon"]);
+    mentions(&errors, &["gs-scar", "paint", "ribbon"]);
     // Every other emitter that ships is painted as it was.
     let sprite = fx_data::Paint::Sprite;
     let emitters = Registry::embedded().emitters();

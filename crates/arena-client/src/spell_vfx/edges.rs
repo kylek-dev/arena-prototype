@@ -167,6 +167,14 @@ impl Edges {
         }
     }
 
+    /// Whether `spell`'s aura was drawn on `actor` as it was last drawn.
+    pub(super) fn bore(&self, actor: usize, spell: SpellId) -> bool {
+        self.units.get(actor).is_some_and(|unit| {
+            let borne = unit.borne.iter().flatten();
+            borne.clone().any(|&(of, _)| of == spell)
+        })
+    }
+
     /// Whether `actor`, as last drawn, bore `spell`'s aura with nothing of
     /// its look shown: other auras had its places. Not one that came since.
     pub(crate) fn crowded_out(&self, actor: usize, spell: SpellId) -> bool {

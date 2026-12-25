@@ -113,7 +113,7 @@ pub(crate) struct FxLook {
     #[serde(default)]
     pub impact: Option<ImpactMoment>,
     #[serde(default)]
-    pub aura: Option<Moment>,
+    pub aura: Option<AuraMoment>,
     /// Once as an aura with this look ends on a unit that lives and is
     /// shown ([`super::edges`]).
     #[serde(default)]
@@ -194,8 +194,12 @@ pub(crate) struct FxTint {
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Moment {
+pub(crate) struct AuraMoment {
     pub emit: Vec<String>,
+    /// Whether its bearer's animation stands where the aura found it, for
+    /// one that stops a body dead (a stun).
+    #[serde(default)]
+    pub still: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -482,10 +486,18 @@ pub(crate) enum ShapeName {
     Chunk,
     BrokenRing,
     BrokenDome,
+    // Stones with their light baked in the `rubble` layer, what runs from
+    // a chest to the floor, and a sheet on the floor that turns with its unit.
+    RockA,
+    RockB,
+    RockC,
+    RockD,
+    Pour,
+    Mat,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 23] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -503,6 +515,12 @@ impl ShapeName {
         Self::Chunk,
         Self::BrokenRing,
         Self::BrokenDome,
+        Self::RockA,
+        Self::RockB,
+        Self::RockC,
+        Self::RockD,
+        Self::Pour,
+        Self::Mat,
     ];
 
     /// Its mesh's name in the GLB.
@@ -525,6 +543,12 @@ impl ShapeName {
             Self::Chunk => "chunk",
             Self::BrokenRing => "broken_ring",
             Self::BrokenDome => "broken_dome",
+            Self::RockA => "rock_a",
+            Self::RockB => "rock_b",
+            Self::RockC => "rock_c",
+            Self::RockD => "rock_d",
+            Self::Pour => "pour",
+            Self::Mat => "mat",
         }
     }
 
@@ -739,6 +763,10 @@ pub(crate) struct EmitterFile {
     /// lit as it goes: it breaks, where without it holes spread in it.
     #[serde(default)]
     pub crumble: bool,
+    /// Whether a mesh is a closed, solid thing (a stone): its faces turned
+    /// away from the eye are left out, or they would show through it.
+    #[serde(default)]
+    pub solid: bool,
 }
 
 impl EmitterFile {
@@ -927,6 +955,7 @@ pub(crate) struct Emitter {
     pub wash: f32,
     pub facet: f32,
     pub crumble: bool,
+    pub solid: bool,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -988,6 +1017,8 @@ pub(crate) struct Moments {
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
     pub aura: Vec<u16>,
+    /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
+    pub still: bool,
     pub aura_end: Burst,
     pub ground: Vec<u16>,
     pub ground_open: Burst,
@@ -1161,6 +1192,7 @@ pub(crate) fn resolve_emitters(
             wash: e.wash,
             facet: e.facet,
             crumble: e.crumble,
+            solid: e.solid,
             bend: e
                 .bend
                 .as_ref()
@@ -1207,6 +1239,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
         ground_open: burst(&look.ground_open),
         ground_end: burst(&look.ground_end),
@@ -1510,6 +1543,9 @@ pub(crate) fn check_emitter(
         errors.push(format!(
             "{PATH}: `{at}`: `crumble` breaks a mesh by its `dissolve`, and needs one"
         ));
+    }
+    if e.solid && e.kind != Kind::Mesh {
+        errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(

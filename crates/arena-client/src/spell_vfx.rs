@@ -197,6 +197,9 @@ pub(crate) struct Impact {
     direct: bool,
     seed: u32,
     age: f32,
+    /// Seconds until the blade that deals it is seen on its target
+    /// ([`Effects::meet_blades`]); `None` until it is asked.
+    wait: Option<f32>,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<Began>,
 }
@@ -528,6 +531,39 @@ impl Effects {
         })
     }
 
+    /// `dt` on, the blows of spells wait for the blades that deal them: a
+    /// swing asked for by its blow starts a moment before its blade is on
+    /// the target ([`blades::Blade::until`]), and what the blow does is not
+    /// seen before it lands.
+    fn meet_blades(&mut self, dt: f32) {
+        let blades = &self.blades;
+        for impact in &mut self.impacts {
+            impact.wait = Some(match impact.wait {
+                Some(wait) => (wait - dt).max(0.0),
+                None if impact.direct && matches!(impact.of, Of::Spell(_)) => impact
+                    .actor
+                    .and_then(|actor| blades.get(actor))
+                    .map_or(0.0, |blade| blade.until),
+                None => 0.0,
+            });
+        }
+    }
+
+    /// Whether what lays `caster`'s `spell` on `unit` has yet to be seen to
+    /// arrive, a flight or a blade, and `unit` did not bear it before: its
+    /// aura is not drawn until then.
+    fn unlanded(&self, caster: usize, unit: usize, spell: SpellId) -> bool {
+        let coming = self.impacts.iter().any(|impact| {
+            impact.wait.is_some_and(|wait| wait > 0.0)
+                && (impact.unit, impact.actor, impact.of) == (unit, Some(caster), Of::Spell(spell))
+        }) || self.projectiles.iter().any(|shot| {
+            !shot.back
+                && !shot.empty
+                && (shot.target, shot.actor, shot.spell) == (unit, caster, spell)
+        });
+        coming && !self.edges.bore(unit, spell)
+    }
+
     #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.projectiles.is_empty()
@@ -611,6 +647,7 @@ impl Effects {
             direct: false,
             seed,
             age: 0.0,
+            wait: None,
             began: None,
         });
     }
@@ -627,6 +664,7 @@ impl Effects {
             direct: true,
             seed,
             age: 0.0,
+            wait: None,
             began: None,
         };
         impact.heard(&mut self.moments);
@@ -2273,6 +2311,7 @@ fn build_rest(
 ) {
     let limits = registry.limits;
     let shows = |actor: usize| drawn.at(actor).is_some();
+    practice.vfx.meet_blades(dt);
     let fighters = practice.arena.fighters();
 
     // Cast glows: on the hand of each shown unit casting or channelling.
@@ -2510,13 +2549,25 @@ fn build_rest(
             let covered = fighter.auras.iter().any(|other| {
                 other.caster == aura.caster && registry.look(other.spell).covers(look)
             });
-            if covered {
+            if covered || practice.vfx.unlanded(aura.caster, actor, spell) {
                 continue;
             }
             let Some(part) = look.parts.aura else {
                 continue;
             };
             seen[slot] = Some((spell, by_proc));
+            if look.fx.as_ref().is_some_and(|moments| moments.still) {
+                let holds = &mut practice.vfx.holds;
+                if holds.len() <= actor {
+                    holds.resize(actor + 1, Hold::default());
+                }
+                // Over this frame, whose passing is taken off below, and
+                // the next; it goes on by itself once the aura is gone.
+                holds[actor] = Hold {
+                    wait: 0.0,
+                    left: holds[actor].left.max(dt + 0.02),
+                };
+            }
             // A link with no line between its ends shows whose it is on
             // them: its look's `accent` is its side's colour there.
             let mut colors = look.fx.as_ref().map(|moments| moments.colors);
@@ -3109,6 +3160,7 @@ fn build_rest(
                     // This frame ages it by `dt` yet: to what was left of
                     // the frame, and after a hitch still its first moment.
                     age: (shot.age - flight).min(LANDED) - dt,
+                    wait: Some(0.0),
                     began: None,
                 });
             }
@@ -3221,6 +3273,9 @@ fn build_rest(
         let Some(unit) = drawn.at(impact.unit) else {
             return false;
         };
+        if impact.wait.is_some_and(|wait| wait > 0.0) {
+            return shows(impact.unit);
+        }
         let before = impact.age;
         impact.age += dt;
         let life = part.duration_ms as f32 / 1000.0;

@@ -61,6 +61,9 @@ LAYERS = [
     "scorch-line", "scorch-round", "glass", "spark-streak", "flash", "shockwave",
     "bolt-head", "burst-streaks", "flame-scrap", "fleck", "rough-glass", "broken-pane", "ink",
     "ribbon-ink", "blade-cut",
+    # Stone, steel and torn matter (render_told.py).
+    "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
+    "verdict", "word", "crossed", "reel", "drag",
 ]
 # Layers that repeat both ways and fill their square.
 TILING = ("noise", "glass", "rough-glass", "broken-pane")
@@ -963,6 +966,34 @@ def make_blade_cut() -> np.ndarray:
     return layer(heat, ranks(0.7 * t + 0.9 * edge + 0.8 * near + 0.12 * fine, alpha), alpha)
 
 
+# What of a render's light is full heat: the rest of its range is the body
+# colour's shades. Matter that is black by itself is lit from less.
+TOLD = {"rubble": 0.62, "stones": 0.52, "crater": 0.42, "wound": 0.30, "pour": 0.34, "gobs": 0.34,
+        "cleft": 0.26, "scar": 0.26, "verdict": 0.26, "word": 1.0, "crossed": 1.0, "reel": 0.30,
+        "drag": 0.30}
+
+
+def told(name: str) -> np.ndarray:
+    """A picture of render_told.py's: its light as heat (the shader squares
+    it back), its cover as alpha."""
+    path = Path("target/vfx-cache/told") / f"{name}.npy"
+    if not path.exists():
+        sys.exit(f"{path} is missing: run scripts/vfx/render_told.py {name} first")
+    raw = np.nan_to_num(np.load(path)).astype(np.float64)
+    step = len(raw) // N
+    small = raw.reshape(N, step, N, step, 2).mean(axis=(1, 3))
+    light, cover = small[..., 0], np.clip(small[..., 1], 0, 1)
+    light = light / np.maximum(cover, 1e-3)
+    heat = np.sqrt(np.clip(light / TOLD[name], 0, 1))
+    # It breaks up in lumps, thin parts first.
+    solid = fx_channels.blur(cover.astype(np.float32), 9)
+    erosion = 0.55 * fbm(97 + LAYERS.index(name), 7, 2) + 0.45 * solid
+    out = layer(heat, np.clip(erosion, 0, 1), cover, blue=np.zeros_like(heat))
+    if name != "pour":  # it runs on from its end to its start
+        out[..., 3] *= fx_channels.window(N, 1, 3)
+    return out
+
+
 MAKERS = {
     "noise": make_noise,
     "glow": make_glow,
@@ -998,11 +1029,14 @@ MAKERS = {
 }
 
 # How the review sheet draws the layers that are not fire.
+MAKERS |= {name: (lambda name=name: told(name)) for name in TOLD}
+
 LOOKS = {"smoke": "smoke", "ribbon-energy": "energy", "rift-cut": "energy", "seam-line": "energy",
          "shockwave": "energy", "crack": "energy", "wisp": "energy", "shard": "energy",
          "scorch-line": "scorch", "scorch-round": "scorch", "fleck": "scorch",
          "rough-glass": "energy", "broken-pane": "energy",
-         "ink": "scorch", "ribbon-ink": "scorch", "blade-cut": "energy"}
+         "ink": "scorch", "ribbon-ink": "scorch", "blade-cut": "energy",
+         **dict.fromkeys(TOLD, "glass")}
 
 
 def from_painting(path: Path) -> np.ndarray:
@@ -1037,6 +1071,8 @@ def stored(name: str, data: np.ndarray) -> np.ndarray:
         steps = (127, 127, 127, 127)
     elif name in ("glow", "flash", "mote"):
         steps = (127, 31, 31, 255)
+    elif name in TOLD:
+        steps = (31, 7, 1, 31)  # grainy matter: it hides the steps
     elif name in TILING:
         steps = (63, 15, 15, 31)  # busy all over: coarser, or it packs badly
     else:

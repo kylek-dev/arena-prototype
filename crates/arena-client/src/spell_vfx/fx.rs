@@ -831,7 +831,7 @@ impl Fx {
             // turned at random.
             rot: {
                 let turn = rng.unit() * std::f32::consts::TAU;
-                if upright(e) { 0.0 } else { turn }
+                if upright(e) { e.tilt } else { turn }
             },
             spin: lerp(e.spin, rng.unit()),
             size: (1.0 + e.size_jitter * rng.signed()) * fit * ctx.scale.sqrt(),
@@ -1506,6 +1506,19 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
     }
     for index in 0..shape.positions.len() {
         vertex(out, index, &look);
+    }
+    if e.solid {
+        // What is painted keeps no depth: its far side would lie over it.
+        for face in shape.indices.chunks_exact(3) {
+            let [a, b, c] = [0, 1, 2].map(|k| {
+                let local = spin * (shape.positions[face[k] as usize] * scale);
+                origin + basis * local
+            });
+            if (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
+                out.indices.extend(face.iter().map(|index| base + index));
+            }
+        }
+        return;
     }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
