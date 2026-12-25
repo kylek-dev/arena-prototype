@@ -7,6 +7,7 @@ import { createAccount } from "../../web/src/runtime/account";
 import { installInput } from "../../web/src/runtime/input-router";
 import { beforeMatch, characterKits, customizerVisible } from "../../web/src/state/appearance";
 import { accountService, friendsService } from "../../web/src/state/account";
+import { useStation } from "../../web/src/runtime/stations";
 import { createFriends } from "../../web/src/runtime/friends";
 import { persistence, preferences } from "../../web/src/state/config";
 import { matchQueue } from "../../web/src/state/network";
@@ -117,8 +118,9 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
   expect(screen.getByRole("dialog", { name: "Spells" })).toBeTruthy();
   await user.click(launcher().getByRole("button", { name: "Spells" }));
   expect(interaction.get().panel).toBeNull();
-  await user.click(launcher().getByRole("button", { name: "Customize character" }));
-  expect(customizerVisible.get()).toBe(true);
+  // The look and the forge are the hub's stations' (ADR 0193).
+  for (const gone of ["Customize character", "Forge"])
+    expect(launcher().queryByRole("button", { name: gone })).toBeNull();
 });
 
 it("closes the launcher's windows with Escape before opening the menu", async () => {
@@ -183,7 +185,7 @@ it("is a row of icon buttons in the bottom-right corner, ending with the game me
   render(<App />);
   expect(preferences.get().profiles[0].config.frames.launcher).toMatchObject({ x: 1, y: 1 });
   const buttons = launcher().getAllByRole("button");
-  expect(buttons).toHaveLength(9);
+  expect(buttons).toHaveLength(8);
   // Each button shows only its painted icon: no key on it.
   for (const button of buttons) {
     expect(button.querySelector("img.launcher-icon")).toBeTruthy();
@@ -215,7 +217,6 @@ it("finds each button's icon among the prepared files, by id", () => {
     "inventory",
     "spells",
     "rites",
-    "customize",
     "menu",
   ]);
 });
@@ -253,7 +254,15 @@ it("closes the windows when a full-screen overlay opens, so Escape reaches it", 
   const user = userEvent.setup();
   render(<App />);
   await user.click(launcher().getByRole("button", { name: "Play" }));
-  await user.click(launcher().getByRole("button", { name: "Customize character" }));
+  act(() => {
+    engine.set({
+      ...snapshot(),
+      hub: true,
+      station: { near: "mirror", within: ["mirror"], hovered: null },
+    });
+    useStation("mirror");
+  });
+  expect(customizerVisible.get()).toBe(true);
   expect(playWindowVisible.get()).toBe(false);
   // With a window reopened behind the customizer, Escape still closes the customizer.
   act(() => friendsWindowVisible.set(true));

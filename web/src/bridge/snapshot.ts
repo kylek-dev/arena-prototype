@@ -1,3 +1,4 @@
+import { sameStationView, type StationView, validStationView } from "../domain/stations";
 import {
   isValidActiveCast,
   isValidSpellKey,
@@ -108,6 +109,8 @@ export type Snapshot = {
   /** In a hub world (ADR 0057): no rounds, players friendly to each other,
    * training enemies as the opponents, and a roster that changes. */
   hub?: boolean;
+  /** The hub's stations about the player (ADR 0193); absent elsewhere. */
+  station?: StationView;
   selectedActor?: number | null;
   roster?: RosterEntry[];
   /** A match's standing summons and companions after the players, and each
@@ -729,6 +732,7 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
     next.hoveredUnit !== previous.hoveredUnit ||
+    !sameStationView(next.station, previous.station) ||
     (next.summons?.length ?? 0) !== (previous.summons?.length ?? 0) ||
     next.cooldown > previous.cooldown ||
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
@@ -943,6 +947,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
   }
   const hub = r.hub === true;
   if (r.hub !== undefined && typeof r.hub !== "boolean") throw new Error("Invalid hub flag");
+  if (r.station !== undefined && !(hub && validStationView(r.station)))
+    throw new Error("Invalid station state");
   if (hub && r.spectating === true) throw new Error("Hub worlds have no spectators");
   if (r.nameplates !== undefined) {
     if (
@@ -1208,6 +1214,8 @@ declare global {
       onMapStatus?: (status: unknown) => void;
       /** A right-click on a unit's body in the world (ADR 0146). */
       onInteractUnit?: (tag: UnitTag) => void;
+      /** A click on a station of the hub (ADR 0193). */
+      onInteractStation?: (id: string) => void;
       /** Network match feed: `[generation, ...frames]`, or empty without a match. */
       readNetwork?: () => unknown[];
       sendNetwork?: (frame: Uint8Array) => void;

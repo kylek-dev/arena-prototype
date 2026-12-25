@@ -1,11 +1,15 @@
 import { Button, Text } from "@radix-ui/themes";
 import { useEffect, useRef } from "react";
 import { PRIVACY_URL } from "../../domain/account";
-import { dispatch } from "../../runtime/commands";
 import { LOADING_ACCOUNT } from "../../runtime/account";
-import { enterHub } from "../../runtime/hub";
+import { enterGame } from "../../runtime/hub";
 import { accountService } from "../../state/account";
-import { beforeMatch, enterArena } from "../../state/appearance";
+import {
+  beforeMatch,
+  characterKits,
+  characterMade,
+  customizerVisible,
+} from "../../state/appearance";
 import { engine, error } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
 import { arenaReady } from "../loading/Loading";
@@ -30,12 +34,17 @@ export function LauncherPage() {
   const admin = useStore(account?.state ?? NO_ACCOUNT, (s) => !!s.me?.admin);
   const ready = useStore(engine, (s) => arenaReady(s));
   const failure = useStore(error, (s) => s);
+  // Until this device holds a character, its first one is made from here;
+  // afterwards the hub's mirror changes it (ADR 0193).
+  const creating = useStore(customizerVisible, (v) => v);
+  const made = useStore(characterMade, (v) => v);
+  const kits = useStore(characterKits, (k) => k.length > 0);
   const enter = useRef<HTMLButtonElement>(null);
   // The page takes the keyboard from the hidden arena: Enter is one key away.
   useEffect(() => {
-    if (visible) enter.current?.focus();
-  }, [visible]);
-  if (!visible) return null;
+    if (visible && !creating) enter.current?.focus();
+  }, [visible, creating]);
+  if (!visible || creating) return null;
   return (
     <section className="launcher-page" aria-label="Launcher" data-keyboard-owner="true">
       <header className="launcher-top">
@@ -49,17 +58,21 @@ export function LauncherPage() {
             Meet other players in the hub, queue for matches, or practice on your own.
           </Text>
           <div className="launcher-page-enter">
-            <Button
-              ref={enter}
-              size="4"
-              onClick={() => {
-                enterArena(() => dispatch("reset"));
-                // Into the hub when this server has one (ADR 0056).
-                enterHub();
-              }}
-            >
-              Enter the game
-            </Button>
+            <div className="launcher-page-ways">
+              <Button ref={enter} size="4" onClick={enterGame}>
+                Enter the game
+              </Button>
+              {!made && kits && (
+                <Button
+                  size="4"
+                  variant="surface"
+                  color="gray"
+                  onClick={() => customizerVisible.set(true)}
+                >
+                  Create your character
+                </Button>
+              )}
+            </div>
             <Text size="1" color="gray" role="status">
               {failure
                 ? "The arena could not be started. Enter it to see why."

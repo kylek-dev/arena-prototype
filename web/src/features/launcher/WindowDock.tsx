@@ -12,12 +12,14 @@ import {
   characterWindowVisible,
   classGuide,
   closeClassGuide,
+  forgeWindowVisible,
   friendsWindowVisible,
   hubWindowVisible,
   inventoryWindowVisible,
   playWindowVisible,
   ritesWindowVisible,
 } from "../../state/windows";
+import { ForgeWindow } from "../rewards/ForgeWindow";
 import { InventoryWindow } from "../rewards/InventoryWindow";
 import { CharacterWindow } from "../character/CharacterWindow";
 import { HubWindow } from "../hub/HubWindow";
@@ -30,7 +32,7 @@ import { PlayWindow } from "./PlayWindow";
 import "../../ui/dock.css";
 
 /** The window dock (playtest inbox): Spells, Rites, Friends, Play, Hub, Character,
- * Inventory and the class guide (ADR 0124) open here, at the left middle of the
+ * Inventory, the Forge (ADR 0193) and the class guide (ADR 0124) open here, at the left middle of the
  * screen, each the same size, side by side in that order when several are
  * open. */
 export function WindowDock() {
@@ -41,6 +43,7 @@ export function WindowDock() {
   const play = useStore(playWindowVisible, (v) => v);
   const hub = useStore(hubWindowVisible, (v) => v);
   const inventory = useStore(inventoryWindowVisible, (v) => v);
+  const forge = useStore(forgeWindowVisible, (v) => v);
   const character = useStore(characterWindowVisible, (v) => v);
   const rites = useStore(ritesWindowVisible, (v) => v);
   const guide = useStore(classGuide, (g) => g !== null);
@@ -59,7 +62,17 @@ export function WindowDock() {
   }, [overlay]);
   const showSpells = spells && !spectating;
   const showRites = rites && !spectating;
-  if (!showSpells && !showRites && !friends && !play && !hub && !character && !inventory && !guide)
+  if (
+    !showSpells &&
+    !showRites &&
+    !friends &&
+    !play &&
+    !hub &&
+    !character &&
+    !inventory &&
+    !forge &&
+    !guide
+  )
     return null;
   return (
     <div className={overlay ? "window-dock raised" : "window-dock"}>
@@ -80,6 +93,7 @@ export function WindowDock() {
       {hub && <HubWindow />}
       {character && <CharacterWindow />}
       {inventory && <InventoryWindow />}
+      {forge && <ForgeWindow />}
       {guide && <ClassGuideWindow />}
     </div>
   );

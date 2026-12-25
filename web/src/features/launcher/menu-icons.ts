@@ -11,7 +11,6 @@ export const MENU_IDS = [
   "inventory",
   "spells",
   "rites",
-  "customize",
   "menu",
 ] as const;
 export type MenuId = (typeof MENU_IDS)[number];

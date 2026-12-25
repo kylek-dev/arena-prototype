@@ -16,7 +16,7 @@ import { isHandle } from "../domain/handles";
 import { isQueueMode, queueBlocked, queueId, type QueueMode } from "../domain/matchmaking";
 import type { Queue } from "./matchmaking";
 import { debugEnabled, diagnosticsVisible } from "./diagnostics";
-import { characterKits, customizerVisible } from "../state/appearance";
+import { customizerVisible } from "../state/appearance";
 import { accountService } from "../state/account";
 import { mapEditorVisible } from "../state/map-editor";
 import { networkLink } from "../state/network";
@@ -130,19 +130,6 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
     },
   },
   {
-    name: "customize",
-    description: "Customize your character.",
-    run(_, ctx) {
-      if (!characterKits.get().length)
-        ctx.say("Customization is unavailable because no character is loaded.");
-      else
-        outsideMatch(ctx, "Customizing", () => {
-          setPanel(null);
-          customizerVisible.set(true);
-        });
-    },
-  },
-  {
     name: "layout",
     description: "Move and scale frames, bars and this chat box.",
     run(_, ctx) {
@@ -218,8 +205,7 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "inventory",
     aliases: ["inv"],
-    description:
-      "Open the Inventory window: bags, infusions, forge, titles, collection and currencies.",
+    description: "Open the Inventory window: bags, infusions, titles, collection and currencies.",
     run: () => inventoryWindowVisible.set(true),
   },
   {

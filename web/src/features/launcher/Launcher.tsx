@@ -1,8 +1,6 @@
-import { inMatch as inMatchOf } from "../../domain/network";
 import { Hint } from "../../ui/Tooltip";
 import { Placed } from "../../ui/Placed";
 import { updateConfig, useConfigSelector } from "../../state/config";
-import { characterKits, customizerVisible } from "../../state/appearance";
 import { networkLink } from "../../state/network";
 import { engine, interaction, setPanel } from "../../state/session";
 import { createStore, useStore } from "../../state/store";
@@ -39,8 +37,9 @@ type Entry = {
 
 /** The in-game launcher (playtest inbox): a row of icon buttons, each with
  * its key in the corner and a full tooltip, that open the Play, Friends, Hub,
- * Character, Inventory, Spells, Rites and Customize windows, and last the
- * game menu. Character's letter is its key, U, as C is Customize's (ADR 0153).
+ * Character, Inventory, Spells and Rites windows, and last the game menu.
+ * Character's letter is its key, U (ADR 0153). The appearance and the forge
+ * have no button: they open at their stations in the hub (ADR 0193).
  * A button whose icon (menu-icons.ts) is not made yet shows its letter.
  * Its own frame, movable with the layout editor; the chat is independent. */
 export function Launcher() {
@@ -54,10 +53,7 @@ export function Launcher() {
   const character = useStore(characterWindowVisible, (v) => v);
   const rites = useStore(ritesWindowVisible, (v) => v);
   const unseen = useStore(inventoryUnseen, (v) => v);
-  const customizing = useStore(customizerVisible, (v) => v);
-  const kits = useStore(characterKits, (k) => k.length > 0);
   const link = useStore(networkLink, (l) => l);
-  const inMatch = useStore(link?.state ?? NO_LINK, inMatchOf);
   const statusSpectator = useStore(link?.state ?? NO_LINK, (s) => Boolean(s.status?.spectator));
   const engineSpectating = useStore(engine, (s) => Boolean(s?.spectating));
   const spectating = statusSpectator || engineSpectating;
@@ -105,8 +101,8 @@ export function Launcher() {
       letter: "I",
       name: "Inventory",
       hint: unseen
-        ? "Inventory: a new item has arrived. Your bags, infusions, forge, titles and collection."
-        : "Inventory: your bags, infusions, forge, titles and collection.",
+        ? "Inventory: a new item has arrived. Your bags, infusions, titles and collection."
+        : "Inventory: your bags, infusions, titles and collection.",
       open: inventory,
       disabled: false,
       toggle: () => inventoryWindowVisible.set(!inventory),
@@ -133,22 +129,6 @@ export function Launcher() {
       open: rites,
       disabled: spectating,
       toggle: () => ritesWindowVisible.set(!rites),
-    },
-    {
-      id: "customize",
-      letter: "C",
-      name: "Customize character",
-      hint: !kits
-        ? "Customization is unavailable because no character is loaded."
-        : inMatch
-          ? "Customization is unavailable during a match."
-          : "Customize character: change your fighter's appearance.",
-      open: customizing,
-      disabled: !kits || inMatch,
-      toggle: () => {
-        setPanel(null);
-        customizerVisible.set(!customizing);
-      },
     },
     {
       id: "menu",

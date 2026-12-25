@@ -477,61 +477,63 @@
   color: var(--gray-11);
 }
 
-/* The Forge tab (ADR 0150): square rows like the item list, the rarity's colour on the name only. */
-.forge ul {
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.forge-row {
-  display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 12px;
-  padding: 4px 8px;
-  font-size: 13px;
-}
-.forge-name {
-  color: var(--rarity);
-}
-.forge-row > .item-icon {
-  width: 28px;
-  height: 28px;
-  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
-}
-.forge-label {
-  display: grid;
-  min-width: 0;
-}
-.forge-name {
-  white-space: nowrap;
+/* The forge's window (ADR 0193): the infusions' list, and under it the
+   wallet beside the button that forges. */
+.forge-window .dock-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-right: 0;
+  padding: 12px 0 0;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.forge-kind,
-.forge-owned {
-  color: var(--gray-11);
-  font-size: 12px;
+.forge-window .dock-window-body > :not(.forge) {
+  margin-inline: 14px;
 }
-.forge-kind,
+.forge {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.forge-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  /* The scrollbar keeps clear of the window's frame. */
+  --kit-panel-right: 10px;
+  margin-right: 4px;
+  padding: 0 10px 0 14px;
+  overflow-y: auto;
+}
 .forge-price {
-  white-space: nowrap;
-}
-.forge-price {
+  font-size: 14px;
   font-variant-numeric: tabular-nums;
-  font-size: 12px;
-  text-align: right;
+  color: var(--pal-obsidian-12);
 }
-.forge-row.short .forge-price {
-  color: var(--gray-11);
+.forge-price[data-short="true"] {
+  color: var(--pal-ember-5);
+}
+.forge-anvil {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 12px;
+  flex: none;
+  margin: 0 2px 1px;
+  padding: 18px 12px 9px;
 }
 .forge-result {
-  margin: 6px 0 0;
+  grid-column: 1 / -1;
+  margin: 0;
   min-height: 1.4em;
-  font-size: 12px;
-  color: var(--gray-11);
+  font-size: 13px;
+  color: var(--pal-gold-5);
+}
+.forge-make {
+  min-width: 140px;
+  min-height: 46px;
+  font: inherit;
+  font-size: 16px;
 }
 /* In-game notices (ADRs 0089, 0090): what a match paid, a rank change and
    a party member's drop, stacked under the queue bar. Square corners and

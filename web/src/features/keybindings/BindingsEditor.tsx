@@ -19,6 +19,7 @@ const NAMES: Record<string, string> = {
   autorun: "Autorun",
   jump: "Jump",
   toggleSheath: "Sheathe / draw weapon",
+  interact: "Interact",
   stopCasting: "Stop casting",
   nextTarget: "Next enemy (in front)",
   previousTarget: "Previous enemy (in front)",
@@ -62,6 +63,7 @@ const GROUPS: { id: string; title: string; actions: string[] }[] = [
       "targetFocus",
       "stopCasting",
       "toggleSheath",
+      "interact",
     ],
   },
   {

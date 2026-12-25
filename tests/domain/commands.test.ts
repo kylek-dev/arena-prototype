@@ -60,7 +60,6 @@ it("builds help from the registry, so every command is listed exactly once", () 
     "spellbook",
     "keybinds",
     "settings",
-    "customize",
     "layout",
     "queue",
     "lobby",

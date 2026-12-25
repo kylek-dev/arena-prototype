@@ -13,6 +13,8 @@ export const inventoryWindowVisible = createStore(false);
 export type InventoryTab = "bags" | "infusions" | "forge" | "titles" | "collection";
 /** The Inventory window's tab, kept while it is closed. */
 export const inventoryTab = createStore<InventoryTab>("bags");
+/** The hub's forge (ADR 0193): opened at its station only. */
+export const forgeWindowVisible = createStore(false);
 /** U: the character, its level and ranked standings (ADRs 0089, 0153). */
 export const characterWindowVisible = createStore(false);
 export type PlayTab = "practice" | "queue" | "host" | "class";
@@ -44,12 +46,14 @@ export function closeLauncherWindows() {
     friendsWindowVisible.get() ||
     hubWindowVisible.get() ||
     inventoryWindowVisible.get() ||
+    forgeWindowVisible.get() ||
     characterWindowVisible.get() ||
     ritesWindowVisible.get() ||
     classGuide.get() !== null;
   classGuide.set(null);
   playWindowVisible.set(false);
   inventoryWindowVisible.set(false);
+  forgeWindowVisible.set(false);
   characterWindowVisible.set(false);
   friendsWindowVisible.set(false);
   hubWindowVisible.set(false);

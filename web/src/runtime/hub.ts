@@ -3,9 +3,10 @@
 // The door places the page in a world and hands over a ticket, which is
 // joined like a match (`start.ts`).
 
-import { closeOverlays, returnToLauncher } from "../state/appearance";
+import { closeOverlays, enterArena, returnToLauncher } from "../state/appearance";
 import { matchQueue, networkLink } from "../state/network";
 import { prematch } from "../state/session";
+import { dispatch } from "./commands";
 
 /** `?vfxlab=` opens the engine's effects lab (ADR 0130), which never joins
  * a world: asking the door for the hub would leave its cover up for good. */
@@ -17,6 +18,13 @@ export function enterHub(friend?: string) {
   if (vfxLabOpen()) return false;
   const queue = matchQueue.get();
   return !!queue && queue.joinHub(friend);
+}
+
+/** From the launcher page into the game: a fresh round, and the hub when
+ * this server has one (ADR 0056). */
+export function enterGame() {
+  enterArena(() => dispatch("reset"));
+  enterHub();
 }
 
 /** After a match: back to the hub, or to the launcher page without a door. */

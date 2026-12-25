@@ -500,6 +500,7 @@ export function validateConfig(value: unknown): Config {
     "toggleEnemyNameplates",
     "toggleFriendlyNameplates",
     "toggleSheath",
+    "interact",
     "previousTarget",
     "inventory",
     "character",

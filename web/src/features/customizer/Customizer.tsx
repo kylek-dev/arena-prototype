@@ -24,12 +24,15 @@ import {
 import {
   appearance,
   appearanceSaveError,
+  beforeMatch,
   characterKits,
   customizerVisible,
+  finishCharacter,
   PREVIEW_PITCH_LIMIT,
   preview,
   updateAppearance,
 } from "../../state/appearance";
+import { enterGame } from "../../runtime/hub";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { ancestryNames, bodyNames, describe, optionName, variantName } from "./labels";
@@ -494,10 +497,18 @@ export function Customizer() {
   const kits = useStore(characterKits, (k) => k);
   const look = useStore(appearance, (a) => a);
   const saveError = useStore(appearanceSaveError, (e) => e);
+  const first = useStore(beforeMatch, (v) => v);
   const [tab, setTab] = useState<Tab>("body");
   const kit = selectKit(kits, look);
   if (!visible || !kit) return null;
   const close = () => customizerVisible.set(false);
+  // The first creation, from the launcher page, goes on into the game.
+  const done = () => {
+    if (first) {
+      finishCharacter();
+      enterGame();
+    } else close();
+  };
   return (
     <div className="customizer">
       <Stage />
@@ -557,7 +568,7 @@ export function Customizer() {
             Reset
           </Button>
           <span className="customizer-footer-gap" />
-          <Button onClick={close}>Done</Button>
+          <Button onClick={done}>{first ? "Enter the game" : "Done"}</Button>
         </footer>
       </aside>
     </div>

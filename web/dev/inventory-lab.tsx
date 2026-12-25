@@ -3,7 +3,8 @@
  * dev`, then open http://127.0.0.1:8000/dev/inventory.html. A fixture door
  * answers the page's requests in the door's own format, so the windows run
  * their real code: `?tab=bags|infusions|forge|titles|collection` picks the
- * Inventory tab, `?character` opens the Character window beside it, and
+ * Inventory tab, `?character` opens the Character window beside it, `?forge` the hub's
+ * forge alone with its prompt behind it (ADR 0193), and
  * `?empty` gives a fresh account, `?guest` a guest, and `?scale=0.6` to 1.6
  * the interface scale. Wearing, forging and titles work against
  * the fixture. Not part of the production build (vite.config.ts lists its
@@ -16,14 +17,18 @@ import { createRoot } from "react-dom/client";
 import { WindowDock } from "../src/features/launcher/WindowDock";
 import { createAccount } from "../src/runtime/account";
 import { accountService } from "../src/state/account";
+import { characterKits } from "../src/state/appearance";
 import { classChoice } from "../src/state/class-choice";
 import {
   characterWindowVisible,
+  forgeWindowVisible,
   inventoryTab,
   inventoryWindowVisible,
   type InventoryTab,
 } from "../src/state/windows";
 import "../src/styles/global.css";
+import { StationPrompt } from "../src/features/stations/StationPrompt";
+import { engine } from "../src/state/session";
 import { TooltipProvider } from "../src/ui/Tooltip";
 
 const query = new URLSearchParams(location.search);
@@ -156,7 +161,15 @@ window.fetch = async (input, init) => {
 
 classChoice.set("nightblade");
 inventoryTab.set((query.get("tab") as InventoryTab | null) ?? "bags");
-inventoryWindowVisible.set(!query.has("only-character"));
+inventoryWindowVisible.set(!query.has("only-character") && !query.has("forge"));
+forgeWindowVisible.set(query.has("forge"));
+if (query.has("forge"))
+  engine.set({
+    hub: true,
+    station: { near: "mirror", within: ["mirror"], hovered: null },
+    player: { health: 100 },
+  } as unknown as ReturnType<typeof engine.get>);
+characterKits.set([{}] as unknown as ReturnType<typeof characterKits.get>);
 characterWindowVisible.set(query.has("character") || query.has("only-character"));
 const account = createAccount({
   fetch: (url, request) => window.fetch(url, request),
@@ -185,6 +198,7 @@ createRoot(document.getElementById("lab")!).render(
   >
     <TooltipProvider>
       <WindowDock />
+      <StationPrompt />
     </TooltipProvider>
   </Theme>,
 );
