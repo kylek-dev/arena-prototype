@@ -675,7 +675,8 @@
     color-mix(in srgb, var(--spark) 35%, transparent),
     transparent
   );
-  animation: bar-spark-flicker 1.8s ease-in-out infinite;
+  /* Its flicker is written ten times a second (spark-flicker.ts): Chrome
+     restyles a running animation at every frame (ADR 0204). */
 }
 .bar-spark::before {
   content: "";
@@ -717,11 +718,6 @@
 :is(.resource-fill, .second-resource-fill) .bar-spark::after,
 .cast-fill .bar-spark::after {
   height: calc(100% + 2px);
-}
-@keyframes bar-spark-flicker {
-  50% {
-    opacity: 0.7;
-  }
 }
 
 /* A heal: the health grows, with a pale wave running ahead of it. */
@@ -1208,7 +1204,6 @@
 /* Endless motion stops for players who ask for less; one-off reactions
    (heals, hits, cast endings) stay, as they carry information. */
 @media (prefers-reduced-motion: reduce) {
-  .bar-spark,
   .unit-frame.low-health :is(.health-track, .unit-socket),
   .unit-frame.low-resource .resource-track,
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {

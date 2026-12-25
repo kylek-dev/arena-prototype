@@ -252,7 +252,6 @@ button.nameplate .nameplate-cast {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nameplate .bar-spark,
   .nameplate.low-health,
   button.nameplate[aria-pressed="true"]::before {
     animation: none;
