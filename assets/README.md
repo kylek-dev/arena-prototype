@@ -141,37 +141,39 @@ default `../pitborn-assets/audio/` beside the repository.
 The 22 sounds that `assets/data/ui-sounds.json` names ([ADR 0197](../docs/decisions/0197-interface-sounds.md)).
 
 - **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
-  user's account on 2026-12-24: 90 takes, 1,218 credits of the 3,000 the user
+  user's account on 2026-12-24: 126 takes, 2,058 credits of the 3,000 the user
   allowed. Prompts, costs and all takes are private, in `~/dev/pitborn-gen/audio/ui`.
-- **Chosen by measurement** (`scripts/audio/ui_sounds.py`), not yet heard by the user.
-- **Made ready** by the same script: one channel, trimmed, faded, matched in
+- **Chosen by measurement** (`scripts/audio/ui_sounds.py`). The user then heard
+  the first 90: they kept twelve sounds, picked `window-open` 3 and refused nine,
+  which were made again as orchestral cues (takes 11 to 14) and are not yet heard.
+- **Made ready** by the same script: one channel (the cues two), trimmed, faded, matched in
   loudness. The terms are those of the spell sounds above: used in the game,
   never offered as files, so none is in this repository.
 
 | Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
 | --- | --- | --- |
-| `ui/window-open` | `window-open-1.mp3`, `a7fcf08672fd4b2490fee9fbc4b8bbaa80000b4cc63410cc05fe737fa4628ff3` | `6dbac457fcbceeb9c5e0001b26b0963d763a63f18ba63d947370c5451cc455be` |
-| `ui/window-close` | `window-close-1.mp3`, `a376ab4cd8aea1665ad204128bc03b25807d3fa4d5db1000c094e964a0dbcd55` | `661ef67bfee349c77f26a9c482de0b7d41a9ff2c72d5bc59574f1af31920c656` |
-| `ui/tab` | `tab-3.mp3`, `baef2eccd359ec74ca7ff5773ee29c2c90101374e04b677538e7536322b51d7b` | `3d5490da41b6aa42e4fa0a0a958fe0dee44477f228a5fd52710290539ad62250` |
-| `ui/press` | `press-4.mp3`, `c890881e587282da4a0893515c72b4b77ecd3880cc32d0ed48f273fa2b93a3db` | `b50ff4e9a6dd49817961b805cb98a1e777ab04f2a3033b3b205532a73be1f51e` |
-| `ui/confirm` | `confirm-6.mp3`, `71175d78839d231629130cb560895968bc4390e8171e721c6bd060025e8ccc0b` | `ffa071cd85a49eb21747950a92d73fd4437fb3dad33124b7b64d2f91ad0e9420` |
-| `ui/toggle` | `toggle-6.mp3`, `01eca6ae5ddfb133639f97a5cd4ed21957e34eed61202a219062fe0400a4c61a` | `58530b03c50f671debd070cb2725f7128760b6eb8534722cea81edee657fefcb` |
-| `ui/page` | `page-1.mp3`, `e4015969cdf06743b8074bca768d11c2b3f050985396a6749594bd22ecdb3fa0` | `6c04d1ef0edf735b66dd2f6e9cb88449d0f87362a3043ecb99946534903d2cd3` |
-| `ui/pick-up` | `pick-up-2.mp3`, `329a5d19c4609aa882188b1342394df79cae0a179aad05b5b604697802e1fbc1` | `9bee60b7f895e0b93cde6b87bff4d4f1dcbb5d3efb6ffcdbda48ae67c8ad7a9f` |
-| `ui/put-down` | `put-down-1.mp3`, `9a003dbc757faa31d7a1682c94ff97a4b6d22ded8f0dbc5fcabfe5703762987e` | `9ab1fa82808666d9654f3c835f769064cf91b3448939be57a42dfa6d5c4af469` |
-| `ui/equip` | `equip-1.mp3`, `d281c90817dfe135df795c98481e5df7fa2b208c268faec359b08c2b60629e0b` | `c0e3f2939fe26bb9a1f560f646590e552aa301639a66a38ae1fae34aac9abb46` |
-| `ui/forge` | `forge-5.mp3`, `8f3d7b4cbccda52aa627a500b397e2d862603e9c407d7474b2d6dc32d369a495` | `a91ed55d7f129248e6dd4b82828c8a15cebd29a21afc3e49a5d0aa6ddc8d2daf` |
-| `ui/denied` | `denied-2.mp3`, `9785f7337462a4e42750e3f4bc1f627a2e058bc49f447747117d475113348eb4` | `77b366f2a1791c4f3adc60565e375e5bd84455016e6a4856bbaeb315c501a136` |
-| `ui/queue-joined` | `queue-joined-1.mp3`, `245b714bb9dd0afee12d1ee6848096f267e5fe7d512352a65801e9ec648d11a4` | `0b1a46cbb3876cbb1a4b3709b0667f5ba18b636036c6bebe63a700f6fb13eb8d` |
-| `ui/match-found` | `match-found-3.mp3`, `e7c121297703981fae410ecc512168f825c88553bdff2167f614ba7927f6d453` | `63b17b95ef10d3767d744b5135d858575afaaad4ad978018348a343bf2c46eba` |
-| `ui/countdown` | `countdown-2.mp3`, `d899539458504a3651b101616c18e8cae9788c09d515c993123f8a4eae5f776b` | `fee8f4542071c652e733354048f08bd4dda3bc60cae0329e058b045e93ba5fc9` |
-| `ui/invite` | `invite-1.mp3`, `d540d6aa9bed2c4a600368b2aad997b5f8a87f07618a984b5fde92ca1c0d70ea` | `067e37cda7ccf7c3e496cc3141964f6d0474564e128ef858733766d5835ba079` |
-| `ui/whisper` | `whisper-2.mp3`, `ef993a7588632ee44e2cfe7a212e91474bf2507a4aa466dc150eb3685a651162` | `f831590aff717e361ce161dd4656cd4e5172abaaba3763e7e5e1240e9b0fcf49` |
-| `ui/reward` | `reward-2.mp3`, `5b9d5a1ff0621a4d9f3195e063cbfdd907398adb03e4654ade3bd9f6c6cd4ca5` | `949410acbd1e299f109cec3130b6d650f3da4af4dba825e8a0a6b0a447cb82f3` |
-| `ui/level-up` | `level-up-3.mp3`, `660fb1c175047cde8bf6d0f1288c2fa1da84e31f9a5d2ea722aa489066ac4000` | `43a524625caf0f96de7816b7ff385b5350f7ca79b5822b466c2945ee025f7d94` |
-| `ui/item-rare` | `item-rare-1.mp3`, `97744102f58beaad1101472f3265920928f1d302a1e6338d7b0c04f55156d6cc` | `99241526fb90dac9353835ce1f9eb1e436a899329b601dafe72dbb0619e0be0d` |
-| `ui/item-epic` | `item-epic-3.mp3`, `06cf0ead52861f7a2f4f5bc5280fda5092384a72661956c4392ff98624c3bef6` | `b6fd798a7e00f29969008967502d46eedb84ba0bb941176f3d954c4833d92e39` |
-| `ui/item-legendary` | `item-legendary-6.mp3`, `feba0f5a8f95c0d12214fc00d3c4212101e923032f7ec66d9f8be56b04ba778e` | `21a35b8ea8767764c0738df1e97693cecbd35c61ff02d03e2c48e73813cc543c` |
+| `ui/window-open` | `window-open-3.mp3`, `9a983663543036254172b3ef107b918e37ed5ef6cc58ad5a23bb673f31cf60a5` | `9665f4da5f42466b4249fb981916d4a71a88281a42d63fc258c911f21f4ef80f` |
+| `ui/window-close` | `window-close-1.mp3`, `a376ab4cd8aea1665ad204128bc03b25807d3fa4d5db1000c094e964a0dbcd55` | `69b9d006ea2cf42e913478edc6fc275fab30c815bc43a0f953f519dfca42970e` |
+| `ui/tab` | `tab-3.mp3`, `baef2eccd359ec74ca7ff5773ee29c2c90101374e04b677538e7536322b51d7b` | `3299a73bdaef8e824b236ea84c7b3e6b247634bcb03fb2cb591b97281fd82210` |
+| `ui/press` | `press-4.mp3`, `c890881e587282da4a0893515c72b4b77ecd3880cc32d0ed48f273fa2b93a3db` | `d7b3be4ea21bde231ce4ac5c1863d3c0bdc74f4ceef1662bbe35f3b633af613e` |
+| `ui/confirm` | `confirm-6.mp3`, `71175d78839d231629130cb560895968bc4390e8171e721c6bd060025e8ccc0b` | `98c83defb0317a32f6888d468d90f48e06a6d7cb878db1b857eeee289fb179f1` |
+| `ui/toggle` | `toggle-6.mp3`, `01eca6ae5ddfb133639f97a5cd4ed21957e34eed61202a219062fe0400a4c61a` | `82fdc13e4d68ed9569f67c874f2f3097c344eb34ce8df71d65d1bc4c4d6f64f8` |
+| `ui/page` | `page-1.mp3`, `e4015969cdf06743b8074bca768d11c2b3f050985396a6749594bd22ecdb3fa0` | `f1d9bcc559f1eca6414ce41acb4ecc6c7d0476697819b0282aa14e84bc230518` |
+| `ui/pick-up` | `pick-up-2.mp3`, `329a5d19c4609aa882188b1342394df79cae0a179aad05b5b604697802e1fbc1` | `66facb0b90f9ed50a354eadc8b042efe2479702e5bdd16fea3d033d3cfa214d0` |
+| `ui/put-down` | `put-down-1.mp3`, `9a003dbc757faa31d7a1682c94ff97a4b6d22ded8f0dbc5fcabfe5703762987e` | `f298dee00751b708f9ea963c0f517a2b4d3e6186f5a4e430aea94d0ee003e81b` |
+| `ui/equip` | `equip-1.mp3`, `d281c90817dfe135df795c98481e5df7fa2b208c268faec359b08c2b60629e0b` | `241849934cb65a2bc30182fa86a1a3953272c02ec43ae28a20f888f382d0c5b7` |
+| `ui/forge` | `forge-5.mp3`, `8f3d7b4cbccda52aa627a500b397e2d862603e9c407d7474b2d6dc32d369a495` | `6744ec7629c44299fb9658a4d14b3ddd66dec5dd19745082d48086e9a453217d` |
+| `ui/denied` | `denied-2.mp3`, `9785f7337462a4e42750e3f4bc1f627a2e058bc49f447747117d475113348eb4` | `269e304d1a141466af9981a7abe9704683b81f684cd89bed665d7bdf5831ba9d` |
+| `ui/queue-joined` | `queue-joined-11.mp3`, `8d62351a804b1cb58434ec09f1ee284728d9fbcc0d62825aee3814f00f6d8559` | `38803923cde581be2def525ad3cb7e44f021e8c6277b4879597b08caf0e0fcdd` |
+| `ui/match-found` | `match-found-13.mp3`, `1b305f2d5cd18be47c737042089fdfecbd649119b10872f3b8e14774b6475ef6` | `986b03061ad437a1fc5d8a2e5c2d87eb79c2575851888ea95ab22876876b70a0` |
+| `ui/countdown` | `countdown-2.mp3`, `d899539458504a3651b101616c18e8cae9788c09d515c993123f8a4eae5f776b` | `8eb2a4affabc3a37c88403364cc717b1f7e078f444e5f710769a1a16c1199c83` |
+| `ui/invite` | `invite-11.mp3`, `3ffafabdb60ceca1aecf69b7c55cf37e33150fc2019a75d7175cfc49cc9d06e6` | `d565ea595097c1e3303f38de7e233a151358c79b049fe7151d379c93a1967fe3` |
+| `ui/whisper` | `whisper-14.mp3`, `548f4741a5c539b413e29782013c3161fcd1cb7ff930ea31b6c146abc84c131c` | `9994aa2df73d5cf1c6152d7dc64e5a2a5ab5613fecf9f47480dae6e2956ffff8` |
+| `ui/reward` | `reward-13.mp3`, `7a6d1f315d3df6d73b49f416f7d6621f822405bbff0ca05bbaebaf9bb369a437` | `6afda20cd99ecb75079d987d73ced319a6d4af06dfc3ec10f3d8f9b4222a9f99` |
+| `ui/level-up` | `level-up-13.mp3`, `69259960e676b37af220f8f9b45130662be3a16875cac47b205e3749801f96ae` | `cebe18ccab00c5b4ba284021431bf19e80aa453d7cf17ce30aa1c40ef3f92e22` |
+| `ui/item-rare` | `item-rare-13.mp3`, `5ebae2e5c1e234ae2864a4e6b0cbd1556d0e820983522e7b0ddc147726709555` | `46d0cc5903203ea2175d05f25c054c789b892aa8a3e459caeda53ff668f3dca6` |
+| `ui/item-epic` | `item-epic-13.mp3`, `7c6f7687587280c19ad13eff05b097fc8a2fcba140f4ebfe98d1dd58e58cc02f` | `fc3e638979c09a6bca84ca00b1dbd10212cbe371c832f8f196cd1d7bc7e7269c` |
+| `ui/item-legendary` | `item-legendary-13.mp3`, `1696342b7357d014f2f6298fa32a55f61cbad8918a48e88e4614c177cb4cef80` | `11f57990a5bf813659e42bc2fefd9856a58e4f85db489ec4f067f3391badfe63` |
 
 ## Spell effect textures and shapes (2026-12-17)
 

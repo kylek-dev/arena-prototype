@@ -27,7 +27,7 @@
     "item_legendary": {"sound": "item-legendary", "level": 1, "speed": 1, "priority": 95, "every_ms": 3000, "pitch": 0}
   },
   "sounds": {
-    "window-open": {"length_ms": 480, "gain": 0.0313},
+    "window-open": {"length_ms": 480, "gain": 0.0361},
     "window-close": {"length_ms": 276, "gain": 0.0413},
     "tab": {"length_ms": 180, "gain": 0.0423},
     "press": {"length_ms": 97, "gain": 0.0467},
@@ -39,15 +39,15 @@
     "equip": {"length_ms": 560, "gain": 0.0264},
     "forge": {"length_ms": 1141, "gain": 0.0407},
     "denied": {"length_ms": 240, "gain": 0.0527},
-    "queue-joined": {"length_ms": 574, "gain": 0.0329},
-    "match-found": {"length_ms": 1059, "gain": 0.067},
+    "queue-joined": {"length_ms": 1407, "gain": 0.0341},
+    "match-found": {"length_ms": 2633, "gain": 0.0426},
     "countdown": {"length_ms": 224, "gain": 0.0718},
-    "invite": {"length_ms": 714, "gain": 0.0846},
-    "whisper": {"length_ms": 480, "gain": 0.0239},
-    "reward": {"length_ms": 513, "gain": 0.0588},
-    "level-up": {"length_ms": 1729, "gain": 0.0618},
-    "item-rare": {"length_ms": 478, "gain": 0.078},
-    "item-epic": {"length_ms": 1138, "gain": 0.0609},
-    "item-legendary": {"length_ms": 2347, "gain": 0.0706}
+    "invite": {"length_ms": 927, "gain": 0.0281},
+    "whisper": {"length_ms": 723, "gain": 0.0223},
+    "reward": {"length_ms": 1106, "gain": 0.0236},
+    "level-up": {"length_ms": 2565, "gain": 0.0522},
+    "item-rare": {"length_ms": 1413, "gain": 0.0271},
+    "item-epic": {"length_ms": 2240, "gain": 0.0409},
+    "item-legendary": {"length_ms": 3188, "gain": 0.0478}
   }
 }

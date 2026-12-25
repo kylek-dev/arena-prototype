@@ -6,7 +6,7 @@
     $R scripts/audio/ui_sounds.py measure  [NAME...]
     $R scripts/audio/ui_sounds.py choose   NAME=TAKE...
     $R scripts/audio/ui_sounds.py apply
-    $R scripts/audio/ui_sounds.py page OUT.html
+    $R scripts/audio/ui_sounds.py page OUT.html [NAME...]
 
 The plan (prompts, lengths, loudness, the credit budget), the takes, what they
 cost and the choices are private: `$PITBORN_TAKES/ui/` (default
@@ -14,7 +14,8 @@ cost and the choices are private: `$PITBORN_TAKES/ui/` (default
 makes a take that exists and stops before the budget could be passed. `apply`
 trims, fades and matches the chosen takes, writes them to the private folder
 (`audio/ui/NAME.ogg`) and their length and gain into assets/data/ui-sounds.json.
-`page` makes one HTML file with every take, as the game would play it.
+`page` makes one HTML file with the takes as the game plays them, and their
+prompts.
 """
 import base64
 import html
@@ -67,11 +68,23 @@ def spent():
     return sum(json.loads(row)['credits'] for row in LOG.read_text().splitlines()) if LOG.exists() else 0
 
 
+def takes(name, part):
+    """The takes made for the plan's prompts: number and prompt. `first` is
+    the first one's number, where a round of earlier ones was refused."""
+    return list(enumerate(part['prompts'], part.get('first', 1)))
+
+
+def full(data, part, text):
+    """A prompt as it is sent: a small sound, or a cue (`cue = true`), which is
+    music and has a style of its own."""
+    return text + data['cue_style' if part.get('cue') else 'style']
+
+
 def generate(names):
     data = plan()
-    jobs = [(name, version, part['seconds'], text + data['style'])
+    jobs = [(name, version, part['seconds'], full(data, part, text))
             for name, part in data['sounds'].items() if not names or name in names
-            for version, text in enumerate(part['prompts'], 1) if not take(name, version).exists()]
+            for version, text in takes(name, part) if not take(name, version).exists()]
     if any(len(text) > MOST_TEXT for *_, text in jobs):
         raise SystemExit(f'a prompt is over {MOST_TEXT} characters')
     need = sum(seconds for _, _, seconds, _ in jobs) * CREDITS_A_SECOND
@@ -106,22 +119,28 @@ def generate(names):
     print(f'spent in all: {spent()} of {data["budget"]}')
 
 
-def trim(x, keep_ms):
-    """The louder channel (a sum may cancel: some takes are wide), from just
-    before the attack, at most `keep_ms`, faded out, at PEAK."""
-    x = x[:, [int((x ** 2).sum(axis=0).argmax())]]
+def trim(x, keep_ms, wide=False):
+    """From just before the attack, at most `keep_ms`, faded out, at PEAK. A
+    small sound keeps its louder channel alone (a sum may cancel), a cue both."""
+    if not wide:
+        x = x[:, [int((x ** 2).sum(axis=0).argmax())]]
     level = np.abs(x).max(axis=1)
     start = max(0, int(np.argmax(level > 0.06 * level.max())) - LEAD)
     x = x[start:]
-    x = x[:min(int(keep_ms / 1000 * RATE), taste.last(x) + int(0.03 * RATE))].copy()
+    if wide:  # its hall rings on under what a small sound's end is measured by
+        level = np.abs(x).max(axis=1)
+        end = len(level) - int(np.argmax(level[::-1] > 0.004 * level.max()))
+    else:
+        end = taste.last(x) + int(0.03 * RATE)
+    x = x[:min(int(keep_ms / 1000 * RATE), end)].copy()
     x[:LEAD] *= np.linspace(0, 1, LEAD)[:, None]
-    fade = max(int(0.03 * RATE), len(x) // 3)
+    fade = max(int(0.03 * RATE), len(x) // (6 if wide else 3))
     x[-fade:] *= (np.cos(np.linspace(0, np.pi, fade))[:, None] + 1) / 2
     return x / np.abs(x).max() * PEAK
 
 
 def ready(name, version, part):
-    x = trim(load(take(name, version)), part['keep_ms'])
+    x = trim(load(take(name, version)), part['keep_ms'], part.get('cue', False))
     return x, min(MOST_GAIN, CURVE * 10 ** ((part['loud'] - taste.loudness(x)) / 20))
 
 
@@ -130,7 +149,7 @@ def measure(names):
     for name, part in plan()['sounds'].items():
         if names and name not in names:
             continue
-        for version in range(1, len(part['prompts']) + 1):
+        for version, _ in takes(name, part):
             if not take(name, version).exists():
                 continue
             x, gain = ready(name, version, part)
@@ -183,44 +202,46 @@ def apply():
     print(f'{len(made)} sounds in {out}, {sum(p.stat().st_size for p in out.glob("*.ogg")):,} bytes')
 
 
-def page(out):
-    """Every take at the level the game gives it, raised alike for listening."""
-    kept, rows, number = choices(), [], 0
-    said = plan()
-    for name, part in said['sounds'].items():
-        cells = []
-        for version, text in enumerate(part['prompts'], 1):
-            number += 1
-            if not take(name, version).exists():
+def page(out, names):
+    """The takes of NAMES (default: all) as the game plays them, each beside
+    its prompt, and the prompts of the rest."""
+    data, kept = plan(), choices()
+    parts, number = {True: [], False: []}, 0
+    for name, part in data['sounds'].items():
+        heard = not names or name in names
+        rows = []
+        for version, text in takes(name, part):
+            if not take(name, version).exists() or not (heard or kept.get(name) == version):
                 continue
             x, gain = ready(name, version, part)
-            data = io.BytesIO()
-            sf.write(data, x * gain / MOST_GAIN * 0.9, RATE, format='OGG', subtype='VORBIS',
+            sound = io.BytesIO()
+            sf.write(sound, x * gain / MOST_GAIN * 0.9, RATE, format='OGG', subtype='VORBIS',
                      compression_level=COMPRESSION)
-            url = base64.b64encode(data.getvalue()).decode()
+            url = base64.b64encode(sound.getvalue()).decode()
             picked = kept.get(name) == version
-            cells.append(f'<button class="take{" picked" if picked else ""}" title="{name}={version}: {html.escape(text)}" '
-                         f'data-src="data:audio/ogg;base64,{url}"><b>{number}</b> '
-                         f'{"In the game" if picked else "Alternative"} <small>{len(x) / RATE:.2f} s</small></button>')
-        rows.append(f'<tr><th>{html.escape(part.get("event", name.replace("-", " ").capitalize()))}</th>'
-                    f'<td>{"".join(cells)}</td></tr>')
-    Path(out).write_text(PAGE.replace('ROWS', '\n'.join(rows)))
+            number += 1
+            rows.append(f'<li><button class="take{" picked" if picked else ""}" '
+                        f'data-src="data:audio/ogg;base64,{url}"><b>{number}</b> '
+                        f'{"In the game" if picked else "Alternative"} <small>{len(x) / RATE:.2f} s · '
+                        f'{name}={version}</small></button><p>{html.escape(full(data, part, text))}</p></li>')
+        parts[heard].append(f'<h3>{html.escape(name.replace("-", " ").capitalize())}</h3><ul>{"".join(rows)}</ul>')
+    rest = '<h2>Unchanged</h2>' + ''.join(parts[False]) if parts[False] else ''
+    Path(out).write_text(PAGE.replace('ROWS', ''.join(parts[True]) + rest))
     print(f'{out}: {number} takes')
 
 
 PAGE = '''<!doctype html><html lang="en"><meta charset="utf-8"><title>Interface sounds</title>
 <style>
-body{background:#101216;color:#d8d4c8;font:16px/1.4 system-ui;margin:2rem auto;max-width:60rem;padding:0 1rem}
-h1{font-size:1.4rem}th{text-align:left;padding:.4rem 1.5rem .4rem 0;font-weight:500;white-space:nowrap}
-td{display:flex;flex-wrap:wrap;gap:.5rem;padding:.3rem 0}
-button{background:#1b1e24;color:inherit;border:1px solid #3a3f49;padding:.45rem .8rem;font:inherit;cursor:pointer}
+body{background:#101216;color:#d8d4c8;font:16px/1.45 system-ui;margin:2rem auto;max-width:62rem;padding:0 1rem}
+h1{font-size:1.4rem}h2{margin-top:3rem}h3{margin:1.6rem 0 .3rem}ul{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:17rem 1fr;gap:1rem;align-items:start;padding:.35rem 0}p{margin:.2rem 0}
+button{background:#1b1e24;color:inherit;border:1px solid #3a3f49;padding:.45rem .8rem;font:inherit;cursor:pointer;text-align:left}
 button.picked{border-color:#c9a54a}button.on{background:#3a3420}small{opacity:.6}
-label{display:block;margin:1rem 0}
 </style>
 <h1>Interface sounds</h1>
 <p>Gold border: the take in the game. Name any you want changed by its number. Levels between events are as in the game.</p>
 <label>Volume <input id="v" type="range" min="0" max="1" step="0.01" value="0.4"></label>
-<table>ROWS</table>
+ROWS
 <script>
 let now;
 for (const b of document.querySelectorAll('.take')) b.onclick = () => {
@@ -239,8 +260,8 @@ def main():
         steps[step](names)
     elif step == 'apply':
         apply()
-    elif step == 'page' and len(names) == 1:
-        page(names[0])
+    elif step == 'page' and names:
+        page(names[0], names[1:])
     else:
         raise SystemExit(__doc__)
 
