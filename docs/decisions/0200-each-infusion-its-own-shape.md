@@ -71,7 +71,18 @@ A sheet in grey, at the game's camera, of frames standing, running and swinging,
 
 The three made again. **Download:** five textures, 2.99 MB together as the browser gets them (block-compressed, then packed; ADR 0176), of a limit of 3 MB; 7.0 MB on the card, a quarter of what they would take plain. They load with the game, whoever wears an infusion.
 
-**On the card:** being measured.
+**In a frame**, lab bench at 1920x1080 on an RTX 3070 Ti, native, all six fighters standing with infused daggers, the data of ADR 0196 and this one's in turn, twice each; mean ms:
+
+| Six fighters | Card, whole frame: before | Now | Processor, main world: before | Now |
+| --- | --- | --- | --- | --- |
+| Crimson Oath | 8.36, 8.80 | 8.92, 8.83 | 4.87, 4.84 | 5.00, 5.00 |
+| Thunder Vein | 7.85 (other run spoilt) | 8.80 (other run spoilt) | 4.83 | 4.83 |
+| Hoarfrost Creep | 8.50, 8.80 | 8.85, 8.79 | 4.82, 4.79 | 4.87, 4.85 |
+
+- Crimson Oath and Hoarfrost Creep: 0.2 to 0.3 ms more on the card on average, for twelve blades. Equal runs of the old data differ by 0.3 to 0.4 ms, so this is a rough figure.
+- Thunder Vein: one good run each, nearly 1 ms apart; not settled.
+- Two runs were spoilt by other work on the card (worst frames of 17 ms). After these runs only the brightness of Crimson Oath's knots changed.
+- Not measured: one fighter alone, a swing, a greatsword, frame times in a browser.
 
 Of the first round, for comparison. Small. Lab bench at 1920x1080 on an RTX 3070 Ti, native, fighters standing with daggers, the data of ADR 0196 and this one's run in turn, twice each. The card's clock changes from run to run, so its times are given as a share of the bloom pass, which is the same work every time (about 0.5 ms in most runs).
 
@@ -91,6 +102,6 @@ Of the first round, for comparison. Small. Lab bench at 1920x1080 on an RTX 3070
 ## Checked by
 
 - Tests of `weapon_glow`, `spell_vfx`, `vfx_lab`, `character_animation` and `swing_clip`, among them that a run never counts as a strike; Clippy native, WebGL2 and WebGPU; both web builds.
-- Chrome on Windows, 2026-12-25, both renderers: the three held, in a run and in a swing, without a shader error; blood thrown off a swing was caught in WebGPU, broken bolts and snapped ice only in the lab.
+- Chrome on Windows, 2026-12-25, both renderers: the three held, in a run and in a swing, without a shader error; blood thrown off a swing was caught in WebGPU, broken bolts and snapped ice only in the lab. After the last change to Crimson Oath's knots, it and Hoarfrost Creep were seen again in both, held only.
 - Lab films with daggers and a greatsword, standing, running and swinging: nothing is left at a run.
 - The user has not judged the three made anew yet.
