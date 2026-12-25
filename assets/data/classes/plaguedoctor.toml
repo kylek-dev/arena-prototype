@@ -70,7 +70,7 @@ summary = "A masked physician who carries the sickness instead of curing it."
 # fails when a retune leaves one of its typed numbers stale.
 [guide]
 role = "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target."
-resource = "Mana 0–100, full at the start, +2 a second: control, defensives and strains; Bile Needle is free. Toxicity 0–100: Bile Needle +12, Toxic Dart +15, strain tick +1, jump +5; 6 s without your damage −5 a second."
+resource = "Mana 0–100, starts full, +1.5 a second in combat, +5 out of it: control, defensives, strains; Bile Needle is free. Toxicity 0–100: Bile Needle +12, Toxic Dart +15, strain tick +1, jump +5; 6 s without your damage −5 a second."
 opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. Enemies within 5 m of a carrier catch the strains every 3 s, each on at most 3 enemies at once; Bile Needle fills the rest."
 burst = "Every 2 minutes: Slumber Phial the healer, Rigor Dart the kill target (3 s stun), ring Plague Bell (12 s, +20% damage, jumps every second within 8 m), then Caustic Rupture at 20 Toxicity. Mercy Dose under 30%."
 defensive = "Mithridate (cleans damage over time, 50% less damage for 8 s) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained: its strikers deal 20% less."
@@ -93,14 +93,15 @@ counterplay = [
 ]
 checked = true
 
-# Mana, 0–100, starts full and regenerates 2 a second (1 every 0.5 s), the
-# kit's own rate (proposed): every control, utility and strain press
-# drains the pool; Bile Needle is free. Never decays.
+# Mana, 0–100, starts full and regenerates 1.5 a second in combat and 5 out
+# of it (ADR 0191, proposed; 2 at all times before): every control, utility
+# and strain press drains the pool; Bile Needle is free. Never decays.
 [[resources]]
 id = "Mana"
 max = 100
 start = 100
-regen = { amount = 1, every_ms = 500 }
+regen = { amount = 3, every_ms = 2_000 }
+regen_out_of_combat = { amount = 1, every_ms = 200 }
 gains = []
 
 # Toxicity, 0–100, starts at 0 and pays for the damage spenders. Gained

@@ -82,3 +82,7 @@ The pale capsule round a stealthed unit is gone. The unit's own body, hair, gear
 ## Amendment 2026-12-21: leaving the Veil
 
 [ADR 0146](0146-cancel-buffs-interact-and-the-veil-toggle.md), the user's request: a stealth is a buff its bearer may cancel (right-click it in "Your buffs"), which leaves stealth with `AuraRemoved` `Cancelled`. And Draw the Veil is a toggle (`toggle = { after_ms = 1_000, cooldown_ms = 2_000 }`): pressed again once the Veil has lasted 1 s it leaves the Veil the same way and waits 2 s instead of its cooldown or combat cooldown; sooner it is refused `Cooldown`. Stealth broken any other way keeps the rules above.
+
+## Amendment 2026-12-24: who is in combat
+
+[ADR 0191](0191-regeneration-in-and-out-of-combat.md): a summon's blows, given or taken, hold its owner in combat (Umbral Double's shade only repeats its Nightblade's own blows, so the Veil's rules are unchanged), and helping a friend in combat holds the helper there as long as the friend.

@@ -1822,7 +1822,22 @@ pub struct Arena {
     /// a channel kept to slow its walk (ADR 0115) only counts down, never
     /// pulses or completes. Off on the server. Not part of the state hash.
     replaying: bool,
+    /// Percent of maximum health a second a fighter regains out of combat
+    /// (ADR 0191): the data's for a match or, in a hub world and a client's
+    /// local practice, for a world. Fixed by the rules, so not part of the
+    /// state hash.
+    health_percent: u32,
 }
+
+/// What `[health_regen]` gives back a second under `rules` (ADR 0191).
+fn health_percent(rules: Rules) -> u32 {
+    let regen = &crate::data::CombatData::embedded().rules().health_regen;
+    match rules {
+        Rules::Match => regen.match_percent,
+        Rules::Hub => regen.world_percent,
+    }
+}
+
 impl PartialEq for Arena {
     fn eq(&self, other: &Self) -> bool {
         self.tick == other.tick
@@ -1917,6 +1932,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
+            health_percent: health_percent(Rules::Match),
         };
         // Companions stand beside their owners from the start (ADR 0111).
         arena.raise_companions();
@@ -1945,6 +1961,7 @@ impl Arena {
             // 2026-12-18).
             auto_attacks: true,
             replaying: false,
+            health_percent: health_percent(Rules::Hub),
         };
         for (home, facing) in crate::hub::TRAINING_POSTS {
             arena.occupy(Occupant::TrainingEnemy, home, facing);
@@ -1993,6 +2010,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
+            health_percent: health_percent(Rules::Hub),
         })
     }
 
@@ -3184,6 +3202,7 @@ impl Arena {
             seed: 0,
             auto_attacks: true,
             replaying: false,
+            health_percent: health_percent(Rules::Match),
         })
     }
     /// Sets this round's tick limit (`1..=MAX_ROUND_TICKS`), returning `None`
@@ -3286,6 +3305,11 @@ impl Arena {
     /// as on the server and never acts.
     pub fn set_replaying(&mut self, on: bool) {
         self.replaying = on;
+    }
+    /// Marks a client's local practice (ADR 0191): health comes back at a
+    /// hub world's rate. A server never calls it.
+    pub fn set_practice(&mut self, on: bool) {
+        self.health_percent = health_percent(if on { Rules::Hub } else { self.rules });
     }
     /// Total ticks allowed in this round before a [`RoundResult::TimeLimitDraw`].
     pub fn max_round_ticks(&self) -> u64 {
@@ -6232,6 +6256,12 @@ impl Arena {
             rate.filter(|rate| next_tick.is_multiple_of(rate.every_ticks))
                 .map_or(0, |rate| rate.amount)
         };
+        let health_regen = &crate::data::CombatData::embedded().rules().health_regen;
+        let health_percent = self.health_percent;
+        // Never in a client's replay: its health is what the server sent.
+        let health_step = health_percent > 0
+            && !self.replaying
+            && next_tick.is_multiple_of(u64::from(crate::data::ticks(health_regen.every_ms)));
         // Threshold auras (ADR 0108) by the resources the tick's combat
         // left, before the auras count down.
         self.hold_thresholds(&mut events);
@@ -6347,16 +6377,40 @@ impl Arena {
                     reason: AuraRemoval::Expired,
                 });
             }
-            // Regeneration scaled by `ResourceRates` auras, then decay
+            // Health out of combat (ADR 0191): players' fighters only, never
+            // in stealth, changed by healing taken like a heal. No event: it
+            // is neither logged nor drawn as a heal.
+            if fighter.health > 0
+                && fighter.unit.is_none()
+                && !fighter.tempo.in_combat()
+                && !self
+                    .slots
+                    .get(target)
+                    .is_some_and(|slot| slot.occupant.is_post())
+                && health_step
+                && !crate::stealth::is_stealthed(&fighter.auras)
+            {
+                let max = fighter.max_health();
+                let step = crate::auras::rated(
+                    health_regen.step(max, health_percent),
+                    fighter.auras.healing_taken_percent(),
+                );
+                effects::apply_heal(&mut fighter.health, max, step);
+            }
+            // Regeneration, at the rate of being in or out of combat (ADR
+            // 0191) and scaled by `ResourceRates` auras, then decay
             // unless it waits (its hold runs) or an aura pauses it
             // (ADR 0108); then the holds and the beat count down.
             if fighter.health > 0 {
                 for (slot, kit) in fighter.class_kit().resources.iter().enumerate() {
                     let value = &mut fighter.resources.as_mut_slice()[slot];
-                    let regen = crate::auras::rated(
-                        due(kit.regen),
-                        fighter.auras.regen_percent(kit.resource),
-                    );
+                    let rate = if fighter.tempo.in_combat() {
+                        kit.regen
+                    } else {
+                        kit.regen_out_of_combat
+                    };
+                    let regen =
+                        crate::auras::rated(due(rate), fighter.auras.regen_percent(kit.resource));
                     effects::gain_resource(value, kit.max, regen);
                     let waits =
                         fighter.tempo.holds[slot] > 0 || fighter.auras.decay_paused(kit.resource);
@@ -6780,14 +6834,38 @@ impl Arena {
                 _ => {}
             }
         }
+        // What a summon or companion does and suffers holds its owner in
+        // combat too (ADR 0191); its owner's resource decay reads only its
+        // own blows.
+        let player = |unit: usize| self.fighters[unit].unit.map_or(unit, |unit| unit.owner);
+        let mut fighting = [false; MAX_ROSTER];
+        for unit in 0..self.fighters.len() {
+            if dealt[unit] || taken[unit] || controlled[unit] {
+                fighting[player(unit)] = true;
+            }
+        }
+        // Healing or strengthening a friend in combat (ADR 0191): the
+        // helper stays in combat as long as the friend does, so two healers
+        // never hold each other there.
+        let helped: Vec<(usize, usize)> = events
+            .iter()
+            .filter_map(|event| match *event {
+                ArenaEvent::Healed { actor, target, .. }
+                | ArenaEvent::AuraApplied { actor, target, .. }
+                | ArenaEvent::AuraRefreshed { actor, target, .. }
+                    if friendly(&self.slots, actor, target) == Some(true) =>
+                {
+                    Some((player(actor), player(target)))
+                }
+                _ => None,
+            })
+            .filter(|(helper, friend)| helper != friend)
+            .collect();
         let combat_ticks = crate::resources::combat_ticks();
         for (unit, fighter) in self.fighters.iter_mut().enumerate() {
             // A player's fighter is in combat a while after a blow or
             // crowd control given or taken (ADR 0112).
-            if (dealt[unit] || taken[unit] || controlled[unit])
-                && fighter.unit.is_none()
-                && fighter.health > 0
-            {
+            if fighting[unit] && fighter.unit.is_none() && fighter.health > 0 {
                 fighter.tempo.combat = combat_ticks;
             }
             let class = fighter.class;
@@ -6804,6 +6882,13 @@ impl Arena {
                 if restart {
                     fighter.tempo.restart(class, slot);
                 }
+            }
+        }
+        for (helper, friend) in helped {
+            let left = self.fighters[friend].tempo.combat;
+            let helper = &mut self.fighters[helper];
+            if helper.unit.is_none() && helper.health > 0 {
+                helper.tempo.combat = helper.tempo.combat.max(left);
             }
         }
     }
@@ -11576,6 +11661,8 @@ mod tests {
     /// all within range and sight of each other.
     fn close_quarters(team_size: usize, spacing: i32) -> Arena {
         let mut arena = Arena::practice(fixture(), team_size).unwrap();
+        // Exact health below (ADR 0191).
+        arena.health_percent = 0;
         for (index, fighter) in arena.fighters.iter_mut().enumerate() {
             fighter.position = Position {
                 x: index as i32 * spacing,
@@ -11957,6 +12044,7 @@ mod tests {
             seed: 0,
             auto_attacks: true,
             replaying: false,
+            health_percent: health_percent(Rules::Match),
             fighters: vec![
                 Combatant {
                     class: Class::Test,
@@ -13857,6 +13945,10 @@ mod ledge_tests;
 #[cfg(test)]
 #[path = "arena_school_tests.rs"]
 mod school_tests;
+
+#[cfg(test)]
+#[path = "arena_regen_tests.rs"]
+mod regen_tests;
 
 #[cfg(test)]
 #[path = "arena_resource_tests.rs"]

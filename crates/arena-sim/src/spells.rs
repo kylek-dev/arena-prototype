@@ -216,6 +216,9 @@ pub struct ResourceKit {
     pub start: u32,
     /// Passive regeneration, if any.
     pub regen: Option<Regen>,
+    /// Its regeneration out of combat (ADR 0191): `regen` unless the data
+    /// says otherwise.
+    pub regen_out_of_combat: Option<Regen>,
     /// Passive decay towards 0, if any.
     pub decay: Option<Regen>,
     /// What the decay waits for (ADR 0108).
@@ -275,6 +278,10 @@ impl ArenaKit {
                             max: resource.max,
                             start: resource.start,
                             regen: resource.regen.map(rate),
+                            regen_out_of_combat: resource
+                                .regen_out_of_combat
+                                .or(resource.regen)
+                                .map(rate),
                             decay: resource.decay.map(|decay| {
                                 rate(data::Rate {
                                     amount: decay.amount,
