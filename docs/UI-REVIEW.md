@@ -1078,3 +1078,11 @@ Automated tests only: no browser was run.
 - auto attacking with your back turned: the swings wait and the line shows, again every 2.5 seconds; turning round swings at once;
 - whether the line is too much in a fight where enemies run through you.
 Automated tests only: no browser was run.
+
+2026-12-24: **look approved by the user from native stills 2026-12-25 ("Everything looked good!", and of the worn grey emblem "i liked the floor symbol new style"); in the game pending.** The hub as one close under a black minster ([ADR 0195](decisions/0195-black-minster-hub.md)). To look at:
+- the arrival: the whole church front with both spires, the emblem in the floor, the fountain low enough to see over;
+- the light: a dusk that is neither gloomy nor washed out, characters readable everywhere, warm round the fires, cold before the mirror's window;
+- the forge bay and the mirror's window as backdrops to the two stations;
+- the nave, the yard with its dummies, the overlook and the waterfall;
+- the banners, stained glass, floors and gold, which are the user's own textures;
+- the same in the WebGL2 build, which draws one sun without the cool light from above.
