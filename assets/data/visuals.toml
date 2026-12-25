@@ -86,6 +86,9 @@
 #               colour, sagging and wavering, with slow crimson pulses
 #               running from the caster to the bearer (bond_tether.rs). Where two links bind the
 #               same pair, blood wins over a line, a line over none.
+#   covers      the look of an aura the same cast lays beside its own and
+#               this one already tells (Hollow Rend: Gloomscar): that one
+#               is drawn neither landing with it nor while both last.
 #
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
 # hidden in stealth has no cast glow, auras or trail, a projectile needs
@@ -11182,14 +11185,14 @@ at = "chest"
 arc = 110.0
 radius = 1.0
 tilt = 40.0
-life = [0.16, 0.16]
-size = [0.02, 0.09, 0.03]
+life = [0.18, 0.18]
+size = [0.05, 0.17, 0.06]
 uv_metres = 1.8
 tail_dissolve = 0.8
 color = ["glow"]
 hot = "core"
-brightness = [1.6, 0.9, 0.2]
-dissolve = [0.1, 0.35, 0.8]
+brightness = [2.4, 1.4, 0.3]
+dissolve = [0.0, 0.2, 0.8]
 cover = 0.3
 
 # Where it lands: a nick, and grit off it.
@@ -26035,11 +26038,11 @@ life = [0.4, 0.55]
 speed = [0, 0.6]
 gravity = 12.0
 spin = [-6, 6]
-size = [0.34, 0.24]
+size = [0.42, 0.32]
 size_jitter = 0.5
-color = ["stone-2"]
-hot = "stone-5"
-brightness = [1.1]
+color = ["stone-3"]
+hot = "stone-6"
+brightness = [1.7]
 alpha = [1, 1, 0.6]
 
 [emitters.hf-drop-dust]

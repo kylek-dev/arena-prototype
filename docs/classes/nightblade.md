@@ -158,16 +158,16 @@ the right's in a mirror.
 
 | Ability | Reads as | Matter |
 |---|---|---|
-| Weapon swings | one strand across the target | steel |
+| Weapon swings | a faint short trace behind the blade | the weapon's own colours |
 | Twinfang Cut | two short crossing cuts | steel |
 | Quiet Severance | one long level line, then a red seam torn open | steel, ink, ember |
-| Hollow Rend | a rising tear that drips into a pool (and Gloomscar's scar, which it also leaves) | ink |
+| Hollow Rend | torn out of the chest toward the caster; a black hole that empties into a pool while it lasts, and stands for the Gloomscar it leaves | ink |
 | Moonless Hour | a black sun with a torn rim over the head | ink, steel |
 | Umbral Double | the ink leaves the body and stands up beside the foe | ink |
 | Twilight Reel | strands all the way round | steel, ink |
 | Dusk Verdict | one red blade from above | ember, ink |
 | Severed Word | a short cut across the throat, its smoke choked off | steel, ink |
-| Hiltfall | a black weight into the floor, broken steel over the head | ink, steel |
+| Hiltfall | a knock to the skull, the floor breaks, and the debris hangs still round the head until the stun ends, then falls | stone |
 | Shroud the Eyes | torn cloth wound over the eyes | ink |
 | Nightburst | spikes of dark out along the floor, hands at the back | ink |
 | Crescent Toss | a thin blade out and back on a strand | steel |

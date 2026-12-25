@@ -1111,3 +1111,8 @@ Automated tests and native lab films only: no browser was run.
 - the texts themselves: short, true, still telling a class apart without the story lines;
 - "Instant, off the global cooldown" as the Cast fact;
 - each class's Passives, now with what they do beside the icon.
+
+2026-12-25: **built as samples, pending the user's look.** Weapon swings toned down, and two Nightblade abilities that show what they do ([planning/ABILITY-EFFECTS.md](../planning/ABILITY-EFFECTS.md) lists the rest, which wait for this). To look at, from the game's camera:
+- **Swings** (daggers, greatsword, the hammer that has no model): a faint short trace behind the blade, in the colours the weapon names (`[weapons.*]` in visuals.toml), its infusion's when it has one, plain steel otherwise. Too faint on the greatsword?
+- **Hiltfall**: a knock, the floor breaks, and stone hangs still round the head for the whole stun, then drops. Does it say "stunned"?
+- **Hollow Rend**: something dark torn out toward the caster, then a hole in the chest that empties until it ends. Gloomscar's scar is not drawn beside it; it shows if the wound is dispelled first.
