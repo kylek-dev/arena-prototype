@@ -39,6 +39,10 @@ GPU time per render pass, from timestamp queries in Chrome with WebGPU, 1920 × 
 
 So the air costs about 1 ms. A step of the march is 0.12 ms: 24 steps cost 2.8 ms, which is why only Ultra has them. The old hub's usual camera looked down at the floor and cost 2.5 ms.
 
+Placed triangles: 0.82 million instead of 2.94 million. Hub and venue textures on the graphics card: 249 MB instead of 385, 156 MB to download instead of 228; models 100 MB instead of 109.
+
+Characters stay as bright as they were (mean sRGB of a body in native stills, both sexes, facing the sunset and away): dark skin 33 to 58 over six places, 40 to 50 in the old hub; light skin 78 to 125, 77 to 103 there. The darkest is a dark-skinned woman in the yard. An arena still is the same before and after.
+
 ## Consequences
 
 Client and world server must be updated together: the map is part of the rules, and clients compare its digest. Earlier hub scenarios in [BROWSER.md](../BROWSER.md) that name the town's buildings no longer apply. The dusk sky is a second sky image, about 1.2 MB, loaded after the first.
