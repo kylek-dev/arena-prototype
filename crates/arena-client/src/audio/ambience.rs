@@ -731,7 +731,8 @@ fn play(
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     things: Query<(Entity, &Emitter, &GlobalTransform)>,
     visuals: Query<(&FighterVisual, &GlobalTransform)>,
-    legs: Query<(&Controller, &CharacterModel, &AnimationPlayer)>,
+    model: Res<CharacterModel>,
+    legs: Query<(&Controller, &AnimationPlayer)>,
     mut player: Local<Player>,
 ) {
     let Player { ambience, frame } = &mut *player;
@@ -751,7 +752,7 @@ fn play(
             (entity.to_bits(), emitter.0, at.transform_point(offset))
         }));
     frame.bodies.clear();
-    for (controller, model, player) in &legs {
+    for (controller, player) in &legs {
         let legs = controller.legs(&model.nodes, player);
         let seen = practice.shows(legs.actor) && !practice.hidden(legs.actor);
         let place = visuals.iter().find(|(visual, _)| visual.0 == legs.actor);
