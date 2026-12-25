@@ -93,7 +93,9 @@
   line-height: 1.45;
   white-space: pre;
   overflow-x: auto;
-  resize: vertical;
+  resize: none;
+  field-sizing: content;
+  max-height: 60vh;
   tab-size: 2;
 }
 .rite-text[aria-invalid="true"] {

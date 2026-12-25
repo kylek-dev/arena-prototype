@@ -578,8 +578,7 @@ dressed hub ([ADR 0063](../docs/decisions/0063-dressed-hub-town-square.md)).
 high-DPI screens): the game's mouse cursor, an ornate arrow with a glowing
 crystal tip, gold filigree on dark stone and a ring of runes round its
 handle. `web/src/styles/cursor-art.css` gives its click point, the crystal's
-tip, and `web/src/styles/base.css` uses it wherever the system arrow or
-hand would show.
+tip, and that of its states; the page uses no system cursor.
 
 - **Generated** by the user with Google Gemini (Nano Banana 3) and supplied
   on 2026-12-17 as a 2048 x 2048 PNG with its own transparency. Gemini
@@ -591,6 +590,10 @@ hand would show.
   (the user's request of 2026-12-18), cropped to the art (alpha above 8 of
   255), Lanczos downscale to 32 and 64 px tall, light unsharp
   mask, PNG. Colours as generated, not remapped to the palette.
+- **States** (2026-12-25): `assets/ui/cursor-*.png` and their @2x doubles,
+  made by `scripts/build_cursors.py` from the two files above. The edges of
+  light and the marks (gauntlets, arrows, cross, caret, glint) are drawn by
+  the script in palette colours; no generated or third-party art was added.
 - **Status:** in use for review; not yet accepted in the browser.
 
 ## Window frame (2026-11-28)

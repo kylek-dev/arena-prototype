@@ -57,23 +57,13 @@ export function interactStation(id: string) {
 }
 
 /** Closes what a station opened once the player is no longer at it (walked
- * away, fell, entered a match, left the hub), and gives the canvas a hand
- * over a station in reach. */
-export function installStations(canvas: HTMLCanvasElement) {
+ * away, fell, entered a match, left the hub). */
+export function installStations() {
   const follow = () => {
     const s = engine.get();
     if (forgeWindowVisible.get() && !atStation("forge", s)) forgeWindowVisible.set(false);
     // The launcher page's first creation has no station.
     if (customizing.get() && !prematch.get() && !atStation("mirror", s)) customizing.set(false);
-    const hovered = s?.station?.hovered;
-    canvas.toggleAttribute(
-      "data-usable",
-      !!hovered && stationWorks(hovered) && atStation(hovered, s),
-    );
   };
-  const stop = engine.subscribe(follow);
-  return () => {
-    stop();
-    canvas.removeAttribute("data-usable");
-  };
+  return engine.subscribe(follow);
 }

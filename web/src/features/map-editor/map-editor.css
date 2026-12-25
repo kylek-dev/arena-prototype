@@ -85,10 +85,10 @@
   fill: color-mix(in srgb, var(--pal-wood-5) 55%, transparent);
   stroke: var(--pal-wood-1);
   stroke-width: 1;
-  cursor: grab;
+  cursor: var(--cursor-grab);
 }
 .plan-prop {
-  cursor: grab;
+  cursor: var(--cursor-grab);
 }
 .plan-prop-hit {
   fill: transparent;
@@ -123,7 +123,7 @@
 }
 .plan-room rect:first-child {
   stroke-width: 1.5;
-  cursor: grab;
+  cursor: var(--cursor-grab);
 }
 .plan-room.team-friendly rect:first-child {
   fill: color-mix(in srgb, var(--pal-sky-4) 45%, transparent);
@@ -137,12 +137,12 @@
   fill: var(--pal-stone-6);
   stroke: var(--pal-sand-1);
   stroke-width: 1.5;
-  cursor: grab;
+  cursor: var(--cursor-grab);
 }
 .plan-spawn {
   stroke: var(--pal-night-1);
   stroke-width: 1;
-  cursor: grab;
+  cursor: var(--cursor-grab);
 }
 .plan-spawn.team-friendly {
   fill: var(--pal-sky-6);
@@ -160,7 +160,14 @@
   fill: var(--pal-gold-5);
   stroke: var(--pal-night-1);
   stroke-width: 1;
-  cursor: nwse-resize;
+  cursor: var(--cursor-resize);
+}
+.plan-prop:active,
+.plan-prop:active rect:first-child,
+.plan-room:active rect:first-child,
+.plan-pillar:active polygon,
+.plan-spawn:active {
+  cursor: var(--cursor-grabbing);
 }
 .plan-compass text {
   fill: color-mix(in srgb, var(--pal-night-12) 70%, transparent);

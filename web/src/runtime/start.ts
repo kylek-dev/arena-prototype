@@ -30,6 +30,7 @@ import { reconcileFocus } from "../domain/units/selection";
 import { focusableUnits } from "../domain/units/tags";
 import { installPointer } from "./pointer";
 import { interactStation, installStations } from "./stations";
+import { installWorldCursor } from "./world-cursor";
 import { installUnitHover } from "./unit-hover";
 import { input, interactUnit } from "./commands";
 import { classById } from "../domain/classes";
@@ -74,7 +75,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
   const router = installInput(canvas, pointer.end);
   const stopSpellDrop = installSpellDragging(canvas);
   const unitHover = installUnitHover(canvas);
-  const stopStations = installStations(canvas);
+  const stopStations = installStations();
+  const stopWorldCursor = installWorldCursor(canvas);
   const sound = installAudio();
   const uiSounds = installUiSounds(sound.open);
   const ambience = installAmbience(sound.open);
@@ -289,6 +291,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     pointer.dispose();
     stopSpellDrop();
     unitHover.dispose();
+    stopWorldCursor();
     stopStations();
     nameplateScene.set(null);
   };

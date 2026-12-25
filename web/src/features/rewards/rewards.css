@@ -361,10 +361,13 @@
   box-sizing: border-box;
   touch-action: none;
   user-select: none;
-  cursor: grab;
+  cursor: var(--cursor-grab);
+}
+.bag-slot:active {
+  cursor: var(--cursor-grabbing);
 }
 .bag-slot.empty {
-  cursor: default;
+  cursor: var(--cursor-game-set);
 }
 .bag-slot:hover:not(.empty) {
   --kit-ring: var(--rarity);

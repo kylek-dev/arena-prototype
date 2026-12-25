@@ -130,7 +130,7 @@ legend {
 }
 .window-grip {
   flex: 1;
-  cursor: move;
+  cursor: var(--cursor-move);
   touch-action: none;
   padding: 4px 0;
   user-select: none;

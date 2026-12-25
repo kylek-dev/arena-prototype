@@ -18,7 +18,7 @@ use bevy::{
     world_serialization::WorldInstanceReady,
 };
 
-use crate::{Practice, appearance::Preview, hover, hub, palette};
+use crate::{Practice, appearance::Preview, hover, hub, outline::Outline, palette};
 
 const STATIONS_JSON: &str = include_str!("../../../assets/hub/stations.json");
 
@@ -27,13 +27,14 @@ const STATIONS_JSON: &str = include_str!("../../../assets/hub/stations.json");
 const FACING_HALF_ANGLE: f32 = 75.0;
 /// The cursor names a station up to this far from the player (m).
 const HOVER_REACH: f32 = 30.0;
-/// How brightly a near station shows its own colours, and how fast that
-/// comes and goes (1/s).
-const HIGHLIGHT: f32 = 0.55;
+/// How brightly a station one can use shows its own colours; its outline
+/// says the rest.
+const HIGHLIGHT: f32 = 0.2;
+/// How lit one is that is pointed at out of reach.
+const AFAR: f32 = 0.45;
 /// How much of its own colours a station always shows, so black stone still
 /// reads in the dusk.
 const REST: f32 = 0.1;
-const HIGHLIGHT_RATE: f32 = 8.0;
 /// The mirror's light, unflickering.
 const MIRROR_LUMENS: f32 = 3_000.0;
 
@@ -106,6 +107,20 @@ impl Station {
         to.length() < 0.01 || to.normalize().dot(forward) >= FACING_HALF_ANGLE.to_radians().cos()
     }
 
+    /// Its right side on the screen, above its middle, by `project`; none
+    /// when part of it is behind the camera.
+    fn side(&self, project: impl Fn(Vec3) -> Option<Vec2>) -> Option<Vec2> {
+        // A little narrower than the plinth, like `hit`.
+        let half = self.model.size() * 0.42;
+        let mut right = f32::NEG_INFINITY;
+        for (x, z) in [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)] {
+            let corner = self.transform * Vec3::new(x * half.x, half.y * 1.4, z * half.z);
+            right = right.max(project(corner)?.x);
+        }
+        let middle = self.transform * (Vec3::Y * half.y * 1.4);
+        Some(Vec2::new(right, project(middle)?.y))
+    }
+
     /// How far along `ray` its box begins, if the ray meets it.
     fn hit(&self, ray: Ray3d) -> Option<f32> {
         let turn = self.transform.rotation.inverse();
@@ -142,9 +157,15 @@ pub(crate) fn hovered(
         .map(|(i, _)| i)
 }
 
+/// The stations there are to use: none unless the hub stands. Other worlds
+/// laid out like one (the Proving Ground, ADR 0194) have none.
+fn standing(hub: &hub::Hub) -> &'static [Station] {
+    if hub.active() { stations() } else { &[] }
+}
+
 /// The station a right click along `ray` means, however far it is.
-pub(crate) fn clicked(ray: Ray3d, at: Vec3) -> Option<&'static str> {
-    let stations = stations();
+pub(crate) fn clicked(hub: &hub::Hub, ray: Ray3d, at: Vec3) -> Option<&'static str> {
+    let stations = standing(hub);
     Some(&stations[hovered(stations, ray, at, buildings_walls())?].id)
 }
 
@@ -187,15 +208,37 @@ fn sense(stations: &[Station], at: Vec3, yaw: f32, hovered: Option<usize>) -> Se
 }
 
 impl Sensed {
-    /// The snapshot's `station`. A unit under the cursor hides the station
-    /// behind it.
-    pub(crate) fn json(&self, unit_hovered: bool) -> String {
+    /// How lit the station `i` is.
+    fn light(&self, i: usize) -> f32 {
+        if self.near == Some(i) || (self.hovered == Some(i) && self.within.contains(&i)) {
+            1.0
+        } else if self.hovered == Some(i) {
+            AFAR
+        } else {
+            0.0
+        }
+    }
+
+    /// The snapshot's `station`, with where the near one's right side is on
+    /// `camera`'s screen. A unit under the cursor hides the station behind it.
+    pub(crate) fn json(
+        &self,
+        unit_hovered: bool,
+        camera: Option<(&Camera, &GlobalTransform)>,
+    ) -> String {
+        let screen = self
+            .near
+            .zip(camera)
+            .and_then(|(i, (camera, view))| {
+                stations()[i].side(|corner| camera.world_to_viewport(view, corner).ok())
+            })
+            .map_or("null".to_owned(), |at| format!("[{:.1},{:.1}]", at.x, at.y));
         let name = |i: Option<usize>| {
             i.map_or("null".to_owned(), |i| format!(r#""{}""#, stations()[i].id))
         };
         let within: Vec<String> = self.within.iter().map(|&i| name(Some(i))).collect();
         format!(
-            r#"{{"near":{},"within":[{}],"hovered":{}}}"#,
+            r#"{{"near":{},"within":[{}],"hovered":{},"screen":{screen}}}"#,
             name(self.near),
             within.join(","),
             name(self.hovered.filter(|_| !unit_hovered)),
@@ -209,14 +252,15 @@ fn update(
     hub: Res<hub::Hub>,
     cameras: Query<(&Camera, &GlobalTransform)>,
 ) {
-    let next = if hub.active() && !practice.arena.slots().is_empty() {
+    let stations = standing(&hub);
+    let next = if !stations.is_empty() && !practice.arena.slots().is_empty() {
         let at = crate::fighter_world(&practice.arena.fighters()[0]);
         let under = crate::platform::read_hover().and_then(|cursor| {
             let (camera, view) = cameras.single().ok()?;
             let ray = camera.viewport_to_world(view, cursor).ok()?;
-            hovered(stations(), ray, at, buildings_walls())
+            hovered(stations, ray, at, buildings_walls())
         });
-        sense(stations(), at, practice.facing, under)
+        sense(stations, at, practice.facing, under)
     } else {
         Sensed::default()
     };
@@ -353,6 +397,7 @@ fn embers(colour: Option<Handle<Image>>) -> GlowMaterial {
 
 /// On a placed station: which it is, how lit, and what lights with it.
 #[derive(Component)]
+#[require(Outline)]
 pub(crate) struct Lit {
     station: usize,
     level: f32,
@@ -443,25 +488,22 @@ pub(crate) fn dress(
     }
 }
 
-/// Eases each station's light to whether it is near or pointed at.
+/// Lights each station by whether it can be used or is pointed at: its
+/// outline, and with it its own colours.
 fn light(
-    time: Res<Time>,
     sensed: Res<Sensed>,
-    mut stations: Query<&mut Lit>,
+    mut stations: Query<(&mut Lit, &mut Outline)>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut glows: ResMut<Assets<GlowMaterial>>,
 ) {
-    for mut lit in &mut stations {
-        let to = f32::from(u8::from(
-            sensed.near == Some(lit.station) || sensed.hovered == Some(lit.station),
-        ));
-        if lit.level == to {
-            continue;
+    for (mut lit, mut outline) in &mut stations {
+        let to = sensed.light(lit.station);
+        if outline.wanted() != to {
+            outline.light(to);
         }
-        let mut level =
-            lit.level + (to - lit.level) * (time.delta_secs() * HIGHLIGHT_RATE).min(1.0);
-        if (level - to).abs() < 0.01 {
-            level = to;
+        let level = outline.shown();
+        if lit.level == level {
+            continue;
         }
         lit.level = level;
         for body in &lit.bodies {
@@ -483,7 +525,10 @@ impl Plugin for StationsPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "station_glow.wesl");
         app.init_resource::<Sensed>()
-            .add_plugins(MaterialPlugin::<GlowMaterial>::default())
+            .add_plugins((
+                MaterialPlugin::<GlowMaterial>::default(),
+                crate::outline::OutlinePlugin,
+            ))
             .add_systems(PreUpdate, turn_at_mirror.after(crate::read_controls))
             .add_systems(Update, (update, light).chain());
     }
@@ -570,6 +615,68 @@ mod tests {
     }
 
     #[test]
+    fn there_are_none_unless_the_hub_stands() {
+        // Straight down on the forge: the same click in the hub and in the
+        // Proving Ground, which has no hub.
+        let forge = &stations()[1];
+        let above = forge.transform.translation + Vec3::Y * 20.0;
+        let ray = Ray3d::new(above, Dir3::NEG_Y);
+        let click = |hub| clicked(&hub, ray, forge.transform.translation);
+        assert_eq!(click(hub::Hub::standing()), Some("forge"));
+        assert_eq!(click(hub::Hub::default()), None);
+
+        // Nor is one sensed there, which the label, the outline and the key
+        // go by.
+        let mut app = App::new();
+        app.init_resource::<Sensed>()
+            .init_resource::<hub::Hub>()
+            .insert_resource(Practice::default())
+            .add_systems(Update, update);
+        *app.world_mut().resource_mut::<Sensed>() = Sensed {
+            near: Some(1),
+            within: vec![1],
+            hovered: Some(1),
+        };
+        app.update();
+        assert_eq!(*app.world().resource::<Sensed>(), Sensed::default());
+    }
+
+    #[test]
+    fn one_out_of_reach_lights_only_when_pointed_at_and_less() {
+        let mut sensed = Sensed {
+            near: Some(0),
+            within: vec![0],
+            hovered: Some(1),
+        };
+        assert_eq!([0, 1].map(|i| sensed.light(i)), [1.0, AFAR]);
+        sensed.hovered = None;
+        assert_eq!([0, 1].map(|i| sensed.light(i)), [1.0, 0.0]);
+        // Behind the player, but under the cursor and in reach.
+        sensed.near = None;
+        assert_eq!(sensed.light(0), 0.0);
+        sensed.hovered = Some(0);
+        assert_eq!(sensed.light(0), 1.0);
+    }
+
+    #[test]
+    fn its_label_stands_at_its_right_side_as_seen() {
+        let stations = one([0.0, 0.0], 180.0);
+        let size = stations[0].model.size();
+        // Seen from the south, x runs to the right.
+        let seen = |p: Vec3| Some(Vec2::new(p.x * 100.0, -p.y * 100.0));
+        let side = stations[0].side(seen).expect("on the screen");
+        assert!((side.x - size.x * 42.0).abs() < 0.1);
+        assert!(side.y < -size.y * 50.0);
+        // From the north it is the other side.
+        let behind = |p: Vec3| Some(Vec2::new(-p.x * 100.0, -p.y * 100.0));
+        assert!((stations[0].side(behind).unwrap().x - size.x * 42.0).abs() < 0.1);
+        assert_eq!(
+            stations[0].side(|p| (p.z < 0.0).then_some(Vec2::ZERO)),
+            None
+        );
+    }
+
+    #[test]
     fn the_snapshot_names_stations_and_a_unit_before_one_hides_it() {
         let sensed = Sensed {
             near: Some(1),
@@ -577,13 +684,13 @@ mod tests {
             hovered: Some(0),
         };
         assert_eq!(
-            sensed.json(false),
-            r#"{"near":"forge","within":["forge"],"hovered":"mirror"}"#
+            sensed.json(false, None),
+            r#"{"near":"forge","within":["forge"],"hovered":"mirror","screen":null}"#
         );
         assert_eq!(
-            Sensed::default().json(false),
-            r#"{"near":null,"within":[],"hovered":null}"#
+            Sensed::default().json(false, None),
+            r#"{"near":null,"within":[],"hovered":null,"screen":null}"#
         );
-        assert!(sensed.json(true).ends_with(r#""hovered":null}"#));
+        assert!(sensed.json(true, None).contains(r#""hovered":null"#));
     }
 }

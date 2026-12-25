@@ -301,7 +301,10 @@
   font-variant-numeric: tabular-nums;
 }
 .action-slot[data-spell-draggable="true"] {
-  cursor: grab;
+  cursor: var(--cursor-grab);
+}
+.action-slot[data-spell-draggable="true"]:active {
+  cursor: var(--cursor-grabbing);
 }
 /* The spell pointed at in the Spellbook, wherever the bars hold it. */
 .action-slot[data-in-book="true"] {

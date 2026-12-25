@@ -1,44 +1,47 @@
-/* The hub station before the player (ADR 0193): a key and a name on the
-   world itself, low in the middle, clear of the cast bar and the bars. */
+/* The hub station pointed at or before the player (ADR 0193): its key and
+   name on a small tooltip, beside the cursor or the station. */
 .station-prompt {
   position: fixed;
   z-index: 6;
-  left: 50%;
-  bottom: 34%;
-  translate: -50% 0;
+  left: 0;
+  top: 0;
   display: flex;
   align-items: center;
-  gap: calc(10px * var(--ui-scale, 1));
+  gap: calc(9px * var(--ui-scale, 1));
+  padding: calc(8px * var(--ui-scale, 1)) calc(12px * var(--ui-scale, 1));
   color: var(--pal-obsidian-12);
-  font-size: calc(18px * var(--ui-scale, 1));
+  font-size: calc(15px * var(--ui-scale, 1));
   font-weight: 600;
-  line-height: 1;
-  text-shadow:
-    0 0 3px var(--pal-obsidian-1),
-    0 1px 4px var(--pal-obsidian-1),
-    0 0 14px var(--pal-obsidian-1);
+  line-height: 1.15;
+  white-space: nowrap;
   pointer-events: none;
-  animation: station-prompt-arrive 140ms ease-out;
+  animation: station-prompt-arrive 150ms ease-out;
 }
-.station-prompt[data-usable="false"] {
-  opacity: 0.65;
+.station-prompt[hidden] {
+  display: none;
+}
+.station-name small {
+  display: block;
+  margin-top: 2px;
+  color: var(--pal-ember-5);
+  font-size: 0.8em;
 }
 .station-key {
   display: grid;
   place-items: center;
   box-sizing: border-box;
-  min-width: calc(32px * var(--ui-scale, 1));
-  height: calc(32px * var(--ui-scale, 1));
+  min-width: calc(26px * var(--ui-scale, 1));
+  height: calc(26px * var(--ui-scale, 1));
   padding: 0 calc(8px * var(--ui-scale, 1));
   font: inherit;
-  font-size: calc(16px * var(--ui-scale, 1));
+  font-size: calc(14px * var(--ui-scale, 1));
   color: var(--pal-gold-5);
   background: linear-gradient(180deg, var(--pal-obsidian-1), var(--pal-obsidian-2));
   border: 1px solid transparent;
   border-image: var(--kit-slot) var(--kit-slot-slice) / var(--kit-slot-width) / 1px round stretch;
 }
 .station-mouse {
-  height: calc(28px * var(--ui-scale, 1));
+  height: calc(24px * var(--ui-scale, 1));
   fill: var(--pal-obsidian-1);
   stroke: var(--pal-obsidian-12);
   stroke-width: 1.5;
@@ -50,16 +53,10 @@
 @keyframes station-prompt-arrive {
   from {
     opacity: 0;
-    transform: translateY(4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .station-prompt {
     animation: none;
   }
-}
-/* Over a station in reach the game's cursor gives way to a hand (turning
-   the camera still hides it: pointer.ts sets that inline). */
-canvas[data-usable] {
-  cursor: pointer;
 }

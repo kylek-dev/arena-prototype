@@ -37,7 +37,7 @@ resolution remains unverified; no customization UI is added.
 
 [ADR 0042](decisions/0042-closed-color-palette.md) makes [`docs/palette.json`](palette.json) the closed color palette. `scripts/palette.mjs` generates CSS variables (and Radix scale overrides), a TypeScript map and the engine-free `arena-palette` crate; the client, the sky painter and the HUD take every color from it, with spell effects as the only exemption. Tests reject other color literals.
 
-[ADR 0193](decisions/0193-hub-stations.md) puts the customizer and the forge behind stations in the hub: `stations.rs` reads `assets/hub/stations.json`, senses which is in reach, faced or under the cursor and publishes it as the snapshot's `station`; `web/src/runtime/stations.ts` opens and closes what each stands for. The rules know a station only as blocks in the town plan.
+[ADR 0193](decisions/0193-hub-stations.md) puts the customizer and the forge behind stations in the hub: `stations.rs` reads `assets/hub/stations.json`, senses which is in reach, faced or under the cursor and publishes it as the snapshot's `station`; `web/src/runtime/stations.ts` opens and closes what each stands for. Its light round the silhouette is `outline.rs`, for any placed model. The rules know a station only as blocks in the town plan.
 
 [ADR 0040](decisions/0040-character-customization-kits.md) replaces the single dressed female with per-body customization kits: one GLB per body holding every hairstyle/outfit piece as a named node and body regions that outfit pieces hide. The browser resolves the saved look into a render spec (visible nodes, material tints/texture variants, morph) that `arena-client/src/appearance.rs` applies; a close-up preview camera serves the Character screen. Presentation only.
 
