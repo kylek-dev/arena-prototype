@@ -20,6 +20,7 @@ Metres, x east, z south, the middle of the close at (0, 0). Running is 7.2 m/s. 
 
 - **Area.** About 2,400 m² walkable, against about 65,000 m² before.
 - **Sight lines.** On arrival the camera stands low, so the whole church front shows, spire tips and all. The fountain stays under the door. Forge and mirror stand either side of the front, each before a building of its own with its own light: warm for the forge, cold for the mirror.
+- **The crag.** One closed mass: buttressed footings under every outer wall, going 13 m down into rock that starts inside them and falls away 70 m into the mist. Nothing is hollow from any camera.
 - **The world beyond.** Parapets are about 1.2 m high, so the drop and the mist show all round. The ridges lie low and far, and the spires own the skyline. A waterfall leaves the crag below the church and falls into the mist, seen from the overlook.
 - **Light.** Low, warm sun from the south-west on the church front; cold sky light in the shade; fires at the braziers, forge, overlook and altar.
 - **Ground.** Flat, as the rules need: no steps in anyone's way.

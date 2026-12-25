@@ -148,7 +148,23 @@ writes the walkable areas and the blocks, each with its top: a solid's own, a
 furniture block's measured from its model by `block_heights.py`. A model with
 no plan at all is measured whole; one with an empty plan (the ground, the
 crag) stops nobody. The script refuses a doorway that doesn't reach 1.2 m into
-its room and the court, and two buildings whose solids overlap.
+its room and the court, and two buildings whose solids overlap. A thing set
+at an angle blocks slices of its own foot, not the upright box round it.
+
+An area before a building reaches to its stone (`town.json`), and the design's
+`solids` follow that stone, so a body stops at the wall it sees. What stands
+taller than a head against a wall (the altarpiece) is a solid too: the camera
+takes it for the wall and is never left behind it.
+
+`tests/unit/test_hub_floor.py` measures all this from the built models: what
+lies flat on the floor stays under the lowest marker the client draws on the
+ground, and 1.5 mm or more apart; nobody stops more than 40 cm short of
+masonry; and rays from all round the walls, down and slanting back in under
+the floor, meet footing or rock (`FOOTPRINT` in `close_designs.py` lists what
+the crag carries: a building that moves or grows changes it).
+
+`build-inputs.json` does not notice a changed `drape` (how high decals lie):
+take the model's line out to build it again.
 
 - **Stations** ([ADR 0193](../../docs/decisions/0193-hub-stations.md)). `assets/hub/stations.json` places the mirror and the forge: `at` is the model's middle, `facing` where its front looks (0 north, 90 east; any angle), `reach` how far from its footprint's edge it can be used. Its model is measured in small pieces, those above 0.7 m too tall to stand on.
 
@@ -209,7 +225,7 @@ build drops it from `models.json` and deletes its GLB.
 | `training-dummy` | on the training and healing posts, placed by `hub.rs` | the user's Wooden Training Dummy (Meshy app) |
 | `iron-dummy` | on the tank dummy's post, placed by `hub.rs` | Meshy, for ADR 0195 |
 | `gargoyle` | on the piers either side of the minster's door | Meshy, for ADR 0195 |
-| `hay-bale`, `hay-bales`, `hedge`, `topiary`, `flower-box`, `herb-bundles`, `well`, `grain-sack`, `grain-sack-open`, `grain-sacks` | in clusters round the close | the user's (Meshy app, ADR 0084 and 0086), kept as built and darkened (`TINTS`) |
+| `hay-bale`, `hay-bales`, `topiary`, `flower-box`, `herb-bundles`, `well`, `grain-sack`, `grain-sack-open`, `grain-sacks` | in clusters round the close | the user's (Meshy app, ADR 0084 and 0086), kept as built and darkened (`TINTS`) |
 
 #### Foliage: `rebake`
 

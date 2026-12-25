@@ -175,7 +175,7 @@ impl Model {
         manifest().solids[self.0].is_some()
     }
 
-    /// Planting and farm goods (a flower box, a hedge, hay, a topiary): no
+    /// Planting and farm goods (a flower box, hay, a topiary): no
     /// collision plan, and lower than anything a roof stands on.
     fn is_low_prop(self) -> bool {
         manifest().solids[self.0].is_none() && self.size().y < 2.0
@@ -820,15 +820,40 @@ fn tree_transform(column: rules::Column) -> Transform {
 }
 
 /// The boxes the camera meets besides the ground: each building's solids.
-/// Planting and hay are no walls: standing on or beside a hedge leaves the
+/// Planting and hay are no walls: standing on or beside a bale leaves the
 /// camera alone (ADR 0169). Nor are the fountain, the beds and the parapets,
 /// all lower than the camera ever flies past them.
 pub(crate) fn building_walls() -> Vec<[Vec3; 2]> {
     buildings()
         .iter()
         .filter(|(model, _)| !model.is_low_prop())
-        .flat_map(|(model, transform)| model.solids(transform))
+        .flat_map(|(model, transform)| {
+            let (yaw, ..) = transform.rotation.to_euler(EulerRot::YXZ);
+            let quarter = std::f32::consts::FRAC_PI_2;
+            let turn = (yaw - (yaw / quarter).round() * quarter).abs();
+            model
+                .solids(transform)
+                .into_iter()
+                .map(move |solid| within(solid, turn))
+        })
         .collect()
+}
+
+/// The upright box that stands inside a box turned by `turn` (a well set at
+/// an angle), from the box round it: a body beside a turned thing is never
+/// inside its camera box.
+fn within([lo, hi]: [Vec3; 2], turn: f32) -> [Vec3; 2] {
+    if turn < 0.02 {
+        return [lo, hi];
+    }
+    let (sin, cos) = turn.sin_cos();
+    // Both ways the same sum: half a side, and its share of the other one.
+    let part = |a: f32, b: f32| (a * cos - b * sin) / (cos * cos - sin * sin);
+    let round = (hi - lo) / 2.0;
+    let own = Vec2::new(part(round.x, round.z), part(round.z, round.x));
+    let half = Vec3::new(part(own.x, own.y), round.y, part(own.y, own.x));
+    let middle = (lo + hi) / 2.0;
+    [middle - half, middle + half]
 }
 
 /// How far from the middle the ground under the camera reaches: past the
@@ -1110,10 +1135,9 @@ mod tests {
 
     /// The user's Meshy planting and farm goods (ADR 0084, 0086): props
     /// without a plan, each blocking its footprint.
-    const PLANTING: [&str; 10] = [
+    const PLANTING: [&str; 9] = [
         "hay-bale",
         "hay-bales",
-        "hedge",
         "herb-bundles",
         "flower-box",
         "topiary",
@@ -1286,6 +1310,138 @@ mod tests {
         }
     }
 
+    /// What holds the camera in the close: the ground, the walls and the
+    /// stations, as `spawn_plaza` spawns them.
+    fn camera_obstacles() -> Vec<crate::camera::Obstacle> {
+        let boxed =
+            |[lo, hi]: [Vec3; 2]| Transform::from_translation((lo + hi) / 2.0).with_scale(hi - lo);
+        let mut all = vec![
+            crate::camera::solid_floor(
+                Transform::from_xyz(0.0, -0.5, 0.0).with_scale(Vec3::new(240.0, 1.0, 240.0)),
+            )
+            .1,
+        ];
+        all.extend(
+            building_walls()
+                .into_iter()
+                .map(|walls| crate::camera::solid_wall(boxed(walls)).1),
+        );
+        for station in crate::stations::stations() {
+            all.extend(
+                station
+                    .model
+                    .solids(&station.transform)
+                    .into_iter()
+                    .map(|solid| crate::camera::solid_object(boxed(solid)).1),
+            );
+        }
+        all
+    }
+
+    /// The boxes round what is drawn taller than a head: whoever's camera is
+    /// behind one sees its back and not themself.
+    fn tall_things() -> Vec<(&'static str, [Vec3; 2])> {
+        let mut tall = vec![(
+            "the altarpiece",
+            [Vec3::new(-2.0, 0.0, -44.3), Vec3::new(2.0, 3.9, -43.7)],
+        )];
+        for station in crate::stations::stations() {
+            for solid in station.model.solids(&station.transform) {
+                if solid[1].y > HEADROOM {
+                    tall.push((station.model.id(), solid));
+                }
+            }
+        }
+        for (model, at) in buildings() {
+            if model.is_low_prop() && model.size().y * at.scale.y > HEADROOM {
+                let half = Vec3::new(model.size().x, 0.0, model.size().z) * at.scale / 2.0;
+                let top = Vec3::Y * model.size().y * at.scale.y;
+                tall.push((
+                    model.id(),
+                    [at.translation - half, at.translation + half + top],
+                ));
+            }
+        }
+        tall
+    }
+
+    /// Turning round in front of a tall thing that stands by a wall (the
+    /// altarpiece under the nave's window, the mirror, the forge, the
+    /// statues), the eye follows the boom: it is not left behind in the gap
+    /// between the two, nor thrown about.
+    #[test]
+    fn turning_round_before_a_tall_thing_never_leaves_the_eye_behind_it() {
+        let obstacles = camera_obstacles();
+        let close = rules::plaza();
+        let dt = 1.0 / 60.0;
+        let mut faults = std::collections::BTreeMap::<String, (u32, f32)>::new();
+        for (name, [lo, hi]) in tall_things() {
+            let middle = (lo + hi) / 2.0;
+            for (side, off) in [2.0_f32, 3.5, 6.0]
+                .into_iter()
+                .flat_map(|off| (0..8).map(move |side| (side, off)))
+            {
+                let way =
+                    Quat::from_rotation_y(side as f32 * std::f32::consts::FRAC_PI_4) * Vec3::Z;
+                let reach = way.x.abs() * (hi.x - lo.x) / 2.0 + way.z.abs() * (hi.z - lo.z) / 2.0;
+                let focus = Vec3::new(middle.x, 1.0, middle.z) + way * (reach + off);
+                let at = arena_sim::arena::Position {
+                    x: (focus.x * 1000.0) as i32,
+                    z: (focus.z * 1000.0) as i32,
+                };
+                if !close.walkable(at) {
+                    continue;
+                }
+                for (turn, pitch, zoom) in [1.0_f32, -1.0].into_iter().flat_map(|turn| {
+                    [0.1_f32, 0.35, 0.7, 1.1]
+                        .into_iter()
+                        .flat_map(move |pitch| {
+                            [6.0_f32, 13.0, 22.0]
+                                .into_iter()
+                                .map(move |zoom| (turn, pitch, zoom))
+                        })
+                }) {
+                    let boom = |frame: i32| {
+                        let yaw = turn * frame as f32 * std::f32::consts::TAU / 120.0;
+                        Quat::from_rotation_y(yaw) * Vec3::new(0.0, pitch.sin(), pitch.cos())
+                    };
+                    let mut eye = None;
+                    // Sliding round a station takes a few frames.
+                    let mut behind = 0;
+                    for frame in 0..240 {
+                        let next = crate::camera::resolve_eye(
+                            focus,
+                            boom(frame),
+                            zoom,
+                            eye,
+                            dt,
+                            &obstacles,
+                        );
+                        let off_boom = 1.0 - (next - focus).normalize_or_zero().dot(boom(frame));
+                        let inside = |pad: f32| {
+                            (next - lo + pad).cmpgt(Vec3::ZERO).all()
+                                && (hi - next + pad).cmpgt(Vec3::ZERO).all()
+                        };
+                        let mut fault = |what: &str, much: f32| {
+                            let seen = faults.entry(format!("{name}: {what}")).or_default();
+                            seen.0 += 1;
+                            seen.1 = seen.1.max(much);
+                        };
+                        behind = if off_boom > 0.02 { behind + 1 } else { 0 };
+                        if behind > 10 || off_boom > 0.1 {
+                            fault("off the boom", off_boom);
+                        }
+                        if inside(0.0) {
+                            fault("inside", 1.0);
+                        }
+                        eye = Some(next);
+                    }
+                }
+            }
+        }
+        assert!(faults.is_empty(), "{faults:#?}");
+    }
+
     #[test]
     fn planting_and_hay_are_no_building_walls() {
         let walls = building_walls();
@@ -1303,7 +1459,7 @@ mod tests {
                 "{model:?}"
             );
         }
-        assert!(low > 20, "{low}");
+        assert!(low > 15, "{low}");
     }
 
     /// The rules walk the areas of `town.json` (a stale plan, with

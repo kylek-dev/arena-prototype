@@ -17,6 +17,15 @@ plan (Blender x, y): `interior` and `doors` (walkable rectangles), `blocks`
 SKIRT = -0.6
 
 
+def mirrored(x0, y0, z0, x1, y1, z1):
+    """A plan's solid to the right of the middle, and its like to the left."""
+    return [(x0, y0, z0, x1, y1, z1), (-x1, y0, z0, -x0, y1, z1)]
+
+
+def mirrored2(x0, y0, x1, y1):
+    return [(x0, y0, x1, y1), (-x1, y0, -x0, y1)]
+
+
 # ------------------------------------------------------------------- parts
 
 def ngon(centre, r, z, n=16, phase=0.5):
@@ -592,11 +601,12 @@ def black_minster():
     for i in range(cols):
         for j in range(rows_):
             x0, y00 = -iw + 2 * iw * i / cols, y0 + (iy1 - y0) * j / rows_
-            top = 0.03 + (0.003 if (i + j) % 2 else 0.0)
+            # Under the lowest of the game's ground markers (`close_designs.py`).
+            top = 0.0 + (0.003 if (i + j) % 2 else 0.0)
             b.box((x0 + 0.006, y00 + 0.006, -0.3), (x0 + 2 * iw / cols - 0.006, y00 + (iy1 - y0) / rows_ - 0.006, top), FLOOR if (i + j) % 2 else DRESSED, bevel=0)
-    b.box((-pw / 2 - 0.3, FACE_Y - 0.12, -0.3), (pw / 2 + 0.3, y0 + 0.004, 0.026), DRESSED, bevel=0)
+    b.box((-pw / 2 - 0.3, FACE_Y - 0.12, -0.3), (pw / 2 + 0.3, y0 + 0.004, -0.003), DRESSED, bevel=0)
     for s in (-1, 1):
-        b.box((s * 1.32 - 0.03, y0 + 0.1, 0.0), (s * 1.32 + 0.03, iy1 - 4.1, 0.036), DRESSED, bevel=0)
+        b.box((s * 1.32 - 0.03, y0 + 0.1, 0.0), (s * 1.32 + 0.03, iy1 - 4.1, 0.005), DRESSED, bevel=0)
     # The vault: pointed, in eight strips a side, with ribs.
     zs, vR = 10.95, 6.6
     vw = 2 * iw + 0.04
@@ -681,10 +691,12 @@ def black_minster():
         quatrefoil(rf, b, s * 1.3, 2.1, 0.27, -0.02, 0.09)
 
     solid = [
-        (-TOWER_X - TOWER_R - 0.2, -0.62, 0, -NAVE_W, 2 * TOWER_R, 26.0),
-        (NAVE_W, -0.62, 0, TOWER_X + TOWER_R + 0.2, 2 * TOWER_R, 26.0),
-        (-NAVE_W, FACE_Y - 0.5, 0, -pw / 2, y0, NAVE_EAVE),
-        (pw / 2, FACE_Y - 0.5, 0, NAVE_W, y0, NAVE_EAVE),
+        # The front as its stone stands, for bodies stop at it: the towers
+        # and their buttresses, the wall between them, the door's splay.
+        *mirrored(5.04, -0.24, 0, TOWER_X + TOWER_R + 0.2, 2 * TOWER_R, 26.0),
+        *mirrored(5.28, -0.6, 0, 6.04, 0.0, 9.0), *mirrored(9.76, -0.6, 0, 10.52, 0.0, 9.0),
+        *mirrored(3.64, 0.6, 0, NAVE_W, y0, NAVE_EAVE), *mirrored(2.98, 0.24, 0, 3.64, y0, NAVE_EAVE),
+        *[box for x, y in ((2.8, 0.78), (2.66, 1.04), (2.5, 1.24), (2.22, 1.6), (2.06, 1.92), (pw / 2, 2.0)) for box in mirrored(x, y, 0, 3.0, y0, NAVE_EAVE)],
         (-pw / 2, FACE_Y, 5.3, pw / 2, y0, NAVE_EAVE),
         (-AISLE_W, 2 * TOWER_R, 0, -iw, NAVE_BACK, NAVE_EAVE),
         (iw, 2 * TOWER_R, 0, AISLE_W, NAVE_BACK, NAVE_EAVE),
@@ -692,12 +704,17 @@ def black_minster():
         (iw, y0, 0, NAVE_W, 2 * TOWER_R, NAVE_EAVE),
         (-iw, iy1, 0, iw, NAVE_BACK, NAVE_EAVE),
         (-NAVE_W, y0, 14.5, NAVE_W, NAVE_BACK, 20.0),
+        # The altarpiece, taller than a head and against the end wall: the
+        # camera takes it for the wall, or the eye would end up behind it.
+        (-2.05, iy1 - 1.2, 0, 2.05, iy1, 4.9),
     ]
     plan = {
         "interior": [(-iw + 0.02, y0 + 0.02, iw - 0.02, iy1 - 0.02)],
         "doors": [(-pw / 2, -2.4, pw / 2, y0 + 1.4)],
-        "blocks": [(-2.7, ay - 1.0, 2.7, iy1 - 0.02)] + [(s * 2.75 - 0.42, ay - 2.17, s * 2.75 + 0.42, ay - 1.33) for s in (-1, 1)]
-        + [(s * (iw - 0.95) - 0.22, y + 1.68, s * (iw - 0.95) + 0.22, y + 2.12) for s in (-1, 1) for y in BAYS[:3]]
+        # The altar's two steps, the altar and what stands behind it.
+        "blocks": [(-2.7, ay - 1.0, 2.7, ay - 0.66), *mirrored2(2.31, ay - 0.66, 2.7, iy1 - 0.02), (-2.3, ay - 0.65, 2.3, ay - 0.46),
+                   *mirrored2(1.51, ay - 0.46, 2.3, ay + 1.0), (-1.5, ay - 0.46, 1.5, ay + 0.46), (-2.3, ay + 1.0, 2.3, iy1 - 0.02)] + [(s * 2.75 - a, ay - 1.75 - c, s * 2.75 + a, ay - 1.75 + c) for s in (-1, 1) for a, c in ((0.4, 0.18), (0.18, 0.4), (0.3, 0.3))]
+        + [(s * (iw - 0.95) - 0.15, y + 1.75, s * (iw - 0.95) + 0.15, y + 2.05) for s in (-1, 1) for y in BAYS[:3]]
         + [r for s in (-1, 1) for r in [(min(s * (iw - 0.02), s * (iw - 0.36)), 5.1, max(s * (iw - 0.02), s * (iw - 0.36)), 21.9)]],
         "solids": solid,
         "anchors": [{"kind": "altar", "at": (0, ay - 1.8), "dir": (0, -1)}],
@@ -879,8 +896,11 @@ def forge_hall():
             slit.prism(b, rect(s * 0.21 - 0.06, 10.3, s * 0.21 + 0.06, 11.9), -0.2, 0.09 - 0.004 * (s > 0), DRESSED, bevel=0)
     for s in (-1, 1):
         drop(f, b, s * 4.9, 0.6, 2.45, t=0.95, banner=2)
-    plan = {"solids": [(-W - 0.1, -1.0, 0, -w / 2, 2 * D, E + 1), (w / 2, -1.0, 0, W + 0.1, 2 * D, E + 1),
-                       (-w / 2, 0.0, 0, w / 2, 2 * D, E + 1), (-2.85, -2.8, 5.3, 2.85, 0.1, 7.5), (-2.2, 0.4, E, 2.2, 4.8, 15.0)]}
+    # The jambs, the buttresses by them, the open bay's back and its head;
+    # what stands in the bay is measured.
+    plan = {"blocks": [(1.3, 1.72, 2.02, deep - 0.06), (2.26, 1.2, 3.0, deep - 0.06), (-3.14, 0.55, -2.25, deep - 0.06)],
+            "solids": [*mirrored(h - 0.03, -0.1, 0, W + 0.05, 2 * D, E + 1), *mirrored(4.52, -1.15, 0, 5.32, 0.0, E + 1),
+                       (-h, deep - 0.12, 0, h, 2 * D, E + 1), (-h, 0.0, head, h, deep, E + 1), (-2.85, -2.8, 5.3, 2.85, 0.1, 7.5), (-2.2, 0.4, E, 2.2, 4.8, 15.0)]}
     return b, [(walls, cut)], 0.0, plan
 
 
@@ -963,7 +983,8 @@ def mirror_shrine():
     frustum(b, c, 0.44, 0.0, up + 10.7, up + 11.55, GLASS, 8)
     frustum(b, c, 1.86, 1.86, up + 11.78, up + 12.12, DRESSED, 8)
     spire(b, *c, 1.7, up + 12.1, up + 18.2, material=COPPER)
-    plan = {"solids": [(-W - 0.1, -0.5, 0, -w / 2, 2 * D, E), (w / 2, -0.5, 0, W + 0.1, 2 * D, E),
+    plan = {"solids": [*mirrored(2.92, -0.14, 0, W + 0.1, 2 * D, E), *mirrored(2.75, -0.06, 0, 2.94, 2 * D, E), *mirrored(2.56, 0.3, 0, 2.77, 2 * D, E), *mirrored(3.0, -0.55, 0, 3.5, 0.0, E),
+                       *mirrored(4.6, -0.55, 0, 4.8, 0.0, E),
                        (-w / 2, 0.45, 0, w / 2, 2 * D, E), (-1.9, 0.7, E, 1.9, 4.5, 19.0)]}
     return b, [(walls, cut)], 0.0, plan
 
@@ -1037,7 +1058,9 @@ def crag_gatehouse():
             frustum(b, c, r0 + 0.05, r1, z0, z1, SLATE, 16)
         finial(b, c[0], c[1], 19.2, 1.6)
         lantern(f, b, s * 2.62, 3.4)
-    plan = {"solids": [(-8.7, -1.2, 0, 8.7, 2 * D + 1.2, 19.0)]}
+    # The gate's towers are eight-sided: their fronts step back to the gate.
+    plan = {"solids": [box for x, y in ((4.34, -1.14), (4.18, -0.98), (4.02, -0.8), (3.86, -0.64), (3.7, -0.47), (3.52, -0.3), (3.36, -0.14), (2.42, -0.02), (2.18, 0.3))
+                       for box in mirrored(x, y, 0, 8.7, 2 * D + 1.2, 19.0)] + [(-2.2, 0.48, 0, 2.2, 2 * D + 1.2, 19.0)]}
     return b, solids, 1.0, plan
 
 

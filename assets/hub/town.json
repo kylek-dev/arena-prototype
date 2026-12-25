@@ -1,6 +1,6 @@
 {
  "version": 3,
- "note": "The walkable areas beyond the court (x -20..20, z -21..21), metres, x east, z south [min x, min z, max x, max z] (ADR 0195, planning/HUB-PLAN.md). The ground is a model (close-ground).",
+ "note": "The walkable areas beyond the court (x -20..20, z -21..21), metres, x east, z south [min x, min z, max x, max z] (ADR 0195, planning/HUB-PLAN.md). An area before a building reaches to its stone, and the building's solids stop bodies there. The ground is a model (close-ground).",
  "areas": [
   {
    "name": "forecourt",
@@ -36,6 +36,69 @@
     -2,
     33,
     14
+   ]
+  },
+  {
+   "name": "minster front",
+   "rect": [
+    -11.3,
+    -22.42,
+    11.3,
+    -20
+   ]
+  },
+  {
+   "name": "minster porch",
+   "rect": [
+    -3.6,
+    -23.9,
+    3.6,
+    -21.4
+   ]
+  },
+  {
+   "name": "forge front",
+   "rect": [
+    -21.25,
+    -17.2,
+    -19,
+    -6.8
+   ]
+  },
+  {
+   "name": "forge bay",
+   "rect": [
+    -23.9,
+    -15.9,
+    -20,
+    -8.1
+   ]
+  },
+  {
+   "name": "shrine front",
+   "rect": [
+    19,
+    -16.7,
+    21.1,
+    -7.3
+   ]
+  },
+  {
+   "name": "shrine niche",
+   "rect": [
+    20,
+    -15.2,
+    21.66,
+    -8.8
+   ]
+  },
+  {
+   "name": "gate",
+   "rect": [
+    -7.2,
+    31,
+    7.2,
+    34.7
    ]
   }
  ],

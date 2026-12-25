@@ -50,6 +50,8 @@ DOOR_REACH = 1.2
 # Solids starting below this height (lintels, ceilings and roofs start
 # above it) are obstacles: the designs' HEADROOM.
 HEADROOM = 2.4
+# What starts above this passes over a body beside it: a well's eaves (metres).
+STANDING = 1.7
 # A station's steps may be stood on; its coals and stones may not (metres).
 STATION_STEP = 0.7
 # Parts this close in height are one surface (metres).
@@ -87,6 +89,31 @@ def world_rect(place, rect):
     corners = [place(x, z) for x in (rect[0], rect[2]) for z in (rect[1], rect[3])]
     xs, zs = [c[0] for c in corners], [c[1] for c in corners]
     return [min(xs), min(zs), max(xs), max(zs)]
+
+
+def foot_rects(place, rect):
+    """`rect` in world metres: itself, or, turned aside so far that the
+    rectangle round it would stop a body more than 10 cm before the thing,
+    slices of what it really covers."""
+    whole = world_rect(place, rect)
+    ring = [place(x, z) for x, z in ((rect[0], rect[1]), (rect[2], rect[1]), (rect[2], rect[3]), (rect[0], rect[3]))]
+    lean = min(abs(ring[1][0] - ring[0][0]), abs(ring[1][1] - ring[0][1])), min(abs(ring[2][0] - ring[1][0]), abs(ring[2][1] - ring[1][1]))
+    if max(lean) <= 0.1:
+        return [whole]
+    # Slices across the longer way, each as deep as the shape is inside it.
+    k = 0 if whole[2] - whole[0] >= whole[3] - whole[1] else 1
+    count = math.ceil(max(lean) / 0.08)
+    out = []
+    for n in range(count):
+        lo, hi = (whole[k] + (whole[k + 2] - whole[k]) * m / count for m in (n, n + 1))
+        reach = [p[1 - k] for p in ring if lo <= p[k] <= hi]
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            for at in (lo, hi):
+                if min(p[k], q[k]) < at < max(p[k], q[k]):
+                    reach.append(p[1 - k] + (q[1 - k] - p[1 - k]) * (at - p[k]) / (q[k] - p[k]))
+        a, b = min(reach), max(reach)
+        out.append([lo, a, hi, b] if k == 0 else [a, lo, b, hi])
+    return out
 
 
 def within_town(rect, areas):
@@ -169,7 +196,7 @@ def plan():
             footprint = world_rect(place, [-across / 2, -depth / 2, across / 2, depth / 2])
             clash(f"{name} at {building['at']}", [footprint])
             if building.get("centre"):
-                # Planting and farm goods (a flower box, a hedge, hay) stand
+                # Planting and farm goods (a flower box, hay) stand
                 # as high as they look (ADR 0169).
                 # Measured where it stands: turned a little, its blocks still
                 # run along the world's axes.
@@ -177,7 +204,12 @@ def plan():
                     measured[building["model"]] = block_heights.triangles(MODELS.parent / f"{building['model']}.glb")
                 tris = [[(*(lambda q: (q[0], p[1] * scale, q[1]))(place(p[0], p[2])),) for p in triangle]
                         for triangle in measured[building["model"]]]
-                for n, (piece, height) in enumerate(block_heights.prop_surfaces(tris, footprint)):
+                pieces = block_heights.prop_surfaces(tris, footprint)
+                if building.get("turn") and pieces and pieces[0][1] > block_heights.JUMP:
+                    # Too tall to stand on, and turned: its foot, all of one height.
+                    foot = [tuple((x, min(y, 1.0), z) for x, y, z in tri) for tri in tris if min(p[1] for p in tri) < STANDING]
+                    pieces = [(piece, pieces[0][1]) for piece, _ in block_heights.surfaces(foot, footprint, 1.0)]
+                for n, (piece, height) in enumerate(pieces):
                     blocks.append((f"{name} part {n + 1}", piece, height))
                 continue
             blocks.append((f"{name} footprint", footprint, None))
@@ -215,12 +247,12 @@ def plan():
             tris = measured.get(building["model"], [])
             top = block_heights.top(tris, rect, None)
             if top is None or top > block_heights.HEADROOM:
-                blocks.append((f"{name} block {k + 1}", world_rect(place, rect), top and top * scale))
+                blocks += [(f"{name} block {k + 1}", foot, top and top * scale) for foot in foot_rects(place, rect)]
                 continue
             # Low furniture stands at the heights of its parts (a bench's
             # seat below its back), each a block of its own.
             for n, (piece, height) in enumerate(block_heights.surfaces(tris, rect)):
-                blocks.append((f"{name} block {k + 1}.{n + 1}", world_rect(place, piece), height * scale))
+                blocks += [(f"{name} block {k + 1}.{n + 1}", foot, height * scale) for foot in foot_rects(place, piece)]
         for anchor in collision.get("anchors", []):
             x, z = place(*anchor["at"])
             anchors.append({"building": name, "kind": anchor["kind"], "at": [round(x, 3), round(z, 3)],

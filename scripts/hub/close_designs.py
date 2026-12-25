@@ -42,7 +42,7 @@ def slab(b, corners, top, material, edge=0.02):
     if (inner[0] - c).length > (outer[0] - c).length:
         inner = [p + (p - q) for p, q in zip(outer, inner)]
     b.count += 1
-    low = [b.bm.verts.new((p.x, p.y, top - 0.03)) for p in outer]
+    low = [b.bm.verts.new((p.x, p.y, top - 0.05)) for p in outer]
     high = [b.bm.verts.new((p.x, p.y, top)) for p in inner]
     faces = [b.bm.faces.new(high)] + [b.bm.faces.new((low[i], low[(i + 1) % n], high[(i + 1) % n], high[i])) for i in range(n)]
     for face in faces:
@@ -104,6 +104,19 @@ def flag(b, rng, x0, z0, x1, z1, top, material, gap=0.009):
         slab(b, [(p, q), (r, q), (r, s), (p, s)], top, material)
 
 
+# What lies on the close's floor, from below (metres; bodies stand at 0). The
+# markers the game draws on the ground start at 0.008 (`ground_areas.rs`), so
+# all of it stays under 0.005; and two things that lie on one another are 2 mm
+# apart or more, or they flicker from afar. tests/unit/test_hub_floor.py.
+EARTH_AT = -0.06
+FLOOR_AT = -0.013
+KERB_AT = -0.01
+ROSE_AT, INLAY = -0.0105, 0.0025
+FIRE_AT = -0.005
+PUDDLE_LIFT, GRIME_LIFT, LITTER_LIFT = 0.0025, 0.005, 0.0075
+CAMPFIRE = (26.5, 6.0)
+
+
 def worn(x, y):
     """How light the close's floor is at a place (Blender x, y): polished
     along the way feet take, dark where rain and soot lie."""
@@ -122,7 +135,10 @@ def sunk(x, z, pools):
     """The height of the flagged floor: worn a few millimetres up and down,
     and sunk where the rain stands."""
     from mathutils import noise as mnoise
-    height = -0.008 + 0.006 * mnoise.noise(Vector((x * 0.55, z * 0.55, 4.4)))
+    height = FLOOR_AT + 0.006 * mnoise.noise(Vector((x * 0.55, z * 0.55, 4.4)))
+    # Under the edges of the rose and of the fire's pavement, which lie on it.
+    for (cx, cz), reach in ((ROSE, ROSE_R + 0.95), (CAMPFIRE, 3.3)):
+        height -= 0.009 * min(1.0, max(0.0, (reach + 0.6 - math.hypot(x - cx, z - cz)) / 0.6))
     for px, pz, reach, stretch, turn in pools:
         dx, dy = x - px, -(z - pz)
         u, v = dx * math.cos(turn) + dy * math.sin(turn), -dx * math.sin(turn) + dy * math.cos(turn)
@@ -182,9 +198,12 @@ MAPLES = ((-16.5, 14.5), (16.5, 14.5), (30.2, 11.0))
 def lie(x, y):
     """How high something thin lies on the close's floor (Blender x, y)."""
     z = -y
-    if math.hypot(x - ROSE[0], z - ROSE[1]) < ROSE_R + 0.5:
-        return 0.02
-    return max(sunk(x, z, POOLS), -0.006)
+    height = max(sunk(x, z, POOLS), FLOOR_AT + 0.002)
+    # Over the edges of what lies there, and gently down from them.
+    for beyond, top in ((math.hypot(x - ROSE[0], z - ROSE[1]) - ROSE_R - 0.5, ROSE_AT),
+                        (math.hypot(x - CAMPFIRE[0], z - CAMPFIRE[1]) - 2.9, FIRE_AT), (abs(abs(x) - 2.66) - 0.3, KERB_AT)):
+        height = max(height, top - 0.012 * max(0.0, beyond))
+    return height
 
 
 def litter():
@@ -204,12 +223,12 @@ def litter():
                                ("damp", 9.8, 10.6, 1.6), ("trail", -4.4, 12.2, 1.2), ("damp", -12.8, -8.6, 1.4), ("trail", 12.2, -8.8, 1.3), ("damp", 17.6, 3.4, 1.4),
                                ("trail", 6.2, 27.6, 1.2), ("damp", -6.1, 31.6, 1.3), ("soot", -17.2, -8.6, 1.2), ("trail", -17.6, 4.6, 1.3), ("damp", 5.0, -9.8, 1.2),
                                ("trail", 24.2, 11.6, 1.0)):
-        stains.append(put(piece, x, z, "close-grime", 0.007 + 0.0006 * len(stains), scale))
-    pools = [put(f"puddle-{k % 4 + 1}", x, z, "close-puddles", 0.004, reach * stretch / 1.05, turn) for k, (x, z, reach, stretch, turn) in enumerate(POOLS)]
+        stains.append(put(piece, x, z, "close-grime", GRIME_LIFT, scale))
+    pools = [put(f"puddle-{k % 4 + 1}", x, z, "close-puddles", PUDDLE_LIFT, reach * stretch / 1.05, turn) for k, (x, z, reach, stretch, turn) in enumerate(POOLS)]
     pieces = []
     for k, (x, z) in enumerate(((-5.2, 14.4), (5.8, 16.2), (-9.4, 5.2), (10.2, 1.8), (-7.2, -13.4), (6.8, -12.2), (13.6, 17.8), (-14.4, 9.8), (-4.8, 24.8), (5.1, 30.4),
                                 (15.6, -7.4), (-13.8, -4.4), (23.0, 1.0), (29.8, 1.6), (-11.4, 20.4), (3.9, 21.4))):
-        pieces.append(put(f"crack-{1 + k % 5}", x, z, "close-decals", 0.012, rng.uniform(0.85, 1.3)))
+        pieces.append(put(f"crack-{1 + k % 5}", x, z, "close-decals", LITTER_LIFT, rng.uniform(0.85, 1.3)))
 
     def leaf(x, z, cluster=False):
         piece = f"cluster-{rng.randrange(3) + 1}" if cluster else f"leaf-{rng.randrange(32) + 1}"
@@ -218,7 +237,14 @@ def litter():
             return
         if any(math.hypot(x - u, z - v) < 1.6 for u, v in MAPLES) or (abs(x) < 2.6 and rng.random() < 0.8):
             return
-        pieces.append(put(piece, x, z, "close-decals", rng.uniform(0.013, 0.026), rng.uniform(0.85, 1.15)))
+        fallen = put(piece, x, z, "close-decals", LITTER_LIFT, rng.uniform(0.85, 1.15))
+        # No two pieces on one another, nor on the inlay's gilt.
+        reach = fallen[5] * 0.71
+        if math.hypot(x - ROSE[0], z - ROSE[1]) < ROSE_R + 0.35 + reach:
+            return
+        if any((p[1] - fallen[1]).length < reach + p[5] * 0.71 for p in pieces):
+            return
+        pieces.append(fallen)
 
     for (x, z), wind in zip(MAPLES, ((7.5, -6.5), (-5.5, -7.5), (-3.5, -7.0))):
         for _ in range(230):
@@ -240,7 +266,7 @@ def litter():
 
 def close_ground():
     """The close's floor. Bodies stand at 0; the stones' tops lie within a
-    centimetre below it and the inlay a few millimetres over them."""
+    two centimetres below it."""
     b = Builder()
     rng = random.Random(23)
     cx, cy = ROSE[0], -ROSE[1]
@@ -251,9 +277,8 @@ def close_ground():
         return far < ROSE_R + 0.2
 
     # The earth the way's stones lie in shows in their joints.
-    for x0, z0, x1, z1 in ((-2.9, -23.5, 2.9, 38.0), (-6.6, -8.6, 6.6, 4.6), (23.4, 2.9, 29.6, 9.1),
-                           (-28.6, -17.4, -20.7, -6.6), (20.7, -17.4, 27.6, -6.6)):
-        upward(b, [Vector((x, -z, -0.034)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], CLOTH)
+    for x0, z0, x1, z1 in ((-2.9, -23.5, 2.9, -8.6), (-6.6, -8.6, 6.6, 4.6), (-2.9, 4.6, 2.9, 38.0), (23.4, 2.9, 29.6, 9.1)):
+        upward(b, [Vector((x, -z, EARTH_AT)) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))], CLOTH)
     # The court, either side of the processional way.
     for s in (-1, 1):
         lo, hi = sorted((s * (path + 0.32), s * 20.6))
@@ -271,7 +296,8 @@ def close_ground():
                 if in_rose(s * path, a, s * (path + 0.32), c):
                     continue
                 slab(b, [(s * path + s * 0.008, -a - 0.006), (s * (path + 0.312), -a - 0.006),
-                         (s * (path + 0.312), -c + 0.006), (s * path + s * 0.008, -c + 0.006)], -0.002, PLASTER, edge=0.012)
+                         (s * (path + 0.312), -c + 0.006), (s * path + s * 0.008, -c + 0.006)],
+                     KERB_AT - 0.006 * (math.hypot(path, min(abs(a - ROSE[1]), abs(c - ROSE[1]))) < ROSE_R + 0.5), PLASTER, edge=0.012)
     # The causeway's shoulders and the overlook, laid across the court's run.
     for s in (-1, 1):
         lo, hi = sorted((s * (path + 0.32), s * 8.1))
@@ -284,7 +310,7 @@ def close_ground():
             a0, a1 = 2 * math.pi * (k + 0.5 * ring) / m + 0.008, 2 * math.pi * (k + 1 + 0.5 * ring) / m - 0.008
             slab(b, [(26.5 + r * math.cos(t), -6.0 + r * math.sin(t)) for r, t in
                      ((r0, a0), (r1 - 0.01, a0), (r1 - 0.01, (a0 + a1) / 2), (r1 - 0.01, a1), (r0, a1), (r0, (a0 + a1) / 2))],
-                 0.004 - 0.001 * ring, PLASTER if (k + ring) % 3 == 0 else DRESSED)
+                 FIRE_AT, PLASTER if (k + ring) % 3 == 0 else DRESSED)
     # The floors before the forge's hearth and in the shrine's niche.
     flagged(b, -28.5, -17.3, -20.6, -6.7, POOLS, None, COPPER)
     flagged(b, 20.6, -17.3, 27.5, -6.7, POOLS, None, COPPER)
@@ -298,13 +324,13 @@ def close_ground():
             a0, a1 = 2 * math.pi * (k + turn) / m + 0.0035, 2 * math.pi * (k + 1 + turn) / m - 0.0035
             slab(b, [(cx + r * math.cos(t), cy + r * math.sin(t)) for r, t in
                      ((r0 + 0.006, a0), (r1 - 0.006, a0), (r1 - 0.006, a1), (r0 + 0.006, a1))],
-                 0.006, mat if k % 3 else (DRESSED if mat == PLASTER else PLASTER), edge=0.014)
+                 ROSE_AT, mat if k % 3 else (DRESSED if mat == PLASTER else PLASTER), edge=0.014)
     tau = 2 * math.pi
     for r0, r1 in ((3.4, 3.5), (5.44, 5.54), (6.22, 6.3)):
-        flat_arc(b, cx, cy, r0, r1, 0, tau, 0.011, GILT, 72)
+        flat_arc(b, cx, cy, r0, r1, 0, tau, ROSE_AT + INLAY, GILT, 72)
     for k in range(petals):
         t = k * step
-        flat_bar(b, (cx + 3.5 * math.cos(t), cy + 3.5 * math.sin(t)), (cx + 4.62 * math.cos(t), cy + 4.62 * math.sin(t)), 0.035, 0.0145, GILT)
+        flat_bar(b, (cx + 3.5 * math.cos(t), cy + 3.5 * math.sin(t)), (cx + 4.62 * math.cos(t), cy + 4.62 * math.sin(t)), 0.035, ROSE_AT + 2 * INLAY, GILT)
         # Each petal closes in a pointed arch: two arcs leaning together.
         m = t + step / 2
         base = 4.6
@@ -315,13 +341,13 @@ def close_ground():
             knee = foot + way * 0.52
             points = [foot * (1 - q) ** 2 + knee * 2 * q * (1 - q) + tip * q * q for q in linspace(0, 1, 7)]
             for i, (p, q) in enumerate(zip(points, points[1:])):
-                flat_bar(b, tuple(p), tuple(q + (q - p).normalized() * 0.01), 0.032, 0.018 + 0.0035 * (s > 0), GILT)
+                flat_bar(b, tuple(p), tuple(q + (q - p).normalized() * 0.01), 0.032, ROSE_AT + INLAY * (3 + (s > 0)), GILT)
         # A small trefoil in every petal, a stud between them outside.
         eye = (cx + 4.42 * math.cos(m), cy + 4.42 * math.sin(m))
         for q in range(3):
             w = m + q * tau / 3
-            flat_arc(b, eye[0] + 0.15 * math.cos(w), eye[1] + 0.15 * math.sin(w), 0.1, 0.145, 0, tau, 0.011 + 0.0035 * q, GILT, 14)
-        flat_arc(b, cx + 5.88 * math.cos(t), cy + 5.88 * math.sin(t), 0.0001, 0.13, 0, tau, 0.011, GILT, 10)
+            flat_arc(b, eye[0] + 0.15 * math.cos(w), eye[1] + 0.15 * math.sin(w), 0.1, 0.145, 0, tau, ROSE_AT + INLAY * (1 + q), GILT, 14)
+        flat_arc(b, cx + 5.88 * math.cos(t), cy + 5.88 * math.sin(t), 0.0001, 0.13, 0, tau, ROSE_AT + INLAY, GILT, 10)
 
     # The yard: raked ash inside a kerb, drawn on a fine net so it can roll.
     nx, nz = 38, 36
@@ -329,7 +355,7 @@ def close_ground():
     from mathutils import noise as mnoise
     for i in range(nx + 1):
         for j in range(nz + 1):
-            x, z = -38.7 + 18.2 * i / nx, -4.7 + 19.4 * j / nz
+            x, z = -38.7 + 18.0 * i / nx, -4.7 + 19.4 * j / nz
             heights[i, j] = b.bm.verts.new((x, -z, -0.018 + 0.016 * mnoise.noise(Vector((x * 0.7, z * 0.7, 3.1)))))
     b.count += 1
     faces = [b.bm.faces.new((heights[i, j], heights[i, j + 1], heights[i + 1, j + 1], heights[i + 1, j])) for i in range(nx) for j in range(nz)]
@@ -342,15 +368,22 @@ def close_ground():
     n = 17
     for k in range(n):
         z0, z1 = -4.6 + 19.2 * k / n, -4.6 + 19.2 * (k + 1) / n
-        slab(b, [(-20.62, -z0 - 0.006), (-20.98, -z0 - 0.006), (-20.98, -z1 + 0.006), (-20.62, -z1 + 0.006)], 0.008, PLASTER)
+        slab(b, [(-20.62, -z0 - 0.006), (-20.98, -z0 - 0.006), (-20.98, -z1 + 0.006), (-20.62, -z1 + 0.006)], 0.0, PLASTER)
     return b, [], 0.0, {}
 
 
 # ---------------------------------------------------------------- the crag
 
+# The crag's bed reaches in to this far from the court's middle, under its floor.
+BED = 16.0
+
+
 def cliff(b, seed, centre, rects, top, bottom, margin, rays=300, levels=22, cap=None):
     """A rock mass under some rectangles (game x0, z0, x1, z1): rays from
-    `centre` find their outline, and rings down it swell, crack and jut."""
+    `centre` find their outline, and rings down it swell, crack and jut.
+    Without a `cap` its top is a rough bed just under the floors, closed as
+    far in as `BED`: where the outline steps back between two buildings the
+    rock still meets their walls."""
     from mathutils import noise as mnoise
     ox, oz = centre
 
@@ -372,22 +405,36 @@ def cliff(b, seed, centre, rects, top, bottom, margin, rays=300, levels=22, cap=
 
     outline = [reach(2 * math.pi * k / rays) for k in range(rays)]
     # Never inside the outline, soft beyond it: the widest near each ray.
+    # A narrow gap between two rectangles is filled, not cut into the rock.
+    span = round(6 * rays / 360)
+    grown = [max(outline[(k + j) % rays] for j in range(-span, span + 1)) for k in range(rays)]
+    outline = [min(grown[(k + j) % rays] for j in range(-span, span + 1)) for k in range(rays)]
     near = [max(outline[(k + j) % rays] * math.cos(j * 2 * math.pi / rays) for j in range(-3, 4)) for k in range(rays)]
     wide = [sum(near[(k + j) % rays] for j in range(-14, 15)) / 29 for k in range(rays)]
     rings = []
     for level in range(levels + 1):
         share = level / levels
-        y = top + (bottom - top) * share ** 1.35
         ring = []
         for k in range(rays):
             t = 2 * math.pi * k / rays
+            # It meets the footings now high, now low.
+            dip = 0.0 if cap is not None else 0.4 + 5.5 * max(0.0, 0.42 + mnoise.fractal(Vector((math.cos(t) * 3.1, math.sin(t) * 3.1, seed)), 1.0, 2.0, 3))
+            y = top + (bottom - top) * share ** 1.35 - min(dip, 5.0) * (1 - share) ** 2
             soft = min(1.0, share * 2.4)
             r = max(near[k], near[k] * (1 - soft) + wide[k] * soft) if share < 0.12 else near[k] * (1 - soft) + wide[k] * soft
             p = Vector((math.cos(t) * r * 0.16, math.sin(t) * r * 0.16, y * 0.10 + seed))
             crag = mnoise.fractal(p, 1.0, 2.1, 5)
             ledge = abs(mnoise.noise(Vector((p.x * 0.9, p.y * 0.9, y * 0.55 + seed * 2))))
             out = margin * (0.7 + 0.5 * crag) + share * (3.0 + 4.5 * crag + 2.6 * ledge) - share ** 2 * 5.0
-            out = max(out, 0.55) if share < 0.05 else out
+            if cap is None:
+                # Never inside the walls' line, and out past the footings
+                # by the depth they end at.
+                hold = min(1.0, max(0.0, (24.0 + y) / 9.0))
+                r = max(r, near[k] * hold)
+                least = 0.55 + 2.4 * min(1.0, max(0.0, -y / 9.0)) + 1.6 * ledge * min(1.0, share * 8)
+                out = max(out, least) * hold + out * (1 - hold)
+            elif share < 0.05:
+                out = max(out, 0.55)
             r += out
             lift = 0.55 * crag if 0 < level < levels else -0.12 * abs(crag)
             ring.append(b.bm.verts.new((ox + r * math.cos(t), -(oz + r * math.sin(t)), y + lift)))
@@ -402,8 +449,17 @@ def cliff(b, seed, centre, rects, top, bottom, margin, rays=300, levels=22, cap=
                 ring.append(b.bm.verts.new((x, y2, cap + 0.5 * mnoise.fractal(Vector((x * 0.25, y2 * 0.25, seed)), 1.0, 2.0, 4))))
             rings.insert(0, ring)
     else:
-        rings.insert(0, [b.bm.verts.new((ox + (v.co.x - ox) * 0.86, -oz + (v.co.y + oz) * 0.86, top - 0.25)) for v in rings[0]])
-    for lo, hi in zip(rings[1:], rings):
+        rim = [v.co.copy() for v in rings[0]]
+        for share in (0.08, 0.2, 0.36, 0.55, 0.77, 1.0):
+            ring = []
+            for v in rim:
+                away = Vector((v.x - ox, v.y + oz))
+                x, y2 = Vector((ox, -oz)) + away.normalized() * (away.length + (BED - away.length) * share)
+                rough = mnoise.fractal(Vector((x * 0.6, y2 * 0.6, seed)), 1.0, 2.0, 4)
+                ring.append(b.bm.verts.new((x, y2, top - 0.5 + max(-0.3, min(0.3, 0.5 * rough)))))
+            rings.insert(0, ring)
+    top_rings = 3 if cap is not None else 6
+    for level, (lo, hi) in enumerate(zip(rings[1:], rings)):
         for k in range(rays):
             b.count += 1
             j = (k + 1) % rays
@@ -411,10 +467,71 @@ def cliff(b, seed, centre, rects, top, bottom, margin, rays=300, levels=22, cap=
             for face in quads:
                 face.normal_update()
                 c = face.calc_center_median()
-                out = Vector((c.x - ox, c.y + oz, 0)).normalized() + Z * 0.8
+                out = Z if level < top_rings else Vector((c.x - ox, c.y + oz, 0)).normalized() + Z * 0.8
                 if face.normal.dot(out) < 0:
                     face.normal_flip()
             b.tag(quads, PLASTER)
+
+
+# What stands on the crag, as rectangles of its outer walls (game x0, z0, x1,
+# z1; `minster_designs.py`): the court, the yard, the overlook, the causeway
+# and its gate, the forge, the shrine and the minster with its two towers.
+FOOTPRINT = [(-20.7, -21.9, 20.7, 22.7), (-38.75, -4.75, -20, 14.75), (20, -2.75, 33.75, 14.75), (-8.25, 22, 8.25, 34), (-8.6, 33.2, 8.6, 38.8),
+             (-28.05, -17.4, -20, -6.6), (20, -17.15, 26.05, -6.85), (-10.8, -28.0, 10.8, -21), (-9.15, -44.5, 9.15, -27), (-5.35, -45.25, 5.35, -44)]
+FOOTING_FOOT = -13.0
+
+
+def outline_of(rects):
+    """The outer edge of the union of some rectangles: the closed loop of
+    its corners, the inside on the left hand (Blender x, y)."""
+    xs, ys = sorted({v for r in rects for v in (r[0], r[2])}), sorted({-v for r in rects for v in (r[1], r[3])})
+    full = lambda i, j: 0 <= i < len(xs) - 1 and 0 <= j < len(ys) - 1 and any(
+        x0 < (xs[i] + xs[i + 1]) / 2 < x1 and z0 < -(ys[j] + ys[j + 1]) / 2 < z1 for x0, z0, x1, z1 in rects)
+    after = {}
+    for i in range(len(xs) - 1):
+        for j in range(len(ys) - 1):
+            if full(i, j):
+                for (u, v), p, q in (((i, j - 1), (i, j), (i + 1, j)), ((i + 1, j), (i + 1, j), (i + 1, j + 1)),
+                                     ((i, j + 1), (i + 1, j + 1), (i, j + 1)), ((i - 1, j), (i, j + 1), (i, j))):
+                    if not full(u, v):
+                        after[p] = q
+    at = start = next(iter(after))
+    loop = []
+    while True:
+        loop.append(Vector((xs[at[0]], ys[at[1]])))
+        at = after[at]
+        if at == start:
+            break
+    assert len(loop) == len(after), "the footprint is more than one piece, or touches itself at a corner"
+    return [p for k, p in enumerate(loop) if abs((p - loop[k - 1]).cross(loop[(k + 1) % len(loop)] - p)) > 1e-6]
+
+
+def footings(b):
+    """The masonry the walls stand on, battered and stepped, with buttresses,
+    down into the rock all round the footprint: no floor or wall is seen from
+    beneath, however low the rock lies."""
+    loop = outline_of(FOOTPRINT)
+    n = len(loop)
+    ways = [(loop[(k + 1) % n] - loop[k]).normalized() for k in range(n)]
+    outs = [Vector((w.y, -w.x)) for w in ways]
+    profile = [(-0.35, -0.3), (0.16, -0.3), (0.24, -0.4), (0.24, -0.95), (0.4, -1.15), (0.62, -4.4), (0.86, -4.7), (1.3, FOOTING_FOOT)]
+    loops = [[b.bm.verts.new((*(p + (outs[k - 1] + outs[k]) * out), z)) for k, p in enumerate(loop)] for out, z in profile]
+    for i, (hi, lo) in enumerate(zip(loops, loops[1:])):
+        for k in range(n):
+            b.count += 1
+            face = b.bm.faces.new((hi[k], lo[k], lo[(k + 1) % n], hi[(k + 1) % n]))
+            face.normal_update()
+            if face.normal.dot(Vector((*outs[k], 1.0))) < 0:
+                face.normal_flip()
+            b.tag([face], DRESSED if 0 < i < 4 or i == 5 else WALL)
+    for k, p in enumerate(loop):
+        length = (loop[(k + 1) % n] - p).length
+        f = Facade((*p, 0), ways[k].to_3d(), outs[k].to_3d())
+        many = round((length - 1.0) / 4.6)
+        for j in range(many):
+            u = length * (j + 0.5) / many
+            f.profile(b, [(-0.1, -1.3), (0.5, -1.3), (1.05, -2.0), (1.2, -5.2), (1.75, -6.0), (2.1, FOOTING_FOOT), (-0.1, FOOTING_FOOT)], u - 0.55, u + 0.55, WALL, bevel=0.02)
+            f.profile(b, [(0.2, -1.12), (0.5, -1.12), (1.2, -2.0), (1.2, -2.16), (0.2, -2.16)], u - 0.63, u + 0.63, DRESSED, bevel=0.02)
 
 
 SPUR = (30.0, -29.5)
@@ -426,9 +543,16 @@ def crag():
     shelf to the north-east where the minster's spring runs off the edge."""
     b = Builder()
     close = [(-21, -22, 21, 23), (-39, -5, -20, 15), (20, -3, 34, 15), (-8.6, 20, 8.6, 37), (-28.4, -17.6, -20, -6.4), (20, -17.6, 27.4, -6.4),
-             (-10.6, -46, 10.6, -20)]
-    cliff(b, 1.7, (0.0, 0.0), close, -0.16, -46.0, 1.5, rays=360, levels=20)
-    cliff(b, 9.2, SPUR, [(16, -36, 37, -25)], -4.2, -46.0, 0.9, rays=150, levels=15, cap=-4.0)
+             (-10.6, -46, 10.6, -20),
+             # The corners between the shrine and the overlook, the forge and the yard.
+             (20, -14, 28.5, -2), (-32, -17.6, -20, -4),
+             # Behind the spring's culvert, on to the shelf.
+             (10, -31, 16.5, -20)]
+    cliff(b, 1.7, (0.0, 0.0), close, -0.16, -70.0, 0.8, rays=360, levels=24)
+    cliff(b, 9.2, SPUR, [(16, -36, 37, -25)], -4.2, -70.0, 0.9, rays=150, levels=19, cap=-4.0)
+    from mathutils.bvhtree import BVHTree
+    rock = BVHTree.FromBMesh(b.bm)
+    footings(b)
     # The spring's mouth: a pointed culvert under the minster's flank, and
     # its channel of dressed stone across the shelf to the lip.
     f = Facade((20.6, 29.2, -4.1), Y, X)
@@ -447,19 +571,19 @@ def crag():
     b.box((27.85, 23.9, -5.2), (28.35, 28.2, -3.35), DRESSED, bevel=0.04)
     b.box((20.3, 28.0, -5.0), (31.8, 30.3, -3.98), WALL, bevel=0)
     b.box((28.3, 23.7, -5.4), (31.8, 28.1, -3.985), WALL, bevel=0)
-    # Boulders and broken blocks along the edges.
+    # Boulders and broken blocks along the edges, each half sunk in the rock.
     rng = random.Random(77)
     from mathutils import noise as mnoise
-    spots = [(-23.5, -20.5), (-24.8, -4.8), (-41, 3), (-40.4, 9.5), (-26, 16.6), (23.5, 17.4), (35.6, 12), (35.8, 1.2), (28.8, -5.4), (-9.0, 25.5),
+    spots = [(-23.5, -20.5), (-24.8, -6.2), (-40, 3), (-39.8, 9.5), (-26, 16.6), (23.5, 17.4), (34.7, 12), (34.8, 1.2), (28.8, -5.4), (-10.3, 25.5),
              (9.4, 26.8), (-12, 24.8), (14, 24.9), (12.8, -24), (-12.9, -24.6), (24, -33.5), (34.6, -31.5), (26.3, -25.7), (34.4, -27)]
     for x, z in spots:
-        low = -4.2 if z < -25 and x > 20 else -0.7
+        hit = rock.ray_cast(Vector((x, -z, -0.1)), -Z)[0]
         s = rng.uniform(0.5, 1.25)
         b.count += 1
         ball = bmesh.ops.create_icosphere(b.bm, subdivisions=2, radius=s)
         for v in ball["verts"]:
             v.co *= 1 + 0.55 * mnoise.noise(v.co * 1.3 / s + Vector((x, z, 0)))
-            v.co = Vector((v.co.x * 1.2 + x, v.co.y - z, v.co.z * 0.75 + low + 0.25 * s))
+            v.co = Vector((v.co.x * 1.2 + x, v.co.y - z, v.co.z * 0.75 + hit.z))
         faces = list(dict.fromkeys(face for v in ball["verts"] for face in v.link_faces))
         b.tag(faces, PLASTER)
     return b, [], 0.0, {}
