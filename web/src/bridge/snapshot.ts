@@ -1214,7 +1214,7 @@ declare global {
       onMapStatus?: (status: unknown) => void;
       /** A right-click on a unit's body in the world (ADR 0146). */
       onInteractUnit?: (tag: UnitTag) => void;
-      /** A click on a station of the hub (ADR 0193). */
+      /** A right click on a station of the hub (ADR 0193). */
       onInteractStation?: (id: string) => void;
       /** Network match feed: `[generation, ...frames]`, or empty without a match. */
       readNetwork?: () => unknown[];

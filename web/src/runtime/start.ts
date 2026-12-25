@@ -182,7 +182,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     onAudio: sound.onAudio,
     // A right-click on a unit's body interacts with it (ADR 0146).
     onInteractUnit: (tag) => interactUnit(tag, "interact"),
-    // A click on the mirror or the forge (ADR 0193).
+    // A right click on the mirror or the forge (ADR 0193).
     onInteractStation: interactStation,
     onState(raw) {
       try {

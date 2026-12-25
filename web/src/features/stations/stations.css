@@ -37,6 +37,16 @@
   border: 1px solid transparent;
   border-image: var(--kit-slot) var(--kit-slot-slice) / var(--kit-slot-width) / 1px round stretch;
 }
+.station-mouse {
+  height: calc(28px * var(--ui-scale, 1));
+  fill: var(--pal-obsidian-1);
+  stroke: var(--pal-obsidian-12);
+  stroke-width: 1.5;
+  filter: drop-shadow(0 1px 3px var(--pal-obsidian-1));
+}
+.station-mouse-button {
+  fill: var(--pal-gold-4);
+}
 @keyframes station-prompt-arrive {
   from {
     opacity: 0;

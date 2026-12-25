@@ -1,9 +1,10 @@
-// Using the hub's stations (ADR 0193): the interact key and a click open
-// them, and leaving closes them. Being near is a rule of the interface, not
+// Using the hub's stations (ADR 0193): the interact key and a right click
+// open them, and leaving closes them. Being near is a rule of the interface, not
 // a security boundary: the door checks what a forging costs, not where the
 // player stands.
 
 import { isStation, type StationId } from "../domain/stations";
+import { rejectCast } from "./cast-feedback";
 import type { Snapshot } from "../bridge/snapshot";
 import { characterKits, initialPreview, preview } from "../state/appearance";
 import {
@@ -16,6 +17,8 @@ import {
   setPanel,
 } from "../state/session";
 import { forgeWindowVisible } from "../state/windows";
+
+export const TOO_FAR = "Too far away";
 
 /** Whether a living player stands in reach of `id` in a hub world. */
 export function atStation(id: StationId, s: Snapshot | null = engine.get()) {
@@ -46,9 +49,11 @@ export function useNearStation() {
   return near ? useStation(near) : false;
 }
 
-/** The engine's click on a station. */
+/** The engine's right click on a station, in reach or not. */
 export function interactStation(id: string) {
-  if (isStation(id)) useStation(id);
+  if (!isStation(id) || blocksGameplay() || !stationWorks(id)) return;
+  if (engine.get()?.player.health && !atStation(id)) rejectCast(TOO_FAR);
+  else useStation(id);
 }
 
 /** Closes what a station opened once the player is no longer at it (walked

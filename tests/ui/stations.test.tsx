@@ -4,13 +4,18 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { App } from "../../web/src/app/App";
 import { adaptSnapshot, needsImmediateDelivery } from "../../web/src/bridge/snapshot";
 import { initial } from "../../web/src/domain/preferences/schema";
+import type { Chord } from "../../web/src/domain/bindings/model";
+import { BindingsEditor } from "../../web/src/features/keybindings/BindingsEditor";
 import type { StationView } from "../../web/src/domain/stations";
+import { input } from "../../web/src/runtime/commands";
+import { installPointer } from "../../web/src/runtime/pointer";
 import { installInput } from "../../web/src/runtime/input-router";
 import { installStations, interactStation } from "../../web/src/runtime/stations";
 import { beforeMatch, characterKits, customizerVisible } from "../../web/src/state/appearance";
-import { preferences } from "../../web/src/state/config";
+import { preferences, updateConfig } from "../../web/src/state/config";
 import { engine, error, interaction } from "../../web/src/state/session";
 import { forgeWindowVisible } from "../../web/src/state/windows";
+import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { humanKit } from "../domain/kit-fixture";
 import { snapshot } from "./fixtures";
 
@@ -23,6 +28,13 @@ const hub = (station: StationView, health = 100) => {
 };
 const show = (...at: Parameters<typeof hub>) => act(() => engine.set(hub(...at)));
 
+const chord = (code: string): Chord => ({
+  code,
+  ctrl: false,
+  alt: false,
+  shift: false,
+  meta: false,
+});
 let router: ReturnType<typeof installInput>;
 let stop: () => void;
 let canvas: HTMLCanvasElement;
@@ -92,9 +104,42 @@ it("never opens a station from a text field", async () => {
   expect(forgeWindowVisible.get()).toBe(false);
 });
 
-it("opens the station clicked, in reach only", () => {
+it("follows the key as it is bound, and shows the right mouse button with none", async () => {
+  const user = userEvent.setup();
+  const bind = (...entries: (Chord | null)[]) =>
+    act(() =>
+      updateConfig((c) => ({
+        ...c,
+        bindings: { ...c.bindings, interact: [entries[0], entries[1]] },
+      })),
+    );
+  show(AT("forge"));
+  bind(chord("KeyG"), null);
+  expect(prompt()?.textContent).toBe("GForge");
+  await user.keyboard("e");
+  expect(forgeWindowVisible.get()).toBe(false);
+  await user.keyboard("g");
+  expect(forgeWindowVisible.get()).toBe(true);
+  await user.keyboard("g");
+  // The second entry alone.
+  bind(null, chord("KeyH"));
+  expect(prompt()?.textContent).toBe("HForge");
+  bind(null, null);
+  expect(prompt()?.textContent).toBe("Forge");
+  expect(screen.getByRole("img", { name: "Right click" })).toBeTruthy();
+  await user.keyboard("gh");
+  expect(forgeWindowVisible.get()).toBe(false);
+});
+
+it("lists Interact in the keybindings", () => {
+  render(<BindingsEditor />, { wrapper: TooltipProvider });
+  expect(screen.getAllByText("Interact").length).toBeGreaterThan(0);
+});
+
+it("opens the station right-clicked in reach, and says when it is too far", () => {
   act(() => interactStation("forge"));
   expect(forgeWindowVisible.get()).toBe(false);
+  expect(screen.getByRole("status", { name: "Combat errors" }).textContent).toBe("Too far away");
   // In reach but not faced: a click is enough.
   show({ near: null, within: ["forge", "mirror"], hovered: "forge" });
   expect(canvas.hasAttribute("data-usable")).toBe(true);
@@ -103,6 +148,29 @@ it("opens the station clicked, in reach only", () => {
   act(() => interactStation("mirror"));
   expect(customizerVisible.get()).toBe(true);
   act(() => interactStation("cupboard"));
+});
+
+it("turns a right press into a click only when the camera did not turn", () => {
+  const press = (travel: number) => {
+    const at = { clientX: 200, clientY: 100, button: 2, bubbles: true };
+    canvas.dispatchEvent(new MouseEvent("mousedown", { ...at, buttons: 2 }));
+    const move = new MouseEvent("mousemove", { ...at, buttons: 2 });
+    Object.defineProperties(move, { movementX: { value: travel }, movementY: { value: 0 } });
+    document.dispatchEvent(move);
+    document.dispatchEvent(new MouseEvent("mouseup", { ...at, buttons: 0 }));
+    const click = input.focusClick;
+    input.focusClick = null;
+    return click;
+  };
+  const pointer = installPointer(canvas, () => {});
+  show(AT("forge"));
+  expect(press(1)).toEqual([200, 100]);
+  expect(press(40)).toBeNull();
+  // A window over it: the press never reaches the canvas, nor while one
+  // that blocks play is open.
+  act(() => customizerVisible.set(true));
+  expect(press(0)).toBeNull();
+  pointer.dispose();
 });
 
 it("closes what a station opened when the player leaves it, falls or enters a match", () => {
