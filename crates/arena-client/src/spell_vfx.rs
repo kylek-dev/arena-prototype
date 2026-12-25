@@ -47,6 +47,7 @@
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
 pub(crate) mod blades;
 mod edges;
+pub(crate) mod flames;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
@@ -330,6 +331,8 @@ pub(crate) struct Effects {
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// The skins on the bodies now (ADR 0171).
     pub(crate) skins: Vec<skin::Worn>,
+    /// This frame's tongues of flame off burning bodies ([`flames::follow`]).
+    pub(crate) tongues: Vec<fx::Tongue>,
     /// How each unit's animation is frozen by a blow, by actor
     /// ([`Effects::holds`]).
     holds: Vec<Hold>,
@@ -467,6 +470,7 @@ impl Effects {
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
             skins: Vec::new(),
+            tongues: Vec::new(),
             moments: Vec::new(),
         }
     }
@@ -679,6 +683,16 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         practice.push_zap(lightning::Zap::new(actor, target, tick));
     }
     strike(practice, actor, target, spell);
+}
+
+/// What a harmful blow from `source` does to the skin its target burns in
+/// (Slagskin flares): as it lands, so after any projectile of its look.
+pub(crate) fn on_struck(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    let flies = source
+        .spell()
+        .and_then(|spell| Registry::embedded().look(spell).parts.projectile)
+        .map(|shot| (shot.speed, shot.max_flight_ms as f32 / 1000.0));
+    skin::struck(practice, actor, target, flies);
 }
 
 /// Whether a direct blow of `spell` can only be a pulse of its lasting
@@ -2069,6 +2083,9 @@ pub(crate) fn build(
             }
             crate::weapon_glow::shed(&mut fx, registry, wake, (dt, now), unit.translation());
         }
+    }
+    for &tongue in &vfx.tongues {
+        fx.tongue(tongue);
     }
     vfx.edges
         .watch(&practice.arena, registry, drawn, &mut vfx.moments);

@@ -42,7 +42,8 @@ use bevy::{
 };
 
 use super::{
-    fx_data::{REGIONS, Skin},
+    flames::Burning,
+    fx_data::{Flames, REGIONS, Skin, SkinPattern},
     registry::Registry,
 };
 use crate::{FighterVisual, Practice};
@@ -62,6 +63,7 @@ pub(crate) struct SkinUniform {
     shape: Vec4,
     moves: Vec4,
     origin: Vec4,
+    hot: Vec4,
 }
 
 impl SkinUniform {
@@ -74,6 +76,7 @@ impl SkinUniform {
             shape: Vec4::new(skin.cover, skin.scale, skin.lift, skin.pattern.id()),
             moves: Vec4::new(skin.pulse[0], skin.pulse[1], 0.0, 0.0),
             origin: Vec3::from(point).extend(reach),
+            hot: skin.hot.extend(0.0),
         }
     }
 }
@@ -137,7 +140,16 @@ pub(crate) struct Worn {
     age: f32,
     ending: Option<f32>,
     twins: Vec<(Entity, Entity)>,
+    /// The last blow its bearer took: which way it came from, as a sixteenth
+    /// of a turn round the body from its front to its left, and how much of
+    /// it still glows, 0 to 1 (above it while its projectile flies).
+    blow: (u8, f32),
+    /// Its look's flames off this body ([`super::flames`]).
+    pub(super) burning: Burning,
 }
+
+/// Seconds a blow takes to fade from a skin that flares.
+const FLARE: f32 = 0.65;
 
 impl Worn {
     pub(super) fn on(&self, actor: usize) -> bool {
@@ -147,8 +159,14 @@ impl Worn {
     /// How far it has come over the body and how far it has crumbled,
     /// 0 to 1.
     fn state(&self) -> (f32, f32) {
-        let come = if self.skin.spread > 0.0 {
-            (self.age / self.skin.spread).min(1.0)
+        // Slag still cools behind its front once that has passed: it counts
+        // on, twice as long (`slag` in `skin.wesl`).
+        let over = match self.skin.pattern {
+            SkinPattern::Slag => 2.0 * self.skin.spread,
+            _ => self.skin.spread,
+        };
+        let come = if over > 0.0 {
+            (self.age / over).min(1.0)
         } else {
             1.0
         };
@@ -158,12 +176,73 @@ impl Worn {
         (come, gone)
     }
 
-    /// Its mesh tag: how far it has come and crumbled, a byte each, and
-    /// a byte of its seed.
+    pub(super) fn actor(&self) -> usize {
+        self.actor
+    }
+
+    pub(super) fn flames(&self) -> Option<Flames> {
+        self.skin.flames
+    }
+
+    /// Seconds it has been on, how long it takes to cover the body, and how
+    /// long it has been ending.
+    pub(super) fn ages(&self) -> (f32, f32, Option<f32>) {
+        (self.age, self.skin.spread, self.ending)
+    }
+
+    pub(super) fn seed(&self) -> u32 {
+        self.seed
+    }
+
+    /// How much of the last blow still glows, 0 to 1.
+    pub(super) fn flare(&self) -> f32 {
+        if self.blow.1 > 1.0 { 0.0 } else { self.blow.1 }
+    }
+
+    /// Its mesh tag: how far it has come and crumbled, a byte each, a byte
+    /// of its seed, and the last blow's way and glow, four bits each.
     fn tag(&self) -> u32 {
         let (come, gone) = self.state();
         let byte = |x: f32| (x * 255.0).round() as u32;
-        byte(come) | (byte(gone) << 8) | ((self.seed & 255) << 16)
+        let blow = u32::from(self.blow.0 & 15) | (((self.flare() * 15.0).round() as u32) << 4);
+        byte(come) | (byte(gone) << 8) | ((self.seed & 255) << 16) | (blow << 24)
+    }
+}
+
+/// Flares the slag on `target` where a blow from `actor` fell: on the side
+/// it came from, or its front when the viewer is not shown who struck
+/// (nothing drawn may say where a hidden one stands, ADR 0112).
+///
+/// The rules' blow has landed; its projectile is still to fly there, so the
+/// flare waits as long (`flies`: that look's speed, m/s, and longest flight, s).
+pub(crate) fn struck(
+    practice: &mut Practice,
+    actor: usize,
+    target: usize,
+    flies: Option<(f32, f32)>,
+) {
+    let burns = |worn: &Worn| {
+        worn.actor == target && worn.ending.is_none() && worn.skin.pattern == SkinPattern::Slag
+    };
+    if actor == target || !practice.vfx.skins.iter().any(burns) {
+        return;
+    }
+    let fighters = practice.arena.fighters();
+    let (way, wait) = match (fighters.get(actor), fighters.get(target)) {
+        (Some(from), Some(on)) if practice.shows(actor) => {
+            let toward = crate::world(from.position) - crate::world(on.position);
+            let facing = crate::drawn_facing(practice, target);
+            let wait = flies.map_or(0.0, |(speed, most)| (toward.length() / speed).min(most));
+            // Turned into its own frame, whose front is -Z.
+            let own = Quat::from_rotation_y(-facing) * toward;
+            // In the rest pose the front is +Z and its left +X.
+            ((-own.x).atan2(-own.z), wait)
+        }
+        _ => (0.0, 0.0),
+    };
+    let sixteenth = (way / std::f32::consts::TAU * 16.0).round() as i32;
+    for worn in practice.vfx.skins.iter_mut().filter(|worn| burns(worn)) {
+        worn.blow = (sixteenth.rem_euclid(16) as u8, 1.0 + wait / FLARE);
     }
 }
 
@@ -435,6 +514,7 @@ pub(crate) fn wear(
     // Age what is worn; what is no longer borne crumbles, and goes once it
     // has (at once from a unit no longer shown).
     all.retain_mut(|worn| {
+        worn.blow.1 = (worn.blow.1 - dt / FLARE).max(0.0);
         let still = wanted
             .get(worn.actor)
             .is_some_and(|list| list.iter().any(|(id, ..)| *id == worn.look));
@@ -472,6 +552,8 @@ pub(crate) fn wear(
                     age: 0.0,
                     ending: None,
                     twins: Vec::new(),
+                    blow: (0, 0.0),
+                    burning: Burning::default(),
                 });
             }
         }
@@ -569,6 +651,69 @@ mod tests {
             .init_resource::<Assets<SkinMaterial>>()
             .add_systems(Update, wear);
         app
+    }
+
+    /// A Sunwarden burning in Slagskin at `actor`, its skin on.
+    fn burning(practice: &mut Practice, actor: usize) {
+        practice.vfx.skins = borne_of(practice, actor);
+    }
+
+    fn borne_of(practice: &mut Practice, actor: usize) -> Vec<Worn> {
+        bear(practice, actor, &["slagskin"]);
+        borne(practice, Registry::embedded(), actor)
+            .into_iter()
+            .map(|(look, skin, seed)| Worn {
+                actor,
+                look,
+                skin,
+                seed,
+                age: 1.0,
+                ending: None,
+                twins: Vec::new(),
+                blow: (0, 0.0),
+                burning: Burning::default(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_blow_flares_the_slag_on_the_side_it_came_from() {
+        let mut practice = round();
+        burning(&mut practice, 0);
+        assert_eq!(practice.vfx.skins.len(), 1);
+        // Faced from the front, then from behind.
+        let at = |practice: &Practice, actor: usize| {
+            crate::world(practice.arena.fighters()[actor].position)
+        };
+        let toward = at(&practice, 1) - at(&practice, 0);
+        for (turned, sixteenth) in [(0.0, 0), (std::f32::consts::PI, 8)] {
+            practice.facings[0] = (-toward.x).atan2(-toward.z) + turned;
+            struck(&mut practice, 1, 0, None);
+            assert_eq!(practice.vfx.skins[0].blow, (sixteenth, 1.0));
+        }
+        // Its left is a quarter on: the rest pose's +X.
+        practice.facings[0] = (-toward.x).atan2(-toward.z) - std::f32::consts::FRAC_PI_2;
+        struck(&mut practice, 1, 0, None);
+        assert_eq!(practice.vfx.skins[0].blow.0, 4);
+        // The tag carries it, whole, in its top byte.
+        assert_eq!(practice.vfx.skins[0].tag() >> 24, 4 | (15 << 4));
+    }
+
+    #[test]
+    fn a_blow_waits_for_its_projectile_and_one_on_oneself_or_no_slag_flares_nothing() {
+        let mut practice = round();
+        burning(&mut practice, 0);
+        struck(&mut practice, 1, 0, Some((20.0, 0.3)));
+        let worn = &practice.vfx.skins[0];
+        assert!(worn.blow.1 > 1.0 && worn.flare() == 0.0, "{:?}", worn.blow);
+        practice.vfx.skins[0].blow = (0, 0.0);
+        struck(&mut practice, 0, 0, None);
+        assert_eq!(practice.vfx.skins[0].blow.1, 0.0);
+        bear(&mut practice, 0, &["coagulant_skin"]);
+        practice.vfx.skins = borne_of(&mut practice, 1);
+        practice.vfx.skins[0].skin.pattern = SkinPattern::Crust;
+        struck(&mut practice, 0, 1, None);
+        assert_eq!(practice.vfx.skins[0].blow.1, 0.0);
     }
 
     /// An app whose loading screen is up, warming skins.
@@ -873,7 +1018,6 @@ mod tests {
         let bare = add(Mesh::from(Cuboid::default()).with_removed_attribute(Mesh::ATTRIBUTE_UV_0));
         shape(&mut app, parts["Body_Chest"], &plain, true);
         shape(&mut app, parts["Body_UpperArms"], &alike, true);
-        shape(&mut app, parts["Body_Head"], &bare, true);
         shape(&mut app, parts["Body_Shins"], &bare, false);
         shape(&mut app, parts["Hair_SweptBack"], &bare, true);
         shape(&mut app, twin_body["Body_Chest"], &plain, true);
@@ -888,8 +1032,8 @@ mod tests {
         };
         app.update();
         app.update();
-        // One for the two meshes laid out alike; none for the face, the
-        // hair (no skin covers them) or what is not in view.
+        // One for the two meshes laid out alike; none for the hair (no skin
+        // covers it) or what is not in view.
         let [(_, tag)] = warming(&mut app)[..] else {
             panic!("one twin: {:?}", warming(&mut app));
         };

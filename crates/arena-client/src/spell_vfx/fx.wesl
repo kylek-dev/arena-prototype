@@ -50,6 +50,8 @@ struct VertexOutput {
 // grid for UVs that wrap inside its cells.
 const SHEET_TOP: f32 = 5.0;
 const TILED: u32 = 128u;
+// As in `fx/tongue.rs`: a tongue of flame, which reads no sprite.
+const FLAME: u32 = 64u;
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -103,6 +105,73 @@ fn behind(frag: vec2<f32>, bend: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec
     return textureSampleLevel(view_transmission_texture, view_transmission_sampler, inside, 0.0).rgb;
 }
 
+// Smooth noise, 0 to 1, and three octaves of it, for the flames.
+fn grain(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let corners = vec4<f32>(
+        scatter(i), scatter(i + vec2<f32>(1.0, 0.0)),
+        scatter(i + vec2<f32>(0.0, 1.0)), scatter(i + vec2<f32>(1.0, 1.0)),
+    );
+    let level = mix(corners.xz, corners.yw, u.x);
+    return mix(level.x, level.y, u.y);
+}
+
+// A corner's own number, 0 to 1, from whole numbers, so that no grid shows
+// however long the fire has climbed.
+fn scatter(p: vec2<f32>) -> f32 {
+    var q = vec2<u32>(vec2<i32>(p)) * vec2<u32>(1664525u, 22695477u) + vec2<u32>(1013904223u);
+    q.x += q.y * 1664525u;
+    q.y += q.x * 1664525u;
+    q ^= q >> vec2<u32>(16u);
+    q.x += q.y * 1664525u;
+    return f32((q.x ^ (q.x >> 16u)) & 0xffffu) / 65535.0;
+}
+
+fn billow(p: vec2<f32>) -> f32 {
+    return grain(p) * 0.55
+        + grain(vec2<f32>(p.x * 2.1 + 3.7 - p.y * 0.3, p.y * 2.1 + 1.3)) * 0.29
+        + grain(vec2<f32>(p.x * 4.3 + 9.1, p.y * 4.3 + 5.2 + p.x * 0.4)) * 0.16;
+}
+
+// A tongue of flame at `at` (-1 to 1 across it, 0 at its root to 1 at its
+// tip), all worked out from numbers: sheets of fire climb it, curl more
+// the higher they are, split along the flow and tear off at the tip. Dark
+// red where they thin out, the body's colour inside, hot only in the heart.
+// No texture and no derivative: it is read inside a branch.
+fn flame(at: vec2<f32>, seed: f32, clock: f32, size: vec2<f32>, body: vec4<f32>, hot: vec3<f32>, cover: f32) -> vec4<f32> {
+    let h = clamp(at.y, 0.0, 1.0);
+    let s = seed * 37.1;
+    let across = at.x * size.y * 0.5;
+    let up = h * size.x;
+    let climb = clock * 1.9;
+    let slow = vec2<f32>(across * 5.5 + s, up * 4.2 - climb * 2.6);
+    let curl = grain(slow) * 0.66 + grain(slow * 2.3 + vec2<f32>(3.7, 1.3)) * 0.34 - 0.5;
+    let axis = at.x + curl * (0.5 + 2.1 * h);
+    // However the rest falls out, nothing burns this far from its axis: a
+    // third of the strip, and its costliest noise.
+    let wide = 0.16 + 0.5 * smoothstep(0.0, 0.3, h) - 0.46 * smoothstep(0.4, 1.0, h);
+    let most = 0.62 + 0.12 - 0.62 * pow(h, 1.5) + 0.5 * (1.26 + 1.8 * h);
+    if most - 0.62 * abs(axis) / wide < -0.3 || abs(at.x) >= 1.0 || h >= 1.0 {
+        return vec4<f32>(0.0);
+    }
+    let sway = grain(slow + vec2<f32>(17.0, 9.0)) - 0.5;
+    let along = axis * size.y;
+    let strands = billow(vec2<f32>(along * 13.0 + s, up * 4.6 - climb * 4.4 + sway * 1.8));
+    let threads = grain(vec2<f32>(along * 34.0 + s * 1.7, up * 11.0 - climb * 8.0 + curl * 3.0));
+    let fuel = (1.0 - abs(axis) / wide) * 0.62 + 0.12 - 0.62 * pow(h, 1.5)
+        + (strands - 0.5) * (1.1 + 1.5 * h) + (threads - 0.5) * (0.16 + 0.3 * h);
+    let inside = smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.8, 1.0, h))
+        * (1.0 - smoothstep(0.78, 1.0, abs(at.x))) * body.a;
+    let solid = smoothstep(-0.02, 0.1, fuel) * inside;
+    let air = smoothstep(-0.3, 0.05, fuel) * 0.1 * inside;
+    let heat = clamp(fuel * (1.1 - 0.75 * h) + (strands - 0.5) * 0.9 - 0.06, 0.0, 1.0);
+    let skin = body.rgb * vec3<f32>(0.2, 0.05, 0.08);
+    let colour = mix(mix(skin, body.rgb, smoothstep(0.08, 0.4, heat)), hot, smoothstep(0.36, 0.95, heat));
+    return vec4<f32>(colour * solid + body.rgb * air, solid * cover);
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // A warp's bend layer is packed above its sprite's.
@@ -136,12 +205,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let dy = dpdy(uv);
     var sprite: vec4<f32>;
     var lit = 1.0;
-    if in.sheet.x == 0u {
+    if in.sheet.x == 0u || in.sheet.x == FLAME {
         sprite = textureSampleGrad(layers, layers_sampler, uv, layer, dx, dy);
     } else {
         sprite = flipbook(uv, dx, dy, layer, in.sheet);
         // Light on paint only: what adds light has none falling on it.
         lit = mix(1.0, sprite.b, painted);
+    }
+
+    // After every read of a texture: Chrome refuses one behind a return that
+    // not all pixels take.
+    if in.sheet.x == FLAME {
+        return flame(in.uv, in.noise_uv.x, in.noise_uv.y, in.params.yz, in.body, in.hot.rgb, in.params.w);
     }
 
     // Erosion: the sprite's own erosion map (green) roughened by the

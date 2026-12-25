@@ -2125,11 +2125,23 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     let flash = look("kiln_flash").parts;
     assert!(flash.cast.unwrap().pulse_hz > 0.0);
     assert!(flash.aura.unwrap().height >= 1.6);
-    // Slagskin is grey slag with red cracks, dimmer and with more motes
-    // than Molten Vigil's ember glow; Slagburn ticks burst.
-    assert!(tint("slagskin").0.starts_with("stone-") && tint("slagskin").1.starts_with("ember-"));
-    let slag = look("slagskin").parts.aura.unwrap();
-    assert!(slag.motes > vigil.motes && slag.brightness < vigil.brightness);
+    // Slagskin burns the whole body to slag from the feet, black over fire,
+    // with flames off it, and nothing else of the class does; it has an end
+    // of its own. Slagburn ticks burst.
+    let burnt = look("slagskin");
+    let slag = burnt.fx.as_ref().unwrap();
+    let skin = slag.skin.unwrap();
+    assert_eq!(skin.pattern, super::fx_data::SkinPattern::Slag);
+    assert_eq!(skin.from, super::fx_data::SkinFrom::Feet);
+    assert!(skin.color.max_element() < 0.05 && skin.edge.x > 4.0 * skin.edge.z);
+    let flames = skin.flames.expect("flames off the body");
+    assert!(flames.surge > 1.0, "it starts harder than it holds");
+    assert!(!slag.aura_end.emit.is_empty());
+    assert!(
+        (0.4..=0.6).contains(&skin.spread),
+        "covered by {}",
+        skin.spread
+    );
     // Chainbite's snap and Shackle Wrap's coil fly told apart: thinner,
     // brighter and faster against heavier and darker.
     let (bite, wrap) = (

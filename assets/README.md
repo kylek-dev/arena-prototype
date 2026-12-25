@@ -246,9 +246,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty-one 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, thirty-two 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `5c3c4f20c3790a6d20245f7a4ddb00dce3f125f8d7354fb9603dcbc37337ce3c`): made by
+  `12b07c18e19f241332ac861345e839ed816d97a3c3fa7224ebe82a76cec032c2`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -258,7 +258,8 @@ downloaded or third-party assets.
   with `--only rough-glass torn-rim broken-pane`, which keeps every other
   layer's pixels as they are and needs neither masters nor simulations. `ink`,
   `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
-  added the same way. Five layers no look names any more (`flare`, `energy`,
+  added the same way, and so was `coal-ring` (2026-12-25, the Sunwarden's
+  Slagskin: broken coals raked into a ring). Five layers no look names any more (`flare`, `energy`,
   `circle`, `burst`, `torn-rim`) were taken out the same day, the
   others' pixels copied as they were. The painted ones:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
