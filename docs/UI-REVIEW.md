@@ -1119,3 +1119,9 @@ Automated tests and native lab films only: no browser was run.
 - the texts themselves: short, true, still telling a class apart without the story lines;
 - "Instant, off the global cooldown" as the Cast fact;
 - each class's Passives, now with what they do beside the icon.
+
+2026-12-25: **pending the user's look.** Combat mark, unit frame parts and the new default layout ([ADR 0202](decisions/0202-unit-frame-parts-and-default-layout.md), BROWSER.md scenario 144). To look at:
+- the mark: seen at a glance, not mistaken for a buff or a control icon;
+- the default in a real 3v3: whether the target and focus frames stand where the eye goes, and whether the bars at 85% and the launcher at 75% are large enough;
+- stacked nameplates in a melee, now the default for new profiles;
+- the editor: whether parts are easy to find and to take.
