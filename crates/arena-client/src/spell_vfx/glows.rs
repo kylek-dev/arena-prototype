@@ -27,6 +27,10 @@ const MIN_HALO_WIDTH: f32 = 0.08;
 /// far (m), so it stays by the blade and off the legs.
 const MAX_SHED_LIFE: f32 = 0.9;
 const MAX_SHED_FALL: f32 = 0.3;
+/// What a swing throws off lives at most this long (s).
+const MAX_THROWN_LIFE: f32 = 0.6;
+/// The room a glow's air may take beside, below or above a dagger (m).
+const MAX_ROOM: f32 = 0.7;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
@@ -93,6 +97,47 @@ pub(crate) enum Pattern {
     Lunar,
 }
 
+/// What stands in the air round the blade: its shape and how that moves
+/// (`weapon_glow.wesl`), what an infusion is told by from the game's
+/// camera, before its colour.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AirForm {
+    /// A soft torn light along the blade.
+    #[default]
+    Haze,
+    /// Thick threads that sag from it, neck, snap and fall.
+    Threads,
+    /// Nothing, then lightning leaping off it, then nothing.
+    Strikes,
+    /// Cold mist pouring down from it, wide and slow.
+    Mist,
+    /// A hole that swallows the light, a torn disc of it going in.
+    Maw,
+}
+
+/// The air as written: `form`, and the room it needs about a dagger 0.3 m
+/// long, on the eye's own axes (m): to the sides, below and above. More on
+/// a longer blade, by the square root.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AirFile {
+    pub form: AirForm,
+    #[serde(default)]
+    pub side: f32,
+    #[serde(default)]
+    pub down: f32,
+    #[serde(default)]
+    pub up: f32,
+}
+
+impl AirFile {
+    /// Its form's number in the shader, and its room.
+    pub(crate) fn room(self) -> [f32; 4] {
+        [f32::from(self.form as u8), self.side, self.down, self.up]
+    }
+}
+
 impl Pattern {
     /// Its number in the shader.
     pub(crate) fn id(self) -> f32 {
@@ -137,6 +182,9 @@ pub(crate) struct GlowFile {
     /// How far smoke tears that air into rags and soot, 0 (whole) to 1.
     #[serde(default = "burning")]
     pub rag: f32,
+    /// What stands in that air; a haze unless given.
+    #[serde(default)]
+    pub air: AirFile,
     /// How much its light also covers what is behind it where it shines, 0
     /// to 1, so its colour holds over the pale sunlit floor.
     #[serde(default)]
@@ -288,11 +336,18 @@ pub(crate) struct Lean {
 
 /// A glow's trail: ribbon emitters drawn like a weapon swing's wake (ADR
 /// 0144), their sizes and offsets in blade lengths, while the tip moves at
-/// least `speed` m/s beside its bearer: a swing, not a run (ADR 0196).
+/// least `speed` m/s beside its bearer in a strike of its hand: never at a
+/// run (ADR 0200).
+/// `thrown`: particles flung off its outer half while it swings, their
+/// forward the way the tip goes. Either, both or, for one that leaves
+/// nothing, no `trail` at all.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TrailFile {
+    #[serde(default)]
     pub emit: Vec<String>,
+    #[serde(default)]
+    pub thrown: Vec<String>,
     pub speed: f32,
 }
 
@@ -312,11 +367,13 @@ pub(crate) struct Glow {
     pub rim: f32,
     pub halo: f32,
     pub halo_width: f32,
+    pub air: AirFile,
     pub cover: f32,
     pub torn: f32,
     pub flow: f32,
     pub pulse: [f32; 2],
     pub trail: Vec<u16>,
+    pub thrown: Vec<u16>,
     pub trail_speed: f32,
     pub pattern: Pattern,
     pub pattern_scale: f32,
@@ -492,6 +549,18 @@ pub(crate) fn check(
             -MAX_DRIFT,
             MAX_DRIFT,
         );
+        for (name, metres) in [
+            ("side", glow.air.side),
+            ("down", glow.air.down),
+            ("up", glow.air.up),
+        ] {
+            range(errors, &format!("{at}.air.{name}"), metres, 0.0, MAX_ROOM);
+        }
+        if glow.air.form != AirForm::Haze && glow.air.side <= 0.0 {
+            errors.push(format!(
+                "{PATH}: `{at}.air`: a form other than a haze needs room at its `side`"
+            ));
+        }
         check_more(&at, glow, emitters, errors);
         let Some(trail) = &glow.trail else {
             continue;
@@ -503,12 +572,33 @@ pub(crate) fn check(
             0.0,
             MAX_TRAIL_SPEED,
         );
-        if trail.emit.is_empty() || trail.emit.len() > fx_data::MAX_EMITTERS {
+        if trail.emit.len() > fx_data::MAX_EMITTERS
+            || (trail.emit.is_empty() && trail.thrown.is_empty())
+        {
             errors.push(format!(
-                "{PATH}: `{at}.trail.emit` names {} emitters; 1 to {}",
+                "{PATH}: `{at}.trail.emit` names {} emitters; 1 to {}, or none beside `thrown`",
                 trail.emit.len(),
                 fx_data::MAX_EMITTERS
             ));
+        }
+        if !trail.thrown.is_empty() {
+            check_list(
+                &format!("{at}.trail.thrown"),
+                &trail.thrown,
+                &[Kind::Particles],
+                emitters,
+                errors,
+            );
+        }
+        for name in &trail.thrown {
+            if let Some(e) = emitters.get(name)
+                && (e.shape != fx_data::Spawn::Line || e.life[1] > MAX_THROWN_LIFE)
+            {
+                errors.push(format!(
+                    "{PATH}: `{at}.trail.thrown` `{name}`: born on the blade's line \
+                     (`shape = \"line\"`) and gone in {MAX_THROWN_LIFE} s"
+                ));
+            }
         }
         for name in &trail.emit {
             let Some(e) = emitters.get(name) else {
@@ -679,7 +769,7 @@ fn check_more(
 fn lists(glow: &GlowFile) -> impl Iterator<Item = &Vec<String>> {
     glow.trail
         .iter()
-        .map(|trail| &trail.emit)
+        .flat_map(|trail| [&trail.emit, &trail.thrown])
         .chain(glow.shed.iter().map(|shed| &shed.emit))
         .chain(glow.studs.iter().map(|studs| &studs.emit))
         .chain(glow.orbit.iter().map(|orbit| &orbit.emit))
@@ -731,11 +821,16 @@ pub(crate) fn resolve(
                 rim: file.rim,
                 halo: file.halo,
                 halo_width: file.halo_width,
+                air: file.air,
                 cover: file.cover,
                 torn: file.torn,
                 flow: file.flow,
                 pulse: file.pulse,
                 trail,
+                thrown: file
+                    .trail
+                    .as_ref()
+                    .map_or(Vec::new(), |trail| ids(&trail.thrown)),
                 trail_speed,
                 pattern: file.pattern,
                 pattern_scale: file.pattern_scale,

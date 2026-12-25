@@ -335,10 +335,10 @@ fn an_infusions_air_is_no_rim_and_what_it_sheds_stays_off_the_legs() {
     mentions(&errors, &["glow-hoarfrost-creep.outer", "ice"]);
     // Too wide, it washes over the body; too narrow, it draws the blade's
     // outline again.
-    let crimson = "halo = 1.4\nhalo_width = 0.28\n";
-    let errors = refused(crimson, "halo = 1.4\nhalo_width = 0.5\n");
+    let crimson = "halo = 1.0\nhalo_width = 0.28\n";
+    let errors = refused(crimson, "halo = 1.0\nhalo_width = 0.5\n");
     mentions(&errors, &["glow-crimson-oath.halo_width", "0.5"]);
-    let errors = refused(crimson, "halo = 1.4\nhalo_width = 0.03\n");
+    let errors = refused(crimson, "halo = 1.0\nhalo_width = 0.03\n");
     mentions(
         &errors,
         &["glow-crimson-oath.halo_width", "a rim round the blade"],
@@ -347,6 +347,16 @@ fn an_infusions_air_is_no_rim_and_what_it_sheds_stays_off_the_legs() {
     let errors = refused(frost, "veil = 1.8\nheart = -1.0\n");
     mentions(&errors, &["glow-hoarfrost-creep.veil", "1.8"]);
     mentions(&errors, &["glow-hoarfrost-creep.heart", "-1"]);
+    // What stands in the air keeps to its room, and what a swing throws off
+    // is born on the blade and soon gone (ADR 0200).
+    let ropes = "air = { form = \"threads\", side = 0.2,";
+    let errors = refused(ropes, "air = { form = \"threads\", side = 0.9,");
+    mentions(&errors, &["glow-crimson-oath.air.side", "0.9"]);
+    let errors = refused(ropes, "air = { form = \"threads\", side = 0.0,");
+    mentions(&errors, &["glow-crimson-oath.air", "needs room"]);
+    let gouts = "direction = \"forward\"\ncone = 34.0\nrate = 210\nlife = [0.22, 0.5]";
+    let errors = refused(gouts, &gouts.replace("0.5]", "0.9]"));
+    mentions(&errors, &["trail.thrown", "gw-blood-gouts", "gone in"]);
     let drops = "[emitters.gw-venom-drops]\nkind = \"particles\"\nsprite = \"ember\"\nblend = \"alpha\"\nshape = \"line\"\nradius = 0.008\ndirection = \"down\"\ncone = 10.0\nrate = 5\nlife = [0.2, 0.28]";
     let errors = refused(drops, &drops.replace("0.28", "0.6"));
     mentions(&errors, &["gw-venom-drops", "falls 1.14 m"]);

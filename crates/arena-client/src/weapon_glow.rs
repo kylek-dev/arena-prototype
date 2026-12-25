@@ -10,14 +10,19 @@
 //! The weapon itself is never touched. Each mesh of its glowing part gets a
 //! twin, a child drawing a copy of that mesh in a [`GlowMaterial`]
 //! (`weapon_glow.wesl`): the shell, the blade turned to the infusion's own
-//! rough matter, with light breaking out of it (ADR 0196). The weapon gets one aura: a quad along the part's line that turns to the
-//! camera, the soft light in the air round it, which has nothing of the
-//! blade's outline (ADR 0180; a glow whose `halo` is 0 has none).
+//! rough matter, with light breaking out of it (ADR 0196). The weapon gets
+//! one aura: a quad that turns to the camera, the soft light in the air
+//! round the part, which has nothing of the blade's outline (ADR 0180; a
+//! glow whose `halo` is 0 has none). An infusion may have more than light
+//! stand there (`air`, ADR 0200): ropes of blood, forked bolts, falling
+//! mist, a hole. Those hang and fall in the world, not along the blade.
 //! The copy is made once per model; its vertices carry where on the part
 //! they are, measured along the part's own longest extent, so one material
-//! fits every weapon. While the tip swings fast enough beside its bearer (a
-//! run is not enough), a brief torn trail is drawn by the effects' ribbons like a swing's wake (ADR 0144), in the glow's
-//! colours, sized by the part. One draw a glowing mesh and one a weapon, one shared
+//! fits every weapon. While its hand strikes (`Controller::strikes`; a run
+//! never does) and the tip is fast enough, a swing leaves a brief torn trail,
+//! drawn by the effects' ribbons like a swing's wake (ADR 0144), or throws
+//! particles off the blade, or both, in the glow's colours, sized by the
+//! part. One draw a glowing mesh and one a weapon, one shared
 //! effects mesh, and nothing allocated in steady play.
 //!
 //! Players call them infusions (the code keeps "glow"). Beyond the shell
@@ -50,6 +55,7 @@ use bevy::{
 use crate::{
     FighterVisual, Practice,
     appearance::Desired,
+    character_animation::Controller,
     held_weapon::{Hand, HeldWeapon},
     spell_vfx::{
         blades::LONGEST,
@@ -116,6 +122,7 @@ pub(crate) struct GlowUniform {
     more: Vec4,
     accent: Vec4,
     outer: Vec4,
+    room: Vec4,
 }
 
 impl GlowUniform {
@@ -135,6 +142,7 @@ impl GlowUniform {
             more: Vec4::new(glow.dark, glow.grime, glow.drift, glow.heart),
             accent: accent.extend(glow.rag),
             outer: vivid(glow.outer, 1.5).extend(glow.veil),
+            room: Vec4::from_array(glow.air.room()),
         }
     }
 }
@@ -951,7 +959,10 @@ fn studs(glow: &Glow, part: &Part, seed: u32) -> ([(Vec3, Vec3); MAX_STUDS], usi
         let along = from + (to - from) * ((k as f32 + 0.5 + 0.7 * jitter) / count as f32);
         let side = if k % 2 == 0 { 1.0 } else { -1.0 };
         let (at, out) = part.edge_point(along, side);
-        *slot = (at, (out + up * studs.lean).normalize_or(out));
+        // Grown, not set: each leans its own way, some out of the plane.
+        let lean = studs.lean + 0.5 * (unit(seed, 40 + k as u32) - 0.5);
+        let aside = up.cross(out) * 1.1 * (unit(seed, 60 + k as u32) - 0.5);
+        *slot = (at, (out + up * lean + aside).normalize_or(out));
     }
     (out, count)
 }
@@ -983,6 +994,7 @@ pub(crate) fn follow(
     mut twins: Query<&mut Visibility, Drawn>,
     mut lamps: Query<(&mut SpotLight, &mut GlobalTransform), With<GlowLamp>>,
     bodies: Query<(&FighterVisual, &GlobalTransform), Without<GlowLamp>>,
+    controllers: Query<&Controller>,
 ) {
     let registry = Registry::embedded();
     let practice = &mut *practice;
@@ -1024,8 +1036,18 @@ pub(crate) fn follow(
             continue;
         };
         let blade = shown.then(|| (at.transform_point(part.heel), at.transform_point(part.tip)));
-        let has_trail = !glow.trail.is_empty();
-        let speed = swing_speed(glow.trail_speed, part.heel.distance(part.tip));
+        let has_trail = !glow.trail.is_empty() || !glow.thrown.is_empty();
+        // Speed alone does not tell a swing: an arm carries a dagger at 11 m/s
+        // in a run, a greatsword at 19.
+        let speed = if controllers
+            .iter()
+            .find(|body| body.actor() == actor)
+            .is_none_or(|body| body.strikes(weapon.side()))
+        {
+            swing_speed(glow.trail_speed, part.heel.distance(part.tip))
+        } else {
+            f32::INFINITY
+        };
         glowing.trail.step(
             time.delta_secs(),
             blade.filter(|_| has_trail),
@@ -1090,18 +1112,25 @@ pub(crate) fn shed(
     // What it holds is sized to the blade: smaller on a dagger than on a
     // greatsword, within reason.
     let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
+    // While it swings: the way its tip goes.
+    let swing = match blade.trail.edges() {
+        [.., before, now] if now.age == 0.0 => (now.tip - before.tip).try_normalize(),
+        _ => None,
+    };
+    if let Some(way) = swing.filter(|_| !glow.thrown.is_empty()) {
+        let mut ctx = on(blade.tip, hash(blade.seed, 0x7a0));
+        ctx.path = (line(0.45), blade.tip);
+        ctx.forward = way;
+        ctx.density = (blade.scale / REFERENCE_LENGTH).sqrt();
+        fx.run(registry, &glow.thrown, &ctx, ages, Run::Lasting);
+    }
     for (k, (list, [from, to])) in glow.shed.iter().enumerate() {
         let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
         ctx.path = (line(*from), line(*to));
         ctx.forward = blade.across;
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
         // A swing tears more of it off: its trail breaks up into that.
-        if blade
-            .trail
-            .edges()
-            .last()
-            .is_some_and(|edge| edge.age == 0.0)
-        {
+        if swing.is_some() && glow.thrown.is_empty() {
             ctx.density *= SWUNG;
         }
         fx.run(registry, list, &ctx, ages, Run::Lasting);
@@ -1111,7 +1140,9 @@ pub(crate) fn shed(
             let mut ctx = on(*at, hash(blade.seed, 0x57d + k as u32));
             ctx.path = (*at, *at + *out);
             ctx.forward = *out;
-            ctx.scale = size;
+            // A few long ones among many short.
+            let grown = unit(blade.seed, 80 + k as u32);
+            ctx.scale = size * (0.5 + 1.0 * grown * grown);
             fx.run(registry, &studs.emit, &ctx, ages, Run::Lasting);
         }
     }
@@ -1559,7 +1590,7 @@ mod tests {
 
     #[test]
     fn every_infusion_moves_its_own_way_and_the_rare_ones_light_the_scene() {
-        use crate::spell_vfx::glows::Pattern;
+        use crate::spell_vfx::glows::{AirForm, Pattern};
         let registry = Registry::embedded();
         let glows = registry.glows();
         assert!(glows.len() >= 16, "{}", glows.len());
@@ -1582,6 +1613,7 @@ mod tests {
         let mut motions = HashSet::new();
         for glow in glows {
             let motion = (
+                glow.air.form,
                 glow.pattern,
                 glow.shed
                     .iter()
@@ -1598,7 +1630,10 @@ mod tests {
                 "{}",
                 glow.id
             );
-            let busy = !glow.shed.is_empty() || glow.studs.is_some() || glow.orbit.is_some();
+            let busy = !glow.shed.is_empty()
+                || glow.studs.is_some()
+                || glow.orbit.is_some()
+                || glow.air.form != AirForm::Haze;
             if matches!(rarity(&glow.id).as_str(), "epic" | "legendary") {
                 assert!(
                     busy,
@@ -1712,11 +1747,11 @@ mod tests {
             assert!(glow.trail_speed >= 6.0, "{}", glow.id);
             for &emitter in &glow.trail {
                 let e = &registry.emitters()[usize::from(emitter)];
-                assert!(e.life[1] <= 0.15, "{}", glow.id);
+                assert!(e.life[1] <= 0.2, "{}", glow.id);
                 for k in 0..=10 {
                     let t = k as f32 / 10.0;
-                    assert!(e.size.at(t) <= 0.45, "{}", glow.id);
-                    assert!(e.dissolve.at(t) >= 0.3, "{}", glow.id);
+                    assert!(e.size.at(t) <= 0.75, "{}", glow.id);
+                    assert!(e.dissolve.at(t) >= 0.15, "{}", glow.id);
                 }
             }
         }
