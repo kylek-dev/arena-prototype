@@ -169,15 +169,26 @@ pub fn run(layout: &Layout) -> Result<CompanionReport, String> {
     fighters[2].health -= 5_000;
     arena = Arena::restore(layout.clone(), arena.tick(), fighters, None)
         .ok_or("the wounded ally's roster is valid")?;
-    let before = arena.fighters()[2].health;
+    let before = report.log.len();
     cast(&mut arena, &mut report, 0, "test_relay_mend", 2);
     idle(&mut arena, &mut report, 2 * GAP)?;
+    // The heal alone: at rest the ally regains health by itself too (ADR
+    // 0191).
+    let healed = report.log[before..]
+        .iter()
+        .map(|&(_, event)| match event {
+            ArenaEvent::Healed {
+                target: 2, amount, ..
+            } => amount,
+            _ => 0,
+        })
+        .sum();
     let gap = arena.fighters()[0]
         .position
         .distance_squared(arena.fighters()[2].position)
         .unsigned_abs()
         .isqrt();
-    report.heal = Some((gap, arena.fighters()[2].health.saturating_sub(before)));
+    report.heal = Some((gap, healed));
     // Back by enemy 3, the hound bowls it over.
     put(
         &mut arena,
