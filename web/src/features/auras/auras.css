@@ -94,7 +94,8 @@
   width: calc(100% - 2px);
   height: calc(100% - 2px);
 }
-/* The spent share, from the top. */
+/* The spent share, from the top, in steps of about a pixel (`auraSpent`):
+   no transition, which would redraw every icon at every frame (ADR 0204). */
 .aura-face::before {
   content: "";
   position: absolute;
@@ -117,11 +118,6 @@
     0 0 2px var(--pal-obsidian-1),
     0 0 3px var(--pal-obsidian-1),
     0 0 4px var(--pal-obsidian-1);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .aura-face::before {
-    transition: height 120ms linear;
-  }
 }
 
 /* Buff and debuff rows by a unit frame, out of its box: a frame's measured
