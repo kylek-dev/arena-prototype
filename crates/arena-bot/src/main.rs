@@ -1,7 +1,7 @@
 //! `arena-bot [--server HOST:PORT] [--matches N] [--team-size 1|2|3]
 //!            [--seconds S] [--rtt MS] [--jitter MS] [--loss-pct PCT] [--clump-ms MS]
 //!            [--interp-delay-ms MS] [--adaptive-interp] [--unpaced] [--reconnect-every S] [--away-ms MS]
-//!            [--seed N] [--server-pid PID] [--json]
+//!            [--map ID] [--seed N] [--server-pid PID] [--json]
 //!            [--queue 1v1|2v2|3v3 --door HOST:PORT [--bots N]]`
 //!
 //! Plays bot matches against a server started with `--dev` and prints a
@@ -20,7 +20,7 @@ use arena_bot::link::Link;
 use arena_bot::queue::QueueScenario;
 use arena_bot::{Scenario, run};
 
-const USAGE: &str = "usage: arena-bot [--server HOST:PORT] [--matches N] [--team-size 1|2|3] [--spectators N] [--seconds S] [--rtt MS] [--jitter MS] [--loss-pct PCT] [--clump-ms MS] [--interp-delay-ms MS] [--adaptive-interp] [--unpaced] [--reconnect-every S] [--away-ms MS] [--seed N] [--server-pid PID] [--json] [--queue MODE --door HOST:PORT [--bots N] [--world HOST:PORT]] [--hub --door HOST:PORT [--bots N]] (hub worlds, ADR 0057)";
+const USAGE: &str = "usage: arena-bot [--server HOST:PORT] [--matches N] [--team-size 1|2|3] [--spectators N] [--map ID] [--seconds S] [--rtt MS] [--jitter MS] [--loss-pct PCT] [--clump-ms MS] [--interp-delay-ms MS] [--adaptive-interp] [--unpaced] [--reconnect-every S] [--away-ms MS] [--seed N] [--server-pid PID] [--json] [--queue MODE --door HOST:PORT [--bots N] [--world HOST:PORT]] [--hub --door HOST:PORT [--bots N]] (hub worlds, ADR 0057)";
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -132,6 +132,7 @@ fn parse_args<I: IntoIterator<Item = String>>(iter: I) -> Result<(Option<Scenari
         matches: 1,
         team_size: 1,
         spectators_per_match: 0,
+        map: None,
         duration: Duration::from_secs(10),
         link: Link::default(),
         paced: true,
@@ -160,6 +161,13 @@ fn parse_args<I: IntoIterator<Item = String>>(iter: I) -> Result<(Option<Scenari
             "--matches" => scenario.matches = number("--matches", value("--matches")?)? as usize,
             "--team-size" => {
                 scenario.team_size = number("--team-size", value("--team-size")?)? as usize;
+            }
+            "--map" => {
+                let id = value("--map")?;
+                if arena_map::built_in(&id).is_none() {
+                    return Err(format!("--map: no built-in map {id:?}\n{USAGE}"));
+                }
+                scenario.map = Some(id);
             }
             "--spectators" => {
                 let parsed = number("--spectators", value("--spectators")?)? as usize;

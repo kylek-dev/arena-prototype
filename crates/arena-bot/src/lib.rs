@@ -65,6 +65,9 @@ pub struct Scenario {
     pub team_size: usize,
     /// Watch-only spectator connections attached to each match (`0` = none).
     pub spectators_per_match: usize,
+    /// The built-in map `/dev/match` plays, by id, including one not open to
+    /// players yet (ADR 0201); `None` is the queue's.
+    pub map: Option<String>,
     pub duration: Duration,
     pub link: Link,
     /// Use browser-parity `Pacer` + `TickRate` adaptive input pacing.
@@ -540,7 +543,6 @@ pub async fn run(mut scenario: Scenario) -> Result<Report, String> {
         return Err("need at least one match and a team size of 1, 2 or 3".into());
     }
     let shared = std::sync::Arc::new(Shared::default());
-    let layout = std::sync::Arc::new(arena_map::colosseum().layout);
     let metrics_start = fetch_metrics(&scenario.server).await;
     let started = Instant::now();
     let deadline = started + scenario.duration;
@@ -554,7 +556,6 @@ pub async fn run(mut scenario: Scenario) -> Result<Report, String> {
                     bot as u64,
                     deadline,
                     shared.clone(),
-                    layout.clone(),
                 ))
             })
             .collect(),
@@ -565,7 +566,6 @@ pub async fn run(mut scenario: Scenario) -> Result<Report, String> {
                     group as u64,
                     deadline,
                     shared.clone(),
-                    layout.clone(),
                 ))
             })
             .collect(),
@@ -684,7 +684,6 @@ async fn run_group(
     group: u64,
     deadline: Instant,
     shared: std::sync::Arc<Shared>,
-    layout: std::sync::Arc<arena_sim::map::Layout>,
 ) -> Result<Totals, String> {
     let mut totals = Totals::default();
     let mut rng = Rng::new(scenario.seed ^ group.wrapping_mul(0xA24B_AED4_963E_E407));
@@ -699,14 +698,18 @@ async fn run_group(
             })
             .collect();
         let classes = classes.join(",");
+        let map = scenario
+            .map
+            .as_ref()
+            .map_or(String::new(), |map| format!("&map={map}"));
         let path = if scenario.spectators_per_match > 0 {
             format!(
-                "/dev/match?team_size={}&spectators={}&classes={classes}",
+                "/dev/match?team_size={}&spectators={}&classes={classes}{map}",
                 scenario.team_size, scenario.spectators_per_match
             )
         } else {
             format!(
-                "/dev/match?team_size={}&classes={classes}",
+                "/dev/match?team_size={}&classes={classes}{map}",
                 scenario.team_size
             )
         };
@@ -734,7 +737,6 @@ async fn run_group(
                     seed: rng.next_u64(),
                     reconnect_every: scenario.reconnect_every,
                     away: scenario.away,
-                    layout: layout.clone(),
                     shared: shared.clone(),
                 };
                 tokio::spawn(bot::play(seat, deadline))

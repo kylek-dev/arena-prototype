@@ -47,8 +47,6 @@ pub struct Seat {
     pub reconnect_every: Option<Duration>,
     /// How long a dropped seat stays away before rejoining.
     pub away: Duration,
-    /// The match's map, for predicting this seat's own movement.
-    pub layout: Arc<Layout>,
     pub shared: Arc<Shared>,
 }
 
@@ -314,7 +312,10 @@ async fn session(
     let mut bandwidth = BandwidthTracker::default();
     let mut last_snapshot_at: Option<Instant> = None;
     let mut seq = 0u32;
-    let mut memory = Memory::on(&seat.layout);
+    // The match's map, for predicting this seat's own movement: the
+    // `Welcome` names it.
+    let mut layout: &'static Layout = &arena_map::built_ins()[0].map.layout;
+    let mut memory = Memory::on(layout);
     let mut pending_cast_ack: Option<u32> = None;
     let mut unacked: VecDeque<(u32, Instant)> = VecDeque::new();
     let mut pings: HashMap<u32, Instant> = HashMap::new();
@@ -360,6 +361,16 @@ async fn session(
                                 stop = Some(End::Error(code));
                                 break;
                             }
+                            let Some(map) = arena_map::built_in_by_hash(welcome.map) else {
+                                stop = Some(End::Lost("unknown map"));
+                                break;
+                            };
+                            if !std::ptr::eq(layout, &map.map.layout) {
+                                layout = &map.map.layout;
+                                memory = Memory::on(layout);
+                            }
+                            // A bot draws nothing: it is ready at once.
+                            send(ClientMessage::Loaded);
                             welcomed = true;
                             round_ticks = welcome.round_ticks;
                             predictor.set_round_limit(round_ticks);
@@ -402,7 +413,7 @@ async fn session(
                                 &mut stats.fairness,
                                 seat.actor,
                                 &snapshot,
-                                &seat.layout,
+                                layout,
                             );
                             if snapshot.tick > 0 {
                                 frame_ticks.push(snapshot.tick);
@@ -433,7 +444,7 @@ async fn session(
                                 let fighters =
                                     snapshot.fighters.iter().map(FighterState::combatant).collect();
                                 if let Some(moved) = predictor.reconcile(
-                                    &seat.layout,
+                                    layout,
                                     snapshot.tick,
                                     fighters,
                                     None,
@@ -475,6 +486,7 @@ async fn session(
                         | ServerMessage::MemberLeft { .. }
                         | ServerMessage::WorldDelta(_)
                         | ServerMessage::Countdown { .. }
+                        | ServerMessage::Loading { .. }
                         | ServerMessage::FreeCastsSpent(_) => {}
                     }
                 }
@@ -560,7 +572,7 @@ async fn session(
                             target: usize::from(target),
                         },
                         &decision_view,
-                        &seat.layout,
+                        layout,
                     );
                 }
                 // Recorded from the start, as the browser client does.
