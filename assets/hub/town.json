@@ -1,217 +1,43 @@
 {
-  "version": 1,
-  "wall": 120.0,
-  "areas": [
-    {
-      "name": "market-street",
-      "rect": [
-        39.0,
-        -4.0,
-        63.0,
-        4.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "market-square",
-      "rect": [
-        62.0,
-        -28.0,
-        102.0,
-        28.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "smithy-lane",
-      "rect": [
-        -63.0,
-        -4.0,
-        -39.0,
-        4.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "craft-yard",
-      "rect": [
-        -102.0,
-        -28.0,
-        -62.0,
-        28.0
-      ],
-      "surface": "sand"
-    },
-    {
-      "name": "guild-road",
-      "rect": [
-        -4.0,
-        -63.0,
-        4.0,
-        -39.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "guild-court",
-      "rect": [
-        -34.0,
-        -102.0,
-        34.0,
-        -62.0
-      ],
-      "surface": "flagstone"
-    },
-    {
-      "name": "arrival-road",
-      "rect": [
-        -4.0,
-        39.0,
-        4.0,
-        117.8
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "tourney-road",
-      "rect": [
-        -4.0,
-        124.4,
-        4.0,
-        141.5
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "tourney-field",
-      "rect": [
-        -30.0,
-        140.0,
-        30.0,
-        196.0
-      ],
-      "surface": "sand"
-    },
-    {
-      "name": "gate-lane-east",
-      "rect": [
-        4.0,
-        100.0,
-        108.0,
-        107.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "yard-lane",
-      "rect": [
-        62.0,
-        80.0,
-        70.0,
-        100.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "warehouse-yard",
-      "rect": [
-        52.0,
-        56.0,
-        96.0,
-        80.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "gate-lane-west",
-      "rect": [
-        -108.0,
-        100.0,
-        -4.0,
-        107.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "chapel-lane",
-      "rect": [
-        -74.0,
-        84.0,
-        -66.0,
-        100.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "chapel-square",
-      "rect": [
-        -92.0,
-        52.0,
-        -48.0,
-        84.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "council-square",
-      "rect": [
-        64.0,
-        -100.0,
-        104.0,
-        -66.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "weavers-green",
-      "rect": [
-        -104.0,
-        -100.0,
-        -64.0,
-        -66.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "coopers-alley",
-      "rect": [
-        26.0,
-        40.0,
-        30.0,
-        87.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "tanners-alley",
-      "rect": [
-        -30.0,
-        40.0,
-        -26.0,
-        87.0
-      ],
-      "surface": "cobble"
-    },
-    {
-      "name": "town",
-      "rect": [
-        -119.5,
-        -119.5,
-        119.5,
-        119.5
-      ],
-      "surface": "open"
-    },
-    {
-      "name": "tourney-camp",
-      "rect": [
-        -45.0,
-        122.5,
-        45.0,
-        212.5
-      ],
-      "surface": "open"
-    }
-  ],
-  "blocks": []
+ "version": 3,
+ "note": "The walkable areas beyond the court (x -20..20, z -21..21), metres, x east, z south [min x, min z, max x, max z] (ADR 0195, planning/HUB-PLAN.md). The ground is a model (close-ground).",
+ "areas": [
+  {
+   "name": "forecourt",
+   "rect": [
+    -20,
+    18,
+    20,
+    22
+   ]
+  },
+  {
+   "name": "causeway",
+   "rect": [
+    -7.5,
+    19,
+    7.5,
+    32.4
+   ]
+  },
+  {
+   "name": "yard",
+   "rect": [
+    -38,
+    -4,
+    -18,
+    14
+   ]
+  },
+  {
+   "name": "overlook",
+   "rect": [
+    18,
+    -2,
+    33,
+    14
+   ]
+  }
+ ],
+ "blocks": []
 }

@@ -30,13 +30,12 @@ cp assets/textures/*.png web/public/assets/textures/
 # Painted sets for procedural scenery (scripts/scenery/prepare_textures.py).
 mkdir -p web/public/assets/textures/scenery
 cp assets/textures/scenery/*.jpg web/public/assets/textures/scenery/
-# The hub's finished models and floor tiles (built offline by scripts/hub/).
+# The hub's finished models (built offline by scripts/hub/).
 rm -rf web/public/assets/hub
-mkdir -p web/public/assets/hub/models/textures web/public/assets/hub/textures
+mkdir -p web/public/assets/hub/models/textures
 cp assets/hub/models/*.glb web/public/assets/hub/models/
 # Their shared textures (scripts/hub/share_textures.py), one file each.
 cp assets/hub/models/textures/* web/public/assets/hub/models/textures/
-cp assets/hub/textures/*.jpg web/public/assets/hub/textures/
 # Map files for the in-game editor; the WASM also embeds colosseum.json.
 # Spell effects, second generation (ADR 0130): the painted sprite layers
 # and the effect shapes.

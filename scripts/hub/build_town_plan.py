@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Write the hub town's walkable plan for the rules (ADR 0081).
+"""Write the hub's walkable plan for the rules (ADR 0081, 0195).
 
     python3 scripts/hub/build_town_plan.py [--check]
 
-Reads `assets/hub/town.json` (streets, squares and prop blocks, in world
-metres), `assets/hub/buildings.json` (where each building stands) and each
+Reads `assets/hub/town.json` (the areas beyond the court and prop blocks, in
+world metres), `assets/hub/buildings.json` (where each building stands) and each
 building's collision plan in `assets/hub/models/models.json` (written by
 `build_procedural_building.py`, in model space: x right, z toward the
 front), places every plan as the client places the model, and writes:
@@ -32,6 +32,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import block_heights  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
+# The court itself (`arena_sim::hub`): doorways may open onto it.
+COURT = {"name": "court", "rect": [-20, -21, 20, 21]}
 TOWN = ROOT / "assets/hub/town.json"
 BUILDINGS = ROOT / "assets/hub/buildings.json"
 MODELS = ROOT / "assets/hub/models/models.json"
@@ -43,8 +45,10 @@ RECESS = 0.8
 # is 1 m; a little more keeps rounding clear).
 DOOR_REACH = 1.2
 # Solids starting below this height (lintels, ceilings and roofs start
-# above it) are obstacles: town_designs.HEADROOM.
+# above it) are obstacles: the designs' HEADROOM.
 HEADROOM = 2.4
+# The buildings the precinct's walls run into; they may share its ground.
+JOINED = {"precinct", "black-minster", "forge-hall", "mirror-shrine", "crag-gatehouse"}
 
 
 def placement(building, model):
@@ -52,9 +56,15 @@ def placement(building, model):
     `hub.rs::buildings` does: the model's +z front turned to `facing`."""
     facing = building["facing"]
     if facing % 90:
-        raise SystemExit(f"{building['model']}: facing {facing} is not a multiple of 90")
+        raise SystemExit(f"{building['model']}: facing {facing} is not a multiple of 90 (a prop may `turn` besides)")
     angle = math.radians(180 - facing)
     cos, sin = round(math.cos(angle)), round(math.sin(angle))
+    turn, scale = building.get("turn", 0.0), building.get("scale", 1.0)
+    if (turn or scale != 1.0) and not building.get("centre"):
+        raise SystemExit(f"{building['model']}: only a prop placed by its `centre` may turn or scale")
+    if turn:
+        cos, sin = math.cos(angle - math.radians(turn)), math.sin(angle - math.radians(turn))
+    cos, sin = cos * scale, sin * scale
 
     def rotate(x, z):
         return x * cos + z * sin, -x * sin + z * cos
@@ -67,9 +77,9 @@ def placement(building, model):
 
 
 def world_rect(place, rect):
-    x0, z0 = place(rect[0], rect[1])
-    x1, z1 = place(rect[2], rect[3])
-    return [min(x0, x1), min(z0, z1), max(x0, x1), max(z0, z1)]
+    corners = [place(x, z) for x in (rect[0], rect[2]) for z in (rect[1], rect[3])]
+    xs, zs = [c[0] for c in corners], [c[1] for c in corners]
+    return [min(xs), min(zs), max(xs), max(zs)]
 
 
 def within_town(rect, areas):
@@ -105,29 +115,40 @@ def plan():
     anchors = []
     errors = []
     footprints = []
+
+    def clash(name, rects, joined=False):
+        """Notes what else stands on the same ground."""
+        for other, others, other_joined in footprints:
+            if not (joined and other_joined) and any(min(overlap(a, b)) > 0 for a in rects for b in others):
+                errors.append(f"{name} overlaps {other}")
+        footprints.append((name, rects, joined))
+
     for building in buildings:
         model = models[building["model"]]
         collision = model.get("plan")
         place = placement(building, model)
         name = building.get("name", building["model"])
-        if not collision:
+        # A prop hung `up` on a wall is out of everyone's way.
+        if building.get("up"):
+            continue
+        scale = building.get("scale", 1.0)
+        if collision is None:
             # A building without a plan (the Black Stone Hall, the cottage)
             # blocks its whole footprint: the town is walkable round it.
             across, _, depth = model["size"]
             footprint = world_rect(place, [-across / 2, -depth / 2, across / 2, depth / 2])
-            for other, rect in footprints:
-                if min(overlap(footprint, rect)) > 0:
-                    errors.append(f"{name} at {building['at']} overlaps {other}")
-            footprints.append((f"{name} at {building['at']}", footprint))
+            clash(f"{name} at {building['at']}", [footprint])
             if building.get("centre"):
                 # Planting and farm goods (a flower box, a hedge, hay) stand
                 # as high as they look (ADR 0169).
+                # Measured where it stands: turned a little, its blocks still
+                # run along the world's axes.
                 if building["model"] not in measured:
-                    tris = block_heights.triangles(MODELS.parent / f"{building['model']}.glb")
-                    measured[building["model"]] = block_heights.prop_surfaces(
-                        tris, [-across / 2, -depth / 2, across / 2, depth / 2])
-                for n, (piece, height) in enumerate(measured[building["model"]]):
-                    blocks.append((f"{name} part {n + 1}", world_rect(place, piece), height))
+                    measured[building["model"]] = block_heights.triangles(MODELS.parent / f"{building['model']}.glb")
+                tris = [[(*(lambda q: (q[0], p[1] * scale, q[1]))(place(p[0], p[2])),) for p in triangle]
+                        for triangle in measured[building["model"]]]
+                for n, (piece, height) in enumerate(block_heights.prop_surfaces(tris, footprint)):
+                    blocks.append((f"{name} part {n + 1}", piece, height))
                 continue
             blocks.append((f"{name} footprint", footprint, None))
             continue
@@ -139,7 +160,7 @@ def plan():
             areas.append((f"{name} door {k + 1}", door))
             # A doorway joins its building's inside to a street or square.
             joins_inside = any(min(overlap(door, r)) >= DOOR_REACH - 1e-6 for r in interiors)
-            joins_town = any(min(overlap(door, area["rect"])) >= DOOR_REACH - 1e-6 for area in town["areas"])
+            joins_town = any(min(overlap(door, area["rect"])) >= DOOR_REACH - 1e-6 for area in [COURT, *town["areas"]])
             if not (joins_inside and joins_town):
                 errors.append(f"{name} door {k + 1} {door} must reach {DOOR_REACH} m into the building "
                               f"(joins: {joins_inside}) and into a street or square (joins: {joins_town})")
@@ -147,12 +168,7 @@ def plan():
         # stacks): props may stand under eaves, awnings and jetties.
         solids = [world_rect(place, [s[0], s[2], s[3], s[5]]) for s in collision.get("solids", []) if s[1] < HEADROOM]
         if solids:
-            footprint = [min(r[0] for r in solids), min(r[1] for r in solids),
-                         max(r[2] for r in solids), max(r[3] for r in solids)]
-            for other, rect in footprints:
-                if min(overlap(footprint, rect)) > 0:
-                    errors.append(f"{name} at {building['at']} overlaps {other}")
-            footprints.append((f"{name} at {building['at']}", footprint))
+            clash(f"{name} at {building['at']}", solids, joined=building["model"] in JOINED)
         # Every solid below head height is an obstacle in the rules too: the
         # whole town is walkable (ADR 0084), so buildings themselves stop
         # bodies, where they stand.
@@ -161,20 +177,20 @@ def plan():
         for k, s in enumerate(collision.get("solids", [])):
             if s[1] < HEADROOM:
                 rect = world_rect(place, [s[0], s[2], s[3], s[5]])
-                for piece in within_town(rect, town["areas"]):
-                    blocks.append((f"{name} solid {k + 1}", piece, s[4]))
+                for piece in within_town(rect, [COURT, *town["areas"]]):
+                    blocks.append((f"{name} solid {k + 1}", piece, s[4] * scale))
         if collision.get("blocks") and building["model"] not in measured:
             measured[building["model"]] = block_heights.triangles(MODELS.parent / f"{building['model']}.glb")
         for k, rect in enumerate(collision.get("blocks", [])):
             tris = measured.get(building["model"], [])
             top = block_heights.top(tris, rect, None)
             if top is None or top > block_heights.HEADROOM:
-                blocks.append((f"{name} block {k + 1}", world_rect(place, rect), top))
+                blocks.append((f"{name} block {k + 1}", world_rect(place, rect), top and top * scale))
                 continue
             # Low furniture stands at the heights of its parts (a bench's
             # seat below its back), each a block of its own.
             for n, (piece, height) in enumerate(block_heights.surfaces(tris, rect)):
-                blocks.append((f"{name} block {k + 1}.{n + 1}", world_rect(place, piece), height))
+                blocks.append((f"{name} block {k + 1}.{n + 1}", world_rect(place, piece), height * scale))
         for anchor in collision.get("anchors", []):
             x, z = place(*anchor["at"])
             anchors.append({"building": name, "kind": anchor["kind"], "at": [round(x, 3), round(z, 3)],
@@ -197,7 +213,7 @@ def rust(areas, blocks):
         return "".join(f"    // {name}\n    [{', '.join(str(v) for v in mm(rect))}, {top(t)}],\n"
                        for name, rect, t in rows)
 
-    return f"""//! The hub town's walkable plan (ADR 0081). Generated by
+    return f"""//! The hub's walkable plan (ADR 0081, 0195). Generated by
 //! `scripts/hub/build_town_plan.py` from `assets/hub/town.json`,
 //! `assets/hub/buildings.json` and the buildings' collision plans in
 //! `assets/hub/models/models.json`; do not edit by hand. Rectangles are
@@ -206,8 +222,8 @@ def rust(areas, blocks):
 /// A block's top when nothing can stand on it (ADR 0141).
 pub const TALL: i32 = i32::MAX;
 
-/// Walkable areas beyond the plaza's square: streets, squares, doorways and
-/// the insides of buildings.
+/// Walkable areas beyond the court: the yard, the overlook, the causeway,
+/// doorways and the insides of buildings.
 pub const AREAS: [[i32; 4]; {len(areas)}] = [
 {table(areas)}];
 
