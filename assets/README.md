@@ -136,6 +136,43 @@ default `../pitborn-assets/audio/` beside the repository.
 | `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
 | `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |
 
+## Interface sounds (2026-12-24, not in this repository)
+
+The 22 sounds that `assets/data/ui-sounds.json` names ([ADR 0197](../docs/decisions/0197-interface-sounds.md)).
+
+- **Generated** with ElevenLabs sound effects (`eleven_text_to_sound_v3`) on the
+  user's account on 2026-12-24: 90 takes, 1,218 credits of the 3,000 the user
+  allowed. Prompts, costs and all takes are private, in `~/dev/pitborn-gen/audio/ui`.
+- **Chosen by measurement** (`scripts/audio/ui_sounds.py`), not yet heard by the user.
+- **Made ready** by the same script: one channel, trimmed, faded, matched in
+  loudness. The terms are those of the spell sounds above: used in the game,
+  never offered as files, so none is in this repository.
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ui/window-open` | `window-open-1.mp3`, `a7fcf08672fd4b2490fee9fbc4b8bbaa80000b4cc63410cc05fe737fa4628ff3` | `6dbac457fcbceeb9c5e0001b26b0963d763a63f18ba63d947370c5451cc455be` |
+| `ui/window-close` | `window-close-1.mp3`, `a376ab4cd8aea1665ad204128bc03b25807d3fa4d5db1000c094e964a0dbcd55` | `661ef67bfee349c77f26a9c482de0b7d41a9ff2c72d5bc59574f1af31920c656` |
+| `ui/tab` | `tab-3.mp3`, `baef2eccd359ec74ca7ff5773ee29c2c90101374e04b677538e7536322b51d7b` | `3d5490da41b6aa42e4fa0a0a958fe0dee44477f228a5fd52710290539ad62250` |
+| `ui/press` | `press-4.mp3`, `c890881e587282da4a0893515c72b4b77ecd3880cc32d0ed48f273fa2b93a3db` | `b50ff4e9a6dd49817961b805cb98a1e777ab04f2a3033b3b205532a73be1f51e` |
+| `ui/confirm` | `confirm-6.mp3`, `71175d78839d231629130cb560895968bc4390e8171e721c6bd060025e8ccc0b` | `ffa071cd85a49eb21747950a92d73fd4437fb3dad33124b7b64d2f91ad0e9420` |
+| `ui/toggle` | `toggle-6.mp3`, `01eca6ae5ddfb133639f97a5cd4ed21957e34eed61202a219062fe0400a4c61a` | `58530b03c50f671debd070cb2725f7128760b6eb8534722cea81edee657fefcb` |
+| `ui/page` | `page-1.mp3`, `e4015969cdf06743b8074bca768d11c2b3f050985396a6749594bd22ecdb3fa0` | `6c04d1ef0edf735b66dd2f6e9cb88449d0f87362a3043ecb99946534903d2cd3` |
+| `ui/pick-up` | `pick-up-2.mp3`, `329a5d19c4609aa882188b1342394df79cae0a179aad05b5b604697802e1fbc1` | `9bee60b7f895e0b93cde6b87bff4d4f1dcbb5d3efb6ffcdbda48ae67c8ad7a9f` |
+| `ui/put-down` | `put-down-1.mp3`, `9a003dbc757faa31d7a1682c94ff97a4b6d22ded8f0dbc5fcabfe5703762987e` | `9ab1fa82808666d9654f3c835f769064cf91b3448939be57a42dfa6d5c4af469` |
+| `ui/equip` | `equip-1.mp3`, `d281c90817dfe135df795c98481e5df7fa2b208c268faec359b08c2b60629e0b` | `c0e3f2939fe26bb9a1f560f646590e552aa301639a66a38ae1fae34aac9abb46` |
+| `ui/forge` | `forge-5.mp3`, `8f3d7b4cbccda52aa627a500b397e2d862603e9c407d7474b2d6dc32d369a495` | `a91ed55d7f129248e6dd4b82828c8a15cebd29a21afc3e49a5d0aa6ddc8d2daf` |
+| `ui/denied` | `denied-2.mp3`, `9785f7337462a4e42750e3f4bc1f627a2e058bc49f447747117d475113348eb4` | `77b366f2a1791c4f3adc60565e375e5bd84455016e6a4856bbaeb315c501a136` |
+| `ui/queue-joined` | `queue-joined-1.mp3`, `245b714bb9dd0afee12d1ee6848096f267e5fe7d512352a65801e9ec648d11a4` | `0b1a46cbb3876cbb1a4b3709b0667f5ba18b636036c6bebe63a700f6fb13eb8d` |
+| `ui/match-found` | `match-found-3.mp3`, `e7c121297703981fae410ecc512168f825c88553bdff2167f614ba7927f6d453` | `63b17b95ef10d3767d744b5135d858575afaaad4ad978018348a343bf2c46eba` |
+| `ui/countdown` | `countdown-2.mp3`, `d899539458504a3651b101616c18e8cae9788c09d515c993123f8a4eae5f776b` | `fee8f4542071c652e733354048f08bd4dda3bc60cae0329e058b045e93ba5fc9` |
+| `ui/invite` | `invite-1.mp3`, `d540d6aa9bed2c4a600368b2aad997b5f8a87f07618a984b5fde92ca1c0d70ea` | `067e37cda7ccf7c3e496cc3141964f6d0474564e128ef858733766d5835ba079` |
+| `ui/whisper` | `whisper-2.mp3`, `ef993a7588632ee44e2cfe7a212e91474bf2507a4aa466dc150eb3685a651162` | `f831590aff717e361ce161dd4656cd4e5172abaaba3763e7e5e1240e9b0fcf49` |
+| `ui/reward` | `reward-2.mp3`, `5b9d5a1ff0621a4d9f3195e063cbfdd907398adb03e4654ade3bd9f6c6cd4ca5` | `949410acbd1e299f109cec3130b6d650f3da4af4dba825e8a0a6b0a447cb82f3` |
+| `ui/level-up` | `level-up-3.mp3`, `660fb1c175047cde8bf6d0f1288c2fa1da84e31f9a5d2ea722aa489066ac4000` | `43a524625caf0f96de7816b7ff385b5350f7ca79b5822b466c2945ee025f7d94` |
+| `ui/item-rare` | `item-rare-1.mp3`, `97744102f58beaad1101472f3265920928f1d302a1e6338d7b0c04f55156d6cc` | `99241526fb90dac9353835ce1f9eb1e436a899329b601dafe72dbb0619e0be0d` |
+| `ui/item-epic` | `item-epic-3.mp3`, `06cf0ead52861f7a2f4f5bc5280fda5092384a72661956c4392ff98624c3bef6` | `b6fd798a7e00f29969008967502d46eedb84ba0bb941176f3d954c4833d92e39` |
+| `ui/item-legendary` | `item-legendary-6.mp3`, `feba0f5a8f95c0d12214fc00d3c4212101e923032f7ec66d9f8be56b04ba778e` | `21a35b8ea8767764c0738df1e97693cecbd35c61ff02d03e2c48e73813cc543c` |
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:

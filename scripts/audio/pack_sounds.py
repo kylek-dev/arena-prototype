@@ -3,7 +3,8 @@
 
 scripts/build-web.sh runs this. It writes `web/public/assets/audio/` (ignored
 by Git): `index.json`, and beside it one binary file of every sound that
-assets/data/sounds.toml names, end to end, which the index cuts up. The sounds
+assets/data/sounds.toml names, end to end, which the index cuts up; and the
+same in `ui/` for the interface's, from assets/data/ui-sounds.json. The sounds
 come from `$PITBORN_PRIVATE_ASSETS/audio/` (by default ../pitborn-assets beside
 the repository). Without that folder, and always on a CI runner, whose build is
 published as an artifact, the index names no bundle and the game is silent.
@@ -59,7 +60,7 @@ def pack(sounds, source, out):
             notes.append(f'Sounds: {path} is not Ogg Vorbis; that sound will be silent')
             continue
         if abs(length - sound['length_ms']) > TOLERANCE_MS:
-            notes.append(f"Sounds: {name} is {length:.0f} ms long, but assets/data/sounds.toml "
+            notes.append(f"Sounds: {name} is {length:.0f} ms long, but the data "
                          f"says {sound['length_ms']}")
         index[name] = [offset, len(data)]
         parts.append(data)
@@ -85,7 +86,15 @@ def main(environ=os.environ, root=ROOT):
     elif not source.is_dir():
         print(f'Sounds: no private folder at {source}, so the game will be silent (ADR 0135)')
         source = None
-    for note in pack(sounds, source, root / 'web/public/assets/audio'):
+    out = root / 'web/public/assets/audio'
+    notes = pack(sounds, source, out)
+    # The interface's sounds (ADR 0197) are a bundle of their own: the pages
+    # before the game need them, without the spells' megabytes.
+    interface = root / 'assets/data/ui-sounds.json'
+    if interface.is_file():
+        table = json.loads(interface.read_text())['sounds']
+        notes += pack({f'ui/{name}': sound for name, sound in table.items()}, source, out / 'ui')
+    for note in notes:
         print(note)
 
 
