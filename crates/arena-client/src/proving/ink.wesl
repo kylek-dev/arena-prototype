@@ -7,6 +7,8 @@ import bevy_pbr::render::mesh_view_bindings::view;
 
 @group(3) @binding(0) var letters: texture_2d<f32>;
 @group(3) @binding(1) var letters_sampler: sampler;
+// Where the player stands: x and z in metres.
+@group(3) @binding(2) var<uniform> player: vec4<f32>;
 
 struct Vertex {
     @builtin(instance_index) instance: u32,
@@ -15,9 +17,12 @@ struct Vertex {
     @location(1) place: vec2<f32>,
     // Its kind, its two numbers (`Form::parts`), the length of its dashes.
     @location(2) form: vec4<f32>,
-    // How much of it is filled, and its outline's width in metres.
+    // How much of it is filled, and its outline's width in metres; a grid's
+    // two strengths.
     @location(3) style: vec2<f32>,
     @location(4) color: vec4<f32>,
+    // A place and how near it the player must be; 0 always shows.
+    @location(5) near: vec3<f32>,
 };
 
 struct VertexOutput {
@@ -36,7 +41,16 @@ fn vertex(in: Vertex) -> VertexOutput {
     out.place = in.place;
     out.form = in.form;
     out.style = in.style;
-    out.color = in.color;
+    var shown = 1.0;
+    if in.near.z > 0.0 {
+        let away = distance(in.near.xy, player.xy);
+        shown = 1.0 - smoothstep(in.near.z * 0.75, in.near.z, away);
+    }
+    out.color = vec4(in.color.rgb, in.color.a * shown);
+    if shown <= 0.0 {
+        // All its corners in one point: nothing to draw.
+        out.clip = vec4(0.0, 0.0, 0.0, 1.0);
+    }
     return out;
 }
 
@@ -52,31 +66,6 @@ fn lines(at: vec2<f32>, wide: vec2<f32>, gap: f32, width: f32) -> f32 {
     ink *= clamp(line / drawn, vec2(0.0), vec2(1.0));
     ink = mix(ink, vec2(line), clamp(deriv * 2.0 - 1.0, vec2(0.0), vec2(1.0)));
     return mix(ink.x, 1.0, ink.y);
-}
-
-fn hash(cell: vec2<i32>) -> f32 {
-    var h = (u32(cell.x) * 0x9E3779B1u) ^ (u32(cell.y) * 0x85EBCA77u);
-    h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
-    h = (h ^ (h >> 12u)) * 0x297A2D39u;
-    return f32((h ^ (h >> 15u)) >> 8u) / 16777215.0;
-}
-
-fn noise(at: vec2<f32>) -> f32 {
-    let cell = vec2<i32>(floor(at));
-    let part = fract(at);
-    let ease = part * part * (3.0 - 2.0 * part);
-    return mix(
-        mix(hash(cell), hash(cell + vec2(1, 0)), ease.x),
-        mix(hash(cell + vec2(0, 1)), hash(cell + vec2(1, 1)), ease.x),
-        ease.y,
-    );
-}
-
-// How much the stone is darkened here, 0 to 1: each five-metre square its
-// own tone and wide stains, so its texture is never seen to repeat.
-fn stain(at: vec2<f32>) -> f32 {
-    let square = hash(vec2<i32>(floor(at / 5.0)) + vec2(900, 300));
-    return square * 0.2 + noise(at * 0.23 + 40.0) * 0.26;
 }
 
 @fragment
@@ -109,12 +98,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let letter_soft = max(fwidth(letter), 0.0001);
 
     if kind == 0 {
-        let fine = lines(at, wide, 1.0, 0.018);
-        let strong = lines(at, wide, 5.0, 0.07);
-        let ink = max(fine * 0.2, strong * 0.75) * in.color.a;
-        let dark = stain(at);
-        // The stains darken the floor below; the lines lie over them.
-        return vec4(in.color.rgb * ink, 1.0 - (1.0 - dark) * (1.0 - ink));
+        var fine = lines(at, wide, 1.0, 0.018) * in.style.x;
+        if in.form.z > 0.0 {
+            let away = distance(at, vec2(player.x, -player.y));
+            fine *= 1.0 - smoothstep(in.form.z * 0.4, in.form.z, away);
+        }
+        let ink = max(fine, lines(at, wide, 5.0, 0.07) * in.style.y) * in.color.a;
+        return vec4(in.color.rgb * ink, ink);
     }
     if kind == 5 {
         let ink = smoothstep(0.5 - letter_soft, 0.5 + letter_soft, letter) * in.color.a;

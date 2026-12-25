@@ -58,11 +58,11 @@ pub(crate) struct Overlays {
 }
 
 impl Default for Overlays {
-    /// Over a live world nothing; in the zone its drawing and the backs.
+    /// Nothing but the zone's own drawing.
     fn default() -> Self {
         Self {
-            on: vec![Layer::Backs],
-            floor: Detail::Full,
+            on: Vec::new(),
+            floor: Detail::default(),
             spell: None,
         }
     }

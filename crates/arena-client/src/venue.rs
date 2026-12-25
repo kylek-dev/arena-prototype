@@ -733,7 +733,7 @@ impl VenueAssets {
 
     /// A box of `surface` standing as `transform` says, or a hexagonal
     /// prism, its texture running on from its neighbours'.
-    pub(crate) fn block(
+    fn block(
         &self,
         meshes: &mut Assets<Mesh>,
         surface: Surface,

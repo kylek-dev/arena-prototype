@@ -604,8 +604,60 @@ fn the_drawings_words_are_legible_and_clear_of_each_other() {
             }
             labels.push((text, min, max));
         }
-        assert!(labels.len() > 60, "{}", labels.len());
         assert!(faults.is_empty(), "{detail:?}: {faults:#?}");
     }
     assert!(drawing::floor_marks(Detail::Off).is_empty());
+}
+
+#[test]
+fn the_default_floor_is_calm_and_shows_the_rest_near_its_station() {
+    let overlays = overlays::Overlays::default();
+    assert_eq!(overlays.floor, Detail::Basic);
+    assert!(!overlays.shows(overlays::Layer::Backs));
+
+    let words = |marks: &[Mark], always: bool| -> Vec<String> {
+        let shown = marks.iter().filter_map(|mark| match mark {
+            Mark::Label { text, near, .. } if near.is_none() == always => Some(text.clone()),
+            _ => None,
+        });
+        shown.collect()
+    };
+    let calm = drawing::floor_marks(Detail::Basic);
+    let names: Vec<_> = offered_spells()
+        .map(|spell| spell.spell().name.to_uppercase())
+        .collect();
+    let from_afar = words(&calm, true);
+    for text in &from_afar {
+        assert!(!names.iter().any(|name| text.contains(name)), "{text}");
+        assert!(!text.contains(','), "{text} at a crossing");
+    }
+    for range in ranges() {
+        let text = length_text(range);
+        assert_eq!(from_afar.iter().filter(|&other| *other == text).count(), 1);
+    }
+    assert!(!words(&calm, false).is_empty());
+
+    // Every measure is whole from the spot one comes to its station from.
+    let ground = Ground::get();
+    for unit in &ground.units {
+        let Some(spot) = ground.spots.iter().find(|spot| spot.id == unit.id) else {
+            continue;
+        };
+        let (at, from) = (place(unit.at), marks::metres(place(spot.at)));
+        let own = calm.iter().filter_map(|mark| match mark {
+            Mark::Label {
+                near: Some(near), ..
+            } if near.of == marks::metres(at) => Some(near.reach),
+            _ => None,
+        });
+        let own: Vec<_> = own.collect();
+        assert!(!own.is_empty(), "{}", unit.id);
+        for reach in own {
+            assert!(from.distance(marks::metres(at)) <= reach * 0.75);
+        }
+    }
+
+    // Full holds every mark at once.
+    let full = drawing::floor_marks(Detail::Full);
+    assert!(words(&full, false).is_empty());
 }

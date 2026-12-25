@@ -1,4 +1,4 @@
-//! The Proving Ground as it is drawn (ADR 0194): a dark stone floor with
+//! The Proving Ground as it is drawn (ADR 0194): a plain dark floor with
 //! the grid, range rings, shapes and labels in one mesh over it, and its
 //! pillar, wall and ledge. Spawned when the zone opens, gone when it closes.
 use bevy::{
@@ -17,10 +17,7 @@ use super::{
     glyphs,
     marks::{self, Mark},
 };
-use crate::{
-    camera, hub,
-    venue::{self, Surface, VenueAssets},
-};
+use crate::{camera, hub, palette, textures, venue};
 
 /// Everything the zone spawns, its camera obstacles too.
 #[derive(Component)]
@@ -37,6 +34,9 @@ pub(crate) struct InkMaterial {
     #[texture(0)]
     #[sampler(1)]
     letters: Handle<Image>,
+    /// Where the player stands (x, z in metres), for what shows only near.
+    #[uniform(2)]
+    player: Vec4,
     /// Drawn over the zone's own markings.
     over: bool,
 }
@@ -80,6 +80,7 @@ impl Material for InkMaterial {
             Mesh::ATTRIBUTE_TANGENT.at_shader_location(2),
             Mesh::ATTRIBUTE_UV_1.at_shader_location(3),
             Mesh::ATTRIBUTE_COLOR.at_shader_location(4),
+            Mesh::ATTRIBUTE_NORMAL.at_shader_location(5),
         ])?;
         descriptor.vertex.buffers = vec![vertex];
         descriptor.primitive.cull_mode = None;
@@ -101,7 +102,7 @@ impl Plugin for ScenePlugin {
         bevy::asset::embedded_asset!(app, "ink.wesl");
         app.add_plugins(MaterialPlugin::<InkMaterial>::default())
             .init_resource::<Ink>()
-            .add_systems(PreUpdate, make_ink);
+            .add_systems(PreUpdate, (make_ink, follow).chain());
     }
 }
 
@@ -120,10 +121,25 @@ fn make_ink(
     ink.made = Some([false, true].map(|over| {
         materials.add(InkMaterial {
             letters: letters.clone(),
+            player: Vec4::ZERO,
             over,
         })
     }));
     ink.images = Some(letters);
+}
+
+/// Tells the floor's ink where the player stands.
+fn follow(ink: Res<Ink>, practice: Res<Practice>, mut materials: ResMut<Assets<InkMaterial>>) {
+    let (Some([floor, _]), true) = (&ink.made, practice.zone.is_some()) else {
+        return;
+    };
+    let at = marks::metres(practice.arena.fighters()[0].position);
+    let player = at.extend(0.0).extend(0.0);
+    if materials.get(floor).is_some_and(|ink| ink.player != player)
+        && let Some(mut ink) = materials.get_mut(floor)
+    {
+        ink.player = player;
+    }
 }
 
 /// `marks` as one drawn thing, `lift` metres above the floor.
@@ -150,7 +166,7 @@ pub(super) fn ink_bundle(
 }
 
 const LIFT: f32 = 0.01;
-/// How far past its room a floor's stone runs on, into the dark (m).
+/// How far past its room the ground runs on, into the dark (m).
 const APRON: f32 = 240.0;
 /// The kerb round the floor: its height and width (m).
 const KERB: Vec2 = Vec2::new(0.35, 0.8);
@@ -165,7 +181,7 @@ pub(crate) fn stage(
     ink: Res<Ink>,
     hub: Res<hub::Hub>,
     mut meshes: ResMut<Assets<Mesh>>,
-    assets: Res<VenueAssets>,
+    mut solids: ResMut<Assets<StandardMaterial>>,
     mut venue: Query<&mut Visibility, With<venue::VenueEntity>>,
     rebuilt: Query<(), Added<venue::VenueEntity>>,
     standing: Query<Entity, With<ZoneEntity>>,
@@ -192,7 +208,7 @@ pub(crate) fn stage(
         }
     }
     if drawn.is_none() {
-        spawn_stone(&mut commands, &mut meshes, &assets);
+        spawn_solids(&mut commands, &mut meshes, &mut solids);
     }
     let detail = panel.overlays.floor;
     if *drawn != Some(detail) {
@@ -212,16 +228,38 @@ pub(crate) fn stage(
     }
 }
 
-/// The floor and what stands on it, in the arena's own stone, darker.
-fn spawn_stone(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &VenueAssets) {
+const PILLAR: &str = "Proving Ground pillar";
+
+/// The floor and what stands on it, each in one plain matte colour: nothing
+/// under the drawing but an even ground.
+fn spawn_solids(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    solids: &mut Assets<StandardMaterial>,
+) {
     let ground = Ground::get();
     let half = ground.half_mm as f32 / 1000.0;
-    let mut stand = |name: &'static str, surface, obstacle: (Transform, camera::Obstacle)| {
-        let hexagonal = surface == Surface::PillarBase;
+    let mut plain = |swatch| {
+        solids.add(StandardMaterial {
+            base_color: palette::color(swatch),
+            perceptual_roughness: 1.0,
+            reflectance: 0.0,
+            ..default()
+        })
+    };
+    let (dark, stone) = (plain(palette::ASH_1), plain(palette::OBSIDIAN_9));
+    let mut stand = |name: &'static str, obstacle: (Transform, camera::Obstacle)| {
+        let on_ground = obstacle.0.translation.y < 0.0;
+        let mesh = if name == PILLAR {
+            textures::tiled_hexagon(&obstacle.0, 1.0)
+        } else {
+            Cuboid::from_length(1.0).into()
+        };
         commands.spawn((
             Name::new(name),
             ZoneEntity,
-            assets.block(meshes, surface, &obstacle.0, hexagonal),
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(if on_ground { &dark } else { &stone }.clone()),
             obstacle,
         ));
     };
@@ -230,14 +268,12 @@ fn spawn_stone(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &Venu
     let square = Vec3::new(half, 0.0, half);
     stand(
         "Proving Ground floor",
-        Surface::Base,
         camera::solid_floor(boxed(-square - Vec3::Y, square)),
     );
-    // The stone runs on below, so the edge of the floor is an edge.
+    // The ground runs on below, so the edge of the floor is an edge.
     let apron = Vec3::new(APRON, -1.2, APRON);
     stand(
         "Proving Ground apron",
-        Surface::Base,
         camera::solid_floor(boxed(-apron.with_y(2.2), apron)),
     );
     for side in 0..4 {
@@ -246,7 +282,6 @@ fn spawn_stone(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &Venu
         let far = turn * Vec3::new(half, KERB.x, half + KERB.y);
         stand(
             "Proving Ground kerb",
-            Surface::Trim,
             camera::solid_floor(boxed(near.min(far), near.max(far))),
         );
     }
@@ -258,8 +293,7 @@ fn spawn_stone(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &Venu
             pillar.half_z as f32 / 500.0,
         );
         stand(
-            "Proving Ground pillar",
-            Surface::PillarBase,
+            PILLAR,
             camera::solid_pillar(Transform::from_xyz(at.x, tall / 2.0, at.y).with_scale(size)),
         );
     }
@@ -267,7 +301,6 @@ fn spawn_stone(commands: &mut Commands, meshes: &mut Assets<Mesh>, assets: &Venu
         let (min, max) = (marks::metres(block.rect.min), marks::metres(block.rect.max));
         stand(
             "Proving Ground block",
-            Surface::PitWall,
             camera::solid_box(boxed(
                 Vec3::new(min.x, 0.0, min.y),
                 Vec3::new(max.x, block.top as f32 / 1000.0, max.y),
