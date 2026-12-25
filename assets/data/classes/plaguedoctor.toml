@@ -50,7 +50,7 @@
 # never read it. The icons (slice 2, step d) are named below.
 
 id = "plaguedoctor"
-name = "PlagueDoctor"
+name = "Plague Doctor"
 role = "caster"
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "ochre-1"
@@ -74,7 +74,7 @@ resource = "Mana 0–100, starts full, +1.5 a second in combat, +5 out of it: co
 opener = "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. Enemies within 5 m of a carrier catch the strains every 3 s, each on at most 3 enemies at once; Bile Needle fills the rest."
 burst = "Every 2 minutes: Slumber Phial the healer, Rigor Dart the kill target (3 s stun), ring Plague Bell (12 s, +20% damage, jumps every second within 8 m), then Caustic Rupture at 20 Toxicity. Mercy Dose under 30%."
 defensive = "Mithridate (cleans damage over time, 50% less damage for 8 s) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained: its strikers deal 20% less."
-reset = "Kite behind a pillar with Numbroot Dart (50% slow) and Quicksilver Tonic, Theriac (10% of your health) to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
+reset = "Kite behind a pillar with Numbroot Dart (50% slow) and Quicksilver Tonic, Theriac (10% of your health) to stabilize, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell."
 strengths = [
   "Teams that stack, where strains jump freely",
   "Long fights: healing reduction on up to three enemies",

@@ -64,7 +64,7 @@ summary = "The Tidesinger is a sea-chanter who sings the water into motion."
 # abilities in Phase 3 step f (slice 3, `checked`): every typed number is
 # the data's (`the_tidesinger_guide_matches_its_data`).
 [guide]
-role = "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels."
+role = "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops its healing, and small area peels."
 resource = "Cadence 0–100, 30 at the start. Song spells build it (Lilting Rill +12); a spell within 3 s of one of the other school is on the beat, +8. Tide spells spend it. After 4 s with no spell completed it drops 10 a second."
 opener = "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer."
 burst = "Under attack: keep rills rolling, weave Mounting Swell (25 Cadence) on the beat, Breakwater Veil the target, and channel Floodtide Canticle (4 s) for their major burst. Spindrift Ring or Rolling Breaker pushes melee off."
@@ -72,20 +72,20 @@ defensive = "Nacre Mantle (30%, 8 s) for a mini-burst, Sink Beneath (immune, 4 s
 reset = "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight."
 strengths = [
   "Best single-target cleanser: up to 3 effects every 8 s, roots included",
-  "Two schools: one interrupt does not stop her healing",
+  "Two schools: one interrupt does not stop its healing",
   "Three small area peels against double melee",
 ]
 weaknesses = [
   "Lower single-target healing than other healers",
   "Cadence decays under crowd control",
-  "Her group heal is a 4 s channel standing still",
-  "No area damage; her peels share one Displacement DR",
+  "Its group heal is a 4 s channel standing still",
+  "No area damage; its peels share one Displacement DR",
 ]
 counterplay = [
   "Interrupt Tide at high Cadence, Song when Floodtide Canticle starts",
-  "Stun or fear her early to start the Cadence decay",
+  "Stun or fear it early to start the Cadence decay",
   "Bait Clearwater Rinse with a cheap debuff first",
-  "Lean on stuns and fears: her cleanses never lift them",
+  "Lean on stuns and fears: its cleanses never lift them",
 ]
 checked = true
 

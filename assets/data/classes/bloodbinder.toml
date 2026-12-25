@@ -87,7 +87,7 @@ weaknesses = [
   "Steady pressure on it drains its health and its healing",
   "Its cheap heals but Crimson Font cannot heal itself",
   "Communion does nothing against spread area damage",
-  "No area damage; its offence costs Blood",
+  "No area damage; its offense costs Blood",
 ]
 counterplay = [
   "Pull the Kinbond pair over 40 m apart for 3 s, purge the bond, or kill the partner",

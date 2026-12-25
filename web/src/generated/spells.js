@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "3c2a3ef7e25391e9";
+export const DATA_VERSION = "d5ee36569602c17a";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -63,7 +63,7 @@ export const CLASSES = [
       defensive: "Champion's Guard against a melee burst; Grit and Victor's Draught against casters. Broadside or Champion's Challenge saves a teammate.",
       reset: "Pushed away, Momentum decays after 6 s: Unchained or Vaulting Strike gets you back in before it bleeds out, or start the next push from Headlong.",
       strengths: ["Shield and absorb healers (Guardbreaker)", "Other melee: Champion's Guard parries them from the front", "Casters who rely on long casts (Pommel Crack)", "Fights near a low target: Decapitate executes"],
-      weaknesses: ["Sustained kiting with roots and slows once Unchained is spent", "Casters fighting from range behind blockers", "Teams that swap targets often", "Kill targets kept between 20% and 80%"],
+      weaknesses: ["Sustained kiting with roots and slows once Unchained is spent", "Casters fighting from range behind pillars", "Teams that swap targets often", "Kill targets kept between 20% and 80%"],
       counterplay: ["At 40 Momentum a Crowd-Pleaser is ready", "Roar of the Stands (gold dust): defend or break sight for 12 s, and spread out", "Champion's Guard (blade held crosswise): attack from behind, use spells or wait 6 s", "Keep the target above 20% to close the execute window"],
       checked: true,
     },
@@ -175,7 +175,7 @@ export const CLASSES = [
   {
     id: "plaguedoctor",
     index: 4,
-    name: "PlagueDoctor",
+    name: "Plague Doctor",
     role: "caster",
     colour: "ochre-1",
     emblem: "plaguedoctor-emblem",
@@ -200,7 +200,7 @@ export const CLASSES = [
       opener: "From 30 m, Toxic Dart the nearest enemy and Wasting Ague the kill target. Enemies within 5 m of a carrier catch the strains every 3 s, each on at most 3 enemies at once; Bile Needle fills the rest.",
       burst: "Every 2 minutes: Slumber Phial the healer, Rigor Dart the kill target (3 s stun), ring Plague Bell (12 s, +20% damage, jumps every second within 8 m), then Caustic Rupture at 20 Toxicity. Mercy Dose under 30%.",
       defensive: "Mithridate (cleans damage over time, 50% less damage for 8 s) against a major burst, Waxed Coat against a mini-burst. Quarantine Shroud the teammate being trained: its strikers deal 20% less.",
-      reset: "Kite behind a pillar with Numbroot Dart (50% slow) and Quicksilver Tonic, Theriac (10% of your health) to stabilise, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell.",
+      reset: "Kite behind a pillar with Numbroot Dart (50% slow) and Quicksilver Tonic, Theriac (10% of your health) to stabilize, and keep Toxic Dart and Wasting Ague rolling so Toxicity is full for the next Plague Bell.",
       strengths: ["Teams that stack, where strains jump freely", "Long fights: healing reduction on up to three enemies", "Heavy-heal teams: Lye Wash strips shields and heals over time"],
       weaknesses: ["Spread-out teams with a fast cleanser", "Interrupts: its damage and self-heal are casts", "Sustained melee once Censer Vault and Resin Bloom are spent"],
       counterplay: ["Stand more than 5 m apart and cleanse the first carrier (the green mist)", "Plague Bell (green halo over its head): defend or break sight for 12 s", "Interrupt Caustic Rupture; an Alchemy lockout stops its damage and self-heal", "A sleeping healer means the burst window is starting"],
@@ -237,7 +237,7 @@ export const CLASSES = [
       reset: "Tears and escapes are spent: play behind cover, rebuild Flux with Rift Bolt and place new Tears before the next Ashfall Breach (every 40 s).",
       strengths: ["Teams that hold position: pillar play, healers in cover, melee locked on one target", "Casters without a gap closer cannot escape its range", "One interrupt locks only half its kit (Arcane or Rift)"],
       weaknesses: ["Sustained melee once Stepthrough and Frictionless are down", "Long casts: interrupts and line of sight hurt it", "Spread-out teams take almost no area damage", "Chained moves run into Displacement DR"],
-      counterplay: ["Tears are seen by both teams, edged in their side's colour: stand away from them", "Seam Collapse flares for 0.4 s: step out of 5 m", "Brimming crackles at 80+ Flux: interrupt Arcane or defend", "After one move, the next within 20 s is half as far: stand your ground"],
+      counterplay: ["Tears are seen by both teams, edged in their side's color: stand away from them", "Seam Collapse flares for 0.4 s: step out of 5 m", "Brimming crackles at 80+ Flux: interrupt Arcane or defend", "After one move, the next within 20 s is half as far: stand your ground"],
       checked: true,
     },
   },
@@ -304,7 +304,7 @@ export const CLASSES = [
       defensive: "Damage taken becomes Blood: Reclaim the Spilled and a self Red Wellspring turn it into health. Coagulant Skin (30%, 8 s, 2 charges) for a burst, Blood Tithe (6 s, costs in Blood) to heal without paying health; Quickened Pulse to cover.",
       reset: "Blood decays after 8 s without gain, so spend it: Red Wellspring on whoever is lowest, Reclaim the Spilled on yourself. Kinbond's overheal flow tops you up.",
       strengths: ["Single-target burst: Kinbond, Communion and Exchanged Hearts spread or move damage", "Strong throughput when it plays low (Bled Thin, up to +20% healing)", "Two area peels for melee", "A cleanse that also works on healing reduction"],
-      weaknesses: ["Steady pressure on it drains its health and its healing", "Its cheap heals but Crimson Font cannot heal itself", "Communion does nothing against spread area damage", "No area damage; its offence costs Blood"],
+      weaknesses: ["Steady pressure on it drains its health and its healing", "Its cheap heals but Crimson Font cannot heal itself", "Communion does nothing against spread area damage", "No area damage; its offense costs Blood"],
       counterplay: ["Pull the Kinbond pair over 40 m apart for 3 s, purge the bond, or kill the partner", "Switch to it while it plays low: health is its mana", "Under 25 Blood it has no stun, under 30 no instant self-heal", "Interrupt Red Wellspring (locks its heals) or Bloodless Swoon (locks its damage and control)"],
       checked: true,
     },
@@ -331,15 +331,15 @@ export const CLASSES = [
     hands: [],
     passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", text: "A spell completed within 3 seconds of one from your other school builds 8 Cadence. Spells off the global cooldown do not count.", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
     guide: {
-      role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops her healing, and small area peels.",
+      role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops its healing, and small area peels.",
       resource: "Cadence 0–100, 30 at the start. Song spells build it (Lilting Rill +12); a spell within 3 s of one of the other school is on the beat, +8. Tide spells spend it. After 4 s with no spell completed it drops 10 a second.",
       opener: "Lilting Rill your partner, Saltlash the enemy healer on the beat, Rill yourself. When your partner commits, Dragging Eddy under their melee and hold Sunken Bell, or Shoalsleep Air the enemy healer.",
       burst: "Under attack: keep rills rolling, weave Mounting Swell (25 Cadence) on the beat, Breakwater Veil the target, and channel Floodtide Canticle (4 s) for their major burst. Spindrift Ring or Rolling Breaker pushes melee off.",
       defensive: "Nacre Mantle (30%, 8 s) for a mini-burst, Sink Beneath (immune, 4 s) for a major one, Freshet on top; Wavecrest Glide or Flowing Stride to a pillar. Clearwater Rinse every 8 s keeps your partner clear of damage over time and roots.",
       reset: "Rebuild Cadence with Rill and Saltlash on the beat and never let it decay: keep pressing cheap spells. Wait for Floodtide Canticle and Sink Beneath before the next fight.",
-      strengths: ["Best single-target cleanser: up to 3 effects every 8 s, roots included", "Two schools: one interrupt does not stop her healing", "Three small area peels against double melee"],
-      weaknesses: ["Lower single-target healing than other healers", "Cadence decays under crowd control", "Her group heal is a 4 s channel standing still", "No area damage; her peels share one Displacement DR"],
-      counterplay: ["Interrupt Tide at high Cadence, Song when Floodtide Canticle starts", "Stun or fear her early to start the Cadence decay", "Bait Clearwater Rinse with a cheap debuff first", "Lean on stuns and fears: her cleanses never lift them"],
+      strengths: ["Best single-target cleanser: up to 3 effects every 8 s, roots included", "Two schools: one interrupt does not stop its healing", "Three small area peels against double melee"],
+      weaknesses: ["Lower single-target healing than other healers", "Cadence decays under crowd control", "Its group heal is a 4 s channel standing still", "No area damage; its peels share one Displacement DR"],
+      counterplay: ["Interrupt Tide at high Cadence, Song when Floodtide Canticle starts", "Stun or fear it early to start the Cadence decay", "Bait Clearwater Rinse with a cheap debuff first", "Lean on stuns and fears: its cleanses never lift them"],
       checked: true,
     },
   },
@@ -1039,7 +1039,7 @@ export const SPELLS = [
     resource: "Energy",
     cost: 25,
     spendAll: { resource: "Dread", min: 40, refund: { resource: "Energy", amount: 1, per: 4 } },
-    tooltip: "Spends all your Dread to deal {category} damage over {duration}: {per_spent}, dealt {each}. Also applies Gloomscar. Gives back {refund}.",
+    tooltip: "Spends all your Dread to deal {category} damage over {duration}: {per_spent} in all, dealt {each}. Also applies Gloomscar. Gives back {refund}.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Normal",

@@ -73,7 +73,7 @@ weaknesses = [
   "Chained moves run into Displacement DR",
 ]
 counterplay = [
-  "Tears are seen by both teams, edged in their side's colour: stand away from them",
+  "Tears are seen by both teams, edged in their side's color: stand away from them",
   "Seam Collapse flares for 0.4 s: step out of 5 m",
   "Brimming crackles at 80+ Flux: interrupt Arcane or defend",
   "After one move, the next within 20 s is half as far: stand your ground",
