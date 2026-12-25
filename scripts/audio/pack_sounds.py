@@ -4,9 +4,10 @@
 scripts/build-web.sh runs this. It writes `web/public/assets/audio/` (ignored
 by Git): `index.json`, and beside it one binary file of every sound that
 assets/data/sounds.toml names, end to end, which the index cuts up; and the
-same in `ui/` for the interface's, from assets/data/ui-sounds.json. The sounds
-come from `$PITBORN_PRIVATE_ASSETS/audio/` (by default ../pitborn-assets beside
-the repository). Without that folder, and always on a CI runner, whose build is
+same in `ui/` for the interface's, from assets/data/ui-sounds.json, and in
+`ambience/` for the hub's, from assets/data/ambience.toml. The sounds come from
+`$PITBORN_PRIVATE_ASSETS/audio/` (by default ../pitborn-assets beside the
+repository). Without that folder, and always on a CI runner, whose build is
 published as an artifact, the index names no bundle and the game is silent.
 """
 import hashlib
@@ -94,6 +95,11 @@ def main(environ=os.environ, root=ROOT):
     if interface.is_file():
         table = json.loads(interface.read_text())['sounds']
         notes += pack({f'ui/{name}': sound for name, sound in table.items()}, source, out / 'ui')
+    # The hub's (ADR 0199) too: only the hub fetches them.
+    ambience = root / 'assets/data/ambience.toml'
+    if ambience.is_file():
+        table = tomllib.loads(ambience.read_text())['sounds']
+        notes += pack(table, source, out / 'ambience')
     for note in notes:
         print(note)
 

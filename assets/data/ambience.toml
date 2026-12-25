@@ -1,0 +1,168 @@
+# The hub's own sounds (ADR 0199): wind, the loops placed about it, and
+# steps. Presentation only: the engine (crates/arena-client/src/audio/
+# ambience.rs) decides what plays and how loud, the page plays it. Nothing
+# here is heard outside the hub: whether steps may be heard in a fight is a
+# question of the rules.
+#
+# The files are private (assets/README.md) and all made equally loud
+# (`stored_db`) by scripts/audio/ambience_sounds.py, so every `level_db` is
+# how loud the thing is in the game, on the scale of the spells: the quietest
+# are at about -44, the loudest at -33.
+stored_db = -30.0
+
+# The names the page is given; `length_ms` with a loop's `loop_pad_ms` of
+# itself at either end, which hides its seam. The lengths differ so that no
+# two loops come round together.
+loop_pad_ms = 50
+[sounds]
+"ambience/wind" = { length_ms = 29100, loop = true }
+"ambience/gust" = { length_ms = 19100, loop = true }
+"ambience/stone-1" = { length_ms = 350 }
+"ambience/stone-2" = { length_ms = 350 }
+"ambience/stone-3" = { length_ms = 350 }
+"ambience/stone-4" = { length_ms = 350 }
+"ambience/stone-5" = { length_ms = 350 }
+"ambience/stone-6" = { length_ms = 350 }
+"ambience/stone-7" = { length_ms = 350 }
+"ambience/dirt-1" = { length_ms = 350 }
+"ambience/dirt-2" = { length_ms = 350 }
+"ambience/dirt-3" = { length_ms = 350 }
+"ambience/dirt-4" = { length_ms = 350 }
+"ambience/dirt-5" = { length_ms = 350 }
+"ambience/dirt-6" = { length_ms = 350 }
+"ambience/dirt-7" = { length_ms = 350 }
+"ambience/fountain" = { length_ms = 21100, loop = true }
+"ambience/leaves" = { length_ms = 23100, loop = true }
+"ambience/fire" = { length_ms = 17100, loop = true }
+"ambience/forge" = { length_ms = 25100, loop = true }
+"ambience/church" = { length_ms = 27100, loop = true }
+"ambience/waterfall" = { length_ms = 16100, loop = true }
+
+[limits]
+# Loops at once, the wind's two among them.
+loops = 10
+# Steps at once, and how many other players' steps are heard: the nearest.
+steps = 6
+players = 4
+
+[fades]
+# A loop as it begins, as it ends, and all of them as the hub goes.
+start_ms = 2500
+stop_ms = 1000
+world_ms = 600
+
+[loading]
+# How long the hub has stood before any of it is fetched, and the rest
+# between two sounds as they are decoded.
+settle_ms = 1000
+pause_ms = 120
+
+# The wind is everywhere: a steady bed, and gusts over it that come and go
+# at random.
+[wind]
+bed = "ambience/wind"
+bed_db = -57.0
+gust = "ambience/gust"
+gust_db = -51.0
+# Seconds, each a range to choose from: between gusts, and a gust's rise,
+# height and fall. `strength` is the share of `gust_db` it reaches.
+calm = [5.0, 16.0]
+rise = [2.0, 4.5]
+hold = [0.5, 3.0]
+fall = [3.0, 7.0]
+strength = [0.35, 1.0]
+# How far to a side a sound may go, 0 to 1.
+pan = 0.6
+
+# Loops at things of the hub, found by the names the engine gives them, so
+# they go where the thing goes; a trailing * takes any ending. `offset` is in
+# the thing's own metres. All of it is heard within `near` metres, nothing
+# from `far` on; of one kind, the nearest `voices` play. `wind` is how much of
+# it only sounds in a gust. `shelter` is how much of the wind it keeps out.
+[[emitters]]
+sound = "ambience/leaves"
+names = ["Hub tree", "Hub maple-tree"]
+offset = [0.0, 4.0, 0.0]
+level_db = -51.0
+near = 8.0
+far = 30.0
+voices = 2
+wind = 0.7
+
+[[emitters]]
+sound = "ambience/fire"
+names = ["fx-fire*"]
+level_db = -52.0
+near = 1.5
+far = 11.0
+voices = 3
+
+[[emitters]]
+sound = "ambience/fountain"
+names = ["Hub fountain water"]
+offset = [0.0, 1.0, 0.0]
+level_db = -50.0
+near = 4.0
+far = 28.0
+voices = 1
+
+[[emitters]]
+sound = "ambience/waterfall"
+names = ["Hub waterfall"]
+# Its mesh is laid out in the hub's own metres: this is where it leaves the
+# crag (`LIP` in water.rs).
+offset = [30.0, -4.0, -23.7]
+level_db = -51.0
+near = 14.0
+far = 42.0
+voices = 1
+
+[[emitters]]
+sound = "ambience/forge"
+names = ["Hub soul-forge", "Hub emberfall-forge"]
+offset = [0.0, 1.0, 0.0]
+level_db = -53.0
+near = 2.5
+far = 14.0
+voices = 1
+
+[[emitters]]
+sound = "ambience/church"
+names = ["Hub black-minster", "Hub chapel"]
+# The middle of the nave, which is behind the door it is placed by.
+offset = [0.0, 2.0, -12.0]
+level_db = -54.0
+near = 8.0
+far = 19.0
+voices = 1
+shelter = 0.7
+
+[steps]
+own_db = -49.0
+others_db = -54.0
+near = 2.0
+far = 14.0
+# Each a little faster or slower, and louder or softer.
+pitch = 0.05
+volume_db = 1.5
+# A slow step is as many dB softer; full from `full_speed` (m/s) on.
+slow_db = -5.0
+full_speed = 6.0
+# Coming down from a jump, beside a step.
+land_db = 3.0
+land_speed = 0.9
+# Where in a gait's clip each foot comes down, as shares of it: measured on
+# the kits' foot bones (ball within 2 cm of the ground). Strafing is the
+# forward run with the legs turned.
+forward = [0.43, 0.93]
+side = [0.45, 0.95]
+backward = [0.38, 0.88]
+
+[steps.surfaces]
+stone = ["ambience/stone-1", "ambience/stone-2", "ambience/stone-3", "ambience/stone-4", "ambience/stone-5", "ambience/stone-6", "ambience/stone-7"]
+dirt = ["ambience/dirt-1", "ambience/dirt-2", "ambience/dirt-3", "ambience/dirt-4", "ambience/dirt-5", "ambience/dirt-6", "ambience/dirt-7"]
+
+# What is underfoot, by the areas of assets/hub/town.json; `floor` elsewhere.
+[steps.ground]
+floor = "stone"
+areas = { yard = "dirt", craft-yard = "dirt", tourney-field = "dirt" }
