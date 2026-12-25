@@ -7,6 +7,8 @@ import type { Snapshot } from "../src/bridge/snapshot";
 import type { Config } from "../src/domain/preferences/schema";
 import type { LinkState } from "../src/domain/network";
 import { SPELLS, UNITS } from "../src/generated/spells.js";
+import { browserAccount } from "../src/runtime/account";
+import { accountService } from "../src/state/account";
 import { requestChat } from "../src/state/chat";
 import { castError } from "../src/runtime/cast-feedback";
 import { combatLogPanel, observeCombatLog, openRecap } from "../src/runtime/combat-log";
@@ -286,6 +288,14 @@ export function stage(show: ReadonlySet<string>, shown: Snapshot, door: Door, co
     customLobbyVisible.set(!show.has("minimized"));
   }
   if (show.has("menu")) setPanel("menu");
-  if (show.has("launcher")) prematch.set(true);
+  // Signed in or not is the page's own reading of /api (a shot answers it).
+  if (show.has("launcher")) {
+    prematch.set(true);
+    if (show.has("account") && !accountService.get()) {
+      const { account } = browserAccount();
+      accountService.set(account);
+      void account.refresh();
+    }
+  }
   if (show.has("loading")) engine.set(shown);
 }
