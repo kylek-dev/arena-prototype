@@ -2,35 +2,33 @@ import type { UnitTag } from "../domain/units/tags";
 import { createStore } from "../state/store";
 
 export const hoveredFrame = createStore<UnitTag | null>(null);
+/** Where the cursor points into the world, on the canvas (CSS pixels); null
+ * over the page's own parts, and while it turns the camera or is hidden. */
+export const worldCursor = createStore<readonly [number, number] | null>(null);
 
 // Canvas-local CSS coordinates, independent of click/selection intent.
 export function installUnitHover(canvas: HTMLCanvasElement) {
   const controller = new AbortController();
   const options = { signal: controller.signal };
-  let cursor: number[] = [];
   const clear = () => {
-    cursor = [];
+    worldCursor.set(null);
     hoveredFrame.set(null);
   };
   document.addEventListener(
     "mousemove",
     (e) => {
-      cursor = [];
       // Only the camera's buttons (left and right) hide the cursor; a held
       // middle or side button is a binding's, which may aim at it.
-      if (e.target !== canvas || e.buttons & 3 || document.pointerLockElement) return;
+      if (e.target !== canvas || e.buttons & 3 || document.pointerLockElement) {
+        worldCursor.set(null);
+        return;
+      }
       const rect = canvas.getBoundingClientRect();
-      cursor = [e.clientX - rect.left, e.clientY - rect.top];
+      worldCursor.set([e.clientX - rect.left, e.clientY - rect.top]);
     },
     options,
   );
-  canvas.addEventListener(
-    "mouseleave",
-    () => {
-      cursor = [];
-    },
-    options,
-  );
+  canvas.addEventListener("mouseleave", () => worldCursor.set(null), options);
   document.addEventListener(
     "mousedown",
     (e) => {
@@ -49,7 +47,7 @@ export function installUnitHover(canvas: HTMLCanvasElement) {
   );
   window.addEventListener("blur", clear, options);
   return {
-    read: () => cursor,
+    read: () => [...(worldCursor.get() ?? [])],
     dispose() {
       controller.abort();
       clear();

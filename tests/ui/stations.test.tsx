@@ -6,20 +6,27 @@ import { adaptSnapshot, needsImmediateDelivery } from "../../web/src/bridge/snap
 import { initial } from "../../web/src/domain/preferences/schema";
 import type { Chord } from "../../web/src/domain/bindings/model";
 import { BindingsEditor } from "../../web/src/features/keybindings/BindingsEditor";
-import type { StationView } from "../../web/src/domain/stations";
+import { placeLabel, type StationView } from "../../web/src/domain/stations";
 import { input } from "../../web/src/runtime/commands";
 import { installPointer } from "../../web/src/runtime/pointer";
 import { installInput } from "../../web/src/runtime/input-router";
 import { installStations, interactStation } from "../../web/src/runtime/stations";
+import { installUnitHover } from "../../web/src/runtime/unit-hover";
+import { installWorldCursor } from "../../web/src/runtime/world-cursor";
 import { beforeMatch, characterKits, customizerVisible } from "../../web/src/state/appearance";
 import { preferences, updateConfig } from "../../web/src/state/config";
-import { engine, error, interaction } from "../../web/src/state/session";
+import { engine, error, interaction, nameplateScene } from "../../web/src/state/session";
 import { forgeWindowVisible } from "../../web/src/state/windows";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { humanKit } from "../domain/kit-fixture";
 import { snapshot } from "./fixtures";
 
-const AT = (id: "mirror" | "forge"): StationView => ({ near: id, within: [id], hovered: null });
+const AT = (id: "mirror" | "forge"): StationView => ({
+  near: id,
+  within: [id],
+  hovered: null,
+  screen: [500, 300],
+});
 const AWAY: StationView = { near: null, within: [], hovered: null };
 /** The hub about the player, as the engine would publish it. */
 const hub = (station: StationView, health = 100) => {
@@ -50,7 +57,9 @@ beforeEach(() => {
   forgeWindowVisible.set(false);
   canvas = document.getElementById("arena") as HTMLCanvasElement;
   router = installInput(canvas, () => {});
-  stop = installStations(canvas);
+  const stops = [installStations(), installWorldCursor(canvas), installUnitHover(canvas).dispose];
+  stop = () => stops.forEach((end) => end());
+  nameplateScene.set(null);
   render(<App />);
   canvas.focus();
 });
@@ -64,18 +73,78 @@ afterEach(() => {
   engine.set(null);
 });
 
+const point = (clientX: number, clientY: number) =>
+  act(() => {
+    canvas.dispatchEvent(new MouseEvent("mousemove", { clientX, clientY, bubbles: true }));
+  });
 const prompt = () => document.querySelector(".station-prompt");
 
 it("shows the key and the name of the station faced, and its name alone from afar", () => {
   expect(prompt()).toBeNull();
   show(AT("forge"));
   expect(prompt()?.textContent).toBe("EForge");
-  show({ near: null, within: [], hovered: "mirror" });
-  expect(prompt()?.textContent).toBe("Appearance");
+  const far: StationView = { near: null, within: [], hovered: "mirror" };
+  point(200, 100);
+  show(far);
+  expect(prompt()?.textContent).toBe("AppearanceToo far away");
   expect(prompt()?.querySelector("kbd")).toBeNull();
   // Turned away from it, in reach: nothing to press.
   show({ near: null, within: ["forge"], hovered: null });
   expect(prompt()).toBeNull();
+});
+
+it("stands beside the cursor over a station, else beside the station, never both", () => {
+  const at = () => {
+    expect(document.querySelectorAll(".station-prompt").length).toBe(1);
+    const { left, top } = (prompt() as HTMLElement).style;
+    return [Number.parseInt(left), Number.parseInt(top)];
+  };
+  // Nothing pointed at: beside the near one, wherever the camera shows it.
+  show(AT("forge"));
+  expect(at()).toEqual([510, 300]);
+  act(() => nameplateScene.set(hub({ ...AT("forge"), screen: [620, 310] })));
+  expect(at()).toEqual([630, 310]);
+  act(() => nameplateScene.set(hub({ ...AT("forge"), screen: null })));
+  expect((prompt() as HTMLElement).hidden).toBe(true);
+  // Pointed at: beside the cursor, and with it.
+  show({ ...AT("forge"), hovered: "forge" });
+  point(200, 100);
+  expect(at()).toEqual([242, 116]);
+  point(300, 100);
+  expect(at()).toEqual([342, 116]);
+  // Pointing at one that is far while another is near: the one pointed at.
+  show({ ...AT("forge"), hovered: "mirror" });
+  expect(prompt()?.textContent).toBe("AppearanceToo far away");
+  // Turning the camera hides the cursor: back to the near one.
+  act(() => nameplateScene.set(hub(AT("forge"))));
+  act(() => {
+    canvas.dispatchEvent(new MouseEvent("mousedown", { button: 2, buttons: 2, bubbles: true }));
+  });
+  expect(at()).toEqual([510, 300]);
+  expect(prompt()?.textContent).toBe("EForge");
+});
+
+it("keeps the label on the screen and off the cursor's art", () => {
+  const view = [800, 600] as const;
+  expect(placeLabel([100, 100], [120, 40], view, "cursor")).toEqual([142, 96]);
+  // No room to the right: left of the tip.
+  expect(placeLabel([780, 100], [120, 40], view, "cursor")).toEqual([650, 96]);
+  expect(placeLabel([100, 599], [120, 40], view, "cursor")).toEqual([142, 552]);
+  expect(placeLabel([900, -50], [120, 40], view, "object")).toEqual([672, 8]);
+});
+
+it("lights the cursor over what it can act on", () => {
+  const over = (station: StationView, unit: string | null = null) => {
+    act(() => engine.set({ ...hub(station), hoveredUnit: unit as never }));
+    return canvas.dataset.cursor;
+  };
+  expect(over(AWAY)).toBeUndefined();
+  expect(over({ ...AWAY, hovered: "forge" })).toBe("interact-far");
+  expect(over({ near: null, within: ["forge"], hovered: "forge" })).toBe("interact");
+  expect(over(AWAY, "Opponent1")).toBe("attack");
+  expect(over(AWAY, "Player")).toBeUndefined();
+  act(() => characterKits.set([]));
+  expect(over({ ...AWAY, hovered: "mirror" })).toBeUndefined();
 });
 
 it("opens and closes the forge with the interact key, and closes it with Escape", async () => {
@@ -142,7 +211,7 @@ it("opens the station right-clicked in reach, and says when it is too far", () =
   expect(screen.getByRole("status", { name: "Combat errors" }).textContent).toBe("Too far away");
   // In reach but not faced: a click is enough.
   show({ near: null, within: ["forge", "mirror"], hovered: "forge" });
-  expect(canvas.hasAttribute("data-usable")).toBe(true);
+  expect(canvas.dataset.cursor).toBe("interact");
   act(() => interactStation("forge"));
   expect(forgeWindowVisible.get()).toBe(true);
   act(() => interactStation("mirror"));
