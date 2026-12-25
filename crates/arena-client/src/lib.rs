@@ -6135,10 +6135,7 @@ mod tests {
             },
         ));
         app.world_mut().run_schedule(FixedUpdate);
-        assert_eq!(
-            app.world().resource::<Practice>().feedback,
-            "Out of range"
-        );
+        assert_eq!(app.world().resource::<Practice>().feedback, "Out of range");
         // Beside the player's spawn room, past its side wall: in range,
         // not open floor.
         let wall = Position {

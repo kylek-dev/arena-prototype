@@ -167,20 +167,16 @@
 }
 
 .custom-lobby-badge {
-  padding: 1px 6px;
-  border-radius: var(--radius-2);
   font-size: 11px;
   font-weight: 600;
 }
 
 .custom-lobby-badge.you {
-  background: var(--pal-sky-2);
-  color: var(--pal-sky-7);
+  color: var(--pal-sky-6);
 }
 
 .custom-lobby-badge.host {
-  background: var(--pal-gold-2);
-  color: var(--pal-gold-6);
+  color: var(--pal-gold-5);
 }
 
 .custom-lobby-member-actions {
