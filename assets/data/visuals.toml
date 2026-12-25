@@ -152,7 +152,7 @@ fx_meshes = 96
 # the faint edge in the side's colour behind Kinbond's cord and round
 # Communion of Blood's ring (docs/decisions/0113-links-and-bonds.md).
 [links]
-side_edge = 0.35
+side_edge = 0.5
 
 [fx_assets]
 texture = "vfx/effects.png"
