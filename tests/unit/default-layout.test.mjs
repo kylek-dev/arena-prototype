@@ -34,7 +34,9 @@ const listMargin = number(
   frames,
   /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\((\d+)px \+ var\(--second-room\)\);/,
 );
-const listGap = number(frames, /\.opponent-list\s*\{[^}]*gap:\s*(\d+)px;/);
+// The px between two frames (ADR 0202), less the cast room each keeps.
+const listGap =
+  number(frames, /margin-top:\s*calc\(var\(--list-gap, (\d+)px\) - 33px\)/) - listMargin;
 const layout = (role) => {
   const match = schema.match(new RegExp(`\\b${role}: unitFrameLayout\\(([\\d.]+), ([\\d.]+)\\)`));
   assert.ok(match, `no default for ${role}`);

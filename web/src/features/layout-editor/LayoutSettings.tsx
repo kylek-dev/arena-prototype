@@ -1,4 +1,6 @@
 import { Button } from "../../ui/Button";
+import { isList, isPartFrame, LIST_GAP } from "../../domain/layout/frame-parts";
+import { PartSettings } from "./PartSettings";
 import { barLayout, GRID_SIZE, type Layout, type LayoutGrid } from "../../domain/layout/model";
 import {
   CHAT_SIZE,
@@ -84,6 +86,18 @@ export function LayoutSettings() {
               onChange={(portrait) => change({ ...value, portrait })}
             />
           )}
+          {isList(selected) && (
+            <Row label="Gap between frames" value={`${value.gap ?? LIST_GAP.initial} px`}>
+              <input
+                type="range"
+                min={LIST_GAP.min}
+                max={LIST_GAP.max}
+                step={1}
+                value={value.gap ?? LIST_GAP.initial}
+                onChange={(e) => change({ ...value, gap: +e.target.value })}
+              />
+            </Row>
+          )}
           {/* Unit frames wear their art; only action bars have a background to fade. */}
           {!isFrame && value.background !== undefined && (
             <Row label="Background opacity" value={`${Math.round(value.background * 100)}%`}>
@@ -142,6 +156,7 @@ export function LayoutSettings() {
       ) : (
         editing && <p className="setting-hint">No frame selected.</p>
       )}
+      {editing && isPartFrame(selected) && <PartSettings frame={selected} />}
       {editing && (
         <Group
           title="Action bars"

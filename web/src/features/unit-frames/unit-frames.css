@@ -152,7 +152,11 @@
 .opponent-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+/* The px between two frames (ADR 0202), part of it the room each frame keeps
+   for its cast bar. */
+.opponent-list > * + * {
+  margin-top: calc(var(--list-gap, 41px) - 33px);
 }
 .unit-entry {
   padding: 0;
@@ -1169,7 +1173,7 @@
    outer edge to the bars' far end (the bars' width alone was too narrow:
    the user's note of 2026-11-28); without the portrait, the frame's width
    less a small margin. */
-.unit-frame > :is(.cast-track, .cast-ending) {
+.unit-frame > .part-castBar:not(.arena-cast) {
   position: absolute;
   top: calc(100% + 2px);
   left: var(--cast-x);
@@ -1178,12 +1182,17 @@
   --cast-x: var(--socket-x);
   --cast-w: calc(var(--health-x) + var(--health-w) - var(--socket-x));
 }
-.unit-frame.bare > :is(.cast-track, .cast-ending) {
+.unit-frame.bare > .part-castBar:not(.arena-cast) {
   --cast-x: 3%;
   --cast-w: 94%;
 }
-.unit-frame.mirrored > :is(.cast-track, .cast-ending) {
+.unit-frame.mirrored > .part-castBar:not(.arena-cast) {
   left: calc(100% - var(--cast-x) - var(--cast-w));
+}
+.part-castBar > :is(.cast-track, .cast-ending) {
+  position: relative;
+  width: 100%;
+  margin: 0;
 }
 /* In the team and opponent lists every frame keeps room below for its
    cast bar, so a cast never pushes the frames under it or resizes the list. */

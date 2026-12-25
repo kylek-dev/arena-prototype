@@ -16,6 +16,8 @@
 }
 .placed.layout-selected {
   outline: 2px solid var(--accent-9);
+  /* Above the others, so its parts can be taken where frames meet. */
+  z-index: 7;
 }
 .placed.preview {
   opacity: 0.6;

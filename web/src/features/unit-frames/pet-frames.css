@@ -55,3 +55,11 @@
   display: block;
   height: 100%;
 }
+/* The layout editor's sample hangs below the frame, so the frame's size
+   stays what it is without a summon. */
+.pet-sample {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  width: 100%;
+}

@@ -1,3 +1,5 @@
+import type { FrameParts } from "./frame-parts";
+
 export type Layout = {
   x: number;
   y: number;
@@ -10,6 +12,10 @@ export type Layout = {
   /** Whether a unit frame shows its round portrait socket; absent for
    * other frames. */
   portrait?: boolean;
+  /** A unit frame's parts the player placed (ADR 0202). */
+  parts?: FrameParts;
+  /** The px between the frames of a list; absent, `LIST_GAP.initial`. */
+  gap?: number;
 };
 /** Unit frames' default background opacity: none (the bars carry them). */
 export const FRAME_BACKGROUND = 0;

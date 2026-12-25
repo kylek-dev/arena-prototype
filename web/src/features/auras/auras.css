@@ -150,9 +150,6 @@
   right: calc(100% + 6px);
   align-items: flex-end;
 }
-.unit-auras.opponent .aura-row {
-  justify-content: flex-end;
-}
 .unit-auras .aura-row {
   --aura-gap: 3px;
 }

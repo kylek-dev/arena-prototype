@@ -2,7 +2,8 @@ import { type CSSProperties, useRef } from "react";
 import { resourcePercent } from "../../domain/casting";
 import { useFrameArt } from "./frame-art";
 import { UnitCast } from "../cast-bar/UnitCast";
-import { ArenaRows } from "./ArenaRows";
+import { ArenaRows, FrameDr } from "./ArenaRows";
+import { FramePart } from "./FramePart";
 import { CombatMark, showsCombat } from "./CombatMark";
 import { HealthTrails, Spark, useHealthChanges } from "./health-effects";
 import { isLowHealth, isLowResource } from "../../domain/units/alerts";
@@ -273,17 +274,24 @@ export function UnitFrame({
           </div>
         </div>
       )}
-      {showsCombat(unit) && <CombatMark />}
+      {showsCombat(unit) && (
+        <FramePart part="combat">
+          <CombatMark />
+        </FramePart>
+      )}
       {/* Arena (enemy) frames: the cast bar on its own row left of the
           frame, and the diminishing returns row under it (the user's
           request of 2026-12-21). */}
       {role === "opponent" && showCast && <ArenaRows unit={unit} />}
+      {(role === "target" || role === "focus") && <FrameDr unit={unit} />}
       {showCast && role !== "opponent" && (
-        <UnitCast
-          unitId={unit && !unit.id.startsWith("sample-") ? unit.id : null}
-          cast={unit?.cast ?? null}
-          who={role}
-        />
+        <FramePart part="castBar">
+          <UnitCast
+            unitId={unit && !unit.id.startsWith("sample-") ? unit.id : null}
+            cast={unit?.cast ?? null}
+            who={role}
+          />
+        </FramePart>
       )}
     </section>
   );

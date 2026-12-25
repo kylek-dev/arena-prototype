@@ -35,6 +35,7 @@ import {
   type Layout,
   type LayoutGrid,
 } from "../layout/model";
+import { cleanGap, cleanParts, isList, isPartFrame } from "../layout/frame-parts";
 import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
@@ -277,7 +278,7 @@ function cleanAlert(v: unknown, d: Alert): Alert {
     threshold: Math.round(t / ALERT_THRESHOLD.step) * ALERT_THRESHOLD.step,
   };
 }
-function cleanLayout(v: unknown, d: Layout): Layout {
+function cleanLayout(v: unknown, d: Layout, frame: FrameRole | null = null): Layout {
   const r = record(v);
   const l: Layout = {
     x: num(r.x, d.x, 0, 1),
@@ -290,6 +291,13 @@ function cleanLayout(v: unknown, d: Layout): Layout {
   // before the setting take the (more transparent) default.
   if (d.background !== undefined) l.background = num(r.background, d.background, 0, 1);
   if (d.portrait !== undefined) l.portrait = bool(r.portrait, d.portrait);
+  // A saved frame without parts keeps them at their built-in places, as it
+  // looked when it was saved; only a missing frame takes the default's.
+  const own = v === undefined ? d : r;
+  const parts = isPartFrame(frame) ? cleanParts(own.parts, frame) : undefined;
+  if (parts) l.parts = parts;
+  const gap = isList(frame) ? cleanGap(own.gap) : undefined;
+  if (gap !== undefined) l.gap = gap;
   return l;
 }
 /** A saved rite's id: `rite-` and up to 40 lower case letters, digits
@@ -586,31 +594,31 @@ export function validateConfig(value: unknown): Config {
     barsClass,
     classBars,
     frames: {
-      player: cleanLayout(frames.player, d.frames.player),
+      player: cleanLayout(frames.player, d.frames.player, "player"),
       target: movedDefault(
-        cleanLayout(frames.target, d.frames.target),
+        cleanLayout(frames.target, d.frames.target, "target"),
         OLD_TARGET,
         d.frames.target,
       ),
-      focus: cleanLayout(frames.focus, d.frames.focus),
-      opponents: cleanLayout(frames.opponents, d.frames.opponents),
-      team: cleanLayout(frames.team, d.frames.team),
+      focus: cleanLayout(frames.focus, d.frames.focus, "focus"),
+      opponents: cleanLayout(frames.opponents, d.frames.opponents, "opponents"),
+      team: cleanLayout(frames.team, d.frames.team, "team"),
       unitTooltip: movedDefault(
-        cleanLayout(frames.unitTooltip, d.frames.unitTooltip),
+        cleanLayout(frames.unitTooltip, d.frames.unitTooltip, "unitTooltip"),
         OLD_UNIT_TOOLTIP,
         d.frames.unitTooltip,
       ),
-      castBar: cleanLayout(frames.castBar, d.frames.castBar),
-      chat: movedDefault(cleanLayout(frames.chat, d.frames.chat), OLD_CHAT, d.frames.chat),
+      castBar: cleanLayout(frames.castBar, d.frames.castBar, "castBar"),
+      chat: movedDefault(cleanLayout(frames.chat, d.frames.chat, "chat"), OLD_CHAT, d.frames.chat),
       launcher: movedDefault(
-        cleanLayout(frames.launcher, d.frames.launcher),
+        cleanLayout(frames.launcher, d.frames.launcher, "launcher"),
         OLD_LAUNCHER,
         d.frames.launcher,
       ),
-      playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs),
-      playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs),
-      controlAlert: cleanLayout(frames.controlAlert, d.frames.controlAlert),
-      performance: cleanLayout(frames.performance, d.frames.performance),
+      playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs, "playerBuffs"),
+      playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs, "playerDebuffs"),
+      controlAlert: cleanLayout(frames.controlAlert, d.frames.controlAlert, "controlAlert"),
+      performance: cleanLayout(frames.performance, d.frames.performance, "performance"),
     },
     castBarAttached: bool(r.castBarAttached, false),
     arenaCastTarget: bool(r.arenaCastTarget, true),

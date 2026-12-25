@@ -1,8 +1,8 @@
-/* The combat mark (ADR 0202): a lozenge of black stone with struck sparks,
+/* The combat mark: a lozenge of dark stone with struck sparks,
    set on the top of the portrait's rim (without the portrait, in the free
    corner beside the name). It stands out of the frame's flow, so entering
    combat moves nothing. */
-.combat-mark {
+.unit-frame > .part-combat {
   --mark-size: 28px;
   position: absolute;
   z-index: 7;
@@ -13,14 +13,17 @@
   margin: calc(var(--mark-size) / -2) 0 0 calc(var(--mark-size) / -2);
   pointer-events: none;
 }
-.unit-frame.mirrored .combat-mark {
+.unit-frame.mirrored > .part-combat {
   left: calc(100% - var(--socket-x) - var(--socket-w) / 2);
 }
-.unit-frame.bare .combat-mark {
+.unit-frame.bare > .part-combat {
   left: 10%;
 }
-.unit-frame.bare.mirrored .combat-mark {
+.unit-frame.bare.mirrored > .part-combat {
   left: 90%;
+}
+.combat-mark {
+  display: block;
 }
 .combat-mark svg {
   display: block;
