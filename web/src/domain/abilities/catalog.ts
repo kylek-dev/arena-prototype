@@ -15,6 +15,11 @@ const ICON_FILES = import.meta.glob("../../../../assets/icons/spells/*.webp", {
   import: "default",
 }) as Record<string, string>;
 
+/** The icons already looked up, by their files: the unit frames and slots
+ * ask at every update, and a search through every file was the interface's
+ * largest cost in script and garbage (ADR 0204). */
+const foundIcons = new WeakMap<Record<string, string>, Map<string, SpellIconImage | undefined>>();
+
 /** The painted icon the data names (`icon_id`, the table's `icon`), when
  * both its sizes are prepared; otherwise none, and the spell shows its
  * symbol. */
@@ -23,13 +28,17 @@ export function iconImage(
   files: Record<string, string> = ICON_FILES,
 ): SpellIconImage | undefined {
   if (!icon) return undefined;
-  const url = (size: number) =>
-    Object.entries(files).find(([path]) => path.endsWith(`/${icon}-${size}.webp`))?.[1];
-  const x1 = url(128);
-  const x2 = url(256);
-  return x1 && x2 ? { x1, x2 } : undefined;
+  let found = foundIcons.get(files);
+  if (!found) foundIcons.set(files, (found = new Map()));
+  if (!found.has(icon)) {
+    const url = (size: number) =>
+      Object.entries(files).find(([path]) => path.endsWith(`/${icon}-${size}.webp`))?.[1];
+    const x1 = url(128);
+    const x2 = url(256);
+    found.set(icon, x1 && x2 ? { x1, x2 } : undefined);
+  }
+  return found.get(icon);
 }
-
 export type SpellMeta = {
   id: AbilityId;
   name: string;
