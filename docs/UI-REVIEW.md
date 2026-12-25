@@ -1104,3 +1104,8 @@ Automated tests and native lab films only: no browser was run.
 - the trail: none at a run, a short torn rag on a swing. Too little or too much?
 - Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
 - a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
+
+2026-12-25: **built, pending the user's look.** Every spell text rewritten and passives with a text ([ADR 0121](decisions/0121-tooltips-from-data.md) as amended; where entries above quote a tooltip or say passives have none, this one replaces them). To look at, in the spellbook and the Character window's class guide:
+- the texts themselves: short, true, still telling a class apart without the story lines;
+- "Instant, off the global cooldown" as the Cast fact;
+- each class's Passives, now with what they do beside the icon.
