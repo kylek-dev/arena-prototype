@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { App } from "../../web/src/app/App";
+import { layout } from "../../web/src/domain/layout/model";
 import { initial } from "../../web/src/domain/preferences/schema";
 import { installInput } from "../../web/src/runtime/input-router";
 import { persistence, preferences, updateConfig } from "../../web/src/state/config";
@@ -18,6 +19,8 @@ let fake: ReturnType<typeof fakeQueue>;
 beforeEach(() => {
   document.body.innerHTML = '<canvas id="arena" tabindex="0"></canvas>';
   preferences.set(initial());
+  // At its full size: a new profile's narrows on small screens (below).
+  updateConfig((c) => ({ ...c, frames: { ...c.frames, chat: layout(0, 1) } }));
   engine.set(snapshot());
   error.set("");
   focus.set(null);
@@ -309,7 +312,9 @@ it("sets width and height in the layout editor when the chat box is selected", a
   expect(screen.getByRole("region", { name: "Chat" }).style.width).toBe("500px");
   expect(screen.getByRole("region", { name: "Chat" }).style.height).toBe("320px");
   fireEvent.click(screen.getByRole("button", { name: "Reset selected" }));
-  expect(screen.getByRole("region", { name: "Chat" }).style.width).toBe("432px");
+  const reset = preferences.get().profiles[0].config;
+  expect(reset.chatSize).toEqual({ width: 432, height: 210 });
+  expect(reset.frames.chat).toEqual(initial().profiles[0].config.frames.chat);
 });
 
 it("keeps a drag within the screen, cancels a lost drag, and hides the grip while editing", () => {
@@ -345,6 +350,29 @@ it("keeps a drag within the screen, cancels a lost drag, and hides the grip whil
   } finally {
     Object.assign(window, { innerWidth: width, innerHeight: height });
     act(() => interaction.set({ ...interaction.get(), layout: false }));
+  }
+});
+
+it("narrows a new profile's box beside the action bars until the player sizes it", () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  const resize = (w: number, h: number) =>
+    act(() => {
+      Object.assign(window, { innerWidth: w, innerHeight: h });
+      window.dispatchEvent(new Event("resize"));
+    });
+  try {
+    preferences.set(initial());
+    render(<App />);
+    const box = screen.getByRole("region", { name: "Chat" });
+    resize(1280, 720);
+    expect([box.style.width, box.style.height]).toEqual(["270px", "142px"]);
+    resize(1920, 1080);
+    expect([box.style.width, box.style.height]).toEqual(["432px", "210px"]);
+    resize(1280, 720);
+    act(() => updateConfig((c) => ({ ...c, chatSizeCustom: true })));
+    expect([box.style.width, box.style.height]).toEqual(["432px", "210px"]);
+  } finally {
+    Object.assign(window, { innerWidth: width, innerHeight: height });
   }
 });
 

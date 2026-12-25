@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { type CSSProperties, useContext } from "react";
 import type { DiminishingEntry, DrCategory, RosterEntry } from "../../bridge/snapshot";
 import type { ActiveCast } from "../../domain/casting";
 import { SPELLS } from "../../domain/abilities/catalog";
@@ -8,6 +8,7 @@ import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { SpellIcon } from "../abilities/SpellIcon";
 import { UnitCast } from "../cast-bar/UnitCast";
+import { FramePart, PartsOf, useIconAlign } from "./FramePart";
 import "./arena-rows.css";
 
 /** A badge's full sweep when the engine sends no `windowMs` (an older
@@ -67,10 +68,12 @@ const SAMPLE_CAST: ActiveCast = { spell: "rift_bolt", remainingTicks: 20, totalT
  */
 export function DrRow({ entries }: { entries: readonly DiminishingEntry[] }) {
   const size = useConfigSelector((c) => c.arenaDrSize);
+  const align = useIconAlign("dr", "end");
   if (!entries.length) return null;
   return (
     <ul
       className="dr-row"
+      data-align={align}
       aria-label="Diminishing returns"
       style={{ "--dr-size": `${size}px` } as CSSProperties}
     >
@@ -144,7 +147,7 @@ export function ArenaCast({
   const named = useCastTargetName(castTarget);
   const target = unitId === null && cast ? "you" : named;
   return (
-    <div className="arena-cast">
+    <FramePart part="castBar" className="arena-cast">
       {cast && (
         <span className="arena-cast-icon" aria-hidden="true">
           <SpellIcon spell={SPELLS[cast.spell]} />
@@ -160,8 +163,29 @@ export function ArenaCast({
           </span>
         )}
       </div>
-    </div>
+    </FramePart>
   );
+}
+
+/** A frame's diminishing returns part, with room for a badge of every kind. */
+function DrPart({ entries }: { entries: readonly DiminishingEntry[] }) {
+  const size = useConfigSelector((c) => c.arenaDrSize);
+  return (
+    <FramePart part="dr">
+      <div style={{ width: (size + 3) * Object.keys(DR_LABELS).length - 3 }}>
+        <DrRow entries={entries} />
+      </div>
+    </FramePart>
+  );
+}
+
+/** The target's or focus's diminishing returns, above its frame, once the
+ * player turns them on (ADR 0202). */
+export function FrameDr({ unit }: { unit: Entity | null }) {
+  const placed = useContext(PartsOf);
+  if (!placed || !unit) return null;
+  const sample = unit.id.startsWith("sample-");
+  return <DrPart entries={sample ? SAMPLE_DR : ((unit as Partial<RosterEntry>).dr ?? [])} />;
 }
 
 /** Both arena rows for an opponent frame: live from its roster entry, or
@@ -177,7 +201,7 @@ export function ArenaRows({ unit }: { unit: Entity | null }) {
         cast={sample ? SAMPLE_CAST : (unit.cast ?? null)}
         castTarget={entry.castTarget}
       />
-      <DrRow entries={sample ? SAMPLE_DR : (entry.dr ?? [])} />
+      <DrPart entries={sample ? SAMPLE_DR : (entry.dr ?? [])} />
     </>
   );
 }

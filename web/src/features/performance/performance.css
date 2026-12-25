@@ -1,16 +1,11 @@
 /* The FPS and latency display (PerformanceDisplay.tsx): two readings in a
-   small dark stone box, each number coloured by how good it is. Square,
-   sans-serif, no stripes. */
+   small plate of the kit's stone, each number coloured by how good it is.
+   Square, no stripes. */
 .perf {
   display: grid;
   grid-template-columns: repeat(2, minmax(72px, auto));
   gap: 1px;
   padding: 1px;
-  background: var(--pal-obsidian-6);
-  border: 1px solid var(--pal-obsidian-1);
-  box-shadow:
-    0 0 0 1px var(--pal-obsidian-7),
-    0 6px 16px color-mix(in srgb, var(--pal-obsidian-1) 60%, transparent);
   font-variant-numeric: tabular-nums;
   user-select: none;
   -webkit-user-select: none;
@@ -25,7 +20,9 @@
   align-items: baseline;
   column-gap: 6px;
   padding: 4px 6px;
-  background: linear-gradient(180deg, var(--pal-obsidian-3) 0%, var(--pal-obsidian-2) 100%);
+}
+.perf-reading + .perf-reading {
+  box-shadow: -1px 0 0 var(--pal-obsidian-6);
 }
 .perf-reading[data-grade="good"] {
   --grade: var(--pal-leaf-5);
@@ -34,7 +31,7 @@
   --grade: var(--pal-gold-4);
 }
 .perf-reading[data-grade="poor"] {
-  --grade: var(--pal-ember-4);
+  --grade: var(--pal-ember-5);
 }
 .perf-label {
   grid-area: label;
@@ -48,7 +45,7 @@
   grid-area: detail;
   justify-self: end;
   font-size: 9px;
-  color: var(--pal-night-10);
+  color: var(--pal-obsidian-11);
 }
 .perf-value {
   grid-area: value;

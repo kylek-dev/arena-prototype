@@ -97,10 +97,9 @@ export type Snapshot = {
   tick: number;
   frames: number;
   /** `buffered`: the spell the cast buffer holds until the GCD or the
-   * current cast ends (ADR 0058); `null` when none. `inCombat`: whether
-   * the rules hold the player in combat (ADR 0112), for rites' `combat`
-   * conditions; absent from older engines. */
-  player: Entity & { x: number; z: number; buffered?: SpellKey | null; inCombat?: boolean };
+   * current cast ends (ADR 0058); `null` when none. Its `inCombat` also
+   * answers rites' `combat` conditions. */
+  player: Entity & { x: number; z: number; buffered?: SpellKey | null };
   target: Entity & { x: number; z: number };
   selected: boolean;
   selectedPlayer?: boolean;
@@ -529,6 +528,7 @@ function validateCombatFields(
     lockoutSchool?: unknown;
     cast?: unknown;
     auras?: unknown;
+    inCombat?: unknown;
   },
   maxResource: number | undefined,
   kinds: ResourceKind[] | undefined,
@@ -541,6 +541,7 @@ function validateCombatFields(
   lockoutSchool?: string | null;
   cast?: ActiveCast | null;
   auras?: Aura[];
+  inCombat?: boolean;
 } {
   const out: {
     resource?: number;
@@ -551,7 +552,14 @@ function validateCombatFields(
     lockoutSchool?: string | null;
     cast?: ActiveCast | null;
     auras?: Aura[];
+    inCombat?: boolean;
   } = {};
+  // In combat or not (ADR 0202): `null` where the player may not know it,
+  // absent from older engines.
+  if (unit.inCombat !== undefined && unit.inCombat !== null) {
+    if (typeof unit.inCombat !== "boolean") throw new Error("Invalid unit combat state");
+    out.inCombat = unit.inCombat;
+  }
   // Buffs and debuffs (ADR 0064); absent from older engines.
   if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
@@ -685,6 +693,7 @@ type CombatEdges = {
   lockoutRemaining?: number;
   lockoutSchool?: string | null;
   auras?: Aura[];
+  inCombat?: boolean;
 };
 
 function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges | undefined) {
@@ -693,6 +702,9 @@ function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges 
     next?.cast?.spell !== previous?.cast?.spell ||
     (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
     (next?.lockoutSchool ?? null) !== (previous?.lockoutSchool ?? null) ||
+    // Entering or leaving combat: the frames' mark, and for the player
+    // which rite line a press takes.
+    next?.inCombat !== previous?.inCombat ||
     // A buff or debuff landing or ending shows at once (ADR 0064).
     aurasDiffer(previous?.auras, next?.auras)
   );
@@ -741,8 +753,6 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
     combatEdgesDiffer(previous.player, next.player) ||
-    // Entering or leaving combat changes which rite line a press takes.
-    next.player.inCombat !== previous.player.inCombat ||
     combatEdgesDiffer(previous.target, next.target)
   ) {
     return true;
@@ -1070,6 +1080,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
       const combat = validateCombatFields(unit, limits.maxResource, limits.kinds);
+      // Whether an unseen enemy fights is not the player's to know.
+      if (hidden === true) delete combat.inCombat;
       roster[actor] = {
         actor,
         tag: tag as UnitTag,
@@ -1159,13 +1171,13 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       }
     }
   }
+  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
+  if (inCombat !== undefined && typeof inCombat !== "boolean")
+    throw new Error("Invalid player combat state");
   const playerCombat = validateCombatFields(r.player, playerLimits.maxResource, playerLimits.kinds);
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
-  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
-  if (inCombat !== undefined && typeof inCombat !== "boolean")
-    throw new Error("Invalid player combat state");
   const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);

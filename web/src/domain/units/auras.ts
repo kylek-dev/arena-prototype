@@ -283,6 +283,16 @@ export function auraFraction(aura: Pick<Aura, "remainingTicks" | "durationTicks"
   return Math.min(1, Math.max(0, (aura.remainingTicks + 1) / (aura.durationTicks + 1)));
 }
 
+/** How much of an aura is spent, in percent, for its icon's shade: in steps
+ * of 2, under a pixel or so on an icon, so the shade is drawn again a few
+ * times a second at most and needs nothing to smooth it (ADR 0204). */
+export function auraSpent(
+  aura: Pick<Aura, "remainingTicks" | "durationTicks" | "untimed">,
+): number {
+  if (aura.untimed) return 0;
+  return Math.round((1 - auraFraction(aura)) * 50) * 2;
+}
+
 /** A stable key for an aura in a list (one caster's spell is one aura). */
 export function auraKey(aura: Pick<Aura, "spell" | "caster" | "kind">): string {
   return `${aura.spell}:${aura.caster ?? "-"}:${aura.kind}`;

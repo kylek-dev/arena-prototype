@@ -4,9 +4,9 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 8px 16px;
   padding: 10px 12px;
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
-  background: var(--pal-night-1);
+  border: 1px solid var(--pal-obsidian-1);
+  background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
+  box-shadow: 0 1px 0 color-mix(in srgb, var(--pal-obsidian-12) 5%, transparent);
   font-size: 13px;
 }
 .rewards-progress {
@@ -18,14 +18,17 @@
 .rewards-bar {
   flex: 1;
   height: 8px;
-  border: 1px solid var(--pal-obsidian-1);
-  background: var(--pal-night-3);
+  border: 1px solid var(--pal-obsidian-7);
+  background: var(--pal-obsidian-1);
   overflow: hidden;
 }
 .rewards-bar > span {
   display: block;
   height: 100%;
-  background: linear-gradient(var(--pal-gold-4), var(--pal-gold-6));
+  background:
+    var(--kit-bar) 0 50% / auto 100%,
+    var(--pal-gold-4);
+  background-blend-mode: multiply;
   transition: width 0.8s ease-out;
 }
 .rewards-level {
@@ -47,8 +50,8 @@
   align-content: center;
   gap: 2px;
   padding: 8px 10px;
-  border: 1px solid var(--rarity, var(--gray-7));
-  background: var(--pal-night-2);
+  border: 1px solid var(--rarity, var(--pal-obsidian-7));
+  background: color-mix(in srgb, var(--pal-obsidian-1) 60%, transparent);
   overflow: hidden;
 }
 .rewards-drop-label {
@@ -58,6 +61,9 @@
   color: var(--gray-11);
 }
 .rewards-drop-name {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 15px;
   color: var(--rarity, var(--gray-12));
 }
 .rewards-drop-duplicate {
@@ -88,7 +94,7 @@
   font-weight: 700;
 }
 .rewards-drop.big .rewards-drop-name {
-  font-size: 16px;
+  font-size: 18px;
 }
 .rewards-drop-burst {
   position: absolute;
@@ -563,13 +569,8 @@
 .progress-notice {
   display: grid;
   gap: 8px;
-  padding: 10px 12px 12px;
+  padding: 12px 14px 14px;
   color: var(--gray-12);
-  background: linear-gradient(180deg, var(--pal-obsidian-3), var(--pal-obsidian-2));
-  border: 1px solid var(--pal-obsidian-7);
-  box-shadow:
-    var(--obsidian-sheen),
-    0 8px 24px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent);
   font-size: 13px;
   animation: progress-notice-arrive 220ms ease-out;
 }
@@ -580,28 +581,18 @@
   gap: 8px;
 }
 .progress-notice-title {
-  color: var(--pal-gold-4);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  color: var(--pal-gold-5);
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1;
 }
 .progress-notice-preview {
   color: var(--gray-11);
 }
-.progress-notice-close {
+.overlay-theme .progress-notice-close {
   width: 22px;
   height: 22px;
-  padding: 0;
-  color: var(--gray-11);
-  background: none;
-  border: 0;
-  border-radius: 0;
   font-size: 16px;
-  line-height: 1;
-}
-.progress-notice-close:hover {
-  color: var(--gray-12);
 }
 .progress-notice-lines,
 .progress-notice-rating {

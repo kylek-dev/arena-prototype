@@ -23,11 +23,11 @@
   display: grid;
 }
 .overlay-theme .unit-menu button.unavailable {
-  color: var(--gray-9);
+  color: var(--pal-obsidian-10);
   background: none;
   cursor: var(--cursor-game-set);
 }
 .unit-menu-why {
   font-size: 11px;
-  color: var(--gray-9);
+  color: var(--pal-obsidian-11);
 }

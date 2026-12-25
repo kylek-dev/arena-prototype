@@ -392,7 +392,8 @@ it("sizes every HUD frame by the interface scale without changing their own", as
   expect(screen.queryByLabelText(/Interface scale/)).toBeNull();
   act(() => updateConfig((c) => ({ ...c, uiScale: 1.25 })));
   expect(player.style.transform).toBe("scale(1.25)");
-  expect(bar.style.transform).toBe("scale(1.25)");
+  // The default bars are drawn at 85%.
+  expect(bar.style.transform).toBe("scale(1.0625)");
   // A frame's own scale multiplies with it, and is saved as its own.
   await user.click(player);
   fireEvent.change(screen.getByLabelText(/^Scale/), { target: { value: "1.2" } });

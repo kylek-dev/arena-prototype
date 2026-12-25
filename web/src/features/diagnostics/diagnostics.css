@@ -7,10 +7,7 @@
   max-height: 60vh;
   overflow: auto;
   padding: 10px;
-  background: var(--gray-2);
   pointer-events: auto;
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
 }
 .diagnostics pre {
   font-size: 10px;
@@ -61,7 +58,7 @@
 .network-statistics {
   grid-template-columns: repeat(2, 1fr);
   padding-top: 8px;
-  border-top: 1px solid var(--gray-6);
+  border-top: 1px solid var(--pal-obsidian-6);
 }
 .frame-spikes {
   font-size: 11px;
@@ -71,7 +68,7 @@
   width: 100%;
   height: 64px;
   margin-top: 6px;
-  background: var(--gray-3);
+  background: var(--pal-obsidian-1);
 }
 .frame-graph line {
   stroke: var(--gray-8);

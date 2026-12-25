@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flickers } from "../../runtime/spark-flicker";
 import type { Entity } from "../../domain/units/selection";
 
 // Health reactions shared by the unit frames and the nameplates.
@@ -105,5 +106,10 @@ export function HealthTrails({ trails }: { trails: readonly Trail[] }) {
 
 /** The spark on a fill's leading edge: not on an empty or full bar. */
 export function Spark({ percent }: { percent: number }) {
-  return percent > 0 && percent < 100 ? <span className="bar-spark" aria-hidden="true" /> : null;
+  return percent > 0 && percent < 100 ? <SparkLight /> : null;
+}
+
+/** The spark itself, flickering (`spark-flicker.ts`). */
+export function SparkLight() {
+  return <span ref={flickers} className="bar-spark" aria-hidden="true" />;
 }

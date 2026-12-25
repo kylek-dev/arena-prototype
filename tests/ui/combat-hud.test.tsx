@@ -363,7 +363,7 @@ it("shows a movable, scalable sample cast bar in the layout editor", () => {
   render(<PlayerCastBar />);
   const placed = screen.getByRole("button", { name: "Edit castBar" });
   expect(placed.querySelector(".player-cast-bar .cast-track")).toBeTruthy();
-  expect(defaultConfig().frames.castBar).toEqual(layout(0.5, 0.78));
+  expect(defaultConfig().frames.castBar).toMatchObject({ x: 0.5, y: 1, visible: true });
   expect(defaultConfig().castBarAttached).toBe(false);
   act(() => interaction.set({ ...interaction.get(), layout: false }));
   expect(screen.queryByRole("button", { name: "Edit castBar" })).toBeNull();
@@ -374,7 +374,13 @@ it("keeps older saved profiles valid with the new frame and setting defaults", (
   delete (legacy.frames as Record<string, unknown>).castBar;
   delete legacy.castBarAttached;
   const restored = validateConfig(legacy);
-  expect(restored.frames.castBar).toEqual(layout(0.5, 0.78));
+  expect(restored.frames.castBar).toEqual(defaultConfig().frames.castBar);
+  // A profile laid out before ADR 0202 gets it where it was then.
+  const { castBar: _, ...frames } = defaultConfig().frames;
+  const earlier = Object.fromEntries(
+    Object.entries(frames).map(([id, { px: _px, ...place }]) => [id, place]),
+  );
+  expect(validateConfig({ frames: earlier }).frames.castBar).toEqual(layout(0.5, 0.78));
   expect(restored.castBarAttached).toBe(false);
   expect(validateConfig({ ...defaultConfig(), castBarAttached: "yes" }).castBarAttached).toBe(
     false,
@@ -431,7 +437,7 @@ it("places the player cast bar at its final position in the very first paint", (
   // (where the old measurement lived) have not run yet, as at first paint.
   flushSync(() => root.render(<PlayerCastBar />));
   const placed = host.querySelector<HTMLElement>(".placed")!;
-  const expected = 0.78 * (innerHeight - 24 - 24) + 12;
+  const expected = innerHeight - 24 - 24 - 192 + 12;
   expect(parseFloat(placed.style.top)).toBeCloseTo(expected, 1);
   expect(parseFloat(placed.style.left)).toBeCloseTo(0.5 * (innerWidth - 24 - 280) + 12, 1);
   act(() => root.unmount());

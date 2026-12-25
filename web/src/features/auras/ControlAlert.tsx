@@ -69,7 +69,7 @@ export function ControlAlert() {
         }
       >
         <div
-          className="control-alert"
+          className="control-alert kit-plate"
           data-control={control.control}
           data-lost={lost ? "true" : undefined}
           style={{ "--alert-left": `${auraFraction(control) * 100}%` } as CSSProperties}

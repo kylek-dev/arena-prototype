@@ -20,7 +20,7 @@ import { handleName } from "../../domain/handles";
 import type { Queue } from "../../runtime/matchmaking";
 import { chatFocusRequest, chatShown, requestChat } from "../../state/chat";
 import { updateConfig, useConfigSelector } from "../../state/config";
-import { anchorAt } from "../../domain/layout/model";
+import { anchorAt, fittedChat } from "../../domain/layout/model";
 import { clampChatSize, type ChatSize } from "../../domain/preferences/schema";
 import { matchQueue } from "../../state/network";
 import { engine, interaction } from "../../state/session";
@@ -375,7 +375,7 @@ function Box({
   };
   return (
     <section
-      className={`chat-box${focused ? " typing" : ""}`}
+      className={`chat-box kit-plate${focused ? " typing" : ""}`}
       aria-label="Chat"
       data-keyboard-owner={focused ? "true" : undefined}
       style={{ width: size.width, height: size.height }}
@@ -454,7 +454,11 @@ function Box({
         </p>
       )}
       {focused && suggestions.length > 0 && (
-        <ul className="chat-suggestions" role="listbox" aria-label="Whisper suggestions">
+        <ul
+          className="chat-suggestions kit-tooltip"
+          role="listbox"
+          aria-label="Whisper suggestions"
+        >
           {suggestions.map((handle, index) => (
             <li
               key={handle}
@@ -472,7 +476,7 @@ function Box({
       )}
       <input
         ref={field}
-        className={`chat-input${whisperingTo ? " whispering" : ""}`}
+        className={`chat-input kit-field${whisperingTo ? " whispering" : ""}`}
         value={draft}
         placeholder={
           focused
@@ -509,6 +513,17 @@ function Box({
   );
 }
 
+/** The browser window's size, as it changes. */
+function useViewport() {
+  const [viewport, setViewport] = useState({ width: innerWidth, height: innerHeight });
+  useEffect(() => {
+    const resize = () => setViewport({ width: innerWidth, height: innerHeight });
+    addEventListener("resize", resize);
+    return () => removeEventListener("resize", resize);
+  }, []);
+  return viewport;
+}
+
 /** The movable chat box (planning/issues/chat.md): channel tabs with unread
  * markers, the door's messages and refusals, whispers, and ignoring from a
  * name. Enter opens it; while typing, keys go to it, not to combat. Its own
@@ -526,7 +541,12 @@ export function ChatBox() {
   useEffect(() => {
     if (editing) setDraft(null);
   }, [editing]);
-  const size = draft?.size ?? savedSize;
+  const custom = useConfigSelector((c) => c.chatSizeCustom || c.chatHeightCustom);
+  const zoom = useConfigSelector((c) => c.uiScale);
+  const viewport = useViewport();
+  const size =
+    draft?.size ??
+    (saved.fit && !custom ? fittedChat(savedSize, viewport, zoom * saved.scale) : savedSize);
   const keep = (next: ChatDraft) =>
     anchorAt(
       { ...saved, scale: next.scale },

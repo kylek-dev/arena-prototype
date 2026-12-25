@@ -1,0 +1,62 @@
+/* The parts of a unit frame (ADR 0202): each wrapper holds the part's
+   built-in place; the player's own offset and size are a transform on it,
+   so they never change the frame's measured size. */
+.frame-part {
+  transform-origin: 0 0;
+}
+.part-castBar {
+  transform-origin: 50% 0;
+}
+.part-castBar.arena-cast {
+  transform-origin: 100% 100%;
+}
+.part-combat {
+  transform-origin: 50% 50%;
+}
+.part-dr,
+.unit-auras.opponent .frame-part {
+  transform-origin: 100% 0;
+}
+
+/* Buffs and debuffs with places of their own: the debuffs in the first row's
+   place, the buffs in the second's, whatever the other holds. */
+.unit-auras.split {
+  width: max-content;
+}
+.unit-auras.split .frame-part {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+}
+.unit-auras.split.opponent .frame-part {
+  right: 0;
+  left: auto;
+}
+.unit-auras.split.large .part-buffs {
+  top: 46px;
+}
+.unit-auras.split.small .part-buffs {
+  top: 25px;
+}
+
+/* In the layout editor, the selected frame's parts can be taken. */
+.placed.editing .part-open {
+  pointer-events: auto;
+  cursor: var(--cursor-move);
+  outline: 1px dashed var(--pal-obsidian-11);
+  outline-offset: 2px;
+  touch-action: none;
+}
+.placed.editing .part-open:hover {
+  outline-color: var(--pal-gold-4);
+}
+.placed.editing .part-selected {
+  outline: 2px solid var(--pal-gold-4);
+}
+.placed.editing .part-open * {
+  pointer-events: none;
+}
+.part-off {
+  opacity: 0.35;
+}

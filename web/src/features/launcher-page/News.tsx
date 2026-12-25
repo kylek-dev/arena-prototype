@@ -1,4 +1,5 @@
-import { Button, Text } from "@radix-ui/themes";
+import { Text } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useState } from "react";
 import {
   MAX_NEWS_BODY,
@@ -18,7 +19,7 @@ function PostNews({ close }: { close: () => void }) {
   const ready = title.trim() !== "" && body.trim() !== "";
   return (
     <form
-      className="news-post"
+      className="news-post kit-plate"
       aria-label="Post news"
       onSubmit={async (event) => {
         event.preventDefault();
@@ -28,6 +29,7 @@ function PostNews({ close }: { close: () => void }) {
       <label className="news-field">
         <span>Title</span>
         <input
+          className="kit-field"
           value={title}
           maxLength={MAX_NEWS_TITLE}
           autoComplete="off"
@@ -42,6 +44,7 @@ function PostNews({ close }: { close: () => void }) {
           </Text>
         </span>
         <textarea
+          className="kit-field"
           value={body}
           rows={5}
           maxLength={MAX_NEWS_BODY}
@@ -73,7 +76,7 @@ function Item({ item, admin }: { item: NewsItem; admin: boolean }) {
   const [confirming, setConfirming] = useState(false);
   const busy = useStore(news, (n) => n.busy);
   return (
-    <article className="news-item" aria-labelledby={`news-${item.id}`}>
+    <article className="news-item kit-plate" aria-labelledby={`news-${item.id}`}>
       <header>
         <h3 id={`news-${item.id}`}>{item.title}</h3>
         <Text size="1" color="gray">

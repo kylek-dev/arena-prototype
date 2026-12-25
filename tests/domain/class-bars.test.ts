@@ -1,3 +1,4 @@
+import { barLayout, layout } from "../../web/src/domain/layout/model";
 import { describe, expect, it } from "vitest";
 import { kitOf } from "../../web/src/domain/classes";
 import { chord } from "../../web/src/domain/bindings/model";
@@ -75,8 +76,12 @@ describe("per-class action bars (ADR 0128)", () => {
     );
     expect(bars.length).toBeGreaterThan(1);
     expect(new Set(bars.map((bar) => bar.id)).size).toBe(bars.length);
-    for (const [index, bar] of bars.entries())
-      if (index > 0) expect(bar.layout.y).toBeLessThan(bars[index - 1].layout.y);
+    for (const [index, bar] of bars.entries()) expect(bar.layout).toEqual(barLayout(index));
+    // Above a first bar the player placed, by a share of the screen.
+    one.bars[0].layout = layout(0.5, 0.92, 0);
+    const own = barsForClass(one.bars, "nightblade");
+    for (const [index, bar] of own.entries())
+      if (index > 0) expect(bar.layout.y).toBeLessThan(own[index - 1].layout.y);
   });
 
   it("keeps each class's own bars and slot keys, while the global keys stay shared", () => {
