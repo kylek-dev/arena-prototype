@@ -47,7 +47,7 @@ export function UnitTooltip() {
       }
     >
       <div
-        className={`tooltip unit-tooltip ${mode.layout ? "" : "unit-tooltip-live"}`}
+        className={`tooltip kit-tooltip unit-tooltip ${mode.layout ? "" : "unit-tooltip-live"}`}
         role={mode.layout ? undefined : "tooltip"}
         id="unit-tooltip"
       >
