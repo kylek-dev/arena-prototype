@@ -677,20 +677,19 @@ impl BreaksData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeldImmunityData {
-    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`, `Displacement`.
     #[serde(default)]
     pub to: Vec<ImmuneTo>,
-    /// Immune to damage of this one category (not with `Damage`).
+
     #[serde(default)]
     pub category: Option<DamageCategory>,
-    /// Enemies (the control's caster included) cannot target it, and
-    /// their areas pass it by.
+
     #[serde(default)]
     pub untargetable: bool,
-    /// Damage over time on it neither pulses nor runs down.
+
     #[serde(default)]
     pub pause_periodic: bool,
 }
+
 impl HeldImmunityData {
     pub fn immunity(&self) -> crate::auras::Immunity {
         crate::auras::Immunity {
@@ -698,10 +697,15 @@ impl HeldImmunityData {
             categories: self.category.map_or(0, DamageCategory::bit),
             harmful: self.to.contains(&ImmuneTo::Harmful),
             control: self.to.contains(&ImmuneTo::Control),
+
+            interrupts: self.to.contains(&ImmuneTo::Interrupt),
+            silences: self.to.contains(&ImmuneTo::Silence),
+
             roots_and_slows: self.to.contains(&ImmuneTo::RootsAndSlows),
             displacement: self.to.contains(&ImmuneTo::Displacement),
             untargetable: self.untargetable,
             pause_periodic: self.pause_periodic,
+
             ..crate::auras::Immunity::default()
         }
     }
@@ -3168,6 +3172,9 @@ pub enum ImmuneTo {
     /// Knockbacks, pulls, enemy teleports and swaps from enemies (ADR
     /// 0106).
     Displacement,
+    
+    Interrupt,
+    Silence,
 }
 impl AbilityData {
     /// Every effect the ability may resolve, in aura order

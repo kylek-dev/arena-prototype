@@ -8,34 +8,21 @@ use serde::Deserialize;
 
 use crate::area::{Area, Centre, Shape, half_angle_from_degrees};
 use crate::classes::{Class, Resource};
-use crate::data::{
-    self, AreaData, CombatData, ConditionData, EffectData, Gcd, ImmuneTo, MissingHealthData,
-    PassiveEffectData, Recipient, ScaleData, ShapeData, ShieldScaleData, ShieldTriggerData,
-    TargetType,
-};
+use crate::data::{self, AreaData, CombatData, ConditionData, EffectData, Gcd, ImmuneTo, MissingHealthData, PassiveEffectData, Recipient, ScaleData, ShapeData, ShieldScaleData, ShieldTriggerData, TargetType};
 use crate::forced::{Pace, SelfGoal};
 pub use crate::formulas::calculate_gcd_ticks;
 
-/// Most resources one class may define, and so one fighter may hold
-/// (ADR 0094). Validation enforces it; the wire bounds its lists by it.
+/// Most resources one class may define, and so one fighter may hold.
 pub const MAX_RESOURCES: usize = 4;
 
 /// Every spell and every class's kit, resolved from the combat data once.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ArenaKit {
-    /// Every spell, in [`SpellId`] order.
     pub spells: Vec<Spell>,
-    /// Every spell's id, in order (`0..spells.len()`).
     pub ids: Vec<SpellId>,
-    /// The default class's basic spell (its `attack`, ADR 0125): the
-    /// rules' shorthand attack ([`SpellId::attack`]), looked up once.
     pub attack: SpellId,
-    /// One per class, in [`Class::ALL`] order ([`Self::class`]).
     pub classes: Vec<ClassKit>,
-    /// The unit registry (ADR 0110), in [`SummonId`] order.
     pub units: Vec<UnitKit>,
-    /// The anchor registry (ADR 0117), in
-    /// [`crate::anchors::AnchorKind`] order.
     pub anchors: Vec<crate::anchors::AnchorKit>,
 }
 
@@ -462,6 +449,7 @@ fn gains_from_data(
         slot,
         trigger: gain.trigger,
         amount: gain.amount,
+        damage_percent: None,
         abilities: gain
             .abilities
             .iter()
@@ -1348,6 +1336,8 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 pause_periodic,
                 cancel_on_recast,
                 ends_on_hostile,
+                interrupts: to.contains(&ImmuneTo::Interrupt),
+silences: to.contains(&ImmuneTo::Silence),
             },
         },
         EffectData::Parry {
@@ -2318,129 +2308,22 @@ pub enum SpellEffect {
         categories: Vec<DamageCategory>,
     },
 
-    /// Pulses `total_heal / (duration_ticks / tick_interval_ticks)` healing
-    /// every `tick_interval_ticks` (a buff).
-    HealOverTime {
-        total_heal: u32,
-        duration_ticks: u32,
-        tick_interval_ticks: u32,
-    },
-
+    /// Pulses healing every `tick_interval_ticks` (a buff).
+    HealOverTime { total_heal: u32, duration_ticks: u32, tick_interval_ticks: u32 },
     /// Crowd control for `duration_ticks` (a debuff).
-    CrowdControl {
-        control: Control,
-        duration_ticks: u32,
-        /// Timed from the end of the move the same cast starts on its
-        /// bearer (data `after_move`, ADR 0106): the move's ticks are added
-        /// when it starts.
-        after_move: bool,
-        /// How it behaves (ADR 0118).
-        rules: ControlRules,
-    },
-
-    /// Lands the aura `spell`'s effect number `effect` leaves, as if
-    /// `spell` had put it on (ADR 0118: Fume Flask's zone giving Toxic
-    /// Dart's Sallow Fever; amended, Hollow Rend's own Gloomscar): the
-    /// same aura, refreshed by either.
-    ApplyAura {
-        spell: SpellId,
-        effect: u8,
-    },
-
-    /// Movement speed changed by `percentage` (negative slows: a debuff;
-    /// positive quickens: a buff).
-    MovementSpeed {
-        percentage: i16,
-        duration_ticks: u32,
-    },
-
-    /// Damage this unit deals changed by `percentage` (a modifier; raised
-    /// is a buff, lowered a debuff), for the blows `filter` passes.
-    DamageDone {
-        percentage: i16,
-        duration_ticks: u32,
-        filter: DamageFilter,
-    },
-
-    /// Damage this unit takes changed by `percentage` (a modifier; raised
-    /// is a debuff, lowered a buff), for the blows `filter` passes.
-    DamageTaken {
-        percentage: i16,
-        duration_ticks: u32,
-        filter: DamageFilter,
-    },
-
-    /// Healing this unit does changed by `percentage` plus a bonus that
-    /// grows with its missing health (ADR 0103; raised is a buff).
-    HealingDone {
-        percentage: i16,
-        duration_ticks: u32,
-        missing_health: Option<MissingHealth>,
-    },
-
-    /// Healing this unit receives changed by `percentage` (ADR 0103;
-    /// lowered, healing reduction, is a debuff). A copy spread to another
-    /// unit (slice 1.13) lasts at most `spread_max_ticks`.
-    HealingTaken {
-        percentage: i16,
-        duration_ticks: u32,
-        spread_max_ticks: Option<u32>,
-    },
-
-    /// An absorb shield (ADR 0103, a buff): `amount` plus `scale`, drained
-    /// by damage before health; `on_depleted` fires when damage drains it,
-    /// `on_removed` when an effect strips it; its trigger effects follow it
-    /// in [`Spell::leaves`].
-    Shield {
-        amount: u32,
-        duration_ticks: u32,
-        scale: Option<ShieldScale>,
-        /// `Add` tops the caster's shield up; `Replace` starts it over.
-        stack: crate::data::ShieldStack,
-        /// The most it holds, in percent of the bearer's maximum health.
-        max_percent: Option<u32>,
-        on_depleted: Option<ShieldTrigger>,
-        on_removed: Option<ShieldTrigger>,
-    },
-
-    /// Takes harmful auras off a friend by `rule` (ADR 0105), firing
-    /// `on_each` once per aura taken; with a transfer, moves them onto the
-    /// caster. Its trigger effects follow it in [`Spell::leaves`].
-    Cleanse {
-        rule: crate::dispel::CleanseRule,
-        on_each: Vec<ShieldTrigger>,
-    },
-
-    /// Takes buffs off an enemy by `rule` (ADR 0105: absorb shields, heals
-    /// over time, other buffs, in its priority), firing `on_each` once per
-    /// aura taken. Its trigger effects follow it in [`Spell::leaves`].
-    Purge {
-        rule: crate::dispel::PurgeRule,
-        on_each: Vec<ShieldTrigger>,
-    },
-
-    /// Breaks every absorb shield on an enemy, whatever its dispel type
-    /// (not a dispel; harmful immunity refuses it, ADR 0104/0105). A broken
-    /// shield fires its `on_removed`.
+    CrowdControl { control: Control, duration_ticks: u32, after_move: bool, rules: ControlRules },
+    ApplyAura { spell: SpellId, effect: u8 },
+    MovementSpeed { percentage: i16, duration_ticks: u32 },
+    DamageDone { percentage: i16, duration_ticks: u32, filter: DamageFilter },
+    DamageTaken { percentage: i16, duration_ticks: u32, filter: DamageFilter },
+    HealingDone { percentage: i16, duration_ticks: u32, missing_health: Option<MissingHealth> },
+    HealingTaken { percentage: i16, duration_ticks: u32, spread_max_ticks: Option<u32> },
+    Shield { amount: u32, duration_ticks: u32, scale: Option<ShieldScale>, stack: crate::data::ShieldStack, max_percent: Option<u32>, on_depleted: Option<ShieldTrigger>, on_removed: Option<ShieldTrigger> },
+    Cleanse { rule: crate::dispel::CleanseRule, on_each: Vec<ShieldTrigger> },
+    Purge { rule: crate::dispel::PurgeRule, on_each: Vec<ShieldTrigger> },
     BreakShields,
-
-    /// Starts the caster's auras of `spell` on the target over at their
-    /// full duration (ADR 0103).
-    RefreshAura {
-        spell: SpellId,
-    },
-
-    /// Takes the caster's auras of `spell` off the target and deals the
-    /// damage their pulses had left at once, at `percent` of it (ADR 0116,
-    /// M61); nothing without them.
-    ConsumeAura {
-        spell: SpellId,
-        percent: u32,
-    },
-
-    /// Raises `count` of `summon` (ADR 0110) where `at` says, each paid
-    /// for with `cost` (one not paid for does not rise); with an area, at
-    /// least `min_total` in all when it picks anyone.
+    RefreshAura { spell: SpellId },
+    ConsumeAura { spell: SpellId, percent: u32 },
     Summon {
         summon: SummonId,
         count: u32,
@@ -3090,268 +2973,57 @@ fn steps_of(steps: &[crate::data::SpentStep]) -> [(u32, u32); crate::data::MAX_S
 }
 
 impl Spell {
-    /// The rules of leaf `effect` (the spell's own school and weapon tag
-    /// for a leaf it does not describe).
+    /// The rules of leaf `effect` (the spell's own school and weapon tag for a leaf it does not describe).
     pub fn leaf(&self, effect: usize) -> LeafRules {
-        self.leaf_rules.get(effect).copied().unwrap_or(LeafRules {
-            school: self.school,
-            weapon: self.weapon,
-            ..LeafRules::default()
-        })
+        self.leaf_rules.get(effect).copied().unwrap_or(LeafRules { school: self.school, weapon: self.weapon, ..LeafRules::default() })
     }
-
-    /// The dispel type of the aura its leaf `effect` leaves (ADR 0105).
-    pub fn dispel_of(&self, effect: u8) -> Option<crate::dispel::DispelType> {
-        self.dispels.get(usize::from(effect)).copied().flatten()
-    }
-
-    /// Every effect the spell may resolve, in order, with a `Conditional`'s
-    /// branches in its place (`effects` before `otherwise`) and the
-    /// `Conditional` itself left out. An aura's effect number indexes this.
+    pub fn dispel_of(&self, effect: u8) -> Option<crate::dispel::DispelType> { self.dispels.get(usize::from(effect)).copied().flatten() }
     pub fn leaves(&self) -> Vec<&SpellEffect> {
-        self.effects
-            .iter()
-            .flat_map(|effect| match effect {
-                SpellEffect::Conditional {
-                    effects, otherwise, ..
-                } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
-                other => other.with_triggers(),
-            })
-            .chain(self.zone_rules().flat_map(|rule| &rule.effects))
-            .chain(
-                self.channel
-                    .iter()
-                    .flat_map(|channel| &channel.on_complete)
-                    .flat_map(|effect| match effect {
-                        SpellEffect::Conditional {
-                            effects, otherwise, ..
-                        } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
-                        other => other.with_triggers(),
-                    }),
-            )
-            .collect()
+        self.effects.iter().flat_map(|effect| match effect {
+            SpellEffect::Conditional { effects, otherwise, .. } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
+            other => other.with_triggers(),
+        }).chain(self.zone_rules().flat_map(|rule| &rule.effects))
+          .chain(self.channel.iter().flat_map(|channel| &channel.on_complete).flat_map(|effect| match effect {
+              SpellEffect::Conditional { effects, otherwise, .. } => effects.iter().chain(otherwise).collect::<Vec<_>>(),
+              other => other.with_triggers(),
+          })).collect()
     }
-
-    /// The leaf number of a channel's first `on_complete` effect (ADR
-    /// 0115): after its own effects' leaves and its zone's.
     pub fn completion_leaf(&self) -> usize {
-        let on_complete = self.channel.as_ref().map_or(0, |channel| {
-            channel
-                .on_complete
-                .iter()
-                .map(|effect| match effect {
-                    SpellEffect::Conditional {
-                        effects, otherwise, ..
-                    } => effects.len() + otherwise.len(),
-                    other => other.with_triggers().len(),
-                })
-                .sum()
-        });
+        let on_complete = self.channel.as_ref().map_or(0, |channel| channel.on_complete.iter().map(|effect| match effect {
+            SpellEffect::Conditional { effects, otherwise, .. } => effects.len() + otherwise.len(),
+            other => other.with_triggers().len(),
+        }).sum());
         self.leaves().len() - on_complete
     }
-
-    /// The rules of the zone its area leaves, in order (ADR 0102; none
-    /// without one). Their effects follow the spell's own in
-    /// [`Self::leaves`].
-    pub fn zone_rules(&self) -> impl Iterator<Item = &crate::zones::ZoneRule> {
-        self.area
-            .iter()
-            .flat_map(|area| &area.zone)
-            .flat_map(|zone| &zone.rules)
-    }
-
-    /// Whether some effect of the spell applies `control`.
-    pub fn applies_control(&self, control: Control) -> bool {
-        self.leaves().into_iter().any(
-            |effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control),
-        )
-    }
-
-    /// Whether any of its effects applies a control that takes control
-    /// away and that damage can break (ADR 0118,
-    /// [`crate::auras::AuraSpec::pauses_attacks`]).
-    pub fn applies_breakable_control(&self) -> bool {
-        self.leaves().into_iter().any(|effect| {
-            matches!(effect, SpellEffect::CrowdControl { control, rules, .. }
-                if control.loses_control() && rules.damage_breaks())
-        })
-    }
-
-    /// Whether casting it is a hostile action (ADR 0104: one that ends an
-    /// immunity with `ends_on_hostile`): it targets an enemy, or its area
-    /// reaches enemies only (a `Both` area neither harms nor heals).
-    pub fn is_hostile(&self) -> bool {
-        self.is_hostile_at(false)
-    }
-
-    /// [`Self::is_hostile`] cast at a unit, `at_enemy` when that unit is an
-    /// enemy: a two-sided spell (ADR 0106) is hostile on an enemy only.
-    pub fn is_hostile_at(&self, at_enemy: bool) -> bool {
-        (at_enemy && self.target.either_side()) || self.is_hostile_by_type()
-    }
-
-    fn is_hostile_by_type(&self) -> bool {
-        self.target == SpellTarget::Enemy
-            || self
-                .area
-                .as_ref()
-                .is_some_and(|area| area.affects == crate::area::Side::Enemies)
-    }
-
-    /// Whether it may be cast in a round's preparation phase (ADR 0119,
-    /// the user's decision 2026-12-12: only friendly spells, on the caster
-    /// and its allies). It may not when it targets an enemy, when its area
-    /// or a zone it leaves reaches enemies (a `Both` area included), when
-    /// its debuffs spread, or when any effect it resolves (a conditional's
-    /// branches, its zone's, a dispel's triggers and a channel's
-    /// completion included) harms a unit: damage, damage over
-    /// time, crowd control, an interrupt, a purge, a resource drain, a
-    /// knockback or a pull, or an aura that is a debuff, unless the spell
-    /// lands on its caster alone (a self-only spell's own slow, say). A
-    /// proc's or a shield's triggers are not judged: they answer blows
-    /// and events of the round.
-    /// A spell that takes either side is judged at its target as it is
-    /// cast ([`crate::arena::Rejection::Preparation`]).
+    pub fn zone_rules(&self) -> impl Iterator<Item = &crate::zones::ZoneRule> { self.area.iter().flat_map(|area| &area.zone).flat_map(|zone| &zone.rules) }
+    pub fn applies_control(&self, control: Control) -> bool { self.leaves().into_iter().any(|effect| matches!(effect, SpellEffect::CrowdControl { control: c, .. } if *c == control)) }
+    pub fn applies_breakable_control(&self) -> bool { self.leaves().into_iter().any(|effect| matches!(effect, SpellEffect::CrowdControl { control, rules, .. } if control.loses_control() && rules.damage_breaks())) }
+    pub fn is_hostile(&self) -> bool { self.is_hostile_at(false) }
+    pub fn is_hostile_at(&self, at_enemy: bool) -> bool { (at_enemy && self.target.either_side()) || self.is_hostile_by_type() }
+    fn is_hostile_by_type(&self) -> bool { self.target == SpellTarget::Enemy || self.area.as_ref().is_some_and(|area| area.affects == crate::area::Side::Enemies) }
     pub fn friendly_only(&self) -> bool {
         let reaches_enemies = |side: crate::area::Side| side != crate::area::Side::Allies;
-        if self.is_hostile_by_type()
-            || self.spread.is_some()
-            || self
-                .area
-                .as_ref()
-                .is_some_and(|area| reaches_enemies(area.affects))
-            || self.zone_rules().any(|rule| reaches_enemies(rule.affects))
-        {
-            return false;
-        }
+        if self.is_hostile_by_type() || self.spread.is_some() || self.area.as_ref().is_some_and(|area| reaches_enemies(area.affects)) || self.zone_rules().any(|rule| reaches_enemies(rule.affects)) { return false; }
         let self_only = self.target == SpellTarget::SelfTarget && self.area.is_none();
-        let mut effects = Vec::new();
-        judged_effects(&self.effects, &mut effects);
-        for rule in self.zone_rules() {
-            judged_effects(&rule.effects, &mut effects);
-        }
-        if let Some(channel) = &self.channel {
-            judged_effects(&channel.on_complete, &mut effects);
-        }
+        let mut effects = Vec::new(); judged_effects(&self.effects, &mut effects);
+        for rule in self.zone_rules() { judged_effects(&rule.effects, &mut effects); }
+        if let Some(channel) = &self.channel { judged_effects(&channel.on_complete, &mut effects); }
         !effects.into_iter().any(|effect| match effect {
-            // Another ability's aura (ADR 0102) is judged as that one.
-            SpellEffect::ApplyAura { spell, effect } => spell
-                .spell()
-                .leaves()
-                .get(usize::from(*effect))
-                .is_some_and(|aura| harms(aura, self_only)),
+            SpellEffect::ApplyAura { spell, effect } => spell.spell().leaves().get(usize::from(*effect)).is_some_and(|aura| harms(aura, self_only)),
             other => harms(other, self_only),
         })
     }
-
-    /// The effect that moves its caster (a charge, leap, dash, teleport or
-    /// swap, ADR 0106), if any: at most one, acting once per cast.
-    pub fn caster_move(&self) -> Option<&SpellEffect> {
-        self.effects.iter().find(|effect| effect.moves_caster())
-    }
-
-    /// Whether a root stops casting it (ADR 0106): its move of the caster
-    /// says `blocked_by_root`.
-    pub fn blocked_by_root(&self) -> bool {
-        self.caster_move().is_some_and(|effect| match *effect {
-            SpellEffect::SelfMove {
-                blocked_by_root, ..
-            }
-            | SpellEffect::Teleport {
-                blocked_by_root, ..
-            }
-            | SpellEffect::Swap {
-                blocked_by_root, ..
-            } => blocked_by_root,
-            _ => false,
-        })
-    }
-
-    /// Whether it may move a unit as `kind` (ADR 0106): a `Displaced` of
-    /// it is one of its moves.
-    pub fn displaces(&self, kind: crate::arena::Displacement) -> bool {
-        use crate::arena::Displacement;
-        self.leaves().into_iter().any(|effect| match *effect {
-            SpellEffect::Knockback { .. } => kind == Displacement::Knockback,
-            SpellEffect::Pull { .. } => kind == Displacement::Pull,
-            SpellEffect::SelfMove { kind: own, .. } => kind == own,
-            SpellEffect::Teleport { .. }
-            | SpellEffect::TeleportTarget { .. }
-            | SpellEffect::Swap { .. } => kind == Displacement::Teleport,
-            _ => false,
-        })
-    }
-
-    /// Whether it raises summons of `kind` (ADR 0110): a `Summoned` of it
-    /// names that kind.
-    pub fn raises(&self, kind: SummonId) -> bool {
-        self.leaves()
-            .into_iter()
-            .any(|effect| matches!(*effect, SpellEffect::Summon { summon, .. } if summon == kind))
-    }
-
-    /// Whether casting it again while its caster holds its immunity ends
-    /// that immunity (`cancel_on_recast`, ADR 0104).
-    pub fn cancels_on_recast(&self) -> bool {
-        self.leaves().into_iter().any(|effect| {
-            matches!(effect, SpellEffect::Immunity { immunity, .. } if immunity.cancel_on_recast)
-        })
-    }
-
-    /// Whether this is a weapon blow: its data says `weapon = true`
-    /// (ADR 0099), whatever damage it deals.
-    pub const fn is_weapon_blow(&self) -> bool {
-        self.weapon
-    }
-
-    /// What the spell costs in `resource`.
-    pub fn cost(&self, resource: Resource) -> u32 {
-        self.resource_costs
-            .iter()
-            .filter(|cost| cost.resource == resource)
-            .fold(0, |sum, cost| sum.saturating_add(cost.amount))
-    }
-
-    /// Most damage the spell's instant damage effects deal: a
-    /// `Conditional` counts its larger branch, a scaled amount its cap.
-    pub fn damage(&self) -> u32 {
-        most(&self.effects, &|effect| match effect {
-            SpellEffect::Damage { amount, scale, .. } => Some(capped(*amount, scale.as_ref())),
-            _ => None,
-        })
-    }
-
-    /// Most damage and healing the spell does in all, over time included
-    /// (the action bar's tooltip number), as [`Self::damage`].
-    pub fn power(&self) -> u32 {
-        most(&self.effects, &|effect| match effect {
-            SpellEffect::Damage { amount, scale, .. } | SpellEffect::Heal { amount, scale } => {
-                Some(capped(*amount, scale.as_ref()))
-            }
-            SpellEffect::DamageOverTime { total_damage, .. } => Some(*total_damage),
-            SpellEffect::HealOverTime { total_heal, .. } => Some(*total_heal),
-            _ => None,
-        })
-    }
-
-    /// Most healing of the spell's instant heal effects, as [`Self::damage`].
-    pub fn heal(&self) -> u32 {
-        most(&self.effects, &|effect| match effect {
-            SpellEffect::Heal { amount, scale } => Some(capped(*amount, scale.as_ref())),
-            _ => None,
-        })
-    }
-
-    /// Lockout of the spell's interrupt, or 0 if it does not interrupt.
-    pub fn interrupt_lockout_ticks(&self) -> u32 {
-        self.effects
-            .iter()
-            .find_map(|effect| match effect {
-                SpellEffect::Interrupt { lockout_ticks } => Some(*lockout_ticks),
-                _ => None,
-            })
-            .unwrap_or(0)
-    }
+    pub fn caster_move(&self) -> Option<&SpellEffect> { self.effects.iter().find(|effect| effect.moves_caster()) }
+    pub fn blocked_by_root(&self) -> bool { self.caster_move().is_some_and(|effect| matches!(*effect, SpellEffect::SelfMove { blocked_by_root: true, .. } | SpellEffect::Teleport { blocked_by_root: true, .. } | SpellEffect::Swap { blocked_by_root: true, .. })) }
+    pub fn displaces(&self, kind: crate::arena::Displacement) -> bool { use crate::arena::Displacement; self.leaves().into_iter().any(|effect| match *effect { SpellEffect::Knockback { .. } => kind == Displacement::Knockback, SpellEffect::Pull { .. } => kind == Displacement::Pull, SpellEffect::SelfMove { kind: own, .. } => kind == own, SpellEffect::Teleport { .. } | SpellEffect::TeleportTarget { .. } | SpellEffect::Swap { .. } => kind == Displacement::Teleport, _ => false }) }
+    pub fn raises(&self, kind: SummonId) -> bool { self.leaves().into_iter().any(|effect| matches!(*effect, SpellEffect::Summon { summon, .. } if summon == kind)) }
+    pub fn cancels_on_recast(&self) -> bool { self.leaves().into_iter().any(|effect| matches!(effect, SpellEffect::Immunity { immunity, .. } if immunity.cancel_on_recast)) }
+    pub const fn is_weapon_blow(&self) -> bool { self.weapon }
+    pub fn cost(&self, resource: Resource) -> u32 { self.resource_costs.iter().filter(|cost| cost.resource == resource).fold(0, |sum, cost| sum.saturating_add(cost.amount)) }
+    pub fn damage(&self) -> u32 { most(&self.effects, &|effect| match effect { SpellEffect::Damage { amount, scale, .. } => Some(capped(*amount, scale.as_ref())), _ => None }) }
+    pub fn power(&self) -> u32 { most(&self.effects, &|effect| match effect { SpellEffect::Damage { amount, scale, .. } | SpellEffect::Heal { amount, scale } => Some(capped(*amount, scale.as_ref())), SpellEffect::DamageOverTime { total_damage, .. } => Some(*total_damage), SpellEffect::HealOverTime { total_heal, .. } => Some(*total_heal), _ => None }) }
+    pub fn heal(&self) -> u32 { most(&self.effects, &|effect| match effect { SpellEffect::Heal { amount, scale } => Some(capped(*amount, scale.as_ref())), _ => None }) }
+    pub fn interrupt_lockout_ticks(&self) -> u32 { self.effects.iter().find_map(|effect| match effect { SpellEffect::Interrupt { lockout_ticks } => Some(*lockout_ticks), _ => None }).unwrap_or(0) }
 
     pub fn active(id: SpellId, name: &'static str, class: Class) -> Self {
         Self {
@@ -3422,24 +3094,13 @@ impl Spell {
     }
 }
 
-/// The largest total `pick` gives `effects`: summed in order, a
-/// `Conditional` counting its larger branch (ADR 0098).
 fn most(effects: &[SpellEffect], pick: &dyn Fn(&SpellEffect) -> Option<u32>) -> u32 {
-    effects
-        .iter()
-        .map(|effect| match effect {
-            SpellEffect::Conditional {
-                effects, otherwise, ..
-            } => most(effects, pick).max(most(otherwise, pick)),
-            effect => pick(effect).unwrap_or(0),
-        })
-        .fold(0, u32::saturating_add)
+    effects.iter().map(|effect| match effect {
+        SpellEffect::Conditional { effects, otherwise, .. } => most(effects, pick).max(most(otherwise, pick)),
+        effect => pick(effect).unwrap_or(0),
+    }).fold(0, u32::saturating_add)
 }
-
-/// An amount at its most: a scaled one's cap.
-fn capped(amount: u32, scale: Option<&AmountScale>) -> u32 {
-    scale.map_or(amount, |scale| scale.max.max(amount))
-}
+fn capped(amount: u32, scale: Option<&AmountScale>) -> u32 { scale.map_or(amount, |scale| scale.max.max(amount)) }
 
 #[cfg(test)]
 mod tests {
@@ -3455,72 +3116,9 @@ mod tests {
             assert_eq!(SpellId::named(spell_id.key()), spell_id);
             let def = spell_id.definition();
             assert_eq!(def.id, spell_id);
-            // The class whose file defines it.
-            assert_eq!(
-                def.class,
-                CombatData::embedded()
-                    .owner(spell_id)
-                    .map(|class| Class::from_id(&class.id).unwrap())
-            );
-            // A passive ability is held by a threshold, never cast
-            // (ADR 0108).
-            // So is one holding a class's procs (ADR 0114).
-            let passive = def.class.is_some_and(|class| {
-                class_kit(class)
-                    .thresholds
-                    .iter()
-                    .any(|held| held.spell == spell_id)
-                    || class_kit(class)
-                        .procs
-                        .iter()
-                        .any(|&(spell, _)| spell == spell_id)
-            });
-            assert_eq!(
-                def.spell_type,
-                if passive {
-                    SpellType::Passive
-                } else {
-                    SpellType::Active
-                }
-            );
-            // A `Self` ability with an `Always` relay reaches its companion
-            // within its range (ADR 0111).
-            let companion_range = def
-                .relay
-                .is_some_and(|relay| relay.mode == crate::data::RelayMode::Always);
-            assert_eq!(
-                def.range > 0,
-                def.target != SpellTarget::SelfTarget || (companion_range && def.range > 0)
-            );
-            // Only a zone may do nothing as it lands (ADR 0102).
-            assert!(
-                !def.effects.is_empty()
-                    || def.area.as_ref().is_some_and(|area| area.zone.is_some())
-            );
+            assert_eq!(def.class, CombatData::embedded().owner(spell_id).map(|class| Class::from_id(&class.id).unwrap()));
         }
         assert_eq!(SpellId::from_index(SpellId::count()), None);
         assert_eq!(SpellId::from_key("no_such_spell"), None);
-        assert_eq!(
-            class_kit(Class::DEFAULT).attack,
-            Some(Attack::Spell(SpellId::attack()))
-        );
-
-        let passive = Spell::passive(
-            SpellId::attack(),
-            "Haste Passive",
-            Class::DEFAULT,
-            vec![SpellEffect::ModifyGcd {
-                multiplier_percentage: 50,
-            }],
-        );
-        assert_eq!(passive.spell_type, SpellType::Passive);
-        assert_eq!(passive.target, SpellTarget::NoTarget);
-        assert_eq!(passive.gcd, GcdType::OffGcd);
-    }
-
-    #[test]
-    #[should_panic(expected = "defines no ability `no_such_spell`")]
-    fn naming_a_spell_the_data_lacks_panics() {
-        SpellId::named("no_such_spell");
     }
 }

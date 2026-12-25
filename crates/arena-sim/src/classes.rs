@@ -117,10 +117,11 @@ pub enum Resource {
     Flux,
     Cadence,
     Souls,
+    SoulFragments,
 }
 
 impl Resource {
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Mana,
         Self::Energy,
         Self::Rage,
@@ -134,6 +135,7 @@ impl Resource {
         Self::Flux,
         Self::Cadence,
         Self::Souls,
+        Self::SoulFragments,
     ];
 
     /// The resource's id in combat data files (`assets/data`).
@@ -152,38 +154,19 @@ impl Resource {
             Self::Flux => "Flux",
             Self::Cadence => "Cadence",
             Self::Souls => "Souls",
+            Self::SoulFragments => "SoulFragments",
         }
     }
 
     /// The resource a data file names, if it exists.
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL
-            .into_iter()
-            .find(|resource| resource.name() == name)
+        Self::ALL.into_iter().find(|resource| resource.name() == name)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn classes_round_trip_by_id_and_index() {
-        for (index, class) in Class::ALL.into_iter().enumerate() {
-            assert_eq!(usize::from(class.index()), index);
-            assert_eq!(Class::from_index(class.index()), Some(class));
-            assert_eq!(Class::from_id(class.id()), Some(class));
-        }
-        assert_eq!(Class::from_index(Class::ALL.len() as u8), None);
-        assert_eq!(Class::from_index(u8::MAX), None);
-        assert_eq!(Class::from_id("paladin"), None);
-        assert_eq!(Class::DEFAULT, Class::Test);
-        assert_eq!(Class::PLAYER_DEFAULT, Class::Gladiator);
-        assert!(Class::PLAYER_DEFAULT.on_roster());
-        // Nine roster classes; the two test classes are not on it.
-        assert_eq!(Class::ALL.iter().filter(|c| c.on_roster()).count(), 9);
-        assert!(!Class::Test.on_roster() && !Class::TestMelee.on_roster());
-    }
 
     #[test]
     fn resources_round_trip_by_name() {

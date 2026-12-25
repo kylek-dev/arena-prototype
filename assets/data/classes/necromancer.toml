@@ -1,105 +1,46 @@
 # Necromancer: death magic, souls and ghouls.
-# The class design is docs/classes/necromancer.md; this file is its kit
-# (Phase 3 slice 1 of planning/CLASS-KITS-PLAN.md: steps a, b and c): every
-# ability and passive of the kit file, amounts written against the 30,000
-# reference pool (a kit's 1% is 300, ADR 0094). Playable since its bots
-# play the kit (ADR 0126: assets/data/bots/necromancer.toml); the shared
-# Break Free closes its kit. Format: docs/ABILITIES.md.
+# Internal ability IDs remain stable when display names change.
 #
-# The user's decisions for the Necromancer (2026-12-14, planning/BACKLOG.md):
-# its curses are Curse (Soulwither, Weight of Years and Unleash the
-# Starved's debuff), its crowd control Magic (Clutching Dead, Dread
-# Visitation, Choir of the Unburied, Gravemire), its buffs Magic
-# (Gravetide, Ossuary Mantle, Funeral March, Grave Wardens' guard order),
-# Sealed Phylactery and Hollow Brand None (Hollow Brand is a healing
-# reduction, None by rule); Clutching Dead stuns 2.5 s, 3 s with a Ghoul
-# beside the target (was 4 s; "beside" is within 5 m, proposed);
-# Unleash the Starved makes the Ghouls swing 50% faster (was twice as
-# fast); Weight of Years as written (50% for 8 s), measured after. Melee reach is combat.toml's `melee_reach_mm`
-# (3 m, the user's decision 2026-12-21): the Ghouls claw from it
-# (`reach_mm = "melee"`).
-#
-# Proposed defaults of this slice (user to tune): health 30,000, the
-# reference; the area control caps stay 3 (the kit text's leftover "two"
-# fixed); Ghouls keep fighting while the Necromancer is sealed in Sealed
-# Phylactery; Reaper's Crescent aims along the facing; Gravemire's slow
-# takes the 3 enemies nearest the centre while the mire lasts (not only
-# those it rooted); a claw lands when it strikes (one a shield absorbs
-# counts for Suffering and Hollow Brand, one parried or refused by an
-# immunity does not); Ghouls count toward enemy area caps and give an
-# enemy's swing-taken gains (ADR 0110); Ossuary Mantle eats up to 3
-# Ghouls, nearest first; Grave Wardens targets allies only; Rend the Ward
-# gives a Soul only when it removes something; a Ghoul fights up to 40 m
-# from its owner (Unleash the Starved's range) and idles 3 m from it; a
-# Ghoul guarding an ally takes its share within 10 m of it (the kit names
-# no range); Gravemire's ring and Carrion Bloom's swell are drawn for their
-# whole delay.
-#
-# Schools and dispels (ADR 0107, ADR 0105, TEMPLATE.md "Dispels"): two
-# interrupt schools, Shadow (the bolts, curses, fears, the root field, the
-# interrupt, the purge and the brand) and Necromancy (raising,
-# commanding, bursting and consuming Ghouls, the heal, the seal and the
-# movement), both spells: a silence stops every ability of the kit but
-# Break Free. Nothing is a weapon blow, so a disarm stops none.
-#
-# Presentation (ADR 0122, ADR 0127): each `vfx_id` names the ability's own
-# look in assets/data/visuals.toml (the Necromancer section, step e): its
-# parts, palette tint and character clip. The Ghoul's claw, rising and
-# eyes are its unit's looks there (`[units.ghoul]`), so The Hollow Host's
-# hidden ability names none. Presentation only; the rules never read it.
-# The icons (slice 2, step d) are named below.
+# Pending Rust support:
+# - Ghouls inside your Gravemire gain increased attack speed.
+# - Sealed Phylactery grants interrupt and silence immunity.
 
 id = "necromancer"
 name = "Necromancer"
 role = "caster"
-# Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "arcane-6"
-# Its emblem (ADR 0120): the painted icon the class picker and guide show
-# once prepared (step d).
 emblem = "necromancer-emblem"
-# Health (ADR 0094): the reference pool, proposed (Phase 3a), user to tune.
 health_pool = 30_000
-# The attack input (ADR 0125): a caster casts its basic spell, Pallid Bolt.
 attack = { spell = "pallid_bolt" }
-# The first sentence of the Identity section of docs/classes/necromancer.md.
 summary = "The Necromancer is a pale grave-scholar who keeps an account of every wound."
-# The in-game class guide (ADR 0124), shortened for the screen from
-# docs/classes/necromancer.md (Identity, Resource, Gameplay loop, and
-# Strengths, weaknesses and counterplay). Checked against this file's
-# abilities in step f (`checked`); `the_necromancer_guide_matches_its_data`
-# fails when a retune leaves one of its typed numbers stale.
+
 [guide]
-role = "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention."
-resource = "Suffering 0–100: Pallid Bolt +15, Soulwither +10, Ghoul claw +2, Ghoul killed +10, Carrion Bloom +10 a hit; out of combat −5 a second. Souls 0–5, 2 at the start: every 2nd Soulwither pulse +1, Rend the Ward +1."
-opener = "Soulwither the healer and the kill target, Pallid Bolt the kill target. At the first Soul, Ashen Flight in, Reaper's Crescent both enemies for 2 or 3 Ghouls (1 Soul each), step back out and Hollow Brand the kill target."
-burst = "Every 2 minutes: Dread Visitation the healer, Crescent, Gravetide (+2 Ghouls, up to 6), Soulwither, a second Crescent, Unleash the Starved and Requiem Spike. Between: Gravemire, Clutching Dead (3 s beside a Ghoul), Requiem Spike."
-defensive = "Ossuary Mantle eats up to 3 Ghouls for an absorb against a mini-burst; Sealed Phylactery against a major burst. Grave Wardens sends 2 Ghouls to soak for a partner; Choir of the Unburied fears up to three melee."
-reset = "Behind a pillar, Stitch the Vessel with 2 Souls, Funeral March across the floor and reapply Soulwither on the way back to rebuild Souls."
+role = "Long-range caster of death magic. Curses and Ghouls maintain pressure while reducing enemy healing."
+resource = "Suffering: 0-100, generated by spells and Ghouls; decays out of combat. Souls come from Soulwither and successful purges, and are spent on Ghouls and Stitch."
+opener = "Apply Soulwither, then cast Pallid Bolt. Move within 10 m for Reaper's Crescent, raise Ghouls with Souls, then step back and apply Hollow Brand."
+burst = "Use Inflict Dread on a healer, then Gravetide, Reaper's Crescent and Unleash the Starved. Spend Suffering with Requiem Spike and place Gravemire beneath enemies."
+defensive = "Wall of Flesh shields yourself or an ally. Sealed Phylactery reduces incoming damage by 15% for 10 seconds and is usable while stunned. Choir of the Unburied fears nearby enemies."
+reset = "Use Stitch behind cover to heal with Souls. Funeral March removes roots and slows so you can reposition."
 strengths = [
-  "Healers and single-target classes: Hollow Brand keeps healing reduced",
-  "Two sources of pressure; Ghouls walk around pillars",
-  "Long fights, where the Soul economy builds",
+  "Pressure from both curses and minions",
+  "Hollow Brand reduces enemy healing",
+  "Ghouls can follow enemies around pillars",
 ]
 weaknesses = [
-  "Area damage that wipes Ghouls",
-  "Fast melee once Choir of the Unburied is spent",
-  "Spread teams, and interrupts on Stitch the Vessel",
-  "No execute and a slow opener",
+  "Area damage can destroy Ghouls",
+  "Interrupts can deny important casts",
+  "Entering melee range for Reaper's Crescent is risky",
 ]
 counterplay = [
-  "At 0–1 Souls (its second bar) a Crescent raises few Ghouls: it is weak",
-  "Gravetide's ash crown: defend or break sight for 15 s",
-  "Punish it in the 15 s after Reaper's Crescent",
-  "Interrupt Stitch the Vessel to lock out Necromancy",
+  "Destroy Ghouls before Unleash the Starved",
+  "Move out of Gravemire",
+  "Interrupt Stitch to lock out Necromancy",
+  "Dispel Soulwither to reduce Soul generation",
 ]
-checked = true
+checked = false
 
-# Suffering, 0–100, starts at 0 (docs/classes/necromancer.md). Gained from
-# Pallid Bolt (+15) and Soulwither (+10) as they land (`GainResource` in
-# their effects), Carrion Bloom (+10 an enemy hit), and by The Hollow Host
-# (below): +2 for each Ghoul claw that strikes an enemy and +10 for each
-# Ghoul an enemy kills. No passive regeneration. Drains 5 a second, but
-# only out of combat (ADR 0108).
+# Resources
+
 [[resources]]
 id = "Suffering"
 max = 100
@@ -107,21 +48,14 @@ start = 0
 decay = { amount = 5, every_ms = 1_000, when = "OutOfCombat" }
 gains = []
 
-# Souls, 0–5, a round starts with 2; gains beyond 5 are lost. Torn out by
-# Soulwither's pulses and Rend the Ward (Ledger of Souls, below); spent by
-# Reaper's Crescent (1 a Ghoul) and Stitch the Vessel (2). No passive
-# regeneration. Out of combat one Soul fades every 6 s (ADR 0108).
 [[resources]]
 id = "Souls"
-max = 5
-start = 2
-decay = { amount = 1, every_ms = 6_000, when = "OutOfCombat" }
+max = 6
+start = 3
 gains = []
 
-# Ledger of Souls: every second pulse of the Necromancer's Soulwither (4,
-# 8 and 12 s) grants a Soul, every pulse while it bears Gravetide; each
-# aura Rend the Ward takes grants one (so a Soul only when something was
-# removed, proposed).
+# Passives
+
 [[passives]]
 id = "ledger_of_souls"
 name = "Ledger of Souls"
@@ -132,11 +66,6 @@ effects = [
   { type = "ResourceGain", resource = "Souls", gain = { trigger = "OnDispel", amount = 1, abilities = ["rend_the_ward"] } },
 ]
 
-# The Hollow Host: the Ghoul's rules are its unit (`ghoul`, below); each
-# claw that strikes an enemy gives 2 Suffering (a shield absorbing it
-# counts, a parry or an immunity does not, proposed), each Ghoul an enemy
-# kills 10, and a claw on an enemy bearing the Necromancer's Hollow Brand
-# starts the brand over (the passive ability `hollow_host` below).
 [[passives]]
 id = "the_hollow_host"
 name = "The Hollow Host"
@@ -147,18 +76,11 @@ effects = [
   { type = "Proc", ability = "hollow_host" },
 ]
 
-# A caster: no weapon swings (its attack input casts Pallid Bolt).
 [auto_attack]
 weapon = "none"
 
-# The Ghoul (The Hollow Host, ADR 0110): 20% of the reference pool as its
-# own health, a fighter's run (7.2 m/s), a claw from melee reach every
-# 1.5 s for 2% as Pet damage, 20 s of life, at most 4 per Necromancer (6
-# while it bears Gravetide; one more dissolves the oldest). It fights up to
-# 40 m from its owner (Unleash the Starved's range, proposed) and idles
-# 3 m from it. Guarding an ally (Grave Wardens) within 10 m of it
-# (proposed), the guards take 40% of each blow on the ally between them,
-# after the ally's own reductions.
+# Summons
+
 [[units]]
 id = "ghoul"
 name = "Ghoul"
@@ -174,10 +96,8 @@ school = "Necromancy"
 attack = { reach_mm = "melee", swing_ms = 1_500, damage = 600, categories = ["Pet"] }
 guard = { percent = 40, stage = "AfterReductions", range_mm = 10_000 }
 
-# ---- Damage & Burst ----------------------------------------------------
+# Damage and summons
 
-# Filler / Builder and the basic spell: a 1.5 s cast for 7% Shadow, 15
-# Suffering.
 [[abilities]]
 id = "pallid_bolt"
 name = "Pallid Bolt"
@@ -187,7 +107,7 @@ tooltip = "Loose a bone-white shard at an enemy within {range} for {damage} {cat
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0
-cast_time_ms = 1_500
+cast_time_ms = 1_300
 cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
@@ -198,9 +118,6 @@ effects = [
   { type = "GainResource", resource = "Suffering", amount = 15 },
 ]
 
-# Filler / Builder (secondary: Souls): 2.5% Shadow every 2 s for 12 s
-# (15% in all) and 10 Suffering as it lands; its Souls are Ledger of
-# Souls' rules. A recast starts the caster's own aura over. A curse.
 [[abilities]]
 id = "soulwither"
 name = "Soulwither"
@@ -222,32 +139,25 @@ effects = [
   { type = "GainResource", resource = "Suffering", amount = 10 },
 ]
 
-# Core Spender: a 2 s cast for 40 Suffering, 16% Shadow, 20% against a
-# target bearing the caster's own Soulwither.
 [[abilities]]
 id = "requiem_spike"
-name = "Requiem Spike"
+name = "Soul Spike"
 icon_id = "requiem-spike"
 vfx_id = "requiem-spike"
-tooltip = "Drive a black-iron spike into an enemy for {else} {category} damage, or {then} if it bears your Soulwither."
+tooltip = "Drive a spike into an enemy for {else} {category} damage, or {then} if it bears your Soulwither."
 target_type = "Enemy"
 resource = "Suffering"
-resource_cost = 40
-cast_time_ms = 2_000
+resource_cost = 30
+cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
 range_mm = 30_000
-cast_while_moving = false
+cast_while_moving = true
 school = "Shadow"
 effects = [
-  { type = "Conditional", condition = { type = "TargetHasAura", ability = "soulwither", own = true }, then = [{ type = "Damage", amount = 6_000, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 4_800, categories = ["Shadow"] }] },
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "soulwither", own = true }, then = [{ type = "Damage", amount = 2_400, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_920, categories = ["Shadow"] }] },
 ]
 
-# Core Spender (secondary: summon, area damage): 30 Suffering, a 10 m
-# cone of 90° along the facing (proposed), 8% Shadow to the 3 enemies
-# nearest the Necromancer, then a Ghoul beside each enemy hit, at least
-# two when it hits anyone, each for 1 Soul (one not paid for does not
-# rise). No enemy hit: no Ghoul, the Suffering still spent.
 [[abilities]]
 id = "reapers_crescent"
 name = "Reaper's Crescent"
@@ -273,10 +183,6 @@ shape = { type = "Cone", radius_mm = 10_000, angle_degrees = 90, aim = "Facing" 
 affects = "Enemies"
 max_targets = 3
 
-# Major Burst Cooldown: off the global cooldown, two Ghouls at the
-# Necromancer's side for no Soul, and for 15 s Shadow damage done +20%,
-# the Ghoul cap raised by 2 (the unit's `cap_raised_by`) and a Soul from
-# every Soulwither pulse (Ledger of Souls). A Magic buff.
 [[abilities]]
 id = "gravetide"
 name = "Gravetide"
@@ -298,10 +204,6 @@ effects = [
   { type = "Summon", unit = "ghoul", count = 2 },
 ]
 
-# Mini-Burst / Setup: off the global cooldown, needs a Ghoul; every Ghoul
-# attacks the target for 6 s, swinging 50% faster (the user's decision
-# 2026-12-14, was twice as fast), and the target takes 15% more Pet damage
-# for 6 s (a curse, the user's decision).
 [[abilities]]
 id = "unleash_the_starved"
 name = "Unleash the Starved"
@@ -324,13 +226,6 @@ effects = [
   { type = "DamageTaken", percent = 15, duration_ms = 6_000, category = "Pet" },
 ]
 
-# Mini-Burst / Setup (secondary: area damage, Ghoul consumption): the
-# Ghoul nearest the target within 40 m of the Necromancer (the kit's
-# measure) swells for 0.5 s, then bursts for
-# 10% Shadow to the 3 enemies nearest it within 5 m (none if it falls
-# meanwhile) and is spent; 10 Suffering an enemy hit. The target must be
-# within the 40 m too (proposed: an enemy-target ability's range reaches
-# its target; the kit asks only the Ghoul's).
 [[abilities]]
 id = "carrion_bloom"
 name = "Carrion Bloom"
@@ -358,10 +253,8 @@ max_targets = 3
 delay_ms = 500
 warn_ms = 500
 
-# ---- Crowd Control & Disruption ----------------------------------------
+# Crowd control and disruption
 
-# Interrupt: from 30 m, off the global cooldown, interrupts and locks out
-# the stopped spell's school for 4 s.
 [[abilities]]
 id = "hush_of_the_grave"
 name = "Hush of the Grave"
@@ -377,14 +270,10 @@ gcd = "Off"
 range_mm = 30_000
 cast_while_moving = true
 school = "Shadow"
-effects = [{ type = "Interrupt", lockout_ms = 4_000 }]
+effects = [
+  { type = "Interrupt", lockout_ms = 4_000 },
+]
 
-# Hard Stun: a 2.5 s stun, 3 s while one of the caster's Ghouls stands
-# within 5 m of the target (the user's decision 2026-12-14, was 4 s; the
-# 5 m, past the melee reach a clawing Ghoul stands in, is proposed: a
-# Ghoul stops just inside that reach, so 3 m held only for one risen there); that
-# Ghoul (the nearest) grapples meanwhile and does not claw (ADR 0111).
-# Magic crowd control (the user's decision).
 [[abilities]]
 id = "clutching_dead"
 name = "Clutching Dead"
@@ -405,19 +294,16 @@ effects = [
   { type = "Conditional", condition = { type = "SummonWithin", unit = "ghoul", within_mm = 5_000 }, then = [{ type = "ApplyCC", category = "Stun", duration_ms = 3_000 }, { type = "CommandSummons", unit = "ghoul", order = "Hold", duration_ms = 3_000, max = 1, within_mm = 5_000 }], else = [{ type = "ApplyCC", category = "Stun", duration_ms = 2_500 }] },
 ]
 
-# Spammable / Long CC: a 1.8 s cast (the kit's 1.75 s is no whole number
-# of ticks; proposed) for 15 Suffering, a 6 s fear (the
-# Fear default: it breaks once damage reaches 15% of maximum health after
-# 0.5 s; the target runs from the Necromancer). Magic.
+# Renamed from Dread Visitation. Free, eight-second base fear.
 [[abilities]]
 id = "dread_visitation"
-name = "Dread Visitation"
+name = "Inflict Dread"
 icon_id = "dread-visitation"
 vfx_id = "dread-visitation"
 tooltip = "Send a faceless visitor to an enemy within {range}: it is feared for {duration} and runs from you; {breaks}. Your Ghouls leave it alone ({dispel})."
 target_type = "Enemy"
-resource = "Suffering"
-resource_cost = 15
+resource = "None"
+resource_cost = 0
 cast_time_ms = 1_800
 cooldown_ms = 0
 gcd = "Normal"
@@ -425,11 +311,10 @@ range_mm = 30_000
 cast_while_moving = false
 school = "Shadow"
 dispel = "Magic"
-effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000 }]
+effects = [
+  { type = "ApplyCC", category = "Fear", duration_ms = 8_000 },
+]
 
-# Instant / Micro-CC (secondary: area crowd control): a 3 s fear on the 3
-# enemies nearest the Necromancer within 8 m, each with its own
-# diminishing returns (shared with Dread Visitation). Magic.
 [[abilities]]
 id = "choir_of_the_unburied"
 name = "Choir of the Unburied"
@@ -446,25 +331,24 @@ range_mm = 0
 cast_while_moving = true
 school = "Shadow"
 dispel = "Magic"
-effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 3_000 }]
+effects = [
+  { type = "ApplyCC", category = "Fear", duration_ms = 3_000 },
+]
 
 [abilities.area]
 shape = { type = "AroundCaster", radius_mm = 8_000 }
 affects = "Enemies"
 max_targets = 3
 
-# Snare / Slow: 5 Suffering, movement speed −50% for 8 s, castable on the
-# move (the user's decision 2026-12-14: as written, measured after). A
-# curse.
 [[abilities]]
 id = "weight_of_years"
-name = "Weight of Years"
+name = "Burden"
 icon_id = "weight-of-years"
 vfx_id = "weight-of-years"
-tooltip = "Chain the years to an enemy within {range}: its movement speed is lowered by {percent} for {duration} ({dispel})."
+tooltip = "Spend a Soul to reduce an enemy's movement speed by {percent} for {duration} ({dispel})."
 target_type = "Enemy"
-resource = "Suffering"
-resource_cost = 5
+resource = "Souls"
+resource_cost = 1
 cast_time_ms = 0
 cooldown_ms = 0
 gcd = "Normal"
@@ -472,18 +356,18 @@ range_mm = 30_000
 cast_while_moving = true
 school = "Shadow"
 dispel = "Curse"
-effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 8_000 }]
+effects = [
+  { type = "MovementSpeed", percent = -50, duration_ms = 8_000 },
+]
 
-# Root (secondary: area crowd control, snare): a 7 m circle within 35 m
-# drawn for 1 s, then a 2 s root on the 3 enemies nearest its centre and a
-# mire for 4 s in which the 3 enemies nearest the centre move 50% slower
-# (proposed: any three while it lasts, not only those rooted). Magic.
+# Damage zone: no root or slow.
+# Pending Rust support: increased attack speed for your Ghouls inside.
 [[abilities]]
 id = "gravemire"
 name = "Gravemire"
 icon_id = "gravemire"
 vfx_id = "gravemire"
-tooltip = "Grasping hands rise around a point within {range}. After {delay}, {area} are rooted for {duration}; then the ground stays a mire for {zone}, slowing up to {cap} enemies in it by {zone_percent} ({dispel})."
+tooltip = "Corrupt the ground within {range}. After {delay}, enemies inside take 600 Shadow damage every second for {zone}."
 target_type = "Ground"
 resource = "None"
 resource_cost = 0
@@ -493,8 +377,7 @@ gcd = "Normal"
 range_mm = 35_000
 cast_while_moving = true
 school = "Shadow"
-dispel = "Magic"
-effects = [{ type = "ApplyCC", category = "Root", duration_ms = 2_000 }]
+effects = []
 
 [abilities.area]
 shape = { type = "AtPoint", radius_mm = 7_000 }
@@ -505,24 +388,23 @@ warn_ms = 1_000
 
 [abilities.area.zone]
 duration_ms = 4_000
+interval_ms = 1_000
 
 [[abilities.area.zone.rules]]
-when = "Inside"
-effects = [{ type = "MovementSpeed", percent = -50, duration_ms = 1_000 }]
+when = "Tick"
+effects = [
+  { type = "Damage", amount = 600, categories = ["Shadow"] },
+]
 
-# ---- Defensives & Anti-CC (Break Free is shared, combat.toml) ----------
+# Defensives and healing
 
-# Major Defensive / Immunity: for up to 5 s immune to damage and new
-# harmful effects, unable to move, cast or attack; usable while stunned
-# (the kit's words: not while incapacitated or feared); pressing it again
-# ends it. The Ghouls keep
-# fighting (proposed). Undispellable (the user's decision).
+# Pending Rust support: interrupt and silence immunity for ten seconds.
 [[abilities]]
 id = "sealed_phylactery"
 name = "Sealed Phylactery"
 icon_id = "sealed-phylactery"
 vfx_id = "sealed-phylactery"
-tooltip = "Retreat into your phylactery for up to {duration}: immune to damage and new harmful effects, but you cannot move, cast or attack. Your Ghouls keep fighting. Usable while stunned; press it again to end it. Off the global cooldown ({dispel})."
+tooltip = "Reduce incoming damage by 15% and become immune to interrupts and silences for 10 seconds. Usable while stunned. Off the global cooldown."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -534,34 +416,14 @@ cast_while_moving = true
 school = "Necromancy"
 usable_while = ["Stun"]
 dispel = "None"
-effects = [{ type = "Immunity", duration_ms = 5_000, to = ["Damage", "Harmful"], cannot_cast = true, cannot_move = true, cancel_on_recast = true }]
+effects = [
+  { type = "DamageTaken", percent = -15, duration_ms = 10_000 },
+  { type = "Immunity", duration_ms = 10_000, to = ["Interrupt", "Silence"] },
+]
 
-# Minor Defensive: eats up to 3 of the caster's Ghouls, nearest first
-# (proposed), for an absorb shield of 10% plus 8% of its maximum health
-# per Ghoul eaten (34% at most) for 12 s. A Magic buff.
-[[abilities]]
-id = "ossuary_mantle"
-name = "Ossuary Mantle"
-icon_id = "ossuary-mantle"
-vfx_id = "ossuary-mantle"
-tooltip = "Dissolve up to {consume} of your nearest Ghouls into bone plates: an absorb shield of {absorb}, for {duration} ({dispel})."
-target_type = "Self"
-resource = "None"
-resource_cost = 0
-cast_time_ms = 0
-cooldown_ms = 60_000
-gcd = "Normal"
-range_mm = 0
-cast_while_moving = true
-school = "Necromancy"
-dispel = "Magic"
-summons = { unit = "ghoul", consume = 3 }
-effects = [{ type = "Shield", amount = 3_000, duration_ms = 12_000, scale = { type = "PerSummon", percent_per = 8, max_percent = 24 } }]
-
-# Self-Sustain: a 1.5 s cast for 2 Souls, heals the Necromancer 16%.
 [[abilities]]
 id = "stitch_the_vessel"
-name = "Stitch the Vessel"
+name = "Stitch"
 icon_id = "stitch-the-vessel"
 vfx_id = "stitch-the-vessel"
 tooltip = "Sew your wounds shut with soul-thread: heals you for {heal}. Costs {cost}."
@@ -574,37 +436,12 @@ gcd = "Normal"
 range_mm = 0
 cast_while_moving = false
 school = "Necromancy"
-effects = [{ type = "Heal", amount = 4_800 }]
-
-# ---- Mobility & Positioning --------------------------------------------
-
-# Gap Closer / Escape: 14 m in the movement direction over 0.5 s along
-# the ground, untargetable in flight, usable while rooted and freeing
-# roots.
-[[abilities]]
-id = "ashen_flight"
-name = "Ashen Flight"
-icon_id = "ashen-flight"
-vfx_id = "ashen-flight"
-tooltip = "Become a cloud of grave ash and drift {distance} the way you are moving over {duration}, untargetable on the way. Usable while rooted, and frees you of roots."
-target_type = "Self"
-resource = "None"
-resource_cost = 0
-cast_time_ms = 0
-cooldown_ms = 25_000
-gcd = "Normal"
-range_mm = 0
-cast_while_moving = true
-school = "Necromancy"
-dispel = "None"
 effects = [
-  { type = "Dash", distance_mm = 14_000, duration_ms = 500, untargetable = true, blocked_by_root = false },
-  { type = "RemoveControls", controls = ["Root"] },
+  { type = "Heal", amount = 4_800 },
 ]
 
-# Sprint / Snare Immunity: off the global cooldown, roots and slows
-# removed, then for 4 s +40% movement speed and immune to roots and slows;
-# the caster's Ghouls get the same (`share`). A Magic buff.
+# Mobility
+
 [[abilities]]
 id = "funeral_march"
 name = "Funeral March"
@@ -628,11 +465,8 @@ effects = [
   { type = "MovementSpeed", percent = 40, duration_ms = 4_000 },
 ]
 
-# ---- Buffs, Debuffs & Utility ------------------------------------------
+# Utility
 
-# Healing Reduction: 15 Suffering, healing received −30% for 10 s; each
-# Ghoul claw on the branded target starts it over (The Hollow Host's
-# proc). Undispellable (a healing reduction).
 [[abilities]]
 id = "hollow_brand"
 name = "Hollow Brand"
@@ -649,11 +483,10 @@ range_mm = 30_000
 cast_while_moving = true
 school = "Shadow"
 dispel = "None"
-effects = [{ type = "HealingTaken", percent = -30, duration_ms = 10_000 }]
+effects = [
+  { type = "HealingTaken", percent = -30, duration_ms = 10_000 },
+]
 
-# Offensive Purge: takes one Magic buff, an absorb shield first, then a
-# heal over time, then any other (at random within a tier); a Soul for
-# what it takes (Ledger of Souls' `OnDispel` rule).
 [[abilities]]
 id = "rend_the_ward"
 name = "Rend the Ward"
@@ -669,22 +502,19 @@ gcd = "Normal"
 range_mm = 30_000
 cast_while_moving = true
 school = "Shadow"
-effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 }]
+effects = [
+  { type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOverTime", "Buffs"], max = 1 },
+]
 
-# Teammate Peel: off the global cooldown, at an ally (never the
-# Necromancer, proposed); with no Ghoul one rises beside the ally first at
-# no Soul cost; then up to 2 Ghouls (nearest the ally) guard it for 8 s,
-# taking 40% of each blow on it between them (the unit's `guard`), still
-# clawing enemies in reach. A Magic guard order (the user's decision): the
-# ally bears its mark (`mark`) for the 8 s, and a purge of it, or its end,
-# ends the guard.
+# Renamed from Grave Wardens. Targets yourself or an ally.
+# Proposed starting shield: 6,000 for eight seconds.
 [[abilities]]
 id = "grave_wardens"
-name = "Grave Wardens"
+name = "Wall of Flesh"
 icon_id = "grave-wardens"
 vfx_id = "grave-wardens"
-tooltip = "Send up to {count} of your Ghouls to guard an ally within {range} for {duration.2}: they take {guard} of every blow on it between them and still claw enemies in reach ({dispel}). With no Ghoul, one rises beside the ally first. Off the global cooldown."
-target_type = "FriendlyNotSelf"
+tooltip = "Surround yourself or an ally within {range} with a wall of flesh, absorbing {absorb} damage for {duration} ({dispel})."
+target_type = "Friendly"
 resource = "None"
 resource_cost = 0
 cast_time_ms = 0
@@ -695,15 +525,11 @@ cast_while_moving = true
 school = "Necromancy"
 dispel = "Magic"
 effects = [
-  { type = "Conditional", condition = { type = "CasterSummons", unit = "ghoul", at_most = 0 }, then = [{ type = "Summon", unit = "ghoul", at = "Target" }] },
-  { type = "CommandSummons", unit = "ghoul", order = "Guard", duration_ms = 8_000, max = 2, mark = true },
+  { type = "Shield", amount = 6_000, duration_ms = 8_000 },
 ]
 
-# ---- Passive abilities -------------------------------------------------
+# Hidden passive ability
 
-# The Hollow Host's proc (the passive `the_hollow_host` above, ADR 0114):
-# a Ghoul claw that strikes an enemy starts the Necromancer's own Hollow
-# Brand on it over (none on it: nothing happens).
 [[abilities]]
 id = "hollow_host"
 name = "The Hollow Host"

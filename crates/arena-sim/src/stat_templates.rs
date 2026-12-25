@@ -1,10 +1,7 @@
 pub use crate::formulas::{damage_after_resilience, resilience_percentage, resilience_proc_chance};
 use crate::specs::Specialisation;
 
-/// Crit, mastery and haste of a template add up to this (100 less the 30%
-/// resilience the templates were made with). Stat templates are compile-time
-/// values; they move to data with the class kits, and until then retuning
-/// resilience in `assets/data/combat.toml` does not change this budget.
+/// The templates predate data-driven resilience; their secondary stats retain the original budget.
 pub const SECONDARY_STAT_BUDGET: u8 = 70;
 
 // Every player of the same spec gets the same template.

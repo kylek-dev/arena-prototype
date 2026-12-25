@@ -61,14 +61,8 @@ mod tests {
 
     #[test]
     fn specialisations_map_to_expected_classes_and_roles() {
-        let healers = [
-            Specialisation::PlagueSurgeon,
-            Specialisation::BloodHealer,
-            Specialisation::NatureGuardian,
-        ];
-        for spec in healers {
-            assert_eq!(spec.role(), Role::Healer);
-        }
+        let healers = [Specialisation::PlagueSurgeon, Specialisation::BloodHealer, Specialisation::NatureGuardian];
+        for spec in healers { assert_eq!(spec.role(), Role::Healer); }
         assert_eq!(Specialisation::Toxicologist.classe(), Class::PlagueDoctor);
         assert_eq!(Specialisation::Toxicologist.role(), Role::DPS);
         assert_eq!(Specialisation::Lich.classe(), Class::Necromancer);
@@ -78,3 +72,4 @@ mod tests {
         assert_eq!(Specialisation::Beastmaster.classe(), Class::Wildkeeper);
     }
 }
+
