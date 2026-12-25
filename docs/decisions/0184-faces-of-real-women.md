@@ -1,4 +1,4 @@
-# ADR 0184: Faces of real women for the human female
+# ADR 0184: Realistic faces for the human female
 
 Date: 2026-12-23. Status: accepted by the user from rendered pictures, 2026-12-23; the look in the game is pending.
 

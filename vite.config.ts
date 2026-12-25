@@ -1,9 +1,11 @@
 import { defineConfig } from "vite";
+import { fontLicences } from "./scripts/font-licences.mjs";
 import { mapEditorServer } from "./scripts/map-editor-server.mjs";
+
 export default defineConfig({
   root: "web",
   // Local-only map loading and saving for the in-game editor (dev/preview).
-  plugins: [mapEditorServer()],
+  plugins: [mapEditorServer(), fontLicences()],
   base: "./",
   publicDir: "public",
   build: {

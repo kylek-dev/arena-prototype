@@ -34,7 +34,7 @@ import {
   stopCasting,
   stopRecentlyRequested,
 } from "./commands";
-import { installFocusPolicy, isTextEntry } from "./focus";
+import { installFocusPolicy, isTextEntry, openDropdown } from "./focus";
 import { holdTab, stopTabHold } from "./tab-targeting";
 import { chatShown, requestChat } from "../state/chat";
 import { closeLauncherWindows } from "../state/windows";
@@ -237,6 +237,12 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       !isTextEntry(document.activeElement)
     )
       e.preventDefault();
+    // An open dropdown's Escape is the browser's, which closes the list. No
+    // window may see it: one that handles it (Radix) stops the browser too.
+    if (e.code === "Escape" && openDropdown(document.activeElement)) {
+      e.stopImmediatePropagation();
+      return;
+    }
     if (draggingSpell.get() || pressingSpell.get()) return;
     const mode = interaction.get();
     // A plain Escape stops the current cast before it closes or opens anything.
