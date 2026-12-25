@@ -16,6 +16,8 @@ They also saw in the game that running ahead and to a side at once played the st
 - **Under a cut or a draw the waist takes the hips' turn back**: those moves are made for hips that face ahead, and would strike 70 degrees off.
 - **Longer blends** into and out of a strafe: 0.22 s, 0.28 s from side to side, 0.13 s into a jump (0.12 and 0.045 s before).
 
+- **Sliding along a wall is no turn** (added 2026-12-24, the user's request). The player's own body takes its way from the keys and only its speed from how it moves, so running into a wall or an object at a slant keeps the run ahead. Other players' keys are not sent to a client: their bodies still turn to the way they slide.
+
 ## Consequences
 
 This holds for a kit with every clip library (`Controller::stands`). The male and the undead keep the shuffle, and slide at a slant as before. Order: `side_run.py`, then `dagger_run.py`.
