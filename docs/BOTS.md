@@ -190,7 +190,7 @@ fail without one).
 | `PartnerBeyond` | `mm` | The bot's bond partner stands farther than `mm` (fails without one). |
 | `CompanionOrder` / `CompanionOrderNot` | `order` (`Heel`, `Guard` or `Harry`) | The bot's companion stands under (not under) that order (ADR 0111): `Heel` none, `Guard` of the rule's target, `Harry` (attack) of the rule's target. With no companion standing neither holds. Only for a class with a companion. |
 | `NoFreeEnemyWithin` | `within_mm` | No enemy player free to act (not stunned, incapacitated or feared) stands within that distance of the bot: a timed cast there is not cut short by a melee's interrupt. |
-| `InCombat` / `OutOfCombat` | | The bot has (not) dealt or taken damage within `resources.out_of_combat_ms` (ADR 0112): Draw the Veil costs no cooldown out of combat. |
+| `InCombat` / `OutOfCombat` | | The bot is (not) in combat (ADR 0112, ADR 0191): Draw the Veil costs no cooldown out of combat. |
 | `OnBeat` | | The rule's ability, used now, would complete on the bot's beat (ADR 0108): it is on the global cooldown with a school, and a beat of another school runs with more left than its cast takes (the Tidesinger's Call and Response: Saltlash after Lilting Rill, Lilting Rill after a Tide spell). The rule's ability must keep the beat, in a class with one. |
 | `TargetDrAllows` | `at_least_percent` (1–100) | Each crowd control the rule's ability leaves would land on the target at that share of its full duration or more under the target's diminishing returns (ADR 0098): not into an immunity, nor (at 100) a shortened one. The rule's ability must leave a control. |
 
@@ -341,8 +341,8 @@ for Lye Wash, and summons that carry strains). Mithridate below 35% in
 combat; Break Free; Throat Needle on any cast past 467 ms, Choke Spores on
 one while the needle cools, or with two enemies in its cone. Defence: Waxed
 Coat below 70% in combat; Purging Salts on itself, then an ally, when
-afflicted; Quicksilver Tonic when snared with the salts spent or under 25
-Mana; Resin Bloom
+afflicted; Quicksilver Tonic when snared with an enemy within 8 m, or with
+the salts spent or under 25 Mana; Resin Bloom
 with an enemy in its ring; Censer Vault with an enemy within 5 m once the
 bloom cools; Quarantine Shroud on an ally below 75% in combat; Slumber
 Phial on a free target not immune to it below 60% with Theriac ready, then Theriac below 55%
