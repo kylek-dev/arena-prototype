@@ -250,58 +250,22 @@ fn a_running_jump_still_cannot_steer() {
     }
 }
 
+/// The overlook's west bench stands with its seat along the edge toward
+/// the fire (`hub_plan.rs`): one hops onto it and off the other side.
 #[test]
-fn a_hop_from_beside_the_towns_bench_lands_on_its_seat_below_its_back() {
-    // The bench at the market (`hub_plan.rs`, town-bench block 1): its seat
-    // stands 0.5 m from z 9.88 m to 10.36 m, its back 1.02 m behind that.
-    let mut hub = Arena::hub();
-    let (actor, _) = hub.arrive().unwrap();
-    let seat = hub
-        .layout
-        .blocks
-        .iter()
-        .find(|block| {
-            block.rect.min
-                == Position {
-                    x: 81_500,
-                    z: 9_880,
-                }
-        })
-        .copied()
-        .expect("the bench's seat");
-    assert_eq!(seat.top, 500);
-    hub.fighters[actor].position = Position {
-        x: 82_500,
-        z: seat.rect.min.z - BODY_RADIUS - 4,
-    };
-    hub.step(&[ArenaCommand::Jump { actor }]);
-    let forward = ArenaCommand::Move {
-        actor,
-        x: 0,
-        z: AXIS_LIMIT,
-    };
-    // Held until over the seat, then let go.
-    for _ in 0..20 {
-        if hub.fighters[actor].position.z >= seat.rect.min.z - crate::map::FOOTING + 50 {
-            break;
-        }
-        hub.step(&[forward]);
-    }
-    for _ in 0..40 {
-        if !hub.airborne(actor) {
-            break;
-        }
-        hub.step(&[]);
-    }
-    let landed = &hub.fighters[actor];
-    assert_eq!(landed.height, 500, "{:?}", landed.position);
-    assert!(!hub.airborne(actor));
-    // Walking back into the bench's back from the seat is stopped.
+fn a_hop_from_beside_a_bench_lands_on_its_seat() {
+    let (mut hub, actor) = hub_with_me_at(21_300, 6_000);
+    assert!(hub.layout.walkable(hub.fighters[actor].position));
+    let east = toward(actor, 100, 0);
     for _ in 0..10 {
-        hub.step(&[forward]);
+        hub.step(&[east]);
     }
-    assert_eq!(hub.fighters[actor].height, 500);
-    assert!(hub.fighters[actor].position.z < 10_360 - BODY_RADIUS);
+    assert!(
+        hub.fighters[actor].position.x < 22_200,
+        "the bench stops it"
+    );
+    let top = hop(&mut hub, actor, east, 500);
+    assert!((400..=600).contains(&top), "{top}");
 }
 
 fn hub_with_me_at(x: i32, z: i32) -> (Arena, usize) {
@@ -340,60 +304,58 @@ fn hop(hub: &mut Arena, actor: usize, way: ArenaCommand, far: i32) -> i32 {
 
 #[test]
 fn a_hop_lands_on_the_fountains_rim_then_in_its_water_and_back_out() {
-    // South-east of the fountain, between two pedestals, against the rim.
-    let (mut hub, actor) = hub_with_me_at(3_000, 3_000);
+    use crate::hub::{BASIN_FLOOR, FOUNTAIN, HEART_TOP, RIM_TOP};
+    let centre = FOUNTAIN.center;
+    let (mut hub, actor) = hub_with_me_at(centre.x + 3_000, centre.z + 3_000);
     let inward = toward(actor, -71, -71);
     let outward = toward(actor, 71, 71);
     for _ in 0..20 {
         hub.step(&[inward]);
     }
     let me = hub.fighters[actor].position;
-    let gap = me.distance_squared(Position { x: 0, z: 0 }).isqrt() - 3_200;
+    let gap = me.distance_squared(centre).isqrt() - i64::from(FOUNTAIN.radius);
     assert!(
         (450..470).contains(&gap),
         "stopped by the rim itself: {gap}"
     );
-    assert_eq!(hop(&mut hub, actor, inward, 700), 1_160, "on the rim");
+    assert_eq!(hop(&mut hub, actor, inward, 700), RIM_TOP, "on the rim");
     for _ in 0..12 {
         hub.step(&[inward]);
     }
-    assert_eq!(hub.fighters[actor].height, 460, "in the water");
+    assert_eq!(hub.fighters[actor].height, BASIN_FLOOR, "in the water");
     assert!(!hub.airborne(actor));
-    // Round the column, never through it.
-    for _ in 0..60 {
-        hub.step(&[toward(actor, -100, 0)]);
-        let from = hub.fighters[actor]
-            .position
-            .distance_squared(Position { x: 0, z: 0 });
-        assert!(from.isqrt() >= 1_250 * 866 / 1_000 + 450);
-        assert_eq!(hub.fighters[actor].height, 460);
+    // The bowl in the middle stops a wader and holds up one who jumps.
+    for _ in 0..20 {
+        hub.step(&[inward]);
     }
+    assert_eq!(hub.fighters[actor].height, BASIN_FLOOR);
+    assert_eq!(hop(&mut hub, actor, inward, 700), HEART_TOP, "on the bowl");
     // Out over the rim again, to the floor.
-    let (mut hub, actor) = hub_with_me_at(1_450, 1_450);
-    hub.fighters[actor].height = 460;
-    assert_eq!(hop(&mut hub, actor, outward, 900), 1_160, "back on the rim");
+    let (mut hub, actor) = hub_with_me_at(centre.x + 1_250, centre.z + 1_250);
+    hub.fighters[actor].height = BASIN_FLOOR;
+    assert_eq!(
+        hop(&mut hub, actor, outward, 900),
+        RIM_TOP,
+        "back on the rim"
+    );
     for _ in 0..20 {
         hub.step(&[outward]);
     }
     assert_eq!(hub.fighters[actor].height, 0);
-    assert!(hub.fighters[actor].position.x > 2_600);
+    assert!(hub.fighters[actor].position.x > 2_400);
 }
 
 #[test]
-fn hops_land_on_a_planter_a_flower_box_and_a_hedge() {
-    for (x, z, way, top) in [
-        // The south-east planter from its east side.
-        (17_954, 16_000, (-100, 0), 550),
-        // A flower box of the Arrival Road from the road.
-        (2_663, 52_500, (100, 0), 500),
-        // A hedge of the chapel square from its south.
-        (-84_500, 54_070, (0, -100), 950),
-    ] {
-        let (mut hub, actor) = hub_with_me_at(x, z);
-        assert!(hub.layout.walkable(Position { x, z }), "{x} {z}");
-        let way = toward(actor, way.0, way.1);
-        assert_eq!(hop(&mut hub, actor, way, 500), top, "{x} {z}");
+fn a_hop_lands_on_a_trees_bed_but_never_in_its_trunk() {
+    let bed = crate::hub::PLANTERS[1];
+    let (mut hub, actor) = hub_with_me_at(bed.center.x - 2_100, bed.center.z);
+    let east = toward(actor, 100, 0);
+    assert_eq!(hop(&mut hub, actor, east, 500), crate::hub::PLANTER_TOP);
+    for _ in 0..30 {
+        hub.step(&[east]);
     }
+    let me = hub.fighters[actor].position;
+    assert!(me.x < bed.center.x - 900, "stopped by the trunk: {me:?}");
 }
 
 /// A body that dropped just past an edge hangs over it by up to 225 mm.
@@ -418,12 +380,12 @@ fn a_slow_body_beside_the_edge_it_dropped_from_can_walk_away() {
     for round_one in [false, true] {
         arena.layout.blocks = if round_one { vec![] } else { vec![block] };
         arena.layout.rounds = if round_one { vec![round] } else { vec![] };
-        let town = &arena.layout;
-        assert!(!town.walkable(beside));
+        let map = &arena.layout;
+        assert!(!map.walkable(beside));
         let away = |step: Position| {
             let mut at = beside;
             for _ in 0..10 {
-                at = town.slide(at, step);
+                at = map.slide(at, step);
             }
             at
         };
@@ -432,7 +394,7 @@ fn a_slow_body_beside_the_edge_it_dropped_from_can_walk_away() {
                 x: step.0,
                 z: step.1,
             });
-            assert!(town.walkable(at), "{step:?} {round_one}: {at:?}");
+            assert!(map.walkable(at), "{step:?} {round_one}: {at:?}");
         }
         let pressed = away(Position { x: 0, z: 60 });
         assert!(pressed.z <= beside.z, "{round_one}: {pressed:?}");

@@ -175,10 +175,10 @@ Existing palettes: `black` (the hall), `granite`, `sandstone` (brown slate), `re
 
 ## Placement
 
-The hub's sun is the lighting preset's key light (`assets/lighting.json`: keyPitch 51.6, keyYaw −31.5). It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
+The hub's sun is the lighting preset's key light (`assets/lighting.json`), turned by `assets/hub/look.json` `keyAngles` in the hub. It shines from the south-west: light travels toward +x and −z, and +z is south, toward the arrival rows.
 
 - **Face south or west.** Only fronts facing south (`facing` 180) or west (270) are lit. A front facing east or north stands in permanent shadow and can't be judged: the pilot's first lot, facing east, had to move.
-- **The town** ([ADR 0081](../../../docs/decisions/0081-hub-town-master-plan.md), `planning/HUB-TOWN-PLAN.md`): the plaza's walkable square (±40 m) plus `assets/hub/town.json`'s streets and squares, inside a town wall at ±120 m. Districts: market (east), craft (west), guild (north), residential (south). `buildings.json` lists what stands where.
+- **The hub** ([ADR 0195](../../../docs/decisions/0195-black-minster-hub.md), `planning/HUB-PLAN.md`): one close under the Black Minster, `assets/hub/town.json`'s areas. Its light is `assets/hub/look.json`'s. `buildings.json` lists what stands where. The town of ADR 0081 is gone; `town_designs.py` and `districts/` with it (their parts are in Git's history), and designs now live in `minster_designs.py` and `close_designs.py`. What this skill says of the town's lots, districts and wall is how it was done there.
 - **Lots.** A building's face stands `front + 0.8 m` (`RECESS`) behind `at`. Put `at` on the edge of the street or square it faces, so its doorway's plan reaches into it. Street furniture (`"centre": true`) stands with its middle at `at`, inside the walkable area, its blocks keeping bodies out.
 - **Footprints.** Work out each model's extent (walls plus jetty, eaves and verge: `models.json` `size`) before placing it, and keep 0.5 m between neighbours' eaves and 2 m inside the town wall.
 - **Tests guard it.**

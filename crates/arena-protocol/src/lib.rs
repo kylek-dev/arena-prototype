@@ -646,7 +646,9 @@ pub const PROTOCOL_VERSION: u16 = 58;
 /// 73: health comes back out of combat, resources may regenerate at another
 ///     rate there, and helping a friend in combat or a summon's fight holds
 ///     a player in combat (ADR 0191).
-pub const RULES_VERSION: u32 = 73;
+/// 75: the hub is the close of the Black Minster, a new and smaller map
+///     (ADR 0195).
+pub const RULES_VERSION: u32 = 75;
 /// Largest frame a client may send (2 KiB since protocol 51: a `Hello`
 /// carries a ticket of up to [`MAX_TICKET`] and a look).
 pub const MAX_CLIENT_FRAME: usize = 2048;

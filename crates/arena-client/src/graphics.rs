@@ -191,6 +191,24 @@ pub(crate) fn one_directional_light() -> bool {
     webgl2()
 }
 
+/// How finely the view is cut up to find which lamps light each piece.
+/// WebGL2 holds 16,384 lamp entries for a view. The hub's wide pools of light
+/// overflow it at Bevy's usual 4,096 pieces, and the last pieces, near the
+/// camera's feet, go dark; Bevy's own remedy works only every other frame.
+pub(crate) fn light_grid() -> bevy::light::cluster::ClusterConfig {
+    use bevy::light::cluster::ClusterConfig;
+    if webgl2() {
+        ClusterConfig::FixedZ {
+            total: 1024,
+            z_slices: 12,
+            z_config: default(),
+            dynamic_resizing: true,
+        }
+    } else {
+        ClusterConfig::default()
+    }
+}
+
 /// The shadow map resource for the default quality, before the first
 /// preference is read.
 pub(crate) fn shadow_map() -> bevy::light::DirectionalLightShadowMap {

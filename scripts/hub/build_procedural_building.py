@@ -47,7 +47,7 @@ from pathlib import Path
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -124,7 +124,7 @@ def material_rows(spec):
             chosen, saturation, ground = chosen["set"], chosen.get("saturation", 1.0), chosen.get("ground")
         if chosen in GENERATED:
             # A generated variant (glass-clear, glass-square): made here.
-            rows.append((name, chosen, None, tile, False, roughness, metallic, chosen, None, 1.0, None))
+            rows.append((name, chosen, None, tile, False, 0.6 if chosen == "glass-frost" else roughness, metallic, chosen, None, 1.0, None))
             continue
         entry = LIBRARY_SETS[chosen]
         glow = LIBRARY / entry["glow"] if "glow" in entry else None
@@ -150,6 +150,17 @@ PALETTES = {
     "blue-slate": {"wall": ((58, 68, 86), (120, 120, 112)), "dressed_lift": 1.6, "slate": None, **METALS},
     # For buildings whose walls come from the library: warm grey trims.
     "cottage": {"wall": None, "dressed": (150, 141, 124), "slate": None, **METALS},
+    # The Black Minster and its close (ADR 0195): the black stone, darker
+    # trims than the old hall's, aged gold and deep crimson cloth.
+    "minster": {"wall": None, "dressed": (86, 86, 90), "slate": (38, 40, 46), **METALS, "gilt": (168, 122, 52),
+                "door": (52, 34, 24), "cloth": (72, 14, 18), "plaster": (150, 128, 96)},
+    # The close's paving in two stones, ash in its joints and yard; the crag.
+    "close-ground": {"wall": None, "dressed": (82, 81, 84), "slate": (38, 40, 46), **METALS, "gilt": (84, 84, 88),
+                     "plaster": (60, 61, 67)},
+    "crag": {"wall": None, "dressed_lift": 1.45, "slate": (38, 40, 46), **METALS, "plaster": (58, 58, 62)},
+    # The mirror shrine: the same stone, colder trims, moonlit glass.
+    "minster-cold": {"wall": None, "dressed": (84, 86, 92), "slate": (38, 40, 46), **METALS, "gilt": (150, 128, 82),
+                     "copper": (44, 58, 62), "door": (52, 34, 24), "cloth": (17, 18, 27), "plaster": (150, 140, 120)},
 }
 
 
@@ -168,13 +179,15 @@ READ = set()
 # exported as an empty node `fx-<kind>` scaled to its size, which the game
 # draws as real fire. Designs call `effect` instead of modelling flames.
 EFFECTS = []
-EFFECT_KINDS = ("fire", "candle")
+EFFECT_KINDS = ("fire", "candle", "cold", "lamp", "smoke")
 
 
 def effect(kind, at, size):
     """A live effect at `at` (Blender axes): `fire` (a hearth, forge or
-    brazier; size is the width of its bed in metres) or `candle` (size is
-    the flame's height)."""
+    brazier; size is the width of its bed in metres), `candle` (size is the
+    flame's height), `cold` (the mirror shrine's pale light), `lamp` (warm
+    light alone, no flame) or `smoke` (a chimney's; size is its width in
+    metres). A cold light's and a lamp's size scales its strength."""
     if kind not in EFFECT_KINDS:
         raise ValueError(f"unknown effect {kind!r}; known: {EFFECT_KINDS}")
     EFFECTS.append((kind, tuple(round(float(c), 4) for c in at), round(float(size), 4)))
@@ -322,6 +335,8 @@ GLASS_STYLES = {
     "stained": ("diamond", [(70, 84, 94), (62, 78, 90), (82, 92, 98), (66, 86, 74), (128, 100, 56), (96, 56, 60)],
                 [0.3, 0.24, 0.2, 0.1, 0.11, 0.05]),
     "clear": ("diamond", [(58, 72, 80), (52, 66, 76), (64, 78, 84), (60, 74, 72)], [0.3, 0.3, 0.25, 0.15]),
+    # Frosted, with cold light behind it (the mirror shrine's great window).
+    "frost": ("diamond", [(158, 192, 224), (146, 182, 216), (172, 204, 230), (150, 190, 214)], [0.3, 0.3, 0.25, 0.15]),
     "square": ("square", [(58, 72, 80), (52, 66, 76), (64, 78, 84), (60, 74, 72)], [0.3, 0.3, 0.25, 0.15]),
 }
 
@@ -352,7 +367,7 @@ def leaded_glass(target=None, size=512, cells=6, seed=7, style="stained"):
     choice = rng.choice(len(palette), size=(2 * cells) ** 2, p=weights / weights.sum())
     shade = rng.uniform(0.85, 1.12, size=(2 * cells) ** 2)
     colour = srgb_to_linear(palette[choice[key]]) * shade[key][..., None]
-    if style != "stained":
+    if style in ("clear", "square"):
         # The sky's reflection: a soft bright band running diagonally down
         # the glass, and each pane a little lighter toward its top.
         band = np.exp(-(((x - 0.8 * y + 0.15) % 1.0 - 0.5) / 0.13) ** 2)
@@ -453,13 +468,15 @@ GENERATED = {
     "fire": firelight,
     "glass": leaded_glass,
     "glass-clear": lambda target=None: leaded_glass(target, style="clear"),
+    "glass-frost": lambda target=None: leaded_glass(target, style="frost"),
     "glass-square": lambda target=None: leaded_glass(target, style="square"),
     "slate": slates,
 }
 
 
-def make_materials(model_id, palette, rows):
-    """A material a row. Library sets keep their own colours, except dressed
+def make_materials(model_id, palette, rows, glows=None):
+    """A material a row. `glows` (role: strength) lights a role's own colours
+    from behind (stained glass with candles burning inside). Library sets keep their own colours, except dressed
     stone and the carved trims, which are tinted to the palette's trims."""
     materials = []
     for name, colour, normal, _, transpose, roughness, metallic, chosen, glow, saturation, ground in rows:
@@ -469,8 +486,9 @@ def make_materials(model_id, palette, rows):
             stone = name in ("dressed", "trim")
             if stone:
                 colour_pixels = tinted(colour, stone_target(palette), False)
-            elif name in ("cloth", "plaster") and palette.get(name):
-                # Awnings, banners and plaster take the building's colour.
+            elif palette.get(name) and (name in ("cloth", "plaster") or name == "gilt" and LIBRARY_SETS[chosen]["kind"] != "metal"):
+                # Awnings, banners and plaster take the building's colour, as
+                # does stone standing in for gilding.
                 colour_pixels = tinted(colour, srgb_to_linear(np.array(palette[name]) / 255), False)
             else:
                 colour_pixels = load_pixels(colour)
@@ -501,16 +519,22 @@ def make_materials(model_id, palette, rows):
         mapper = tree.nodes.new("ShaderNodeNormalMap")
         tree.links.new(bump.outputs["Color"], mapper.inputs["Color"])
         tree.links.new(mapper.outputs["Normal"], bsdf.inputs["Normal"])
-        if name == "fire":
+        if name == "fire" and glow is None:
             tree.links.new(image.outputs["Color"], bsdf.inputs["Emission Color"])
-            bsdf.inputs["Emission Strength"].default_value = 4.0
+            bsdf.inputs["Emission Strength"].default_value = (glows or {}).get(name, 4.0)
+        elif (glows or {}).get(name) and glow is None:
+            tree.links.new(image.outputs["Color"], bsdf.inputs["Emission Color"])
+            bsdf.inputs["Emission Strength"].default_value = glows[name]
         if glow is not None:
             emission = tree.nodes.new("ShaderNodeTexImage")
             emission.image = new_image(f"{model_id}-{name}-glow", load_pixels(glow))
             tree.links.new(emission.outputs["Color"], bsdf.inputs["Emission Color"])
-            bsdf.inputs["Emission Strength"].default_value = 1.0
+            bsdf.inputs["Emission Strength"].default_value = (glows or {}).get(name, 1.0)
         bsdf.inputs["Roughness"].default_value = roughness
         bsdf.inputs["Metallic"].default_value = metallic
+        if name == "fire":
+            # Charcoal gives no sheen back: only its cracks are bright.
+            bsdf.inputs["Specular IOR Level"].default_value = 0.0
         materials.append(material)
     return materials
 
@@ -1344,8 +1368,11 @@ COTTAGE_DECALS = [
 ]
 
 # Each building: its design function and palette. A new building is a new
-# design function (reuse the parts above) and an entry here.
-BUILDINGS = {
+# design function (reuse the parts above) and an entry in BUILDINGS.
+#
+# The first two stood in the old hub (ADR 0076, 0078). They stay as the
+# reference for their styles, built only when asked for by name.
+REFERENCES = {
     # `trims`: bands of dressed stone wearing a strip of the trim sheet.
     "black-stone-hall": {"design": black_stone_hall, "palette": "black",
                          "trims": [{"strip": "rope", "z": (STRING - 0.04, STRING + 0.06)},
@@ -1361,14 +1388,13 @@ BUILDINGS = {
                            "decals": COTTAGE_DECALS},
 }
 
-
-# The town's buildings and props (ADR 0081) live in their own files, run into
-# this namespace so they use the parts above: the shared town parts and the
-# market quarter in `town_designs.py`, then one file a district in
-# `districts/`.
-for _path in [Path(__file__).parent / "town_designs.py", *sorted((Path(__file__).parent / "districts").glob("*.py"))]:
+# The hub's own (ADR 0195) live in their own files, run into this namespace so
+# they use the parts above: the minster and what is built of its stone, then
+# the ground, the crag, the fountain and the dressing.
+BUILDINGS = {}
+for _path in [Path(__file__).parent / "minster_designs.py", Path(__file__).parent / "close_designs.py"]:
     exec(compile(_path.read_text(), str(_path), "exec"))
-BUILDINGS.update(TOWN_BUILDINGS)
+BUILDINGS.update(MINSTER_BUILDINGS)
 
 
 def assemble(model_id, materials, trims, solids):
@@ -1408,7 +1434,40 @@ def assemble(model_id, materials, trims, solids):
 
 # ------------------------------------------------------- surfaces and bake
 
-def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
+SLID = ("church-wall", "church-wall-cut")
+
+
+def slide_rows(obj, rows):
+    """Cuts upright walls where the minster's stone repeats, in a joint, so
+    `map_surfaces` can slide each repeat along: its blocks' ends stand over
+    one another every quarter of the picture, and would draw a grid."""
+    high = rows[WALL][3][1]
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    upright = lambda f: f.material_index == WALL and abs(f.normal.z) < 0.02
+    heights = [v.co.z for f in bm.faces if upright(f) for v in f.verts]
+    if heights:
+        for k in range(math.ceil(min(heights) / high), math.floor(max(heights) / high) + 1):
+            z = k * high
+            faces = [f for f in bm.faces if upright(f) and min(v.co.z for v in f.verts) < z - 1e-4 and max(v.co.z for v in f.verts) > z + 1e-4]
+            geometry = list(dict.fromkeys([*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)]))
+            if faces:
+                bmesh.ops.bisect_plane(bm, geom=geometry, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-5)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def slid(normal, centre, high):
+    """How far along a wall's stone is moved, and whether it is mirrored:
+    another way for every face and every repeat up it."""
+    row = math.floor(centre.z / high) if abs(normal.z) < 0.02 else 0
+    face = (round(normal.x * 8), round(normal.y * 8), round(normal.z * 8), round(centre.dot(normal) * 4), row)
+    draw = random.Random(repr(face))
+    return draw.random(), draw.random() < 0.5
+
+
+def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False, wear=None, medallion=None, soot=None):
     """UV0: each face's texture set projected flat onto it in world metres,
     upright on walls and running up the slopes of roofs; a dressed stone's
     is offset by its block number, so neighbours differ. COLOR_0: a shade
@@ -1417,7 +1476,11 @@ def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
     v stays put, so the courses still meet the geometry's. `wrap` maps
     every roof face running along the ridge (rounded eaves, course noses,
     soffits, the ridge roll) with its slope's axes, so the straw runs on
-    unbroken over curves instead of each facet taking its own strip."""
+    unbroken over curves instead of each facet taking its own strip. `wear`
+    (x, y) -> shade darkens and lightens a floor from place to place, its
+    stones varying more. The minster's glass is fitted pane by pane.
+    `medallion` (material, x, y, radius): a floor's one picture. `soot`
+    (point) -> shade blackens every material."""
     mesh = obj.data
     uv = mesh.uv_layers.new(name="UVMap")
     colours = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
@@ -1431,6 +1494,7 @@ def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
         offsets[block] = (rng.random(), rng.random())
         shades[block] = rng.uniform(0.86, 1.06)
     tiles = [row[3] for row in rows]
+    panes = pane_frames(mesh, blocks) if rows[GLASS][7] == "minster-glass" else {}
     # The roof planes' normals are (0, ±sin, cos) of the pitch.
     across, rise = math.sin(math.radians(pitch)), math.cos(math.radians(pitch))
     vertices = mesh.vertices
@@ -1452,15 +1516,83 @@ def map_surfaces(obj, rows, pitch=45.0, snap=0.12, shuffle=False, wrap=False):
                 v_axis = -v_axis
             u_axis = v_axis.cross(n)
         block = blocks[poly.index].value
-        offset = offsets[block] if material in (DRESSED, DOOR, BEAM) and block else (0.0, 0.0)
+        offset = offsets[block] if material in (DRESSED, DOOR, BEAM, FIRE) and block else (0.0, 0.0)
         if shuffle and material == SLATE and block:
             offset = (offsets[block][0], 0.0)
         shade = shades[block] if material == DRESSED and block else 1.0
+        if wear and material in (DRESSED, PLASTER):
+            shade = 0.8 + (shades[block] - 0.96) * 2.0
         tile = tiles[material]
+        along, mirrored = slid(n, poly.center, tile[1]) if material == WALL and rows[WALL][7] in SLID else (0.0, False)
         for li in poly.loop_indices:
             co = vertices[loops[li].vertex_index].co
             uv.data[li].uv = (co.dot(u_axis) / tile[0] + offset[0], co.dot(v_axis) / tile[1] + offset[1])
-            colours.data[li].color = (shade, shade, shade, 1.0)
+            if along:
+                u, v = uv.data[li].uv
+                uv.data[li].uv = ((-u if mirrored else u) + along, v)
+            if medallion and material == medallion[0]:
+                uv.data[li].uv = [0.5 + (c - m) / (2 * medallion[3]) for c, m in zip(co, medallion[1:3])]
+            if material == GLASS and block in panes:
+                uv.data[li].uv = pane_uv(co, *panes[block])
+            tone = min(1.0, shade * wear(co.x, co.y)) if wear and material in (DRESSED, PLASTER, CLOTH, FLOOR, COPPER) else shade
+            if soot:
+                tone *= soot(co)
+            colours.data[li].color = (tone, tone, tone, 1.0)
+
+
+def pane_frames(mesh, blocks):
+    """Where each pane of the minster's glass lies: its lower left corner,
+    the way across it, its width and height, and which picture it wears."""
+    points, normals, areas = {}, {}, {}
+    for poly in mesh.polygons:
+        if poly.material_index == GLASS:
+            block = blocks[poly.index].value
+            points.setdefault(block, set()).update(poly.vertices)
+            areas[block] = areas.get(block, 0.0) + (poly.area if abs(poly.normal.z) < 0.5 else 0.0)
+            if block not in normals or poly.area > normals[block][0]:
+                normals[block] = (poly.area, poly.normal.copy())
+    frames = {}
+    for block, (_, normal) in normals.items():
+        if abs(normal.z) > 0.5:
+            continue
+        across = Z.cross(normal).normalized()
+        at = [mesh.vertices[v].co for v in points[block]]
+        u = [p.dot(across) for p in at]
+        z = [p.z for p in at]
+        width, height = max(u) - min(u), max(z) - min(z)
+        if width < 0.36 and height < 1.0:
+            picture = "lamp"
+        elif width > 3 and height > 1.5 * width:
+            picture = "great"
+        elif height < 1.2 * width:
+            picture = "rose" if width > 3 else "little"
+        else:
+            picture = f"tall-{1 + random.Random(repr((round(min(u), 1), round(min(z), 1), round(normal.x), round(normal.y)))).randrange(3)}"
+        # A pane cut square stands behind an arch of stone: it wears the
+        # picture below its own arch.
+        square = 2 * width * height < areas[block] * 1.12
+        frames[block] = (across, min(u), min(z), width, height, picture, square)
+    return frames
+
+
+def pane_uv(co, across, u0, z0, width, height, picture, square):
+    """The set's picture over the whole pane. A tall one is never pulled out
+    of shape: a lower pane shows the upper part of it, a higher one starts
+    again below. The great one lies on its side in the sheet."""
+    u, z = (co.dot(across) - u0) / width, (co.z - z0) / height
+    x0, y0, x1, y1 = LIBRARY_SETS["minster-glass"]["panes"][picture]
+    if picture == "great":
+        return x0 + (x1 - x0) * z, 1.0 - (y0 + (y1 - y0) * u)
+    if picture.startswith("tall"):
+        if square:
+            y0 += 0.17 * (y1 - y0)
+        shape = height / width / ((y1 - y0) / (x1 - x0))
+        if shape < 1:
+            y1 = y0 + shape * (y1 - y0)
+        elif shape > 1.4:
+            times = round(shape)
+            z = 1.0 if z > 0.9999 else z * times % 1.0
+    return x0 + (x1 - x0) * u, 1.0 - (y1 - (y1 - y0) * z)
 
 
 def apply_trims(obj, rows, bands):
@@ -1484,7 +1616,7 @@ def apply_trims(obj, rows, bands):
         k = strips.index(band["strip"])
         v_bottom = 1.0 - (k + 1) * share + inset
         v_span = share - 2 * inset
-        repeat = (z1 - z0) / share * (sheet["size"][1] / sheet["size"][0])
+        repeat = (z1 - z0) / share * (sheet["size"][0] / sheet["size"][1])
         count = 0
         for poly in mesh.polygons:
             if poly.material_index != DRESSED or abs(poly.normal.z) > 0.05:
@@ -1494,9 +1626,21 @@ def apply_trims(obj, rows, bands):
                 continue
             along = Z.cross(poly.normal).normalized()
             poly.material_index = TRIM
+            # Round a drum the band runs on from facet to facet, a whole
+            # number of times.
+            turn = band.get("drum")
+            if turn:
+                times = max(1, round(2 * math.pi * turn / repeat))
+                middle = math.atan2(poly.center.y, poly.center.x)
             for li in poly.loop_indices:
                 co = vertices[loops[li].vertex_index].co
-                uv.data[li].uv = (co.dot(along) / repeat, v_bottom + (co.z - z0) / (z1 - z0) * v_span)
+                if turn:
+                    angle = math.atan2(co.y, co.x)
+                    angle += 2 * math.pi * round((middle - angle) / (2 * math.pi))
+                    u = angle / (2 * math.pi) * times
+                else:
+                    u = co.dot(along) / repeat
+                uv.data[li].uv = (u, v_bottom + (co.z - z0) / (z1 - z0) * v_span)
             count += 1
         changed.append(count)
     return changed
@@ -1617,37 +1761,88 @@ def place_decals(obj, plan, seed=3, rooms=()):
     return cutouts, soft
 
 
-def decal_layer(obj, model_id, cutouts):
+def decal_layer(obj, model_id, cutouts, sheet="decals", lift=DECAL_LIFT, drape=None):
     """The cut-out decals: a quad each, 1.5 cm off its wall (over the
-    weathering layer) or the ground, on the decal sheet (glTF alpha mask)."""
-    entry = LIBRARY_SETS["decals"]
-    pieces = entry["pieces"]
+    weathering layer) or the ground, on the decal sheet (glTF alpha mask; a
+    sheet of soft pieces blends instead). `drape` (x, y) -> height lays them
+    over uneven ground, a large one on a net."""
+    entry = LIBRARY_SETS[sheet]
     w, h = entry["size"]
     bm = bmesh.new()
     uv_layer = bm.loops.layers.uv.new("UVMap")
     bm.loops.layers.uv.new("AO")
     for name, centre, normal, right, up, width, height in cutouts:
-        x0, y0, x1, y1 = pieces[name]["rect"]
-        lifted = centre + normal * DECAL_LIFT
-        corners = [(-1, -1, x0, y1), (1, -1, x1, y1), (1, 1, x1, y0), (-1, 1, x0, y0)]
-        face = bm.faces.new([bm.verts.new(lifted + right * sx * width / 2 + up * sy * height / 2)
-                             for sx, sy, _, _ in corners])
-        if face.normal.dot(normal) < 0:
-            face.normal_flip()
-        for loop in face.loops:
-            sx = 1 if loop.vert.co.dot(right) > lifted.dot(right) else -1
-            sy = 1 if loop.vert.co.dot(up) > lifted.dot(up) else -1
-            loop[uv_layer].uv = ((x0 if sx < 0 else x1) / w, 1.0 - (y1 if sy < 0 else y0) / h)
-    mesh = bpy.data.meshes.new(f"{model_id}-decal")
+        x0, y0, x1, y1 = entry["pieces"][name]["rect"]
+        lifted = centre + normal * lift
+        n = max(1, math.ceil(max(width, height) / 0.4)) if drape else 1
+        net = {}
+        for i in range(n + 1):
+            for j in range(n + 1):
+                p = lifted + right * (i / n - 0.5) * width + up * (j / n - 0.5) * height
+                net[i, j] = bm.verts.new(p + Z * drape(p.x, p.y) if drape else p)
+        for i in range(n):
+            for j in range(n):
+                cell = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                face = bm.faces.new([net[c] for c in cell])
+                for loop, (a, b) in zip(face.loops, cell):
+                    loop[uv_layer].uv = ((x0 + (x1 - x0) * a / n) / w, 1.0 - (y1 - (y1 - y0) * b / n) / h)
+                face.normal_update()
+                if face.normal.dot(normal) < 0:
+                    face.normal_flip()
+    picture_layer(obj, model_id, bm, sheet, any(entry["pieces"][c[0]]["soft"] for c in cutouts))
+
+
+# Banners of the design being built: (piece of the banner sheet, its top
+# left corner, the way across, the wall's normal, width).
+HANGINGS = []
+
+
+def hanging_layer(obj, model_id, sheet="close-banners"):
+    """The banners: each a cloth hung from its rod, bellied and rippled a
+    little, its frayed edge and holes cut out, seen from both sides."""
+    entry = LIBRARY_SETS[sheet]
+    w, h = entry["size"]
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    bm.loops.layers.uv.new("AO")
+    nu, nv = 8, 12
+    for which, (piece, corner, right, normal, width) in enumerate(HANGINGS):
+        x0, y0, x1, y1 = entry["pieces"][piece]["rect"]
+        length = width * (y1 - y0) / (x1 - x0)
+        grid = {}
+        for i in range(nu + 1):
+            for j in range(nv + 1):
+                u, v = i / nu, j / nv
+                out = 0.05 * math.sin(math.pi * v * 0.9) + 0.028 * v * math.sin(u * 9.0 + which * 1.7 + v * 1.3) + 0.012 * math.sin(u * 17 + which) * v
+                grid[i, j] = bm.verts.new(corner + right * width * u - Z * length * v + normal * out)
+        for i in range(nu):
+            for j in range(nv):
+                cell = [(i, j + 1), (i + 1, j + 1), (i + 1, j), (i, j)]
+                face = bm.faces.new([grid[c] for c in cell])
+                face.smooth = True
+                for loop, (a, b) in zip(face.loops, cell):
+                    loop[uv_layer].uv = ((x0 + (x1 - x0) * a / nu) / w, 1.0 - (y0 + (y1 - y0) * b / nv) / h)
+                face.normal_update()
+                if face.normal.dot(normal) < 0:
+                    face.normal_flip()
+    picture_layer(obj, model_id, bm, sheet, False)
+
+
+def picture_layer(obj, model_id, bm, sheet, soft):
+    """Joins `bm`, mapped to a cut-out sheet, to the model."""
+    entry = LIBRARY_SETS[sheet]
+    # The library's own sheet keeps the name its models know.
+    label = "decal" if sheet == "decals" else sheet
+    mesh = bpy.data.meshes.new(f"{model_id}-{label}")
     bm.to_mesh(mesh)
     bm.free()
     shade = mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
     for item in shade.data:
         item.color = (1.0, 1.0, 1.0, 1.0)
     image = bpy.data.images.load(str(read(LIBRARY / entry["colour"])), check_existing=False)
-    image.name = f"{model_id}-decal"
+    image.name = f"{model_id}-{label}"
     image.pack()
-    material = bpy.data.materials.new(f"{model_id}-decal")
+    material = bpy.data.materials.new(f"{model_id}-{label}")
     if material.node_tree is None:
         material.use_nodes = True
     tree = material.node_tree
@@ -1655,15 +1850,21 @@ def decal_layer(obj, model_id, cutouts):
     texture = tree.nodes.new("ShaderNodeTexImage")
     texture.image = image
     tree.links.new(texture.outputs["Color"], bsdf.inputs["Base Color"])
-    # Round: the exporter's alpha mask (cut off at 0.5).
-    clip = tree.nodes.new("ShaderNodeMath")
-    clip.operation = "ROUND"
-    tree.links.new(texture.outputs["Alpha"], clip.inputs[0])
-    tree.links.new(clip.outputs[0], bsdf.inputs["Alpha"])
+    if soft:
+        tree.links.new(texture.outputs["Alpha"], bsdf.inputs["Alpha"])
+        material.surface_render_method = "BLENDED"
+    else:
+        # Round: the exporter's alpha mask (cut off at 0.5).
+        clip = tree.nodes.new("ShaderNodeMath")
+        clip.operation = "ROUND"
+        tree.links.new(texture.outputs["Alpha"], clip.inputs[0])
+        tree.links.new(clip.outputs[0], bsdf.inputs["Alpha"])
+        material.surface_render_method = "DITHERED"
     bsdf.inputs["Roughness"].default_value = entry["roughness"]
-    material.surface_render_method = "DITHERED"
+    # How much it mirrors: 0.5 is the usual (glTF's specular factor 1).
+    bsdf.inputs["Specular IOR Level"].default_value = entry.get("specular", 0.5)
     mesh.materials.append(material)
-    overlay = bpy.data.objects.new(f"{model_id}-decal", mesh)
+    overlay = bpy.data.objects.new(f"{model_id}-{label}", mesh)
     bpy.context.scene.collection.objects.link(overlay)
     for other in bpy.context.scene.objects:
         other.select_set(other in (obj, overlay))
@@ -2207,7 +2408,7 @@ def inputs_digest(model_id, spec, rows, obj, plan):
     h.update(Path(__file__).read_bytes())
     h.update((LIBRARY / "sets.json").read_bytes())
     settings = {k: v for k, v in spec.items() if not callable(v)}
-    text = repr((model_id, FAST, sorted(settings.items()), PALETTES[spec["palette"]], rows, plan, EFFECTS))
+    text = repr((model_id, FAST, sorted(settings.items()), PALETTES[spec["palette"]], rows, plan, EFFECTS, HANGINGS, spec["scatter"]() if spec.get("scatter") else []))
     if " at 0x" in text:
         raise ValueError(f"{model_id}: an input has no stable text: {text[text.index(' at 0x') - 40:][:80]}")
     h.update(text.encode())
@@ -2293,12 +2494,15 @@ def build(model_id, spec):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     READ.clear()
     EFFECTS.clear()
+    HANGINGS.clear()
     rows = material_rows(spec)
-    materials = make_materials(model_id, PALETTES[spec["palette"]], rows)
+    materials = make_materials(model_id, PALETTES[spec["palette"]], rows, spec.get("glow"))
     trims, solids, front, *rest = spec["design"]()
     plan = rest[0] if rest else None
     obj = assemble(model_id, materials, trims, solids)
-    map_surfaces(obj, rows, **spec.get("roof", {}))
+    if rows[WALL][7] in SLID:
+        slide_rows(obj, rows)
+    map_surfaces(obj, rows, wear=spec.get("wear"), medallion=spec.get("medallion"), soot=spec.get("soot"), **spec.get("roof", {}))
     trimmed = apply_trims(obj, rows, spec.get("trims", []))
     fit_bands(obj, rows, spec.get("fit", {}))
     flush = flush_faces(obj)
@@ -2319,6 +2523,10 @@ def build(model_id, spec):
     lap("decals and grime")
     if cutouts:
         decal_layer(obj, model_id, cutouts)
+    if HANGINGS:
+        hanging_layer(obj, model_id)
+    for sheet, placed in (spec["scatter"]() if spec.get("scatter") else []):
+        decal_layer(obj, model_id, placed, sheet, 0.0, spec["drape"])
     obj.data.attributes.remove(obj.data.attributes["block"])
     OUT.mkdir(parents=True, exist_ok=True)
     place_inserts((plan or {}).get("inserts", []))
@@ -2375,7 +2583,7 @@ def build(model_id, spec):
         "front": round(front, 3),
         # An enterable building's collision plan (ADR 0081), in glTF model
         # space: x right, z toward the front.
-        **({"plan": gltf_plan(plan)} if plan else {}),
+        **({"plan": gltf_plan(plan)} if plan is not None else {}),
     }
     manifest_path = OUT / "models.json"
     manifest = json.loads(manifest_path.read_text())
@@ -2395,11 +2603,12 @@ def main():
     if unknown:
         raise SystemExit(f"unknown flags {unknown}; known: {sorted(FLAGS)}")
     wanted = [a for a in argv if not a.startswith("--")] or list(BUILDINGS)
-    missing = [a for a in wanted if a not in BUILDINGS]
+    designs = {**REFERENCES, **BUILDINGS}
+    missing = [a for a in wanted if a not in designs]
     if missing:
         raise SystemExit(f"no such buildings: {missing}")
     for model_id in wanted:
-        build(model_id, BUILDINGS[model_id])
+        build(model_id, designs[model_id])
 
 
 if __name__ == "__main__":

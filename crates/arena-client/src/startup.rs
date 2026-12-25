@@ -336,7 +336,11 @@ pub(crate) fn update(
         *render,
         time.delta_secs(),
     );
-    let (loaded, total) = hub_assets.map_or((0, 0), |assets| assets.progress(&server));
+    let (loaded, total) = hub_assets.map_or((0, 0), |assets| {
+        let (loaded, total) = assets.progress(&server);
+        // And the hub's own sky.
+        (loaded + usize::from(sky.dusk_ready()), total + 1)
+    });
     // A model still waiting for mips is not done: they upload again after.
     let progress = if mips.is_none_or(|mips| mips.is_empty()) {
         (loaded, total)

@@ -1,9 +1,10 @@
-//! The hub fountain's water ([ADR 0170](../../../docs/decisions/0170-fountain-water.md)):
-//! a pool in its basin and in each of its two bowls, sheets spilling from
-//! the top bowl to the middle one and on into the basin, and the splash
-//! where they land. One mesh drawn once by `water.wesl`, which moves it all;
+//! The hub's water ([ADR 0170](../../../docs/decisions/0170-fountain-water.md),
+//! [ADR 0195](../../../docs/decisions/0195-black-minster-hub.md)): the
+//! fountain's pool in its basin and in its small bowl, the sheet spilling
+//! from one into the other and the splash where it lands; and the spring that
+//! runs out from under the minster and falls off the crag into the mist. Each is one mesh drawn once by `water.wesl`, which moves it all;
 //! nothing here runs from frame to frame. Presentation only: the rules know
-//! the basin's floor (`arena_sim::hub::WATER_TOP`), so a player wades.
+//! the basin's floor (`arena_sim::hub::BASIN_FLOOR`), so a player wades.
 use std::f32::consts::TAU;
 
 use bevy::{
@@ -22,7 +23,7 @@ use crate::palette;
 
 /// A level surface between the stone at its middle and the stone round it,
 /// with the radius the sheet from above lands at. Metres, measured from
-/// `fountain.glb`; the mesh runs a little into the stone on both sides.
+/// `rose-fountain.glb`; the mesh runs a little into the stone on both sides.
 struct Pool {
     height: f32,
     inside: f32,
@@ -30,25 +31,19 @@ struct Pool {
     lands: f32,
 }
 
-/// The basin, the middle bowl and the griffin's bowl. The basin's water
-/// comes halfway up a player's shins from its floor.
-const POOLS: [Pool; 3] = [
+/// The basin and the bowl. The basin's water comes halfway up a player's
+/// shins from its floor.
+const POOLS: [Pool; 2] = [
     Pool {
-        height: 0.86,
-        inside: 0.86,
-        outside: 2.63,
-        lands: 1.76,
+        height: 0.41,
+        inside: 0.36,
+        outside: 2.5,
+        lands: 1.12,
     },
     Pool {
-        height: 2.92,
-        inside: 0.50,
-        outside: 1.27,
-        lands: 1.09,
-    },
-    Pool {
-        height: 4.14,
-        inside: 0.40,
-        outside: 0.67,
+        height: 1.005,
+        inside: 0.15,
+        outside: 0.63,
         lands: 0.0,
     },
 ];
@@ -63,20 +58,22 @@ struct Fall {
     edge: f32,
     into: usize,
 }
-const FALLS: [Fall; 2] = [
-    Fall {
-        rim: 2.975,
-        from: 1.24,
-        edge: 1.53,
-        into: 0,
-    },
-    Fall {
-        rim: 4.225,
-        from: 0.66,
-        edge: 0.93,
-        into: 1,
-    },
-];
+const FALLS: [Fall; 1] = [Fall {
+    rim: 1.062,
+    from: 0.6,
+    edge: 0.785,
+    into: 0,
+}];
+
+/// The spring's bed below the minster (`close_designs.py`'s `crag`): out of
+/// its culvert eastward, then south to the lip it falls from. Metres:
+/// height, then min x, min z, max x, max z.
+const BED_Y: f32 = -3.87;
+const CULVERT: [f32; 4] = [20.35, -30.2, 31.75, -28.15];
+const LIP: [f32; 4] = [28.3, -28.15, 31.75, -23.68];
+/// The way out of the lip (m/s), and how far down the mist has it whole.
+const LEAVES: f32 = 1.5;
+const FALLS_TO: f32 = -44.0;
 const GRAVITY: f32 = 9.8;
 /// Facets round a pool or sheet, and steps down a sheet.
 const SIDES: u32 = 64;
@@ -101,17 +98,16 @@ pub(crate) struct WaterMaterial {
 }
 
 impl Default for WaterMaterial {
-    /// The sky's blues over the fountain's own slate. No teal: that is an
-    /// ally's colour.
+    /// Dark water under a dusk sky. No teal: that is an ally's colour.
     fn default() -> Self {
         let linear = |swatch| palette::color(swatch).to_linear().to_vec4();
         Self {
             look: WaterUniform {
-                shallow: linear(palette::STONE_5).lerp(linear(palette::SKY_4), 0.35),
-                deep: linear(palette::SKY_1).lerp(linear(palette::SKY_2), 0.45),
-                zenith: linear(palette::SKY_5),
-                horizon: linear(palette::SKY_7),
-                foam: linear(palette::SKY_8),
+                shallow: linear(palette::NIGHT_6).lerp(linear(palette::STONE_1), 0.3),
+                deep: linear(palette::NIGHT_1).lerp(linear(palette::SKY_1), 0.25),
+                zenith: linear(palette::NIGHT_8),
+                horizon: linear(palette::SAND_4).lerp(linear(palette::STONE_4), 0.5),
+                foam: linear(palette::STONE_6),
             },
         }
     }
@@ -182,9 +178,23 @@ pub(crate) fn fountain(
         Name::new("Hub fountain water"),
         Mesh3d(meshes.add(mesh())),
         MeshMaterial3d(materials.add(WaterMaterial::default())),
-        Transform::default(),
+        Transform::from_translation(crate::hub::world(arena_sim::hub::FOUNTAIN.center)),
         NotShadowCaster,
         NoFrustumCulling,
+    )
+}
+
+/// The spring under the minster and its fall into the mist.
+pub(crate) fn cataract(
+    meshes: &mut Assets<Mesh>,
+    materials: &mut Assets<WaterMaterial>,
+) -> impl Bundle {
+    (
+        Name::new("Hub waterfall"),
+        Mesh3d(meshes.add(cataract_mesh())),
+        MeshMaterial3d(materials.add(WaterMaterial::default())),
+        Transform::default(),
+        NotShadowCaster,
     )
 }
 
@@ -247,7 +257,85 @@ impl Builder {
     }
 }
 
-/// Everything in one mesh, in the order it is drawn: the pools from the
+impl Builder {
+    /// A strip of quads: pairs of points (left, right) with the way gone.
+    fn strip(&mut self, rows: &[([Vec3; 2], f32)], across: f32, part: [f32; 4]) {
+        let first = self.positions.len() as u32;
+        for ([left, right], along) in rows {
+            self.positions.extend([left.to_array(), right.to_array()]);
+            self.flows.extend([[0.0, *along], [across, *along]]);
+            self.parts.extend([part; 2]);
+        }
+        for row in 0..rows.len() as u32 - 1 {
+            let a = first + row * 2;
+            self.indices.extend([a, a + 1, a + 2, a + 1, a + 3, a + 2]);
+        }
+    }
+
+    fn build(self) -> Mesh {
+        Mesh::new(
+            PrimitiveTopology::TriangleList,
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.positions)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.flows)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, self.parts)
+        .with_inserted_indices(Indices::U32(self.indices))
+    }
+}
+
+/// The spring's two reaches and three veils of falling water, one behind
+/// the other, each leaving the lip a little faster than the last.
+fn cataract_mesh() -> Mesh {
+    let mut water = Builder::default();
+    let at = |x: f32, z: f32| Vec3::new(x, BED_Y, z);
+    let [x0, z0, x1, z1] = CULVERT;
+    // The water turns the corner under its own foam; each reach's metres
+    // run on from the one before.
+    water.strip(
+        &[
+            ([at(x0, z0), at(x0, z1)], 0.0),
+            ([at(x1, z0), at(x1, z1)], x1 - x0),
+        ],
+        z1 - z0,
+        [4.0, 0.0, 3.0, z1 - z0],
+    );
+    let [x0, z0, x1, z1] = LIP;
+    water.strip(
+        &[
+            ([at(x1, z0), at(x0, z0)], 9.0),
+            ([at(x1, z1), at(x0, z1)], 9.0 + z1 - z0),
+        ],
+        x1 - x0,
+        [4.0, 0.0, 8.0, x1 - x0],
+    );
+    let seconds = (2.0 * (BED_Y - FALLS_TO) / GRAVITY).sqrt();
+    for (veil, faster) in [1.0, 1.35, 1.8].into_iter().enumerate() {
+        let narrower = 0.25 * veil as f32;
+        let rows: Vec<_> = (0..=2 * STEPS)
+            .map(|step| {
+                let t = step as f32 / (2 * STEPS) as f32;
+                let fallen = t * seconds;
+                let y = BED_Y - 0.5 * GRAVITY * fallen * fallen;
+                let z = z1 + LEAVES * faster * fallen;
+                // It spreads as it falls.
+                let spread = 0.9 * t - narrower;
+                (
+                    [Vec3::new(x1 + spread, y, z), Vec3::new(x0 - spread, y, z)],
+                    t,
+                )
+            })
+            .collect();
+        water.strip(
+            &rows,
+            x1 - x0,
+            [3.0, seconds, 20.0 + 13.0 * veil as f32, x1 - x0],
+        );
+    }
+    water.build()
+}
+
+/// The fountain's in one mesh, in the order it is drawn: the pools from the
 /// lowest up, then what falls between them, over both.
 fn mesh() -> Mesh {
     let mut water = Builder::default();
@@ -291,14 +379,7 @@ fn mesh() -> Mesh {
             [2.0, 0.0, seed, round],
         );
     }
-    Mesh::new(
-        PrimitiveTopology::TriangleList,
-        RenderAssetUsages::RENDER_WORLD,
-    )
-    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, water.positions)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, water.flows)
-    .with_inserted_attribute(Mesh::ATTRIBUTE_COLOR, water.parts)
-    .with_inserted_indices(Indices::U32(water.indices))
+    water.build()
 }
 
 #[cfg(test)]
@@ -311,7 +392,7 @@ mod tests {
     fn the_basin_is_deep_enough_to_wade_in_and_does_not_brim_over() {
         let metres = |mm: i32| mm as f32 / 1000.0;
         let basin = &POOLS[0];
-        let depth = basin.height - metres(rules::WATER_TOP);
+        let depth = basin.height - metres(rules::BASIN_FLOOR);
         assert!((0.3..0.5).contains(&depth), "{depth}");
         assert!(basin.height < metres(rules::RIM_TOP) - 0.1);
         assert!((basin.outside - metres(rules::RIM_INNER)).abs() < 0.05);
@@ -338,8 +419,8 @@ mod tests {
             .unwrap();
         assert!(mesh.indices().unwrap().len() / 3 < 5_000);
         for &[x, y, z] in positions {
-            assert!(x.hypot(z) < 0.001 + rules::RIM_OUTER as f32 / 1000.0);
-            assert!((POOLS[0].height - 0.001..4.3).contains(&y), "{y}");
+            assert!(x.hypot(z) < 0.001 + rules::FOUNTAIN.radius as f32 / 1000.0);
+            assert!((POOLS[0].height - 0.001..1.3).contains(&y), "{y}");
         }
     }
 
@@ -351,5 +432,24 @@ mod tests {
         let hash = shader.split("fn hash").nth(1).unwrap();
         let hash = &hash[..hash.find("\n}").unwrap()];
         assert!(hash.contains("vec2<i32>") && !hash.contains("fract"));
+    }
+
+    /// It leaves the lip, only ever goes down and away from the rock, and
+    /// ends far under the lowest place a camera looks from.
+    #[test]
+    fn the_spring_falls_clear_of_the_crag_into_the_mist() {
+        let mesh = cataract_mesh();
+        let positions = mesh
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(|values| values.as_float3())
+            .unwrap();
+        assert!(mesh.indices().unwrap().len() / 3 < 200);
+        let lowest = positions.iter().map(|p| p[1]).fold(0.0, f32::min);
+        assert!((lowest - FALLS_TO).abs() < 0.01);
+        for &[x, y, z] in positions {
+            assert!(y <= BED_Y);
+            assert!(y == BED_Y || z >= LIP[3]);
+            assert!((20.0..34.0).contains(&x));
+        }
     }
 }

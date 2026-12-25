@@ -310,10 +310,10 @@ downloaded or third-party assets.
   Rift Bolt and Fold Shut, whose looks the user approved on 2026-12-18.
   WebGL2 not yet reviewed.
 
-## Hub town wall texture (2026-12-06)
+## Black stone texture (2026-12-06)
 
 `assets/hub/textures/black-stone.jpg` and `black-stone-normal.jpg`: the
-black stone the hub's town wall wears ([ADR 0072](../docs/decisions/0072-black-stone-town-wall.md)).
+black stone the hub's walls wear (first the town wall, [ADR 0072](../docs/decisions/0072-black-stone-town-wall.md)).
 
 - **Supplied** by the user in the conversation on 2026-12-06 as a seamless
   1024² PNG. The user generated it with Google Gemini (image generation);
@@ -347,108 +347,67 @@ same way on 2026-12-08 with the black stone and fieldstone attached for style
   lighting gradients divided out, resized (1024 px, gold 512) and written as
   JPEG quality 90; normal maps derived from the colour (quality 95); the rune
   boards' glowing paint lifted into a glow map. Rerun it to reproduce them.
-- **Status:** converted; first used by the fieldstone cottage (below).
+- **Status:** converted; first used by the fieldstone cottage (ADR 0078).
 
-## Hub town, procedural (2026-12-08)
+## The Black Minster hub (2026-12-24)
 
-The town's districts ([ADR 0081](../docs/decisions/0081-hub-town-master-plan.md)),
-built from code by `scripts/hub/build_procedural_building.py` with the designs
-in `scripts/hub/town_designs.py`. Each GLB in `assets/hub/models/` carries its
-collision plan in `models.json`. `build-inputs.json` there records what each
-was built from, so a rebuild skips the unchanged ones (`scripts/hub/README.md`).
+Everything that stands in the hub ([ADR 0195](../docs/decisions/0195-black-minster-hub.md)),
+in `assets/hub/models/`; `models.json` there records each model's size,
+triangles, sets and baked occlusion. The town that stood here before (2026-11-29
+to 2026-12-24) is gone from the repository; its provenance is in this file's
+Git history.
 
-- **Market quarter:**
-  - enterable: `gilded-tankard` (the tavern), `thistlewick-store` (a general store);
-  - sealed: `row-house-a`, `-b` and `-c`;
-  - street furniture: `market-stall-red`, `-blue` and `-gold`, `town-well`, `lamppost`, `town-bench`, `goods-pile`, `hand-cart`, `banner-pole-red` and `-blue`, `signpost`.
-- **Craft quarter** (designs in `scripts/hub/districts/craft.py`):
-  - enterable: `emberfall-forge` (the smithy);
-  - sealed: `oakhewn-joinery`, `row-house-d` and `-e`;
-  - yard props: `log-pile`, `timber-stack`, `yard-workbench`, `yard-weapon-rack`.
-- **Guild quarter** (`scripts/hub/districts/guild.py`):
-  - enterable: `adventurers-guild`, `hollowroot-apothecary`;
-  - sealed: `mage-tower` (the library's dark-arcane stone, the rune-carved oak door with its glow map, a copper spire, stained glass);
-  - props: `founders-obelisk` (the library's marble), `guild-noticeboard`.
-- **Residential quarter and the south gate** (`scripts/hub/districts/residential.py`):
-  - enterable: `lantern-house`;
-  - sealed: `south-gatehouse`;
-  - props: `flower-box` (the user's, below; it replaced the procedural `flower-planter` in ADR 0084).
-- **The Tourney Field** (`scripts/hub/districts/tourney.py`, [ADR 0083](../docs/decisions/0083-tourney-field.md)), outside the South Gate:
-  - enterable: `champions-pavilion`;
-  - sealed: `pavilion-tent-red`, `pavilion-tent-blue`, `pavilion-tent-gold`, `tourney-grandstand`;
-  - props: `tilt-barrier`, `lance-rack`, `archery-butt`, `camp-brazier`;
-  - canvas: the `cloth` and `plaster` roles wear the user's `heavy-canvas` set, and the `wall` and `copper` roles their `embroidered-trim` set, fitted to its scroll band and chain border, its ground recoloured blue on the blue models ([ADR 0084](../docs/decisions/0084-open-town-and-back-wards.md));
-  - `palisade`, `palisade-gate`: the camp's fence (ADR 0084).
-- **The back wards** (`scripts/hub/districts/wards.py`, [ADR 0084](../docs/decisions/0084-open-town-and-back-wards.md)), all sealed: `chapel`, `town-hall`, `drovers-rest`, `stables`, `bakery`, `warehouse`, `watch-barracks`.
-- **Infill** ([ADR 0085](../docs/decisions/0085-plaza-frontage-and-infill.md)): row houses framing the plaza, along Coopers' and Tanners' Alleys and in the north wall's gaps; the forge at the end of Smithy Lane. Placements only, no new models.
-- **The user's planting and farm goods** (ADR 0084): `hay-bale`, `hay-bales`, `hedge`, `herb-bundles`, `flower-box`, `topiary`. Made by the user in the Meshy app on 2026-12-09; raw files in the gitignored `assets/hub/source/tiles/new-models/`. Built by `scripts/hub/build_hub_models.py`. The first three keep Meshy's mesh. The other three have the full model's colour and normals baked onto the user's low-poly remesh (`low`): `herb-bundles` reduced to 8k triangles after the bake, `flower-box` to 10k, `topiary` 10.6k. The herb bundles hang inside the apothecary as inserts, and the training dummy stands in the forge and the champion's pavilion the same way (`inserts`, tinted per copy).
-- **The user's grain sacks** ([ADR 0086](../docs/decisions/0086-live-fire.md)): `grain-sack` (tied, upright, 0.85 m), `grain-sack-open` (open and spilling grain) and `grain-sacks` (a stack of three). Made by the user in the Meshy app on 2026-12-10; raw files in the gitignored `assets/hub/source/tiles/new-grain/`. Each is the full model's look baked onto the user's low-poly remesh and reduced to 5k, 6k and 8k triangles. The first two stand in the goods piles as inserts; the stack is built for later dressing.
-- **The user's well** ([ADR 0086](../docs/decisions/0086-live-fire.md)): `well`, made by the user in the Meshy app (4.2k triangles, kept as it came), raw file in `assets/hub/source/tiles/new-models/`. It is the `town-well` design's insert, so all five wells are the user's, each on a paved apron with the old design's collision and gathering spot.
-- **Shared textures** ([ADR 0082](../docs/decisions/0082-hub-models-share-textures.md)): every hub GLB refers to its images in `assets/hub/models/textures/` (one file a distinct image, named by its hash) instead of embedding them. These are the same library sets, tints and bakes described here and in the sections below, unchanged.
-- **Geometry:** original, generated by the script. 41k triangles for the tavern, 33k for the store, 19k for the forge, 9k to 18k for a house, under 5k for a prop.
-- **Textures, embedded, 1K, tiling in world metres:** from the user's texture library (`hub/textures/buildings/`). Walls: fieldstone (toned down), brick, ashlar, and the user's black stone recoloured grey for the forge. Plaster tinted per building. Roofs: clay tiles, shingles, slate, thatch. Plank siding on the joinery and one house. Also oak planks, beam, wrought iron, dressed stone (tinted), and canvas tinted for awnings, stalls and banners. Glass and the fire's glow are generated by the script.
-- **Weathering:** baked grime and decals as on the cottage (ADRs 0079, 0080), on the buildings; props have occlusion only.
-- **Status:** pending the user's review in game.
+**Built from code** by `scripts/hub/build_procedural_building.py` with the
+designs in `minster_designs.py` and `close_designs.py`, original geometry:
+`black-minster`, `forge-hall`, `mirror-shrine`, `crag-gatehouse`, `precinct`,
+`close-ground`, `crag`, `rose-fountain`, `door-pier`, `tree-bed` and the props
+(`close-brazier`, `close-lamp`, `close-bench`, `vigil-fire`, `yard-rack`,
+`smith-bench`, `goods-pile`, `cask-row`, `hand-cart`, `memorials`,
+`chest-tomb`, `chain-posts`). They wear:
 
-## Fieldstone cottage, procedural (2026-12-08)
+- the user's own textures for this hub (`hub/textures/buildings/`): made by the
+  user with Google Gemini, 2026-12-24, from prompts Claude wrote, and converted
+  by `scripts/hub/convert_building_textures.py` (seams stitched, green or white
+  keyed out, glow and normal maps derived). Set, from the master of that name:
+  `church-wall` (church-wall-4), `church-wall-cut` (church-wall-5),
+  `floor-slabs` (floor-slabs-4), `floor-flags` (floor-slabs-5), `yard-ground`
+  (yard-ground-1), `plain-stone` (plain-stone-3), `carved-trim`
+  (carved-trim-3), `old-gilt` (old-gold-2), `coal-bed` (coal-bed-2),
+  `floor-emblem` (floor-emblem-1), `minster-glass` (glass-rose-2, glass-rose-3,
+  glass-tall-2, and glass-great-1 below), `close-banners` (banner-flame-3, banner-flame-1),
+  `close-decals` (leaves-loose-2, leaves-loose-3, decal-leaves-3,
+  decal-floor-cracks-2, decal-floor-cracks-3), `close-grime` (decal-grime-3);
+- sets from the user's texture library (above);
+- `crag-rock` and `close-puddles` (`hub/textures/buildings/`): painted by code,
+  `scripts/hub/make_close_textures.py`, from noise only, 2026-12-24;
+- leaded glass, slate and cloth colours generated by the build script.
 
-`assets/hub/models/fieldstone-cottage.glb`: a thatched cottage built from
-code by `scripts/hub/build_procedural_building.py`
-([ADR 0078](../docs/decisions/0078-fieldstone-cottage.md)), north of the
-square east of Guild Road.
+**Generated by Claude with Meshy** (Pro plan, API) on 2026-12-24, image to 3D
+with smart topology and 2K colour, from concepts Claude had Meshy draw from
+written prompts; raw files in the gitignored `assets/hub/source/meshy/minster/`:
 
-- **Geometry:** original, generated by the script. 12k triangles.
-- **Textures, embedded, 1K, tiling in world metres:** from the user's
-  texture library (`hub/textures/buildings/`, above): fieldstone (toned to
-  45% saturation), thatch,
-  dressed stone (tinted warm grey), oak planks, beam and wrought iron; the
-  script's generated leaded glass.
-- **Weathering:** a 1K grime layer baked by the script from noise and
-  rays ([ADR 0079](../docs/decisions/0079-building-weathering-layer.md)),
-  original, with the library's soft decals laid in; cut-out decals and the
-  trim sheet's tooled strip on the chimney caps
-  ([ADR 0080](../docs/decisions/0080-trim-sheet-and-decals.md)).
-- **Status:** pending the user's review in game.
+- `gargoyle`: task `01a2aaeb-7f1e-742b-85ca-48ab7c66a50b`;
+- `iron-dummy`: task `01a2aaeb-79ac-711b-9d82-20d09e83255f`.
+- `glass-great-1`, the great window in `minster-glass`: a picture only, text to
+  image (nano-banana-pro), task `01a2abbe-d0b5-757f-9f7e-738aad203eb6`;
+- Made and not used, since the user wants no gripping hands: a guardian
+  (`01a2aaeb-70c4-74ec-9e0d-701c57696677`) and an altar figure
+  (`01a2aaeb-86d8-7220-b000-b8f8bbf034de`).
+- Concepts: `01a2aaea-74d6-7684-959f-aa0e0fbe2a20`,
+  `01a2aaea-7ec3-727a-a0c1-5595a4f38f7e`,
+  `01a2aaea-872e-745e-877f-ff7e387a03ff`,
+  `01a2aaea-90ba-73a4-9c2a-28c3e69b0d0b`.
 
-## Black Stone Hall, procedural pilot (2026-12-07)
+**The user's own models,** kept from the town, colours darkened by a
+multiplier in the material (`TINTS` in `build_hub_models.py`):
 
-`assets/hub/models/black-stone-hall.glb`: a Gothic hall built entirely from
-code by `scripts/hub/build_procedural_building.py`
-([ADR 0076](../docs/decisions/0076-procedural-black-stone-hall-pilot.md); carved trim strips from the library since 2026-12-08, [ADR 0080](../docs/decisions/0080-trim-sheet-and-decals.md)),
-placed north of the square beside the Griffin Hall for comparison.
-
-- **Geometry:** original, generated by the script. 89k triangles.
-- **Textures, embedded, all 1K and tiling in world metres:**
-  - the user's black stone (`hub/textures/black-stone*.jpg`, made with
-    Google Gemini) on the walls;
-  - the CC0 Poly Haven scenery sets (`textures/scenery/stone`, `planks`,
-    `iron`; see [textures/README.md](textures/README.md#scenery-sets-2026-12-01)),
-    re-tinted, for dressed stone, door, iron, copper and gilt;
-  - slate and leaded glass generated by the script.
-- **Occlusion:** a 2K map baked onto its own UVs.
-- **Status:** a pilot, pending the user's comparison in game.
-
-## Hub buildings, the user's (2026-12-06)
-
-**Retired 2026-12-08** ([ADR 0081](../docs/decisions/0081-hub-town-master-plan.md)): the Griffin Hall and the Crimson Citadel no longer ship; their GLBs are kept in the gitignored `assets/hub/source/retired/`. As they were:
-
-`griffin-hall.glb`: the Emerald Griffin Hall
-([ADR 0071](../docs/decisions/0071-clear-the-hub-for-new-art.md)). Made by
-the user in the Meshy web app and saved as a `.blend` (source and hash in the
-gitignored `assets/hub/source/concepts/PROVENANCE.md`); reduced from 5.37M to
-150k triangles by edge collapse in `scripts/hub/build_hub_models.py`, colour
-4096 px, normal 2048 px, baked ambient occlusion.
-
-`crimson-citadel.glb`: the Crimson Dome Citadel
-([ADR 0073](../docs/decisions/0073-crimson-citadel-and-detail-kits.md)). The
-user's bare shell (Meshy web app, 4.65M triangles) reduced to 150k as above,
-dressed with 48 pieces cut from nine detail sheets the user generated
-separately in the Meshy web app (banners, sconces, griffin spandrels and
-relief, twisted column, windows, relics, door). Each sheet's texture ships at
-2048 or 1024 px. Sources and hashes are in the same PROVENANCE.md.
+- **Planting and farm goods** (ADR 0084): `hay-bale`, `hay-bales`, `hedge`, `herb-bundles`, `flower-box`, `topiary`. Made by the user in the Meshy app on 2026-12-09; raw files in the gitignored `assets/hub/source/tiles/new-models/`. The first three keep Meshy's mesh. The other three have the full model's colour and normals baked onto the user's low-poly remesh (`low`): `herb-bundles` reduced to 8k triangles after the bake, `flower-box` to 10k, `topiary` 10.6k.
+- **Grain sacks** ([ADR 0086](../docs/decisions/0086-live-fire.md)): `grain-sack` (tied, upright, 0.85 m), `grain-sack-open` (open and spilling grain) and `grain-sacks` (a stack of three). Made by the user in the Meshy app on 2026-12-10; raw files in the gitignored `assets/hub/source/tiles/new-grain/`. Each is the full model's look baked onto the user's low-poly remesh and reduced to 5k, 6k and 8k triangles.
+- **The well** (ADR 0086): `well`, made by the user in the Meshy app (4.2k triangles, kept as it came), raw file in `assets/hub/source/tiles/new-models/`.
+- **The maple and the dummy**, below.
 
 `assets/hub/models/maple-tree.glb`: the Realistic Cherry Maple, one in
-each of the four planters ([ADR 0074](../docs/decisions/0074-maple-trees-in-the-planters.md)).
+each of the three beds ([ADR 0074](../docs/decisions/0074-maple-trees-in-the-planters.md)).
 Made by the user in the Meshy web app from an image (7.6M triangles, 4K
 colour); reduced to 64k triangles by meshoptimizer (gltfpack 1.3.0), given
 new UVs, and its colour (2048 px) and normal map (1024 px) baked from the
@@ -458,7 +417,7 @@ user's Azure Night Tree stood there first and was rejected in game: too
 small, and they did not like the blue.)
 
 `assets/hub/models/training-dummy.glb`: the Wooden Training Dummy, drawn for
-the hub world's four training enemies ([ADR 0075](../docs/decisions/0075-training-dummies-stand-still.md)).
+the hub world's training posts ([ADR 0075](../docs/decisions/0075-training-dummies-stand-still.md)).
 Made by the user in the Meshy web app (24.5k triangles, 2K maps); reduced to
 12k triangles by edge collapse in `scripts/hub/build_hub_models.py`, 2 m
 tall, colour 1024 px, normal and baked occlusion 512 px. SHA-256
@@ -488,89 +447,22 @@ both) and nothing of it is used: concepts
 `01a2aae5-084a-7523-b293-05529daae480` and
 `01a2aae6-071b-7404-8199-b2d6e6993196`.
 
-Every other hub model but
-the fountain was removed from the game on 2026-12-06 (ADR 0071); the section
-below records where they came from.
-
-- **Status:** in use for review; not yet accepted in the browser.
+**Status:** in use for review; not yet accepted in the browser.
 
 ## Procedural scenery textures (2026-12-01)
 
 `assets/textures/scenery/*.jpg` (stone, masonry, cobbles, roof tiles, slate,
 plaster, timber, planks and iron; a colour and a normal map each): the
-painted texture sets the hub's procedural walls, towers and gate wear
+painted texture sets of procedural stonework: the look-development
+town's walls, and the hub models' iron, copper and gilt
 ([ADR 0066](../docs/decisions/0066-procedural-scenery.md)). Poly Haven
 photoscans, CC0, filtered by `scripts/scenery/prepare_textures.py`; sources,
 hashes and modifications are in
 [textures/README.md](textures/README.md#scenery-sets-2026-12-01). The
 geometry itself is original, generated by `crates/arena-client/src/scenery.rs`
-from `assets/hub/scenery.json`.
+(the lab town of `arena-proclab`).
 
 - **Status:** in use for review; not yet accepted in the browser.
-
-## Hub square, phase 1: floor and structure (2026-11-29)
-
-`assets/hub/textures/*.jpg` (flagstone, cobble, sand, curb, mosaic) and
-`assets/hub/models/*.glb` (fountain, arena-gate, colosseum-bay, town-gate,
-city-wall, wall-tower), with sizes in `assets/hub/models/models.json`: the
-dressed hub ([ADR 0063](../docs/decisions/0063-dressed-hub-town-square.md)).
-
-- **Style paintings** (concept reference only, not shipped): three generated
-  by Claude through the Meshy API (Pro plan) on 2026-11-29, text to image with
-  nano-banana-pro, tasks `01a22a88-5000-7522-b053-afa3d36395d8`,
-  `01a22a88-61ad-710c-811c-3dd7280dee4b` and
-  `01a22a88-75e3-73df-b911-65210374ca40`.
-- **Concepts**: generated by the user in Google Gemini on 2026-11-29 (model
-  and plan not recorded) from written prompts, with the second style painting
-  attached as the style reference. Gemini output carries Google's invisible
-  SynthID watermark. AI assistance does not establish exclusive rights.
-  Masters (in the gitignored `assets/hub/source/concepts/`), SHA-256:
-  `A1-a.png` `d2accc3dd0660c4dc952e113f35e628d4417b00268e477c1d7ec8b9c70d3eeb7`,
-  `A2-a.png` `c32138d84ca97f162afee4870d321b211c9b731317e146733cf645d4b97ea137`,
-  `A3-a.png` `b8b740f228ff59602f161f84408385ad376ec3f8988efdb6261ea51c34243e55`,
-  `A4-a.png` `a8bbe1a504dd0c4b10353c59e5ffe0c1b8c28b349cbee8b17ab9df6f9b2c6553`,
-  `A5-a.png` `8e3643cddeefe2fae520593a8be5597c01743fa8c5ea34b5c4e8d1ab34a8b5b4`,
-  `A6-a.png` `3cede3d4add6b495fab079f00bb253ef26057d604e2499c6cf87528b6814267e`,
-  `G1-a.jpg` `74bf631261d2842495bc3ca365305a229985ace10b5a7f62a534f4f70630b283`,
-  `G2-a.jpg` `0fe8bb9e46982b4c9e63646c689b4f83bb44d7df008b524fcd3eac3acea27e54`,
-  `G3-a.jpg` `126a6bb22a8471cc58964c2478c19173811f1453f7ed48d06263ef2bbfa75ae6`,
-  `G4-a.jpg` `abdce4c46b5543052dd35beca320fae74e15645aaacdb3f1ee977a269c9e812a`,
-  `G5-a.png` `0a749edf7cc2bbf3cf546c7cd34ce1cd88f385b5fb5027b478d02a079f730d3d`.
-- **Floor textures**: the G concepts, prepared in `assets/hub/source/tiles/`
-  (sand blended edge to edge with its half-offset copy so it tiles without a
-  seam; the curb cropped to its row of kerb stones; the others unchanged),
-  then resized and written as JPEG quality 90 by
-  `scripts/hub/prepare_hub_tiles.py`. Colours as generated, not remapped to
-  the palette.
-- **Models**: Claude through the Meshy API (Pro plan) on 2026-11-29, image to
-  3D from the A concepts with smart topology (`meshy-t2.5`) and the meshy-7
-  texture model at 2K, 15 credits each. Tasks: fountain
-  `01a22aa2-a561-71a2-8f76-28ebb63b54a8` (a meshy-n1 texture variant,
-  `01a22aa2-b1f2-7687-af25-c1eda771f631`, was made for comparison and not
-  used), arena gate `01a22aa2-bf7f-721e-ba79-94f2e1e3306d`, colosseum bay
-  `01a22aa2-cd93-7296-b725-4666895d39f5`, town gate
-  `01a22aa2-dbce-72d0-b64a-049120bc89ca`, city wall
-  `01a22aa2-e840-71ca-a127-1d5c4c0dd381`, wall tower
-  `01a22aa2-f58c-77f4-96eb-edaf79c404f6`. Raw downloads are kept, out of Git,
-  in `assets/hub/source/meshy/`. Never posted to the Meshy Community page.
-- **Finished** by `scripts/hub/build_hub_models.py` (Blender 5.3, headless):
-  scaled to metres, origin at the centre of the base, front +Z; the city
-  wall's open face between its arrow slits closed (Meshy left a hole showing
-  an internal triangle as a dark wedge); a dark backing (palette `night-6`)
-  behind the colosseum's open arches; flush parts separated (Meshy's
-  smart topology lays some parts exactly on others, which flickered in game:
-  the smaller part of each pair is moved 8 mm out, folded or duplicate faces
-  lifted or removed, until the blender-asset-qa z-fight check finds none at
-  5 mm); metallic 0 and roughness 0.9 with the
-  generated roughness and metal maps dropped; base colour 2048 px (fountain,
-  arena gate, town gate) or 1024 px, normal 1024 px (2048 px for the town
-  gate), embedded as JPEG quality 90. The town gate is 24 m wide and its
-  blue-grey stone is matched to the city wall's stone (mean colour and
-  contrast; roofs, wood and banners untouched), after the user found it
-  smaller, softer and bluer than the walls around it. UVs
-  kept as generated. Colours as generated, not remapped to the palette.
-- **Status:** phase 1 of the hub art plan, in use for review; not yet
-  accepted in the browser.
 
 ## Cursor (2026-12-17)
 

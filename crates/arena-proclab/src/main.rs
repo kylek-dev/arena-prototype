@@ -15,7 +15,10 @@
 //!
 //! `--client arena|hub` takes the still from the game client instead (after
 //! `./scripts/build-web.sh` has prepared `web/public/assets`), with
-//! `--eye x,y,z,x,y,z` for a camera position and target.
+//! `--eye x,y,z,x,y,z` for a camera position and target. `--views LIST` takes
+//! many in one run, which saves loading the game for each: a line a still,
+//! `name ex,ey,ez,tx,ty,tz [stand x,z,degrees] [look FILE] [exposure EV]`,
+//! into the folder `--out` (the last two try the hub in another light).
 //!
 //! `--vfx-lab <class or look id>` runs the client's VFX lab (ADR 0130): in a
 //! window that reloads assets/data/visuals.toml and assets/vfx/effects.png
@@ -106,6 +109,8 @@ struct Options {
     client: Option<String>,
     /// A camera position and target for a client still.
     view: Option<(Vec3, Vec3)>,
+    /// A list of views to take in one client run, into the folder `--out`.
+    views: Option<String>,
     /// A class or look id: run the client's VFX lab (ADR 0130).
     vfx_lab: Option<String>,
     /// Whether `--size` was given (the lab's frames default smaller).
@@ -130,6 +135,7 @@ impl Options {
             seed: 7,
             client: None,
             view: None,
+            views: None,
             vfx_lab: None,
             sized: false,
             film: None,
@@ -223,6 +229,7 @@ impl Options {
                         options.view = Some((Vec3::new(ex, ey, ez), Vec3::new(tx, ty, tz)));
                     }
                 }
+                "--views" => options.views = Some(value()),
                 "--seed" => options.seed = value().parse().unwrap_or(7),
                 "--light" => {
                     options.light = match value().as_str() {
@@ -321,17 +328,32 @@ fn main() -> AppExit {
         if let Some(code) = gpu::relaunch(options.gpu.as_deref(), true) {
             std::process::exit(code);
         }
+        let out = options.out.as_deref().unwrap_or("client.png");
+        let views = match &options.views {
+            Some(list) => std::fs::read_to_string(list)
+                .map_err(|error| format!("{list}: {error}"))
+                .and_then(|text| arena_client::still::views(&text, out.as_ref()))
+                .unwrap_or_else(|problem| usage(&problem)),
+            None => vec![arena_client::still::View {
+                out: out.into(),
+                camera: options.view,
+                stand: std::env::var("ARENA_STAND").ok().map(|text| {
+                    let at: Vec<f32> = text.split(',').filter_map(|v| v.parse().ok()).collect();
+                    at.try_into()
+                        .unwrap_or_else(|_| usage("ARENA_STAND is x,z,degrees"))
+                }),
+                ..default()
+            }],
+        };
+        if views.is_empty() {
+            usage("--views names a list with no view in it");
+        }
         // The game itself, lit and drawn by the client's own code.
         arena_client::still::run(arena_client::still::Shot {
-            out: options
-                .out
-                .clone()
-                .unwrap_or_else(|| "client.png".into())
-                .into(),
+            views,
             size: options.size,
             assets: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/public/assets").into(),
             hub: scene == "hub",
-            view: options.view,
         });
         return AppExit::Success;
     }
