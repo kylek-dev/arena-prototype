@@ -131,7 +131,8 @@ sound = "ambience/church"
 names = ["Hub black-minster", "Hub chapel"]
 # The middle of the nave, which is behind the door it is placed by.
 offset = [0.0, 2.0, -12.0]
-level_db = -54.0
+# Barely there, at the user's wish.
+level_db = -62.0
 near = 8.0
 far = 19.0
 voices = 1

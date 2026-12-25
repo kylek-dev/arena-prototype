@@ -65,8 +65,9 @@ alternatives = [
 
 [loops.forge]
 seconds = 25
-use = 1
-# A few single ember pops of the campfire over the bed of coals.
+# The recording, chosen by the user (2026-12-24), under a few single ember
+# pops of the campfire.
+use = 2
 alternatives = [
   { take = "forge-1", from = 0.4, to = 6.2, pieces = 2.6, low = 45, high = 3500, even = 0.8, pops = 7 },
   { library = "witch-fire", from = 110, low = 35, high = 700, even = 0.8, pops = 7 },

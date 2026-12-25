@@ -1,6 +1,6 @@
 # ADR 0199: The hub's ambience and footsteps
 
-Date: 2026-12-24. **Status: accepted in principle at the user's request 2026-12-24; result pending the user's review.** The sounds were chosen by measurement; nobody has heard them yet.
+Date: 2026-12-24. **Status: accepted in principle at the user's request 2026-12-24; sounds heard and accepted by the user the same day, the hub itself still to be heard in the game.** The forge is the recording the user chose; the church is barely audible at their wish.
 
 ## Context
 
