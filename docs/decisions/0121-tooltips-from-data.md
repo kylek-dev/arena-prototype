@@ -178,3 +178,14 @@ The user: "the UI for the tooltips needs to be improved, needs to show the icon 
 
 The facts' rows and order are unchanged.
 
+## Amendment, 2026-12-25: every tooltip rewritten, passive texts and the global cooldown
+
+At the user's request (the text audit; its decisions 1, 2 and 3 accepted by the user, the finished texts pending their review). Quotes of tooltips in the sections above are the texts of their day.
+
+- **Texts.** All 200 shipped tooltips are rewritten: they start with the effect and leave out the story, and what the facts already say (range, cost, cast time, dispel type). The rules of the voice are in ADR 0198.
+- **Off the global cooldown** is part of the Cast fact ("Instant, off the global cooldown"), from the ability's `gcd`, also while the engine gives a live cast time. No tooltip says it (`tooltips_leave_the_global_cooldown_to_the_cast_fact`).
+- **Passives say what they do.** `[[passives]]` gains an optional `text`, plain words without placeholders, since a passive's effects have none; `passive_texts_match_the_data` writes each text from the data's numbers and names and compares. A passive that only bears a passive ability of its own name (Arterial Surge, Brimming, Sun Tithe, White Heat) has no `text`: its generated row names the `ability`, and the page fills that tooltip. The class guide shows them, the one place that lists passives; the spellbook shows passive abilities with their tooltips, as before.
+- **Openers and rules.** "Ground target, radius 5 m." and "Enemy or friendly target." open only a description built from the effects, not a template, which says it itself. Charges are only in the Cooldown fact. The line for `free_at_aura` is gone: Shade Pact's tooltip says it.
+- **`{zone_control}`** (ability): how long the first crowd control among a zone's rules lasts (`3 seconds`): Congealing Pool, whose root had no time in its tooltip.
+- **Typed words** that stand for numbers ("half of it", "twice the Dread") are held to the data by `typed_tooltip_words_match_the_data`.
+- **No rules change:** nothing in the simulation reads a tooltip or a passive's `text`. `RULES_VERSION` stays; the data version changes, as with any data edit, so page, client and world server must be deployed together.

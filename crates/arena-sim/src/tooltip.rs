@@ -114,6 +114,9 @@ pub const PLACEHOLDERS: &[(&str, Scope)] = &[
     // (`3 m`), and the dispel type of what it lays, the ability's
     // (`Magic`).
     ("zone_linger", Scope::Ability),
+    // How long the first crowd control among a lasting zone's rules lasts
+    // (Congealing Pool's root): `3 seconds`.
+    ("zone_control", Scope::Ability),
     ("zone_pull", Scope::Ability),
     ("zone_dispel", Scope::Ability),
     // The Wildkeeper's (step f): how near its companion a relayed
@@ -755,6 +758,9 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
             matches!(effect, EffectData::MovementSpeed { percent, duration_ms, .. }
                 if *percent < 0 && *duration_ms > 0)
         }),
+        "zone_control" => {
+            zone_effects(ability).any(|effect| matches!(effect, EffectData::ApplyCC { .. }))
+        }
         "zone_pull" => zone_effects(ability).any(|effect| {
             matches!(effect, EffectData::Pull { distance_mm, .. }
                 | EffectData::Knockback { distance_mm, .. } if *distance_mm > 0)

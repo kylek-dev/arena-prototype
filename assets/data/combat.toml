@@ -338,7 +338,7 @@ id = "Lifeblood"
 id = "break_free"
 name = "Break Free"
 # Its tooltip (ADR 0121): placeholders are filled from the data.
-tooltip = "Break out of a stun, incapacitate or fear. Usable while controlled and off the global cooldown; roots, slows and silences stay."
+tooltip = "Breaks a stun, incapacitate or fear, but not a root, slow or silence. Usable while silenced."
 # Its painted icon (ADR 0120); every shared ability names one.
 icon_id = "break-free"
 target_type = "Self"

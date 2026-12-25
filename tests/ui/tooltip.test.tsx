@@ -1,6 +1,6 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished } from "vitest";
 import { Hint, TooltipCard, TooltipProvider } from "../../web/src/ui/Tooltip";
 import { SpellDetails } from "../../web/src/features/abilities/SpellDetails";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
@@ -11,7 +11,7 @@ import { engine, interaction } from "../../web/src/state/session";
 import { snapshot } from "./fixtures";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
 import { spellFacts } from "../../web/src/domain/abilities/tooltip-template";
-import { spellRow } from "../../web/src/domain/casting";
+import { type SpellRow, spellRow } from "../../web/src/domain/casting";
 import { SPELLS as SPELL_ROWS } from "../../web/src/generated/spells.js";
 
 afterEach(cleanup);
@@ -106,10 +106,15 @@ it("shows the data's facts, live while a buff changes the spell, and no status w
 });
 
 it("writes the player's own cast time in the description too (ADR 0168)", () => {
-  const spell = SPELL_ROWS.find(
-    (row) => row.castMs > 0 && !row.channel && row.tooltip?.includes("It takes {cast} to cast"),
-  );
-  if (!spell) throw new Error("no ability describes its cast time");
+  // No shipped tooltip repeats the Cast fact, so one is lent for the test.
+  const spell = SPELL_ROWS.find((row) => row.castMs > 0 && !row.channel) as {
+    -readonly [K in keyof SpellRow]: SpellRow[K];
+  };
+  const shipped = spell.tooltip;
+  onTestFinished(() => {
+    spell.tooltip = shipped;
+  });
+  spell.tooltip = "It takes {cast} to cast.";
   const live = {
     cooldown: 0,
     maxCooldown: 0,

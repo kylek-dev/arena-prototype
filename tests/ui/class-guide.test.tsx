@@ -162,6 +162,7 @@ describe("one class's guide", () => {
       for (const [index, passive] of passives.entries()) {
         const item = items[index] as HTMLElement;
         expect(item.textContent).toContain(passive.name);
+        expect(item.querySelector(".class-guide-passive-text")?.textContent).toBe(passive.text);
         if (passive.icon)
           expect(item.querySelector(".spell-icon")?.getAttribute("src")).toBe(passive.icon.x1);
         else expect(item.querySelector(".spell-symbol")?.textContent).toBe(passive.symbol);

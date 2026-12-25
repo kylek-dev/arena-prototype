@@ -221,7 +221,7 @@ it("names each unit's class in its tooltip, never in the frame", () => {
   );
   const tooltip = screen.getByRole("tooltip");
   expect(within(tooltip).getByText("Class")).toBeTruthy();
-  expect(within(tooltip).getByText("PlagueDoctor")).toBeTruthy();
+  expect(within(tooltip).getByText("Plague Doctor")).toBeTruthy();
 });
 
 const STUN: Aura = {

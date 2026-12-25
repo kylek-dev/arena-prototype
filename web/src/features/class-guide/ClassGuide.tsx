@@ -12,6 +12,7 @@ import {
   roleLine,
 } from "../../domain/classes";
 import type { ClassRow } from "../../generated/spells.js";
+import { markNumbers } from "../../ui/Tooltip";
 import { SpellTooltip } from "../abilities/SpellDetails";
 import { SpellIcon } from "../abilities/SpellIcon";
 import { ClassEmblem } from "./ClassEmblem";
@@ -27,9 +28,10 @@ function colourStyle(row: Pick<ClassRow, "colour">) {
  * (once prepared) and its name in the class colour, who it is, its role
  * and resource, how to play, strengths, weaknesses and how to beat it,
  * then every ability of its kit with its icon and its tooltip filled at the
- * class's own pool, and its passives with their icons. Parts a class in
- * development has not written yet are left out. Without its `heading` where
- * the class is named already. Pure, so tests render it with any row. */
+ * class's own pool, and its passives with their icons and what they do.
+ * Parts a class in development has not written yet are left out. Without its
+ * `heading` where the class is named already. Pure, so tests render it with
+ * any row. */
 export function ClassGuide({ row, heading = true }: { row: ClassRow; heading?: boolean }) {
   const guide = row.guide;
   const notice = guideNotice(row);
@@ -117,7 +119,12 @@ export function ClassGuide({ row, heading = true }: { row: ClassRow; heading?: b
                 <span className="class-guide-icon" aria-hidden="true">
                   <SpellIcon spell={passive} />
                 </span>
-                <span className="class-guide-passive-name">{passive.name}</span>
+                <div>
+                  <span className="class-guide-passive-name">{passive.name}</span>
+                  {passive.text && (
+                    <p className="class-guide-passive-text">{markNumbers(passive.text)}</p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
