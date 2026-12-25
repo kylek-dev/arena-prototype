@@ -1078,3 +1078,5 @@ Automated tests only: no browser was run.
 - auto attacking with your back turned: the swings wait and the line shows, again every 2.5 seconds; turning round swings at once;
 - whether the line is too much in a fight where enemies run through you.
 Automated tests only: no browser was run.
+
+2026-12-24: **built, pending the user's look.** One home for each thing ([ADR 0192](decisions/0192-one-home-for-each-thing.md), BROWSER.md scenario 134): class and guide in the Character window, ranked standings in Play, 120 bag slots with the drop rates over them, no Collection, Forge or Weapons. The agent looked at every changed window in headless Chrome from the dev labs over a fixture door, at 1920×1080 and 1024×600; no logged-in game session was run.

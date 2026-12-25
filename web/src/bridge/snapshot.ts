@@ -1200,7 +1200,8 @@ declare global {
       readInput: () => number[];
       readHover?: () => number[];
       readGraphics?: () => number[];
-      readWeapons?: () => number[];
+      /** Whether the player's weapon rests on the back. */
+      readSheathed?: () => boolean;
       readLighting?: () => number[];
       readMap?: () => unknown[];
       readAppearance?: () => unknown[];

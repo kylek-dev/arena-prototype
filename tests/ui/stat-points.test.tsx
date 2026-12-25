@@ -89,20 +89,9 @@ describe("the Stats section", () => {
   it("keeps one build per class", () => {
     render(<StatPoints />);
     slide("Critical strike", 0);
-    expect(screen.getByRole("heading", { name: /Stats · Gladiator/ })).toBeTruthy();
     act(() => classChoice.set("nightblade"));
-    expect(screen.getByRole("heading", { name: /Stats · Nightblade/ })).toBeTruthy();
     expect(reset().disabled).toBe(true);
     expect(buildOf(PLAYER_DEFAULT_CLASS).crit).toBe(0);
-  });
-
-  it("says that a match keeps its stats, and a hub world does not", () => {
-    const state = createStore<LinkState>({ phase: "open", attempt: 0, ended: null, status: null });
-    networkLink.set({ state } as unknown as Link);
-    render(<StatPoints />);
-    expect(screen.getByText(/apply from your next match/)).toBeTruthy();
-    act(() => state.set({ ...state.get(), world: true }));
-    expect(screen.queryByText(/apply from your next match/)).toBeNull();
   });
 
   it("never keeps a build over the budget", () => {
@@ -124,7 +113,16 @@ describe("the Character window's stats", () => {
   it("are there for a guest, beside the log-in line", async () => {
     await show({ account: null, admin: false, login: true, handle: null, rename_at: null });
     expect(screen.getByText(/Log in on the launcher page/)).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Stats" })).toBeTruthy();
+    expect(screen.getByRole("slider", { name: "Defense points" })).toBeTruthy();
+  });
+
+  it("say that a match keeps its class and stats, and a hub world does not", async () => {
+    const state = createStore<LinkState>({ phase: "open", attempt: 0, ended: null, status: null });
+    networkLink.set({ state } as unknown as Link);
+    await show({ account: null, admin: false, login: true, handle: null, rename_at: null });
+    expect(screen.getByText(/apply from your next match/)).toBeTruthy();
+    act(() => state.set({ ...state.get(), world: true }));
+    expect(screen.queryByText(/apply from your next match/)).toBeNull();
   });
 });
 

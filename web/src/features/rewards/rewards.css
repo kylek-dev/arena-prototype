@@ -216,9 +216,6 @@
   font-size: 11px;
   color: var(--gray-11);
 }
-.inventory-count {
-  margin: 0;
-}
 .inventory-status {
   margin: 0;
   min-height: 1.4em;
@@ -233,16 +230,85 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
-.inventory-odds summary {
-  cursor: var(--cursor-game-set);
-  font-size: 13px;
-}
-.inventory-odds ul {
-  margin: 6px 0;
-  padding-left: 18px;
+
+/* The published drop rates: a quiet line that opens onto the numbers. */
+.drop-rates {
   display: grid;
-  gap: 4px;
+  gap: 6px;
   font-size: 12px;
+}
+.drop-rates-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+  color: var(--gray-11);
+}
+.drop-rates-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  color: inherit;
+  background: none;
+  border: 0;
+  font: inherit;
+  cursor: var(--cursor-game-set);
+}
+.drop-rates-toggle::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  margin-top: -3px;
+  border: solid var(--pal-gold-4);
+  border-width: 0 1.5px 1.5px 0;
+  rotate: 45deg;
+}
+.drop-rates-toggle[aria-expanded="true"]::after {
+  margin-top: 3px;
+  rotate: 225deg;
+}
+.drop-rates-toggle:is(:hover, [aria-expanded="true"]) {
+  color: var(--pal-gold-5);
+}
+.drop-rates-toggle:focus-visible {
+  outline: 2px solid var(--pal-gold-4);
+  outline-offset: 2px;
+}
+.drop-rates-tables {
+  display: grid;
+  gap: 10px;
+  padding: 10px 12px;
+}
+.drop-rates-tables[hidden] {
+  display: none;
+}
+.drop-rates-tables h4 {
+  margin: 0 0 3px;
+  color: var(--pal-gold-4);
+  font-size: 12px;
+  font-weight: 600;
+}
+.drop-rates-tables dl {
+  margin: 0;
+}
+.drop-rates-tables dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  line-height: 18px;
+}
+.drop-rates-tables dt {
+  color: var(--rarity, var(--gray-12));
+}
+.drop-rates-tables dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.drop-rates-tables p {
+  margin: 0;
+  color: var(--gray-11);
 }
 
 /* An item's icon: its painted square, or a tile in its rarity's colour
@@ -274,42 +340,11 @@
   color: var(--rarity, var(--gray-12));
 }
 
-/* Rows of items (Collection): a small icon, the name in
-   its rarity's colour, whether it is owned at the right. */
-.item-rows {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 2px;
-}
-.item-row {
-  display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
-  padding: 3px 8px 3px 3px;
-  font-size: 13px;
-}
-.item-row > .item-icon {
-  width: 34px;
-  height: 34px;
-  box-shadow: 0 0 0 1px var(--pal-obsidian-1);
-}
-.item-kind {
-  color: var(--gray-11);
-  font-size: 12px;
-}
-
-/* The bags: square slots like the action bar's (the stone kit's), a
-   filled one ringed in its rarity's colour. */
+/* The bags: square slots like the action bar's (the stone kit's), as wide as
+   the window lets them, a filled one ringed in its rarity's colour. The size
+   is the dragged picture's. */
 .bags {
   --bag-slot-size: 40px;
-}
-.bags-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }
 .bags-count {
   font-variant-numeric: tabular-nums;
@@ -317,14 +352,12 @@
 .bag-grid {
   display: grid;
   gap: 2px;
-  justify-content: start;
-  justify-self: start;
   padding: 4px;
 }
 .bag-slot {
   position: relative;
-  width: var(--bag-slot-size);
-  height: var(--bag-slot-size);
+  width: 100%;
+  aspect-ratio: 1;
   box-sizing: border-box;
   touch-action: none;
   user-select: none;

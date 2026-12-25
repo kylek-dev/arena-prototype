@@ -1,5 +1,7 @@
 # ADR 0124: Class guide screen
 
+Changed by [ADR 0192](0192-one-home-for-each-thing.md) (2026-12-24): the guide is a tab of the Character window, without Previous, Next and its own list.
+
 Date: 2026-12-13. **Status: proposed (implemented on `auto/class-guide`, slice 2.5 of [the class kits plan](../../planning/CLASS-KITS-PLAN.md)); the look is pending the user's review ([UI-REVIEW.md](../UI-REVIEW.md)).** Builds on [ADR 0091](0091-class-kits-and-tunable-combat-data.md) (class colours), [ADR 0092](0092-combat-data-files.md) (class data files), [ADR 0097](0097-class-choice.md) (the class picker, which deferred this guide), [ADR 0099](0099-melee-auto-attacks.md) (test fixtures), [ADR 0112](0112-stealth.md) (hidden units), [ADR 0120](0120-icon-ids-and-the-icon-pipeline.md) (icons) and [ADR 0121](0121-tooltips-from-data.md) (tooltips from data). Answers part of [GAME.md](../GAME.md) question 5: how players learn the kits, and what beat them.
 
 ## Context

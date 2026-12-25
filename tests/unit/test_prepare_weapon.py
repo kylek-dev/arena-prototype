@@ -1,4 +1,4 @@
-"""Renderer-free regressions for the actual Blender export/build adaptation."""
+"""Renderer-free regressions for shipping the finished weapons."""
 
 import importlib.util
 import json
@@ -35,6 +35,10 @@ class WeaponExportTests(unittest.TestCase):
             (source / 'great' / 'great.glb').write_bytes(marked)
             self.assertEqual(prepare.finished_weapons(source, target), ['great'])
             self.assertEqual((target / 'great.glb').read_bytes(), marked)
+            # A weapon taken out of the game leaves an older build's assets too.
+            (target / 'old.glb').write_bytes(marked)
+            prepare.finished_weapons(source, target)
+            self.assertEqual([p.name for p in target.iterdir()], ['great.glb'])
             (source / 'empty').mkdir()
             with self.assertRaisesRegex(ValueError, 'empty.glb is missing'):
                 prepare.finished_weapons(source, target)
@@ -59,14 +63,6 @@ class WeaponExportTests(unittest.TestCase):
         # The user's decision of 2026-12-21 (ADR 0150): the glow draws exactly the marked part.
         for folder in sorted((ROOT / 'assets/weapons').iterdir()):
             self.assertEqual(prepare.glow_parts((folder / f'{folder.name}.glb').read_bytes()), ['Glow'], folder.name)
-        staff = prepare.glow_parts(prepare.staff_glb((ROOT / 'assets/Aetherthorn.glb').read_bytes()))
-        self.assertEqual(staff, ['Glow.Primary six sided power crystal'])
-        glaive = prepare.glow_parts(prepare.weapon_glb((ROOT / prepare.SOURCE).read_bytes()))
-        for side in ('Dawn', 'Dusk'):
-            self.assertIn(f'Glow.{side} swept blade', glaive)
-            self.assertIn(f'Glow.{side} jade face.001', glaive)
-            self.assertNotIn(f'Glow.{side} armored root', glaive)
-        self.assertEqual(len(glaive), 30)
 
     def test_the_tracked_greatsword_is_a_finished_weapon(self):
         glb = ROOT / 'assets/weapons/gladiator-greatsword/gladiator-greatsword.glb'
@@ -98,68 +94,3 @@ class WeaponExportTests(unittest.TestCase):
         self.assertLess(bottom, -0.1)
         self.assertTrue(all(k not in doc['nodes'][i] for i in (root, *doc['nodes'][root]['children'])
                             for k in ('translation', 'rotation', 'scale', 'matrix')))
-
-    def test_staff_keeps_only_complete_weapon_hierarchy_and_preserves_source(self):
-        path = ROOT / 'assets/Aetherthorn.glb'
-        source = path.read_bytes()
-        original, binary = document(source)
-        result = prepare.staff_glb(source)
-        game, game_binary = document(result)
-        self.assertEqual(len(result), struct.unpack_from('<I', result, 8)[0])
-        self.assertEqual(binary, game_binary)
-        self.assertEqual(game['materials'], original['materials'])
-        self.assertEqual(game['scenes'][0]['nodes'], [0])
-        self.assertEqual(game['nodes'][0]['name'], 'Crystal Staff')
-        children = game['nodes'][0]['children']
-        self.assertEqual(children, list(range(1, len(game['nodes']))))
-        names = {node['name'] for node in game['nodes']}
-        self.assertTrue({'Glow.Primary six sided power crystal', 'Gold pointed ferrule', 'Long wrapped handgrip'} <= names)
-        self.assertFalse({'Cube', 'Display plinth', 'Plinth gold rim'} & names)
-        self.assertTrue(all('mesh' in game['nodes'][i] for i in children))
-        self.assertEqual(source, path.read_bytes())
-
-    def test_staff_rejects_missing_root_and_presentation_geometry(self):
-        source = (ROOT / 'assets/Aetherthorn.glb').read_bytes()
-        original, _ = document(source)
-        for replacement in ['Unrelated', 'Display plinth']:
-            data = json.loads(json.dumps(original))
-            node = next(n for n in data['nodes'] if n['name'] == ('Crystal Staff' if replacement == 'Unrelated' else 'Tapered lacquer shaft'))
-            node['name'] = replacement
-            payload = json.dumps(data).encode()
-            payload += b' ' * (-len(payload) % 4)
-            wrong = struct.pack('<IIIII', 0x46546C67, 2, 20 + len(payload), len(payload), 0x4E4F534A) + payload
-            with self.assertRaises(ValueError):
-                prepare.staff_glb(wrong)
-
-    def test_actual_export_keeps_weapon_materials_and_binary_but_no_studio(self):
-        source = (ROOT / prepare.SOURCE).read_bytes()
-        original, binary = document(source)
-        result = prepare.weapon_glb(source)
-        game, game_binary = document(result)
-        self.assertEqual(binary, game_binary)
-        self.assertEqual(len(result), struct.unpack_from('<I', result, 8)[0])
-        self.assertEqual(len(game['scenes']), 1)
-        self.assertEqual(game['scene'], 0)
-        self.assertEqual(game['scenes'][0]['nodes'], list(range(len(game['nodes']))))
-        names = {node['name'] for node in game['nodes']}
-        self.assertTrue({'Central handgrip', 'Glow.Dawn swept blade', 'Glow.Dusk swept blade'} <= names)
-        self.assertFalse({'Cube', 'Backdrop', 'Hero camera'} & names)
-        self.assertTrue(all('mesh' in n and 'camera' not in n and 'children' not in n for n in game['nodes']))
-        self.assertEqual(game['materials'], original['materials'])
-        self.assertEqual(game['extensionsUsed'], original['extensionsUsed'])
-        bounds = [game['accessors'][p['attributes']['POSITION']] for n in game['nodes'] for p in game['meshes'][n['mesh']]['primitives']]
-        self.assertAlmostEqual(max(a['max'][0] for a in bounds) - min(a['min'][0] for a in bounds), 9.3, places=5)
-        self.assertEqual(source, (ROOT / prepare.SOURCE).read_bytes())
-
-    def test_invalid_export_is_rejected_instead_of_shipping_the_wrong_scene(self):
-        with self.assertRaises(ValueError):
-            prepare.weapon_glb(struct.pack('<III', 0, 2, 12))
-        source = (ROOT / prepare.SOURCE).read_bytes()
-        original, _ = document(source)
-        for scene in original['scenes']:
-            scene['name'] = 'Unrelated scene'
-        payload = json.dumps(original).encode()
-        payload += b' ' * (-len(payload) % 4)
-        wrong = struct.pack('<IIIII', 0x46546C67, 2, 20 + len(payload), len(payload), 0x4E4F534A) + payload
-        with self.assertRaisesRegex(ValueError, 'named Verdant Eclipse scene'):
-            prepare.weapon_glb(wrong)

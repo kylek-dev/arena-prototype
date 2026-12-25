@@ -2,7 +2,7 @@ import { clearInventory, loadInventory } from "../state/inventory";
 import { adaptSnapshot, needsImmediateDelivery } from "../bridge/snapshot";
 import { loadEngine } from "../bridge/loader";
 import { readGraphics } from "../state/graphics";
-import { readWeapons } from "../state/weapons";
+import { sheathed } from "../state/sheath";
 import { readLighting } from "../state/lighting";
 import { loadStartupMap, onMapStatus, readMap } from "../state/map-editor";
 import {
@@ -170,7 +170,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     readInput: router.sample,
     readHover: unitHover.read,
     readGraphics,
-    readWeapons,
+    readSheathed: sheathed.get,
     readLighting,
     readMap,
     readAppearance,

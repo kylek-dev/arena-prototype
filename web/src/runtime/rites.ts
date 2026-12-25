@@ -23,7 +23,7 @@ import type { Entity } from "../domain/units/selection";
 import { resolveUnit, type UnitTag } from "../domain/units/tags";
 import { config } from "../state/config";
 import { blocksGameplay, draggingSpell, engine, error, focus } from "../state/session";
-import { drawWeapon } from "../state/weapons";
+import { drawWeapon } from "../state/sheath";
 import { beginCast, rejectCast } from "./cast-feedback";
 import { input, unitRoster } from "./commands";
 import { targetEnemyFor } from "./tab-targeting";

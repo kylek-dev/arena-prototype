@@ -1,0 +1,97 @@
+/* A class shown in one line (ADR 0192): its emblem, a square tile edged in
+   dark night stone, its name in the class colour (`--class-colour`, a
+   palette swatch) and a line of detail under it. */
+.class-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 10px;
+  min-width: 0;
+  text-align: left;
+}
+.class-label-emblem {
+  grid-row: 1 / span 2;
+  display: block;
+  width: 36px;
+  height: 36px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--pal-night-1);
+}
+.class-label-emblem .class-emblem {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.class-label-name,
+.class-label-detail {
+  grid-column: 2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.class-label-name {
+  align-self: end;
+  color: var(--class-colour);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.02em;
+}
+.class-label-detail {
+  align-self: start;
+  color: var(--gray-11);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+/* The dropdown in the Character window. */
+.class-choice {
+  display: grid;
+  gap: 6px;
+}
+.overlay-theme .class-select {
+  width: 100%;
+  min-height: 50px;
+  padding: 6px 12px 6px 7px;
+}
+.class-select > button {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: 0;
+}
+.overlay-theme .class-select::picker(select) {
+  max-height: min(620px, 80vh);
+}
+.overlay-theme .class-select optgroup {
+  color: var(--pal-gold-4);
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 400;
+}
+.overlay-theme .class-select option {
+  padding: 4px 10px 4px 6px;
+  font-family: var(--font-text);
+}
+.class-select option:disabled .class-label {
+  opacity: 0.55;
+}
+.class-choice-error {
+  margin: 0;
+  color: var(--red-11);
+  font-size: 12px;
+}
+
+/* The class in Play, a custom lobby and a challenge, with its Change button. */
+.class-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+}

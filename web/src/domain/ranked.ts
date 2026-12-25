@@ -99,6 +99,29 @@ export function standingText(standing: RankStanding) {
   return `Placements · ${done} of ${PLACEMENTS} played`;
 }
 
+/** The standing in bracket `mode`; unrated where nothing is recorded. */
+export function standingIn(standings: RankedStandings, mode: QueueMode): RankStanding {
+  return (
+    standings.brackets.find((bracket) => bracket.mode === mode) ?? {
+      mode,
+      points: null,
+      tier: null,
+      division: null,
+      played: 0,
+      placementsLeft: PLACEMENTS,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+    }
+  );
+}
+
+/** A bracket's matches this season: `9 won · 5 lost`, with any drawn. */
+export function recordText(standing: Pick<RankStanding, "wins" | "losses" | "draws">) {
+  const drawn = standing.draws ? ` · ${standing.draws} drawn` : "";
+  return `${standing.wins} won · ${standing.losses} lost${drawn}`;
+}
+
 /** A bracket's standing laid out for the queue panel's bracket rows. */
 export type BracketStanding =
   | { kind: "placed"; tier: string; points: number }

@@ -8,7 +8,11 @@ import { matchHistory } from "../../web/src/state/match-history";
 import { inventory } from "../../web/src/state/inventory";
 import { InventoryWindow } from "../../web/src/features/rewards/InventoryWindow";
 import { CharacterWindow } from "../../web/src/features/character/CharacterWindow";
-import { inventoryTab } from "../../web/src/state/windows";
+import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
+import { matchQueue } from "../../web/src/state/network";
+import { rankedChosen } from "../../web/src/state/ranked";
+import { inventoryTab, playTab } from "../../web/src/state/windows";
+import { fakeQueue } from "./fake-queue";
 import { inventoryUnseen } from "../../web/src/state/progress";
 
 type Reply = { status: number; body?: unknown } | "offline";
@@ -508,7 +512,7 @@ it("shows the match history, each match opening into both teams' scores", async 
   expect(within(table).getByText("Opponents")).toBeTruthy();
 });
 
-it("the in-game Inventory window shows its tabs, the level and currencies under them, and the collection; the Character window the ranked standings", async () => {
+it("the Inventory window shows the level and currencies, the Character window the name and level, and Play's ranked queue each bracket's standing", async () => {
   const { account } = fakeAccount({ "/api/auth/me": { status: 200, body: ROOK } });
   await account.refresh();
   const odds = {
@@ -591,31 +595,20 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   });
   // A new item is marked until the window opens.
   inventoryUnseen.set(true);
-  inventoryTab.set("collection");
+  inventoryTab.set("bags");
   const shown = render(<InventoryWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
   expect(inventoryUnseen.get()).toBe(false);
-  // The ranked standings left the inventory for the Character window.
   expect(fetched).toEqual(["/api/inventory"]);
   const dialog = () => screen.getByRole("dialog", { name: "Inventory" });
-  expect(within(dialog()).queryByRole("region", { name: "Ranked" })).toBeNull();
-  const tabs = within(dialog()).getAllByRole("tab");
-  expect(tabs).toHaveLength(5);
-  ["Bags", "Infusions", "Forge", "Titles", "Collection"].forEach((name, i) =>
-    expect(within(dialog()).getByRole("tab", { name: new RegExp(`^${name}`) })).toBe(tabs[i]),
-  );
-  within(dialog()).getByText(/^0 of \d+ items collected/);
   shown.unmount();
   const character = render(<CharacterWindow />, { wrapper: TooltipProvider });
   await act(async () => {});
-  expect(fetched.sort()).toEqual(["/api/inventory", "/api/inventory", "/api/ranked"]);
+  // The ranked standings left this window for the Play window (ADR 0192).
+  expect(fetched).toEqual(["/api/inventory", "/api/inventory"]);
   const sheet = screen.getByRole("dialog", { name: "Character" });
   expect(within(sheet).getByRole("heading", { level: 3, name: "Rook" })).toBeTruthy();
-  const rankedRows = within(sheet).getByRole("region", { name: "Ranked" });
-  expect(rankedRows.textContent).toContain("Vanguard II · 1450 points");
-  expect(rankedRows.textContent).toContain("9 won · 5 lost");
-  expect(rankedRows.textContent).toContain("Placements · 2 of 5 played");
-  expect(rankedRows.textContent).toContain("Unrated");
+  expect(within(sheet).queryByText(/ranked/i)).toBeNull();
   expect(
     within(sheet).getByRole("meter", { name: "Experience" }).getAttribute("aria-valuetext"),
   ).toBe("Level 3 · 50 / 1,200");
@@ -630,14 +623,24 @@ it("the in-game Inventory window shows its tabs, the level and currencies under 
   expect(currencies.textContent).toContain("Marks1,240");
   expect(currencies.textContent).toContain("(60 / 1,000 this week)");
   expect(currencies.textContent).toContain("Materials45");
-  expect(within(dialog()).getByText("2 of 24 items collected.")).toBeTruthy();
-  // One list: the two owned first, the rarer before the other.
-  const items = within(within(dialog()).getByRole("list", { name: "All items" })).getAllByRole(
-    "listitem",
-  );
-  expect(items.map((row) => row.dataset.owned).slice(0, 3)).toEqual(["true", "true", "false"]);
-  expect(items[0].textContent).toContain("Quell: Frostbind");
-  expect(items[0].className).toContain("rarity-epic");
-  expect(within(dialog()).getByText("Drop rates")).toBeTruthy();
-  expect(within(dialog()).getByText(/A drop is certain after 5 matches/)).toBeTruthy();
+  cleanup();
+  const fake = fakeQueue();
+  matchQueue.set(fake.queue);
+  playTab.set("queue");
+  rankedChosen.set(true);
+  render(<PlayWindow />, { wrapper: TooltipProvider });
+  await act(async () => {});
+  expect(fetched).toContain("/api/ranked");
+  const solo = screen.getByRole("button", {
+    name: "Ranked 1v1, Vanguard II · 1450, 9 won · 5 lost",
+  });
+  expect(solo.textContent).toContain("9 won · 5 lost");
+  // A bracket never played has no record to show.
+  const pair = screen.getByRole("button", { name: /^Ranked 2v2, Unrated/ });
+  expect(pair.textContent).not.toContain("won");
+  expect(
+    screen.getByRole("button", { name: /^Ranked 3v3, Placements · 2 of 5/ }).textContent,
+  ).toContain("1 won · 1 lost");
+  rankedChosen.set(false);
+  matchQueue.set(null);
 });

@@ -75,8 +75,8 @@
   min-height: 0;
 }
 /* The tab row keeps its height. Radix's list scrolls sideways, so as a
-   flex item it may shrink to nothing: a tall panel (the Class tab's
-   picker) then slid up over the tabs. Only the panel gives way, from a
+   flex item it may shrink to nothing: a tall panel then slid up over
+   the tabs. Only the panel gives way, from a
    zero basis, and scrolls. */
 .play-tabs-list {
   flex: none;
@@ -200,6 +200,7 @@
   color: var(--pal-gold-5);
 }
 .play-bracket-party,
+.play-bracket-record,
 .play-bracket-points {
   color: var(--gray-11);
   font-size: 13px;
@@ -218,11 +219,4 @@
 .play-bracket-pips > span[data-done] {
   background: var(--pal-gold-3);
   border-color: var(--pal-gold-4);
-}
-/* The Play window's rows and its class line stand on the ground itself. */
-.play-class {
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
 }

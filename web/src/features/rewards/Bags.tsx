@@ -1,4 +1,3 @@
-import { Text } from "@radix-ui/themes";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { BAG_COLUMNS, physicalItems } from "../../domain/bags";
 import {
@@ -12,10 +11,15 @@ import {
 import { bagLayouts, bagSlotsFor, keepBagSlots, moveBagItem } from "../../state/bags";
 import { useStore } from "../../state/store";
 import { Hint, TooltipCard } from "../../ui/Tooltip";
+import { DropRates } from "./DropRates";
 import { ItemIcon } from "./ItemIcon";
 
 /** Pixels a press must travel before it becomes a drag (the action bar's). */
 const DRAG_THRESHOLD = 4;
+/** A dragged item within this many pixels of the panel's top or bottom edge
+ * scrolls it, by at most this many pixels a frame. */
+const EDGE = 48;
+const EDGE_STEP = 9;
 
 type Drag = { from: number; x: number; y: number };
 
@@ -28,12 +32,26 @@ function slotAt(x: number, y: number): number | null {
   return slot ? Number(slot.dataset.bagSlot) : null;
 }
 
+/** Scrolls the panel `inside` is in while `y` is near its edge; returns how
+ * far, 0 when nothing moved. */
+function edgeScroll(inside: Element | null, y: number): number {
+  const panel = inside?.closest(".play-tab-panel");
+  if (!panel) return 0;
+  const { top, bottom } = panel.getBoundingClientRect();
+  const into = y < top + EDGE ? y - top - EDGE : y > bottom - EDGE ? y - bottom + EDGE : 0;
+  if (into === 0) return 0;
+  const before = panel.scrollTop;
+  panel.scrollTop += Math.max(-1, Math.min(1, into / EDGE)) * EDGE_STEP;
+  return panel.scrollTop - before;
+}
+
 /** The bags (ADR 0153): the physical items in a grid of square slots,
- * arranged like the action bars. Drag an item to another slot to move it,
+ * arranged like the action bars, which scrolls in its panel. Drag an item to another slot to move it,
  * onto an item to swap them; or from the keyboard, Enter picks an item up,
  * the arrow keys choose a slot, Enter puts it there and Escape puts it
  * back. The arrangement is kept per account in this browser. A search dims
- * what it does not find, so nothing leaves its place. */
+ * what it does not find, so nothing leaves its place, and scrolls to the
+ * first item it does. */
 export function Bags({
   read,
   account,
@@ -61,6 +79,15 @@ export function Bags({
   const ending = useRef<(() => void) | null>(null);
   useEffect(() => () => ending.current?.(), []);
   const focused = Math.min(focus, slots.length - 1);
+  const asked = query.trim();
+  const isFound = (id: string | null) => {
+    const item = byId.get(id ?? "");
+    return !!item && itemMatches(asked, item);
+  };
+  const firstFound = asked ? slots.findIndex(isFound) : -1;
+  useEffect(() => {
+    if (firstFound >= 0) buttons.current[firstFound]?.scrollIntoView?.({ block: "nearest" });
+  }, [firstFound]);
 
   function place(from: number, to: number) {
     const moving = byId.get(slots[from] ?? "");
@@ -80,10 +107,19 @@ export function Bags({
     ending.current?.();
     const start = { x: event.clientX, y: event.clientY, pointerId: event.pointerId };
     let moved = false;
+    // The slot under a pointer held at the edge changes as the bags scroll.
+    let at = start;
+    let frame = 0;
+    const scroll = () => {
+      if (edgeScroll(buttons.current[index], at.y) !== 0) setOver(slotAt(at.x, at.y));
+      frame = requestAnimationFrame(scroll);
+    };
     const move = (e: globalThis.PointerEvent) => {
       if (e.pointerId !== start.pointerId) return;
       if (!moved && Math.hypot(e.clientX - start.x, e.clientY - start.y) < DRAG_THRESHOLD) return;
+      if (!moved) frame = requestAnimationFrame(scroll);
       moved = true;
+      at = { ...start, x: e.clientX, y: e.clientY };
       setDrag({ from: index, x: e.clientX, y: e.clientY });
       setOver(slotAt(e.clientX, e.clientY));
     };
@@ -96,6 +132,7 @@ export function Bags({
       end();
     };
     const end = () => {
+      cancelAnimationFrame(frame);
       document.removeEventListener("pointermove", move, true);
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", end, true);
@@ -166,26 +203,21 @@ export function Bags({
   const dragged = drag ? byId.get(slots[drag.from] ?? "") : undefined;
   return (
     <section className="bags" aria-label="Bags">
-      <div className="bags-head">
-        <Text size="1" color="gray">
-          {used === 0
-            ? "Dyes and banners you win land here."
-            : "Drag to move or swap. Enter picks up and places."}
-        </Text>
-        <Text size="1" color="gray" className="bags-count">
+      <DropRates odds={read.odds}>
+        <span className="bags-count" aria-label={`${used} of ${slots.length} slots used`}>
           {used} / {slots.length}
-        </Text>
-      </div>
-      {query.trim() && !items.some((item) => itemMatches(query, item)) && (
+        </span>
+      </DropRates>
+      {asked && firstFound < 0 && (
         <p className="search-nothing" role="status">
-          Nothing in your bags matches “{query.trim()}”.
+          Nothing in your bags matches “{asked}”.
         </p>
       )}
       <div
         className="bag-grid kit-well"
         role="group"
         aria-label="Bag slots"
-        style={{ gridTemplateColumns: `repeat(${BAG_COLUMNS}, var(--bag-slot-size))` }}
+        style={{ gridTemplateColumns: `repeat(${BAG_COLUMNS}, minmax(0, 1fr))` }}
       >
         {slots.map((id, index) => {
           const item = id ? byId.get(id) : undefined;
@@ -199,7 +231,7 @@ export function Bags({
               className={[
                 "bag-slot kit-slot",
                 item ? `rarity-${item.rarity}` : "empty",
-                item && !itemMatches(query, item) ? "unmatched" : "",
+                item && asked && !isFound(id) ? "unmatched" : "",
                 held === index || drag?.from === index ? "lifted" : "",
                 over === index && drag && drag.from !== index ? "drop-target" : "",
                 held !== null && held !== index && focused === index ? "drop-target" : "",

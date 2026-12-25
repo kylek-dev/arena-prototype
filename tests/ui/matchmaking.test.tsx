@@ -358,7 +358,12 @@ it("a party member waits for the leader to choose the queue", () => {
   fake.open();
   fake.say({ type: "party", code: "K7P2QX", members: 2, leader: false, queue: null });
   expect(screen.getByText("The party leader selects the queue.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "2v2" })).toBeNull();
+  // The queues are there to see, and start nothing.
+  const pairs = screen.getByRole("button", { name: "2v2" });
+  expect(pairs.getAttribute("aria-disabled")).toBe("true");
+  const sent = fake.sent().length;
+  fireEvent.click(pairs);
+  expect(fake.sent()).toHaveLength(sent);
 });
 
 it("the bar explains why online play stopped and can be dismissed", () => {
@@ -436,12 +441,16 @@ it("the Play window switches to ranked queues, with each bracket's standing", as
   expect(screen.getByText("Preseason").closest("p")?.textContent).toBe(
     "PreseasonRatings never decay",
   );
-  const pairs = screen.getByRole("button", { name: "Ranked 2v2, Vanguard II · 1450" });
+  const pairs = screen.getByRole("button", {
+    name: "Ranked 2v2, Vanguard II · 1450, 0 won · 0 lost",
+  });
   expect(pairs.textContent).toContain("Vanguard II1450 points");
   const solo = screen.getByRole("button", { name: "Ranked 1v1, Unrated · 5 placement matches" });
   expect(solo.textContent).toContain("Unrated");
   expect(solo.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(0);
-  const trios = screen.getByRole("button", { name: "Ranked 3v3, Placements · 2 of 5 played" });
+  const trios = screen.getByRole("button", {
+    name: "Ranked 3v3, Placements · 2 of 5 played, 0 won · 0 lost",
+  });
   expect(trios.textContent).toContain("Placements");
   expect(trios.querySelectorAll(".play-bracket-pips > [data-done]")).toHaveLength(2);
   fireEvent.click(pairs);

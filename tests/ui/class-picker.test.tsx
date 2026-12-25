@@ -1,13 +1,20 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ClassPicker, ClassSelect } from "../../web/src/features/class-picker/ClassPicker";
+import { CharacterWindow } from "../../web/src/features/character/CharacterWindow";
+import { ClassLine, ClassSelect } from "../../web/src/features/class-picker/ClassSelect";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { InvitePrompt } from "../../web/src/features/friends/InvitePrompt";
 import { Spellbook } from "../../web/src/features/spellbook/Spellbook";
 import { everySpell } from "./spellbook-pages";
 import { ActionBars } from "../../web/src/features/action-bars/ActionBars";
-import { CLASS_KEY, classGroups, classLabel, kitOf } from "../../web/src/domain/classes";
+import {
+  CLASS_KEY,
+  classGroups,
+  classLabel,
+  kitOf,
+  resourceLine,
+} from "../../web/src/domain/classes";
 import { classEmblem } from "../../web/src/domain/class-icons";
 import {
   CLASSES,
@@ -25,13 +32,20 @@ import { matchQueue } from "../../web/src/state/network";
 import { engine } from "../../web/src/state/session";
 import { preferences } from "../../web/src/state/config";
 import { initial } from "../../web/src/domain/preferences/schema";
-import { playTab } from "../../web/src/state/windows";
+import {
+  characterTab,
+  characterWindowVisible,
+  classListAsked,
+  guideClass,
+  playTab,
+} from "../../web/src/state/windows";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { fakeQueue } from "./fake-queue";
 import { snapshot } from "./fixtures";
 
-// The class picker (ADR 0097): every class by role in its colour, the ones
-// in development listed but never chosen, the choice saved and sent.
+// The class dropdown (ADRs 0097, 0192), in the Character window alone: every
+// class by role in its colour, the ones in development listed but never
+// chosen, the choice saved and sent. Elsewhere, the class and a Change button.
 
 /** Classes in the picker's order, as the tests walk them. */
 const ORDER = classGroups().flatMap((group) => group.classes);
@@ -57,184 +71,108 @@ afterEach(() => {
   matchQueue.set(null);
   engine.set(null);
   playTab.set("queue");
+  characterTab.set("stats");
+  characterWindowVisible.set(false);
+  classListAsked.set(false);
 });
 
-describe("the class picker", () => {
-  it("lists every class by role, in its class colour, never the test kit", () => {
-    render(<ClassPicker />);
-    const group = screen.getByRole("radiogroup", { name: "Class" });
-    expect(
-      within(group)
-        .getAllByRole("heading")
-        .map((h) => h.textContent),
-    ).toEqual(classGroups().map((g) => g.label));
-    const radios = within(group).getAllByRole("radio");
-    expect(radios).toHaveLength(OFFERED.length);
-    expect(radios.map((radio) => radio.getAttribute("data-class"))).not.toContain("test_melee");
-    expect(radios.map((radio) => radio.getAttribute("data-class"))).toEqual(
-      ORDER.map((entry) => entry.id),
+describe("the class dropdown", () => {
+  const list = () => screen.getByRole("combobox", { name: "Class" }) as HTMLSelectElement;
+  const options = () => within(list()).getAllByRole("option") as HTMLOptionElement[];
+
+  it("lists every class by role with its emblem, colour and resources, never the test kit", () => {
+    render(<ClassSelect />);
+    expect(list().value).toBe(PLAYER_DEFAULT_CLASS);
+    expect([...list().querySelectorAll("optgroup")].map((g) => g.label)).toEqual(
+      classGroups().map((g) => g.label),
     );
-    expect(radios.map((radio) => radio.getAttribute("data-class"))).not.toContain("test");
+    expect(options().map((option) => option.value)).toEqual(ORDER.map((entry) => entry.id));
+    expect(options()).toHaveLength(OFFERED.length);
     for (const [index, entry] of ORDER.entries()) {
+      const label = options()[index].querySelector(".class-label") as HTMLElement;
       // The class colour is its palette swatch (no literal colours).
-      expect(radios[index].style.getPropertyValue("--class-colour")).toBe(
-        `var(--pal-${entry.colour})`,
+      expect(label.style.getPropertyValue("--class-colour")).toBe(`var(--pal-${entry.colour})`);
+      expect(label.querySelector("img")?.getAttribute("src") ?? null).toBe(
+        classEmblem(entry)?.x1 ?? null,
       );
-      expect(radios[index].textContent).toContain(entry.summary);
+      expect(label.textContent).toContain(classLabel(entry));
+      if (entry.playable) expect(label.textContent).toContain(resourceLine(entry));
     }
-    // The player default is chosen and is the one tab stop.
-    const chosen = screen.getByRole("radio", { name: PLAYER_DEFAULT_LABEL });
-    expect(chosen.getAttribute("aria-checked")).toBe("true");
-    expect(radios.filter((radio) => radio.tabIndex === 0)).toEqual([chosen]);
   });
 
-  it("offers the test kit in a custom lobby only, for that lobby (slice 4.1)", async () => {
+  it("shows the chosen class while closed, saves a choice, and disables classes in development", async () => {
     const user = userEvent.setup();
-    render(<ClassPicker label="Your class" custom />);
-    const group = screen.getByRole("radiogroup", { name: "Your class" });
-    const radios = within(group).getAllByRole("radio");
-    expect(radios.at(-1)?.getAttribute("data-class")).toBe("test");
-    expect(within(group).getAllByRole("heading").at(-1)?.textContent).toBe("Testing");
-    await user.click(screen.getByRole("radio", { name: "Test kit" }));
+    render(<ClassSelect />);
+    expect(options().filter((option) => option.disabled)).toHaveLength(UNPLAYABLE.length);
+    for (const entry of UNPLAYABLE) {
+      const option = options().find((o) => o.value === entry.id);
+      expect(option?.disabled).toBe(true);
+      expect(option?.textContent).toContain("In development");
+    }
+    if (!OTHER) return;
+    await user.selectOptions(list(), OTHER.id);
+    expect(classChoice.get()).toBe(OTHER.id);
+    expect(localStorage.getItem(CLASS_KEY)).toBe(OTHER.id);
+    expect(list().querySelector("button")?.textContent).toContain(classLabel(OTHER));
+  });
+
+  it("offers the test kit in a custom lobby alone, whose choice is the lobby's", async () => {
+    const user = userEvent.setup();
+    render(<ClassSelect custom />);
+    await user.selectOptions(list(), "test");
     // The lobby plays it; queues, challenges, the hub and practice keep
     // the usual choice, which is what is saved.
     expect(customClass.get()).toBe("test");
     expect(customChoice()).toBe("test");
+    expect(list().value).toBe("test");
     expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
     expect(localStorage.getItem(CLASS_KEY)).toBeNull();
-    expect(screen.getByRole("radio", { name: "Test kit" }).getAttribute("aria-checked")).toBe(
-      "true",
-    );
     // A usual class chosen there replaces it; so does leaving the lobby.
     if (OTHER) {
-      await user.click(screen.getByRole("radio", { name: classLabel(OTHER) }));
+      await user.selectOptions(list(), OTHER.id);
       expect(customClass.get()).toBeNull();
       expect(classChoice.get()).toBe(OTHER.id);
     }
-    await user.click(screen.getByRole("radio", { name: "Test kit" }));
-    leaveCustomClass();
+    await user.selectOptions(list(), "test");
+    act(() => leaveCustomClass());
     expect(customChoice()).toBe(classChoice.get());
-  });
-
-  it("shows a class's emblem beside its name once prepared, else the name alone", () => {
-    render(<ClassPicker />);
-    const radios = within(screen.getByRole("radiogroup", { name: "Class" })).getAllByRole("radio");
-    for (const [index, entry] of ORDER.entries()) {
-      const emblem = classEmblem(entry);
-      const tile = radios[index].querySelector(".class-picker-emblem img");
-      expect(tile?.getAttribute("src") ?? null, entry.id).toBe(emblem?.x1 ?? null);
-      expect(radios[index].classList.contains("has-emblem")).toBe(emblem !== undefined);
-      // Decorative: the radio's name stays the class's.
-      expect(radios[index].getAttribute("aria-label")).toContain(classLabel(entry));
-    }
-    // A class without an emblem (the test kit, in a custom lobby's
-    // picker) shows only its text.
-    cleanup();
-    render(<ClassPicker custom />);
-    const test = screen.getByRole("radio", { name: "Test kit" });
-    expect(test.querySelector(".class-picker-emblem")).toBeNull();
-  });
-
-  it("shows classes in development, readable but disabled", async () => {
-    const user = userEvent.setup();
-    render(<ClassPicker />);
-    expect(screen.queryAllByText("In development")).toHaveLength(UNPLAYABLE.length);
-    for (const entry of UNPLAYABLE) {
-      const radio = screen.getByRole("radio", { name: `${classLabel(entry)}, in development` });
-      expect(radio.getAttribute("aria-disabled")).toBe("true");
-      await user.click(radio);
-      expect(radio.getAttribute("aria-checked")).toBe("false");
-    }
-    expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
-    expect(localStorage.getItem(CLASS_KEY)).toBeNull();
-  });
-
-  it("follows the radio pattern: the arrow keys choose, skipping classes in development", async () => {
-    const user = userEvent.setup();
-    const choosable = ORDER.filter((entry) => entry.playable);
-    const focusedClass = () => document.activeElement?.getAttribute("data-class");
-    render(<ClassPicker />);
-    await user.tab();
-    const start = screen.getByRole("radio", { name: PLAYER_DEFAULT_LABEL });
-    expect(document.activeElement).toBe(start);
-    // Up from the player default: the previous class that can be chosen
-    // (wrapping round), chosen as focus lands on it.
-    await user.keyboard("{ArrowUp}");
-    const at = choosable.findIndex((entry) => entry.id === PLAYER_DEFAULT_CLASS);
-    const previous = choosable[(at - 1 + choosable.length) % choosable.length];
-    expect(focusedClass()).toBe(previous.id);
-    expect(classChoice.get()).toBe(previous.id);
-    // Down comes back to it.
-    await user.keyboard("{ArrowDown}");
-    expect(focusedClass()).toBe(PLAYER_DEFAULT_CLASS);
-    await user.keyboard("{Home}");
-    expect(focusedClass()).toBe(choosable[0].id);
-    expect(classChoice.get()).toBe(choosable[0].id);
-    await user.keyboard("{End}");
-    expect(focusedClass()).toBe(choosable[choosable.length - 1].id);
-    // The arrows never land on a class in development.
-    for (let n = 0; n < ORDER.length; n += 1) {
-      await user.keyboard("{ArrowDown}");
-      expect(document.activeElement?.getAttribute("aria-disabled")).toBeNull();
-      expect(focusedClass()).toBe(classChoice.get());
-    }
-    // A class in development focused by a click: Enter and Space do nothing,
-    // and the arrows go on from it.
-    const unbuilt = UNPLAYABLE[0];
-    if (unbuilt) {
-      classChoice.set(PLAYER_DEFAULT_CLASS);
-      const entry = screen.getByRole("radio", { name: `${classLabel(unbuilt)}, in development` });
-      await user.click(entry);
-      await user.keyboard("{Enter}");
-      await user.keyboard(" ");
-      expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
-      await user.keyboard("{ArrowDown}");
-      const at = ORDER.indexOf(unbuilt);
-      const next = [...ORDER.slice(at + 1), ...ORDER.slice(0, at)].find((e) => e.playable);
-      expect(focusedClass()).toBe(next?.id);
-      expect(classChoice.get()).toBe(next?.id);
-    }
-    // Saved, and Tab comes back to the chosen class.
-    expect(localStorage.getItem(CLASS_KEY)).toBe(classChoice.get());
-    const chosen = document.activeElement;
-    await user.tab();
-    await user.tab({ shift: true });
-    expect(document.activeElement).toBe(chosen);
-    expect(chosen?.getAttribute("aria-checked")).toBe("true");
-  });
-
-  it("the compact list disables classes in development", async () => {
-    const user = userEvent.setup();
-    render(<ClassSelect />);
-    const select = screen.getByRole("combobox", { name: "Class" }) as HTMLSelectElement;
-    expect(select.value).toBe(PLAYER_DEFAULT_CLASS);
-    const options = within(select).getAllByRole("option") as HTMLOptionElement[];
-    expect(options).toHaveLength(OFFERED.length);
-    expect(options.map((option) => option.value)).not.toContain("test_melee");
-    // Challenges are not custom matches: no test kit (slice 4.1).
-    expect(options.map((option) => option.value)).not.toContain("test");
-    expect(options.filter((option) => option.disabled).map((option) => option.value)).toEqual(
-      UNPLAYABLE.map((entry) => entry.id),
-    );
-    if (OTHER) {
-      await user.selectOptions(select, OTHER.id);
-      expect(classChoice.get()).toBe(OTHER.id);
-    }
   });
 });
 
 describe("the class choice in the game", () => {
-  it("has its own Play tab, and the Queue tab shows the chosen class", async () => {
-    const user = userEvent.setup();
-    const fake = fakeQueue(undefined, { classChoice: () => classChoice.get() });
-    matchQueue.set(fake.queue);
-    playTab.set("queue");
-    render(<PlayWindow />, { wrapper: TooltipProvider });
-    const line = screen.getByRole("group", { name: "Your class" });
-    expect(line.textContent).toContain(PLAYER_DEFAULT_LABEL);
-    await user.click(within(line).getByRole("button", { name: "Change" }));
-    expect(playTab.get()).toBe("class");
-    expect(screen.getByRole("radiogroup", { name: "Class" })).toBeTruthy();
+  it.each(["queue", "host"] as const)(
+    "the Play window's %s tab names the class, and Change opens the Character window's list",
+    async (tab) => {
+      const user = userEvent.setup();
+      const fake = fakeQueue(undefined, { classChoice: () => classChoice.get() });
+      matchQueue.set(fake.queue);
+      playTab.set(tab);
+      // Another class was being read; choosing starts from one's own.
+      guideClass.set(OTHER?.id ?? null);
+      render(<PlayWindow />, { wrapper: TooltipProvider });
+      const line = screen.getByRole("group", { name: "Your class" });
+      expect(line.textContent).toContain(PLAYER_DEFAULT_LABEL);
+      expect(screen.queryByRole("combobox")).toBeNull();
+      await user.click(within(line).getByRole("button", { name: "Change class" }));
+      expect(characterWindowVisible.get()).toBe(true);
+      expect(classListAsked.get()).toBe(true);
+      const character = render(<CharacterWindow />, { wrapper: TooltipProvider });
+      expect(document.activeElement).toBe(character.getByRole("combobox", { name: "Class" }));
+      expect(classListAsked.get()).toBe(false);
+      expect(
+        character.getByRole("article", { name: `${PLAYER_DEFAULT_LABEL} guide` }),
+      ).toBeTruthy();
+    },
+  );
+
+  it("shows a custom lobby's own class where the lobby is", () => {
+    customClass.set("test");
+    const { rerender } = render(<ClassLine custom />);
+    expect(screen.getByRole("group", { name: "Your class" }).textContent).toContain("Test kit");
+    rerender(<ClassLine />);
+    expect(screen.getByRole("group", { name: "Your class" }).textContent).toContain(
+      PLAYER_DEFAULT_LABEL,
+    );
   });
 
   it("requests written offline carry the class chosen when they are sent", () => {
@@ -341,7 +279,7 @@ describe("the class choice in the game", () => {
     fake.say({ type: "challenged", from: "Rook#0042", remaining_ms: 30_000 });
     fake.say({ type: "challenged", from: "Wren#0007", remaining_ms: 30_000 });
     const card = screen.getByRole("group", { name: "Challenge from Rook#0042" });
-    expect(within(card).getByRole("combobox", { name: "Your class" })).toBeTruthy();
+    expect(within(card).getByRole("group", { name: "Your class" })).toBeTruthy();
     await user.click(within(card).getByRole("button", { name: "Decline" }));
     expect(fake.sent().at(-1)).toEqual({
       type: "answer_challenge",

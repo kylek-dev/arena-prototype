@@ -3446,9 +3446,7 @@ texture/image/sampler records. The prepared model drops from 57.7 MB to 9.2 MB.
 This is optimization of the same CC0 assets, not new generated art or a license
 change. No browser performance improvement is claimed without review.
 
-## Weapon publication authorization (2026-11-08)
-
-The user confirmed that `assets/Aetherthorn.glb` and `assets/Verdant Eclipse.glb` are their original assets and explicitly authorized public redistribution under the repository's MIT license. This supersedes the historical pending publication/license notes for these two weapon files below, including their generated runtime derivatives. Preserve the recorded provenance; AI assistance does not establish exclusive rights. This authorization does not extend to the absent `assets/BaseMale.glb`, whose binary publication/license status remains unconfirmed.
+## Default lighting
 
 `assets/lighting.json` is the user's exported tuning preset from the former temporary lighting panel, included under the repository MIT terms. It is the default lighting the arena loads (`web/src/domain/lighting.ts`); with the panel removed (2026-11-25), edit this file to change lighting.
 
@@ -3505,27 +3503,9 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
 - **Prepared** by `scripts/prepare_infusion_icons.py`, which uses `scripts/prepare_icons.py`'s downscale (whole square, linear light, blacks lifted to night-1), except Rime Whisper's, whose master came with a thin pale border: its centred 930 px square is used.
 - **Notes from the review:** every icon paints its own infusion on the one sword; none has text, a face, a hand or brown. At 40 px they read by colour and silhouette (the venom's drips, the smoke, the crystals, the moons, the black void blade). Scrivened Steel's gold marks are a zigzag of strokes, near to a pattern of runes though not letters. `nano-banana` models are Google's Gemini image models, so the output probably carries Google's invisible SynthID watermark (not checked). AI assistance does not establish exclusive rights.
 
-## Aetherthorn crystal staff and selectable palettes (2026-11-07)
+## Removed test weapons (2026-12-24)
 
-`assets/Aetherthorn.glb`: original procedural Blender geometry and shader materials authored via Blender MCP with OpenAI GPT-6.1 Sol assistance, exported by the user. Prompt: “in blender mcp build a glowing crystal staff”; follow-up: “remove the plate at the bottom so it can be used on a character model.” The design was named Aetherthorn in this conversation. Blender 5.3.0 Release Candidate. No external assets, reference imagery, textures or paid generation services were used. The user-exported file contains the staff hierarchy and an unrelated cube; the build adapter extracts only the staff hierarchy without modifying the source. The plate and rim were removed in Blender. Other human edits beyond export are not known. No third-party source URL or attribution applies; AI assistance does not establish exclusive rights. Binary asset publication/licensing is unconfirmed; this is authorized local prototype integration only, not authorization to redistribute or change license terms.
-
-The weapon selector and six runtime palettes (purple, yellow, red, blue, green and cyan) for both staff and glaives were authored with the same coding assistance at the user's request. Energy materials are cloned/tinted; original GLBs and metal/grip finishes are preserved. No new external asset or runtime AI dependency. Original code remains under repository MIT terms. Human rendered review of the selector and staff is pending.
-
-Screenshot-driven presentation follow-up: with the same coding assistance, added HDR bloom/tone mapping and warm/cool arena lights, reduced the cloned staff crystal body's emission to retain lit facets, and fixed weapon mount visibility inheritance. No additional assets, external references beyond the user's comparison screenshots, mesh decimation, source edits or license changes. Human rendered review is pending.
-
-Further user review found that first HDR revision too dark and without a body halo. The correction restores brighter lighting with explicit exposure/Reinhard mapping, raises cloned crystal emission above the bloom threshold and adds original procedural vertex-alpha halo discs and mathematical orbiting sparks in `weapons.rs`. Same OpenAI coding assistance and original-code MIT terms; no external textures, assets, shader services, motion captures or source-GLB edits. Human rendered review of the correction is pending.
-
-Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the staff's head, `Primary six sided power crystal`, to `Glow.Primary six sided power crystal` in the shipped copy (`GLOW_PARTS`); the crown, talons, filaments and motes are left out. Only the node's name changes; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the part.
-
-## Verdant Eclipse Blender model (2026-11-07)
-
-Runtime palette follow-up: purple, yellow, red and blue variants are authored in `crates/arena-client/src/weapons.rs` with the same OpenAI coding assistance, without new external imagery or generated assets. A random matching pair is chosen per page load; cloned game materials tint energy and jade inlays and match the light/fallback effects. The Blender GLB remains unchanged, with the same provenance and pending binary publication/license confirmation below. Human browser review of the four palettes is pending.
-
-`assets/Verdant Eclipse.glb`: original procedural Blender geometry and shader materials, authored through OpenAI GPT-6.1 Sol assistance and exported to GLB by the user. Prompt: “a glowing green sword that looks legendary and like a warglaive, wielded from the middle with a blade on each end.” No external reference image, downloaded model, texture, proprietary game asset, or paid generation service was used for this design. Blender 5.3.0 Release Candidate was used. Human edits beyond exporting/saving the GLB are not known. No source URL or third-party attribution requirements apply to the authored geometry; AI assistance does not establish exclusive rights. A separate license for this binary asset has not been confirmed; local prototype integration is requested, and publication/licensing must be confirmed before redistribution. Existing code licensing is unchanged.
-
-The source GLB includes the original cube scene and the presentation backdrop. `scripts/prepare_weapon.py` generates `web/public/assets/weapons/verdant-eclipse.glb` with only weapon nodes reachable from its sole scene, retaining binary mesh data and the original emissive materials unchanged. The source is never overwritten. The client rotates the exported XZ blade plane to its back-mount plane and scales the 9.3-unit span to 2.16 m before the existing 0.9 mount scale. Two copies replace the procedural back glaives when ready; loading failures retain procedural visuals. Blender's compositor glow does not export in GLB; the game uses its emissive materials and existing green light spill, without adding bloom. Human browser review is pending.
-
-Glow part (2026-12-21, ADR 0150 amended): `scripts/prepare_weapon.py` renames the nodes of both blades in the shipped copy to `Glow.<name>` (`GLOW_PARTS`): `Dawn/Dusk swept blade` and the jade faces, emerald channels, energy filaments and sigils laid on them; the armoured roots and socket emeralds at the grip are left out. Only node names change; mesh data, materials and the source are untouched. Anthropic Claude Opus 5.5 (Claude Code) chose the parts.
+`assets/Aetherthorn.glb` (a crystal staff) and `assets/Verdant Eclipse.glb` (a glaive), the user's own Blender models of 2026-11-07, made with OpenAI GPT-6.1 Sol assistance and published under the repository's MIT terms, were test weapons worn on the back. They left the game and the repository at the user's request ([ADR 0192](../docs/decisions/0192-one-home-for-each-thing.md)); the Git history keeps the files and their full provenance.
 
 ## Arena textures (2026-11-14)
 

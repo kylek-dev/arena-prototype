@@ -1,10 +1,4 @@
-import {
-  itemMatches,
-  rarityName,
-  titledName,
-  titlePosition,
-  type Inventory,
-} from "../../domain/rewards";
+import { itemMatches, rarityName, titledName, type Inventory } from "../../domain/rewards";
 import { listed } from "../../domain/collection";
 import { matches } from "../../domain/search";
 import { equipTitle, forgeState } from "../../state/inventory";
@@ -63,8 +57,7 @@ export function Titles({ read, name, query }: { read: Inventory; name: string; q
                 <TitledName name={name} title={title} />
               </span>
               <span className="title-choice-detail">
-                {rarityName(title.rarity)} ·{" "}
-                {titlePosition(title) === "prefix" ? "before the name" : "after the name"}
+                {rarityName(title.rarity)}
                 {!title.owned && " · Not owned"}
               </span>
             </button>

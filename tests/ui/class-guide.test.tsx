@@ -2,7 +2,6 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClassGuide } from "../../web/src/features/class-guide/ClassGuide";
-import { ClassPicker } from "../../web/src/features/class-picker/ClassPicker";
 import { WindowDock } from "../../web/src/features/launcher/WindowDock";
 import { Spellbook } from "../../web/src/features/spellbook/Spellbook";
 import { Frames } from "../../web/src/features/unit-frames/Frames";
@@ -27,13 +26,19 @@ import { CLASSES, DEFAULT_CLASS, SPELLS, type ClassRow } from "../../web/src/gen
 import { classChoice } from "../../web/src/state/class-choice";
 import { engine, focus, interaction, nameplateScene } from "../../web/src/state/session";
 import { closeUnitMenu } from "../../web/src/state/unit-menu";
-import { classGuide, openClassGuide } from "../../web/src/state/windows";
+import {
+  characterTab,
+  characterWindowVisible,
+  guideClass,
+  openClassGuide,
+} from "../../web/src/state/windows";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
 import { snapshot, teamSnapshot } from "./fixtures";
 
-// The class guide (ADR 0124): each class's guide from the class table,
-// headed in its class colour, with its abilities' icons and tooltips; opened
-// from the class picker, the spellbook and a unit's menu; never a fixture.
+// The class guide (ADRs 0124, 0192): each class's guide from the class table,
+// headed in its class colour, with its abilities' icons and tooltips, in the
+// Character window; opened from the spellbook, a unit's menu and the death
+// recap; never a fixture.
 
 const LISTED = guideClasses();
 /** A class the guide lists other than the default, preferring one in
@@ -50,14 +55,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   closeUnitMenu();
-  classGuide.set(null);
+  characterWindowVisible.set(false);
+  characterTab.set("stats");
   shownRecap.set(null);
   nameplateScene.set(null);
   engine.set(null);
 });
 
-const guideWindow = () => screen.getByRole("dialog", { name: "Class guide" });
-const shownClass = () => within(guideWindow()).getByRole("heading", { level: 3 }).textContent ?? "";
+const guideWindow = () => screen.getByRole("dialog", { name: "Character" });
+/** The name of the guide shown: `<class> guide`. */
+const shownClass = () => within(guideWindow()).getByRole("article").getAttribute("aria-label");
+const dock = () => render(<WindowDock />, { wrapper: TooltipProvider });
 
 describe("one class's guide", () => {
   it("heads every listed class in its colour and shows each part of its guide", () => {
@@ -190,44 +198,45 @@ describe("one class's guide", () => {
   });
 });
 
-describe("the guide window", () => {
-  it("never shows a test fixture, and lists only the classes the picker shows", () => {
-    render(<WindowDock />);
+describe("the guide in the Character window", () => {
+  it("shows the player's own class, and another's under its name with the way back", async () => {
+    const user = userEvent.setup();
+    const enemy = OTHER as ClassRow;
+    dock();
+    act(() => openClassGuide(DEFAULT_CLASS));
+    expect(shownClass()).toBe(`${classLabel(classById(DEFAULT_CLASS) as ClassRow)} guide`);
+    // The dropdown above names it already.
+    expect(within(guideWindow()).queryByRole("heading", { level: 3 })).toBeNull();
+    act(() => openClassGuide(enemy.id));
+    expect(within(guideWindow()).getByRole("heading", { level: 3 }).textContent).toBe(
+      classLabel(enemy),
+    );
+    // Reading is not choosing.
+    expect(classChoice.get()).toBe(DEFAULT_CLASS);
+    const own = `${classLabel(classById(DEFAULT_CLASS) as ClassRow)} guide`;
+    await user.click(screen.getByRole("button", { name: `‹ ${own}` }));
+    expect(shownClass()).toBe(own);
+  });
+
+  it("follows the class chosen above it", async () => {
+    const user = userEvent.setup();
+    const next = LISTED.find((row) => row.playable && !row.customOnly && row.id !== DEFAULT_CLASS);
+    dock();
+    act(() => openClassGuide((OTHER as ClassRow).id));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), next?.id ?? "");
+    expect(classChoice.get()).toBe(next?.id);
+    expect(shownClass()).toBe(`${classLabel(next as ClassRow)} guide`);
+  });
+
+  it("never shows a test fixture", () => {
+    dock();
     for (const fixture of FIXTURES) {
       act(() => openClassGuide(fixture.id));
-      expect(screen.queryByRole("dialog", { name: "Class guide" })).toBeNull();
+      expect(shownClass()).toBe(`${classLabel(classById(DEFAULT_CLASS) as ClassRow)} guide`);
     }
-    act(() => openClassGuide(DEFAULT_CLASS));
-    const options = within(guideWindow())
-      .getAllByRole("option")
-      .map((option) => (option as HTMLOptionElement).value);
-    expect(options).toEqual(LISTED.map((row) => row.id));
-    for (const fixture of FIXTURES) expect(options).not.toContain(fixture.id);
   });
 
-  it("moves between classes with its buttons and its list, and closes with its button", async () => {
-    const user = userEvent.setup();
-    render(<WindowDock />);
-    act(() => openClassGuide(LISTED[0].id));
-    expect(shownClass()).toBe(classLabel(LISTED[0]));
-    // The window's border takes the class colour all round.
-    expect(guideWindow().style.getPropertyValue("--class-colour")).toBe(
-      `var(--pal-${LISTED[0].colour})`,
-    );
-    await user.click(screen.getByRole("button", { name: "Next class" }));
-    expect(classGuide.get()).toBe(LISTED[1 % LISTED.length].id);
-    await user.click(screen.getByRole("button", { name: "Previous class" }));
-    await user.click(screen.getByRole("button", { name: "Previous class" }));
-    expect(classGuide.get()).toBe(LISTED[LISTED.length - 1].id);
-    expect(shownClass()).toBe(classLabel(LISTED[LISTED.length - 1]));
-    await user.selectOptions(screen.getByRole("combobox", { name: "Class" }), LISTED[0].id);
-    expect(classGuide.get()).toBe(LISTED[0].id);
-    await user.click(screen.getByRole("button", { name: "Close Class guide" }));
-    expect(classGuide.get()).toBeNull();
-    expect(screen.queryByRole("dialog", { name: "Class guide" })).toBeNull();
-  });
-
-  it("closes with Escape", async () => {
+  it("closes with Escape, and opens on the player's own class again", async () => {
     document.body.innerHTML = '<canvas id="arena" tabindex="0"></canvas>';
     const canvas = document.getElementById("arena") as HTMLCanvasElement;
     engine.set(snapshot());
@@ -235,12 +244,12 @@ describe("the guide window", () => {
     canvas.focus();
     try {
       const user = userEvent.setup();
-      render(<WindowDock />);
-      act(() => openClassGuide(DEFAULT_CLASS));
+      dock();
+      act(() => openClassGuide((OTHER as ClassRow).id));
       expect(guideWindow()).toBeTruthy();
       await user.keyboard("{Escape}");
-      expect(classGuide.get()).toBeNull();
-      expect(screen.queryByRole("dialog", { name: "Class guide" })).toBeNull();
+      expect(screen.queryByRole("dialog", { name: "Character" })).toBeNull();
+      expect(guideClass.get()).toBeNull();
     } finally {
       router.dispose();
     }
@@ -248,20 +257,6 @@ describe("the guide window", () => {
 });
 
 describe("where the guide opens", () => {
-  it("opens from the class picker on the chosen class", async () => {
-    const user = userEvent.setup();
-    render(
-      <>
-        <ClassPicker />
-        <WindowDock />
-      </>,
-    );
-    const chosen = classById(DEFAULT_CLASS) as ClassRow;
-    await user.click(screen.getByRole("button", { name: `${classLabel(chosen)} guide` }));
-    expect(classGuide.get()).toBe(DEFAULT_CLASS);
-    expect(shownClass()).toBe(classLabel(chosen));
-  });
-
   it("opens from the spellbook on the player's own class", async () => {
     const user = userEvent.setup();
     engine.set({ ...snapshot(), playerClass: DEFAULT_CLASS });
@@ -272,7 +267,7 @@ describe("where the guide opens", () => {
       </TooltipProvider>,
     );
     await user.click(screen.getByRole("button", { name: "Class guide" }));
-    expect(classGuide.get()).toBe(DEFAULT_CLASS);
+    expect(guideClass.get()).toBe(DEFAULT_CLASS);
     expect(within(guideWindow()).getByRole("region", { name: "Abilities" })).toBeTruthy();
   });
 
@@ -292,29 +287,29 @@ describe("where the guide opens", () => {
     const enemy = OTHER as ClassRow;
     enemyOf(enemy.id);
     render(
-      <>
+      <TooltipProvider>
         <Frames />
         <UnitMenu />
         <WindowDock />
-      </>,
+      </TooltipProvider>,
     );
     fireEvent.contextMenu(targetFrame());
     fireEvent.click(screen.getByRole("menuitem", { name: "Class guide" }));
     expect(screen.queryByRole("menu")).toBeNull();
-    expect(classGuide.get()).toBe(enemy.id);
-    expect(shownClass()).toBe(classLabel(enemy));
+    expect(guideClass.get()).toBe(enemy.id);
+    expect(shownClass()).toBe(`${classLabel(enemy)} guide`);
   });
 
   it("opens from an arena frame or an enemy nameplate with Shift+right-click; a plain one focuses the frame and attacks from the plate", () => {
     const enemy = OTHER as ClassRow;
     enemyOf(enemy.id);
     render(
-      <>
+      <TooltipProvider>
         <Frames />
         <Nameplates />
         <UnitMenu />
         <WindowDock />
-      </>,
+      </TooltipProvider>,
     );
     const arenaFrame = screen.getByRole("button", { name: /^Target Enemy Bot/ });
     fireEvent.contextMenu(arenaFrame);
@@ -322,8 +317,8 @@ describe("where the guide opens", () => {
     expect(focus.get()).toBe(engine.get()?.roster?.find((u) => u.actor === 1)?.id);
     fireEvent.contextMenu(arenaFrame, { shiftKey: true });
     fireEvent.click(screen.getByRole("menuitem", { name: "Class guide" }));
-    expect(classGuide.get()).toBe(enemy.id);
-    act(() => classGuide.set(null));
+    expect(guideClass.get()).toBe(enemy.id);
+    act(() => characterWindowVisible.set(false));
     // An enemy nameplate, the same way.
     act(() =>
       nameplateScene.set({
@@ -341,7 +336,7 @@ describe("where the guide opens", () => {
     expect(input.readInput()[2]).toBe(1);
     fireEvent.contextMenu(plate, { shiftKey: true });
     fireEvent.click(screen.getByRole("menuitem", { name: "Class guide" }));
-    expect(classGuide.get()).toBe(enemy.id);
+    expect(guideClass.get()).toBe(enemy.id);
   });
 
   it("opens from the death recap on the killer's class, never a hidden killer's", () => {
@@ -370,15 +365,15 @@ describe("where the guide opens", () => {
     enemyOf(enemy.id);
     shownRecap.set(recap);
     render(
-      <>
+      <TooltipProvider>
         <DeathRecap />
         <WindowDock />
-      </>,
+      </TooltipProvider>,
     );
     const blow = screen.getByText(/Killing blow/).closest("p") as HTMLElement;
     fireEvent.click(within(blow).getByRole("button", { name: "Class guide" }));
-    expect(classGuide.get()).toBe(enemy.id);
-    expect(shownClass()).toBe(classLabel(enemy));
+    expect(guideClass.get()).toBe(enemy.id);
+    expect(shownClass()).toBe(`${classLabel(enemy)} guide`);
     act(() => enemyOf(enemy.id, { hidden: true }));
     expect(within(blow).queryByRole("button", { name: "Class guide" })).toBeNull();
     act(() => enemyOf(FIXTURES[0]?.id ?? "none"));
@@ -387,10 +382,10 @@ describe("where the guide opens", () => {
 
   it("offers no guide for a hidden enemy, a test fixture or a unit without a class", () => {
     render(
-      <>
+      <TooltipProvider>
         <Frames />
         <UnitMenu />
-      </>,
+      </TooltipProvider>,
     );
     const offered = () => {
       fireEvent.contextMenu(targetFrame());

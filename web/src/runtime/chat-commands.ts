@@ -218,14 +218,13 @@ export const CHAT_COMMANDS: readonly ChatCommand[] = [
   {
     name: "inventory",
     aliases: ["inv"],
-    description:
-      "Open the Inventory window: bags, infusions, forge, titles, collection and currencies.",
+    description: "Open the Inventory window: bags, infusions, titles and currencies.",
     run: () => inventoryWindowVisible.set(true),
   },
   {
     name: "character",
     aliases: ["char"],
-    description: "Open the Character window: your level and ranked standings.",
+    description: "Open the Character window: your class, its stats and its guide.",
     run: () => characterWindowVisible.set(true),
   },
   {

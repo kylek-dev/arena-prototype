@@ -274,10 +274,12 @@
 .overlay-theme .kit-tabs {
   position: absolute;
   bottom: calc(100% - var(--kit-tab-behind));
-  left: 5px;
+  /* From the title's left edge, so every window's first tab stands in one
+     place however many there are. */
+  left: 24px;
   right: 5px;
   align-items: flex-end;
-  justify-content: center;
+  justify-content: flex-start;
   gap: calc(6px * var(--ui-scale, 1));
   height: calc(var(--kit-tab-height) + var(--kit-tab-behind) + 14px);
   box-shadow: none;

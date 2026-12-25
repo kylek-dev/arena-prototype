@@ -15,10 +15,10 @@ import { beginSpellPress } from "../../runtime/spell-drag";
 import { ABILITY_IDS } from "../../domain/action-bars/model";
 import { unplacedSpells } from "../../domain/action-bars/unplaced";
 import { spellRow } from "../../domain/casting";
-import { ownKit } from "../../domain/classes";
+import { hasGuide, ownKit } from "../../domain/classes";
 import { bookLayout, bookPage, spellKeys, turnPage } from "../../domain/spellbook";
 import { DEFAULT_CLASS } from "../../generated/spells.js";
-import { ClassGuideButton } from "../class-guide/ClassGuide";
+import { openClassGuide } from "../../state/windows";
 import { SPELLS, spellSchool } from "../../domain/abilities/catalog";
 import { matches } from "../../domain/search";
 import { isTextEntry } from "../../runtime/focus";
@@ -47,6 +47,7 @@ export function Spellbook() {
   const locked = useConfigSelector((c) => c.assignmentsLocked);
   // The player's own kit (ADR 0097): another class's spells are not listed.
   const kit = ownKit(state);
+  const playing = state?.playerClass ?? DEFAULT_CLASS;
   const bars = useConfigSelector((c) => c.bars);
   const rites = useConfigSelector((c) => c.rites);
   const bindings = useConfigSelector((c) => c.bindings);
@@ -232,11 +233,17 @@ export function Spellbook() {
           </button>
         </div>
         {/* The player's own class guide (ADR 0124). */}
-        <ClassGuideButton
-          id={state?.playerClass ?? DEFAULT_CLASS}
-          label="Class guide"
-          className="kit-button"
-        />
+        {hasGuide(playing) && (
+          <Button
+            size="1"
+            variant="soft"
+            color="gray"
+            className="kit-button"
+            onClick={() => openClassGuide(playing)}
+          >
+            Class guide
+          </Button>
+        )}
       </div>
     </div>
   );

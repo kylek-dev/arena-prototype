@@ -11,7 +11,13 @@ import {
   queueBlocked,
   queueId,
 } from "../../domain/matchmaking";
-import { bracketStanding, type RankStanding, standingText } from "../../domain/ranked";
+import {
+  bracketStanding,
+  type RankStanding,
+  recordText,
+  standingIn,
+  standingText,
+} from "../../domain/ranked";
 import { LOADING_ACCOUNT } from "../../runtime/account";
 import { accountService } from "../../state/account";
 import { loadRanked, ranked as rankedStandings, rankedChosen } from "../../state/ranked";
@@ -27,7 +33,7 @@ import { DockWindow } from "../../ui/DockWindow";
 import { Hint } from "../../ui/Tooltip";
 import { OUT_OF_HUB } from "../../domain/hub";
 import { enterHub, leaveHub } from "../../runtime/hub";
-import { ChosenClass, ClassPicker } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 
 const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 const NO_QUEUE = createStore(IDLE_QUEUE);
@@ -38,7 +44,6 @@ const TABS: readonly { id: PlayTab; label: string; hint: string }[] = [
   { id: "practice", label: "Practice", hint: "Practice against stationary opponents." },
   { id: "queue", label: "Queue", hint: "Join a public queue for 1v1, 2v2 or 3v3." },
   { id: "host", label: "Host", hint: "Host or join a private custom match." },
-  { id: "class", label: "Class", hint: "Choose the class you play in queues and custom matches." },
 ];
 /** Refusals answered in this window; the queue bar reports the rest. */
 const REFUSALS = new Set([
@@ -57,32 +62,6 @@ const REFUSALS = new Set([
   "class_custom_only",
   "party_class_custom_only",
 ]);
-
-/** The chosen class, with a way to the Class tab (ADR 0097). */
-function ClassLine() {
-  return (
-    <div className="play-row play-class kit-well" role="group" aria-label="Your class">
-      <ChosenClass />
-      <Button size="1" variant="soft" color="gray" onClick={() => playTab.set("class")}>
-        Change
-      </Button>
-    </div>
-  );
-}
-
-/** The Class tab: the picker, for the next queue, lobby or challenge. */
-function ClassTab() {
-  return (
-    <div className="play-tab stack">
-      <p className="play-status">
-        Your class changes at once in the hub and in practice, so you can set up its action bars and
-        keys there: each class keeps its own. Queues, custom matches and challenges play it from
-        your next match.
-      </p>
-      <ClassPicker />
-    </div>
-  );
-}
 
 function Practice() {
   const size = useStore(engine, (s) => s?.teamSize ?? 1);
@@ -164,8 +143,7 @@ function RankedSwitch({ ranked }: { ranked: boolean }) {
 }
 
 /** A ranked bracket's tier and points, or its placement matches as squares. */
-function BracketStanding({ standing }: { standing: RankStanding | undefined }) {
-  if (!standing) return <span className="play-bracket-standing" />;
+function BracketStanding({ standing }: { standing: RankStanding }) {
   const view = bracketStanding(standing);
   if (view.kind === "placed")
     return (
@@ -253,10 +231,12 @@ function QueueTab({ queue }: { queue: Queue }) {
             </Button>
           )}
         </>
-      ) : party && !party.leader ? (
-        <p className="play-status">The party leader selects the queue.</p>
       ) : (
         <>
+          {/* A member sees the queues and their own ratings, to talk over. */}
+          {party && !party.leader && (
+            <p className="play-status">The party leader selects the queue.</p>
+          )}
           <RankedSwitch ranked={ranked} />
           {ranked && (
             <p className="play-season">
@@ -276,9 +256,8 @@ function QueueTab({ queue }: { queue: Queue }) {
             {QUEUE_MODES.map((mode) => {
               const id = queueId(mode.id, ranked);
               const blocked = queueBlocked(state, id, loggedIn);
-              const standing = ranked
-                ? standings?.brackets.find((bracket) => bracket.mode === mode.id)
-                : undefined;
+              const standing = ranked && standings ? standingIn(standings, mode.id) : null;
+              const record = standing && standing.played > 0 ? recordText(standing) : "";
               return (
                 <Hint
                   className="kit-tooltip"
@@ -291,7 +270,7 @@ function QueueTab({ queue }: { queue: Queue }) {
                     aria-disabled={blocked ? true : undefined}
                     aria-label={
                       ranked
-                        ? `Ranked ${mode.label}${standing ? `, ${standingText(standing)}` : ""}`
+                        ? `Ranked ${mode.label}${standing ? `, ${standingText(standing)}${record && `, ${record}`}` : ""}`
                         : mode.label
                     }
                     onClick={() => {
@@ -305,8 +284,9 @@ function QueueTab({ queue }: { queue: Queue }) {
                       <span className="play-bracket-party">
                         {mode.maxParty === 1 ? "Solo" : `Solo or a party of ${mode.maxParty}`}
                       </span>
+                      {record && <span className="play-bracket-record">{record}</span>}
                     </span>
-                    {ranked && <BracketStanding standing={standing} />}
+                    {standing && <BracketStanding standing={standing} />}
                   </button>
                 </Hint>
               );
@@ -334,6 +314,7 @@ function HostTab({ queue }: { queue: Queue }) {
   };
   return (
     <div className="play-tab stack">
+      <ClassLine custom={!!lobby} />
       {lobby ? (
         <>
           <p className="play-status">
@@ -365,7 +346,6 @@ function HostTab({ queue }: { queue: Queue }) {
         </>
       ) : (
         <>
-          <ClassLine />
           <Hint
             className="kit-tooltip"
             text="Create a private lobby. You choose the teams, team size and round limit."
@@ -404,7 +384,7 @@ function HostTab({ queue }: { queue: Queue }) {
   );
 }
 
-/** P: Play, with Practice, Queue, Host and Class tabs on its top edge. */
+/** P: Play, with Practice, Queue and Host tabs on its top edge. */
 export function PlayWindow() {
   const tab = useStore(playTab, (t) => t);
   const queue = useStore(matchQueue, (q) => q);
@@ -438,10 +418,7 @@ export function PlayWindow() {
           ))}
         </Tabs.List>
         <Tabs.Content value={tab} className="play-tab-panel">
-          {tab === "class" ? (
-            // A choice for the next match, so it may be made during one.
-            <ClassTab />
-          ) : inMatch ? (
+          {inMatch ? (
             <p className="play-status">These options are available outside a match.</p>
           ) : tab === "practice" ? (
             <Practice />

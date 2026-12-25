@@ -10,7 +10,7 @@ import {
   weaponKey,
   isBigDrop,
   levelText,
-  oddsLines,
+  oddsTable,
   parseDrop,
   parseInventory,
   parseRewarded,
@@ -155,11 +155,29 @@ it("reads an inventory and words the published odds", () => {
   expect(list.slice(0, 3).every((item) => item.owned)).toBe(true);
   expect(list.slice(3).some((item) => item.owned)).toBe(false);
   expect(new Set(list.map((item) => item.id)).size).toBe(list.length);
-  expect(oddsLines(read.odds)).toEqual([
-    "Each finished queue match: a 25% chance of a drop, 35% after a win.",
-    "A drop is certain after 5 matches in a row without one.",
-    "A drop is Common 60%, Uncommon 25%, Rare 11%, Epic 3.5%, Legendary 0.5%.",
-    "The epic or legendary chance rises by 0.5% with every match without one, so one comes within 198 matches. Yours is 14% now.",
+  expect(
+    oddsTable(read.odds).map((group) => [group.title, ...group.rows.map((r) => [r.name, r.value])]),
+  ).toEqual([
+    [
+      "Chance per queue match",
+      ["Any match", "25%"],
+      ["Win", "35%"],
+      ["Guaranteed after", "5 matches without a drop"],
+    ],
+    [
+      "Rarity of a drop",
+      ["Common", "60%"],
+      ["Uncommon", "25%"],
+      ["Rare", "11%"],
+      ["Epic", "3.5%"],
+      ["Legendary", "0.5%"],
+    ],
+    [
+      "Epic or legendary",
+      ["Share of your drops now", "14%"],
+      ["Every match without one", "+0.5%"],
+      ["Guaranteed within", "198 matches"],
+    ],
   ]);
   for (const bad of [
     { ...raw, items: [{ ...raw.items[0], acquired: -1 }] },

@@ -11,7 +11,12 @@ import { createFriends } from "../../web/src/runtime/friends";
 import { persistence, preferences } from "../../web/src/state/config";
 import { matchQueue } from "../../web/src/state/network";
 import { engine, error, focus, interaction, selectedLayout } from "../../web/src/state/session";
-import { friendsWindowVisible, playTab, playWindowVisible } from "../../web/src/state/windows";
+import {
+  friendsWindowVisible,
+  openClassChoice,
+  playTab,
+  playWindowVisible,
+} from "../../web/src/state/windows";
 import { humanKit } from "../domain/kit-fixture";
 import { MENU_IDS, menuIcons } from "../../web/src/features/launcher/menu-icons";
 import { fakeQueue } from "./fake-queue";
@@ -86,7 +91,7 @@ it("opens each window from a one-letter button with a full tooltip", async () =>
     within(tabs)
       .getAllByRole("tab")
       .map((tab) => tab.textContent?.replace(/^(.+)\1$/, "$1")),
-  ).toEqual(["Practice", "Queue", "Host", "Class"]);
+  ).toEqual(["Practice", "Queue", "Host"]);
   expect(within(play).getByRole("tab", { name: /^Queue/, selected: true })).toBeTruthy();
   // The active tab keeps Radix's own state, which draws its bold label and underline.
   expect(
@@ -261,6 +266,20 @@ it("closes the windows when a full-screen overlay opens, so Escape reaches it", 
   expect(customizerVisible.get()).toBe(false);
 });
 
+it("closes a Character window opened over a full-screen page before the page (ADR 0192)", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(launcher().getByRole("button", { name: "Customize character" }));
+  act(() => openClassChoice());
+  expect(document.querySelector(".window-dock.raised")).toBeTruthy();
+  (document.activeElement as HTMLElement).blur();
+  await user.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog", { name: "Character" })).toBeNull();
+  expect(customizerVisible.get()).toBe(true);
+  await user.keyboard("{Escape}");
+  expect(customizerVisible.get()).toBe(false);
+});
+
 it("opens the Play window from /queue", async () => {
   const { runSlash, pageCommandContext } = await import("../../web/src/runtime/chat-commands");
   const fake = fakeQueue();
@@ -344,23 +363,7 @@ it("shows the selected Play tab and leaves the keys with the game after a tab is
   await user.keyboard("{/w}");
 });
 
-it("choosing a class with the mouse hands the keys back to the game (ADR 0097)", async () => {
-  const user = userEvent.setup();
-  render(<App />);
-  await user.click(launcher().getByRole("button", { name: "Play" }));
-  const play = screen.getByRole("dialog", { name: "Play" });
-  await user.click(within(play).getByRole("tab", { name: /^Class/ }));
-  const name = CLASSES.find((entry) => entry.id === PLAYER_DEFAULT_CLASS)?.name ?? "";
-  await user.click(within(play).getByRole("radio", { name }));
-  expect(classChoice.get()).toBe(PLAYER_DEFAULT_CLASS);
-  // The game has the keys again: W walks.
-  await waitFor(() => expect(document.activeElement?.id).toBe("arena"));
-  await user.keyboard("{w>}");
-  expect(router.sample()[1]).toBe(-1);
-  await user.keyboard("{/w}");
-});
-
-it("choosing a class on a challenge card hands the keys back to the game (ADR 0097)", async () => {
+it("choosing a class from a challenge card hands the keys back to the game (ADR 0097)", async () => {
   const user = userEvent.setup();
   const fake = fakeQueue();
   matchQueue.set(fake.queue);
@@ -369,7 +372,8 @@ it("choosing a class on a challenge card hands the keys back to the game (ADR 00
   render(<App />);
   fake.say({ type: "challenged", from: "Wren#0007", remaining_ms: 30_000 });
   const card = screen.getByRole("group", { name: "Challenge from Wren#0007" });
-  const list = within(card).getByRole("combobox", { name: "Your class" });
+  await user.click(within(card).getByRole("button", { name: "Change class" }));
+  const list = screen.getByRole("combobox", { name: "Class" });
   const pick =
     CLASSES.find(
       (entry) => entry.playable && !entry.customOnly && entry.id !== PLAYER_DEFAULT_CLASS,

@@ -2,7 +2,7 @@ import type { ClassRow } from "../../generated/spells.js";
 import { classEmblem } from "../../domain/class-icons";
 
 /** The class's painted emblem (ADR 0120, amended), a square tile beside
- * its name in the class picker and the class guide; nothing until the
+ * its name in the class dropdown and the class guide; nothing until the
  * emblem is prepared, so the name stands alone. Decorative: the name
  * carries the meaning. */
 export function ClassEmblem({

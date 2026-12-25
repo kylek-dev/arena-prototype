@@ -1,63 +1,39 @@
+import { Tabs } from "@radix-ui/themes";
 import { useEffect } from "react";
 import { shownName } from "../../domain/account";
-import { QUEUE_MODES } from "../../domain/matchmaking";
-import { bracketStanding, PLACEMENTS } from "../../domain/ranked";
+import { classById, classLabel, hasGuide } from "../../domain/classes";
+import { IDLE_QUEUE } from "../../domain/matchmaking";
+import { type LinkState, inMatch } from "../../domain/network";
 import { levelShare, levelText, ownedTitles } from "../../domain/rewards";
 import { LOADING_ACCOUNT } from "../../runtime/account";
 import { accountService } from "../../state/account";
 import { inventory, loadInventory } from "../../state/inventory";
-import { loadRanked, ranked } from "../../state/ranked";
+import { matchQueue, networkLink } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
-import { characterWindowVisible } from "../../state/windows";
+import {
+  characterTab,
+  type CharacterTab,
+  characterWindowVisible,
+  guideClass,
+} from "../../state/windows";
+import { Button } from "../../ui/Button";
 import { DockWindow } from "../../ui/DockWindow";
+import { Hint } from "../../ui/Tooltip";
+import { ClassGuide } from "../class-guide/ClassGuide";
+import { ClassSelect, useChosenClass } from "../class-picker/ClassSelect";
 import { StatPoints } from "./StatPoints";
 import { TitledName } from "../rewards/TitledName";
 import "../rewards/rewards.css";
 import "./character.css";
 
 const NO_ACCOUNT = createStore(LOADING_ACCOUNT);
+const NO_QUEUE = createStore(IDLE_QUEUE);
+const NO_LINK = createStore<LinkState>({ phase: "idle", attempt: 0, ended: null, status: null });
 
-/** Each bracket's tier and points, or how far its placements are. */
-export function RankedStandings() {
-  const standings = useStore(ranked, (r) => r.standings);
-  useEffect(() => {
-    void loadRanked();
-  }, []);
-  if (!standings) return null;
-  return (
-    <section className="character-ranked" aria-label="Ranked">
-      <h3 className="inventory-section-title">Ranked · {standings.season.name}</h3>
-      {QUEUE_MODES.map((mode) => {
-        const standing = standings.brackets.find((bracket) => bracket.mode === mode.id);
-        const view = standing
-          ? bracketStanding(standing)
-          : { kind: "placing" as const, done: 0, total: PLACEMENTS };
-        const record = standing
-          ? `${standing.wins} won · ${standing.losses} lost${standing.draws ? ` · ${standing.draws} drawn` : ""}`
-          : "No matches yet";
-        return (
-          <div key={mode.id} className="character-ranked-row kit-well">
-            <span className="character-ranked-mode">{mode.label}</span>
-            <span>
-              {view.kind === "placed" ? (
-                <span className="character-ranked-tier">
-                  {view.tier} · {view.points} points
-                </span>
-              ) : (
-                <span>
-                  {view.done === 0
-                    ? "Unrated"
-                    : `Placements · ${view.done} of ${view.total} played`}
-                </span>
-              )}
-            </span>
-            <span className="character-ranked-detail">{record}</span>
-          </div>
-        );
-      })}
-    </section>
-  );
-}
+const TABS: readonly { id: CharacterTab; label: string; hint: string }[] = [
+  { id: "stats", label: "Stats", hint: "Spend your class's stat points." },
+  { id: "guide", label: "Class guide", hint: "How to play your class, and its abilities." },
+];
 
 /** The character's name as the world shows it, with its title. */
 function CharacterName() {
@@ -101,30 +77,88 @@ function Level() {
   );
 }
 
-/** U: the character (ADR 0153): its name and title, the stat points of the
- * class it plays (ADR 0168), which guests spend too, and its ranked
- * standing in each bracket (ADR 0089), over a footer with its level. */
+/** The guide of the player's class, or of another one asked for (an
+ * opponent's), then with its name and the way back. */
+function Guide({ own }: { own: string }) {
+  const asked = useStore(guideClass, (g) => g);
+  const id = asked && hasGuide(asked) ? asked : own;
+  const row = classById(id);
+  const mine = classById(own);
+  if (!row) return null;
+  return (
+    <>
+      {id !== own && mine && (
+        <Button
+          size="1"
+          variant="soft"
+          color="gray"
+          className="character-guide-back"
+          onClick={() => guideClass.set(null)}
+        >
+          ‹ {classLabel(mine)} guide
+        </Button>
+      )}
+      <ClassGuide key={id} row={row} heading={id !== own} />
+    </>
+  );
+}
+
+/** U: the character (ADRs 0153, 0192): its name and title and its class,
+ * the one place it is chosen, over the class's stat points (ADR 0168) and
+ * guide (ADR 0124) in tabs, with the level in the footer. Guests have all
+ * but the name and level. */
 export function CharacterWindow() {
   const account = useStore(accountService, (a) => a);
   const me = useStore(account?.state ?? NO_ACCOUNT, (s) => s.me);
   const guest = me !== null && !me.account;
+  const tab = useStore(characterTab, (t) => t);
+  const queue = useStore(matchQueue, (q) => q);
+  const custom = useStore(queue?.state ?? NO_QUEUE, (s) => s.lobby !== null);
+  const link = useStore(networkLink, (l) => l);
+  const playing = useStore(link?.state ?? NO_LINK, inMatch);
+  const own = useChosenClass(custom);
+  const read = useStore(guideClass, (g) => g);
   return (
     <DockWindow
       title="Character"
       keyboardOwner={false}
       close={() => characterWindowVisible.set(false)}
-      className="character-window"
+      className="character-window kit-tabbed"
     >
-      <div className="character kit-above-divider">
-        {!guest && <CharacterName />}
-        <StatPoints />
-        {!guest && <RankedStandings />}
-      </div>
+      <Tabs.Root
+        className="play-tabs"
+        value={tab}
+        onValueChange={(value) => characterTab.set(value as CharacterTab)}
+      >
+        <Tabs.List className="play-tabs-list kit-tabs" aria-label="Character" size="1">
+          {TABS.map((entry) => (
+            // The tooltip sits inside the trigger, as in the Play window.
+            <Tabs.Trigger key={entry.id} value={entry.id} className="kit-tab">
+              <Hint text={entry.hint} className="kit-tooltip">
+                <span className="kit-tab-label">{entry.label}</span>
+              </Hint>
+            </Tabs.Trigger>
+          ))}
+        </Tabs.List>
+        <div className="character-head">
+          {!guest && <CharacterName />}
+          <ClassSelect custom={custom} />
+          {playing && (
+            <p className="character-note">Class and stat changes apply from your next match.</p>
+          )}
+        </div>
+        {/* Another class's guide, or another tab, opens at its top. */}
+        <Tabs.Content
+          key={`${tab} ${read ?? own}`}
+          value={tab}
+          className="play-tab-panel character-panel kit-above-divider"
+        >
+          {tab === "stats" ? <StatPoints /> : <Guide own={own} />}
+        </Tabs.Content>
+      </Tabs.Root>
       <div className="character-foot kit-divided">
         {guest ? (
-          <p className="play-status">
-            Log in on the launcher page to keep a level and a ranked standing.
-          </p>
+          <p className="play-status">Log in on the launcher page to earn levels.</p>
         ) : (
           <Level />
         )}

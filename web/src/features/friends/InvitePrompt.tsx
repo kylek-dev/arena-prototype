@@ -3,7 +3,7 @@ import { IDLE_QUEUE, challengeText, noticeText } from "../../domain/matchmaking"
 import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";
 import { useCenterFree } from "../center/CenterPanel";
-import { ClassSelect } from "../class-picker/ClassPicker";
+import { ClassLine } from "../class-picker/ClassSelect";
 import "./friends.css";
 
 const NO_QUEUE = createStore(IDLE_QUEUE);
@@ -83,7 +83,7 @@ export function InvitePrompt() {
             Your challenge to <strong>{waiting.to}</strong> is waiting for an answer.
           </p>
           {/* Changed here, the class still counts for this challenge (ADR 0097). */}
-          <ClassSelect label="Your class" />
+          <ClassLine />
           <div className="invite-prompt-actions">
             <Button
               size="1"
@@ -108,7 +108,7 @@ export function InvitePrompt() {
             <strong>{challenge.from}</strong> challenges you to a 1v1.
           </p>
           {/* Sent with the answer (ADR 0097). */}
-          <ClassSelect label="Your class" />
+          <ClassLine />
           <div className="invite-prompt-actions">
             <Button
               size="1"
