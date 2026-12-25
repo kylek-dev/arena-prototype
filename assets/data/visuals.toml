@@ -258,7 +258,18 @@ Lifeblood = { core = "ember-4", glow = "ember-1", fallback = "bolt" }
 # class's `weapon` below. A class without one holds nothing (the user's
 # decision 2026-12-13); `default = "weapons/<name>.glb"` here would give
 # every such class that model instead.
+#
+# `swing`: plain steel, what a weapon swings in that names no colours below.
 [held]
+swing = { core = "night-12", glow = "night-10", accent = "night-3" }
+
+# Per weapon model (`weapons/<name>.glb`): `swing`, the three swatches its
+# swings are drawn in, `core` the edge, `glow` the body, `accent` the dark
+# behind. Weapons are interchangeable, so a swing's look names no colour of
+# its own; an infusion on the blade brings its `tint` instead
+# (spell_vfx/weapon_tint.rs).
+[weapons.moonlit-voidblade]
+swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
@@ -277,8 +288,8 @@ swing = "nightblade-blades"
 stance = "daggers"
 
 # The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
-# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw
-# their hot-iron arcs alone until the hammer and chain are made.
+# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw a
+# faint steel arc alone until the hammer and chain are made.
 [classes.sunwarden]
 swing = "sunwarden-hammer"
 
@@ -1424,13 +1435,6 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 # sand is the pale sands and golds, bleeds the embers, steel the stones.
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
 
-# Two-Handed Arc: each weapon swing (its auto attack), a level sweep and
-# a small burst.
-[vfx.gladiator-arc]
-clip = "attack"
-swing = { arc = 140.0, radius = 1.3, width = 0.28, height = 1.15, tilt = 15.0, duration_ms = 260, brightness = 1.3 }
-impact = { shards = 4, size = 0.35, duration_ms = 200, brightness = 1.4 }
-
 # Sweeping Cut: a broad level sweep.
 [vfx.sweeping-cut]
 clip = "attack"
@@ -1609,14 +1613,6 @@ aura = { motes = 3, radius = 0.22, height = 2.15, size = 0.08, spin = 0.4, bob =
 # Nothing here changes who sees what: a unit hidden from a viewer draws
 # no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
-
-# Forge hammer: each weapon swing (its auto attack, every second), a short
-# hot-iron arc and a few sparks.
-[vfx.sunwarden-hammer]
-tint = { core = "stone-7", glow = "gold-3" }
-clip = "attack"
-swing = { arc = 100.0, radius = 1.0, width = 0.2, height = 1.2, tilt = 40.0, duration_ms = 240, brightness = 1.1 }
-impact = { shards = 4, size = 0.3, duration_ms = 180, brightness = 1.3 }
 
 # Anvil Blow: a solid hammer blow, a shower of forge sparks.
 [vfx.anvil-blow]
@@ -10843,321 +10839,6 @@ life = [0.25, 0.25]
 size = [4.0]
 brightness = [0.12, 0.03, 0.0]
 
-# Hiltfall: both hilts come down as one black weight and the floor breaks
-# under it. While the stun holds, broken steel wheels slowly over the bowed
-# head and the dark runs down from it.
-[fx.hiltfall]
-role = "control"
-tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
-clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
-swing = { emit = ["hf-chop", "hf-chop-edge"], duration_ms = 300 }
-impact = { emit = ["hf-fall", "hf-flash", "hf-burst", "hf-steel", "hf-scar", "hf-ink", "hf-dust", "hf-stone"], duration_ms = 1500, shake = 0.35, hit_pause_ms = 70 }
-aura = { emit = ["hf-crown", "hf-wheel", "hf-run"] }
-aura_end = { emit = ["hf-drop", "hf-drop-ink"], duration_ms = 700 }
-
-# Both hilts over the head and down, dragging the dark with them.
-[emitters.hf-chop]
-kind = "ribbon"
-sprite = "ribbon-ink"
-at = "chest"
-arc = 170.0
-radius = 1.2
-tilt = 84.0
-life = [0.28, 0.28]
-blend = "alpha"
-size = [0.44000000000000006, 1.1, 0.66]
-uv_metres = 1.7
-tail_dissolve = 0.6
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.5, 1.0, 0.5]
-alpha = [0.95, 0.9, 0.0]
-dissolve = [0.0, 0.1, 0.7]
-edge = 1.0
-
-[emitters.hf-chop-edge]
-kind = "ribbon"
-sprite = "ribbon-energy"
-at = "chest"
-arc = 170.0
-radius = 1.15
-tilt = 84.0
-life = [0.17, 0.17]
-size = [0.04, 0.16, 0.048]
-uv_metres = 1.8
-tail_dissolve = 0.8
-color = ["night-11"]
-hot = "night-12"
-brightness = [2.6, 1.6, 0.2]
-dissolve = [0.1, 0.3, 0.6]
-cover = 0.5
-
-# The weight: a fall of ink from above, driven into the body.
-[emitters.hf-fall]
-kind = "sprite"
-sprite = "streak"
-align = "upright"
-tilt = -90.0
-life = [0.16, 0.16]
-size = [3.4, 2.6]
-offset = [0.0, 0.9, 0.0]
-blend = "alpha"
-color = ["obsidian-1"]
-hot = "arcane-1"
-brightness = [0.8, 0.5]
-alpha = [1.0, 0.0]
-
-[emitters.hf-flash]
-kind = "sprite"
-sprite = "flash"
-life = [0.08, 0.08]
-size = [0.7150000000000001, 1.3]
-color = ["arcane-6"]
-hot = "white"
-brightness = [7.0, 2.5]
-alpha = [1.0, 0.0]
-cover = 0.45
-offset = [0.0, 0.5, 0.0]
-
-[emitters.hf-burst]
-kind = "sprite"
-sprite = "burst-streaks"
-life = [0.26, 0.26]
-offset = [0.0, 0.45, 0.0]
-size = [0.7, 1.5, 1.8]
-color = ["night-11"]
-hot = "white"
-brightness = [4.0, 2.0, 0.4]
-dissolve = [0.0, 0.3, 0.95]
-cover = 0.6
-
-[emitters.hf-steel]
-kind = "particles"
-sprite = "spark-streak"
-burst = 26
-shape = "sphere"
-radius = 0.1
-direction = "out"
-life = [0.12, 0.36]
-speed = [3.0, 9.0]
-drag = 3.0
-gravity = 8.0
-align = "velocity"
-stretch = 0.04
-size = [0.16, 0.03]
-size_jitter = 0.5
-color = ["night-12", "arcane-6"]
-hot = "white"
-brightness = [7.0, 3.0, 1.0]
-cover = 0.4
-offset = [0.0, 0.5, 0.0]
-
-# It goes through the body into the floor.
-[emitters.hf-scar]
-kind = "sprite"
-sprite = "scorch-round"
-blend = "alpha"
-at = "feet"
-align = "ground"
-pin = true
-offset = [0.0, 0.03, 0.0]
-delay_ms = 40
-life = [1.4, 1.4]
-size = [1.8, 3.0, 3.1]
-color = ["obsidian-1"]
-hot = "arcane-5"
-brightness = [5.0, 1.6, 0.2]
-alpha = [1.0, 0.9, 0.0]
-
-[emitters.hf-ink]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-burst = 13
-shape = "ring"
-radius = 0.65
-direction = "out"
-cone = 20.0
-align = "upright"
-life = [0.25, 0.5]
-speed = [1.5, 3.5]
-drag = 3.5
-gravity = -0.8
-size = [0.35, 0.7, 0.8]
-size_jitter = 0.45
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-at = "feet"
-delay_ms = 40
-offset = [0.0, 0.35, 0.0]
-
-[emitters.hf-dust]
-kind = "particles"
-sprite = "dust-roll"
-blend = "alpha"
-at = "feet"
-burst = 10
-delay_ms = 40
-shape = "ring"
-radius = 0.4
-direction = "out"
-offset = [0.0, 0.2, 0.0]
-life = [0.6, 1.0]
-speed = [2.5, 4.5]
-drag = 3.5
-size = [0.6, 1.5]
-size_jitter = 0.4
-color = ["night-5"]
-hot = "arcane-6"
-wash = 0.3
-brightness = [1.0]
-alpha = [0.7, 0.4, 0.0]
-
-[emitters.hf-stone]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-at = "feet"
-burst = 16
-delay_ms = 40
-shape = "disc"
-radius = 0.5
-direction = "up"
-cone = 45.0
-life = [0.5, 0.9]
-speed = [2.0, 5.0]
-gravity = 12.0
-spin = [-8.0, 8.0]
-size = [0.24, 0.16]
-size_jitter = 0.6
-color = ["night-3"]
-hot = "arcane-6"
-brightness = [1.0]
-alpha = [1.0, 1.0, 0.0]
-
-# Broken steel over the head, and the dark that runs down from it.
-[emitters.hf-crown]
-kind = "mesh"
-mesh = "splinters"
-sprite = "rough-glass"
-blend = "alpha"
-at = "head"
-offset = [0.0, 0.42, 0.0]
-life = [4.0, 4.0]
-size = [1.0]
-scale = [0.85, 0.5, 0.85]
-turn = 0.3
-tilt = 12.0
-color = ["night-5"]
-hot = "night-12"
-brightness = [2.2]
-facet = 1.0
-alpha = [1.0]
-
-[emitters.hf-wheel]
-kind = "mesh"
-mesh = "broken_ring"
-sprite = "ribbon-ink"
-blend = "alpha"
-at = "head"
-offset = [0.0, 0.36, 0.0]
-life = [4.0, 4.0]
-size = [0.5]
-turn = 0.3
-tilt = 12.0
-uv_tile = [2.0, 1.0]
-color = ["obsidian-1"]
-hot = "arcane-5"
-brightness = [2.6]
-alpha = [1.0]
-
-[emitters.hf-run]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-burst = 0
-shape = "ring"
-radius = 0.4
-direction = "up"
-cone = 20.0
-align = "upright"
-life = [0.5, 0.8]
-speed = [0.1, 0.4]
-drag = 2.0
-gravity = 0.0
-size = [0.42, 0.68, 0.6]
-size_jitter = 0.45
-color = ["obsidian-1"]
-hot = "arcane-5"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.3, 0.12, 0.9]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-at = "head"
-rate = 26.0
-space = "local"
-offset = [0.0, 0.38, 0.0]
-
-# The steel drops out of the air.
-[emitters.hf-drop]
-kind = "particles"
-sprite = "shard"
-blend = "alpha"
-at = "head"
-offset = [0.0, 0.5, 0.0]
-burst = 14
-shape = "sphere"
-radius = 0.4
-direction = "out"
-life = [0.4, 0.7]
-speed = [0.5, 1.8]
-gravity = 9.0
-spin = [-7.0, 7.0]
-size = [0.34, 0.2]
-size_jitter = 0.5
-color = ["night-9"]
-hot = "white"
-brightness = [1.8]
-alpha = [1.0, 1.0, 0.0]
-
-[emitters.hf-drop-ink]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-burst = 6
-shape = "sphere"
-radius = 0.25
-direction = "up"
-cone = 20.0
-align = "upright"
-life = [0.4, 0.8]
-speed = [0.6, 2.0]
-drag = 2.0
-gravity = -0.8
-size = [0.3, 0.6, 0.7]
-size_jitter = 0.45
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-at = "head"
-offset = [0.0, 0.3, 0.0]
-
 # Become the Dark: the body burns, but with darkness. Ink tears upward off
 # every part of it out of a pool at the feet, and two eyes are left.
 [fx.become-the-dark]
@@ -11411,117 +11092,140 @@ scroll = [0.0, 0.8]
 edge = 1.2
 at = "chest"
 
-# The Nightblade's weapon swings, one a second: the blade drags a torn strip
-# of night behind it with a hair of steel light along its tip, and where it
-# lands one thin white cut and a spark or two. The blow stops both bodies for
-# a blink, and kicks the view when it is the player's own (ADR 0144).
+# Weapon swings (auto attacks): one a second for a whole fight, so they stay
+# out of the abilities' way: a short thin trace, just enough to follow the
+# blade, and a fleck or two where it lands. No `tint` and no swatch in any of
+# them: `core`, `glow` and `accent` are the weapon's in hand.
+#
+# The Nightblade's still stop both bodies for a blink and kick the view when
+# they are the player's own (ADR 0144).
 [fx.nightblade-blades]
 role = "damage"
-tint = { core = "night-12", glow = "night-10", accent = "arcane-2" }
 clip = "dagger_slash"
-wake = { emit = ["nb-wake-veil", "nb-wake", "nb-wake-edge"], blade = [0.08, 0.43] }
-impact = { emit = ["nb-cut", "nb-dark", "nb-steel"], duration_ms = 320, shake = 0.42, hit_pause_ms = 60 }
+wake = { emit = ["sg-dark", "sg-edge"], blade = [0.08, 0.43] }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260, shake = 0.42, hit_pause_ms = 60 }
 
-# The dark itself, as wide as the blade is long.
-[emitters.nb-wake]
+# The Gladiator's greatsword.
+[fx.gladiator-arc]
+role = "damage"
+clip = "attack"
+wake = { emit = ["sg-dark-long", "sg-edge"], blade = [0.11, 1.04] }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
+
+# The Sunwarden's hammer, which has no model yet: an arc beside the body.
+[fx.sunwarden-hammer]
+role = "damage"
+clip = "attack"
+swing = { emit = ["sg-arc"], duration_ms = 180 }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
+
+# A breath of the blade's own dark.
+[emitters.sg-dark]
 kind = "ribbon"
 sprite = "ribbon-ink"
+paint = "torn"
 blend = "alpha"
-offset = [0.0, 0.04, 0.0]
-life = [0.34, 0.34]
-size = [1.3, 1.4, 1.2]
-tip = 0.7
-uv_metres = 1.3
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.5, 1.1, 0.5]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.0, 0.22, 0.95]
-noise_scale = 1.2
-edge = 1.3
+offset = [0.0, -0.1, 0.0]
+life = [0.12, 0.12]
+size = [0.34, 0.3, 0.2]
+profile = 1.0
+streaks = 0.7
+tail_dissolve = 0.5
+color = ["accent"]
+hot = "glow"
+brightness = [1.2, 0.9, 0.5]
+alpha = [0.5, 0.35, 0.0]
+dissolve = [0.1, 0.3, 1.0]
+edge = 0.5
 
-# Violet breath round it, a little longer.
-[emitters.nb-wake-veil]
+[emitters.sg-dark-long]
+kind = "ribbon"
+sprite = "ribbon-ink"
+paint = "torn"
+blend = "alpha"
+offset = [0.0, -0.18, 0.0]
+life = [0.12, 0.12]
+size = [0.5, 0.45, 0.3]
+profile = 1.0
+streaks = 0.7
+tail_dissolve = 0.5
+color = ["accent"]
+hot = "glow"
+brightness = [1.2, 0.9, 0.5]
+alpha = [0.5, 0.35, 0.0]
+dissolve = [0.1, 0.3, 1.0]
+edge = 0.5
+
+# A hair of light on the line the tip took.
+[emitters.sg-edge]
 kind = "ribbon"
 sprite = "ribbon-energy"
-offset = [0.0, 0.06, 0.0]
-life = [0.3, 0.3]
-size = [1.5, 1.7, 1.8]
-tip = 0.8
-uv_metres = 2.2
-color = ["arcane-3"]
-hot = "arcane-5"
-brightness = [1.3, 0.7, 0.1]
-dissolve = [0.05, 0.4, 0.95]
-cover = 0.1
+paint = "torn"
+offset = [0.0, 0.02, 0.0]
+life = [0.1, 0.1]
+size = [0.09, 0.07, 0.03]
+profile = 0.8
+tail_dissolve = 0.6
+streaks = 0.5
+noise_scale = 1.6
+color = ["glow"]
+hot = "core"
+lip = 1.0
+brightness = [1.8, 1.1, 0.3]
+dissolve = [0.05, 0.3, 0.95]
+cover = 0.3
 
-# The steel: a hair of light on the line the tip took.
-[emitters.nb-wake-edge]
+[emitters.sg-arc]
 kind = "ribbon"
 sprite = "ribbon-energy"
-offset = [0.0, 0.26, 0.0]
-life = [0.17, 0.17]
-size = [0.2, 0.12, 0.03]
-tip = 0.5
-uv_metres = 1.6
-color = ["night-11"]
-hot = "night-12"
-brightness = [5.0, 2.4, 0.3]
-dissolve = [0.0, 0.2, 0.6]
-cover = 0.5
+at = "chest"
+arc = 110.0
+radius = 1.0
+tilt = 40.0
+life = [0.16, 0.16]
+size = [0.02, 0.09, 0.03]
+uv_metres = 1.8
+tail_dissolve = 0.8
+color = ["glow"]
+hot = "core"
+brightness = [1.6, 0.9, 0.2]
+dissolve = [0.1, 0.35, 0.8]
+cover = 0.3
 
-[emitters.nb-cut]
+# Where it lands: a nick, and grit off it.
+[emitters.sg-nick]
 kind = "sprite"
-sprite = "blade-cut"
+sprite = "rift-cut"
 align = "upright"
-tilt = -150.0
-offset = [0.0, 0.05, -0.5]
-life = [0.15, 0.15]
-size = [0.68, 0.85, 0.884]
-color = ["night-11"]
-hot = "white"
-brightness = [4.0, 2.4, 0.5]
-alpha = [1.0, 1.0, 0.7]
-dissolve = [0.0, 0.3, 0.95]
-cover = 0.7
-noise_scale = 1.2
+tilt = -140.0
+offset = [0.0, 0.05, -0.4]
+life = [0.09, 0.09]
+size = [0.4, 0.5]
+color = ["glow"]
+hot = "core"
+brightness = [2.5, 0.8]
+dissolve = [0.0, 0.6]
+cover = 0.4
 
-[emitters.nb-dark]
-kind = "sprite"
-sprite = "blade-cut"
-blend = "alpha"
-align = "upright"
-tilt = -150.0
-offset = [0.0, 0.05, -0.45]
-life = [0.22, 0.22]
-size = [0.6880000000000001, 0.8640000000000001, 0.9279999999999999]
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.5]
-alpha = [0.7, 0.6, 0.0]
-dissolve = [0.0, 0.25, 0.95]
-noise_scale = 1.3
-edge = 1.2
-
-[emitters.nb-steel]
+[emitters.sg-flecks]
 kind = "particles"
 sprite = "spark-streak"
-burst = 5
+burst = 3
 shape = "sphere"
-radius = 0.1
+radius = 0.08
 direction = "out"
-life = [0.12, 0.36]
-speed = [2.0, 5.0]
+life = [0.1, 0.24]
+speed = [1.5, 3.5]
 drag = 3.0
 gravity = 8.0
 align = "velocity"
-stretch = 0.04
-size = [0.1, 0.02]
+stretch = 0.03
+size = [0.07, 0.02]
 size_jitter = 0.5
-color = ["night-12", "arcane-6"]
-hot = "white"
-brightness = [7.0, 3.0, 1.0]
-cover = 0.4
+color = ["glow"]
+hot = "core"
+brightness = [3.0, 1.0, 0.3]
+cover = 0.3
 
 # Dusk Verdict: the last light goes out. One cut falls straight down through
 # the target, white in a red dusk, and the body is left split by a burning
@@ -11737,244 +11441,6 @@ color = ["ember-4"]
 life = [0.4, 0.4]
 size = [4.5]
 brightness = [0.3, 0.08, 0.0]
-
-# Hollow Rend: not a clean cut but a tear, dragged upward, and it stays
-# open: ink runs from the body for as long as it bleeds.
-[fx.hollow-rend]
-role = "damage"
-tint = { core = "arcane-5", glow = "arcane-2", accent = "arcane-4" }
-clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
-swing = { emit = ["hr-drag", "hr-edge"], duration_ms = 280 }
-impact = { emit = ["hr-tear-a", "hr-tear-b", "hr-tear-c", "hr-edge-hit", "hr-well", "hr-rags"], duration_ms = 800, periodic = 0.5, shake = 0.08 }
-aura = { emit = ["hr-run", "hr-pool", "hr-seep"] }
-
-# The blade drags ink, not light.
-[emitters.hr-drag]
-kind = "ribbon"
-sprite = "ribbon-ink"
-at = "chest"
-arc = -140.0
-radius = 1.1
-tilt = -48.0
-life = [0.3, 0.3]
-blend = "alpha"
-size = [0.30000000000000004, 0.75, 0.44999999999999996]
-uv_metres = 1.7
-tail_dissolve = 0.6
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.5, 1.0, 0.5]
-alpha = [0.95, 0.9, 0.0]
-dissolve = [0.0, 0.1, 0.7]
-edge = 1.0
-
-[emitters.hr-edge]
-kind = "ribbon"
-sprite = "ribbon-energy"
-at = "chest"
-arc = -140.0
-radius = 1.05
-tilt = -48.0
-life = [0.2, 0.2]
-size = [0.035, 0.14, 0.042]
-uv_metres = 1.8
-tail_dissolve = 0.8
-color = ["arcane-6"]
-hot = "night-12"
-brightness = [5.0, 2.6, 0.4]
-dissolve = [0.1, 0.3, 0.6]
-cover = 0.5
-
-# Three ragged furrows, torn rather than cut.
-[emitters.hr-tear-a]
-kind = "sprite"
-sprite = "blade-cut"
-blend = "alpha"
-align = "upright"
-tilt = 60.0
-offset = [-0.26, 0.05, -0.45]
-life = [0.55, 0.55]
-size = [1.29, 1.62, 1.7399999999999998]
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.5]
-alpha = [0.95, 0.9, 0.0]
-dissolve = [0.0, 0.25, 0.95]
-noise_scale = 1.3
-edge = 1.2
-
-[emitters.hr-tear-b]
-kind = "sprite"
-sprite = "blade-cut"
-blend = "alpha"
-align = "upright"
-tilt = 60.0
-offset = [0.0, 0.05, -0.45]
-life = [0.6, 0.6]
-size = [1.462, 1.836, 1.9719999999999998]
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.5]
-alpha = [0.95, 0.9, 0.0]
-dissolve = [0.0, 0.25, 0.95]
-noise_scale = 1.3
-edge = 1.2
-delay_ms = 30
-
-[emitters.hr-tear-c]
-kind = "sprite"
-sprite = "blade-cut"
-blend = "alpha"
-align = "upright"
-tilt = 60.0
-offset = [0.26, 0.05, -0.45]
-life = [0.55, 0.55]
-size = [1.118, 1.4040000000000001, 1.508]
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.5]
-alpha = [0.95, 0.9, 0.0]
-dissolve = [0.0, 0.25, 0.95]
-noise_scale = 1.3
-edge = 1.2
-delay_ms = 60
-
-[emitters.hr-edge-hit]
-kind = "sprite"
-sprite = "blade-cut"
-align = "upright"
-tilt = 60.0
-offset = [0.0, 0.05, -0.5]
-life = [0.14, 0.14]
-size = [1.2800000000000002, 1.6, 1.6640000000000001]
-color = ["arcane-4"]
-hot = "arcane-6"
-brightness = [1.8, 1.0, 0.2]
-alpha = [1.0, 1.0, 0.7]
-dissolve = [0.0, 0.3, 0.95]
-cover = 0.4
-noise_scale = 1.2
-delay_ms = 30
-
-[emitters.hr-well]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-burst = 8
-shape = "sphere"
-radius = 0.3
-direction = "up"
-cone = 20.0
-align = "upright"
-life = [0.4, 0.8]
-speed = [0.6, 2.4]
-drag = 2.0
-gravity = -0.8
-size = [0.4, 0.9, 1.1]
-size_jitter = 0.45
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-
-[emitters.hr-rags]
-kind = "particles"
-sprite = "flame-scrap"
-blend = "alpha"
-burst = 12
-shape = "sphere"
-radius = 0.2
-direction = "out"
-align = "velocity"
-stretch = 0.08
-life = [0.3, 0.7]
-speed = [1.5, 4.5]
-drag = 3.2
-gravity = 1.0
-size = [0.3, 0.55, 0.3]
-size_jitter = 0.5
-color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
-
-# It runs.
-[emitters.hr-run]
-kind = "particles"
-sprite = "flame-scrap"
-blend = "alpha"
-rate = 26.0
-at = "chest"
-shape = "sphere"
-radius = 0.28
-offset = [0.0, 0.1, 0.0]
-direction = "down"
-cone = 25.0
-life = [0.5, 0.9]
-speed = [0.3, 0.9]
-gravity = 2.5
-size = [0.36, 0.62, 0.3]
-size_jitter = 0.5
-align = "velocity"
-stretch = 0.14
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.6, 1.0, 0.5]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.1, 0.2, 0.9]
-noise_scale = 1.4
-edge = 1.2
-
-[emitters.hr-pool]
-kind = "sprite"
-sprite = "scorch-round"
-blend = "alpha"
-at = "feet"
-align = "ground"
-offset = [0.0, 0.03, 0.0]
-life = [3.0, 3.0]
-size = [1.2, 1.35, 1.2]
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [0.8, 1.6, 0.8]
-alpha = [0.95]
-
-[emitters.hr-seep]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-burst = 0
-shape = "sphere"
-radius = 0.3
-direction = "up"
-cone = 20.0
-align = "upright"
-life = [0.4, 0.8]
-speed = [0.6, 2.0]
-drag = 2.0
-gravity = -0.8
-size = [0.35, 0.65, 0.7]
-size_jitter = 0.45
-color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 0.9, 0.0]
-dissolve = [0.35, 0.2, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 9.0
-space = "local"
-at = "chest"
 
 # Gloomscar: a shallow cut that will not close. One short dark stroke; after
 # it a black cracked scar lies shut across shoulder and chest, front and
@@ -26322,3 +25788,448 @@ size_jitter = 0.5
 brightness = [2.6, 1.8]
 
 # <<< Bloodbinder coagulant skin
+
+# >>> Nightblade told
+
+# Hiltfall: the pommel to the skull, and everything stops. The blow throws
+# stone, dust and grit off the body and all of it hangs still in the air
+# round the head for as long as the stun holds; when it ends the pieces
+# remember to fall.
+[fx.hiltfall]
+role = "control"
+tint = { core = "night-12", glow = "stone-3", accent = "obsidian-3" }
+clip = "dagger_slash"
+impact = { emit = ["hf-knock", "hf-shock", "hf-throw", "hf-scar", "hf-heave", "hf-dust"], duration_ms = 1200, shake = 0.35, hit_pause_ms = 70 }
+aura = { emit = ["hf-hang-near", "hf-hang-left", "hf-hang-back", "hf-hang-right", "hf-hang-front", "hf-hang-burst"] }
+aura_end = { emit = ["hf-drop", "hf-drop-dust"], duration_ms = 900 }
+
+# The knock: two white frames on the skull, a shock that flattens the air
+# out from it.
+[emitters.hf-knock]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.52, -0.1]
+life = [0.07, 0.07]
+size = [0.5, 1.0]
+color = ["night-11"]
+hot = "white"
+brightness = [8, 3]
+alpha = [1, 0.2]
+cover = 0.6
+
+[emitters.hf-shock]
+kind = "sprite"
+sprite = "dust-roll"
+blend = "alpha"
+offset = [0, 0.5, 0]
+life = [0.3, 0.3]
+size = [0.7, 2.1, 2.4]
+color = ["stone-3"]
+hot = "stone-7"
+wash = 0.3
+brightness = [1.1]
+alpha = [0.85, 0.6, 0]
+
+[emitters.hf-throw]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+offset = [0, 0.5, 0]
+burst = 18
+shape = "sphere"
+radius = 0.12
+direction = "out"
+life = [0.12, 0.22]
+speed = [4, 8]
+drag = 7
+size = [0.2, 0.34]
+size_jitter = 0.6
+color = ["stone-2"]
+hot = "stone-5"
+brightness = [1.0]
+alpha = [1]
+
+# It drives the feet into the floor.
+[emitters.hf-scar]
+kind = "sprite"
+sprite = "scorch-round"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+delay_ms = 30
+offset = [0, 0.03, 0]
+life = [1.1, 1.1]
+size = [1.5, 2.3, 2.4]
+color = ["obsidian-1"]
+hot = "night-8"
+brightness = [2, 1, 0.3]
+alpha = [1, 0.9, 0]
+
+[emitters.hf-heave]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "noise"
+blend = "alpha"
+at = "feet"
+pin = true
+delay_ms = 30
+offset = [0, 0.0, 0]
+life = [1.1, 1.1]
+size = [0.45, 0.8, 0.8, 0.8]
+scale = [1, 0.5, 1]
+uv_tile = [8.0, 1.0]
+brightness = [0.8]
+facet = 1.0
+alpha = [1, 1, 1, 0]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-dust]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+at = "feet"
+burst = 9
+delay_ms = 30
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.18, 0]
+life = [0.5, 0.9]
+speed = [2.5, 4.5]
+drag = 3.5
+size = [0.5, 1.3]
+size_jitter = 0.4
+color = ["stone-1"]
+hot = "stone-6"
+wash = 0.3
+brightness = [1.0]
+alpha = [0.75, 0.4, 0]
+
+# The blow, stopped: broken pieces hanging where it threw them.
+[emitters.hf-hang-near]
+kind = "mesh"
+mesh = "chunk"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [-0.18, 0.36, 0.49]
+life = [5, 5]
+size = [0.3]
+turn = 0.004
+tilt = 25.0
+phase = 0
+uv_tile = [0.5, 0.5]
+brightness = [1.3]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-hang-left]
+kind = "mesh"
+mesh = "chunk"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [-0.56, 0.26, 0.05]
+life = [5, 5]
+size = [0.36]
+turn = 0.004
+tilt = 60.0
+phase = 0.3
+uv_tile = [0.5, 0.5]
+brightness = [1.3]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-hang-back]
+kind = "mesh"
+mesh = "chunk"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [-0.17, 0.16, -0.47]
+life = [5, 5]
+size = [0.27]
+turn = 0.004
+tilt = 10.0
+phase = 0.6
+uv_tile = [0.5, 0.5]
+brightness = [1.3]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-hang-right]
+kind = "mesh"
+mesh = "chunk"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [0.44, 0.14, -0.37]
+life = [5, 5]
+size = [0.33]
+turn = 0.004
+tilt = 75.0
+phase = 0.8
+uv_tile = [0.5, 0.5]
+brightness = [1.3]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-hang-front]
+kind = "mesh"
+mesh = "chunk"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [0.52, 0.5, 0.3]
+life = [5, 5]
+size = [0.24]
+turn = 0.004
+tilt = 40.0
+phase = 0.15
+uv_tile = [0.5, 0.5]
+brightness = [1.3]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+[emitters.hf-hang-burst]
+kind = "mesh"
+mesh = "splinters"
+sprite = "noise"
+blend = "alpha"
+at = "head"
+offset = [0, 0.18, 0]
+life = [5, 5]
+size = [1.15]
+scale = [1, 0.8, 1]
+turn = 0.003
+brightness = [1.5]
+facet = 1.0
+alpha = [1]
+color = ["stone-2"]
+hot = "stone-6"
+
+# Then it all drops.
+[emitters.hf-drop]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+offset = [0, 0.1, 0]
+burst = 22
+shape = "sphere"
+radius = 0.55
+direction = "down"
+life = [0.4, 0.55]
+speed = [0, 0.6]
+gravity = 12.0
+spin = [-6, 6]
+size = [0.34, 0.24]
+size_jitter = 0.5
+color = ["stone-2"]
+hot = "stone-5"
+brightness = [1.1]
+alpha = [1, 1, 0.6]
+
+[emitters.hf-drop-dust]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.12, 0]
+delay_ms = 380
+burst = 6
+shape = "ring"
+radius = 0.45
+direction = "out"
+life = [0.3, 0.5]
+speed = [0.8, 1.6]
+drag = 3
+size = [0.3, 0.7]
+color = ["stone-1"]
+hot = "stone-6"
+wash = 0.3
+brightness = [1]
+alpha = [0.6, 0]
+
+# Hollow Rend: the hook goes in and something is dragged out of the chest.
+# What is left is a hole: black, ragged, wet at its rim, and it empties down
+# the body for as long as it bleeds, with a heavier gout at each pulse.
+[fx.hollow-rend]
+role = "damage"
+tint = { core = "arcane-5", glow = "arcane-2", accent = "arcane-4" }
+clip = "dagger_slash"
+covers = "gloomscar"
+impact = { emit = ["hr-spark", "hr-rope", "hr-gout"], duration_ms = 800, periodic = 0.5, shake = 0.08 }
+aura = { emit = ["hr-lip", "hr-hole", "hr-lip-back", "hr-hole-back", "hr-run", "hr-pool"] }
+
+# Torn out toward the one who cut.
+[emitters.hr-spark]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.05, -0.3]
+life = [0.06, 0.06]
+size = [0.35, 0.6]
+color = ["arcane-5"]
+hot = "white"
+brightness = [5, 2]
+alpha = [1, 0.2]
+cover = 0.5
+
+[emitters.hr-rope]
+kind = "ribbon"
+sprite = "ribbon-ink"
+paint = "torn"
+blend = "alpha"
+life = [0.42, 0.42]
+length = 1.5
+size = [0.5, 0.36, 0.1]
+offset = [0, 0.14, 0]
+profile = 0.0
+streaks = 1.2
+tail_dissolve = 0.5
+wobble = 0.12
+wobble_speed = 2.0
+color = ["obsidian-1"]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+dissolve = [0.12, 0.28, 1]
+edge = 1.0
+
+[emitters.hr-gout]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+burst = 14
+shape = "sphere"
+radius = 0.12
+direction = "back"
+cone = 35.0
+life = [0.35, 0.6]
+speed = [2.5, 5]
+drag = 2.0
+gravity = 7.0
+align = "velocity"
+stretch = 0.1
+size = [0.3, 0.5, 0.25]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "arcane-3"
+brightness = [1.0, 0.7, 0.3]
+alpha = [1, 0.95, 0]
+dissolve = [0.05, 0.3, 0.95]
+noise_scale = 1.4
+edge = 1.0
+
+# The hole it leaves, before and behind.
+[emitters.hr-lip]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+align = "upright"
+offset = [0, 0.17, -0.24]
+life = [2, 2]
+size = [0.6, 0.68, 0.6]
+color = ["arcane-2"]
+hot = "arcane-3"
+brightness = [0.8, 1.3, 0.8]
+alpha = [1]
+
+[emitters.hr-hole]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+align = "upright"
+offset = [0, 0.17, -0.29]
+life = [2, 2]
+size = [0.5, 0.56, 0.5]
+tilt = 70.0
+color = ["obsidian-1"]
+hot = "obsidian-1"
+brightness = [0.5]
+alpha = [1]
+
+[emitters.hr-lip-back]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+align = "upright"
+offset = [0, 0.17, 0.24]
+life = [2, 2]
+size = [0.6, 0.68, 0.6]
+color = ["arcane-2"]
+hot = "arcane-3"
+brightness = [0.8, 1.3, 0.8]
+alpha = [1]
+
+[emitters.hr-hole-back]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+align = "upright"
+offset = [0, 0.17, 0.29]
+life = [2, 2]
+size = [0.5, 0.56, 0.5]
+tilt = 70.0
+color = ["obsidian-1"]
+hot = "obsidian-1"
+brightness = [0.5]
+alpha = [1]
+
+# It empties.
+[emitters.hr-run]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+rate = 15.0
+at = "chest"
+shape = "sphere"
+radius = 0.1
+offset = [0, 0.05, -0.24]
+direction = "down"
+cone = 12.0
+life = [0.45, 0.65]
+speed = [0.2, 0.6]
+gravity = 5.5
+size = [0.2, 0.34, 0.2]
+size_jitter = 0.5
+align = "velocity"
+stretch = 0.18
+color = ["obsidian-1"]
+hot = "arcane-3"
+brightness = [1.4, 1.0, 0.5]
+alpha = [0.6, 1, 0]
+dissolve = [0.05, 0.15, 0.9]
+noise_scale = 1.4
+edge = 1.0
+
+[emitters.hr-pool]
+kind = "sprite"
+sprite = "scorch-round"
+blend = "alpha"
+at = "feet"
+align = "ground"
+offset = [0, 0.03, 0]
+life = [3, 3]
+size = [1.0, 1.12, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-2"
+brightness = [0.8, 1.3, 0.8]
+alpha = [0.95]
+
+# <<< Nightblade told

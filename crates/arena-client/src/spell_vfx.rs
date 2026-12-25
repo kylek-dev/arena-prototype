@@ -56,6 +56,7 @@ pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
+mod weapon_tint;
 
 use arena_sim::{
     arena::{Despawn, Interrupter, Position, Source},
@@ -517,6 +518,16 @@ impl Effects {
         true
     }
 
+    /// Whether a spell of the same blow whose look covers this one's
+    /// ([`Look::covers`]) struck this tick.
+    fn covered(&self, (tick, actor, target, spell): Struck) -> bool {
+        let registry = Registry::embedded();
+        self.struck.iter().any(|&(at, by, on, with)| {
+            (at, by, on) == (tick, actor, target)
+                && registry.look(with).covers(registry.look(spell))
+        })
+    }
+
     #[cfg(test)]
     pub(crate) fn is_empty(&self) -> bool {
         self.projectiles.is_empty()
@@ -749,6 +760,12 @@ pub(crate) fn on_applied(
     }
     if let Some(of) = uncast(practice, actor, target, spell, effect) {
         flare(practice, actor, target, spell, of);
+        return;
+    }
+    if practice
+        .vfx
+        .covered((practice.arena.tick(), actor, target, spell))
+    {
         return;
     }
     flash(practice, actor, spell);
@@ -2047,7 +2064,12 @@ pub(crate) fn build(
                 registry,
                 &moments.wake,
                 blade.edges(),
-                moments.colors,
+                weapon_tint::swing_colors(
+                    registry,
+                    (&vfx.blades, &vfx.glow_wakes),
+                    Some(actor),
+                    fighter.class,
+                ),
                 (seed, 1.0),
             );
         }
@@ -2332,6 +2354,7 @@ fn build_rest(
 
     // Swings: an instant strike's arc swept once around its unit, its
     // leading edge crossing from one end to the other, then fading.
+    let worn = (&practice.vfx.blades[..], &practice.vfx.glow_wakes[..]);
     practice.vfx.swings.retain_mut(|swing| {
         let Some(look) = registry.look_of(swing.of) else {
             return false;
@@ -2347,12 +2370,18 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
+            let colors = match swing.of {
+                Of::Weapon(class) => {
+                    weapon_tint::swing_colors(registry, worn, Some(swing.unit), class)
+                }
+                _ => moments.colors,
+            };
             let mut ctx = on(
                 &drawn.body(registry, swing.unit),
                 swing.unit,
                 unit,
                 At::Feet,
-                moments.colors,
+                colors,
                 seed,
             );
             ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
@@ -2476,6 +2505,12 @@ fn build_rest(
             let spell = aura.spell;
             let (look, by_proc) = aura_look(registry, spell, aura.effect);
             if seen[..slot].contains(&Some((spell, by_proc))) || unnamed_passive(registry, spell) {
+                continue;
+            }
+            let covered = fighter.auras.iter().any(|other| {
+                other.caster == aura.caster && registry.look(other.spell).covers(look)
+            });
+            if covered {
                 continue;
             }
             let Some(part) = look.parts.aura else {
@@ -3168,7 +3203,7 @@ fn build_rest(
     effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
-    let (blades, own) = (&effects.blades, effects.own);
+    let (blades, glowing, own) = (&effects.blades, &effects.glow_wakes, effects.own);
     for hold in holds.iter_mut() {
         if hold.wait > 0.0 {
             hold.wait = (hold.wait - dt).max(0.0);
@@ -3194,14 +3229,13 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let struck = drawn.body(registry, impact.unit);
-            let mut ctx = on(
-                &struck,
-                impact.unit,
-                unit,
-                At::Chest,
-                moments.colors,
-                impact.seed,
-            );
+            let colors = match impact.of {
+                Of::Weapon(class) => {
+                    weapon_tint::swing_colors(registry, (blades, glowing), impact.actor, class)
+                }
+                _ => moments.colors,
+            };
+            let mut ctx = on(&struck, impact.unit, unit, At::Chest, colors, impact.seed);
             ctx.scale = impact.scale;
             // A blow's line is taken once, from where its caster was drawn
             // as it landed: the caster's later steps (or its slipping into

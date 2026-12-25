@@ -146,6 +146,11 @@ pub(crate) struct FxLook {
     /// while its `aura` lasts ([`super::skin`], ADR 0171).
     #[serde(default)]
     pub skin: Option<SkinFile>,
+    /// The look of an aura the same cast lays beside its own, which this
+    /// one already tells (Hollow Rend's wound says Gloomscar's): that one
+    /// is drawn neither landing with it nor while both last.
+    #[serde(default)]
+    pub covers: Option<String>,
 }
 
 /// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).

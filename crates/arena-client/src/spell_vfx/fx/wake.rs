@@ -267,18 +267,21 @@ mod tests {
             .collect()
     }
 
-    /// The Nightblade's dark strip as shipped, for tests to paint anew.
+    /// The Nightblade's dark strip, wide and long enough to measure and in
+    /// the plain paint, for tests to paint anew.
     fn strip() -> Emitter {
         let registry = Registry::embedded();
         let class = arena_sim::classes::Class::from_id("nightblade").unwrap();
         let moments = registry.swing(class).unwrap().fx.as_ref().unwrap();
         let of = |&index: &u16| registry.emitters()[usize::from(index)];
-        moments
-            .wake
-            .iter()
-            .map(of)
-            .find(|e| e.blend == Blend::Alpha)
-            .unwrap()
+        let mut wakes = moments.wake.iter().map(of);
+        let shipped = wakes.find(|e| e.blend == Blend::Alpha).unwrap();
+        Emitter {
+            paint: Paint::Sprite,
+            profile: 0.0,
+            life: [0.36; 2],
+            ..shipped
+        }
     }
 
     fn torn_strip() -> Emitter {

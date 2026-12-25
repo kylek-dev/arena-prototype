@@ -403,7 +403,7 @@ fn a_look_says_how_its_areas_decal_and_its_links_tether_are_drawn() {
 
 #[test]
 fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
-    const WAKE: &str = "[emitters.nb-wake]\nkind = \"ribbon\"";
+    const WAKE: &str = "[emitters.gw-arc-bolt]\nkind = \"ribbon\"";
     let with = |fields: &str| {
         let text = EMBEDDED.replacen(WAKE, &format!("{WAKE}\n{fields}"), 1);
         assert_ne!(text, EMBEDDED);
@@ -423,17 +423,17 @@ fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
         mentions(&with(fields).expect_err(fields), &[named]);
     }
     let errors = refused(
-        "[emitters.nb-cut]\nkind = \"sprite\"",
-        "[emitters.nb-cut]\nkind = \"sprite\"\npaint = \"torn\"",
+        "[emitters.gs-cut]\nkind = \"sprite\"",
+        "[emitters.gs-cut]\nkind = \"sprite\"\npaint = \"torn\"",
     );
-    mentions(&errors, &["nb-cut", "paint", "ribbon"]);
-    // What ships is painted as it was.
-    let emitters = Registry::embedded().emitters();
+    mentions(&errors, &["gs-cut", "paint", "ribbon"]);
+    // Every other emitter that ships is painted as it was.
     let sprite = fx_data::Paint::Sprite;
+    let emitters = Registry::embedded().emitters();
     assert!(
         emitters
             .iter()
-            .all(|e| e.paint == sprite && e.profile == 0.0)
+            .all(|e| e.paint != sprite || e.profile == 0.0)
     );
 }
 
