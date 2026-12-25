@@ -12,8 +12,9 @@ use arena_sim::{
 use bevy::math::Vec3;
 use serde::Deserialize;
 
-use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, Moments};
+use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
+use super::weapon_tint::{self, WeaponLook, WeaponTints};
 use crate::{palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -50,8 +51,10 @@ pub(crate) struct File {
     pub limits: Limits,
     pub body: BodyFile,
     pub schools: BTreeMap<String, SchoolLook>,
-    #[serde(default)]
     pub held: Held,
+    /// By weapon name (`weapons/<name>.glb`): what its swings are drawn in.
+    #[serde(default)]
+    pub weapons: BTreeMap<String, WeaponLook>,
     /// By class id of the combat data.
     #[serde(default)]
     pub classes: BTreeMap<String, ClassLook>,
@@ -127,11 +130,13 @@ pub(crate) struct Tempo {
 /// The weapon model a fighter holds when its class names none: none
 /// unless `default` names one (the user's decision 2026-12-13, ADR 0127:
 /// a class without a weapon of its own goes empty-handed).
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Held {
     #[serde(default)]
     pub default: Option<String>,
+    /// Plain steel: what a weapon that names no colours swings in.
+    pub swing: FxTint,
 }
 
 /// A class's weapon in hand and the look its weapon swings draw (ADR 0127).
@@ -627,6 +632,14 @@ pub(crate) struct Look {
     /// How a link the spell lays is drawn (a new-form look's `tether`; the
     /// plain line otherwise).
     pub tether: fx_data::TetherStyle,
+    /// The look not drawn beside this one (a new-form look's `covers`).
+    pub covers: Option<String>,
+}
+
+impl Look {
+    pub(crate) fn covers(&self, other: &Self) -> bool {
+        self.covers.as_ref() == Some(&other.id)
+    }
 }
 
 /// A reloaded registry (the VFX lab), when there is one.
@@ -659,6 +672,7 @@ pub(crate) struct Registry {
     /// The motes under a fighter whose beat is open, if the file names one.
     beat: Option<Look>,
     held: Option<String>,
+    weapon_tints: WeaponTints,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Vec<Emitter>,
     /// Where the new form's textures and shapes are served from.
@@ -780,8 +794,9 @@ impl Registry {
                 Some(entry) => ClassLooks {
                     weapons: [entry.weapon.clone(), entry.weapon_left.clone()],
                     swing: entry.swing.as_deref().map(|id| {
-                        let none = &file.schools[NO_SCHOOL];
-                        look_of(&file, id, false, (&none.core, &none.glow))
+                        // Drawn in its weapon's colours (`weapon_tint`).
+                        let steel = &file.held.swing;
+                        look_of(&file, id, false, (&steel.core, &steel.glow))
                     }),
                     stance: entry.stance,
                 },
@@ -858,6 +873,7 @@ impl Registry {
             health_cost,
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
+            weapon_tints: WeaponTints::resolve(&file.held.swing, &file.weapons),
             held: file.held.default,
         })
     }
@@ -924,6 +940,11 @@ impl Registry {
             .get(usize::from(class.index()))
             .and_then(|looks| looks.weapons[0].as_deref())
             .or(self.held.as_deref())
+    }
+
+    /// The colours each weapon swings in.
+    pub(crate) fn weapon_tints(&self) -> &WeaponTints {
+        &self.weapon_tints
     }
 
     /// The second model of a pair, in `class`'s left hand, if it has one.
@@ -1007,6 +1028,7 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
         }),
         decal: fx.map(|look| look.decal).unwrap_or_default(),
         tether: fx.map(|look| look.tether).unwrap_or_default(),
+        covers: fx.and_then(|look| look.covers.clone()),
         parts,
     }
 }
@@ -1029,6 +1051,11 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
     }
     for (id, look) in &file.fx {
         fx_data::check_look(id, look, &file.emitters, errors);
+        if let Some(other) = look.covers.as_ref().filter(|id| !file.fx.contains_key(*id)) {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.covers` `{other}` is not a look of `fx`"
+            ));
+        }
     }
     for id in file.emitters.keys() {
         let used = file.fx.values().any(|look| {
@@ -1166,6 +1193,12 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     if let Some(model) = &file.held.default {
         check_weapon(errors, "held.default", model);
     }
+    weapon_tint::check_tint("held.swing", &file.held.swing, errors);
+    for (name, look) in &file.weapons {
+        if let Some(tint) = &look.swing {
+            weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);
+        }
+    }
     for (key, entry) in &file.classes {
         let at = format!("classes.{key}");
         let Some(class) = data.class(key) else {
@@ -1193,6 +1226,9 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 errors.push(format!(
                     "{PATH}: `{at}.swing` `{swing}` is not a look of `vfx`"
                 ));
+            } else {
+                let look = (swing.as_str(), file.fx.get(swing));
+                weapon_tint::check_swing(key, look, &file.emitters, errors);
             }
             if class.auto_attack.weapon == Weapon::None {
                 errors.push(format!(

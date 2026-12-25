@@ -262,9 +262,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
             )
         );
     }
-    // Small enough for the web build: the 512 px layers come to under 3.6 MB.
+    // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_600_000 && glb.len() < 300_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 300_000);
 }
 
 #[test]
@@ -399,4 +399,55 @@ fn a_look_says_how_its_areas_decal_and_its_links_tether_are_drawn() {
         ),
         &["dotted"],
     );
+}
+
+#[test]
+fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
+    const WAKE: &str = "[emitters.gw-arc-bolt]\nkind = \"ribbon\"";
+    let with = |fields: &str| {
+        let text = EMBEDDED.replacen(WAKE, &format!("{WAKE}\n{fields}"), 1);
+        assert_ne!(text, EMBEDDED);
+        Registry::parse(&text, CombatData::embedded())
+    };
+    let whole = "paint = \"torn\"\nstreaks = 0.8\nlip = 0.5\nprofile = 1.0\ntail_dissolve = 0.4";
+    with(whole).unwrap();
+    for (fields, named) in [
+        ("streaks = 2.0", "streaks"),
+        ("lip = 0.5", "lip"),
+        ("profile = 0.5", "profile"),
+        ("paint = \"torn\"\nstreaks = 9.0", "streaks"),
+        ("paint = \"torn\"\nlip = 1.5", "lip"),
+        ("paint = \"torn\"\nprofile = -0.5", "profile"),
+        ("paint = \"silk\"", "silk"),
+    ] {
+        mentions(&with(fields).expect_err(fields), &[named]);
+    }
+    let errors = refused(
+        "[emitters.gs-scar]\nkind = \"sprite\"",
+        "[emitters.gs-scar]\nkind = \"sprite\"\npaint = \"torn\"",
+    );
+    mentions(&errors, &["gs-scar", "paint", "ribbon"]);
+    // Every other emitter that ships is painted as it was.
+    let sprite = fx_data::Paint::Sprite;
+    let emitters = Registry::embedded().emitters();
+    assert!(
+        emitters
+            .iter()
+            .all(|e| e.paint != sprite || e.profile == 0.0)
+    );
+}
+
+#[test]
+fn the_shader_takes_every_gradient_before_it_tells_paints_apart() {
+    // A browser refuses a shader that takes one where neighbouring pixels
+    // may have gone different ways; native builds do not say so.
+    let shader = include_str!("../fx.wesl");
+    let body = &shader[shader.find("fn fragment(").unwrap()..];
+    let branch = body.find("if in.sheet.x == 0u").unwrap();
+    let torn = &shader[shader.find("fn torn(").unwrap()..];
+    let torn = &torn[..torn.find("\n}\n").unwrap()];
+    for taken in ["textureSample(", "dpdx(", "dpdy(", "fwidth("] {
+        assert!(!body[branch..].contains(taken), "{taken} after the branch");
+        assert!(!torn.contains(taken), "{taken} in `torn`");
+    }
 }

@@ -1121,7 +1121,7 @@ fn every_gladiator_ability_has_its_own_look_in_palette_colours_without_brown() {
     let arc = registry()
         .swing(GLADIATOR)
         .expect("the Gladiator's swings have a look");
-    assert!(!SHARED.contains(&arc.id.as_str()) && arc.parts.swing.is_some());
+    assert!(!SHARED.contains(&arc.id.as_str()) && !arc.fx.as_ref().unwrap().wake.is_empty());
     assert_eq!(arc.parts.clip, Some(ClipName::Attack));
     // Classes without weapon swings have no swing look.
     assert!(registry().swing(Class::PlagueDoctor).is_none());
@@ -1176,34 +1176,22 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
 }
 
 #[test]
-fn a_gladiator_swing_sweeps_its_arc_bursts_and_asks_the_strike_clip() {
+fn a_gladiator_swing_bursts_and_asks_the_strike_clip() {
     let mut practice = gladiators();
     apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert_eq!(practice.vfx.swings.len(), 1);
-    assert_eq!(practice.vfx.swings[0].of, Of::Weapon(GLADIATOR));
+    // No arc beside the body: its trace follows the blade (`blades`).
+    assert!(practice.vfx.swings.is_empty() && practice.vfx.swung(0).is_some());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.impacts[0].of, Of::Weapon(GLADIATOR));
     let gesture = practice.vfx.gesture(0).unwrap();
     assert_eq!(gesture.clip, ClipName::Attack);
     assert!(practice.vfx.gesture(1).is_none());
-    // Swept once, then gone.
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
-    let life = registry()
-        .swing(GLADIATOR)
-        .unwrap()
-        .parts
-        .swing
-        .unwrap()
-        .duration_ms as f32
-        / 1000.0;
-    frame(&mut practice, life, 0.5);
-    assert!(practice.vfx.swings.is_empty());
     // A hidden swinger: no arc and no clip; the struck player still sees
     // the burst.
     let mut practice = gladiators();
     practice.hidden = vec![false, true];
     apply(&mut practice, vec![hit(1, 0, Source::AutoAttack)]);
-    assert!(practice.vfx.swings.is_empty() && practice.vfx.gesture(1).is_none());
+    assert!(practice.vfx.swung(1).is_none() && practice.vfx.gesture(1).is_none());
     assert_eq!(practice.vfx.impacts.len(), 1);
 }
 
@@ -1345,7 +1333,7 @@ fn a_parry_glints_on_the_parrier_under_its_guard_and_shows_the_turned_swing() {
     );
     assert_eq!(practice.vfx.impacts[0].unit, 1);
     assert_eq!(practice.vfx.impacts[0].of, Of::Spell(guard));
-    assert_eq!(practice.vfx.swings.len(), 1, "the swing that was turned");
+    assert!(practice.vfx.swung(0).is_some(), "the swing that was turned");
     // Without a parry stance (another rule turned it), no glint.
     let mut practice = gladiators();
     apply(&mut practice, vec![parried]);
@@ -1429,6 +1417,26 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     mentions(&errors, &["classes.plaguedoctor.swing", "no weapon swings"]);
     let errors = refused("swing = \"gladiator-arc\"", "swing = \"gladiator-whirl\"");
     mentions(&errors, &["classes.gladiator.swing", "gladiator-whirl"]);
+    // A swing takes its colours from the weapon: none of its own.
+    let arc = "[fx.gladiator-arc]\n";
+    let errors = refused(
+        arc,
+        &format!("{arc}tint = {{ core = \"stone-7\", glow = \"gold-3\" }}\n"),
+    );
+    mentions(&errors, &["classes.gladiator.swing", "`tint`"]);
+    let edge = "[emitters.sg-edge]\n";
+    let at = EMBEDDED.find(edge).unwrap();
+    let mut text = EMBEDDED.to_owned();
+    let color = at + text[at..].find("[\"glow\"]").unwrap();
+    text.replace_range(color..color + 8, "[\"night-12\"]");
+    let errors = Registry::parse(&text, data).expect_err("must be refused");
+    mentions(
+        &errors,
+        &["classes.nightblade.swing", "sg-edge", "night-12"],
+    );
+    let voidblade = "[weapons.moonlit-voidblade]\nswing = { core = \"arcane-6\"";
+    let errors = refused(voidblade, &voidblade.replace("arcane-6", "arcane-99"));
+    mentions(&errors, &["weapons.moonlit-voidblade.swing", "arcane-99"]);
     let errors = refused("[held]\n", "[held]\ndefault = \"props/greatsword.fbx\"\n");
     mentions(&errors, &["held.default", "props/greatsword.fbx"]);
     let pair = "weapon_left = \"weapons/moonlit-voidblade.glb\"";
@@ -1564,7 +1572,10 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
             "shadeslip" | "moonrun" => assert_eq!(parts.clip, None, "{id}"),
             _ if ability.weapon && at_enemy => {
                 assert_eq!(parts.clip, Some(ClipName::DaggerSlash), "{id}");
-                assert!(parts.swing.is_some() || parts.projectile.is_some(), "{id}");
+                // They show what the blow does, on the one struck; the
+                // blade itself leaves only its weapon's faint trace.
+                assert!(parts.impact.is_some(), "{id}");
+                assert_eq!(parts.swing.is_some(), id == "twilight_reel", "{id}");
             }
             _ if ability.target_type == arena_sim::data::TargetType::SelfTarget => {
                 assert_eq!(parts.clip, Some(ClipName::Cast), "{id}");
@@ -1580,13 +1591,33 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
     assert!(!SHARED.contains(&blades.id.as_str()));
     assert!(!blades.fx.as_ref().unwrap().wake.is_empty());
     assert_eq!(blades.parts.clip, Some(ClipName::DaggerSlash));
-    let tint = blades.parts.tint.clone().unwrap();
-    assert!(tint.core.starts_with("night-") && tint.glow.starts_with("night-"));
 }
 
 /// How many emitters of the second generation drew anything this frame.
 fn drawn_effects(practice: &Practice) -> usize {
     practice.vfx.fx.drawn_emitters().count() + practice.vfx.fx.particle_count()
+}
+
+#[test]
+fn what_a_blow_does_waits_for_the_blade_that_deals_it() {
+    let spell = spell("hollow_rend");
+    let mut practice = nightblades();
+    practice.vfx.blades = vec![blades::Blade::default(); 2];
+    practice.vfx.blades[0].until = 0.05;
+    apply(&mut practice, vec![applied(0, 1, spell)]);
+    frame(&mut practice, 0.01, 0.0);
+    assert!(practice.vfx.unlanded(0, 1, spell));
+    let waiting = |practice: &Practice| practice.vfx.impacts[0].age == 0.0;
+    assert!(waiting(&practice));
+    frame(&mut practice, 0.045, 0.05);
+    assert!(waiting(&practice));
+    frame(&mut practice, 0.01, 0.06);
+    assert!(!practice.vfx.unlanded(0, 1, spell) && !waiting(&practice));
+    // One laid again on a unit that bears it goes on meanwhile.
+    let borne = [Some((spell, false)); super::edges::BORNE];
+    practice.vfx.edges.bear(1, borne);
+    practice.vfx.impacts[0].wait = Some(0.05);
+    assert!(!practice.vfx.unlanded(0, 1, spell));
 }
 
 #[test]
@@ -1649,7 +1680,9 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
                 let own = ["night-", "obsidian-", "arcane-", "white", "core"];
                 assert!(
                     own.iter().any(|family| colour.starts_with(family))
-                        || (colour.starts_with("ember-") && (red || id == "crossed_blades")),
+                        || (colour.starts_with("ember-") && (red || id == "crossed_blades"))
+                        // The broken floor.
+                        || (colour.starts_with("stone-") && id == "hiltfall"),
                     "{id}: {name}: {colour}"
                 );
                 assert!(not_brown(colour), "{id}: {name}: {colour}");
@@ -1682,9 +1715,10 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
         }
     }
     let aura = |id: &str| fx(id).aura.unwrap().emit;
-    // Moonless Hour: the dark moon over the head, its tell; Hiltfall's
-    // broken steel over the stunned head; Shroud the Eyes round the head.
-    for id in ["moonless_hour", "hiltfall", "shroud_the_eyes"] {
+    // Moonless Hour: the dark moon over the head, its tell; Shroud the
+    // Eyes round the head.
+    // Hiltfall's hangs round the head too, over the floor it broke.
+    for id in ["moonless_hour", "shroud_the_eyes"] {
         assert!(
             aura(id)
                 .iter()
@@ -1702,14 +1736,13 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     // Twilight Reel goes all the way round; Nightburst goes out along the
     // floor to its 5 m: the mark (which fills about half its square) and
     // beyond it the flying dark, by its slowest tuft's speed, drag and life.
-    assert!(
-        fx("twilight_reel")
-            .swing
-            .unwrap()
-            .emit
-            .iter()
-            .any(|n| e(n).arc >= 300.0)
-    );
+    assert!(fx("twilight_reel").swing.unwrap().emit.iter().any(|n| {
+        let e = e(n);
+        let turned = (e.spin[0] * e.life[0]).abs();
+        e.align == Align::Ground
+            && turned >= std::f32::consts::TAU
+            && *e.size.last().unwrap() >= 6.0
+    }));
     let out = fx("nightburst").swing.unwrap().emit;
     let floor = out.iter().map(e).find(|e| e.align == Align::Ground);
     assert!((10.0..=12.0).contains(floor.unwrap().size.last().unwrap()));
@@ -1726,21 +1759,32 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     // Pinned Shadows holds the feet.
     assert!(fx("pinned_shadows").projectile.is_some());
     assert!(aura("pinned_shadows").iter().all(|n| e(n).at == At::Feet));
-    // Hiltfall chops from overhead.
+    // Hiltfall stuns: stone hangs still round the head and at the end falls.
+    // Hollow Rend is torn out toward its caster, along the blow. Neither
+    // swipes.
+    let still = aura("hiltfall");
+    assert!(still.iter().all(|n| e(n).turn.abs() < 0.01));
+    assert!(fx("hiltfall").aura.unwrap().still);
+    let stones = still.iter().map(e).filter(|e| e.kind == Kind::Mesh);
+    assert!(stones.clone().count() >= 5);
+    assert!(stones.clone().all(|e| e.solid && e.at == At::Head));
+    let fall = fx("hiltfall").aura_end.unwrap().emit;
+    assert!(fall.iter().any(|n| e(n).gravity > 5.0));
+    let torn = fx("hollow_rend").impact.unwrap().emit;
+    assert!(torn.iter().any(|n| e(n).kind == fx_data::Kind::Ribbon));
+    assert!(fx("hiltfall").swing.is_none() && fx("hollow_rend").swing.is_none());
+    // Quiet Severance: one bright line, and red out of it; Dusk Verdict
+    // falls from above on a red floor.
+    let verdict = fx("dusk_verdict").impact.unwrap().emit;
     assert!(
-        fx("hiltfall")
-            .swing
-            .unwrap()
-            .emit
+        verdict
             .iter()
-            .any(|n| e(n).tilt >= 60.0)
+            .any(|n| e(n).sprite == "verdict" && e(n).offset[1] > 2.0)
     );
-    // Quiet Severance: one bright line with a red seam after it; Dusk
-    // Verdict falls from above, red.
     let reds = |id: &str| {
         all(id)
             .iter()
-            .filter(|n| e(n).color[0].starts_with("ember-"))
+            .filter(|n| e(n).color[0].starts_with("ember-") || e(n).hot.starts_with("ember-"))
             .count()
     };
     assert!(reds("quiet_severance") >= 1 && reds("dusk_verdict") > reds("quiet_severance"));
@@ -1816,7 +1860,7 @@ fn a_nightblade_swing_and_strike_ask_their_clips_and_burst() {
     assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
-    // Hiltfall: one chop and one clip for its blow and its stun.
+    // Hiltfall: one burst and one clip for its blow and its stun, no swipe.
     let mut practice = nightblades();
     let hiltfall = spell("hiltfall");
     apply(
@@ -1832,9 +1876,31 @@ fn a_nightblade_swing_and_strike_ask_their_clips_and_burst() {
             applied(0, 1, hiltfall),
         ],
     );
-    assert_eq!(practice.vfx.swings.len(), 1);
+    assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::DaggerSlash);
+    // Hollow Rend tells the Gloomscar it lays: that one bursts on its own
+    // only, and shows on the body only once the wound is gone.
+    let (rend, scar) = (spell("hollow_rend"), spell("gloomscar"));
+    let mut practice = nightblades();
+    apply(
+        &mut practice,
+        vec![applied(0, 1, rend), applied(0, 1, scar)],
+    );
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    let mut practice = nightblades();
+    apply(&mut practice, vec![applied(0, 1, scar)]);
+    assert_eq!(practice.vfx.impacts.len(), 1);
+    let drawn = |auras: &[(&str, u8, u32)]| {
+        let mut practice = bearing(nightblades(), auras);
+        frame(&mut practice, 0.016, 1.0);
+        let mut drawn: Vec<_> = practice.vfx.fx.drawn_emitters().collect();
+        drawn.sort_unstable();
+        drawn
+    };
+    let wound = ("hollow_rend", 0, 0);
+    assert_eq!(drawn(&[wound]), drawn(&[wound, ("gloomscar", 0, 0)]));
+    assert!(!drawn(&[("gloomscar", 0, 0)]).is_empty());
     // Twilight Reel: one spin however many enemies it strikes.
     let mut practice = Practice::new(&arena_map::colosseum(), 2);
     practice.arena = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE; 4]).unwrap();
@@ -1951,12 +2017,10 @@ fn the_shades_copied_blows_draw_on_the_shade_only_where_it_is_seen() {
         practice.hidden = hidden;
         practice
     };
-    // Seen: the copy sweeps the cut's arc on the shade, bursts on the
-    // target and asks the shade's clip.
+    // Seen: the copy bursts on the target and asks the shade's clip.
     let mut practice = with_shade(vec![false; shade + 1]);
     apply(&mut practice, vec![hit(shade, 1, Source::Spell(cut))]);
-    assert_eq!(practice.vfx.swings.len(), 1);
-    assert_eq!(practice.vfx.swings[0].unit, shade);
+    assert!(practice.vfx.gesture(shade).is_some());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.impacts[0].unit, 1);
     // A shade hidden from the viewer: nothing on it; the struck unit
@@ -2059,11 +2123,11 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
         }
     }
     assert_eq!(seen.len(), class.abilities.len());
-    // Its weapon swings draw their own hot-iron arc and play the strike.
+    // Its weapon swings draw their own faint arc and play the strike.
     let hammer = registry()
         .swing(SUNWARDEN)
         .expect("the Sunwarden's swings have a look");
-    assert!(!SHARED.contains(&hammer.id.as_str()) && hammer.parts.swing.is_some());
+    assert!(!SHARED.contains(&hammer.id.as_str()) && !hammer.fx.as_ref().unwrap().swing.is_empty());
     assert_eq!(hammer.parts.clip, Some(ClipName::Attack));
 }
 

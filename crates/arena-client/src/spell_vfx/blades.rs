@@ -4,19 +4,29 @@
 //! It follows the weapon as it is drawn, so the wake lies where the blade
 //! went whatever clip swung it, on the run as standing. Only while the clip
 //! cuts ([`SwingClip::cut`]): a blade raised or brought home draws nothing.
+//! A clip that does not say when it cuts (the greatsword's) cuts while the
+//! tip is fast, just after a blow ([`Blade::fast`]).
 //! Presentation only, and nothing for a unit this player must not see.
 //!
 //! [`SwingClip::cut`]: crate::swing_clip::SwingClip::cut
 use bevy::prelude::*;
 
 use super::{fx::Edge, registry::Registry};
-use crate::{Practice, character_animation::Controller, held_weapon::HeldWeapon};
+use crate::{
+    Practice,
+    character_animation::Controller,
+    held_weapon::{Hand, HeldWeapon},
+};
 
 /// Edges kept of one cut, and the least time between two (s).
 const EDGES: usize = 24;
 const APART: f32 = 1.0 / 90.0;
 /// Seconds after which an edge is forgotten; no wake lives longer.
 pub(crate) const LONGEST: f32 = 0.6;
+/// How long after a blow (ticks) a clip without a cut of its own may still
+/// be swinging, and how fast (m/s) the tip then moves beside its bearer.
+const SWINGS_FOR: u64 = 15;
+const FAST: f32 = 1.8;
 
 /// One unit's blade over its last cut, the oldest edge first.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -24,6 +34,8 @@ pub(crate) struct Blade {
     edges: [Edge; EDGES],
     len: usize,
     cutting: bool,
+    /// The tip beside its bearer last frame.
+    tip: Option<Vec3>,
     /// Seconds until the blade is on its target ([`Controller::until_strike`]).
     pub(crate) until: f32,
 }
@@ -33,8 +45,15 @@ impl Blade {
         &self.edges[..self.len]
     }
 
+    /// Whether the tip, now `tip` from its bearer, moved like a swing's in
+    /// the last `dt`.
+    fn fast(&mut self, dt: f32, tip: Vec3) -> bool {
+        let last = self.tip.replace(tip);
+        last.is_some_and(|last| dt > 0.0 && last.distance(tip) >= FAST * dt)
+    }
+
     /// `dt` later, the blade's guard and tip being `at` while it cuts.
-    fn step(&mut self, dt: f32, at: Option<(Vec3, Vec3)>) {
+    pub(super) fn step(&mut self, dt: f32, at: Option<(Vec3, Vec3)>) {
         for edge in &mut self.edges[..self.len] {
             edge.age += dt;
         }
@@ -94,8 +113,17 @@ pub(crate) fn follow(
             .iter()
             .find(|body| body.actor() == actor)
             .filter(|_| practice.shows(actor));
+        let pose = body.and_then(Controller::swing);
+        let tick = practice.arena.tick();
+        let late = practice
+            .vfx
+            .swung(actor)
+            .is_some_and(|at| tick.saturating_sub(at) <= SWINGS_FOR);
         let at = wake.and_then(|moments| {
-            let hand = body?.swing().filter(|pose| pose.cuts())?.swing.hand;
+            let hand = match pose {
+                Some(pose) => pose.cuts().then_some(pose.swing.hand)?,
+                None => (body.is_some() && late).then_some(Hand::Right)?,
+            };
             let (_, _, at) = weapons.iter().find(|(weapon, parent, _)| {
                 weapon.actor() == actor && weapon.is_in(hand, parent.parent())
             })?;
@@ -111,7 +139,16 @@ pub(crate) fn follow(
         } else {
             time.delta_secs()
         };
+        let bearer = practice.arena.fighters().get(actor);
+        let bearer = bearer.map_or(Vec3::ZERO, |fighter| crate::world(fighter.position));
         let blade = &mut practice.vfx.blades[actor];
+        let at = match (pose, at) {
+            (None, Some((_, tip))) => at.filter(|_| blade.fast(dt, tip - bearer)),
+            _ => {
+                blade.tip = None;
+                at
+            }
+        };
         blade.until = body.map_or(0.0, Controller::until_strike);
         blade.step(dt, at);
     }
@@ -123,6 +160,14 @@ mod tests {
 
     fn at(x: f32) -> Option<(Vec3, Vec3)> {
         Some((Vec3::X * x, Vec3::new(x, 0.3, 0.0)))
+    }
+
+    #[test]
+    fn only_a_fast_tip_swings_when_its_clip_does_not_say() {
+        let mut blade = Blade::default();
+        assert!(!blade.fast(0.016, Vec3::ZERO), "nothing to measure yet");
+        assert!(blade.fast(0.016, Vec3::X * 0.1));
+        assert!(!blade.fast(0.016, Vec3::X * 0.11));
     }
 
     #[test]

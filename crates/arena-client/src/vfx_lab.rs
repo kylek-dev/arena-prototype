@@ -97,10 +97,11 @@ fn after(spell: SpellId) -> f32 {
         return AFTER;
     }
     let rules = spell.spell();
-    let auras = rules
-        .leaves()
-        .into_iter()
-        .filter_map(SpellEffect::aura_duration);
+    // As long as it can last: a stun may lengthen with what it spends.
+    let auras = (0..=u8::MAX)
+        .take(rules.leaves().len())
+        .filter_map(|effect| arena_sim::auras::aura_spec(spell, effect))
+        .map(|spec| spec.longest_ticks);
     let zone = rules
         .area
         .as_ref()

@@ -230,13 +230,16 @@ second-generation spell visuals
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
+  `9789879f98e3aa5ae704c5cc8c0a6a3740d79a8a168494218275440cd312cb96`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
   positions, normals and UVs only. Eight broken ones since 2026-12-18, the
   same way with seeds of their own and flat faces: gap, gap_rim, crystal,
   blade, splinters, chunk, broken_ring and broken_dome, 60 to 240 triangles.
+  Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
+  170 triangles by `render_told.py`, pour (a sheet that runs out and down)
+  and mat (a floor strip), both from formulas.
 - **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
   heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
   `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
@@ -246,9 +249,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty-one 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, forty-four 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `5c3c4f20c3790a6d20245f7a4ddb00dce3f125f8d7354fb9603dcbc37337ce3c`): made by
+  `5f94e2c85eb8b01f56dae3cfaddb77d6d3228ae83d22bd38af9199307a968677`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -260,7 +263,12 @@ downloaded or third-party assets.
   `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
   added the same way. Five layers no look names any more (`flare`, `energy`,
   `circle`, `burst`, `torn-rim`) were taken out the same day, the
-  others' pixels copied as they were. The painted ones:
+  others' pixels copied as they were. Thirteen since 2026-12-25, for what a
+  Nightblade's abilities do (`rubble`, `stones`, `crater`, `wound`, `pour`,
+  `gobs`, `cleft`, `scar`, `verdict`, `word`, `crossed`, `reel`, `drag`), are
+  modelled and lit in Blender 5.3 (Cycles, fixed seeds, every shape from
+  seeded noise) by `scripts/vfx/render_told.py`, original work with no
+  downloaded parts, and packed by the same script. The painted ones:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the
@@ -3542,3 +3550,7 @@ Rounded-model follow-up (2026-11-08): the user supplied a screenshot of this pro
 ### Interface fonts
 
 Bundled from the pinned `@fontsource` packages in `package.json`, all SIL Open Font License 1.1, unchanged: Alegreya, Alegreya Sans, Marcellus, Cinzel, Spectral, Metamorphous, Inter and JetBrains Mono. Each package's `LICENSE` with its copyright line ships in the site as `assets/licenses/font-<name>-OFL.txt` (`scripts/font-licences.mjs`).
+
+### Ported effect code
+
+The stroke profile and the tearing thresholds of the torn ribbon paint (`crates/arena-client/src/spell_vfx/fx/torn.rs` and `torn` in `fx.wesl`) are ported from [slashfx](https://github.com/KanghyuckMoon/slashfx), **MIT**, Copyright (c) 2026 KanghyuckMoon, 2026-12-25, with Anthropic Claude Opus 5.6 assistance. Its notice is `slashfx-LICENSE.txt` beside the code and ships in the site as `assets/licenses/slashfx-MIT.txt`. No picture or other file of slashfx is used.

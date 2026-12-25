@@ -113,7 +113,7 @@ pub(crate) struct FxLook {
     #[serde(default)]
     pub impact: Option<ImpactMoment>,
     #[serde(default)]
-    pub aura: Option<Moment>,
+    pub aura: Option<AuraMoment>,
     /// Once as an aura with this look ends on a unit that lives and is
     /// shown ([`super::edges`]).
     #[serde(default)]
@@ -146,6 +146,11 @@ pub(crate) struct FxLook {
     /// while its `aura` lasts ([`super::skin`], ADR 0171).
     #[serde(default)]
     pub skin: Option<SkinFile>,
+    /// The look of an aura the same cast lays beside its own, which this
+    /// one already tells (Hollow Rend's wound says Gloomscar's): that one
+    /// is drawn neither landing with it nor while both last.
+    #[serde(default)]
+    pub covers: Option<String>,
 }
 
 /// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
@@ -189,8 +194,12 @@ pub(crate) struct FxTint {
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Moment {
+pub(crate) struct AuraMoment {
     pub emit: Vec<String>,
+    /// Whether its bearer's animation stands where the aura found it, for
+    /// one that stops a body dead (a stun).
+    #[serde(default)]
+    pub still: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -308,6 +317,17 @@ pub(crate) enum Kind {
     /// range in metres, `brightness` its intensity (1 is about
     /// two thirds of the arena's sun at 4 m). Draws nothing itself.
     Light,
+}
+
+/// What a ribbon is painted with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Paint {
+    /// Its sprite.
+    #[default]
+    Sprite,
+    /// Streaks along it, torn open where it dissolves (`fx.wesl`'s `torn`).
+    Torn,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -466,10 +486,18 @@ pub(crate) enum ShapeName {
     Chunk,
     BrokenRing,
     BrokenDome,
+    // Stones with their light baked in the `rubble` layer, what runs from
+    // a chest to the floor, and a sheet on the floor that turns with its unit.
+    RockA,
+    RockB,
+    RockC,
+    RockD,
+    Pour,
+    Mat,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 17] = [
+    pub(crate) const ALL: [Self; 23] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -487,6 +515,12 @@ impl ShapeName {
         Self::Chunk,
         Self::BrokenRing,
         Self::BrokenDome,
+        Self::RockA,
+        Self::RockB,
+        Self::RockC,
+        Self::RockD,
+        Self::Pour,
+        Self::Mat,
     ];
 
     /// Its mesh's name in the GLB.
@@ -509,6 +543,12 @@ impl ShapeName {
             Self::Chunk => "chunk",
             Self::BrokenRing => "broken_ring",
             Self::BrokenDome => "broken_dome",
+            Self::RockA => "rock_a",
+            Self::RockB => "rock_b",
+            Self::RockC => "rock_c",
+            Self::RockD => "rock_d",
+            Self::Pour => "pour",
+            Self::Mat => "mat",
         }
     }
 
@@ -674,9 +714,25 @@ pub(crate) struct EmitterFile {
     #[serde(default = "one")]
     pub wobble_speed: f32,
     /// How much further a ribbon's tail is dissolved than its head, 0 to 1
-    /// (gone): a torn end.
+    /// (gone): a torn end. A blade's wake reads it only when `paint` is torn.
     #[serde(default)]
     pub tail_dissolve: f32,
+    /// What a ribbon (or a blade's wake) is painted with: its sprite, or
+    /// `"torn"`: a sheet torn into long streaks along it (its sprite is not
+    /// read). Its v runs from the outer edge, a wake's tip side, inward.
+    #[serde(default)]
+    pub paint: Paint,
+    /// A torn ribbon's streaks: more and finer above 1, 0.25 to 4.
+    #[serde(default = "one")]
+    pub streaks: f32,
+    /// How strongly the `hot` colour lies along a torn ribbon's outer edge
+    /// toward its head, 0 to 1.
+    #[serde(default)]
+    pub lip: f32,
+    /// How far a torn ribbon has the shape of a stroke, 0 (as wide as `size`
+    /// says) to 1: a pointed tail, a neck and a heavy head, never stubby.
+    #[serde(default)]
+    pub profile: f32,
     /// Degrees a ribbon sweeps round its point at `radius`, from the right
     /// of the moment's forward to the left (negative: left to right), its
     /// head leading over its life and its tail catching up.
@@ -707,6 +763,15 @@ pub(crate) struct EmitterFile {
     /// lit as it goes: it breaks, where without it holes spread in it.
     #[serde(default)]
     pub crumble: bool,
+    /// Whether a mesh is a closed, solid thing (a stone): its faces turned
+    /// away from the eye are left out, or they would show through it.
+    #[serde(default)]
+    pub solid: bool,
+    /// Metres a sprite or particle stands nearer the eye than its place, on
+    /// the line of sight: it covers the body it is on from every side and
+    /// stays where it is on screen.
+    #[serde(default)]
+    pub nearer: f32,
 }
 
 impl EmitterFile {
@@ -885,12 +950,18 @@ pub(crate) struct Emitter {
     pub wobble: f32,
     pub wobble_speed: f32,
     pub tail_dissolve: f32,
+    pub paint: Paint,
+    pub streaks: f32,
+    pub lip: f32,
+    pub profile: f32,
     /// Radians.
     pub arc: f32,
     pub cover: f32,
     pub wash: f32,
     pub facet: f32,
     pub crumble: bool,
+    pub solid: bool,
+    pub nearer: f32,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -952,6 +1023,8 @@ pub(crate) struct Moments {
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
     pub aura: Vec<u16>,
+    /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
+    pub still: bool,
     pub aura_end: Burst,
     pub ground: Vec<u16>,
     pub ground_open: Burst,
@@ -1116,11 +1189,17 @@ pub(crate) fn resolve_emitters(
             wobble: e.wobble,
             wobble_speed: e.wobble_speed,
             tail_dissolve: e.tail_dissolve,
+            paint: e.paint,
+            streaks: e.streaks,
+            lip: e.lip,
+            profile: e.profile,
             arc: e.arc.to_radians(),
             cover: e.cover,
             wash: e.wash,
             facet: e.facet,
             crumble: e.crumble,
+            solid: e.solid,
+            nearer: e.nearer,
             bend: e
                 .bend
                 .as_ref()
@@ -1167,6 +1246,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
         ground_open: burst(&look.ground_open),
         ground_end: burst(&look.ground_end),
@@ -1385,6 +1465,7 @@ pub(crate) fn check_emitter(
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
+            ("paint", e.paint != Paint::Sprite),
         ] {
             if set {
                 errors.push(format!(
@@ -1393,6 +1474,28 @@ pub(crate) fn check_emitter(
             }
         }
     }
+    if e.paint == Paint::Torn {
+        if e.blend == Blend::Warp {
+            errors.push(format!(
+                "{PATH}: `{at}`: a torn ribbon is painted or added; it cannot `warp`"
+            ));
+        }
+    } else {
+        for (field, set) in [
+            ("streaks", e.streaks != 1.0),
+            ("lip", e.lip != 0.0),
+            ("profile", e.profile != 0.0),
+        ] {
+            if set {
+                errors.push(format!(
+                    "{PATH}: `{at}`: only `paint = \"torn\"` takes `{field}`"
+                ));
+            }
+        }
+    }
+    range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
+    range(errors, &format!("{at}.lip"), e.lip, 0.0, 1.0);
+    range(errors, &format!("{at}.profile"), e.profile, 0.0, 1.0);
     if let Some(bend) = &e.bend
         && (e.blend != Blend::Warp || !assets.layers.contains(bend))
     {
@@ -1447,6 +1550,16 @@ pub(crate) fn check_emitter(
         errors.push(format!(
             "{PATH}: `{at}`: `crumble` breaks a mesh by its `dissolve`, and needs one"
         ));
+    }
+    let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
+        && !matches!(e.align, Align::Ground | Align::Path);
+    if e.nearer != 0.0 && !(faces && (0.0..=1.0).contains(&e.nearer)) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `nearer` is 0 to 1 metres, for what faces the eye"
+        ));
+    }
+    if e.solid && e.kind != Kind::Mesh {
+        errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
