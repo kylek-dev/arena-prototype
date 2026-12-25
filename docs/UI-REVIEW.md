@@ -1116,6 +1116,7 @@ Automated tests and native lab films only: no browser was run.
 2026-12-25: **four of sixteen built, pending the user's look; the other twelve wait for it.** Infusions with a shape and movement of their own ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), after "infusions are all a very similar effect and style": Crimson Oath, Thunder Vein, Hoarfrost Creep, Starless Maw. To look at:
 - are the four told apart at once at the game's distance, and is that the difference wanted;
 - is any of them too much on a dagger, or too little;
+- Crimson Oath, Thunder Vein and Hoarfrost Creep were made again on 2026-12-25 from source art of their own, after "not the level of quality the homogenous ones were"; the user approved the blood and lightning art from sheets, not yet the looks. Are they now at least as rich as before, close and from the game's camera;
 - blood and mist reach down over the legs: in the way, or right;
 - what a swing leaves, and that a run leaves nothing.
 

@@ -1,6 +1,6 @@
 # ADR 0200: Each infusion has its own shape and movement
 
-Date: 2026-12-25. Status: in progress at the user's request; four of the sixteen are built as a first step, result pending the user's review. The other twelve wait for that answer. Builds on [ADR 0196](0196-infusions-of-rough-matter.md), whose rough blades, broad soft air and short trails stay.
+Date: 2026-12-25. Status: in progress at the user's request; four of the sixteen were built as a first step; the user found them "more unique each, but not the level of quality the homogenous ones were", and the parts added "low quality, like the lightning looks worse, the blood looks worse". Three of them (Crimson Oath, Thunder Vein, Hoarfrost Creep) were made again from new source art, result pending the user's review; the rest wait for it. Builds on [ADR 0196](0196-infusions-of-rough-matter.md), whose rough blades, broad soft air and short trails stay.
 
 ## Context
 
@@ -10,42 +10,70 @@ They were: sixteen kinds of rough blade, but round every one the same torn haze 
 
 ## Decision
 
-An infusion is told by **what stands round the blade and how it moves**; its hue comes last. No two share both a silhouette and a movement. The rarer, the more happens: a common one is nearly still.
+An infusion is told by **its structure, the place where it is thickest, and how it moves**; its hue comes last. No two share both structure and place. The rarer, the more happens: a common one is nearly still.
 
-| Infusion | Rarity | Its one idea | What a swing leaves | State |
-| --- | --- | --- | --- | --- |
-| Whetstone Gleam | common | bare grey steel, no air at all; one dull glint crosses it now and then | a few pale sparks | planned |
-| Ember Temper | uncommon | real flames licking up off the edge | a lick of flame | planned |
-| Adder's Weep | uncommon | acid that bubbles, spits and sizzles as it drips | a few spat drops | planned |
-| Ashen Shroud | uncommon | paper-thin burnt flakes fluttering in a wide cloud, no light | a puff of ash | planned |
-| Rime Whisper | rare | powder snow blown sideways off the blade in streaks | a gust | planned |
-| Scrivened Steel | rare | letters peel off and hang in the air behind it | a line of letters | planned |
-| Hoarfrost Creep | rare | long ice spikes grown out of both edges, cold mist pouring off them | snapped ice, powder, no light | **built** |
-| Cinder Fissure | rare | slabs of rock floating apart over a lava core | chips of rock | planned |
-| Crimson Oath | epic | heavy ropes of blood that sag, neck, snap and fall | gouts of blood | **built** |
-| Thunder Vein | epic | dead black, then forked bolts at odd moments, then dark | a crack of broken bolts | **built** |
-| Geodeheart | epic | one big cluster of crystal grown on one side | shards | planned |
-| Wandering Moons | epic | broken moons on wide, tilted orbits | nothing | planned |
-| Pale Procession | epic | pale wisps with tails circling wide and slow | the wisps drawn after it | planned |
-| Hollow Star | legendary | the blade split in two along its length, starlight in the gap | two thin rags | planned |
-| Starless Maw | legendary | a hole in the air that swallows light, a torn disc falling into it | a black tear, lit at its lips | **built** |
-| Vigil Dawn | legendary | slow steady rays, like dawn through a window | a fading sheet of rays | planned |
+Difference must not cost finish. Every infusion is one body made of up to five layers, each of another size and speed:
+
+1. **The blade itself becomes another material.** Only the blade (the weapon's marked Glow part): the user is content that grip, guard and pommel stay as they are.
+2. **One rich matter** with fine detail inside it and strong light and dark, thickest in one or two chosen places and never even along the blade.
+3. **A thin, wide, very soft haze** in a deeper hue than the matter, with dark smoke in it. No bubble, no orb at the tip.
+4. **A few small sharp bits** of very different sizes, near and far.
+5. **Its light** on the wearer and on the ground.
+
+A common one has layers 1 and 4, an uncommon one 1 to 3 or 1, 2 and 4; from rare up, all five. A dagger is far smaller on the screen than a sword, so layers 1 and 2 are exaggerated, and every judgement is made at the game camera's real size.
+
+| Infusion | Rarity | Structure | Thickest | The blade becomes | The matter and how it moves | Haze | Bits | What a swing leaves | State |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Whetstone Gleam | common | bare | nowhere | fresh ground steel | one dull glint crosses it now and then | none | pale sparks at a swing | a few sparks | planned |
+| Ember Temper | uncommon | flame | the upper edge, middle to point | steel at forging heat | flames that lick up off one edge | deep red | none | a lick of flame | planned |
+| Adder's Weep | uncommon | boil | the point | pitted, eaten metal | acid that swells in bubbles, bursts and drips | none | spat drops | spat drops | planned |
+| Ashen Shroud | uncommon | flakes | all round, far off the steel | grey burnt wood | paper-thin flakes that flutter, no light | charcoal smoke | larger flakes | a puff of ash | planned |
+| Rime Whisper | rare | streaks | the back edge, heel to middle | frosted dull steel | powder snow blown off sideways | slate blue | grains of snow | a gust | planned |
+| Scrivened Steel | rare | script | both flats, at the middle | dark steel cut with letters | lines that write themselves, peel off and hang | ink violet | broken strokes | a line of letters | planned |
+| Hoarfrost Creep | rare | crystal | the heel, thinning to a clear point | clear ice | broken teeth close to the steel, lit from inside; cold sinks from them | deep sea blue | shards that hover, fine needles | snapped ice | made again, pending review |
+| Cinder Fissure | rare | crust | the middle, wide | black rock | slabs that drift apart over a molten core and close again | rust red | crumbs of rock, embers | chips of rock | planned |
+| Crimson Oath | epic | skin | the lower edge, middle to point | wet, dark red metal | hot blood that streams to the point, pulls out in tongues and threads, and drips in a few ropes | black red | few drops, small and large | a torn sheet of blood | made again, pending review |
+| Thunder Vein | epic | arcs | the point and the heel, leaping between | black steel, cracked with light | arcs that crawl on it and snap outward; now and then one great forked bolt | indigo | sparks that jump, very small | a broken bolt | made again, pending review |
+| Geodeheart | epic | growth | one side only, a third of the way up | split stone | one great cluster of crystal, light turning in it | plum | splinters | shards | planned |
+| Wandering Moons | epic | orbit | round the heel, well off the steel | dull silver, cratered | broken moons on wide tilted roads | midnight blue | moon dust | nothing | planned |
+| Pale Procession | epic | procession | it travels, heel to point | old bone | pale figures of mist that walk up the blade and leave at its point | sick green | motes | the walkers drawn after it | planned |
+| Hollow Star | legendary | split | the whole length, in the gap | two dark halves held apart | starlight in the gap that surges and sinks | deep gold brown | points like stars | two thin rags | planned |
+| Starless Maw | legendary | hole | the middle, off the steel | steel that drinks light | a torn disc that is stretched and falls in | violet black | crumbs drawn inward | a black tear, lit at its lips | round one built |
+| Vigil Dawn | legendary | rays | the heel | white gold, warm all through | slow rays that fan out from the heel | amber | dust in the light | a fading sheet of rays | planned |
+
+### Source art, 2026-12-25
+
+The first four used the general round dot for blood, two plain ribbons for bolts and the general crystal for ice. Now each matter has art of its own, made before anything is built on it and looked at alone, on dark and on pale ground: `scripts/vfx/make_skins.py` (what covers the steel, as a strip that tiles along it, 16 frames), `render_ice.py` (ice), `make_bolts.py` (great bolts, grown by dielectric breakdown), `blood_strands.py` (ropes, from the equations of a liquid thread) and `sim_blood.py` (blood thrown and burst, Blender's liquid).
+
+They were approved in two steps: the user, of the blood and lightning sheets: "those look much better, approved". The ice sheet awaits them. `pack_infusions.py` packs all of it into five textures, `assets/textures/infusions/` (provenance in `assets/README.md`). Spells can use them later.
 
 How it is built:
 
-- `air = { form, side, down, up }` in `[glows.<id>]`: what the aura's quad draws, and the metres it needs beside, below and above the blade. `haze` (the default) is the air of ADR 0196; `threads`, `strikes`, `mist` and `maw` are new. They are laid out on the eye's own upright axes, so blood hangs and mist falls whichever way the blade points, and no new draw is added.
-- Hoarfrost's spikes are real crystal meshes on the edges (`studs`), each with a lean and length of its own. This also makes Geodeheart's crystals less regular.
+- `air = { form, side, down, up }` in `[glows.<id>]`: what the aura's quad draws, and the metres it needs beside, below and above the blade. `haze` (the default) is the air of ADR 0196; `clots`, `arcs`, `shards` and `maw` are new. They are laid out on the eye's own upright axes, so blood hangs whichever way the blade points.
+- The first three wear a **skin** from the textures: the same strip covers the steel (the shell) and runs on past its edge into the air (the aura's foremost slice), so matter grows out of the blade rather than lying round it. `at` and `wide` say where it is thickest. The aura's mesh carries the outline of each blade, so this follows any weapon.
+- Loose matter lags behind a moving blade and catches up.
+- **From afar** the art is smaller than a pixel. By how few pixels wide the blade is, each fades to one strong reading: dark red with its knots alight, black with a few white strokes that jump, white at the guard and deep blue at the point.
+- A swing lets go of real pieces: sheets of blood, broken bolts, crystals cut from the ice. Each is one quad that flies on in the world, at most a few a weapon.
+- The lamp on the hand flashes with the same bolts the shader draws.
 - `trail.thrown`: particles flung off the outer half of the blade the way the tip goes, for at most 0.6 s, with or without a ribbon.
 - **Nothing is left at a run.** Speed alone cannot tell a swing from a run (an arm carries a dagger's tip at up to 11 m/s, a greatsword's at up to 19), so a blade trails only while its own hand strikes: from the start of a weapon move's cut to 0.12 s past it, or while the kit's plain strike plays.
-- Blood and mist now fall as far as the legs. ADR 0180 kept sheds off them because a haze there hid the legs; these are thin threads and ragged wisps.
+- Blood falls as far as the legs. ADR 0180 kept sheds off them because a haze there hid the legs; these are thin ropes.
+
+## Test for finish
+
+Since 2026-12-25 a new look must win or tie against the one in the game, close and from the game's camera, with an agent that knows nothing of the work: unlabelled pairs in random order, the same frames standing, running and swinging. Last run, daggers: the new Crimson Oath, Thunder Vein and Hoarfrost Creep were each chosen on both cameras (clearly: Crimson Oath twice, Thunder Vein from afar; slightly: the rest). Crimson Oath's knots were then made brighter from afar and it was judged once more, by another agent: chosen on both (clearly close, slightly from afar). At the game's camera, standing, the brightest points of the blade are 0.79 (Crimson Oath), 0.84 and 0.84, against 0.78 for the skin of the bearer's back. Their complaints about the new ones: the blood hides the dagger's shape, the cracks look like marble in a run, the ice spikes are thin and dark, and from afar the thrown pieces are few and loose.
 
 ## Test for likeness
 
-A sheet in grey, at the game's camera, of frames standing, running and swinging, lettered and without names, is sorted by an agent that knows nothing of the work. Any two it puts together are reworked. First run, 2026-12-25, daggers and greatsword, the four new ones among four in the style of ADR 0196 (Ember Temper, Pale Procession, Hollow Star, Vigil Dawn): each of the four new ones stood alone on both weapons; three of the old ones formed one group and the fourth leaned towards it. It also found Crimson Oath nearly invisible in a swing and Thunder Vein a bare blade between flashes; its ropes, drops and gouts were made larger, and a small arc now crawls on the blade over half the time. That version was not sorted again. All sixteen are to be sorted when they are built.
+A sheet in grey, at the game's camera, of frames standing, running and swinging, lettered and without names, is sorted by an agent that knows nothing of the work. Any two it puts together are reworked. First run, 2026-12-25, daggers and greatsword, the four new ones among four in the style of ADR 0196 (Ember Temper, Pale Procession, Hollow Star, Vigil Dawn): each of the four new ones stood alone on both weapons; three of the old ones formed one group and the fourth leaned towards it. It also found Crimson Oath nearly invisible in a swing and Thunder Vein a bare blade between flashes; its ropes, drops and gouts were made larger, and a small arc now crawls on the blade over half the time. That version was not sorted again, nor the three made anew. All sixteen are to be sorted when they are built.
 
 ## Cost
 
-Small. Lab bench at 1920x1080 on an RTX 3070 Ti, native, fighters standing with daggers, the data of ADR 0196 and this one's run in turn, twice each. The card's clock changes from run to run, so its times are given as a share of the bloom pass, which is the same work every time (about 0.5 ms in most runs).
+The three made again. **Download:** five textures, 2.99 MB together as the browser gets them (block-compressed, then packed; ADR 0176), of a limit of 3 MB; 7.0 MB on the card, a quarter of what they would take plain. They load with the game, whoever wears an infusion.
+
+**On the card:** being measured.
+
+Of the first round, for comparison. Small. Lab bench at 1920x1080 on an RTX 3070 Ti, native, fighters standing with daggers, the data of ADR 0196 and this one's run in turn, twice each. The card's clock changes from run to run, so its times are given as a share of the bloom pass, which is the same work every time (about 0.5 ms in most runs).
 
 | On the card, over bloom | One fighter: before | One: now | Six fighters: before | Six: now |
 | --- | --- | --- | --- | --- |
@@ -63,6 +91,6 @@ Small. Lab bench at 1920x1080 on an RTX 3070 Ti, native, fighters standing with 
 ## Checked by
 
 - Tests of `weapon_glow`, `spell_vfx`, `vfx_lab`, `character_animation` and `swing_clip`, among them that a run never counts as a strike; Clippy native, WebGL2 and WebGPU; both web builds.
-- Chrome on Windows, 2026-12-25, both renderers: the four drew, sheathed on the back, without a shader error.
-- Lab films of the four with daggers and a greatsword, standing, running and swinging: nothing is left at a run.
-- Not seen: a held blade, a run or a swing in a browser. The user has not judged them yet.
+- Chrome on Windows, 2026-12-25, both renderers: the three held, in a run and in a swing, without a shader error; blood thrown off a swing was caught in WebGPU, broken bolts and snapped ice only in the lab.
+- Lab films with daggers and a greatsword, standing, running and swinging: nothing is left at a run.
+- The user has not judged the three made anew yet.

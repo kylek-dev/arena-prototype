@@ -31,6 +31,9 @@ const MAX_SHED_FALL: f32 = 0.3;
 const MAX_THROWN_LIFE: f32 = 0.6;
 /// The room a glow's air may take beside, below or above a dagger (m).
 const MAX_ROOM: f32 = 0.7;
+/// The furthest a skin may stand off a dagger's steel (m): further, and it is
+/// a second blade round the first.
+const MAX_SKIN: f32 = 0.12;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
@@ -106,19 +109,35 @@ pub(crate) enum AirForm {
     /// A soft torn light along the blade.
     #[default]
     Haze,
-    /// Thick threads that sag from it, neck, snap and fall.
-    Threads,
-    /// Nothing, then lightning leaping off it, then nothing.
-    Strikes,
-    /// Cold mist pouring down from it, wide and slow.
-    Mist,
+    /// Clotted blood that covers it and hangs from it in ropes, which neck
+    /// and snap.
+    Clots,
+    /// Arcs that crawl on black steel, and now and then a great forked bolt.
+    Arcs,
+    /// Broken ice grown out of it, lit from inside.
+    Shards,
     /// A hole that swallows the light, a torn disc of it going in.
     Maw,
 }
 
+impl AirForm {
+    /// Whether it covers the blade in a skin of its own art.
+    pub(crate) fn wears_skin(self) -> bool {
+        matches!(self, Self::Clots | Self::Arcs | Self::Shards)
+    }
+
+    /// Whether a swing throws pieces of that art off.
+    pub(crate) fn throws(self) -> bool {
+        matches!(self, Self::Clots | Self::Arcs | Self::Shards)
+    }
+}
+
 /// The air as written: `form`, and the room it needs about a dagger 0.3 m
 /// long, on the eye's own axes (m): to the sides, below and above. More on
-/// a longer blade, by the square root.
+/// a longer blade, by the square root. One that wears a skin says how far
+/// that stands off the steel at most (`skin`, m, likewise), the one or two
+/// places along the blade where it does (`at`, 0 to 1), and how far from
+/// there it thins (`wide`, 0 to 1).
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AirFile {
@@ -129,12 +148,23 @@ pub(crate) struct AirFile {
     pub down: f32,
     #[serde(default)]
     pub up: f32,
+    #[serde(default)]
+    pub skin: f32,
+    #[serde(default)]
+    pub at: [f32; 2],
+    #[serde(default)]
+    pub wide: f32,
 }
 
 impl AirFile {
     /// Its form's number in the shader, and its room.
     pub(crate) fn room(self) -> [f32; 4] {
         [f32::from(self.form as u8), self.side, self.down, self.up]
+    }
+
+    /// Where its skin is thickest, how wide about there, and how far off.
+    pub(crate) fn place(self) -> [f32; 4] {
+        [self.at[0], self.at[1], self.wide.max(0.01), self.skin]
     }
 }
 
@@ -559,6 +589,22 @@ pub(crate) fn check(
         if glow.air.form != AirForm::Haze && glow.air.side <= 0.0 {
             errors.push(format!(
                 "{PATH}: `{at}.air`: a form other than a haze needs room at its `side`"
+            ));
+        }
+        range(
+            errors,
+            &format!("{at}.air.skin"),
+            glow.air.skin,
+            0.0,
+            MAX_SKIN,
+        );
+        range(errors, &format!("{at}.air.wide"), glow.air.wide, 0.0, 1.0);
+        for place in glow.air.at {
+            range(errors, &format!("{at}.air.at"), place, 0.0, 1.0);
+        }
+        if glow.air.form.wears_skin() != (glow.air.skin > 0.0) {
+            errors.push(format!(
+                "{PATH}: `{at}.air.skin`: `clots`, `arcs` and `shards` wear one, the others none"
             ));
         }
         check_more(&at, glow, emitters, errors);

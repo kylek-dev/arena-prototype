@@ -25,8 +25,17 @@
 // part it is (how far along, from the heel's 0 at the guard to the tip's 1,
 // and on which side of its middle, -1 to 1) and the part's length, all
 // measured from the part itself, so the same numbers fit a dagger, a
-// greatsword and a crystal. Everything is drawn from numbers, with no
-// texture, storage buffer or depth read: WebGPU and WebGL2 show the same.
+// greatsword and a crystal. No storage buffer or depth read: WebGPU and
+// WebGL2 show the same.
+//
+// Most of it is drawn from numbers. An infusion with a skin (ADR 0200) wears
+// real matter instead: simulated blood, grown lightning, ice rendered with
+// the light inside it, all as linear data that is lit and coloured here
+// (scripts/vfx/pack_infusions.py). The same strip runs over the steel in the
+// shell and out past its edge in the aura's foremost slice, so it is one
+// thing; the soft haze behind it fills the other slices. Such a glow may
+// also throw some of it off in a swing: a quad of its own in the world
+// (`thrown`).
 // The result is premultiplied.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag, mesh_normal_local_to_world};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
@@ -58,9 +67,19 @@ struct Glow {
     // What stands in the air (`glows::AirForm`), and the room it needs
     // beside, below and above a blade 0.3 m long (m).
     room: vec4<f32>,
+    // Where along the blade its skin is thickest (two places, 0 to 1), how
+    // far from there, and how far it stands off the steel of a blade 0.3 m
+    // long (m; 0: it has no skin).
+    place: vec4<f32>,
 };
 
 @group(3) @binding(0) var<uniform> glow: Glow;
+// Its skin, a strip along the blade in frames, and what else it is made of:
+// the bolts of a storm, the ropes and throws of blood.
+@group(3) @binding(1) var skin: texture_2d<f32>;
+@group(3) @binding(2) var skin_sampler: sampler;
+@group(3) @binding(3) var parts: texture_2d<f32>;
+@group(3) @binding(4) var parts_sampler: sampler;
 
 struct Vertex {
     @builtin(instance_index) instance: u32,
@@ -72,6 +91,11 @@ struct Vertex {
     // aura: its slice's share of the light, and how deep the slice lies, 0
     // behind the blade to 1 before it.
     @location(3) size: vec2<f32>,
+    // The aura: the way across the blade to its one edge and how thick it
+    // is, and where each edge is at the four `STATIONS` along it (m).
+    @if(AURA) @location(4) across: vec4<f32>,
+    @if(AURA) @location(5) low: vec4<f32>,
+    @if(AURA) @location(6) high: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -92,6 +116,12 @@ struct VertexOutput {
     // the quad, so worked out once a corner.
     @location(9) @interpolate(flat) burns: vec4<f32>,
     @location(10) @interpolate(flat) strength: f32,
+    // The aura: where the blade's edges are at each station as the eye sees
+    // them, and how far its matter lags behind it (m), on the eye's axes; z:
+    // 1 when the second edge is the upper one, -1 when it is the lower.
+    @location(11) @interpolate(flat) low: vec4<f32>,
+    @location(12) @interpolate(flat) high: vec4<f32>,
+    @location(13) @interpolate(flat) lag: vec3<f32>,
 };
 
 const TAU: f32 = 6.2831853;
@@ -122,9 +152,9 @@ const LUNAR: f32 = 15.0;
 
 // What stands in the air (`glows::AirForm`).
 const HAZE: f32 = 0.0;
-const THREADS: f32 = 1.0;
-const STRIKES: f32 = 2.0;
-const MIST: f32 = 3.0;
+const CLOTS: f32 = 1.0;
+const ARCS: f32 = 2.0;
+const SHARDS: f32 = 3.0;
 const MAW: f32 = 4.0;
 
 fn airs(form: f32) -> bool {
@@ -193,7 +223,8 @@ fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
     out.normal = vec3<f32>(
         dot(world - a, view.world_from_view[0].xyz),
         dot(world - a, view.world_from_view[1].xyz),
-        0.0,
+        // How far before the blade its slice lies.
+        v.size.y,
     );
     out.blade = v.blade;
     out.length = distance(heel, tip);
@@ -201,13 +232,32 @@ fn aura(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
     out.at = at;
     out.span = line;
     out.share = v.size.x;
-    out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let tag = get_tag(v.instance);
+    out.seed = f32(tag & 1023u) * 0.731;
+    out.low = vec4<f32>(0.0);
+    out.high = vec4<f32>(0.0);
+    out.lag = vec3<f32>(0.0, 0.0, 1.0);
+    @if(AURA)
+    if glow.place.w > 0.0 {
+        let right = normalize(cross(view.world_from_view[1].xyz, facing));
+        let above = cross(facing, right);
+        let way = select(vec2<f32>(0.0, 1.0), line / max(length(line), 1e-4), length(line) > 0.005);
+        let edge = normalize((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
+        let turned = dot(edge, above * way.x - right * way.y);
+        let thick = v.across.w * sqrt(max(1.0 - turned * turned, 0.0));
+        out.low = v.low * turned - thick * sign(turned);
+        out.high = v.high * turned + thick * sign(turned);
+        // Seven bits an axis, as `Lag` packs them.
+        let packed = vec3<f32>(vec3<u32>(tag >> 10u, tag >> 17u, tag >> 24u) & vec3<u32>(127u));
+        let lag = (packed - 63.0) / 63.0 * LAG_MOST;
+        out.lag = vec3<f32>(dot(lag, right), dot(lag, above), select(-1.0, 1.0, turned > 0.0));
+    }
     let t = globals.time;
     let pace = glow.mode.w;
     out.strength = glow.light.y * (1.0 - glow.moves.x * (1.0 - gutter(t * glow.moves.y, out.seed)));
     if is(STORM) {
         // It flares with the great arcs.
-        out.strength *= mix(0.8, 1.5, arcing(t * pace, out.seed));
+        out.strength *= mix(0.55, 0.85, arcing(t * pace, out.seed)) + 1.9 * struck(t, tag & 1023u);
     }
     out.burns = vec4<f32>(lobe_burns(0.0, out.seed), lobe_burns(1.0, out.seed), lobe_burns(2.0, out.seed), lobe_burns(3.0, out.seed));
     return out;
@@ -222,8 +272,9 @@ fn lobe_burns(k: f32, seed: f32) -> f32 {
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
-    if glow.mode.x > 0.5 {
-        return aura(v, model);
+    @if(AURA) { return aura(v, model); }
+    if glow.mode.x > 1.5 {
+        return throw_off(v, model);
     }
     let normal = normalize(mesh_normal_local_to_world(v.normal, v.instance));
     let steel = (model * vec4<f32>(v.position, 1.0)).xyz;
@@ -243,6 +294,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.burns = vec4<f32>(0.0);
     out.strength = 0.0;
     out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    out.low = vec4<f32>(0.0);
+    out.high = vec4<f32>(0.0);
+    out.lag = vec3<f32>(0.0, 0.0, 1.0);
     return out;
 }
 
@@ -371,56 +425,20 @@ fn soft(d: vec2<f32>, reach: f32) -> f32 {
     return x * x * x;
 }
 
-const LOBES: i32 = 4;
+// Light and paint together, already times how much of it there is; `cover`
+// hides what is behind.
+struct Air {
+    lit: vec3<f32>,
+    cover: f32,
+};
 
-// The light in the air round the blade.
-fn air(in: VertexOutput) -> vec4<f32> {
-    let t = globals.time;
-    let pace = glow.mode.w;
-    let seen = in.span.x;
-    let reach = in.span.y;
-    // A blade a few pixels wide has only this to be seen by: stronger there.
-    let pixel = length(fwidth(in.at));
-    let h = in.strength * (1.15 + 1.05 * smoothstep(0.004, 0.012, pixel));
-    // Large lobes, each its own size, strength and slow sway; together they
-    // are the haze. A lobe's furthest point is 0.98 of the reach.
-    var haze = 0.0;
-    var hot = 0.0;
-    let run = t * glow.more.z * 0.25 / max(in.length, 0.1);
-    for (var k = 0; k < LOBES; k++) {
-        let kf = f32(k);
-        let own = hash(vec3(kf, in.seed, 5.0));
-        let other = hash(vec3(kf, in.seed, 9.0));
-        let up = fract((kf + 0.5 + 0.7 * (own - 0.5)) / f32(LOBES) + run);
-        // One leaving at the tip dies away, as the next is born at the heel.
-        let alive = select(1.0, smoothstep(0.0, 0.15, up) * smoothstep(1.0, 0.8, up), glow.more.z != 0.0);
-        let sway = vec2<f32>(sin(t * (0.5 + own) + kf * 2.4), sin(t * (0.7 + 0.6 * other) + kf * 4.1 + in.seed));
-        let centre = vec2<f32>(up * seen, 0.0) + sway * vec2<f32>(0.05, 0.16) * reach;
-        let wide = reach * (0.5 + 0.3 * other) * (1.0 + 0.02 * sway.x);
-        // Weaker at the guard, where the hand and the hip are.
-        let away = 0.4 + 0.6 * smoothstep(0.0, 0.45, up);
-        haze += soft(in.at - centre, wide) * (0.35 + 0.65 * own) * alive * away;
-        // Its hot spot, near the steel.
-        let spot = vec2<f32>(up * seen, sway.y * 0.05 * reach);
-        hot += soft(in.at - spot, reach * (0.2 + 0.18 * own)) * in.burns[k] * alive * away;
-    }
-    // The quad's empty corners.
-    if haze + hot < 0.0005 {
-        return vec4<f32>(0.0);
-    }
-    // Smoke rising past it in the world, bent by its own turning, tears the
-    // light into rags and leaves soot where it is thick. It hangs from the
-    // blade, so it goes where the blade goes.
+// The light in the air at one place, from how much of it hangs there
+// (`haze`), how hot it burns (`hot`), how thick the smoke across it is, and
+// how `close` to the steel: ADR 0196's air, whatever shape it has. `h` is
+// how strongly it burns now.
+fn kindle(haze: f32, hot: f32, thick: f32, close: f32, h: f32) -> Air {
     let rag = glow.accent.w;
-    let place = in.normal.xy;
-    let rise = vec2<f32>(0.0, t * 0.5 * pace);
-    let drift = (place - rise) * vec2<f32>(13.0, 8.5);
-    let bend = vec2<f32>(noise(drift * 0.8 + 3.0, in.seed), noise(drift * 0.8 + 11.0, in.seed + 1.0)) - 0.5;
-    let thick = fbm(drift + bend * 2.6, in.seed + 2.0);
     let torn = smoothstep(0.26, 0.66, thick + 0.12 * haze);
-    // Near the steel the light holds together, farther out it is rags.
-    let along = clamp(in.at.x, 0.0, seen);
-    let close = soft(in.at - vec2<f32>(along, 0.0), reach * 0.5);
     let whole = mix(1.0, mix(0.12, 1.75, torn), rag * (1.0 - 0.45 * close));
     let dense = 1.0 - exp(-1.5 * haze * whole);
     let bright = 1.0 - exp(-1.3 * hot * mix(1.0, 0.35 + torn, rag));
@@ -441,45 +459,74 @@ fn air(in: VertexOutput) -> vec4<f32> {
         + glow.glow.rgb * 0.95 * bright * bright * ash) * h * (1.0 - 0.6 * soot)
         + glow.accent.rgb * 0.3 * soot * min(h, 1.0);
     let cover = clamp((dense * mix(0.3 + 0.4 * dense, 0.85, dark) + 0.3 * bright + 0.55 * soot) * min(h, 1.2) * glow.light.w, 0.0, 0.92);
-    var arc = 0.0;
-    if is(STORM) {
-        arc = leaps(in, t * pace, pixel);
-    }
-    // One slice's part of it: all of them over each other are exactly this.
-    let part = 1.0 - pow(1.0 - cover, in.share);
-    return vec4<f32>(lit * select(in.share, part / cover, cover > 0.001)
-        + mix(glow.glow.rgb, glow.core.rgb * 2.2, smoothstep(0.35, 0.9, arc)) * arc * in.share, part);
+    return Air(lit, cover);
 }
 
-// Arcs that leave the blade, jump through the air and come back to it, each
-// somewhere else at every stutter: one always, a second mostly, and both
-// great ones while `arcing`. `pixel` is handed in: browsers refuse a
-// derivative taken after `air`'s early return.
-fn leaps(in: VertexOutput, t: f32, pixel: f32) -> f32 {
-    let great = arcing(t, in.seed);
-    let wide = (0.0011 + 0.0009 * great) + 0.7 * pixel;
-    var arc = 0.0;
-    for (var k = 0; k < 2; k++) {
-        let own = in.seed + f32(k) * 13.0;
-        let roll = floor(t * (13.0 + 6.0 * f32(k)));
-        let start = hash(vec3(roll, own, 1.0)) * 0.6 * in.span.x;
-        let long = (0.22 + 0.25 * hash(vec3(roll, own, 2.0)) + 0.25 * great) * in.span.x;
-        let x = (in.at.x - start) / max(long, 0.01);
-        let side = select(-1.0, 1.0, hash(vec3(roll, own, 3.0)) > 0.5);
-        let bow = 4.0 * x * (1.0 - x) * side * (0.12 + 0.2 * hash(vec3(roll, own, 4.0)) + 0.1 * great) * in.span.y;
-        // Pinned to the blade at both ends, wild between; its light runs
-        // thick and thin along it.
-        let loose = smoothstep(0.0, 0.2, x) * smoothstep(1.0, 0.8, x);
-        let kink = loose * ((noise(vec2(in.at.x * 38.0, roll), own) - 0.5) * 0.075
-            + (noise(vec2(in.at.x * 101.0, roll), own) - 0.5) * 0.03
-            + (noise(vec2(in.at.x * 260.0, roll), own) - 0.5) * 0.009);
-        let full = 0.45 + 0.75 * noise(vec2(in.at.x * 70.0, roll), own + 4.0);
-        let d = abs(in.at.y - bow - kink);
-        let on = step(0.0, x) * step(x, 1.0);
-        let alight = max(great, select(step(0.35, hash(vec3(roll, own, 5.0))), 1.0, k == 0) * 0.8);
-        arc = max(arc, alight * full * on * (smoothstep(wide * 1.6, wide * 0.4, d) + 0.3 * smoothstep(wide * 8.0, 0.0, d)));
+const LOBES: i32 = 4;
+
+// The light in the air round the blade.
+fn air(in: VertexOutput) -> vec4<f32> {
+    return hung(in, length(fwidth(in.at)));
+}
+
+// The same, `pixel` handed in: browsers refuse a derivative taken after an
+// early return.
+fn hung(in: VertexOutput, pixel: f32) -> vec4<f32> {
+    let t = globals.time;
+    let pace = glow.mode.w;
+    let seen = in.span.x;
+    let reach = in.span.y;
+    // A blade a few pixels wide has only this to be seen by: stronger there.
+    // A skin holds the eye by itself close by, and leaves the air dimmer.
+    let near_far = select(vec2<f32>(1.15, 1.05), vec2<f32>(1.2, 2.2), glow.place.w > 0.0);
+    let h = in.strength * (near_far.x + near_far.y * smoothstep(0.004, 0.012, pixel));
+    // Large lobes, each its own size, strength and slow sway; together they
+    // are the haze. A lobe's furthest point is 0.98 of the reach.
+    var haze = 0.0;
+    var hot = 0.0;
+    let run = t * glow.more.z * 0.25 / max(in.length, 0.1);
+    for (var k = 0; k < LOBES; k++) {
+        let kf = f32(k);
+        let own = hash(vec3(kf, in.seed, 5.0));
+        let other = hash(vec3(kf, in.seed, 9.0));
+        let up = fract((kf + 0.5 + 0.7 * (own - 0.5)) / f32(LOBES) + run);
+        // One leaving at the tip dies away, as the next is born at the heel.
+        let alive = select(1.0, smoothstep(0.0, 0.15, up) * smoothstep(1.0, 0.8, up), glow.more.z != 0.0);
+        let sway = vec2<f32>(sin(t * (0.5 + own) + kf * 2.4), sin(t * (0.7 + 0.6 * other) + kf * 4.1 + in.seed));
+        let centre = vec2<f32>(up * seen, 0.0) + sway * vec2<f32>(0.05, 0.16) * reach;
+        let wide = reach * (0.5 + 0.3 * other) * (1.0 + 0.02 * sway.x);
+        // Weaker at the guard, where the hand and the hip are.
+        var away = 0.4 + 0.6 * smoothstep(0.0, 0.45, up);
+        if glow.place.w > 0.0 {
+            // Gathered where its matter is thickest.
+            away = 0.15 + 0.95 * place(up);
+        }
+        haze += soft(in.at - centre, wide) * (0.35 + 0.65 * own) * alive * away;
+        // Its hot spot, near the steel.
+        let spot = vec2<f32>(up * seen, sway.y * 0.05 * reach);
+        hot += soft(in.at - spot, reach * (0.2 + 0.18 * own)) * in.burns[k] * alive * away;
     }
-    return arc;
+    // The quad's empty corners.
+    if haze + hot < 0.0005 {
+        return vec4<f32>(0.0);
+    }
+    // Smoke rising past it in the world, bent by its own turning, tears the
+    // light into rags and leaves soot where it is thick. It hangs from the
+    // blade, so it goes where the blade goes.
+    let place = in.normal.xy;
+    let rise = vec2<f32>(0.0, t * 0.5 * pace);
+    let drift = (place - rise) * vec2<f32>(13.0, 8.5);
+    let bend = vec2<f32>(noise(drift * 0.8 + 3.0, in.seed), noise(drift * 0.8 + 11.0, in.seed + 1.0)) - 0.5;
+    let thick = fbm(drift + bend * 2.6, in.seed + 2.0);
+    // Near the steel the light holds together, farther out it is rags.
+    let along = clamp(in.at.x, 0.0, seen);
+    let close = soft(in.at - vec2<f32>(along, 0.0), reach * 0.5);
+    let made = kindle(haze, hot, thick, close, h);
+    let lit = made.lit;
+    let cover = made.cover;
+    // One slice's part of it: all of them over each other are exactly this.
+    let part = 1.0 - pow(1.0 - cover, in.share);
+    return vec4<f32>(lit * select(in.share, part / cover, cover > 0.001), part);
 }
 
 // Whether an arc burns now, 0 or 1: struck at odd moments, a few stutters
@@ -489,208 +536,653 @@ fn arcing(t: f32, seed: f32) -> f32 {
     return burst * step(0.35, hash(vec3(floor(t * 17.0), seed, 2.0)));
 }
 
-// The air of the infusions with a shape of their own. `at` is on the eye's
-// axes from the heel (m), `span` the tip there, and down is down whatever
-// way the blade is held. `lit` is light and paint together, already times
-// how much of it there is; `cover` hides what is behind.
-struct Air {
-    lit: vec3<f32>,
-    cover: f32,
-};
+// Whole numbers scattered, 0 to 1: `weapon_glow::scatter` is the same to the
+// last bit, so the light a storm throws flashes with its bolts.
+fn scatter(a: u32, b: u32) -> f32 {
+    var h = (a * 0x9E3779B1u) ^ (b * 0x85EBCA77u + 0x5bd1e995u);
+    h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
+    h = (h ^ (h >> 12u)) * 0x297A2D39u;
+    h ^= h >> 15u;
+    return f32(h & 0xffffu) / 65535.0;
+}
 
+// How many great bolts a blade may have at once, and how long one lives (s).
+const BOLTS: u32 = 2u;
+const BOLT_LIFE: f32 = 0.55;
+
+// Bolt `k` of the blade `id` at `t`: x, how far through its life (below 0:
+// none burns); y, which one it is. They come at odd moments.
+fn bolt_at(t: f32, id: u32, k: u32) -> vec2<f32> {
+    let every = 1.9 + 1.3 * f32(k);
+    let clock = t / every + scatter(id, 40u + k);
+    let n = u32(floor(clock));
+    let roll = id * 64u + k * 16u + 7u;
+    let starts = scatter(roll, n * 3u) * (every - BOLT_LIFE);
+    let age = (fract(clock) * every - starts) / BOLT_LIFE;
+    let burns = scatter(roll, n * 3u + 1u) < 0.8 && age >= 0.0 && age < 1.0;
+    return vec2<f32>(select(-1.0, age, burns), f32(n % 4096u));
+}
+
+// How bright a bolt is `age` through its life: the leader feeling its way,
+// the flash, dark, two strokes again.
+fn flash(age: f32) -> f32 {
+    if age < 0.0 {
+        return 0.0;
+    }
+    var lit = 0.12 * step(age, 0.2) + step(0.2, age) * exp(-max(age - 0.21, 0.0) * 26.0);
+    lit += step(0.4, age) * 0.6 * exp(-max(age - 0.4, 0.0) * 17.0);
+    lit += step(0.55, age) * 0.32 * exp(-max(age - 0.55, 0.0) * 13.0);
+    return min(lit, 1.0);
+}
+
+// How much the air round the blade `id` is lit by its bolts now.
+fn struck(t: f32, id: u32) -> f32 {
+    return max(flash(bolt_at(t, id, 0u).x), flash(bolt_at(t, id, 1u).x));
+}
+
+// How thick its matter lies `u` of the way up the blade, 0.3 to 1.
+fn place(u: f32) -> f32 {
+    let a = (u - glow.place.x) / glow.place.z;
+    let b = (u - glow.place.y) / glow.place.z;
+    return 0.3 + 0.7 * max(exp(-a * a), exp(-b * b));
+}
+
+// Metres one skin is long, and the frames of one that moves.
+fn tile() -> f32 {
+    return select(0.34, 0.52, airs(SHARDS));
+}
+const FRAMES: f32 = 16.0;
+
+// The skin `m` metres up the blade at height `v` (0 the middle of the steel,
+// `EDGE` its edge, 1 the last of it in the air), in `frame`.
+const EDGE: f32 = 0.25;
+fn strip(m: f32, v: f32, frame: f32, pixel: f32) -> vec4<f32> {
+    let size = vec2<f32>(textureDimensions(skin));
+    let frames = select(FRAMES, 1.0, airs(SHARDS));
+    let high = size.y / frames;
+    let level = clamp(log2(max(pixel, 1e-5) * size.x / tile()), 0.0, max(log2(high) - 3.0, 0.0));
+    // Half a texel of the coarser level read inside the frame, so none of
+    // its neighbours comes in.
+    let margin = 0.5 * exp2(ceil(level)) / high;
+    let y = clamp(1.0 - v, margin, 1.0 - margin);
+    return textureSampleLevel(skin, skin_sampler, vec2<f32>(m / tile(), (frame + y) / frames), level);
+}
+
+// The same at `time` frames, blood flowing from one into the next and
+// lightning jumping; `side`: which half of the blade (each its own), and near
+// its middle the two run into each other.
+fn matter_at(m: f32, v: f32, side: f32, seed: f32, pixel: f32) -> vec4<f32> {
+    let t = globals.time * glow.mode.w;
+    var got = vec4<f32>(0.0);
+    // How much of the other half comes in over the middle.
+    let other = clamp(0.5 - v * 9.0, 0.0, 0.5);
+    for (var k = 0; k < 2; k++) {
+        let much = select(1.0 - other, other, k == 1);
+        if much <= 0.0 {
+            continue;
+        }
+        let here = select(side, -side, k == 1);
+        let at = m + select(0.0, 0.43 * tile(), here > 0.0) + seed * 0.137;
+        let clock = t * select(11.0, 13.0, airs(ARCS)) + select(0.0, 7.0, here > 0.0) + seed;
+        var q: vec4<f32>;
+        if airs(SHARDS) {
+            q = strip(at, v, 0.0, pixel);
+        } else if airs(ARCS) {
+            q = strip(at, v, floor(clock) % FRAMES, pixel);
+        } else {
+            q = mix(strip(at, v, floor(clock) % FRAMES, pixel), strip(at, v, (floor(clock) + 1.0) % FRAMES, pixel), fract(clock));
+            // Its slope is toward its own edge.
+            q.z = select(q.z, 1.0 - q.z, k == 1);
+        }
+        got += q * much;
+    }
+    return got;
+}
+
+// What a wet face mirrors, `r` the way it looks (right, up, toward the eye):
+// a dark place, one tall window to the left, torn by whatever stands before
+// it, a low far light on the right and a little sky.
+fn dim_room(r: vec3<f32>, torn: f32) -> f32 {
+    let window = smoothstep(0.30, 0.44, -r.x) * smoothstep(0.90, 0.72, -r.x) * smoothstep(-0.35, 0.0, r.y)
+        * smoothstep(0.95, 0.7, r.y) * smoothstep(0.32, 0.5, torn);
+    return window * 2.6 + smoothstep(0.62, 0.95, r.x) * smoothstep(-0.7, 0.2, r.y) * 0.3 + smoothstep(0.55, 1.0, r.y) * 0.2;
+}
+
+// The infusion's colour with nothing else in it.
+fn pure() -> vec3<f32> {
+    let c = glow.outer.rgb;
+    let most = max(max(c.r, c.g), max(c.b, 1e-3));
+    return c / most;
+}
+
+// Blood: `n` the way its face looks (right, up, toward the eye), `thick` how
+// much of it lies here, `knots` its own light in it, `torn` a slow noise.
+// Black where it is thick, red where light comes through, and it shines.
+fn blood(n: vec3<f32>, thick: f32, knots: f32, torn: f32) -> vec3<f32> {
+    let red = pure();
+    let through = exp(-thick * mix(vec3<f32>(16.0), vec3<f32>(5.2), red));
+    let light = 0.5 + 0.35 * n.y - 0.25 * n.x + 0.25 * n.z;
+    var lit = red * 0.03 * light;
+    lit += red * 1.7 * through * (0.5 + 0.5 * light);
+    lit += mix(red, glow.core.rgb, 0.16 * knots) * 3.6 * glow.glow.w * knots * (0.25 + 0.75 * (1.0 - min(thick, 1.0)));
+    let r = vec3<f32>(2.0 * n.z * n.xy, 2.0 * n.z * n.z - 1.0);
+    let graze = pow(1.0 - clamp(n.z, 0.0, 1.0), 4.0);
+    let shine = dim_room(r, torn) * smoothstep(0.25, 0.6, torn) * (0.25 + 0.75 * clamp(2.2 * (0.05 + 0.95 * graze), 0.0, 1.0));
+    return lit + vec3<f32>(1.0, 0.82, 0.8) * shine * 0.75;
+}
+
+// Where blood glows from inside: a few knots, slowly on the move.
+fn knots(m: f32, y: f32, seed: f32) -> f32 {
+    let t = globals.time * glow.mode.w;
+    let n = noise(vec2<f32>(m * 21.0 - t * 1.1, y * 70.0 + 3.0), seed + 2.0) * 0.65
+        + noise(vec2<f32>(m * 62.0 - t * 2.1, y * 160.0), seed + 5.0) * 0.35;
+    return smoothstep(0.58, 0.84, n) * place(clamp(m / 0.3, 0.0, 1.0));
+}
+
+// Lightning's light, from how much of a pixel its channel fills (`core`) and
+// the light close round it (`halo`): a white hair in a deep glow.
+fn charged(core: f32, halo: f32) -> vec3<f32> {
+    let deep = pure();
+    return deep * (0.25 * halo + 1.5 * halo * halo) * glow.glow.w
+        + mix(glow.glow.rgb, glow.core.rgb, 0.8) * pow(core, 1.3) * 7.0;
+}
+
+// How bright the arcs on the steel are now: never quite out, in bursts.
+fn crawling(t: f32, seed: f32, id: u32) -> f32 {
+    return 0.34 + 0.5 * arcing(t * glow.mode.w, seed) + 0.9 * struck(t, id);
+}
+
+// Ice: `q` from its strip (the light inside gathered and even, the room in
+// its faces). Deep sea colour, near white only where the light gathers.
+fn ice(q: vec4<f32>, glint: f32, breath: f32) -> vec3<f32> {
+    let deep = pure();
+    // One range of light over it all, from the black of its depth to the
+    // white of a crack or a face that turns the light to the eye.
+    let cracks = smoothstep(0.42, 0.85, q.g);
+    let lamp = smoothstep(0.3, 0.95, q.r);
+    let faces = smoothstep(0.16, 0.6, q.b);
+    let x = breath * (0.65 * cracks + 0.6 * lamp) + 0.6 * faces * (0.5 + glint);
+    return deep * 0.02 + mix(deep, glow.glow.rgb, 0.55) * 1.3 * pow(x, 1.7) * glow.glow.w
+        // White only where the crack or the face is, not in the soft light
+        // under it.
+        + glow.core.rgb * (smoothstep(0.55, 0.95, q.g) * (0.45 + 0.55 * lamp) * breath * 2.4 + faces * faces * (0.25 + 1.1 * glint));
+}
+
+// How far off a blade `length` m long is, by how few pixels it is wide: near
+// 1 its art is lost and it has to read by a few strong places.
+fn distant(pixel: f32, length: f32) -> f32 {
+    return smoothstep(0.35, 1.0, pixel / (0.033 * sqrt(max(length, 0.05))));
+}
+
+// The blade in its infusion's skin: the shell of an infusion that has one.
+fn worn(in: VertexOutput) -> vec4<f32> {
+    let dx = dpdx(in.world);
+    let dy = dpdy(in.world);
+    let pixel = min(length(dx), length(dy));
+    let normal = normalize(in.normal);
+    // The ways up the blade and out to this edge, on its surface.
+    let r1 = cross(dy, normal);
+    let r2 = cross(normal, dx);
+    let facing = sign(dot(dx, r1));
+    let up_way = facing * (dpdx(in.blade.x) * r1 + dpdy(in.blade.x) * r2);
+    let out_way = facing * (dpdx(in.side) * r1 + dpdy(in.side) * r2) * sign(in.side);
+    let along = up_way / max(length(up_way), 1e-9);
+    let out = out_way / max(length(out_way), 1e-9);
+    let m = in.blade.x * in.length;
+    // The strip's last row is the seam of its render.
+    // The ice is clearest toward the edge of the strip, by the crystals.
+    let v = select(max(abs(in.side), 0.12), 0.45 + 0.55 * abs(in.side), airs(SHARDS)) * EDGE;
+    let side = sign(in.side);
+    let q = matter_at(m, v, side, in.seed, pixel);
+    let axes = mat3x3<f32>(view.world_from_view[0].xyz, view.world_from_view[1].xyz, view.world_from_view[2].xyz);
+    let u = in.blade.x;
+    let far = distant(pixel, in.length);
+    let t = globals.time;
+    if airs(CLOTS) {
+        let slope = (q.xz * 2.0 - 1.0) * vec2<f32>(1.7, 1.3);
+        let bent = normalize(normal + along * slope.x + out * slope.y);
+        let n = normalize(bent * axes);
+        let glows = knots(m, in.side * 0.018, in.seed);
+        // No light along the ridge of the steel: the blood fills it.
+        let torn = noise(vec2<f32>(m * 26.0 + t * 0.6, in.side * 1.6), in.seed + 9.0) * smoothstep(0.02, 0.3, abs(in.side));
+        var lit = blood(n, q.y, glows, torn);
+        // A few pixels wide it is one thing: dark red and wet, its knots
+        // alight.
+        let coal = smoothstep(0.18, 0.56, noise(vec2<f32>(m * 15.0 - t * 0.7 + in.side * 0.8, in.side * 1.3), in.seed + 4.0)) * place(u);
+        let seen = mix(pure() * (0.3 + 0.7 * place(u)), glow.core.rgb * vec3<f32>(3.6, 4.6, 4.6), coal * coal);
+        lit = mix(lit, seen + lit * 0.15, far * 0.9);
+        return vec4<f32>(lit * glow.outer.w, glow.outer.w);
+    }
+    let n = normalize(normal * axes);
+    let r = vec3<f32>(2.0 * n.z * n.xy, 2.0 * n.z * n.z - 1.0);
+    let room = dim_room(r, 0.6) * smoothstep(0.05, 0.35, abs(in.side));
+    if airs(ARCS) {
+        // Black steel, cracked with light.
+        let power = crawling(t, in.seed, u32(round(in.seed / 0.731))) * (0.35 + 0.85 * place(u));
+        // Hairs of light, and between them black steel, not mist.
+        let hair = smoothstep(0.42, 0.95, q.r);
+        var lit = glow.accent.rgb * (0.4 + 0.6 * n.y) + vec3<f32>(0.05, 0.06, 0.09) * room;
+        lit += charged(hair * power, smoothstep(0.35, 1.0, q.g) * min(power, 1.2) * 0.55);
+        // A few pixels wide: black, and a stroke here and there, white.
+        let stroke = smoothstep(0.32, 0.52, noise(vec2<f32>(m * 24.0 + in.side * 1.1, in.side * 1.2 + floor(t * 12.0) * 1.7), in.seed));
+        let seen = pure() * 0.3 + mix(glow.glow.rgb, glow.core.rgb, 0.8) * stroke * (1.4 + 2.2 * power);
+        lit = mix(lit, seen, far * 0.9);
+        return vec4<f32>(lit * glow.outer.w, glow.outer.w);
+    }
+    let breath = (0.75 + 0.5 * wander(t * 0.5 + m * 6.0, in.seed)) * (0.35 + 0.85 * place(u));
+    // Thick where it grew; past it black steel, with frost creeping in from
+    // the edges in tongues.
+    let creep = noise(vec2<f32>(m * 30.0, in.side * 1.5), in.seed + 6.0);
+    let rime = smoothstep(0.0, 0.3, place(u) * 1.3 + abs(in.side) * 0.55 + creep * 0.7 - 0.85);
+    let steel = glow.accent.rgb * (0.4 + 0.6 * n.y) + vec3<f32>(0.10, 0.13, 0.17) * room;
+    // Hoar on its edges, white, thickest where the ice is.
+    let grain = noise(vec2<f32>(m * 150.0, in.side * 9.0), in.seed + 2.0);
+    let hoar = smoothstep(0.62, 0.95, abs(in.side) * 0.75 + 0.45 * grain * place(u) + 0.12 * creep) * (0.25 + 0.75 * place(u));
+    let lit = mix(steel, ice(q, 0.7 * room, breath), rime) + mix(pure(), glow.core.rgb, 0.8) * hoar * 1.3;
+    let seen = mix(pure() * 1.1, glow.core.rgb * 2.4, smoothstep(0.12, 0.45, place(u) * (0.25 + 1.0 * noise(vec2<f32>(m * 19.0 - in.side * 0.9, in.side * 1.6), in.seed))));
+    return vec4<f32>(mix(lit, seen, far * 0.92) * glow.outer.w, glow.outer.w);
+}
+
+// Where along the blade its edges are known, and there, `u` of the way up:
+// at the tip they meet.
+const STATIONS: vec4<f32> = vec4<f32>(0.04, 0.34, 0.66, 0.9);
+fn station(w: vec4<f32>, u: f32) -> f32 {
+    if u < STATIONS.y {
+        return mix(w.x, w.y, clamp((u - STATIONS.x) / (STATIONS.y - STATIONS.x), 0.0, 1.0));
+    }
+    if u < STATIONS.z {
+        return mix(w.y, w.z, (u - STATIONS.y) / (STATIONS.z - STATIONS.y));
+    }
+    if u < STATIONS.w {
+        return mix(w.z, w.w, (u - STATIONS.z) / (STATIONS.w - STATIONS.z));
+    }
+    return mix(w.w, 0.0, clamp((u - STATIONS.w) / (1.0 - STATIONS.w), 0.0, 1.0));
+}
+
+// How far matter may lag behind a moving blade (m, an axis).
+const LAG_MOST: f32 = 0.25;
+
+// The air of the infusions with a shape or a skin of their own. `at` is on
+// the eye's axes from the heel (m), `span` the tip there, and down is down
+// whatever way the blade is held.
 fn shaped(in: VertexOutput) -> vec4<f32> {
     // Taken before any branch: browsers refuse a derivative after one.
     let pixel = length(fwidth(in.at)) * 0.7;
-    var air: Air;
-    if airs(THREADS) {
-        air = threads(in, pixel);
-    } else if airs(STRIKES) {
-        air = strikes(in, pixel);
-    } else if airs(MIST) {
-        air = mist(in);
-    } else {
-        air = maw(in, pixel);
+    if airs(MAW) {
+        let air = maw(in, pixel);
+        let cover = clamp(air.cover, 0.0, 0.97);
+        let part = 1.0 - pow(1.0 - cover, in.share);
+        return vec4<f32>(air.lit * select(in.share, part / cover, cover > 0.001), part);
     }
-    let cover = clamp(air.cover, 0.0, 0.97);
-    let part = 1.0 - pow(1.0 - cover, in.share);
-    return vec4<f32>(air.lit * select(in.share, part / cover, cover > 0.001), part);
+    // Along the blade and across it, as the eye sees it.
+    let seen = max(length(in.span), 1e-3);
+    let dir = select(vec2<f32>(0.0, 1.0), in.span / seen, seen > 0.005);
+    let perp = vec2<f32>(-dir.y, dir.x);
+    let p = vec2<f32>(dot(in.at, dir), dot(in.at, perp));
+    var behind = in;
+    behind.at = p;
+    behind.span = vec2<f32>(seen, glow.light.z * grown(in.length));
+    let haze = hung(behind, pixel * 1.4);
+    // What is solid stands at the blade's own depth: one slice has it.
+    if in.normal.z < 0.9 {
+        return haze;
+    }
+    var stands = skin_in_air(in, p, dir, perp, seen, pixel);
+    if airs(CLOTS) {
+        let hangs = ropes(in, perp, seen, pixel);
+        stands = hangs + stands * (1.0 - hangs.a);
+    } else if airs(ARCS) {
+        stands += bolts(in, p, seen, pixel) * vec4<f32>(1.0, 1.0, 1.0, 1.0 - stands.a);
+    }
+    return stands + haze * (1.0 - stands.a);
+}
+
+// The skin where it stands out past the steel's edge. Premultiplied.
+fn skin_in_air(in: VertexOutput, p: vec2<f32>, dir: vec2<f32>, perp: vec2<f32>, seen: f32, pixel: f32) -> vec4<f32> {
+    let u = p.x / seen;
+    let a = station(in.low, u);
+    let b = station(in.high, u);
+    let middle = (a + b) * 0.5;
+    let half = max(abs(b - a) * 0.5, 0.0008);
+    let above = select(-1.0, 1.0, p.y > middle);
+    let out = perp * above;
+    let inside = abs(p.y - middle) - half;
+    let d = length(vec2<f32>(max(p.x - seen, 0.0), max(inside, 0.0)));
+    // It stands off the steel by where it is, further on the side it lags to
+    // and, if it is a liquid, below.
+    let lags = vec2<f32>(dot(in.lag.xy, dir), dot(in.lag.xy, out));
+    let size = grown(in.length);
+    var stand = glow.place.w * size;
+    if airs(CLOTS) {
+        stand *= 1.0 - 0.4 * out.y;
+    }
+    let loose = select(1.0, 0.0, airs(SHARDS));
+    stand = max(stand * place(clamp(u, 0.0, 1.0)) + loose * lags.y * 0.3, 0.25 * stand);
+    if airs(SHARDS) {
+        // In clumps: tall here, hardly any there.
+        stand *= 0.3 + 1.25 * smoothstep(0.25, 0.75, noise(vec2<f32>(p.x * 22.0, above * 3.0), in.seed + 8.0));
+    }
+    let high = d / stand;
+    if high > 1.0 {
+        return vec4<f32>(0.0);
+    }
+    let v = select(EDGE + (1.0 - EDGE) * high, EDGE * abs(p.y - middle) / half, d <= 0.0);
+    // Its feet stay where they stand; its ends are left behind.
+    let foot = p.x - loose * lags.x * high * high;
+    // The shell counts its length along the steel, this as it is seen.
+    let m = foot / seen * in.length;
+    let side = above * in.lag.z;
+    let q = matter_at(m, v, side, in.seed, pixel);
+    // None on the guard and the hand.
+    let there = q.a * smoothstep(-0.004, 0.012, p.x);
+    let t = globals.time;
+    let far = distant(pixel, in.length);
+    if airs(CLOTS) {
+        let slope = q.xz * 2.0 - 1.0;
+        let flat = dir * slope.x + out * slope.y;
+        let n = vec3<f32>(flat, sqrt(max(1.0 - dot(flat, flat), 0.02)));
+        let glows = knots(m, side * (half + d), in.seed) * 0.6 * (1.0 - high);
+        let torn = noise(vec2<f32>(m * 26.0 + t * 0.6, high * 3.0), in.seed + 9.0);
+        var lit = blood(n, q.y, glows, torn);
+        lit = mix(lit, pure() * (0.35 + 0.65 * (1.0 - high)) + lit * 0.2, far * 0.85);
+        let cover = clamp(there * (1.0 + far), 0.0, 1.0) * 0.96;
+        return vec4<f32>(lit * cover, cover);
+    }
+    if airs(ARCS) {
+        let power = crawling(t, in.seed, u32(round(in.seed / 0.731))) * (0.3 + 0.9 * place(clamp(u, 0.0, 1.0)));
+        let core = min(q.r * q.r * (1.0 + 5.0 * far), 1.0) * power;
+        let shown = smoothstep(-0.004, 0.012, p.x);
+        // The air close to them is dark, so they hold on pale ground.
+        return vec4<f32>(charged(core, q.g * min(power, 1.2)) * shown, clamp(there * 0.8, 0.0, 0.9));
+    }
+    let breath = (0.75 + 0.5 * wander(t * 0.5 + m * 6.0, in.seed)) * (0.35 + 0.85 * place(clamp(u, 0.0, 1.0)));
+    let cover = clamp(there * (1.0 + 0.8 * far), 0.0, 1.0) * 0.97;
+    // Its own light runs up each shard and thins to clear ice.
+    let lit = ice(q, 0.8 + 0.5 * out.y, breath) + mix(pure(), glow.core.rgb, 0.55) * q.g * 1.5 * exp(-high * 1.8) * breath
+        + mix(pure(), glow.core.rgb, 0.7) * smoothstep(0.1, 0.5, q.b) * 0.5;
+    return vec4<f32>(mix(lit, pure() * 0.55 + glow.core.rgb * 0.5 * (1.0 - high), far * 0.6) * cover, cover);
+}
+
+// How wide rope `kind` is `y` of the way down what is known of it, `f`
+// through its life (scripts/vfx/blood_strands.py), in its own measure.
+fn rope_width(kind: u32, f: f32, y: f32) -> f32 {
+    let cell = vec2<f32>(f32(kind % 4u), 12.0 + f32(kind / 4u));
+    let at = vec2<f32>(clamp(y, 0.002, 0.998), clamp(f, 0.01, 0.99));
+    let got = textureSampleLevel(parts, parts_sampler, (cell + at) / vec2<f32>(4.0, 16.0), 0.0).r;
+    return got * got * 1.1;
+}
+
+// How long a rope is known for, in its own measure.
+const ROPE: f32 = 13.0;
+
+// Blood hanging from the lower edge in ropes that sag, neck, bead and snap.
+fn ropes(in: VertexOutput, perp: vec2<f32>, seen: f32, pixel: f32) -> vec4<f32> {
+    let t = globals.time * glow.mode.w;
+    let size = grown(in.length);
+    var across = 0.0;
+    var wide = 0.0;
+    var slope = 0.0;
+    var near = 0.0;
+    var there = 0.0;
+    var down = 0.0;
+    for (var k = 0u; k < 6u; k++) {
+        let kf = f32(k);
+        let every = 2.6 + 2.6 * hash(vec3(kf, in.seed, 1.0));
+        let clock = t / every + hash(vec3(kf, in.seed, 2.0)) * 7.0;
+        let f = fract(clock);
+        let own = hash(vec3(kf, floor(clock), in.seed));
+        let other = hash(vec3(kf, floor(clock), in.seed + 3.0));
+        // Gathered where the blood is thickest, one or two astray.
+        let u = clamp(select(glow.place.x + (own - 0.5) * 1.3 * glow.place.z, own, k == 5u), 0.05, 0.98);
+        // Few are heavy.
+        let scale = (0.0042 + 0.0068 * other * other) * size;
+        let a = station(in.low, u);
+        let b = station(in.high, u);
+        // The lower edge, or either in turn when the blade stands upright.
+        let lower = select(select(-1.0, 1.0, perp.y < 0.0), select(-1.0, 1.0, k % 2u == 0u), abs(perp.y) < 0.3);
+        let edge = select(min(a, b), max(a, b), lower > 0.0);
+        let root = in.span * u + perp * (edge - lower * 0.3 * scale);
+        let d = in.at - root;
+        let y = -d.y;
+        let long = ROPE * scale;
+        let h = y / long;
+        if h < -0.05 || h > 1.0 || abs(d.x) > 0.2 {
+            continue;
+        }
+        // It lags behind the blade, more the lower it is, and wanders.
+        let sway = (noise(vec2<f32>(y * 17.0, kf * 3.0 + t * 0.15), in.seed) - 0.5) * 0.012 * smoothstep(0.0, 0.04, y);
+        let x = d.x - in.lag.x * 1.6 * h * h - sway;
+        // Clots: it is never even.
+        let clot = 0.8 + 0.42 * noise(vec2<f32>(y / scale * 1.05 - t * 1.6, kf * 5.0), in.seed + 1.0);
+        let w = rope_width(k, f, h) * scale * clot;
+        let below = rope_width(k, f, h + 0.02) * scale * clot;
+        // Never thinner than a part of a pixel, or it breaks up far off.
+        let half = max(w, pixel * 0.5 * step(scale * 0.04, w));
+        let shown = smoothstep(half + pixel * 0.6, half - pixel * 0.6, abs(x)) * step(scale * 0.02, w);
+        if shown > there {
+            there = shown;
+            across = clamp(x / half, -1.0, 1.0);
+            wide = w / scale;
+            slope = (w - below) / (0.02 * long);
+            near = exp(-y * 14.0 / size);
+            down = y;
+        }
+    }
+    if there < 0.003 {
+        return vec4<f32>(0.0);
+    }
+    let up = sqrt(max(1.0 - across * across, 0.0));
+    let n = normalize(vec3<f32>(across, -slope * up, up + 0.06));
+    let torn = noise(vec2<f32>(across * 0.7 + 5.0, down * 50.0 - t * 1.5), in.seed + 6.0);
+    let far = distant(pixel, in.length);
+    var lit = blood(n, wide * up * 1.5, 0.25 * near, torn);
+    lit = mix(lit, pure() * (0.32 + 0.5 * near) + lit * 0.4, far * 0.85);
+    return vec4<f32>(lit * there, there * 0.97);
+}
+
+// A bolt's light at `q` of picture `kind`, `age` through its life: x its
+// core, y the light round it (scripts/vfx/make_bolts.py has the same rule).
+// `far`: how much its hair must be raised to hold a pixel.
+fn bolt_light(kind: u32, q: vec2<f32>, age: f32, level: f32, seed: f32) -> vec2<f32> {
+    if q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || age < 0.0 {
+        return vec2<f32>(0.0);
+    }
+    let at = (vec2<f32>(f32(kind % 2u), f32(kind / 2u)) + clamp(q, vec2<f32>(0.02), vec2<f32>(0.98))) / vec2<f32>(2.0, 4.0);
+    let got = textureSampleLevel(parts, parts_sampler, at, min(level, 4.0));
+    let core = min(got.r * (1.0 + 0.8 * level), 1.0);
+    let reach = age / 0.2;
+    let lead = step(got.g, reach) * (0.1 + 0.9 * smoothstep(0.13, 0.0, reach - got.g)) * step(age, 0.2);
+    let hit = smoothstep(0.2, 0.21, age) * exp(-max(age - 0.21, 0.0) * 26.0);
+    let again = step(0.4, age) * 0.8 * exp(-max(age - 0.4, 0.0) * 17.0) + step(0.55, age) * 0.45 * exp(-max(age - 0.55, 0.0) * 13.0);
+    let main = smoothstep(0.45, 0.85, got.a * (1.0 + 0.5 * level));
+    let beads = noise(q * vec2<f32>(23.0, 11.5), seed) * 0.62 + noise(q * vec2<f32>(64.0, 32.0), seed + 1.0) * 0.38;
+    let ember = smoothstep(0.3, 0.45, age) * (1.0 - smoothstep(0.75, 1.0, age)) * 0.34 * main
+        * smoothstep(0.0, 0.16, beads - 0.18 - 0.62 * smoothstep(0.42, 1.0, age));
+    let carried = 0.45 + 0.55 * smoothstep(0.1, 0.6, got.a);
+    return vec2<f32>(
+        core * (lead * 0.4 + hit * carried * 1.25 + again * main + ember),
+        got.b * (lead * 0.22 + hit * 1.15 + again * main * 0.9 + ember * 0.35),
+    );
+}
+
+// The great bolts: from the heel to the point and back into the steel, or
+// thrown out of it and lost.
+fn bolts(in: VertexOutput, p: vec2<f32>, seen: f32, pixel: f32) -> vec4<f32> {
+    let id = u32(round(in.seed / 0.731));
+    let size = grown(in.length);
+    var light = vec2<f32>(0.0);
+    for (var k = 0u; k < BOLTS; k++) {
+        let now = bolt_at(globals.time, id, k);
+        if now.x < 0.0 {
+            continue;
+        }
+        let n = u32(now.y) + k * 97u;
+        let own = scatter(id, n * 5u + 11u);
+        let other = scatter(id, n * 5u + 12u);
+        let side = select(-1.0, 1.0, scatter(id, n * 5u + 13u) > 0.5);
+        var q: vec2<f32>;
+        var kind: u32;
+        var long: f32;
+        if own < 0.55 {
+            // Home again.
+            kind = 4u + u32(other * 3.99);
+            long = max(seen, 0.16 * size) * 1.02;
+            q = vec2<f32>(p.x / long * 0.93 + 0.03, 0.89 - side * p.y / long * 1.5);
+        } else {
+            kind = u32(other * 3.99);
+            long = (0.34 + 0.2 * scatter(id, n * 5u + 14u)) * size;
+            // From the point mostly.
+            let from_tip = scatter(id, n * 5u + 15u) > 0.35;
+            let root = vec2<f32>(select(0.15, 0.97, from_tip) * seen, 0.0);
+            let turn = side * select(1.5, 0.25 + 0.9 * scatter(id, n * 5u + 16u), from_tip);
+            let d = p - root;
+            let c = cos(turn);
+            let s = sin(turn);
+            q = vec2<f32>((d.x * c + d.y * s) / long * 0.93 + 0.03, 0.5 - (d.y * c - d.x * s) / long * 1.8);
+        }
+        let level = max(log2(pixel * 512.0 / long), 0.0);
+        light = max(light, bolt_light(kind, q, now.x, level, own * 90.0));
+    }
+    return vec4<f32>(charged(light.x, light.y), clamp(0.5 * light.y + light.x, 0.0, 0.9));
+}
+
+// What a swing throws off: a quad of its own in the world, its long side the
+// way the entity's X points (the blade, for blood; the way the tip went, for
+// a bolt), its other the way Y does, turned to the eye. The tag has its age.
+fn throw_off(v: Vertex, model: mat4x4<f32>) -> VertexOutput {
+    let middle = model[3].xyz;
+    let facing = normalize(view.world_position - middle);
+    let long = model[0].xyz;
+    let flat = long - facing * dot(long, facing);
+    let size = length(long);
+    let right = select(normalize(cross(view.world_from_view[1].xyz, facing)), flat / max(length(flat), 1e-4), length(flat) > 0.05 * size);
+    var up = cross(facing, right);
+    up *= select(-1.0, 1.0, dot(up, model[1].xyz) >= 0.0);
+    // Foreshortened as it would be, but never edge on.
+    let wide = clamp(length(flat), 0.55 * size, size);
+    let tag = get_tag(v.instance);
+    let world = middle + right * v.position.x * wide + up * v.position.y * size * length(model[1].xyz) / max(length(model[0].xyz), 1e-4);
+    var out: VertexOutput;
+    out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+    out.world = world;
+    out.normal = vec3<f32>(dot(right, view.world_from_view[0].xyz), dot(right, view.world_from_view[1].xyz), 0.0);
+    out.blade = v.blade;
+    out.length = size;
+    out.seed = f32(tag & 1023u) * 0.731;
+    out.side = f32(tag >> 20u);
+    out.at = v.position.xy * size;
+    out.span = vec2<f32>(dot(up, view.world_from_view[0].xyz), dot(up, view.world_from_view[1].xyz));
+    out.share = f32((tag >> 10u) & 1023u) / 1023.0;
+    out.burns = vec4<f32>(0.0);
+    out.strength = 0.0;
+    out.low = vec4<f32>(0.0);
+    out.high = vec4<f32>(0.0);
+    out.lag = vec3<f32>(0.0, 0.0, 1.0);
+    return out;
+}
+
+// A frame of a throw of blood.
+fn throw_frame(uv: vec2<f32>, which: u32, frame: u32, level: f32) -> vec4<f32> {
+    let cell = vec2<f32>(f32(frame % 4u), f32(which * 2u + frame / 4u));
+    let inside = clamp(uv, vec2<f32>(0.03), vec2<f32>(0.97));
+    return textureSampleLevel(parts, parts_sampler, (cell + inside) * vec2<f32>(0.25, 0.1875), level);
+}
+
+// The single crystals of the ice strip, from where each breaks off to its
+// point (texels), and half how wide it is there.
+const CRYSTALS = array<vec4<f32>, 5>(
+    vec4<f32>(1024.0, 300.0, 1090.0, 100.0),
+    vec4<f32>(1558.0, 325.0, 1546.0, 140.0),
+    vec4<f32>(636.0, 325.0, 645.0, 210.0),
+    vec4<f32>(222.0, 310.0, 250.0, 210.0),
+    vec4<f32>(1722.0, 345.0, 1757.0, 260.0),
+);
+const CRYSTAL_WIDE = array<f32, 5>(38.0, 27.0, 33.0, 20.0, 22.0);
+const PIECES: i32 = 6;
+
+// Broken crystals, flung on and tumbling: `p` metres in the quad.
+fn splinters(in: VertexOutput, p: vec2<f32>, pixel: f32, age: f32) -> vec4<f32> {
+    let far = smoothstep(0.004, 0.012, pixel);
+    var got = vec4<f32>(0.0);
+    for (var i = 0; i < PIECES; i++) {
+        let id = f32(i) + in.seed;
+        let r = vec4<f32>(hash(vec3<f32>(id, 1.0, 3.0)), hash(vec3<f32>(id, 2.0, 5.0)), hash(vec3<f32>(id, 3.0, 7.0)), hash(vec3<f32>(id, 4.0, 11.0)));
+        // Few large, most small; far off a little larger, or they are lost.
+        let long = min(in.length, 0.6) * (0.07 + 0.15 * r.x * r.x) * (1.0 + 0.35 * far);
+        let from_edge = vec2<f32>((r.y - 0.5) * 0.5, -0.24 + 0.1 * r.z) * in.length;
+        let flown = vec2<f32>((r.y - 0.5) * 0.45, 0.1 + 0.45 * r.w) * in.length * age * (1.6 - 0.6 * age);
+        let q = p - from_edge - flown;
+        if dot(q, q) > long * long * 0.4 {
+            continue;
+        }
+        let turn = r.z * 6.28 + (r.w - 0.5) * 9.0 * age;
+        let c = cos(turn);
+        let s = sin(turn);
+        // Along the crystal, 0 where it broke to 1 at its point, and across.
+        let k = i32(r.w * 4.99);
+        let ends = CRYSTALS[k];
+        let axis = ends.zw - ends.xy;
+        let texels = length(axis);
+        let on = vec2<f32>(c * q.x + s * q.y, c * q.y - s * q.x) / long;
+        let x = on.x + 0.5;
+        let y = on.y * texels / CRYSTAL_WIDE[k];
+        if x < 0.0 || x > 1.0 || abs(y) > 1.0 {
+            continue;
+        }
+        let way = axis / texels;
+        let at = ends.xy + axis * x + vec2<f32>(-way.y, way.x) * on.y * texels;
+        let level = clamp(log2(pixel * texels / long), 0.0, 5.0);
+        let art = textureSampleLevel(skin, skin_sampler, at / vec2<f32>(2048.0, 512.0), level);
+        // Broken off crooked, not sawn.
+        let broken = smoothstep(0.0, 0.04, x - 0.10 * noise(vec2<f32>(y * 2.5, id), 3.0) - 0.05 * (y * 0.5 + 0.5));
+        let cover = clamp(art.a * (1.0 + far), 0.0, 1.0) * broken * smoothstep(1.0, 0.75, age);
+        // It turns, so its faces catch the light by turns.
+        let glint = 0.5 + 0.5 * sin(turn * 2.0 + id * 3.0);
+        var lit = ice(art, 0.6 + 0.8 * glint, 0.8) + mix(pure() * 0.12, glow.core.rgb * 0.75, smoothstep(-0.2, 0.9, y * (glint * 2.0 - 1.0)) * 0.8) * (0.4 + 0.6 * x);
+        lit = mix(lit, mix(pure(), glow.core.rgb, 0.35 + 0.6 * glint) * 1.2, far * 0.85);
+        got = vec4<f32>(lit * cover, cover) + got * (1.0 - cover);
+    }
+    return got;
+}
+
+fn thrown(in: VertexOutput) -> vec4<f32> {
+    let pixel = length(fwidth(in.at)) * 0.7;
+    let age = in.share;
+    let which = u32(in.side + 0.5);
+    let uv = in.blade;
+    if airs(ARCS) {
+        let level = max(log2(pixel * 512.0 / in.length), 0.0);
+        // It is there at once: no leader.
+        let light = bolt_light(which % 8u, uv, 0.2 + 0.7 * age, level, in.seed);
+        return vec4<f32>(charged(light.x, light.y), clamp(0.5 * light.y + light.x, 0.0, 0.9));
+    }
+    if airs(SHARDS) {
+        return splinters(in, in.at, pixel, age);
+    }
+    let clock = age * 7.0;
+    let level = clamp(log2(pixel * 256.0 / in.length), 0.0, 3.0);
+    let q = mix(
+        throw_frame(uv, which % 2u, u32(clock), level),
+        throw_frame(uv, which % 2u, min(u32(clock) + 1u, 7u), level),
+        fract(clock),
+    );
+    // Its thin parts tear first; the last of it is drops.
+    let torn = noise(uv * vec2<f32>(16.0, 12.0), in.seed) * 0.6 + noise(uv * vec2<f32>(44.0, 33.0), in.seed + 1.0) * 0.4;
+    let keep = smoothstep(-0.12, 0.05, q.y * 0.8 + torn * 0.9 - 1.5 * smoothstep(0.45, 1.0, age));
+    let there = q.a * keep * smoothstep(1.0, 0.92, age);
+    let slope = q.xz * 2.0 - 1.0;
+    let flat = in.normal.xy * slope.x + in.span * slope.y;
+    let n = vec3<f32>(flat, sqrt(max(1.0 - dot(flat, flat), 0.02)));
+    let far = smoothstep(0.004, 0.012, pixel);
+    var lit = blood(n, q.y * 1.6, 0.0, torn);
+    lit = mix(lit, pure() * 0.4 + lit * 0.4, far * 0.8);
+    let cover = clamp(there * (1.0 + 0.6 * far), 0.0, 1.0);
+    return vec4<f32>(lit * cover, cover * 0.97);
 }
 
 // How far `p` is from the blade's line as seen.
 fn from_blade(p: vec2<f32>, line: vec2<f32>) -> f32 {
     return length(p - line * clamp(dot(p, line) / max(dot(line, line), 1e-5), 0.0, 1.0));
-}
-
-// Something `wide` to each side, `d` from its middle: never thinner than a
-// pixel, so it holds from far off.
-fn solid(d: f32, wide: f32, pixel: f32) -> f32 {
-    let w = max(wide, pixel * 0.75);
-    let soft = max(pixel * 0.6, 0.0008);
-    return smoothstep(w + soft, w - soft, d);
-}
-
-// Crimson Oath. Blood too thick to run: it gathers under the blade, sags in
-// ropes, each at its own pace, necks, snaps, and the drop falls.
-fn threads(in: VertexOutput, pixel: f32) -> Air {
-    let t = globals.time * glow.mode.w;
-    let size = grown(in.length);
-    let bulk = sqrt(size);
-    var blood = 0.0;
-    var shine = 0.0;
-    for (var k = 0; k < 6; k++) {
-        let kf = f32(k);
-        let every = 1.3 + 1.7 * hash(vec3(kf, in.seed, 1.0));
-        let clock = t / every + hash(vec3(kf, in.seed, 2.0)) * 7.0;
-        let f = fract(clock);
-        let own = hash(vec3(kf, floor(clock), in.seed));
-        let other = hash(vec3(kf, floor(clock), in.seed + 3.0));
-        let root = in.span * clamp((kf + 0.1 + 0.8 * own) / 6.0, 0.05, 0.97);
-        let d = in.at - root;
-        let down = -d.y;
-        let sag = smoothstep(0.0, 0.7, f);
-        let long = (0.13 + 0.32 * other) * size;
-        let hang = long * sag * sag;
-        // After it snaps: the thread springs back, the drop is gone.
-        let free = max(f - 0.72, 0.0) * every;
-        let left = hang * (1.0 - smoothstep(0.0, 0.2, free));
-        let v = clamp(down / max(left, 0.001), 0.0, 1.0);
-        let neck = 1.0 - 0.75 * sag * smoothstep(0.15, 0.7, v);
-        let bend = (noise(vec2(down * 14.0, kf), in.seed) - 0.5) * 0.012 * v;
-        let root_wide = 0.018 * pow(1.0 - v, 3.0);
-        let rope = solid(abs(d.x + bend), (0.0115 * neck + root_wide) * bulk, pixel * 1.5) * step(-0.006, down) * step(down, left);
-        // The drop: long above, round below.
-        var q = vec2<f32>(d.x, down - hang - 3.6 * free * free);
-        q.y *= select(1.0, 0.42, q.y < 0.0);
-        let round = (0.014 + 0.011 * own) * bulk * smoothstep(0.05, 0.4, f);
-        let drop = solid(length(q), round, pixel * 1.8) * smoothstep(0.34, 0.26, free) * step(0.05, f);
-        blood = max(blood, max(rope, drop));
-        // One wet glint, high on its side.
-        let glint = (d - vec2<f32>(-0.38 * round, -hang - 3.6 * free * free + 0.45 * round)) * vec2<f32>(1.6, 0.8);
-        shine = max(shine, drop * smoothstep(round * 0.42, round * 0.1, length(glint)));
-        shine = max(shine, rope * smoothstep(0.004, 0.0, abs(d.x + bend + 0.003)) * 0.5 * noise(vec2(down * 60.0, kf), in.seed));
-    }
-    // A dim red air that has sunk under the blade.
-    let low = soft(vec2<f32>(from_blade(in.at + vec2<f32>(0.0, 0.05 * size), in.span), 0.0), 0.17 * size);
-    let torn = 0.35 + 1.1 * smoothstep(0.35, 0.7, fbm(in.at * 11.0 + vec2<f32>(0.0, t * 0.12), in.seed));
-    let haze = low * torn * in.strength * 0.4;
-    let red = glow.outer.rgb;
-    let paint = red * (0.3 + 0.65 * smoothstep(0.003, 0.009, pixel)) * blood + glow.core.rgb * shine * 1.3;
-    return Air(paint + red * haze * (1.0 - blood), max(blood * 0.96, haze * 0.4));
-}
-
-// A crooked line: sharp turns, one a unit of `x`, -1 to 1.
-fn jag(x: f32, key: f32) -> f32 {
-    let n = floor(x);
-    return mix(hash(vec3(n, key, 1.7)), hash(vec3(n + 1.0, key, 1.7)), x - n) * 2.0 - 1.0;
-}
-
-// How near `p` is to a bolt from `a` to `b`: its hard line, and its light.
-// Pinned at `a`, and at `b` when `home`.
-fn bolt(p: vec2<f32>, a: vec2<f32>, b: vec2<f32>, key: f32, bow: f32, home: f32, wide: f32) -> vec2<f32> {
-    let long = max(distance(a, b), 1e-4);
-    let along = (b - a) / long;
-    let x = dot(p - a, along) / long;
-    let y = dot(p - a, vec2<f32>(-along.y, along.x));
-    let loose = smoothstep(0.0, 0.15, x) * mix(1.0, smoothstep(1.0, 0.85, x), home);
-    let off = loose * long * (0.2 * jag(x * 3.7, key) + 0.11 * jag(x * 9.0, key + 5.0) + 0.045 * jag(x * 23.0, key + 9.0))
-        + bow * 4.0 * x * (1.0 - x);
-    let on = step(0.0, x) * step(x, 1.0);
-    let thin = mix(1.0, 0.45, x * (1.0 - home));
-    let d = abs(y - off) * 0.75;
-    let light = clamp(1.0 - d / 0.075, 0.0, 1.0);
-    return vec2<f32>(smoothstep(wide * thin * 1.6, wide * thin * 0.5, d) * on, light * light * light * on * thin);
-}
-
-// Thunder Vein. Black and still, then it goes off: a bolt thrown out into
-// the air or from one place on the blade to another, forked, twice as long
-// as the blade is wide awake, a few flashes and dark again.
-fn strikes(in: VertexOutput, pixel: f32) -> Air {
-    let t = globals.time * glow.mode.w;
-    let size = grown(in.length);
-    let wide = 0.0022 * size + 0.8 * pixel;
-    let line = in.span;
-    let across = vec2<f32>(-line.y, line.x) / max(length(line), 0.02);
-    var hard = 0.0;
-    var light = 0.0;
-    var flash = 0.0;
-    for (var k = 0; k < 4; k++) {
-        let kf = f32(k);
-        // The first three are great ones; the last a small one that crawls.
-        let small = step(2.5, kf);
-        let every = mix(0.8 + 0.55 * hash(vec3(kf, in.seed, 1.0)), 0.31, small);
-        let clock = t / every + hash(vec3(kf, in.seed, 2.0)) * 5.0;
-        let n = floor(clock);
-        let age = fract(clock) * every;
-        let own = in.seed + n * 3.1 + kf * 17.0;
-        let lasts = mix(0.13 + 0.17 * hash(vec3(own, 1.0, 1.0)), 0.2, small);
-        let going = step(0.25 - 0.15 * small, hash(vec3(own, 2.0, 1.0))) * step(age, lasts);
-        if going < 0.5 {
-            continue;
-        }
-        // It strikes again down nearly the same way, crooked otherwise.
-        let roll = own + floor(age * 19.0) * 0.37;
-        let burns = (1.0 - 0.55 * age / lasts) * (0.55 + 0.45 * step(0.35, hash(vec3(floor(t * 38.0), own, 3.0))));
-        let u = 0.1 + 0.85 * hash(vec3(own, 4.0, 1.0));
-        let a = line * u;
-        let turn = (hash(vec3(own, 5.0, 1.0)) - 0.5) * 2.4;
-        let side = select(-1.0, 1.0, hash(vec3(own, 6.0, 1.0)) > 0.5);
-        let way = across * side * cos(turn) + normalize(line + vec2<f32>(1e-4, 0.0)) * sin(turn);
-        let home = step(0.62, hash(vec3(own, 7.0, 1.0)));
-        let reach = mix(0.2 + 0.2 * hash(vec3(own, 8.0, 1.0)), 0.1, small) * size;
-        let out = a + way * reach;
-        let back = line * clamp(u + select(-0.6, 0.6, u < 0.5), 0.0, 1.0);
-        let b = mix(out, back, home);
-        var got = bolt(in.at, a, b, roll, home * side * reach * 0.6, home, wide);
-        // Its forks, from two places on it.
-        if small < 0.5 {
-            let f1 = mix(a, b, 0.38);
-            let f2 = mix(a, b, 0.66);
-            let bent = vec2<f32>(-way.y, way.x) * side;
-            got = max(got, bolt(in.at, f1, f1 + (way * 0.6 + bent * 0.8) * reach * 0.5, roll + 2.0, 0.0, 0.0, wide * 0.7) * 0.8);
-            got = max(got, bolt(in.at, f2, f2 + (way * 0.7 - bent * 0.7) * reach * 0.38, roll + 4.0, 0.0, 0.0, wide * 0.6) * 0.7);
-        }
-        hard = max(hard, got.x * burns);
-        light += got.y * burns;
-        flash = max(flash, burns * mix(1.0, 0.25, small));
-    }
-    // The air flashes with it, torn; between, there is nothing.
-    let near = soft(vec2<f32>(from_blade(in.at, line), 0.0), 0.3 * size);
-    let torn = 0.3 + 1.2 * smoothstep(0.35, 0.7, fbm(in.at * 12.0, in.seed + floor(t * 9.0)));
-    let lit = glow.outer.rgb * (near * torn * flash * 0.6 + light * 1.0) * in.strength
-        + mix(glow.glow.rgb, glow.core.rgb, 0.75) * hard * 3.4;
-    return Air(lit, clamp(0.45 * light + 0.12 * near * flash + hard, 0.0, 0.8) * glow.light.w);
-}
-
-// Hoarfrost Creep. The cold itself, seen: mist spills off the blade, falls,
-// spreads and is gone. Pale and dull; nothing in it glows.
-fn mist(in: VertexOutput) -> Air {
-    let t = globals.time * glow.mode.w;
-    let size = grown(in.length);
-    var thick = 0.0;
-    var high = 0.0;
-    for (var k = 0; k < 7; k++) {
-        let kf = f32(k);
-        let every = 1.7 + 1.2 * hash(vec3(kf, in.seed, 1.0));
-        let clock = t / every + hash(vec3(kf, in.seed, 2.0)) * 5.0;
-        let f = fract(clock);
-        let own = hash(vec3(kf, floor(clock), in.seed));
-        let root = in.span * clamp((kf + own) / 7.0, 0.0, 1.0);
-        let falls = 0.02 + 0.44 * f * (0.45 + 0.55 * f);
-        let centre = root + vec2<f32>((own - 0.5) * 0.16 * f, -falls) * size;
-        let wide = (0.055 + 0.1 * f) * size;
-        let d = (in.at - centre) * vec2<f32>(0.8, 1.15);
-        let puff = soft(d, wide) * smoothstep(0.0, 0.12, f) * (1.0 - f);
-        thick += puff * 1.7;
-        high += puff * (1.0 - f);
-    }
-    let p = in.at + vec2<f32>(0.0, t * 0.17);
-    let bend = noise(p * 13.0, in.seed + 4.0) - 0.5;
-    let body = fbm(p * vec2<f32>(17.0, 8.5) + bend * 1.6, in.seed);
-    let shown = smoothstep(0.08, 0.5, thick * (0.25 + 1.5 * smoothstep(0.3, 0.68, body)));
-    let grey = mix(glow.outer.rgb, vec3<f32>(dot(glow.core.rgb, vec3<f32>(0.33))), 0.6);
-    let lit = grey * (0.52 + 0.65 * smoothstep(0.35, 0.75, body) + 0.25 * clamp(high, 0.0, 1.0));
-    let cover = shown * 0.85 * min(in.strength, 1.2);
-    return Air(lit * cover, cover);
 }
 
 // Starless Maw. A hole in the air at the middle of the blade: what light
@@ -753,6 +1245,12 @@ fn maw(in: VertexOutput, pixel: f32) -> Air {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    if glow.mode.x > 1.5 {
+        return thrown(in);
+    }
+    if glow.place.w > 0.0 && glow.mode.x < 0.5 {
+        return worn(in);
+    }
     if glow.mode.x > 0.5 {
         if airs(HAZE) {
             return air(in);
@@ -841,49 +1339,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         heat = deep * 0.6 + 0.45 * smoothstep(0.3, 0.0, c.y - c.x) * smoothstep(0.35, 0.6, spot);
         sheen += core * split * (0.35 + 0.6 * bevel) * body * 0.9 + core * pow(relief, 6.0) * 0.03;
         glare = 0.2 + 0.75 * glare;
-    } else if is(BLOOD) {
-        // Wet blood: near black where it lies thick, red where it is thin,
-        // running in threads to the point, and it shines like a liquid.
-        let run = noise(vec2(m * 9.0 - t * 0.09 * pace, side * 2.6 + noise(vec2(m * 22.0, 1.0), seed) * 1.6), seed);
-        let clot = fbm(at * vec2(26.0, 70.0) - vec2(t * 0.02 * pace, 0.0), seed + 1.0);
-        let thick = smoothstep(0.36, 0.62, run * 0.55 + clot * 0.5);
-        let lip = thick * (1.0 - smoothstep(0.62, 0.74, run * 0.55 + clot * 0.5));
-        let wet = pow(clamp(bevel * 0.55 + relief * 0.4, 0.0, 1.0), 9.0) * thick;
-        matter = mix(outer * 0.42 * shade, outer * 0.05 + accent * shade, thick);
-        heat = (1.0 - thick) * (0.25 + 0.6 * smoothstep(0.35, 0.75, coals)) + lip * 0.4 * coals;
-        sheen = sheen * 0.7 + core * wet * 2.6 * body;
-        // Paint, not light: red from far off, never white.
-        glare = 0.1 + 0.42 * glare;
-    } else if is(STORM) {
-        // Metal burnt black by lightning: the branched scars of it glow
-        // dully; an arc now and then follows one, white, and is gone.
-        let wind = (noise(at * 24.0, seed + 1.0) - 0.5) * 2.2;
-        let scar = fbm(at * vec2(20.0, 30.0) + wind, seed + 2.0);
-        let burn = vein(scar, 0.014) * smoothstep(0.35, 0.65, spot);
-        let roll = floor(t * 17.0 * pace);
-        let path = (noise(vec2(m * 17.0, roll * 1.7), seed) * 2.0 - 1.0) * 1.2
-            + (noise(vec2(m * 60.0, roll * 2.3), seed) - 0.5) * 0.7;
-        let window = smoothstep(0.42, 0.12, abs(along - hash(vec3(roll, seed, 4.0))));
-        let struck = arcing(t * pace, seed);
-        let d = abs(side - path);
-        let arc = (smoothstep(0.14 + grown, 0.03, d) + 0.3 * smoothstep(0.8, 0.0, d)) * window * struck;
-        heat = burn * (0.4 + 0.5 * coals + 0.6 * struck * window) + 0.2 * smoothstep(0.65, 0.85, coals);
-        sheen = sheen * 0.6 + mix(light, core, smoothstep(0.3, 0.9, arc)) * arc * body * 3.0;
-        glare = 0.3 * glare + 0.9 * window * struck;
-    } else if is(FROST) {
-        // Rime grown out from both edges in splinters, dirty white and
-        // thick at the guard, over steel gone blue-black with cold.
-        let splinter = noise(vec2(m * 130.0 * grain + side * 9.0, side * 1.1), seed) * 0.6
-            + noise(vec2(m * 47.0 * grain - side * 6.0, side * 1.7), seed + 1.0) * 0.4;
-        let creep = 0.26 + 0.34 * along - 0.12 * wander(t * 0.2 * pace, seed);
-        let depth = edge * 0.8 + (splinter - 0.5) * 0.85 + (coals - 0.5) * 0.45 - creep;
-        let rime = cut(depth, 0.0);
-        let front = rime * (1.0 - smoothstep(0.0, 0.16, depth));
-        let white = mix(outer * 1.3, core, 0.6) * (0.34 + 0.6 * bevel) * mix(0.35, 1.3, splinter) * mix(0.5, 1.2, relief);
-        matter = mix(crust, white * body, rime);
-        heat = (1.0 - rime) * smoothstep(0.5, 0.85, coals) * 0.5 + front * 0.62 * coals;
-        cover = max(cover, rime * 0.95);
-        glare = glare * 0.7 + 0.42;
     } else if is(HOLLOW) {
         // Black, and nothing on it: the light left is being eaten, thin
         // torn bites of it along the middle, brightest where they end.

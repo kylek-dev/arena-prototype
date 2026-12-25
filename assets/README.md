@@ -3507,6 +3507,20 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
 - **Prepared** by `scripts/prepare_infusion_icons.py`, which uses `scripts/prepare_icons.py`'s downscale (whole square, linear light, blacks lifted to night-1), except Rime Whisper's, whose master came with a thin pale border: its centred 930 px square is used.
 - **Notes from the review:** every icon paints its own infusion on the one sword; none has text, a face, a hand or brown. At 40 px they read by colour and silhouette (the venom's drips, the smoke, the crystals, the moons, the black void blade). Scrivened Steel's gold marks are a zigzag of strokes, near to a pattern of runes though not letters. `nano-banana` models are Google's Gemini image models, so the output probably carries Google's invisible SynthID watermark (not checked). AI assistance does not establish exclusive rights.
 
+## Infusion matter: blood, lightning, ice (2026-12-25)
+
+`assets/textures/infusions/*-data.png`, linear data that `weapon_glow.wesl` colours and lights ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Original, made by the scripts below, written with Claude Opus 5.6 (Claude Code) at the user's request; fixed seeds; no outside picture, model, texture or generation service, no credits. The user approved the blood and the lightning from sheets on 2026-12-25; the ice awaits their review. Repository MIT license, no attribution needed. Meant for spells too.
+
+| File | What | Made by (`scripts/vfx/`) | SHA-256 |
+| --- | --- | --- | --- |
+| `blood-data.png` (512x2048) | blood that covers a blade, 16 frames | `make_skins.py blood`: a liquid simulation in PyTorch | `b28d734f3023003a64115b94113ab535c2fc4c0357ec2bd18302918bd8c2dc36` |
+| `storm-data.png` (512x2048) | arcs that crawl on a blade, 16 frames | `make_skins.py storm`: dielectric breakdown | `889c2a0855d6824e6f4134fd4efac931cd4b96c763e1b0394f5ffe764387bbbc` |
+| `ice-data.png` (2048x512) | ice grown on a blade, its shards lit from inside | `render_ice.py`: Blender 5.3, Cycles | `87a6eca50ae56625b963b60f403fd3ea13923f401d4fa150a988f2597a53fa64` |
+| `bolts-data.png` (1024x1024) | eight great bolts | `make_bolts.py`: dielectric breakdown | `9337769adba56fce7184ff4a65113ff473508a927281ff638233809b8edc6a7b` |
+| `drops-data.png` (1024x1024) | two throws of blood in eight frames, six ropes that sag and snap | `sim_blood.py`: Blender 5.3's liquid (Mantaflow); `blood_strands.py`: the equations of a liquid thread | `0bd90f9057835d7d9e00ae2b5a14947e68f3392a30783d4d268504d2c9ffa8cf` |
+
+`pack_infusions.py` packs them from the git-ignored `target/vfx-cache`; `--check` compares.
+
 ## Removed test weapons (2026-12-24)
 
 `assets/Aetherthorn.glb` (a crystal staff) and `assets/Verdant Eclipse.glb` (a glaive), the user's own Blender models of 2026-11-07, made with OpenAI GPT-6.1 Sol assistance and published under the repository's MIT terms, were test weapons worn on the back. They left the game and the repository at the user's request ([ADR 0192](../docs/decisions/0192-one-home-for-each-thing.md)); the Git history keeps the files and their full provenance.

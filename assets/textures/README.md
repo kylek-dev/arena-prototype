@@ -20,6 +20,10 @@ Downloaded 2026-11-14 from the Google Drive folders linked on each page (the fou
 
 Prepared output SHA-256 (2026-11-14; stone floor, bricks and sky updated 2026-11-15 for the closed palette, ADR 0042): `stone-floor.png` `71f6e89fb4aa4d47888a926d7bddd56686dc8b07b7e0471c812d855297a13d13`, `stone-bricks.png` `74c00c6cdbea1f29c3b0ca78be88f88ba1e2b0b6f0c8e32a0c2372f470231d86`, `stone-wall.png` `e857816982e91b1a97da4d9f4037a6aaa48183f1e86897510cb2dc3f51f2f9b1`, `wood-planks.png` `8f31a3ea5d163d6394b17e9cc26c7c118c48916ae4c112926dde16d4e8f689a0`, `metal-grate.png` `f9e8cdaab84ccc927da5dea5f47c61a559834a7312d14ff5d079d23b34682375`, `metal-panels.png` `8bc1bee0adc8b8bc2e4d9faf604338bde766faf0c52305191e905cd9ec7b30e6`, `stone-granite.png` `69671a572c25a1103c31cc5050d31b5d46e5d85e0164389eea2f78e42f4d5e45`, `sky.png` `2e47ce338ed2ca6dfe761b4a731abddc95f61f86a19632c3b5802f004e528d83`, `ground-sand.png` `416bcdea6f253578ba0db7be3f53590146826f4ef99f7a38bc1cd3988c5b9f56`, `ground-snow.png` `91aa2ee2c0dbb08545b91e14e03b24e28878996cb7a6807d210ef152d2a0ede0`, `ground-grass.png` `c25cf359f093e7154b11d47a0c746def3fa104979d355773aaea64c9ff397ff3`. These change whenever a recipe changes.
 
+## Infusion matter (2026-12-25)
+
+`infusions/*-data.png`: see "Infusion matter" in [assets/README.md](../README.md).
+
 ## Scenery sets (2026-12-01)
 
 `scenery/*.jpg`: painted colour and normal maps for procedural scenery ([ADR 0066](../../docs/decisions/0066-procedural-scenery.md)), tinted in the client with palette swatches. Regenerate with `python3 scripts/proclab/fetch_textures.py` (pinned downloads into the gitignored `assets/proclab/`, each checked against the MD5 Poly Haven's API publishes) and then `scripts/scenery/prepare_textures.py`, which needs numpy and OpenImageIO (Blender's bundled Python has both).

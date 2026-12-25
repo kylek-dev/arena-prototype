@@ -320,6 +320,16 @@ swing = "sunwarden-hammer"
 #               into rags and leaves soot in it (default 0.8)
 #   cover       0 to 1: how much the light also covers what is behind it
 #               where it shines, so its colour holds over the pale floor
+#   air         what the light in the air is, `form`: "haze" (the default),
+#               "clots" (blood), "arcs" (lightning), "shards" (ice) or
+#               "maw"; and the room it needs about a dagger, m: `side`,
+#               `down`, `up` (more on a longer blade). The first three of
+#               those four wear a skin from `assets/textures/infusions/`,
+#               on the steel and out into the air, in place of `pattern`:
+#               `skin` how far it stands off at most (m), `at` the one or
+#               two places along the blade where it is thickest (0 to 1),
+#               `wide` how far from there it thins. They also throw
+#               their matter off a swing
 #   torn        0 to 1: how broken the edge line is
 #   flow        blade lengths a second the light runs up the blade
 #   pulse       [depth 0 to 1, flickers a second]: it gutters, unevenly
@@ -414,28 +424,32 @@ trail = { emit = ["gw-rag"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.8 }
 shed = [{ emit = ["gw-ice-chips"], from = 0.1 }]
 
-# Crimson Oath (epic): blood too thick to run. It sags from the blade in
-# heavy ropes that neck, snap and fall, each in its own time; no light, only
-# wet red on black. A swing throws it off in gouts.
+# Crimson Oath (epic): the blade is a clot. Blood lies on it wet and near
+# black, red only where light comes through, a few hot knots deep in it;
+# thickest from its middle to its point, on the lower edge, where a few ropes
+# sag, neck and snap. A swing tears a sheet of it off.
 [glows.glow-crimson-oath]
-tint = { core = "ember-5", glow = "ember-3", accent = "obsidian-1" }
-outer = "ember-3"
+tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
+outer = "ember-2"
 pattern = "blood"
 body = 1.0
-edge = 0.25
+edge = 0.5
 rim = 0.3
-veil = 0.96
+veil = 0.97
 heart = 1.0
 grime = 0.3
-halo = 1.0
+halo = 1.9
 halo_width = 0.28
-air = { form = "threads", side = 0.2, down = 0.66, up = 0.14 }
+rag = 0.95
+air = { form = "clots", side = 0.22, down = 0.3, up = 0.2, skin = 0.07, at = [0.66, 0.66], wide = 0.26 }
 cover = 0.95
 torn = 0.85
 flow = 0.05
-pulse = [0.3, 0.7]
-trail = { thrown = ["gw-blood-gouts", "gw-blood-spray"], speed = 7.5 }
-light = { brightness = 0.005, range = 1.8, flicker = 0.35, flicker_rate = 2.0 }
+pulse = [0.4, 0.9]
+dark = 0.25
+trail = { thrown = ["gw-blood-spray"], speed = 7.5 }
+light = { brightness = 0.0085, range = 2.3, flicker = 0.35, flicker_rate = 3.0 }
+shed = [{ emit = ["gw-blood-drops"], from = 0.35 }, { emit = ["gw-dark-wisps"], from = 0.4 }]
 
 # Hollow Star (legendary): a black blade that has come apart along a
 # crooked line, starlight standing in the gap, violet at its torn lips;
@@ -565,30 +579,32 @@ trail = { emit = ["gw-rag"], speed = 7.5 }
 light = { brightness = 0.007, range = 2.1, flicker = 0.35, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-burnt-flakes", "gw-soot"], from = 0.1 }]
 
-# Hoarfrost Creep (rare): ice has grown out of both edges in long dirty
-# spikes, still and hard, and cold mist pours off them to the ground. A
-# swing snaps splinters off; it leaves no light.
+# Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
+# and broken crystals have grown out of its edges: large at the guard, none at
+# the point. Cold mist sinks off it. A swing snaps splinters off.
 [glows.glow-hoarfrost-creep]
 tint = { core = "sky-7", glow = "stone-6", accent = "night-2" }
 lean = { toward = "cerulean-1", by = 0.35 }
 outer = "cerulean-1"
 pattern = "frost"
-body = 1.6
+body = 1.0
 edge = 0.5
 rim = 0.3
-veil = 0.92
+veil = 0.96
 heart = 0.9
 grime = 0.4
-halo = 1.0
+halo = 1.6
 halo_width = 0.25
-air = { form = "mist", side = 0.24, down = 0.6, up = 0.12 }
+rag = 0.95
+air = { form = "shards", side = 0.2, down = 0.22, up = 0.18, skin = 0.12, at = [0.12, 0.12], wide = 0.5 }
 cover = 0.85
 torn = 0.8
 flow = 0.0
 pulse = [0.2, 0.4]
-trail = { thrown = ["gw-ice-thrown", "gw-frost-puff"], speed = 7.5 }
-light = { brightness = 0.005, range = 1.9, flicker = 0.1, flicker_rate = 0.5 }
-studs = { emit = ["gw-frost-spike"], count = 12, lean = 0.5, from = 0.04, to = 0.97 }
+dark = 0.1
+trail = { thrown = ["gw-frost-puff"], speed = 7.5 }
+light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
+shed = [{ emit = ["gw-frost-splinters"] }, { emit = ["gw-frost-mist"], to = 0.7 }]
 
 # Cinder Fissure (rare): plates of black basalt that do not fit, lava deep
 # in the cracks between them, skinned over in places; cinders and a hot
@@ -617,29 +633,33 @@ trail = { emit = ["gw-rag-dark"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.2, flicker = 0.45, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-cinders", "gw-soot"] }]
 
-# Thunder Vein (epic): metal burnt black by lightning, dead still in the
-# dark; then it goes off, forked bolts thrown out into the air or back to
-# the blade, a few flashes, and dark again. A swing cracks along its way.
+# Thunder Vein (epic): black steel cracked with light. Arcs crawl on it and
+# leap out at the guard and at the point; now and then a great forked bolt
+# runs from one to the other or out into the air, strikes again down the same
+# way and dies in beads. A swing leaves a broken bolt.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
 lean = { toward = "arcane-4", by = 0.25 }
 outer = "sky-3"
 pattern = "storm"
-body = 1.5
+body = 1.0
 edge = 0.3
 rim = 0.25
-veil = 0.94
+veil = 0.97
 heart = 1.4
 grime = 0.8
-halo = 1.6
+halo = 1.7
 halo_width = 0.27
-air = { form = "strikes", side = 0.45, down = 0.45, up = 0.45 }
-cover = 0.85
+rag = 0.95
+air = { form = "arcs", side = 0.4, down = 0.35, up = 0.35, skin = 0.075, at = [0.06, 0.95], wide = 0.24 }
+cover = 0.95
 torn = 0.9
 pulse = [0.5, 2.0]
-trail = { thrown = ["gw-crack", "gw-storm-thrown"], speed = 7.5 }
-light = { brightness = 0.012, range = 2.4, flicker = 1.0, flicker_rate = 14.0 }
-strike = { emit = ["gw-arc-bolt", "gw-arc-core", "gw-arc-splash"], every = 1.7, chance = 0.6, reach = 0.9 }
+dark = 0.2
+trail = { thrown = ["gw-storm-thrown"], speed = 7.5 }
+light = { brightness = 0.012, range = 2.4, flicker = 0.6, flicker_rate = 9.0 }
+shed = [{ emit = ["gw-storm-sparks"], from = 0.7 }]
+strike = { emit = ["gw-arc-bolt", "gw-arc-core", "gw-arc-splash"], every = 3.1, chance = 0.3, reach = 0.9 }
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -877,6 +897,28 @@ hot = "core"
 brightness = [0.9]
 alpha = [0.9, 0.8, 0.0]
 
+# Blood falling in drops and threads from the blade.
+[emitters.gw-blood-drops]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.006
+direction = "down"
+cone = 12.0
+rate = 9
+life = [0.2, 0.3]
+speed = [0.0, 0.08]
+gravity = 5.6
+align = "velocity"
+stretch = 0.03
+size = [0.018, 0.015, 0.008]
+size_jitter = 0.6
+color = ["ember-2"]
+hot = "ember-3"
+brightness = [0.8]
+alpha = [0.95, 0.95, 0.0]
+
 # Small black wisps curling up off the blade, cut out and lit at the edges.
 [emitters.gw-dark-wisps]
 kind = "particles"
@@ -1025,6 +1067,26 @@ hot = "core"
 brightness = [2.4, 1.2, 0.2]
 cover = 0.7
 
+# Splinters of rime snapping off the edge.
+[emitters.gw-frost-splinters]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+shape = "line"
+radius = 0.012
+direction = "random"
+rate = 4
+life = [0.18, 0.4]
+speed = [0.05, 0.25]
+gravity = 1.8
+spin = [-5.0, 5.0]
+size = [0.04, 0.028]
+size_jitter = 0.7
+color = ["stone-6"]
+hot = "core"
+brightness = [0.8]
+alpha = [0.85, 0.7, 0.0]
+
 # Cinders breaking out of the cracks, cooling as they go.
 [emitters.gw-cinders]
 kind = "particles"
@@ -1045,6 +1107,25 @@ color = ["glow", "ember-3", "ember-2"]
 hot = "core"
 brightness = [3.4, 1.6, 0.2]
 cover = 0.7
+
+# Sparks spitting off a storm blade.
+[emitters.gw-storm-sparks]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.01
+direction = "random"
+rate = 10
+life = [0.05, 0.16]
+speed = [0.7, 2.4]
+drag = 4.0
+align = "velocity"
+stretch = 0.008
+size = [0.02, 0.006]
+size_jitter = 0.7
+color = ["glow"]
+hot = "core"
+brightness = [6.0, 1.5]
 
 # An arc from the tip to the ground: two crackling strands and a splash of
 # sparks where it lands.
@@ -1225,29 +1306,7 @@ hot = "core"
 brightness = [2.6, 1.4, 0.2]
 cover = 0.7
 
-# Gouts of blood flung off a swinging blade, and the spray with them.
-[emitters.gw-blood-gouts]
-kind = "particles"
-sprite = "ember"
-blend = "alpha"
-shape = "line"
-radius = 0.02
-direction = "forward"
-cone = 34.0
-rate = 210
-life = [0.22, 0.5]
-speed = [1.2, 4.2]
-gravity = 9.0
-drag = 1.0
-align = "velocity"
-stretch = 0.045
-size = [0.06, 0.05, 0.02]
-size_jitter = 0.8
-color = ["ember-3", "ember-2"]
-hot = "ember-3"
-brightness = [1.0]
-alpha = [1.0, 1.0, 0.0]
-
+# Fine drops flung off a swinging blade with the sheet of blood.
 [emitters.gw-blood-spray]
 kind = "particles"
 sprite = "ember"
@@ -1270,28 +1329,7 @@ hot = "ember-4"
 brightness = [1.0]
 alpha = [1.0, 0.9, 0.0]
 
-# Lightning cracking in the air a storm blade has just cut: broken bits of
-# bolt, never a line.
-[emitters.gw-crack]
-kind = "particles"
-sprite = "crack"
-shape = "line"
-radius = 0.05
-direction = "forward"
-cone = 70.0
-rate = 75
-life = [0.05, 0.13]
-speed = [0.2, 1.6]
-drag = 4.0
-spin = [-2.0, 2.0]
-size = [0.2, 0.3, 0.22]
-size_jitter = 0.6
-color = ["glow"]
-hot = "white"
-brightness = [5.0, 2.4, 0.4]
-dissolve = [0.1, 0.35, 0.9]
-cover = 0.4
-
+# Sparks flung with a storm blade's broken bolt.
 [emitters.gw-storm-thrown]
 kind = "particles"
 sprite = "spark-streak"
@@ -1312,56 +1350,16 @@ color = ["glow"]
 hot = "core"
 brightness = [6.0, 1.5]
 
-# A spike of ice grown out of the edge: dirty, faceted, dull but for a face
-# or two that catch the light.
-[emitters.gw-frost-spike]
-kind = "mesh"
-mesh = "crystal"
-sprite = "rough-glass"
-blend = "alpha"
-orient = "path"
-life = [3.0, 3.0]
-size = [0.2]
-size_jitter = 0.4
-scale = [0.34, 1.0, 0.34]
-uv_tile = [0.6, 0.6]
-color = ["stone-6"]
-hot = "sky-7"
-brightness = [1.0]
-alpha = [0.97]
-facet = 1.0
-
 # Ice snapped off by a swing, and the powder of it.
-[emitters.gw-ice-thrown]
-kind = "particles"
-sprite = "shard"
-blend = "alpha"
-shape = "line"
-radius = 0.05
-direction = "forward"
-cone = 40.0
-rate = 110
-life = [0.25, 0.5]
-speed = [1.0, 4.0]
-gravity = 8.0
-drag = 1.5
-spin = [-12.0, 12.0]
-size = [0.1, 0.08, 0.05]
-size_jitter = 0.7
-color = ["sky-7", "sky-5"]
-hot = "white"
-brightness = [1.1]
-alpha = [1.0, 0.95, 0.0]
-
 [emitters.gw-frost-puff]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 shape = "line"
 radius = 0.05
 direction = "forward"
 cone = 60.0
-rate = 60
+rate = 40
 life = [0.18, 0.36]
 speed = [0.3, 1.2]
 drag = 3.0
@@ -1371,9 +1369,28 @@ size_jitter = 0.5
 color = ["stone-7"]
 hot = "stone-7"
 brightness = [0.9]
-alpha = [0.45, 0.3, 0.0]
-dissolve = [0.35, 0.55, 0.98]
-noise_scale = 2.0
+alpha = [0.0, 0.3, 0.0]
+
+# Cold mist sinking off an ice blade: smoke as it was simulated, thin.
+[emitters.gw-frost-mist]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 30.0
+rate = 9
+life = [0.6, 0.9]
+speed = [0.08, 0.22]
+gravity = 0.05
+spin = [-0.4, 0.4]
+size = [0.09, 0.17, 0.24]
+size_jitter = 0.4
+color = ["stone-6", "cerulean-1"]
+hot = "stone-7"
+brightness = [0.6]
+alpha = [0.0, 0.26, 0.0]
 
 # A black tear where a blade that eats light went, its lips just lit.
 [emitters.gw-tear]

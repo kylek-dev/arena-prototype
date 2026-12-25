@@ -257,9 +257,9 @@ pub(crate) fn release(image: &mut Image, held: &mut HeldImages, id: AssetId<Imag
 pub(crate) type HeldImages = std::collections::HashMap<AssetId<Image>, RenderAssetUsages>;
 
 /// Whether a model's texture gets mips, and for linear data too: `None`
-/// for images that are not a character's or the hub's.
+/// for images that are not a character's, the hub's or an infusion's.
 fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
-    if is_hub_model(path) {
+    if is_hub_model(path) || path.path().starts_with("textures/infusions") {
         Some(true)
     } else if is_character_asset(path) {
         Some(false)

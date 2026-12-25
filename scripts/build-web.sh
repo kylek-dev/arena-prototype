@@ -30,6 +30,9 @@ cp assets/textures/*.png web/public/assets/textures/
 # Painted sets for procedural scenery (scripts/scenery/prepare_textures.py).
 mkdir -p web/public/assets/textures/scenery
 cp assets/textures/scenery/*.jpg web/public/assets/textures/scenery/
+# What infusions are made of (scripts/vfx/pack_infusions.py).
+mkdir -p web/public/assets/textures/infusions
+cp assets/textures/infusions/*.png web/public/assets/textures/infusions/
 # The hub's finished models (built offline by scripts/hub/).
 rm -rf web/public/assets/hub
 mkdir -p web/public/assets/hub/models/textures
