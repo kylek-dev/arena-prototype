@@ -21,7 +21,8 @@ struct Vertex {
     // two strengths.
     @location(3) style: vec2<f32>,
     @location(4) color: vec4<f32>,
-    // A place and how near it the player must be; 0 always shows.
+    // A place and how near it the player must be; 0 always
+    // shows, and below 0 it must be away.
     @location(5) near: vec3<f32>,
 };
 
@@ -42,9 +43,10 @@ fn vertex(in: Vertex) -> VertexOutput {
     out.form = in.form;
     out.style = in.style;
     var shown = 1.0;
-    if in.near.z > 0.0 {
-        let away = distance(in.near.xy, player.xy);
-        shown = 1.0 - smoothstep(in.near.z * 0.75, in.near.z, away);
+    let reach = abs(in.near.z);
+    if reach > 0.0 {
+        shown = smoothstep(reach * 0.75, reach, distance(in.near.xy, player.xy));
+        shown = select(shown, 1.0 - shown, in.near.z > 0.0);
     }
     out.color = vec4(in.color.rgb, in.color.a * shown);
     if shown <= 0.0 {

@@ -29,10 +29,10 @@ const MARGIN: f32 = 0.5;
 /// where it starts. Metres and radians.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Form {
-    /// The metre grid, `half` metres to each side: its 1 m lines within
-    /// `fine` metres of the player, 0 for all of them. Its fill and band are
-    /// the strengths of the 1 m and the 5 m lines.
-    Grid { half: f32, fine: f32 },
+    /// The metre grid between two corners: its 1 m lines within `fine`
+    /// metres of the player, 0 for all of them. Its fill and band are the
+    /// strengths of the 1 m and the 5 m lines.
+    Grid { fine: f32, min: Vec2, max: Vec2 },
     /// A circle about its place.
     Ring { radius: f32 },
     /// The part of a circle's line within `half_angle` of the way it opens.
@@ -49,7 +49,7 @@ impl Form {
     #[cfg(test)]
     pub(crate) fn edge(self, at: Vec2) -> f32 {
         match self {
-            Form::Grid { half, .. } => at.x.abs().max(at.y.abs()) - half,
+            Form::Grid { min, max, .. } => (min - at).max(at - max).max_element(),
             Form::Ring { radius } | Form::Arc { radius, .. } => at.length() - radius,
             Form::Cone { radius, half_angle } => {
                 let side = at.x.abs() * half_angle.cos() - at.y * half_angle.sin();
@@ -64,7 +64,7 @@ impl Form {
     /// The shader's kind and the two numbers it needs.
     fn parts(self) -> (f32, [f32; 2]) {
         match self {
-            Form::Grid { half, fine } => (0.0, [half, fine]),
+            Form::Grid { fine, .. } => (0.0, [0.0, fine]),
             Form::Ring { radius } => (1.0, [radius, 0.0]),
             Form::Arc { radius, half_angle } => (2.0, [radius, half_angle]),
             Form::Cone { radius, half_angle } => (3.0, [radius, half_angle]),
@@ -75,7 +75,7 @@ impl Form {
     /// The corners (min, max) of the quad that holds it.
     fn bounds(self) -> (Vec2, Vec2) {
         match self {
-            Form::Grid { half, .. } => (Vec2::splat(-half), Vec2::splat(half)),
+            Form::Grid { min, max, .. } => (min, max),
             Form::Ring { radius } | Form::Arc { radius, .. } => {
                 (Vec2::splat(-radius - MARGIN), Vec2::splat(radius + MARGIN))
             }
@@ -98,12 +98,16 @@ impl Form {
 }
 
 /// Where the player must be for a mark to show: within `reach` metres of
-/// `of`, whole from three quarters of that.
+/// `of`, whole from three quarters of that; or `away`, the other way about.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Near {
     pub(crate) of: Vec2,
     pub(crate) reach: f32,
+    pub(crate) away: bool,
 }
+
+/// How far a label may go from its place to lie clear of the lines (m).
+const ROAM: f32 = 1.2;
 
 /// One shape or label on the floor.
 #[derive(Clone, Debug, PartialEq)]
@@ -131,6 +135,8 @@ pub(crate) enum Mark {
         size: f32,
         color: LinearRgba,
         near: Option<Near>,
+        /// How far it may go to lie clear of the lines (m).
+        roam: f32,
     },
 }
 
@@ -239,6 +245,7 @@ impl Mark {
             size,
             color,
             near: None,
+            roam: ROAM,
         }
     }
 
@@ -270,10 +277,41 @@ impl Mark {
     }
 
     /// The same mark, shown only within `reach` metres of `of`.
-    pub(crate) fn near(mut self, of: Vec2, reach: f32) -> Self {
+    pub(crate) fn near(self, of: Vec2, reach: f32) -> Self {
+        let away = false;
+        self.shown(Near { of, reach, away })
+    }
+
+    /// The same mark, shown as `when` says.
+    pub(crate) fn shown(mut self, when: Near) -> Self {
         let (Mark::Shape { near, .. } | Mark::Label { near, .. }) = &mut self;
-        *near = Some(Near { of, reach });
+        *near = Some(when);
         self
+    }
+
+    pub(crate) fn shows_near(&self) -> Option<Near> {
+        let (Mark::Shape { near, .. } | Mark::Label { near, .. }) = self;
+        *near
+    }
+
+    /// The same label, kept within `far` metres of its place.
+    pub(crate) fn roaming(mut self, far: f32) -> Self {
+        if let Mark::Label { roam, .. } = &mut self {
+            *roam = far;
+        }
+        self
+    }
+
+    pub(crate) fn roams(&self) -> f32 {
+        match self {
+            Mark::Label { roam, .. } => *roam,
+            Mark::Shape { .. } => 0.0,
+        }
+    }
+
+    /// Whether it is a dummy's own label, which finds its place about it.
+    pub(crate) fn of_dummy(&self) -> bool {
+        self.roams() > ROAM
     }
 
     /// The same line in dashes `length` metres long.
@@ -339,7 +377,7 @@ struct Ink {
     /// Fill and band.
     styles: Vec<[f32; 2]>,
     colors: Vec<[f32; 4]>,
-    /// The place and reach of its [`Near`]; a reach of 0 always shows.
+    /// The place and reach of its [`Near`]: 0 always shows, below 0 is away.
     nears: Vec<[f32; 3]>,
     indices: Vec<u32>,
 }
@@ -413,7 +451,10 @@ impl Ink {
     fn add(&mut self, mark: &Mark) {
         self.draw(mark);
         let (Mark::Shape { near, .. } | Mark::Label { near, .. }) = mark;
-        let near = near.map_or([0.0; 3], |near| [near.of.x, near.of.y, near.reach]);
+        let near = near.map_or([0.0; 3], |near| {
+            let reach = if near.away { -near.reach } else { near.reach };
+            [near.of.x, near.of.y, reach]
+        });
         self.nears.resize(self.positions.len(), near);
     }
 

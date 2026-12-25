@@ -610,6 +610,96 @@ fn the_drawings_words_are_legible_and_clear_of_each_other() {
 }
 
 #[test]
+fn no_word_on_the_floor_touches_a_line() {
+    for detail in [Detail::Basic, Detail::Full] {
+        let marks = drawing::floor_marks(detail);
+        let mut faults = Vec::new();
+        for label in &marks {
+            let (Mark::Label { text, at, .. }, Some(words)) = (label, label.words()) else {
+                continue;
+            };
+            // A little inside the gap's edges, for rounding.
+            let area = arrange::grown(words, arrange::PAD - 0.02);
+            for line in &marks {
+                let under = arrange::crossed(line, area);
+                // A stretch that shows only while the label does not.
+                let other = line.shows_near().is_some_and(|line| {
+                    line.away
+                        && label
+                            .shows_near()
+                            .is_some_and(|near| near.of == line.of && near.reach == line.reach)
+                });
+                if under > 0.0 && !other {
+                    faults.push(format!("{text} at {at} over {under:.2} m of {line:?}"));
+                }
+            }
+        }
+        assert!(
+            faults.is_empty(),
+            "{detail:?}: {} {faults:#?}",
+            faults.len()
+        );
+    }
+}
+
+#[test]
+fn every_rings_distance_lies_by_its_dummy_in_sight_from_the_origin() {
+    let ground = Ground::get();
+    let dummies = drawing::fan_dummies(ground);
+    for detail in [Detail::Basic, Detail::Full] {
+        let marks = drawing::floor_marks(detail);
+        let own: Vec<_> = marks.iter().filter(|mark| mark.of_dummy()).collect();
+        assert_eq!(own.len(), dummies.len());
+        for (mark, dummy) in own.iter().zip(&dummies) {
+            let (Mark::Label { text, at, .. }, Some(words)) = (mark, mark.words()) else {
+                panic!("a label");
+            };
+            assert!(at.distance(*dummy) <= drawing::ABOUT_DUMMY + 0.01);
+            for &other in &dummies {
+                let (from, to) = drawing::hidden_by(other);
+                let area = arrange::grown(words, arrange::DUMMY - 0.01);
+                assert!(arrange::inside(from, to, area).is_none(), "{text} hidden");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_line_breaks_for_a_word_and_a_shape_is_never_broken() {
+    let ink = LinearRgba::WHITE;
+    let label = Mark::label(Vec2::new(0.0, -5.0), Vec2::NEG_Y, "5 m", 0.6, ink).roaming(0.0);
+    let ring = Mark::ring(Vec2::ZERO, 5.0, ink, 0.0);
+    let line = Mark::line(Vec2::new(-4.0, -5.0), Vec2::new(4.0, -5.0), 0.1, ink).unwrap();
+    let taken = arrange::Taken {
+        solid: Vec::new(),
+        hidden: Vec::new(),
+        half: 60.0,
+    };
+    let area = arrange::grown(label.words().unwrap(), 0.1);
+    let whole = [ring.clone(), line.clone()];
+    assert!(whole.iter().all(|mark| arrange::crossed(mark, area) > 1.0));
+    let parts = arrange::arrange(vec![ring, line, label.clone()], &taken);
+    assert_eq!(parts.len(), 5, "two halves of each and the label");
+    let left: f32 = parts.iter().map(|mark| arrange::crossed(mark, area)).sum();
+    assert_eq!(left, 0.0);
+    // Beside the gap both run on along the same circle and line.
+    let beside = Vec2::new(2.0, -(25.0_f32 - 4.0).sqrt());
+    let near = (beside - 0.1, beside + 0.1);
+    assert!(parts.iter().any(|mark| arrange::crossed(mark, near) > 0.1));
+
+    // A label that may move leaves a cone whole and goes clear of it.
+    let cone = Form::Cone {
+        radius: 5.0,
+        half_angle: 0.6,
+    };
+    let cone = Mark::shape(Vec2::ZERO, Vec2::NEG_Y, cone, ink, 0.05);
+    let parts = arrange::arrange(vec![cone.clone(), label.roaming(1.2)], &taken);
+    assert_eq!(parts[0], cone);
+    let words = parts[1].words().unwrap();
+    assert_eq!(arrange::crossed(&cone, arrange::grown(words, 0.1)), 0.0);
+}
+
+#[test]
 fn the_default_floor_is_calm_and_shows_the_rest_near_its_station() {
     let overlays = overlays::Overlays::default();
     assert_eq!(overlays.floor, Detail::Basic);

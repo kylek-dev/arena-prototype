@@ -6,6 +6,7 @@
 //!
 //! The panel's overlays ([`overlays`]) also draw over a match or a hub
 //! world, from what this client already knows; they change nothing there.
+mod arrange;
 mod drawing;
 pub(crate) mod glyphs;
 pub(crate) mod marks;
