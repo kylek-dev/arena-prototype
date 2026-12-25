@@ -6,7 +6,11 @@
  * player's class, `?edit` opens the layout editor (`&frame=opponents`
  * and `&part=dr` select in it), `?scale=0.6` to 1.6 is the interface scale,
  * `?held` stuns the player, `?calm` a match with nobody fighting, and `?config=` a saved configuration, as
- * JSON or the path of a file with it. `?bg=` is a picture behind it.
+ * JSON or the path of a file with it. `?bg=` is a picture behind it, and
+ * `?show=` adds rarer parts, comma separated (hud-scenes.ts): slots, clock
+ * (warning), prep, countdown, result, reconnect, queue, ready, invite,
+ * notices, error, log, recap, board, spectate, loading, debug, perf, chat,
+ * unitmenu, marks, quick, lobby, menu, launcher, save.
  * Not part of the production build (vite.config.ts lists its pages).
  */
 import "../src/app/fonts";
@@ -17,14 +21,16 @@ import { App } from "../src/app/App";
 import { adaptSnapshot } from "../src/bridge/snapshot";
 import { defaultConfig, switchClassBars, validateConfig } from "../src/domain/preferences/schema";
 import { CLASSES, SPELLS, UNITS } from "../src/generated/spells.js";
-import { updateConfig } from "../src/state/config";
+import { config, updateConfig } from "../src/state/config";
 import { selectedPart } from "../src/state/frame-parts";
 import { matchQueue } from "../src/state/network";
 import { fakeQueue } from "../../tests/ui/fake-queue";
 import { prematch } from "../src/state/session";
+import { scene, stage } from "./hud-scenes";
 import { engine, focus, nameplateScene, selectedLayout, setMode } from "../src/state/session";
 
 const query = new URLSearchParams(location.search);
+const show = new Set((query.get("show") ?? "").split(","));
 const calm = query.has("calm");
 const playing = CLASSES.find((row) => row.id === (query.get("class") ?? "nightblade"))!;
 const kit = (id: string) => CLASSES.find((row) => row.id === id)!;
@@ -166,7 +172,12 @@ updateConfig(() => {
   const base = saved ? validateConfig(JSON.parse(saved)) : defaultConfig();
   return { ...switchClassBars(base, playing.id), uiScale: Number(query.get("scale") ?? base.uiScale) };
 });
-const shown = adaptSnapshot(raw);
+if (show.has("perf"))
+  updateConfig((c) => ({
+    ...c,
+    frames: { ...c.frames, performance: { ...c.frames.performance, visible: true } },
+  }));
+const shown = adaptSnapshot(scene(show, raw, config(), playing.id));
 engine.set(shown);
 nameplateScene.set(shown);
 focus.set(shown.roster![3].id);
@@ -180,6 +191,7 @@ for (const [from, text] of [
   ["Ash#1200", "no trinket on the healer"],
 ])
   door.say({ type: "chat", from, admin: false, text, channel: "public" });
+stage(show, shown, door, config());
 createRoot(document.getElementById("overlay")!).render(<App />);
 if (query.has("edit")) {
   setMode("layout");
