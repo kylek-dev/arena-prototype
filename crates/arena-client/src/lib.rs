@@ -578,10 +578,12 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                     practice_catch_up,
                     // The VFX lab plays its own practice rounds, never a
                     // match or the hub (ADR 0130): the feed stays unread.
-                    network_receive.run_if(not(resource_exists::<vfx_lab::Lab>)),
+                    (network_receive, proving::arrive)
+                        .chain()
+                        .run_if(not(resource_exists::<vfx_lab::Lab>)),
                     grow_fighter_visuals,
                     apply_map_edits,
-                    (hub::venue, proving::stage).chain(),
+                    (hub::venue, proving::make_ink, proving::stage).chain(),
                     hub::dress_training_dummies,
                     read_controls,
                 )
@@ -1116,7 +1118,7 @@ fn read_controls(
             .and_then(aiming::floor_point)
     };
     // A click puts down what the admin panel is placing (ADR 0194).
-    if panel.placing.is_some()
+    if panel.places(&practice)
         && let Some(point) = input.click.and_then(floor_at)
     {
         input.click = None;
@@ -2039,8 +2041,11 @@ fn network_receive(
             platform::network_handles("null");
             platform::network_tags("null");
             platform::network_cosmetics("null");
-            restart(&mut practice, &mut orbit, &map.0, 1);
-            practice.feedback = "Left the match · practice round";
+            // A Proving Ground the server's world never replaced stays.
+            if practice.zone.is_none() {
+                restart(&mut practice, &mut orbit, &map.0, 1);
+                practice.feedback = "Left the match · practice round";
+            }
         }
         return;
     };
@@ -2049,10 +2054,6 @@ fn network_receive(
         let colosseum = arena_map::colosseum();
         if map.0 != colosseum {
             map.0 = colosseum;
-        }
-        // The Proving Ground closes as a match or a hub world opens.
-        if practice.zone.is_some() {
-            restart(&mut practice, &mut orbit, &map.0, 1);
         }
         practice.feedback = "Connecting to the match…";
     }
@@ -2067,6 +2068,11 @@ fn network_receive(
     } = &mut *net;
     let session = session.get_or_insert_default();
     let rejections = session.receive(&feed, now, &map.0.layout);
+    // The Proving Ground closes in the frame the match or the hub world
+    // stands, so the arena is not drawn between them.
+    if practice.zone.is_some() && session.stands() {
+        restart(&mut practice, &mut orbit, &map.0, 1);
+    }
     let appearances_version = session.appearances_version();
     if appearances_version != *last_appearances_version {
         let json = session.appearances_json();
@@ -5283,6 +5289,7 @@ mod tests {
     #[test]
     fn network_matches_show_the_servers_state_from_this_seat_and_send_only_intent() {
         use arena_protocol::{ClientMessage, ServerMessage, Snapshot, Welcome};
+        let _alone = platform::NETWORK_TESTS.lock();
         let mut app = App::new();
         app.insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
@@ -7174,6 +7181,9 @@ mod platform {
     pub fn lab_show(_: usize) {}
     /// Tests stand in for the browser's socket through these: the feed's
     /// frames are consumed when read.
+    /// Held by each test that feeds the network: they share one feed.
+    #[cfg(test)]
+    pub static NETWORK_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
     pub static NETWORK: std::sync::Mutex<Option<super::network::Feed>> =
         std::sync::Mutex::new(None);
     pub static SENT: std::sync::Mutex<Vec<Vec<u8>>> = std::sync::Mutex::new(Vec::new());

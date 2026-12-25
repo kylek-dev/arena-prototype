@@ -1,8 +1,9 @@
-import { leaveHub } from "../../runtime/hub";
+import { enterHub, leaveHub } from "../../runtime/hub";
 import { diagnosticsVisible } from "../../runtime/diagnostics";
 import {
   ask,
   enterProving,
+  leaveProving,
   openMapEditor,
   provingLists,
   type ProvingState,
@@ -17,13 +18,14 @@ const SPEEDS = [10, 25, 50, 100].map((value) => ({ value, label: `${value}%` }))
 export function EnterButton({ state }: { state: ProvingState }) {
   // A hub world is left on the way in; a match is not left by accident.
   const inMatch = useStore(engine, (s) => Boolean(s?.networked && !s.hub));
+  const inHub = useStore(engine, (s) => Boolean(s?.hub));
   return (
     <div className="admin-enter">
       <Button
         size="3"
         className="kit-ornate"
         disabled={state.networked && inMatch}
-        onClick={() => enterProving(leaveHub)}
+        onClick={() => enterProving(leaveHub, inHub ? enterHub : null)}
       >
         Enter the Proving Ground
       </Button>
@@ -41,7 +43,7 @@ export function ZoneTab({ state }: { state: ProvingState }) {
           <Section title={lists?.name ?? "Proving Ground"}>
             <div className="admin-grid two">
               <Act onClick={() => ask({ do: "reset" })}>Reset</Act>
-              <Act danger onClick={() => ask({ do: "leave" })}>
+              <Act danger onClick={leaveProving}>
                 Leave
               </Act>
             </div>

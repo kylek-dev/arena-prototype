@@ -102,12 +102,12 @@ impl Plugin for ScenePlugin {
         bevy::asset::embedded_asset!(app, "ink.wesl");
         app.add_plugins(MaterialPlugin::<InkMaterial>::default())
             .init_resource::<Ink>()
-            .add_systems(PreUpdate, (make_ink, follow).chain());
+            .add_systems(PreUpdate, follow.after(make_ink));
     }
 }
 
 /// The lettering and materials, once a zone or an overlay wants them.
-fn make_ink(
+pub(crate) fn make_ink(
     mut ink: ResMut<Ink>,
     panel: Res<super::Panel>,
     practice: Res<Practice>,

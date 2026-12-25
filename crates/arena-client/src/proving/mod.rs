@@ -35,7 +35,7 @@ use crate::{Net, Orbit, Practice, binary_angle, platform};
 
 pub(crate) use drawing::Detail;
 pub(crate) use overlays::Overlays;
-pub(crate) use scene::{ZoneEntity, stage};
+pub(crate) use scene::{ZoneEntity, make_ink, stage};
 
 const PROVING_TOML: &str = include_str!("../../../../assets/data/proving.toml");
 
@@ -832,6 +832,8 @@ pub(crate) struct Panel {
     step: bool,
     /// The clock was changed and has to be put back.
     clocked: bool,
+    /// The zone opens once this hub world's connection is gone.
+    entering: Option<Entering>,
     pub(crate) overlays: Overlays,
 }
 
@@ -844,8 +846,76 @@ impl Default for Panel {
             speed: 100,
             step: false,
             clocked: false,
+            entering: None,
             overlays: Overlays::default(),
         }
+    }
+}
+
+/// A zone asked for in a hub world, whose connection the page is closing.
+#[derive(Debug)]
+struct Entering {
+    /// The connection being left; another one is a new match or world.
+    generation: Option<u32>,
+    /// When it is given up (s, on the real clock).
+    until: f64,
+}
+
+/// How long leaving a hub world may take (s).
+const LEAVING: f64 = 5.0;
+
+impl Panel {
+    /// The panel opened or closed; what it had begun ends with it.
+    fn watch(&mut self, on: bool) {
+        self.watched = on;
+        if !on {
+            self.placing = None;
+            self.entering = None;
+        }
+    }
+
+    /// Whether a click puts something down. Placing ends with the zone.
+    pub(crate) fn places(&mut self, practice: &Practice) -> bool {
+        if practice.zone.is_none() {
+            self.placing = None;
+        }
+        self.placing.is_some()
+    }
+
+    /// Opens the zone as soon as the hub world `session` is in has been
+    /// left; a match is not left for it.
+    fn enter_after(&mut self, session: &crate::network::Session, now: f64) {
+        self.entering = session.is_hub().then(|| Entering {
+            generation: session.generation(),
+            until: now + LEAVING,
+        });
+    }
+}
+
+/// Opens the zone in the frame the hub world's session ends, before the
+/// venue settles, so the arena is never drawn between the two.
+pub(crate) fn arrive(
+    mut panel: ResMut<Panel>,
+    mut practice: ResMut<Practice>,
+    mut orbit: ResMut<Orbit>,
+    net: Res<Net>,
+    time: Res<Time<Real>>,
+) {
+    let Some(entering) = &panel.entering else {
+        return;
+    };
+    match &net.session {
+        None => {
+            panel.entering = None;
+            enter(&mut practice, &mut orbit);
+        }
+        Some(session)
+            if session.generation() != entering.generation
+                || time.elapsed_secs_f64() > entering.until =>
+        {
+            panel.entering = None;
+        }
+        Some(_) => {}
     }
 }
 
@@ -876,7 +946,7 @@ pub(crate) fn command(
     mut practice: ResMut<Practice>,
     mut orbit: ResMut<Orbit>,
     map: Res<crate::ActiveMap>,
-    net: Res<Net>,
+    (net, time): (Res<Net>, Res<Time<Real>>),
     mut report: ResMut<report::Report>,
 ) {
     let Some(json) = platform::read_admin() else {
@@ -892,20 +962,19 @@ pub(crate) fn command(
     report.stale();
     for command in commands {
         match command {
-            Command::Watch { on } => {
-                panel.watched = on;
-                if !on {
-                    panel.placing = None;
-                }
-            }
+            Command::Watch { on } => panel.watch(on),
             Command::Overlay { layer, on } => panel.overlays.set(layer, on),
             Command::Shape { spell } => {
                 panel.overlays.spell = spell.as_deref().and_then(SpellId::from_key);
             }
             Command::Floor { detail } => panel.overlays.floor = detail,
-            // A match or a hub world is the server's: nothing below here
-            // may touch it.
-            _ if net.session.is_some() => {}
+            // A match or a hub world is the server's: nothing here may touch
+            // it.
+            command if let Some(session) = &net.session => {
+                if matches!(command, Command::Enter) {
+                    panel.enter_after(session, time.elapsed_secs_f64());
+                }
+            }
             Command::Enter => enter(&mut practice, &mut orbit),
             Command::Leave if practice.zone.is_some() => {
                 crate::restart(&mut practice, &mut orbit, &map.0, 1);
