@@ -84,7 +84,8 @@ const DAGGER: f32 = 0.3;
 const SWUNG: f32 = 6.0;
 /// And how many times more fog, which is to be one smear along its way.
 const SMEARED: f32 = 8.0;
-/// How fast (m/s) a blade is carried at a run: twice the fog comes off it.
+/// How fast (m/s) a blade is carried at a run, when well over half as much
+/// fog again comes off it.
 const CARRIED: f32 = 6.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
@@ -1500,7 +1501,7 @@ pub(crate) fn shed(
                 middle(before).distance(middle((blade.heel, blade.tip))) / dt.max(1e-4)
             });
             if !swinging {
-                ctx.density *= 1.0 + (speed / CARRIED).min(1.0);
+                ctx.density *= 1.0 + 0.7 * (speed / CARRIED).min(1.0);
             }
             let swept = blade
                 .trail
