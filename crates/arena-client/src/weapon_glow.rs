@@ -2192,17 +2192,18 @@ mod tests {
             let here = at.iter().filter(|p| (from..from + 0.34).contains(&p.x));
             assert!(here.count() > at.len() / 8, "third {third} of {}", at.len());
         }
-        // Its bearer runs on 0.1 m; the fog goes most of that with them.
-        let before = at[at.len() - 1];
+        // Its bearer runs on 0.1 m; the fog (its first cloud) goes most of that
+        // with them.
+        let before = at[0];
         let ran = Vec3::X * 0.1;
         fx.update(1e-5, registry.emitters(), |_, _, _, _| Some(ran));
-        let moved = fx.particles().last().unwrap().position() - before;
+        let moved = fx.particles().next().unwrap().position() - before;
         assert!((0.07..0.095).contains(&moved.x), "{moved}");
         // A leap through space leaves it.
         fx.update(1e-5, registry.emitters(), |_, _, _, _| {
             Some(ran + Vec3::X * 9.0)
         });
-        let leapt = fx.particles().last().unwrap().position() - before;
+        let leapt = fx.particles().next().unwrap().position() - before;
         assert!(leapt.x < 0.1, "{leapt}");
     }
 
