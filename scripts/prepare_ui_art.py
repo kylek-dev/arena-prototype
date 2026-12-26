@@ -34,6 +34,9 @@ cropped to itself. Then:
   (``web/src/styles/window-art.css``); windows and dialogs wear it. Its
   master has its own transparency and smooth edges, which are evened in
   brightness and stretched, so no window shows a repeat.
+- The combat mark (ADR 0202) is drawn some 34 px wide, where the master's
+  swords would be a dark smudge: inside its inner rim the picture is drawn
+  larger, its steel and glow brighter, the stone round it as painted (``combat-mark.webp``).
 
 Name one or more parts to prepare only those, e.g.
 ``prepare_ui_art.py window_frame``.
@@ -441,9 +444,38 @@ def cursor():
     print(f"click point {x} {y}: TIP in build_cursors.py, which makes its states; run it next")
 
 
+COMBAT_MARK = {
+    "master": "combat-mark.png",
+    # The inside of the inner rim, in the master's pixels: middle and radius.
+    "middle": (516, 516),
+    "radius": 306,
+    "zoom": 1.36,
+    # Brighter steel and glow on a ground left as dark: 1 is as painted.
+    "gamma": 1.12,
+    "gain": 1.95,
+    # Three times its size on a frame, for sharp screens and larger parts.
+    "width": 104,
+}
+
+
+def combat_mark():
+    spec = COMBAT_MARK
+    color, _, alpha = cut_out(spec["master"])
+    art = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8)).convert("RGB")
+    size, zoom, (mx, my) = art.width, spec["zoom"], spec["middle"]
+    inner = art.transform(
+        art.size, Image.AFFINE, (1 / zoom, 0, mx - mx / zoom, 0, 1 / zoom, my - my / zoom), Image.BICUBIC
+    )
+    lit = 255 * np.clip((np.asarray(inner) / 255.0) ** spec["gamma"] * spec["gain"], 0, 1)
+    y, x = np.mgrid[0 : art.height, 0:size]
+    inside = np.clip((spec["radius"] - np.hypot(x - mx, y - my)) / 6, 0, 1)[..., None]
+    color = np.asarray(art) * (1 - inside) + lit * inside
+    save(color, alpha, bbox(alpha > 0), spec["width"], OUT / "combat-mark.webp", sharpen=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    parts = {f.__name__: f for f in (unit_frame, cast_bar, window_frame, cursor)}
+    parts = {f.__name__: f for f in (unit_frame, cast_bar, window_frame, cursor, combat_mark)}
     for name in sys.argv[1:] or parts:
         parts[name]()
 

@@ -1,9 +1,9 @@
-/* The combat mark: a lozenge of dark stone with struck sparks,
-   set on the top of the portrait's rim (without the portrait, in the free
+/* The combat mark: crossed swords in a ring of dark stone
+   (assets/ui/combat-mark.webp, scripts/prepare_ui_art.py), set on the top of the portrait's rim (without the portrait, in the free
    corner beside the name). It stands out of the frame's flow, so entering
    combat moves nothing. */
 .unit-frame > .part-combat {
-  --mark-size: 28px;
+  --mark-size: 34px;
   position: absolute;
   z-index: 7;
   left: calc(var(--socket-x) + var(--socket-w) / 2);
@@ -24,29 +24,10 @@
 }
 .combat-mark {
   display: block;
-}
-.combat-mark svg {
-  display: block;
   width: 100%;
   height: 100%;
-  overflow: visible;
+  background: url("../../../../assets/ui/combat-mark.webp") center / contain no-repeat;
   filter: drop-shadow(0 1px 2px var(--pal-night-1));
-}
-.mark-stone {
-  fill: var(--pal-obsidian-1);
-  stroke: var(--pal-obsidian-8);
-  stroke-width: 1.2;
-}
-.mark-bevel {
-  fill: var(--pal-obsidian-3);
-  stroke: var(--pal-obsidian-1);
-  stroke-width: 1;
-}
-.mark-sparks {
-  fill: var(--pal-ember-4);
-}
-.mark-core {
-  fill: var(--pal-gold-6);
 }
 @media (prefers-reduced-motion: no-preference) {
   .combat-mark {
