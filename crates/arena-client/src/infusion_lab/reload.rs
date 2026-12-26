@@ -304,7 +304,17 @@ fn take(
     mut stage: ResMut<super::Stage>,
     mut looks: ResMut<Looks>,
 ) {
-    for message in inbox.0.drain(..) {
+    // The engine's own shaders come in after it starts, and would take the
+    // place of an edited one put there before.
+    let (early, ready): (Vec<_>, Vec<_>) = inbox.0.drain(..).partition(|message| {
+        let Message::Source { path, .. } = message else {
+            return false;
+        };
+        let k = SHADERS.iter().position(|source| source.path == *path);
+        k.is_some_and(|k| !server.is_loaded(shaders.0[k].handle.id()))
+    });
+    inbox.0 = early;
+    for message in ready {
         match message {
             Message::Source { path, text } if path == PATH => match looks.read(&text) {
                 Ok(None) => report(&path, &[]),

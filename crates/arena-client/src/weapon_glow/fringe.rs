@@ -161,7 +161,8 @@ impl Outline {
 
 /// The frost of a blade whose surface is `steel`, in the weapon's space: on
 /// its first coordinates where on the painting, on its second how far it has
-/// come up at the guard and the point.
+/// come up at the guard and the point, and how high above the edge in blade
+/// widths, below 0 on the one edge and above on the other.
 pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, coat: &Coat) -> Option<Mesh> {
     if coat.fringe <= 0.0 || coat.reach <= 0.0 {
         return None;
@@ -205,11 +206,11 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, coat: &Coat) ->
                 .min((TO - along) / 0.03)
                 .clamp(0.0, 1.0);
             let u = far / coat.long + unit(seed, 3);
-            for (p, v) in [(root, 1.0), (root + way * tall, 0.0)] {
+            for (p, v, high) in [(root, 1.0, 1e-4), (root + way * tall, 0.0, tall / wide)] {
                 at.push(p.to_array());
                 normals.push(through.to_array());
                 uvs.push([u, v]);
-                shown.push([comes, v]);
+                shown.push([comes, high * side]);
             }
             rows += 1;
         }
