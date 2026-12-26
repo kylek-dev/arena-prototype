@@ -1,7 +1,7 @@
 """Make Starless Maw's paintings (ADR 0200): its black steel from one painting,
 and the threads of light and dust that fall along it, drawn here.
 
-    uv run --no-project --with pillow --with numpy --with scipy python -I \
+    uv run --no-project --with pillow --with numpy --with scipy --with opencv-python-headless python -I \
         scripts/vfx/starless_maw_paint.py PAINTING.png
 
 starless-maw-color.png  sRGB, the steel (as thunder_vein_strip.py lays it)
@@ -52,6 +52,19 @@ def torn(rng, high, wide, down, across, over=0.5, sharp=0.18):
     return np.clip((n - over) / (sharp * 6), 0, 1) ** 1.3
 
 
+def scratches(rng, high, wide):
+    """Hair-fine straight cuts, a little aslant."""
+    import cv2
+
+    out = np.zeros((high, wide), np.float32)
+    for _ in range(420):
+        x, y, n = rng.uniform(0, wide), rng.uniform(0, high), rng.uniform(40, 420)
+        lean = rng.normal() * 0.12
+        a, b = (int(x), int(y)), (int(x + lean * n), int(y + n))
+        cv2.line(out, a, b, float(rng.uniform(0.03, 0.16) * rng.choice([-1, 1])), 1, cv2.LINE_AA)
+    return out
+
+
 def main():
     piece = np.asarray(Image.open(sys.argv[1]).convert("RGB"), np.float32) / 255
     # The ground it lies on, out: its edges run a little ragged.
@@ -64,15 +77,20 @@ def main():
     color = strip(piece)
     light = color @ np.array([0.3, 0.5, 0.2], np.float32)
     fine = light - gaussian_filter(light, 10, mode=WRAP)
+    # Its long grain halved, or it reads as wood; fine scratches of our own.
+    grain = gaussian_filter(light, (24, 1.5), mode=WRAP) - gaussian_filter(light, (24, 30), mode=WRAP)
+    color = np.clip(color - 0.7 * grain[..., None], 0, 1)
+    light = light - 0.7 * grain
     color = np.clip(light[..., None] + (color - light[..., None]) * 0.5, 0, 1) ** 1.35 * np.array([0.78, 0.80, 0.92])
     rng = np.random.default_rng(5)
     high, wide = color.shape[:2]
-    lines = threads(rng, high, wide, 75, (0.08, 0.4), (0.9, 2.4), 6.0)
+    lines = threads(rng, high, wide, 42, (0.2, 0.65), (3.0, 8.5), 14.0)
+    fine = fine - 0.7 * grain + scratches(rng, high, wide)
     rags = torn(rng, high, wide, 90, 7)
     save("starless-maw", "color", color)
     save("starless-maw", "data", np.dstack([0.5 + 1.3 * fine, rags, lines]))
     n = 1024
-    lines = threads(rng, n, n, 46, (0.05, 0.26), (1.2, 3.4), 5.0)
+    lines = threads(rng, n, n, 60, (0.12, 0.42), (2.0, 5.5), 4.0)
     dust = np.zeros((n, n), np.float32)
     for size, count, much in ((0.8, 2600, 0.6), (1.3, 700, 1.0)):
         dots = np.zeros((n, n), np.float32)

@@ -89,6 +89,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let threads = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x, way.y * 0.3 + t * 0.24)), du, dv).r;
     let dust = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x + 0.3, way.y * 0.42 + t * 0.2)), du, dv).g;
     let smoke = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x + 0.6, way.y * 0.22 + t * 0.11)), du, dv).b;
+    let dim = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x + 0.47, way.y * 0.36 + t * 0.19)), du, dv).r;
     // Close to the blade, and closer still far from the hole; gone at the
     // sheet's ends.
     let far = abs(in.z.x);
@@ -98,7 +99,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let light = (mix(DUSK, COLD, 0.55 + 0.45 * threads) * threads * threads * (0.10 + 1.3 * close * close)
         + mix(DUSK, COLD, 0.6) * dust * (0.12 + 0.9 * close * close)
         + DUSK * smoke * (0.015 + 0.05 * close)) * band * air.look.x;
-    // Darker round it than it should be.
-    let dark = (0.16 + 0.55 * smoke) * band * smoothstep(2.6, 0.9, off);
-    return vec4<f32>(light, clamp(dark + 0.4 * (threads + dust) * band * close, 0.0, 0.8));
+    // On a pale floor it is the dark in it that shows: threads, and torn
+    // smoke against the steel.
+    let hug = exp(-1.1 * max(off - 0.8, 0.0));
+    let dark = smoothstep(0.04, 0.35, dim) + smoothstep(0.06, 0.5, threads) * 0.6
+        + smoothstep(0.15, 0.7, smoke) * 0.7 * hug + dust * 0.5 + 0.10 * hug;
+    return vec4<f32>(light, clamp(dark * band * (0.65 + 0.6 * close), 0.0, 0.92));
 }

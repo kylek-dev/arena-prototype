@@ -772,7 +772,7 @@ shed = [{ emit = ["gw-ghost-scraps", "gw-dark-wisps"] }]
 
 # Starless Maw (legendary): black steel with one small hole in it, no wider
 # than half the blade. Thin light and dust stream along the blade and fall
-# in, and what is round it bends. A swing leaves a black tear.
+# in, and what is round it bends. A swing leaves a little black dust.
 [glows.glow-starless-maw]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
 lean = { toward = "arcane-5", by = 0.35 }
@@ -793,7 +793,7 @@ flow = 0.05
 pulse = [0.35, 1.2]
 trail = { emit = ["gw-tear"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
-shed = [{ emit = ["gw-maw-dust"], from = 0.36, to = 0.44 }]
+shed = [{ emit = ["gw-maw-dust"], from = 0.36, to = 0.44 }, { emit = ["gw-maw-ash"], from = 0.12, to = 0.75, fog = true }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting off in scraps,
 # and a light too strong for it breaking out behind, through every crack;
@@ -1106,24 +1106,45 @@ noise_scale = 9.0
 tail_dissolve = 0.8
 cover = 0.2
 
-# A black tear where a blade that eats light went, torn at once.
+# A few threads of gray-black dust where a blade that eats light went; close
+# to it, gone at once.
 [emitters.gw-tear]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
-offset = [0.0, -0.3, 0.0]
-life = [0.16, 0.16]
-size = [0.6, 0.45, 0.2]
-tip = 0.2
-uv_metres = 0.6
-color = ["arcane-1", "accent"]
-hot = "glow"
-brightness = [1.0, 0.7, 0.3]
-alpha = [0.8, 0.6, 0.0]
-dissolve = [0.36, 0.56, 0.97]
-noise_scale = 5.5
-edge = 0.8
-tail_dissolve = 0.7
+offset = [0.0, -0.2, 0.0]
+life = [0.09, 0.09]
+size = [0.24, 0.16, 0.05]
+tip = 0.3
+uv_metres = 0.2
+color = ["obsidian-3", "obsidian-1"]
+hot = "obsidian-5"
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.55, 0.35, 0.0]
+dissolve = [0.52, 0.7, 0.98]
+noise_scale = 9.0
+edge = 0.0
+tail_dissolve = 0.8
+
+# Gray and black dust drawn to the blade from both sides; on a swing it is
+# sucked back after it (ADR 0200).
+[emitters.gw-maw-ash]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.12
+direction = "in"
+rate = 70
+life = [0.25, 0.5]
+speed = [0.16, 0.36]
+size = [0.0012, 0.0024, 0.0012]
+size_jitter = 0.8
+color = ["obsidian-5", "obsidian-1"]
+hot = "obsidian-6"
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.0, 0.95, 0.9]
+nearer = 0.0
 
 # Grains of dust and light that fall into the hole (ADR 0200).
 [emitters.gw-maw-dust]

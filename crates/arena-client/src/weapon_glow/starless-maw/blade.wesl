@@ -71,9 +71,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let hole = inside.extra.y;
     let t = globals.time;
 
+    // Which way those run on the strip.
+    let sa = select(-1.0, 1.0, ux.x * dpdx(in.uv_b.y) + uy.x * dpdy(in.uv_b.y) >= 0.0);
+    let sb = select(-1.0, 1.0, ux.y * dpdx(in.uv_b.x) + uy.y * dpdy(in.uv_b.x) >= 0.0);
+
     // What lies round it is drawn toward it.
     let pull = z / max(r * r, 0.12) * hole * hole * 0.55 * exp(-0.5 * r);
-    let here = in.uv + vec2<f32>(pull.y * 0.5, pull.x / HALVES);
+    let here = in.uv + vec2<f32>(sa * pull.y * 0.5, sb * pull.x / HALVES);
     let top = textureSampleGrad(emissive_texture, emissive_sampler, here, ux, uy);
     let art = textureSampleGrad(base_color_texture, base_color_sampler, here, ux, uy).rgb;
 
@@ -88,48 +92,64 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
             - textureSampleGrad(emissive_texture, emissive_sampler, here - vec2<f32>(0.0, hop.y), ux, uy).r,
     );
     // The steel leans in round the hole.
-    let dent = smoothstep(hole * 2.2, hole, r) * 0.9;
+    let dent = smoothstep(hole * 1.8, hole, r) * 0.35;
     let inward = z / max(r, 1e-3);
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.8 * inside.look.z * near - (b * inward.x + a * inward.y) * dent);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.3 * inside.look.z * near - (b * sb * inward.x + a * sa * inward.y) * dent);
 
-    // Streams, in two layers: fine quick threads over slower torn rags.
-    let way = fall(z, 1.3);
+    // Filaments, in two layers, over slower torn rags: they part round the
+    // hole and curl in, quicker the nearer they come.
+    let way = fall(z, 1.5);
     let du = vec2<f32>(pixel * way.z * 0.5, 0.0);
     let dv = vec2<f32>(0.0, pixel * 0.16);
     let long = way.y * 0.1;
-    let line = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x), long + t * 0.13), du, dv).b;
-    let fine = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x + 0.37), long * 1.4 + t * 0.21 + 0.4), du, dv * 1.4).b;
+    let line = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x), long + t * 0.10), du, dv).b;
+    let fine = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x * 2.0 + 0.37), long * 1.5 + t * 0.17 + 0.4), du * 2.0, dv * 1.5).b;
     let rag = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x + 0.61), long * 0.8 + t * 0.08), du, dv).g;
-    // Faint at the blade's ends, drawn out and brighter the nearer they come.
-    let close = exp(-0.34 * abs(z.x));
-    let streams = (pow(line, 2.6) * 2.1 + pow(fine, 4.0) * 0.7) * (0.22 + 2.6 * close * close * close);
-    let veil = rag * (0.008 + 0.16 * close * close * close);
+    // The scratches bend with them.
+    let cut = textureSampleGrad(emissive_texture, emissive_sampler, vec2<f32>(fract(way.x + 0.2), long * 1.2), du, dv).r - 0.5;
+    let close = exp(-0.3 * abs(z.x));
+    // Thinner where they crowd together.
+    let slim = 0.16 * smoothstep(3.0, 0.6, r);
+    let pale = smoothstep(0.12 + slim, 0.8 + 0.15 * slim, line) * (0.34 + 1.5 * close * close);
+    let dim = smoothstep(0.15 + slim, 0.85, fine) * (0.10 + 0.9 * close * close);
 
-    // The hole: black, its lip a thin torn ring, brighter to one side, that turns.
+    // The hole, seen into: its wall below the lip, then nothing.
     let angle = atan2(z.y, z.x);
-    let bite = 0.05 * sin(angle * 3.0 + t * 1.1) + 0.035 * sin(angle * 7.0 - t * 1.7);
+    let bite = 0.07 * sin(angle * 3.0 + 1.1) + 0.05 * sin(angle * 7.0 - 0.7) + 0.03 * sin(angle * 13.0 + 2.0);
     let edge = r - hole * (1.0 + bite);
-    let inside_it = smoothstep(max(pixel, 0.03), -max(pixel, 0.03), edge);
-    let turned = 0.5 + 0.5 * sin(angle + t * 0.5);
-    let thin = 0.010 + 0.034 * turned * turned + pixel;
-    let ragged = (0.12 + turned * turned) * (0.45 + 0.55 * smoothstep(-0.4, 0.9, sin(angle * 5.0 - t * 2.3) + 0.7 * sin(angle * 11.0 + t * 1.3)));
-    let lip = exp(-(edge / thin) * (edge / thin)) * ragged + 0.035 * exp(-max(edge, 0.0) * 5.0);
+    let soft = max(pixel, 0.02);
+    let inside_it = smoothstep(soft, -soft, edge);
+    let ray = -pbr.V;
+    let slide = vec2<f32>(sb * dot(ray, b), sa * dot(ray, a)) / max(-dot(ray, normal), 0.35);
+    let floor_at = z + slide * 0.34 * inside.look.w;
+    let wall = smoothstep(-soft, soft, length(floor_at) - hole * (0.80 + bite)) * inside_it;
+    // A thin lip, torn, bright on one side.
+    let turned = smoothstep(-0.1, 1.0, sin(angle + 0.7 + 0.25 * sin(t * 0.4)));
+    let thin = 0.008 + 0.022 * turned + pixel * 0.6;
+    let torn = 0.25 + 0.75 * smoothstep(-0.3, 0.8, sin(angle * 5.0 - t * 1.3) + 0.8 * sin(angle * 11.0 + t * 0.9));
+    let lip = exp(-(edge / thin) * (edge / thin)) * turned * torn * min(0.03 / thin, 1.0);
 
-    let drained = mix(0.5, 1.0, smoothstep(hole, 3.5, r)) * (1.0 - inside_it);
-    pbr.material.base_color = vec4<f32>(art * 0.36 * drained, 1.0);
-    pbr.material.metallic = 0.45 * drained;
-    pbr.material.perceptual_roughness = 0.62;
+    // Black metal: its bevels worn bright and cold.
+    let side = abs(in.uv_b.y);
+    let bevel = smoothstep(0.70, 0.80, side);
+    let drained = mix(0.55, 1.0, smoothstep(hole, 3.0, r)) * (1.0 - inside_it);
+    let bent = 1.0 + 2.2 * cut * exp(-0.8 * r) * near;
+    let steel = (art * 0.9 + 0.02) * vec3<f32>(0.86, 0.94, 1.08) * bent;
+    pbr.material.base_color = vec4<f32>(steel * mix(1.0, 2.6, bevel) * drained, 1.0);
+    pbr.material.metallic = 0.92 * (1.0 - inside_it);
+    pbr.material.perceptual_roughness = clamp(mix(0.46, 0.33, bevel) - 0.5 * (top.r - 0.5), 0.25, 0.75);
     let lit = apply_pbr_lighting(pbr);
 
-    let side = abs(in.uv_b.y);
-    let rim = smoothstep(0.86, 1.0, side) * (0.02 + 0.10 * close);
-    let light = mix(DUSK, COLD, clamp(0.25 + streams, 0.0, 1.0)) * streams
-        + mix(DUSK, COLD, 0.25) * veil
-        + mix(DUSK, COLD, 0.6) * rim * inside.look.y;
-    let shown = (light * inside.look.x) * (1.0 - inside_it) + mix(COLD, DUSK, 0.15) * lip * 3.2 * inside.look.x * smoothstep(-0.12, 0.0, edge + 0.06);
+    // They pour over the lip and are gone in the dark.
+    let over = mix(1.0, smoothstep(hole * 0.35, hole * 0.95, r), inside_it)
+        // Beside it, at the edges, nothing falls: no bar there.
+        * (1.0 - smoothstep(0.55, 0.9, side) * exp(-z.x * z.x * 12.0));
+    let light = (COLD * pale * 1.15 + mix(DUSK, COLD, 0.3) * dim * 1.1 + DUSK * rag * 0.05 * close * smoothstep(1.2, 2.6, r)) * over
+        + COLD * lip * 3.0;
+    let within = art * wall * 0.35;
 
-    var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb * (1.0 - inside_it) * mix(0.35, 1.0, drained) + shown, 1.0);
+        var out: FragmentOutput;
+    out.color = vec4<f32>(lit.rgb * (1.0 - inside_it) * mix(0.3, 1.0, smoothstep(hole, hole * 2.6, r)) + within + light * inside.look.x, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
