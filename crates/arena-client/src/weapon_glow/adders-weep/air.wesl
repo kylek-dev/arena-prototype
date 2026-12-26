@@ -8,6 +8,8 @@ import bevy_pbr::render::mesh_view_bindings::{view, globals};
 // How long a cloud lasts (s), and where in its card it wells out.
 const LASTS: f32 = 4.4;
 const ROOT: vec2<f32> = vec2<f32>(0.0, 0.56);
+// The last few cards are thin strands that pour down past the guard.
+const STRANDS: f32 = 3.0;
 
 struct Air {
     // How bright, how many cards.
@@ -52,29 +54,32 @@ fn vertex(v: Vertex) -> VertexOutput {
     let life = fract(run);
     let n = own * 5.3 + floor(run) * 3.71;
     // Each has its own stretch of the slime; left and right by turns.
-    let along = 0.12 + 0.88 * (v.card.x + 0.15 + 0.7 * chance(n)) / v.card.y;
+    let clouds = v.card.y - STRANDS;
+    let strand = v.card.x > clouds - 0.5;
+    let along = select(0.12 + 0.88 * (v.card.x + 0.15 + 0.7 * chance(n)) / clouds, 0.1 * chance(n), strand);
     let hand = select(-1.0, 1.0, (v.card.x + floor(run)) % 2.0 > 0.5);
     let size = (0.08 + 0.160 * length(blade)) * (0.6 + 0.75 * chance(n + 1.0) * chance(n + 9.0) + 0.2 * chance(n + 1.0));
     let spine = (model * vec4<f32>(v.heel + v.blade * along, 1.0)).xyz;
-    let root = spine + over * hand * 0.8;
+    let root = spine + over * hand * select(0.8, 0.5 + 1.1 * chance(n + 8.0), strand);
     let see = normalize(view.world_position - root);
     let level = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), see));
     let lift = cross(see, level);
     let lies = v.corner - ROOT;
     // It pours: the older, the longer it is drawn down.
-    let lean = (chance(n + 2.0) - 0.5) * 1.0;
+    let lean = (chance(n + 2.0) - 0.5) * select(1.0, 0.24, strand);
+    let drawn = select(vec2<f32>(1.0, 1.0 + 0.35 * life), vec2<f32>(0.42 - 0.12 * life, 0.9 + 0.7 * life), strand);
     let beside = (level * cos(lean) + lift * sin(lean)) * select(-1.0, 1.0, chance(n + 3.0) > 0.5);
     let up = lift * cos(lean) - level * sin(lean);
     // It is heavy: it hangs behind a moving blade, the lower the farther.
     let before = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * along, 1.0)).xyz;
     var lag = (before - spine) / max(globals.delta_time, 0.004) * 0.09;
     lag *= min(1.0, size * 1.3 / max(length(lag), 1e-4));
-    let world = root - see * (0.05 + 0.04 * chance(n + 4.0)) + (beside * lies.x + up * lies.y * (1.0 + 0.35 * life)) * size
+    let world = root - see * (0.05 + 0.04 * chance(n + 4.0)) + (beside * lies.x * drawn.x + up * lies.y * drawn.y) * size
         + lag * clamp(-lies.y * 0.7, 0.0, 1.0);
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.at = v.corner;
-    out.life = vec3<f32>(life, smoothstep(0.0, 0.07, life) * smoothstep(1.0, 0.7, life), chance(n + 6.0));
+    out.life = vec3<f32>(life, smoothstep(0.0, 0.07, life) * smoothstep(1.0, 0.7, life) * select(1.0, 0.8, strand), chance(n + 6.0));
     return out;
 }
 
