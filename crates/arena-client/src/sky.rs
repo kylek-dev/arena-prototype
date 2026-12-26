@@ -135,12 +135,46 @@ impl Sky {
     pub(crate) fn drop_day(&mut self) {
         self.day = Look::default();
     }
+    /// The day alone, without a map under it (the infusion lab, ADR 0206):
+    /// once, when it is in, what hangs it on a camera.
+    pub(crate) fn settle_day(
+        &mut self,
+        server: &AssetServer,
+        images: &mut Assets<Image>,
+        held: &mut crate::textures::MipQueue,
+    ) -> Option<(Skybox, Option<EnvironmentMapLight>)> {
+        if !self.day.settle(server, images, held, sand()) || self.day.failed {
+            return None;
+        }
+        let skybox = Skybox {
+            image: self.day.image.clone(),
+            brightness: BRIGHTNESS,
+            ..default()
+        };
+        let light = self.day.light.as_ref();
+        let light = light.map(|(diffuse, specular)| EnvironmentMapLight {
+            diffuse_map: diffuse.clone(),
+            specular_map: specular.clone(),
+            intensity: crate::lighting::Settings::default().sky(),
+            ..default()
+        });
+        Some((skybox, light))
+    }
     /// The day's textures: the painted sky and the light it casts.
     pub(crate) fn day_images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
         let light = self.day.light.iter();
         let light = light.flat_map(|(diffuse, specular)| [diffuse.id(), specular.id()]);
         self.day.image.iter().map(Handle::id).chain(light)
     }
+}
+
+fn bounce(swatch: crate::palette::Swatch, share: f32) -> Vec3 {
+    crate::palette::color(swatch).to_linear().to_vec3() * share
+}
+
+/// The arena's lit sand, as the sky's light sees it from below.
+fn sand() -> Vec3 {
+    bounce(crate::palette::SAND_6, GROUND_BOUNCE)
 }
 
 /// Prepares each sky as it loads and hangs the one that belongs to where the
@@ -167,8 +201,7 @@ pub(crate) fn attach(
     }
     // The lit ground's bounce: what walls and undersides see below the
     // horizon in place of the painted sky's underside.
-    let bounce = |swatch, share| crate::palette::color(swatch).to_linear().to_vec3() * share;
-    let sand = bounce(crate::palette::SAND_6, GROUND_BOUNCE);
+    let sand = sand();
     let flags = bounce(crate::palette::NIGHT_8, DUSK_BOUNCE);
     let mut changed = false;
     // Looked at untouched first, so a settled sky is not marked changed.

@@ -583,8 +583,7 @@ impl Fx {
     }
 
     /// Forgets everything (a new round or world).
-    /// (The lab's reload, natively, and the tests.)
-    #[cfg(any(test, not(target_arch = "wasm32")))]
+    /// (The labs' reload, and the tests.)
     pub(crate) fn clear(&mut self) {
         self.particles.clear();
         self.sprites.clear();
