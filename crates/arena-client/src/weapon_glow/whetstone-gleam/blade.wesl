@@ -59,8 +59,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
     let data = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    let oil = data.b * inside.look.w;
     let bevel = data.a;
+    // Oil is laid on by a longer measure than the scores, and there is little
+    // of it on some stretches: no streak comes round again.
+    let long = vec2<f32>(1.0, 0.41);
+    let wiped = smoothstep(-0.5, 0.9, sin(in.uv.y * 2.1 + 0.6) + 0.6 * sin(in.uv.y * 4.7 + 2.0));
+    let film_of = textureSampleGrad(emissive_texture, emissive_sampler, in.uv * long + vec2<f32>(0.0, 0.17), ux * long, uy * long).b * wiped;
+    let oil = film_of * (1.0 - 0.8 * bevel) * inside.look.w;
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(7.0, 1.2, texel);
     let step = 1.2 / TEXELS;
@@ -80,10 +85,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let gray = dot(art, vec3<f32>(0.3, 0.5, 0.2));
     // Oil is dark and a little brown, with a breath of color at a slant.
     let slant = 1.0 - max(dot(ground, pbr.V), 0.0);
-    let film = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.1, 4.2) + (data.b * 5.0 + slant * 7.0));
+    let film = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.1, 4.2) + (film_of * 5.0 + slant * 7.0));
     pbr.material.base_color = vec4<f32>(art * mix(vec3<f32>(0.74, 0.76, 0.79), vec3<f32>(0.12, 0.12, 0.13), oil * 0.9) * mix(1.0, 0.62 + 0.3 * smoothstep(0.72, 1.0, abs(side)), bevel), 1.0);
     pbr.material.metallic = 0.94;
-    pbr.material.perceptual_roughness = clamp(data.g, 0.12, 0.9);
+    pbr.material.perceptual_roughness = clamp(data.g - 0.2 * oil, 0.12, 0.9);
     let lit = apply_pbr_lighting(pbr);
 
     // The band of light that lies across the scores.
