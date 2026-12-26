@@ -3323,6 +3323,10 @@ curved dagger, held as a pair (the same model in both hands' sockets).
   root's child node `Glow` with the same material. No face copied or moved; the
   textures are the same bytes; normals within 0.0003 of before. Anthropic Claude
   Opus 5.5 (Claude Code) did the marking.
+- **Marked again** on 2026-12-26 (ADR 0200): the blade's foot, which showed as a
+  ragged strip of steel under an infusion, is in the `Glow` part down to the
+  crease where it meets the guard (742 of the 5,000 triangles). Nothing copied or
+  moved. Anthropic Claude Opus 5.6 (Claude Code) did the marking.
 
 The user accepted the reduced model beside the original on 2026-12-18, and the
 same day in the game, asking only that the sheathed pair sit closer to the back.
