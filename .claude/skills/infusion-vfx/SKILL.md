@@ -47,6 +47,7 @@ Each infusion lives in its own files, so several can be made at once:
 
 - `light`, `edge`, `relief`, `depth` (0 to 4): the blade's own numbers. `extra` (four, -20 to 20): free for your shaders.
 - The sheets: `fringe` how bright (0: none), `reach`; in blade widths `tall` (0.38) and `long` (4.0), the painting's height and length; `open` (0.42 rad) how far the two sheets of an edge lean apart; `from` (0.1) where they begin along the blade.
+- In `fringe.wesl`, `abs(in.uv_b.y)` is the height above the edge in blade widths (a picture laid by it keeps its shape on sheets of uneven height); its sign tells the two edges apart, for matter on one side only.
 - The cards: `cards` how many (0 to 16, 0: none), `air` how bright. `air.wesl` has the vertex stage too: it sets each card where and how large it wants (along a bolt, flat like a disc, walking up the blade) or folds it away. The template turns one card about the blade to the eye.
 - With a `coat` the old shell is gone; set `halo = 0.0` to be rid of the old aura as well. `pattern`, `air = { form }` and the rest of the old numbers then do nothing.
 - Every shader has `globals.time`; the templates' comments name each input. A blade without its paintings loaded is bare steel.
