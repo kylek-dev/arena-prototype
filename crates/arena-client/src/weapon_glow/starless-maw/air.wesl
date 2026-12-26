@@ -1,8 +1,9 @@
-// Starless Maw: what falls in from beside the blade (ADR 0200, `air.rs`): one
-// sheet along the blade, turned about it to the eye and a little behind it.
-// Threads of light, dust and dark smoke run in from both sides, along the
-// blade, and into the hole. Painting: R threads, G dust, B smoke, laid along
-// the way they fall. extra: as in blade.wesl.
+// Starless Maw: what falls in from beside the blade (ADR 0200, `air.rs`). The
+// first card is a sheet along the blade, a little behind it, with fine dust and,
+// close to the hole, soot. Each of the others is a crumb of steel or stone that
+// circles the hole in the blade's own plane and is swallowed. Painting: G dust,
+// laid along the way it falls, and cover the soot; R shade and B cover of
+// sixteen crumbs, four rows of four. extra: as in blade.wesl.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
@@ -30,15 +31,23 @@ struct Vertex {
 
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
-    // From the hole, along and across, in halves of the blade's width; and in
-    // the sheet, -1 to 1.
+    // The sheet: from the hole, along and across, in halves of the blade's
+    // width. A crumb: its place in the painting.
     @location(0) z: vec2<f32>,
     @location(1) at: vec2<f32>,
-    @location(2) @interpolate(flat) seed: f32,
+    // x: 0 the sheet, 1 a crumb; y: how much of it is there; z: how near the
+    // ring's light; w: steel or stone.
+    @location(2) @interpolate(flat) now: vec4<f32>,
 };
 
 // How far the sheet reaches beside the blade, in halves of its width.
 const REACH: f32 = 3.0;
+
+fn rand(a: f32, b: f32) -> f32 {
+    var p = fract(vec3<f32>(a, b, a + 3.7) * vec3<f32>(0.1031, 0.1030, 0.0973));
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
 
 // How things fall toward the hole, as water runs to a drain between two
 // walls: `z` from it, x along the blade, y across, the walls at y = -1 and 1.
@@ -60,55 +69,87 @@ fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
-    let wide = max(length((model * vec4<f32>(v.across.xyz, 0.0)).xyz), 1e-4);
-    let middle = heel + blade * 0.5;
-    let eye = normalize(view.world_position - middle);
-    let out_way = cross(blade, eye);
-    let side = out_way / max(length(out_way), 1e-5);
-    let along = v.corner.y * 0.5 + 0.5;
-    var world = heel + blade * along + side * wide * REACH * v.corner.x - eye * wide * 0.3;
-    if (v.card.x > 0.5) { world = heel; }
+    let across = (model * vec4<f32>(v.across.xyz, 0.0)).xyz;
+    let wide = max(length(across), 1e-4);
+    let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
     var out: VertexOutput;
+    if (v.card.x < 0.5) {
+        let eye = normalize(view.world_position - (heel + blade * 0.5));
+        let out_way = cross(blade, eye);
+        let side = out_way / max(length(out_way), 1e-5);
+        let along = v.corner.y * 0.5 + 0.5;
+        let world = heel + blade * along + side * wide * REACH * v.corner.x - eye * wide * 0.3;
+        out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+        out.z = vec2<f32>((along - air.extra.x) * length(blade) / wide, v.corner.x * REACH);
+        out.at = v.corner;
+        out.now = vec4<f32>(0.0, seed, 0.0, 0.0);
+        return out;
+    }
+    let k = v.card.x;
+    let up = normalize(blade);
+    let over = across / wide;
+    let flat_out = cross(up, over);
+    let lives = 2.4 + 1.8 * rand(k, 3.0);
+    let clock = (globals.time + seed) / lives + rand(k, 5.0);
+    let n = floor(clock) % 997.0;
+    let age = fract(clock);
+    let key = k * 31.0 + seed;
+    let r = vec4<f32>(rand(n, key + 1.0), rand(n, key + 2.0), rand(n, key + 3.0), rand(n, key + 4.0));
+    // It circles in, quicker and quicker: a spiral.
+    let start = mix(1.7, 3.1, r.x);
+    let far = start * pow(max(1.0 - age, 0.0), 0.62);
+    let angle = r.y * 6.2832 - 2.1 * log(max(far, 0.12) / start);
+    let out_from = up * cos(angle) + over * sin(angle);
+    let onward = over * cos(angle) - up * sin(angle);
+    // Half of them pass before the blade, half behind; all come to its face.
+    let face = select(-1.0, 1.0, k % 2.0 > 0.5);
+    let lift = flat_out * face * (v.across.w + wide * (0.05 + 0.10 * (r.w - 0.5) * far));
+    let middle = heel + blade * air.extra.x + out_from * far * wide + lift;
+    let shows = smoothstep(0.0, 0.10, age) * smoothstep(0.18, 0.5, far);
+    let from_afar = 1.0 + 1.4 * smoothstep(1.2, 6.0, distance(view.world_position, middle));
+    let size = wide * mix(0.07, 0.23, r.z * r.z) * shows * from_afar;
+    // Drawn out along its way as it goes in.
+    let long = 1.0 + 0.9 * smoothstep(1.4, 0.5, far);
+    let spin = (r.w - 0.5) * 5.0 * age * smoothstep(0.5, 1.4, far);
+    let way = normalize(onward - out_from * 0.55);
+    let other = cross(flat_out, way);
+    let x = way * cos(spin) + other * sin(spin);
+    let y = other * cos(spin) - way * sin(spin);
+    let world = middle + (x * v.corner.y * long + y * v.corner.x) * size;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
-    out.z = vec2<f32>((along - air.extra.x) * length(blade) / wide, v.corner.x * REACH);
-    out.at = v.corner;
-    out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let which = floor(r.w * 15.999);
+    out.z = vec2<f32>(0.0);
+    out.at = (vec2<f32>(which % 4.0, floor(which * 0.25)) + (v.corner * 0.5 + 0.5) * 0.96 + 0.02) * 0.25;
+    out.now = vec4<f32>(1.0, shows, exp(-1.3 * max(far - 0.4, 0.0)), step(0.62, r.y));
     return out;
 }
 
 const COLD: vec3<f32> = vec3<f32>(0.80, 0.86, 1.0);
-const DUSK: vec3<f32> = vec3<f32>(0.34, 0.20, 0.85);
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let pixel = length(fwidth(in.z)) + 1e-5;
-    let t = globals.time + in.seed;
-    // The air it comes through is uneven, so that nothing runs straight.
-    let flat_x = vec2<f32>(pixel * 0.06, 0.0);
-    let flat_y = vec2<f32>(0.0, pixel * 0.06);
-    let stir = vec2<f32>(
-        textureSampleGrad(art, art_sampler, fract(in.z * 0.06 + vec2<f32>(0.1, t * 0.021)), flat_x, flat_y).r,
-        textureSampleGrad(art, art_sampler, fract(in.z.yx * 0.06 + vec2<f32>(0.6, t * -0.017)), flat_x, flat_y).r,
-    ) - 0.5;
-    let z = in.z + stir * 1.1;
-    let way = fall(z / REACH, 1.9);
+    let ax = dpdx(in.at);
+    let ay = dpdy(in.at);
+    if (in.now.x > 0.5) {
+        let chip = textureSampleGrad(art, art_sampler, in.at, ax, ay);
+        let cover = smoothstep(0.35, 0.65, chip.b);
+        let skin = mix(vec3<f32>(0.15, 0.16, 0.19), vec3<f32>(0.16, 0.145, 0.125), in.now.w);
+        let light = skin * chip.r * 1.5 + COLD * smoothstep(0.62, 0.95, chip.r) * (0.10 + 1.2 * in.now.z) * air.look.x;
+        return vec4<f32>(light * cover, cover);
+    }
+    let t = globals.time + in.now.y;
+    let way = fall(in.z / REACH, 1.6);
     let du = vec2<f32>(pixel * way.z * 0.5 / REACH, 0.0);
     let dv = vec2<f32>(0.0, pixel * 0.4 / REACH);
     // Drawn out and quicker the nearer it comes: it falls down a logarithm.
-    let broad = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x * 0.5, way.y * 0.18 + t * 0.12)), du, dv).r;
-    let small = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x * 0.5 + 0.4, way.y * 0.32 + t * 0.21)), du, dv).b;
-    let grains = fall(in.z / REACH, 1.6);
-    let dust = textureSampleGrad(art, art_sampler, fract(vec2<f32>(grains.x + 0.3, grains.y * 0.42 + t * 0.2)), du, dv).g;
-    let far = abs(in.z.x);
-    let off = abs(in.z.y);
-    let close = exp(-0.22 * far);
-    let ends = smoothstep(1.0, 0.45, abs(in.at.y));
-    let band = smoothstep(mix(1.7, REACH, close), 0.8, off) * ends;
-    // The smoke gathers at the height of the hole, on both sides of it.
-    let here = exp(-far * far * 0.22) * smoothstep(REACH * 0.96, 0.9, off) * ends;
-    let wisp = smoothstep(0.41, 0.80, broad * 0.60 + small * 0.44);
-    let light = (mix(DUSK, COLD, 0.6) * dust * (0.12 + 0.9 * close * close) * band
-        + mix(DUSK, vec3<f32>(0.3), 0.55) * wisp * (0.045 * here + 0.035 * band)) * air.look.x;
-    let dark = wisp * here * 0.9 + dust * band * (0.25 + 0.5 * close);
-    return vec4<f32>(light, clamp(dark, 0.0, 0.8));
+    let dust = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x + 0.3, way.y * 0.42 + t * 0.2)), du, dv).g;
+    let smoke = textureSampleGrad(art, art_sampler, fract(vec2<f32>(way.x * 0.5 + 0.4, way.y * 0.3 + t * 0.21)), du, dv).a;
+    let r = length(in.z);
+    let ends = smoothstep(1.0, 0.45, abs(in.at.y)) * smoothstep(REACH, 1.8, abs(in.z.y));
+    let close = exp(-0.22 * abs(in.z.x));
+    let band = ends * smoothstep(3.6, 0.9, r);
+    let soot = smoothstep(0.42, 0.78, smoke) * exp(-r * r * 0.42);
+    let light = COLD * dust * (0.10 + 0.8 * close * close) * band * air.look.x;
+    return vec4<f32>(light, clamp(soot * 0.8 + dust * band * (0.2 + 0.5 * close), 0.0, 0.8));
 }
