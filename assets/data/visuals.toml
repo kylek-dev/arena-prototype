@@ -595,7 +595,7 @@ grime = 0.4
 halo = 0.0
 halo_width = 0.25
 rag = 0.95
-rime = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, needles = 1.0, long = 1.0 }
+rime = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, needles = 0.0, long = 1.0 }
 cover = 0.85
 torn = 0.8
 flow = 0.0

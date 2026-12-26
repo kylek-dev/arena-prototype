@@ -577,10 +577,7 @@ pub(crate) fn dress(
                     GlowLamp,
                     ChildOf(entity),
                     SpotLight {
-                        color: {
-                            let c = look.colors[1] / look.colors[1].max_element().max(1e-3);
-                            Color::linear_rgb(c.x, c.y, c.z)
-                        },
+                        color: lamp_color(look),
                         intensity: 0.0,
                         range: light.range,
                         shadow_maps_enabled: false,
@@ -1273,6 +1270,12 @@ type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
 const LAMP_INNER: f32 = 0.6;
 const LAMP_OUTER: f32 = 1.45;
 
+/// The colour of `glow`'s light, at its brightest.
+fn lamp_color(glow: &Glow) -> Color {
+    let c = glow.colors[1] / glow.colors[1].max_element().max(1e-3);
+    Color::linear_rgb(c.x, c.y, c.z)
+}
+
 /// Which way a glow light at `from` shines for a bearer standing at `feet`:
 /// down and away from them. It casts no shadow, so whatever it reached of
 /// its bearer it would light through the rest of them: the far arm and leg
@@ -1328,6 +1331,9 @@ pub(crate) fn follow(
                 flicker = 0.25 * flicker + STRUCK * struck(now, glowing.seed & 1023);
             }
             lamp.intensity = light.brightness * LUMENS * flicker;
+            // As a reloaded file has them.
+            lamp.color = lamp_color(glow);
+            lamp.range = light.range;
             // Turned here, after the frame's transforms are settled: where
             // its bearer stands is known only now.
             let from = placed.translation();
