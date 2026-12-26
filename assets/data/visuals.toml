@@ -662,7 +662,7 @@ veil = 0.96
 heart = 1.5
 grime = 0.7
 trail = { emit = ["gw-cinder-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 4.6, open = 0.3, from = 0.02, cards = 6, air = 1.1 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 4.6, open = 0.3, from = 0.02, cards = 16, air = 1.1 }
 halo = 0.0
 halo_width = 0.24
 rag = 0.9
@@ -1718,7 +1718,8 @@ dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
 
-# Hot smoke out of the cracks, thin and gray, behind the blade.
+# Black smoke that stays behind a runner and lies along the way of a swing. (The
+# plume itself is on cards, `cinder-fissure/air.wesl`.)
 [emitters.gw-cinder-smoke]
 kind = "particles"
 sprite = "fog-curl"
@@ -1727,20 +1728,20 @@ shape = "line"
 radius = 0.035
 direction = "up"
 cone = 14.0
-rate = 12
-life = [0.4, 0.55]
+rate = 8
+life = [0.5, 0.8]
 speed = [0.03, 0.09]
 drag = 0.4
 gravity = -0.06
 align = "upright"
-size = [0.05, 0.08, 0.1]
+size = [0.12, 0.2, 0.25]
 size_jitter = 0.4
-color = ["hair-dark-grey", "hair-dark-grey", "hair-dark-grey"]
-hot = "hair-dark-grey"
+color = ["obsidian-5", "obsidian-6", "obsidian-6"]
+hot = "obsidian-6"
 wash = 0.3
-brightness = [1.9, 1.6, 1.2]
+brightness = [1.2, 1.0, 0.8]
 alpha = [0.0, 0.95, 0.75, 0.0]
-nearer = -0.02
+nearer = -0.08
 
 # The same smoke where it leaves the cracks, red from below.
 

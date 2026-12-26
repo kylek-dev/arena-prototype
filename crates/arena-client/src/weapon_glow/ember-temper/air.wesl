@@ -108,6 +108,19 @@ fn picture(number: f32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32
     return vec4<f32>(pow(found.rgb, vec3<f32>(0.4545)), found.a);
 }
 
+// The day on it: of the brightest light, no more than soot and ash give back.
+// (Not light 0: that is the weak fill where the sun casts shadows, and the sun
+// itself in WebGL2.)
+fn daylight() -> vec3<f32> {
+    var most = vec3<f32>(0.0);
+    for (var i = 0u; i < lights.n_directional_lights; i += 1u) {
+        let one = lights.directional_lights[i].color.rgb;
+        most = select(most, one, one.g > most.g);
+    }
+    let day = most * view.exposure * 0.318;
+    return day * min(1.0, 0.125 / max(day.g, 1e-5));
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let lies = in.at * vec2<f32>(0.5, -0.5) + 0.5;
@@ -121,7 +134,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         * (1.0 - smoothstep(0.7, 0.87, at.y + 0.05 * sin(at.x * 23.0 + in.state.w * 50.0)));
     let h = clamp(fire.r * 1.04, 0.0, 1.1);
     let color = vec3<f32>(2.4 * h * h + 0.35 * h, 1.7 * pow(h, 3.6), 0.6 * pow(h, 7.0));
-    let sun = lights.directional_lights[0].color.rgb * view.exposure * 0.318;
+    let sun = daylight();
     let sky = lights.ambient_color.rgb * view.exposure;
     let smoke = fire.a * in.state.y * in.state.z * (1.0 - much);
     let soot = (sun * fire.b + sky) * 0.07 + vec3<f32>(0.05, 0.012, 0.002) * smoothstep(0.35, 0.8, at.y);
