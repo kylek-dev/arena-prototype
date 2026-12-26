@@ -4,6 +4,8 @@
 #   GLOW      e.g. glow-hoarfrost-creep; empty is plain steel
 #   VERSION   which version of the lab's page (that server's own)
 #   RENDERER  webgpu (as most players have) or webgl2
+#   ON        an SSH host with Chrome and Node (a Mac): draws there, on its own
+#             card, over a tunnel to this lab, so this card stays free
 # Every run has a temporary folder of its own, so agents can work at once.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -31,7 +33,19 @@ metres, pitch = re.search(r"GAME_VIEW = \{ distance: ([\d.]+), pitch: ([\d.]+) \
 print(json.dumps({"port": int(port), "glow": glow, "version": version, "renderer": renderer,
                   "gameView": f"0.35,{pitch},{metres}", **json.loads(more)}))
 PY
+  if [[ -n "${ON:-}" ]]; then drive_there "$2" "$1"; return; fi
   (cd "$work" && timeout "$2" "$NODE" "$1")
+}
+
+# The same on $ON: its Chrome sees the lab on the same port, by a tunnel.
+drive_there() {
+  local there="pitborn/target/lab-shots/${work##*/}" code=0
+  tar -C "$work" -cf - . | ssh "$ON" "mkdir -p '$there' && tar -C '$there' -xf -"
+  timeout "$1" ssh -o ControlPath=none -o ExitOnForwardFailure=yes -R "127.0.0.1:$PORT:127.0.0.1:$PORT" "$ON" \
+    "{ [ ! -f ~/pitborn/.git/mac-env.sh ] || . ~/pitborn/.git/mac-env.sh; } && cd ~/'$there' &&
+     CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node '$2'" || code=$?
+  ssh "$ON" "cd '$there' && rm -rf node_modules && tar -cf - . && cd .. && rm -rf '${there##*/}'" | tar -C "$work" -xf -
+  return "$code"
 }
 
 # py PACKAGES SCRIPT ARGS... : an isolated Python with "a b" packages.
@@ -44,7 +58,8 @@ py() {
 
 # One film or measurement at a time on the graphics card.
 on_card() {
-  if command -v pitborn-lock >/dev/null; then pitborn-lock --gpu -- "$@"
+  if [[ -n "${ON:-}" ]]; then flock "${XDG_RUNTIME_DIR:-/tmp}/pitborn-lab-$ON.lock" "$@"
+  elif command -v pitborn-lock >/dev/null; then pitborn-lock --gpu -- "$@"
   elif [[ -x "$HOME/.local/bin/pitborn-lock" ]]; then "$HOME/.local/bin/pitborn-lock" --gpu -- "$@"
   else "$root/scripts/with-lock.sh" -- "$@"; fi
 }

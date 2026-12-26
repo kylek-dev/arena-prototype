@@ -8,5 +8,6 @@ const shot = async ({ name, ...look }) => {
   console.log(name, (await page.locator(".state").allTextContents()).join(" "), await faults(page));
   await page.close();
 };
-for (let i = 0; i < job.shots.length; i += 2) await Promise.all(job.shots.slice(i, i + 2).map(shot));
+const at = job.atOnce ?? 2;
+for (let i = 0; i < job.shots.length; i += at) await Promise.all(job.shots.slice(i, i + at).map(shot));
 await b.close();
