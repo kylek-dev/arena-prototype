@@ -44,7 +44,7 @@ struct VertexOutput {
 
 const MOONS: f32 = 3.0;
 // How long a trail is, in radians.
-const TRAIL: f32 = 4.4;
+const TRAIL: f32 = 1.7;
 // How large the card of a road is, 1 the road itself.
 const WIDE: f32 = 1.3;
 
@@ -78,6 +78,27 @@ fn on(r: Road, a: f32) -> vec3<f32> {
     return r.middle + r.u * cos(a) + r.v * sin(a);
 }
 
+fn hash(p: vec3<f32>) -> vec3<f32> {
+    var q = fract(p * vec3<f32>(0.1031, 0.1030, 0.0973));
+    q += dot(q, q.yxz + 33.33);
+    return fract((q.xxy + q.yxx) * q.zyx);
+}
+
+// Separate grains, `count` places for one round the road; `much` of them are
+// there. One too small to see is drawn as large as a pixel, but fainter.
+fn grains(round: f32, far: f32, count: f32, seed: f32, much: f32, fine: f32) -> f32 {
+    let size = count / 6.2832;
+    let p = vec2<f32>((round / 6.2832 + 0.5) * count, far * size);
+    let cell = floor(p);
+    let h = hash(vec3<f32>(cell.x % count, cell.y, seed));
+    let own = 0.09 + 0.20 * h.z * h.z;
+    let wide = clamp(max(own, fine * size * 0.8), own, 0.42);
+    let middle = 0.5 + (h.xy - 0.5) * (1.0 - 2.0 * wide);
+    let there = step(1.0 - much, fract(h.z * 7.13 + h.x * 3.7));
+    let dot_at = 1.0 - smoothstep(0.35 * wide, wide, length(fract(p) - middle));
+    return dot_at * there * (0.45 + 0.55 * h.y) * own / wide;
+}
+
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
@@ -86,7 +107,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     let wide = (model * vec4<f32>(v.across.xyz, 0.0)).xyz;
     let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
     var out: VertexOutput;
-    let big = (0.012 + 0.016 * length(blade)) * air.extra.w;
+    let big = (0.0095 + 0.026 * length(blade)) * air.extra.w;
     let moon = select((v.card.x - MOONS) % MOONS, v.card.x, v.card.x < MOONS);
     let r = road(moon, heel, blade, wide, seed);
     let size = big * array<f32, 3>(1.25, 0.8, 0.62)[i32(moon)];
@@ -125,17 +146,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let far = max(length(in.at), 0.05);
     let round = atan2(in.at.y, in.at.x);
     let back = fract((in.start - round) / 6.2832) * 6.2832 / TRAIL;
-    // Dust drifts inward and spreads as it is left behind. `y`: how many half
-    // widths off its middle this is.
-    let spread = 0.045 + 0.10 * back;
-    let y = (far - 1.0 + 0.07 * back) / spread;
-    // There and back, as the picture does not go round; blurred, for most of
-    // it is too fine to see. An angle jumps where it closes: no derivative.
-    let run = in.start - back * TRAIL;
-    let band = abs(fract((run * 0.16 + in.moon * 0.31) * 0.5) * 2.0 - 1.0);
-    let across = 0.6667 + 0.3333 * (0.5 - clamp(y * 0.5, -0.96, 0.96) * 0.5);
+    // Which time round it was left: other grains each time.
+    let lap = floor((in.start - round) / 6.2832);
     let fine = max(length(fwidth(in.at)), 1e-5);
-    let haze = textureSampleGrad(art, art_sampler, vec2<f32>(band, across), vec2<f32>(0.012 + fine * 0.2, 0.0), vec2<f32>(0.0, 0.02 + fine));
 
     // One cold light from the side for all of them, whichever way one looks.
     let cold = vec3<f32>(0.80, 0.90, 1.0);
@@ -149,12 +162,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let cover = smoothstep(0.3, 0.7, ball.a);
         return vec4<f32>(light * air.look.x, 1.0) * cover;
     }
-    // Two soft strands that part and meet again, long in going.
-    let part = 0.55 * sin(run * 1.7 + in.moon * 2.0) * min(back * 2.0, 1.0);
-    let first = y - part;
-    let second = y + 0.5 + part * 1.4;
-    let strands = exp(-first * first * 3.5) + 0.4 * exp(-second * second * 9.0) * smoothstep(0.1, 0.4, back);
-    let gone = pow(max(1.0 - back, 0.0), 1.3) * smoothstep(0.0, 0.06, back);
-    let left = strands * gone * (0.25 + 1.1 * haze.a) * 0.42;
-    return vec4<f32>(vec3<f32>(0.62, 0.72, 0.88) * left * air.look.x, left * 0.5);
+    // What it has lost lies where it was lost, in clumps with gaps between, and
+    // spreads, drifts inward and thins out.
+    let off = (far - 1.0 + 0.10 * back) / (0.05 + 0.13 * back);
+    let clump = smoothstep(-0.35, 1.1, sin(round * 7.0 + lap * 2.1 + in.moon * 1.9) + 0.8 * sin(round * 17.0 + lap * 5.3 + off * 0.9));
+    let thick = exp(-off * off * 1.6) * pow(max(1.0 - back, 0.0), 1.4) * smoothstep(0.0, 0.10, back);
+    let much = thick * (0.10 + 0.90 * clump);
+    let grit = 0.55 * grains(round, far, 83.0, lap + in.moon * 37.0, much, fine)
+        + 0.8 * grains(round, far, 151.0, lap + in.moon * 37.0 + 11.0, much * 1.5, fine)
+        + 0.8 * grains(round, far, 263.0, lap + in.moon * 37.0 + 23.0, much * 1.7, fine);
+    let left = clamp(grit + 0.13 * much * clump, 0.0, 1.0);
+    return vec4<f32>(vec3<f32>(0.62, 0.70, 0.84) * left * air.look.x, left * 0.75);
 }

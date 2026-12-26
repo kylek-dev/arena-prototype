@@ -97,9 +97,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let t = globals.time * 6.2832 / max(inside.extra.x, 1.0);
     let middle = 0.5 + 0.25 * sin(t) + 0.06 * sin(t * 2.7 + 1.0);
     let half_way = 0.5 * inside.extra.y * (1.0 + 0.18 * sin(t * 1.7 + 2.0));
-    // The border is hard, but high places catch the light before low ones.
-    let off = (place - middle) * long - side * 0.46 + (data.r - 0.66) * 0.5;
-    let hard = 0.012 + 1.5 * length(ways) * long;
+    // Its border runs over uneven ground: it wanders, high places catch the
+    // light before low ones, craters bite into it, and here and there it is a
+    // narrow half shadow.
+    let on = place * long;
+    let ground = 0.15 * sin(on * 2.3 + side * 1.9) + 0.09 * sin(on * 5.3 - side * 3.4 + 1.0) + 0.05 * sin(on * 11.7 + side * 7.0 + 2.0);
+    let off = (place - middle) * long - side * 0.46 + ground + (data.r - 0.66) * 1.25;
+    let half_shade = 0.26 * smoothstep(0.0, 0.9, sin(on * 3.1 + side * 4.3 + 0.7));
+    let hard = 0.02 + half_shade + 1.5 * length(ways) * long;
     let band = smoothstep(-half_way * long - hard, -half_way * long + hard, off)
         * (1.0 - smoothstep(half_way * long - hard, half_way * long + hard, off));
 
