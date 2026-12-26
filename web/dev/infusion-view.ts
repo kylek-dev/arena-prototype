@@ -98,7 +98,10 @@ import.meta.hot?.on(
 async function start() {
   // As the files are now: they may be newer than the build.
   const sources: Record<string, string> = await (await fetch("/__infusion-lab/sources")).json();
-  for (const [path, text] of Object.entries(sources)) send({ source: { path, text } });
+  // Shaders only once the engine has read its own: read later, those would
+  // take the edited ones' place.
+  const shaders = Object.entries(sources).filter(([path]) => path !== LOOKS);
+  send({ source: { path: LOOKS, text: sources[LOOKS] } });
   const renderer = await chooseRenderer(
     location.search,
     (navigator as Navigator & { gpu?: GpuProbe }).gpu,
@@ -106,6 +109,9 @@ async function start() {
   post({ lab: "file", looks: sources[LOOKS] });
   const { default: init } = await import(/* @vite-ignore */ `/${ENGINE_MODULE[renderer]}`);
   await init({ module_or_path: fetch(`/${ENGINE_WASM[renderer]}`) });
+  setTimeout(() => {
+    for (const [path, text] of shaders) send({ source: { path, text } });
+  }, 1500);
   post({ lab: "started", renderer });
 }
 start().catch(fail);
