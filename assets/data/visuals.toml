@@ -590,29 +590,31 @@ trail = { emit = ["gw-rag-dark"], speed = 7.5 }
 light = { brightness = 0.0045, range = 1.7, flicker = 0.6, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-dark-wisps", "gw-ash"] }]
 
-# Scrivened Steel (rare): letters cut deep and burnt into blackened steel
-# by a bad hand, some white hot, some dying, some dead; burnt flakes lift
-# off them.
+# Scrivened Steel (rare): blackened steel with signs cut deep into it by a bad
+# hand. They light up in turn, as if being written, and die; burnt slivers
+# peel off and hang; ink-dark smoke. `extra`: seconds from row to row, rows
+# from one pen to the next, seconds from white to red.
 [glows.glow-scrivened-steel]
 tint = { core = "gold-6", glow = "gold-4", accent = "obsidian-3" }
 lean = { toward = "gold-5", by = 0.3 }
 outer = "gold-4"
 pattern = "runes"
-body = 1.9
+body = 1.0
 edge = 0.45
 rim = 0.25
 veil = 0.92
 heart = 1.4
 grime = 0.75
-halo = 1.35
+halo = 0.0
 halo_width = 0.17
 rag = 0.6
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
 cover = 0.45
 torn = 0.85
 pulse = [0.35, 1.0]
-trail = { emit = ["gw-rag"], speed = 7.5 }
-light = { brightness = 0.007, range = 2.1, flicker = 0.35, flicker_rate = 2.0 }
-shed = [{ emit = ["gw-burnt-flakes", "gw-soot"], from = 0.1 }]
+trail = { emit = ["gw-script-wake"], speed = 7.5 }
+light = { brightness = 0.01, range = 2.2, flicker = 0.35, flicker_rate = 1.2 }
+shed = [{ emit = ["gw-script-embers"] }]
 
 # Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
 # and great crystals have grown out of one edge of it, in a cluster below its
@@ -748,31 +750,34 @@ trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
 shed = [{ emit = ["gw-moon-grains"] }]
 
-# Pale Procession (epic): dead fire in ragged tongues, torn off a blade
-# gone black, more smoke than flame; scraps of it rise and go out.
+# Pale Procession (epic): a blade of old bone, a dead green light in its
+# cracks, cold ghost fire in ragged tongues on its edges, and pale shapes of
+# mist that walk up beside it in a file and leave at its point. `extra`:
+# seconds a walker takes, how many walk at once (the same as `cards`).
 [glows.glow-pale-procession]
-tint = { core = "sky-7", glow = "teal-4", accent = "teal-1" }
-lean = { toward = "teal-5", by = 0.3 }
-outer = "teal-4"
+tint = { core = "leaf-7", glow = "leaf-4", accent = "leaf-1" }
+lean = { toward = "stone-6", by = 0.3 }
+outer = "leaf-4"
 pattern = "spectral"
-body = 2.0
+body = 1.0
 edge = 0.4
 rim = 0.25
 veil = 0.96
 heart = 1.3
 grime = 0.3
-halo = 1.6
+halo = 0.0
 halo_width = 0.28
 rag = 1.0
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 5, air = 1.0, extra = [7.0, 3.0, 0.0, 0.0] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
 pulse = [0.55, 2.4]
 dark = 0.15
 drift = 0.5
-trail = { emit = ["gw-rag"], speed = 7.5 }
-light = { brightness = 0.0075, range = 2.1, flicker = 0.55, flicker_rate = 8.0 }
-shed = [{ emit = ["gw-ghost-scraps", "gw-dark-wisps"] }]
+trail = { emit = ["gw-pale-wake"], speed = 7.5 }
+light = { brightness = 0.009, range = 2.3, flicker = 0.4, flicker_rate = 3.0 }
+shed = [{ emit = ["gw-pale-motes"], fog = true }]
 
 # Starless Maw (legendary): a hole in the air at the middle of the blade.
 # Light goes round it in a torn disc and in, scraps are dragged after it,
@@ -798,31 +803,33 @@ pulse = [0.35, 1.2]
 trail = { emit = ["gw-tear"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
 
-# Vigil Dawn (legendary): old gilding, scorched and lifting off in scraps,
-# and a light too strong for it breaking out behind, through every crack;
-# burning gold leaf in the widest and brightest air of them all.
+# Vigil Dawn (legendary): old gilding, scorched and lifting in scraps, and
+# white-gold light breaking out through every crack of it; slow broad rays fan
+# from the heel; burning leaf and dust in their light. `extra`: seconds a swell
+# takes along the blade; the rays' length (m), fan (rad) and brightness.
 [glows.glow-vigil-dawn]
 tint = { core = "sand-8", glow = "gold-4", accent = "obsidian-3" }
 lean = { toward = "gold-5", by = 0.35 }
 outer = "gold-4"
 pattern = "gilt"
-body = 2.1
+body = 1.0
 edge = 0.8
 rim = 0.35
 veil = 0.94
 heart = 1.6
 grime = 0.35
-halo = 1.9
+halo = 0.0
 halo_width = 0.25
 rag = 0.55
+coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 16, air = 1.0, extra = [5.0, 0.6, 0.0, 2.3] }
 cover = 0.4
 torn = 0.75
 flow = 0.05
 pulse = [0.35, 1.2]
 drift = 0.12
-trail = { emit = ["gw-rag", "gw-rag-dark"], speed = 7.5 }
-light = { brightness = 0.014, range = 2.8, flicker = 0.25, flicker_rate = 1.6 }
-shed = [{ emit = ["gw-gilt-scraps", "gw-forge-sparks"] }]
+trail = { emit = ["gw-dawn-wake"], speed = 7.5 }
+light = { brightness = 0.022, range = 3.2, flicker = 0.18, flicker_rate = 0.8 }
+shed = [{ emit = ["gw-dawn-dust"], fog = true }, { emit = ["gw-dawn-embers"] }]
 
 # --- What infusions trail, shed, hold and strike (ADR 0150, 0196). A trail
 # is short, narrow and in rags, and only a real swing makes one: `speed` is
@@ -929,6 +936,145 @@ alpha = [0.0, 0.8, 0.0]
 dissolve = [0.3, 0.55, 0.98]
 noise_scale = 2.0
 edge = 0.7
+
+# Sparks the size of a pinhead off the sign being cut.
+[emitters.gw-script-embers]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 70.0
+rate = 14
+life = [0.35, 0.9]
+speed = [0.04, 0.2]
+drag = 0.6
+gravity = -0.1
+spin = [-2.0, 2.0]
+size = [0.004, 0.002]
+size_jitter = 0.7
+color = ["gold-4", "ember-3"]
+hot = "gold-6"
+brightness = [5.0, 2.5, 0.4]
+nearer = 0.02
+
+# Dust that hangs in the rays and turns.
+[emitters.gw-dawn-dust]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.13
+direction = "random"
+rate = 40
+life = [0.5, 0.9]
+speed = [0.01, 0.07]
+drag = 0.6
+gravity = -0.04
+spin = [-0.6, 0.6]
+size = [0.0026, 0.0022]
+size_jitter = 0.8
+color = ["gold-5", "sand-7"]
+hot = "sand-8"
+brightness = [0.0, 3.4, 0.9, 2.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+nearer = 0.02
+
+# Crumbs of leaf, burning as they rise.
+[emitters.gw-dawn-embers]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 70.0
+rate = 12
+life = [0.35, 0.9]
+speed = [0.05, 0.24]
+drag = 0.6
+gravity = -0.12
+spin = [-2.0, 2.0]
+size = [0.007, 0.003]
+size_jitter = 0.7
+color = ["gold-5", "gold-3"]
+hot = "sand-8"
+brightness = [6.0, 3.0, 0.5]
+nearer = 0.02
+
+# Dim motes that rise with Pale Procession's walkers.
+[emitters.gw-pale-motes]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.09
+direction = "up"
+cone = 40.0
+rate = 12
+life = [0.5, 0.9]
+speed = [0.04, 0.16]
+drag = 0.4
+gravity = -0.08
+spin = [-0.6, 0.6]
+size = [0.0036, 0.0026]
+size_jitter = 0.7
+color = ["leaf-6"]
+hot = "leaf-7"
+brightness = [0.0, 2.6, 1.0, 1.8]
+alpha = [1.0, 1.0, 0.7, 0.0]
+nearer = 0.02
+
+# Scrivened Steel's swing: a faint sheet close behind the blade, no arc.
+[emitters.gw-script-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.04, 0.04]
+size = [0.42, 0.4]
+tip = 0.14
+uv_metres = 0.5
+color = ["obsidian-2"]
+hot = "gold-4"
+brightness = [1.0, 0.7]
+alpha = [0.2, 0.0]
+dissolve = [0.2, 0.9]
+noise_scale = 2.4
+tail_dissolve = 0.7
+
+# Vigil Dawn's swing: a faint sheet close behind the blade, no arc.
+[emitters.gw-dawn-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.03, 0.03]
+size = [0.42, 0.4]
+tip = 0.14
+uv_metres = 0.5
+color = ["gold-4"]
+hot = "sand-8"
+brightness = [1.0, 0.7]
+alpha = [0.06, 0.0]
+dissolve = [0.2, 0.9]
+noise_scale = 2.4
+tail_dissolve = 0.7
+
+# Pale Procession's swing: a faint sheet close behind the blade, no arc.
+[emitters.gw-pale-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.04, 0.04]
+size = [0.42, 0.4]
+tip = 0.14
+uv_metres = 0.5
+color = ["leaf-4"]
+hot = "leaf-7"
+brightness = [1.1, 0.8]
+alpha = [0.2, 0.0]
+dissolve = [0.2, 0.9]
+noise_scale = 2.4
+tail_dissolve = 0.7
 
 # Cold fog that wells off the frozen blade, sinks and thins (ADR 0200): two
 # clouds solved in Blender (scripts/vfx/sim_fog.py). Lit blue where it leaves
@@ -1228,26 +1374,6 @@ hot = "glow"
 brightness = [1.0]
 alpha = [0.0, 0.95, 0.8, 0.0]
 
-# Burnt flakes lifting off cut letters, going out as they turn.
-[emitters.gw-burnt-flakes]
-kind = "particles"
-sprite = "fleck"
-shape = "line"
-radius = 0.012
-direction = "up"
-cone = 50.0
-rate = 5
-life = [0.3, 0.7]
-speed = [0.06, 0.28]
-gravity = -0.1
-spin = [-3.0, 3.0]
-size = [0.026, 0.014]
-size_jitter = 0.6
-color = ["glow", "ember-4", "ember-2"]
-hot = "core"
-brightness = [2.4, 1.2, 0.2]
-cover = 0.7
-
 # Cinders breaking out of the cracks, cooling as they go.
 [emitters.gw-cinders]
 kind = "particles"
@@ -1374,50 +1500,6 @@ color = ["stone-7"]
 hot = "sky-8"
 brightness = [0.0, 1.0, 0.5, 0.7]
 alpha = [1.0, 1.0, 0.8, 0.0]
-
-# Rags of dead fire torn off and rising, eaten away as they go.
-[emitters.gw-ghost-scraps]
-kind = "particles"
-sprite = "flame-scrap"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 30.0
-rate = 9
-life = [0.22, 0.5]
-speed = [0.2, 0.55]
-gravity = -0.3
-align = "upright"
-size = [0.04, 0.09, 0.07]
-size_jitter = 0.6
-color = ["glow", "accent"]
-hot = "core"
-brightness = [1.4, 0.8, 0.2]
-dissolve = [0.35, 0.6, 0.98]
-noise_scale = 2.2
-edge = 0.6
-cover = 0.6
-
-# Burning scraps of gold leaf lifting off, turning and going out.
-[emitters.gw-gilt-scraps]
-kind = "particles"
-sprite = "fleck"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 45.0
-rate = 9
-life = [0.35, 0.85]
-speed = [0.1, 0.4]
-gravity = -0.15
-drag = 0.5
-spin = [-4.0, 4.0]
-size = [0.042, 0.022]
-size_jitter = 0.7
-color = ["glow", "gold-3", "ember-2"]
-hot = "core"
-brightness = [2.6, 1.4, 0.2]
-cover = 0.7
 
 # A sheet of blood drawn out behind a swing: wet, torn, joined to the blade.
 [emitters.gw-blood-sheet]
