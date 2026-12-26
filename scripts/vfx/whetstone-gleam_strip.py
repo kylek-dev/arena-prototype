@@ -51,7 +51,13 @@ def main():
     bevel = np.clip(where + 0.5, 0, 1)
     lip = np.exp(-((where / 1.6) ** 2))
 
-    coarse = 0.75 * scores(0.42, 0.9, 130) + 0.45 * scores(0.36, 1.9, 90) + 0.13 * scores(-0.30, 0.8, 60)
+    # Strokes of a hand: each patch has its own angle, depth and length, and
+    # between them the steel is nearly smooth.
+    coarse = np.zeros((H, W))
+    for slope, wide, long, much in ((0.42, 0.9, 130, 0.9), (0.27, 1.5, 55, 0.8), (0.60, 1.1, 34, 0.8), (0.36, 2.2, 90, 0.6), (-0.22, 0.8, 45, 0.45)):
+        coarse += much * scores(slope, wide, long) * np.clip(0.15 + 0.55 * noise(110, 70) + 0.3 * noise(26, 18), 0, 1.5)
+    smooth = np.clip(0.6 + 0.75 * noise(90, 46), 0.06, 1.15)
+    coarse *= smooth
     fine = 0.5 * scores(0.12, 0.6, 160) + 0.25 * scores(0.16, 1.1, 70)
     # Bands where the stone bit harder.
     bite = np.clip(0.75 + 0.3 * scores(0.42, 26, 200), 0.3, 1.5)
@@ -62,14 +68,14 @@ def main():
     ground = coarse * bite * (1 - bevel) + fine * 0.55 * bevel
 
     # Oil: broad and dark, thicker where it ran together, wiped along the blade.
-    run = 0.7 * noise(150, 40) + 0.5 * noise(60, 16) + 0.18 * noise(18, 3)
-    oil = np.clip((run - 0.1) / 2.0, 0, 1)
+    run = 0.75 * noise(170, 13) + 0.45 * noise(60, 7) + 0.18 * noise(18, 3)
+    oil = np.clip((run - 1.15) / 0.9, 0, 1)
     beads = np.clip((noise(4, 4) - 2.6) * 2.2, 0, 1) * np.clip(run + 0.6, 0, 1)
     oil = np.clip(oil + 0.7 * beads, 0, 1) * (1 - 0.8 * bevel)
 
     height = 0.5 + 0.085 * ground - 0.30 * gouges - 0.28 * pits + 0.10 * lip
     tone = 0.46 + 0.055 * ground + 0.03 * noise(120, 60) - 0.20 * gouges - 0.24 * pits + 0.13 * bevel + 0.12 * lip
-    tone = tone * (1 - 0.34 * oil)
+    tone = tone * (1 - 0.2 * oil)
     stain = 0.5 + 0.5 * np.clip(noise(90, 45), -1, 1)
     hue = np.array([0.985, 1.0, 1.03]) * (1 - stain[..., None] * 0.5) + np.array([1.02, 1.0, 0.965]) * stain[..., None] * 0.5
     color = np.clip(tone[..., None] * hue, 0, 1)

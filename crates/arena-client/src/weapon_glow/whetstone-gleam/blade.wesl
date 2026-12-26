@@ -1,8 +1,8 @@
 // Whetstone Gleam: the blade (ADR 0200, `blade.rs`), bare steel fresh off a
 // coarse stone (scripts/vfx/whetstone-gleam_strip.py) as Bevy's own material,
 // lit by the scene. Light lies along ground steel in a band across the scores,
-// so that is added to what the scene gives; and now and then one dull glint
-// goes up the blade. No light of its own. Data painting: R height, G how
+// so that is added to what the scene gives; and every few seconds a hard glint
+// runs up the edge. No other light of its own. Data painting: R height, G how
 // rough, B oil, A the bevel.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
@@ -16,7 +16,7 @@ struct Inside {
     // How bright the glint, how bright the bevel, how deep the scores, how
     // thick the oil.
     look: vec4<f32>,
-    // x: seconds from one glint to the next.
+    // x: seconds from one glint to the next, about.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
@@ -28,6 +28,11 @@ const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
 fn drawn(t: vec3<f32>, v: vec3<f32>, to: vec3<f32>, tight: f32) -> f32 {
     let along = dot(t, normalize(v + to));
     return pow(sqrt(max(1.0 - along * along, 0.0)), tight);
+}
+
+// Behind the glint's head only.
+fn step_down(x: f32) -> f32 {
+    return smoothstep(0.1, -0.1, x);
 }
 
 @fragment
@@ -76,7 +81,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Oil is dark and a little brown, with a breath of color at a slant.
     let slant = 1.0 - max(dot(ground, pbr.V), 0.0);
     let film = 0.5 + 0.5 * cos(vec3<f32>(0.0, 2.1, 4.2) + (data.b * 5.0 + slant * 7.0));
-    pbr.material.base_color = vec4<f32>(art * mix(vec3<f32>(0.74, 0.76, 0.79), vec3<f32>(0.50, 0.44, 0.37), oil) * mix(1.0, 0.95 + 0.5 * smoothstep(0.72, 1.0, abs(side)), bevel), 1.0);
+    pbr.material.base_color = vec4<f32>(art * mix(vec3<f32>(0.74, 0.76, 0.79), vec3<f32>(0.12, 0.12, 0.13), oil * 0.9) * mix(1.0, 0.62 + 0.3 * smoothstep(0.72, 1.0, abs(side)), bevel), 1.0);
     pbr.material.metallic = 0.94;
     pbr.material.perceptual_roughness = clamp(data.g, 0.12, 0.9);
     let lit = apply_pbr_lighting(pbr);
@@ -90,17 +95,31 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let band = drawn(normalize(line + scored * 0.8), pbr.V, sun.direction_to_light, 46.0) * faces
         + 0.35 * drawn(line, pbr.V, normalize(vec3<f32>(-0.6, 0.5, 0.6)), 30.0) * 0.5;
 
-    // One glint now and then, slow, dull, broken by the scores; the bevel
-    // takes it up brighter than the flat.
-    let turn = fract(globals.time / max(inside.extra.x, 1.0) + 0.15);
-    let at = in.uv_b.x + side * 0.10 - turn * 3.2 + 0.4;
-    let glint = exp(-at * at / 0.0045) * (0.25 + 0.75 * bevel) + 0.4 * exp(-at * at / 0.03) * bevel;
-    let edge = smoothstep(0.955, 1.0, abs(side));
+    // A hard glint runs up the edges from the guard to the point, at uneven
+    // times, broken by the scores; at the point the metal flashes once.
+    let span = max(inside.extra.x, 1.0);
+    let turn = floor(globals.time / span);
+    let late = fract(sin(turn * 12.9898) * 437.585) * 0.45;
+    let since = (fract(globals.time / span) - late) * span;
+    let head = since / 0.62;
+    // One edge runs before the other: across the flat it leans like a score.
+    let run = in.uv_b.x + side * 0.045 - head * 1.0;
+    let at = run / 0.022;
+    let trail = run / 0.13;
+    let runs = select(0.0, 1.0, head > 0.0 && head < 1.05) * smoothstep(0.03, 0.12, in.uv_b.x);
+    let broken = 0.25 + 1.5 * smoothstep(0.44, 0.58, data.r);
+    let rim = smoothstep(0.80, 0.97, abs(side));
+    let glint = runs * (exp(-at * at) * (0.05 + 0.3 * bevel + 2.6 * rim) + 0.5 * exp(-trail * trail) * step_down(trail) * (0.3 * bevel + rim)) * broken;
+    let last = (since - 0.62) / 0.07;
+    let far = (in.uv_b.x - 0.95) / 0.035;
+    let flash = exp(-last * last) * exp(-far * far) * (0.3 + 0.7 * bevel) * broken;
+    // The very edge is fresh: thin, and always the brightest line.
+    let edge = smoothstep(0.925, 0.965, abs(side));
 
-    let light = (strong + 0.05) * band * grain * gray * 1.15 * (1.0 - 0.55 * oil)
-        + vec3<f32>(0.90, 0.95, 1.0) * glint * grain * gray * 1.5 * inside.look.x
-        + (strong * 0.35 + 0.05) * edge * (0.5 + gray) * inside.look.y
-        + film * oil * (0.02 + 0.16 * slant * slant) * (0.3 + faces) * strong;
+    let light = (strong + 0.05) * band * grain * gray * (1.0 + 1.6 * rim) * (1.0 - 0.8 * oil)
+        + vec3<f32>(1.0, 0.97, 0.90) * (glint * 2.6 + flash * 7.0) * inside.look.x
+        + (strong * 0.6 + 0.42) * edge * (0.6 + 0.8 * gray) * inside.look.y
+        + film * oil * (0.02 + 0.20 * slant * slant) * (0.3 + faces) * strong;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
