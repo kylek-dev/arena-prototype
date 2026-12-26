@@ -70,6 +70,8 @@ struct Kept {
 }
 
 struct Trial {
+    /// What the renderer said of it.
+    fault: Option<String>,
     text: String,
     frames: u32,
     seconds: f32,
@@ -323,6 +325,7 @@ fn take(
                     frames: 0,
                     seconds: 0.0,
                     told: false,
+                    fault: None,
                 });
             }
             Message::Asset(path) => {
@@ -381,7 +384,11 @@ fn settle(
         };
         trial.frames += 1;
         trial.seconds += time.delta_secs();
-        let found = seen[k].fault.clone().or_else(|| told.clone());
+        // One told before the trial can be judged is not told again.
+        if trial.fault.is_none() && *quiet <= 0.0 {
+            trial.fault.clone_from(&told);
+        }
+        let found = seen[k].fault.clone().or_else(|| trial.fault.clone());
         heard |= told.is_some();
         match judge(trial, seen[k].waiting, found) {
             Verdict::Wait => {}
@@ -423,6 +430,7 @@ mod tests {
             frames,
             seconds,
             told,
+            fault: None,
         }
     }
 
