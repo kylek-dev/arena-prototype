@@ -422,7 +422,7 @@ veil = 0.92
 heart = 1.5
 grime = 0.55
 trail = { emit = ["gw-ember-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, extra = [1.0, 20.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, cards = 15, air = 1.0, extra = [1.0, 20.0, 0.0, 0.0] }
 halo = 0.0
 halo_width = 0.22
 rag = 0.8
@@ -431,7 +431,7 @@ torn = 0.8
 flow = 0.08
 pulse = [0.45, 1.6]
 light = { brightness = 0.011, range = 2.2, flicker = 0.3, flicker_rate = 5.0, at = 0.7 }
-shed = [{ emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
+shed = [{ emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
 
 # Rime Whisper (rare): black ice over the steel, clouded in places and
 # split by old cracks, a cold blue light lying deep in it; fog sinks from
@@ -906,6 +906,32 @@ hot = "gold-2"
 brightness = [1.8, 0.8, 0.6]
 alpha = [0.0, 1.0, 1.0, 0.0]
 nearer = 0.02
+
+# What has burnt: thin dark smoke. It stays behind a runner and lies along the
+# way of a swing. (The fire itself is on cards, `ember-temper/air.wesl`.)
+
+[emitters.gw-ember-smoke]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 24.0
+rate = 5
+life = [0.5, 0.8]
+speed = [0.15, 0.35]
+gravity = -0.35
+drag = 0.5
+align = "upright"
+size = [0.09, 0.15, 0.2]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-5", "obsidian-6"]
+hot = "ember-2"
+wash = 0.3
+brightness = [1.0, 0.7, 0.6]
+alpha = [0.0, 0.42, 0.28, 0.0]
+nearer = -0.09
 
 # What a swing leaves: a smear of heat. It fades before it tears into threads.
 
