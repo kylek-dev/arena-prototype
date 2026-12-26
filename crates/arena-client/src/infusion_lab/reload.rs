@@ -58,6 +58,8 @@ const SHADERS: [Source; 3] = [
 /// Seconds a new shader has to show no fault before it is the one gone back
 /// to: a WebGPU driver tells its faults some frames later.
 const TRIAL: f32 = 1.0;
+/// Seconds after a refusal in which faults may still be of what was refused.
+const QUIET: f32 = 0.5;
 /// Frames before its pipelines can be asked about: the render world runs one
 /// behind.
 const FRAMES: u32 = 4;
@@ -67,6 +69,8 @@ struct Kept {
     handle: Handle<Shader>,
     good: String,
     trial: Option<Trial>,
+    /// The last one refused, until another is saved, and why.
+    refused: Option<(String, String)>,
 }
 
 struct Trial {
@@ -160,6 +164,7 @@ fn find(mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>) {
         handle: server.load(source.embedded),
         good: source.built.to_owned(),
         trial: None,
+        refused: None,
     });
     let mut seen = seen.0.lock().unwrap_or_else(PoisonError::into_inner);
     for (seen, kept) in seen.iter_mut().zip(&kept) {
@@ -316,9 +321,20 @@ fn take(
                 };
                 let kept = &mut shaders.0[k];
                 if kept.trial.is_none() && kept.good == text {
+                    kept.refused = None;
                     report(&path, &[]);
                     continue;
                 }
+                // One save may be told twice.
+                if kept.refused.as_ref().is_some_and(|(bad, _)| *bad == text)
+                    || kept.trial.as_ref().is_some_and(|trial| trial.text == text)
+                {
+                    if let Some((_, error)) = &kept.refused {
+                        report(&path, std::slice::from_ref(error));
+                    }
+                    continue;
+                }
+                kept.refused = None;
                 put(&mut sources, k, kept, &text);
                 kept.trial = Some(Trial {
                     text,
@@ -382,10 +398,14 @@ fn settle(
         let Some(trial) = &mut kept.trial else {
             continue;
         };
+        // What comes in now may still be of the one refused before it.
+        if *quiet > 0.0 {
+            continue;
+        }
         trial.frames += 1;
         trial.seconds += time.delta_secs();
         // One told before the trial can be judged is not told again.
-        if trial.fault.is_none() && *quiet <= 0.0 {
+        if trial.fault.is_none() {
             trial.fault.clone_from(&told);
         }
         let found = seen[k].fault.clone().or_else(|| trial.fault.clone());
@@ -401,9 +421,10 @@ fn settle(
                 kept.trial = None;
             }
             Verdict::Refuse(error) => {
-                kept.trial = None;
+                let bad = kept.trial.take().map(|trial| trial.text);
+                kept.refused = bad.map(|bad| (bad, error.clone()));
                 // What it drew meanwhile still comes in as faults.
-                *quiet = TRIAL;
+                *quiet = QUIET;
                 let good = kept.good.clone();
                 put(&mut sources, k, kept, &good);
                 report(SHADERS[k].path, &[error]);

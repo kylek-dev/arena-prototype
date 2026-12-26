@@ -121,10 +121,9 @@ impl Background {
     /// What is seen past the floor, where the sky is not.
     fn far(self) -> Color {
         palette::color(match self {
-            // No swatch is without a tint, and a tint is what these are for
-            // being without.
-            Self::Dark => return Color::linear_rgb(0.02, 0.02, 0.02),
-            Self::Grey => return Color::linear_rgb(0.18, 0.18, 0.18),
+            // The swatches with next to no tint.
+            Self::Dark => palette::ASH_1,
+            Self::Grey => palette::HAIR_GREY,
             Self::Pale => palette::SAND_6,
             Self::Stone => palette::NIGHT_2,
             Self::Arena => palette::SKY_7,
