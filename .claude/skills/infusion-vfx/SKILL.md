@@ -24,7 +24,7 @@ Then write, before any building:
 | --- | --- | --- |
 | blade | frosted ice, teal depths, bright edges | a painted strip, lit by the scene (`blade.wesl`) |
 | on the edges | feathers of frost | a painting on see-through sheets on the outline (`fringe.wesl`) |
-| round the blade | (none: the fog does it) | one quad that faces the camera, the kind's own shader (`air.wesl`): bolts, coils, rays |
+| round the blade | (none: the fog does it) | cards the infusion's own shader sets out (`air.wesl`): bolts, a disc, letters, rays |
 | the air | thick cold fog that sinks | simulated clouds as flipbooks, shed by emitters |
 | bits | ice dust, a glint now and then | emitters, few and small |
 | light | on the hand and the floor | `light` |
@@ -43,9 +43,14 @@ Each infusion lives in its own files, so several can be made at once:
 - `crates/arena-client/src/weapon_glow/<id>/{blade,fringe,air}.wesl`
 - `assets/textures/infusions/<id>-{color,data,fringe,air}.png`
 
-<!-- FIELDS: main fills in the exact names, limits and defaults of `coat`, `fringe` and `air`, what each shader is given, and the texture channels. -->
+    coat = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, cards = 2, air = 1.0, extra = [0.0, 0.0, 0.0, 0.0] }
 
-    coat = { kind = "<id>", light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, extra = [0, 0, 0, 0], fringe = { ... } }
+- `light`, `edge`, `relief`, `depth` (0 to 4): the blade's own numbers. `extra` (four, -20 to 20): free for your shaders.
+- The sheets: `fringe` how bright (0: none), `reach`; in blade widths `tall` (0.38) and `long` (4.0), the painting's height and length; `open` (0.42 rad) how far the two sheets of an edge lean apart; `from` (0.1) where they begin along the blade.
+- The cards: `cards` how many (0 to 16, 0: none), `air` how bright. `air.wesl` has the vertex stage too: it sets each card where and how large it wants (along a bolt, flat like a disc, walking up the blade) or folds it away. The template turns one card about the blade to the eye.
+- With a `coat` the old shell is gone; set `halo = 0.0` to be rid of the old aura as well. `pattern`, `air = { form }` and the rest of the old numbers then do nothing.
+- Every shader has `globals.time`; the templates' comments name each input. A blade without its paintings loaded is bare steel.
+- Paintings: `-color` sRGB and `-data` linear, 768 x 2400, across is across the blade with both edges whole, down goes round; data R height, G light from the depths, B crust on top (you may use them otherwise). `-fringe` sRGB on black, 2048 x 256, its bottom row the edge, across goes round. `-air` sRGB, any size to 2048, an atlas if you like. They load when somebody first wears the infusion.
 
 **Saving any of these shows in the open lab at once; only Rust needs an engine build** (`scripts/build-engine.sh`, under the lock). A bad file changes nothing and the page says why. Shared files (`assets/vfx/sheets.png`, `effects.png`, `fx.wesl`, Rust) belong to whoever coordinates: ask instead of editing. The flipbooks there are to be used by all, in any colour: `fog-well`, `fog-curl`, `smoke`, `dust-roll`, `fire-lick`, `fire-burst`.
 

@@ -1,7 +1,7 @@
 """Make the frozen blade's strip (ADR 0200, Hoarfrost Creep) from one painting.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
-        scripts/vfx/pack_rime.py PAINTING.png
+        scripts/vfx/pack_rime.py PAINTING.png [INFUSION]
 
 The painting is a flat piece of frosted blade, frost along its left and right
 edges. It and its mirror image (left for right) are laid one under the other,
@@ -23,6 +23,7 @@ from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
+ID = sys.argv[2] if len(sys.argv) > 2 else "hoarfrost-creep"
 JOIN = 170
 SIZE = (768, 2400)
 
@@ -57,7 +58,7 @@ def main():
     half = piece.shape[0] // 2
     strip = strip[half : strip.shape[0] - (piece.shape[0] - half)]
     color = Image.fromarray((strip * 255 + 0.5).astype(np.uint8)).resize(SIZE, Image.LANCZOS)
-    color.save(OUT / "hoarfrost-creep-color.png", optimize=True)
+    color.save(OUT / f"{ID}-color.png", optimize=True)
 
     c = np.asarray(color, np.float32) / 255
     wrap = ("wrap", "nearest")
@@ -72,7 +73,7 @@ def main():
     fine = light - gaussian_filter(light, 14, mode=wrap)
     height = np.clip(0.35 + 1.1 * fine + 0.4 * gaussian_filter(frost, 2, mode=wrap), 0, 1)
     data = np.dstack([height, glow, frost])
-    Image.fromarray((data * 255 + 0.5).astype(np.uint8)).save(OUT / "hoarfrost-creep-data.png", optimize=True)
+    Image.fromarray((data * 255 + 0.5).astype(np.uint8)).save(OUT / f"{ID}-data.png", optimize=True)
     print(color.size, [round(float(data[..., k].mean()), 3) for k in range(3)])
 
 

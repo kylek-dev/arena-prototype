@@ -1,7 +1,7 @@
 """Make the frost on a frozen blade's edges (ADR 0200) from one painting.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
-        scripts/vfx/pack_fringe.py PAINTING.png ROOT_ROW
+        scripts/vfx/pack_fringe.py PAINTING.png ROOT_ROW [INFUSION]
 
 The painting is frost growing up out of a straight line, on black. What stands
 over ROOT_ROW and its mirror image, side by side, go round without a join. The
@@ -16,7 +16,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions/hoarfrost-creep-fringe.png"
+ID = sys.argv[3] if len(sys.argv) > 3 else "hoarfrost-creep"
+OUT = Path(__file__).resolve().parents[2] / f"assets/textures/infusions/{ID}-fringe.png"
 TALL = 256
 SIZE = (2048, 256)
 
