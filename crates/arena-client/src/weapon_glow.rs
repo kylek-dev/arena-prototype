@@ -83,7 +83,7 @@ const DAGGER: f32 = 0.3;
 /// How many times more a blade sheds while it swings.
 const SWUNG: f32 = 6.0;
 /// And how many times more fog, which is to be one smear along its way.
-const SMEARED: f32 = 14.0;
+const SMEARED: f32 = 8.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
 pub(crate) const GLOW: &str = "Glow";
