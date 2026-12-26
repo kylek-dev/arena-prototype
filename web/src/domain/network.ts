@@ -56,6 +56,9 @@ export type NetworkStatus = {
   /** Milliseconds left before a counting-down match starts (ADR 0061);
    * `null` (or absent, from older clients) when none is running. */
   countdownMs?: number | null;
+  /** While a match waits for its players to load the map (ADR 0201): who
+   * has, in the snapshot's order of units, and how long it still waits. */
+  loading?: { loaded: boolean[]; ms: number } | null;
 };
 
 export type LinkPhase = "idle" | "connecting" | "open" | "reconnecting" | "ended";
@@ -161,7 +164,14 @@ export function matchMessage(
       if (!state.status || state.status.phase === "connecting")
         return { text: "Joining the match…", tone: "info", action: null };
       if (state.status.phase === "waiting") {
-        const count = attendance ? ` (${attendance.joined} of ${attendance.seats} joined)` : "";
+        const loaded = state.status.loading?.loaded;
+        const everyoneIn = !attendance || attendance.joined === attendance.seats;
+        const count =
+          loaded && everyoneIn
+            ? ` (${loaded.filter(Boolean).length} of ${loaded.length} loaded)`
+            : attendance
+              ? ` (${attendance.joined} of ${attendance.seats} joined)`
+              : "";
         const counting =
           state.status.countdownMs !== null && state.status.countdownMs !== undefined;
         if (state.status.spectator) {
@@ -246,7 +256,7 @@ export function countdownSeconds(deadline: number | null, now: number): number |
 }
 
 /** Must match `arena_protocol::PROTOCOL_VERSION`. */
-export const PROTOCOL_VERSION = 58;
+export const PROTOCOL_VERSION = 59;
 /** `ServerMessage::Error` codes in declaration order (`[3, index]`). */
 export const ERROR_CODES = [
   "VersionMismatch",
@@ -419,6 +429,12 @@ export function isCountdown(frame: Uint8Array) {
   return frame.length > 0 && frame[0] === 10;
 }
 
+/** Who has loaded a match's map (`ServerMessage::Loading`, variant 13, ADR
+ * 0201): only the newest matters. */
+export function isLoading(frame: Uint8Array) {
+  return frame.length > 0 && frame[0] === 13;
+}
+
 /** The free casts this player spent before joining again
  * (`ServerMessage::FreeCastsSpent`, variant 11, ADR 0114): kept when the
  * queue overflows, as it is sent once. */
@@ -527,7 +543,15 @@ export function parseStatus(value: unknown): NetworkStatus | null {
     !count(v.stepsPerSecond) ||
     !count(v.sentPerSecond) ||
     !optionalNumber(v.tickRate) ||
-    !(v.countdownMs === undefined || v.countdownMs === null || count(v.countdownMs))
+    !(v.countdownMs === undefined || v.countdownMs === null || count(v.countdownMs)) ||
+    !(
+      v.loading === undefined ||
+      v.loading === null ||
+      (Array.isArray(v.loading.loaded) &&
+        v.loading.loaded.length <= MAX_SEATS &&
+        v.loading.loaded.every((loaded) => typeof loaded === "boolean") &&
+        count(v.loading.ms))
+    )
   )
     return null;
   return v;

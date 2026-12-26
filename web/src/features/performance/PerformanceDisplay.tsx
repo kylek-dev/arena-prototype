@@ -69,7 +69,7 @@ function Readout() {
   const pingShown = !linked ? "—" : lastPing === null ? "…" : String(Math.round(lastPing));
   return (
     <div
-      className="perf"
+      className="perf kit-plate"
       role="status"
       // The game's own menu, not the browser's: edit its place, or hide it.
       onContextMenu={(e) => {

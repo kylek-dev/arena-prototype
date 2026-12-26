@@ -365,6 +365,30 @@ fn fnv_u64(mut hash: u64, value: u64) -> u64 {
 mod tests {
     use super::*;
 
+    /// Bots find each other and finish on every map the server may play,
+    /// the middle of the floor being inside a cover on one of them.
+    #[test]
+    fn bots_finish_rounds_on_every_map() {
+        for map in arena_map::built_ins() {
+            for team_size in [2, 3] {
+                for class in [Class::Gladiator, Class::Riftcaller] {
+                    let config = HeadlessConfig {
+                        matches: 12,
+                        team_size,
+                        map_name: map.id.into(),
+                        classes: [class; 2],
+                        ..HeadlessConfig::default()
+                    };
+                    let outcomes = run_matches(&map.map.layout, &config).unwrap().outcomes;
+                    let on = format!("{} {team_size} {class:?}: {outcomes:?}", map.id);
+                    assert_eq!(outcomes.time_limit_draws, 0, "{on}");
+                    // Neither side is always the losing one.
+                    assert!(outcomes.team0_wins.min(outcomes.team1_wins) > 0, "{on}");
+                }
+            }
+        }
+    }
+
     #[test]
     fn headless_batch_is_deterministic_and_emits_valid_json() {
         let map = arena_map::colosseum();
@@ -571,7 +595,7 @@ mod tests {
         let report = run_matches(
             &layout,
             &HeadlessConfig {
-                matches: 6,
+                matches: 40,
                 team_size: 2,
                 round_ticks: 60 * TICKS_PER_SECOND,
                 seed: 5,
@@ -582,7 +606,7 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(report.outcomes.matches_finished, 6);
+        assert_eq!(report.outcomes.matches_finished, 40);
         assert!(
             report.combat.los_blocks > 0,
             "expected LOS blocks around central pillar: {:?}",

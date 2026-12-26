@@ -378,6 +378,11 @@ pub(crate) struct Glowing {
     lag: Lag,
 }
 
+/// The glow of a weapon that is nobody's, whatever its fighter wears: the
+/// infusion lab's (ADR 0206).
+#[derive(Component)]
+pub(crate) struct OwnGlow(pub Option<String>);
+
 /// A twin drawing a mesh of a weapon's glowing part, or the aura round it,
 /// in a [`GlowMaterial`].
 #[derive(Component)]
@@ -426,7 +431,7 @@ pub(crate) fn dress(
     mut meshes: ResMut<Assets<Mesh>>,
     mut made: ResMut<Assets<GlowMaterial>>,
     (quarry, ices): (Res<crystals::Quarry>, Option<ResMut<Assets<crystals::Ice>>>),
-    mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>)>,
+    mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>, Option<&OwnGlow>)>,
     children: Query<&Children>,
     parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
     placed: Query<(&Transform, Option<&ChildOf>)>,
@@ -434,15 +439,12 @@ pub(crate) fn dress(
 ) {
     let registry = Registry::embedded();
     let mut ices = ices;
-    for (entity, weapon, glowing) in &mut weapons {
-        let wanted = wanted(
-            registry,
-            &trying,
-            &desired,
-            &practice,
-            weapon.actor(),
-            weapon.side(),
-        );
+    for (entity, weapon, glowing, own) in &mut weapons {
+        let worn = || {
+            let (actor, side) = (weapon.actor(), weapon.side());
+            wanted(registry, &trying, &desired, &practice, actor, side)
+        };
+        let wanted = own.map_or_else(worn, |own| registry.glow_named(own.0.as_deref()?));
         let mut glowing = match (glowing, wanted) {
             (Some(glowing), Some(glow)) if glowing.glow == glow && glowing.dressed => {
                 // A reloaded file may have changed how it shines.

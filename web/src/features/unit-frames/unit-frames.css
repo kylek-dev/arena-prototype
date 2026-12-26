@@ -152,7 +152,11 @@
 .opponent-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+}
+/* The px between two frames (ADR 0202), part of it the room each frame keeps
+   for its cast bar. */
+.opponent-list > * + * {
+  margin-top: calc(var(--list-gap, 41px) - 33px);
 }
 .unit-entry {
   padding: 0;
@@ -671,7 +675,8 @@
     color-mix(in srgb, var(--spark) 35%, transparent),
     transparent
   );
-  animation: bar-spark-flicker 1.8s ease-in-out infinite;
+  /* Its flicker is written ten times a second (spark-flicker.ts): Chrome
+     restyles a running animation at every frame (ADR 0204). */
 }
 .bar-spark::before {
   content: "";
@@ -713,11 +718,6 @@
 :is(.resource-fill, .second-resource-fill) .bar-spark::after,
 .cast-fill .bar-spark::after {
   height: calc(100% + 2px);
-}
-@keyframes bar-spark-flicker {
-  50% {
-    opacity: 0.7;
-  }
 }
 
 /* A heal: the health grows, with a pale wave running ahead of it. */
@@ -761,6 +761,7 @@
   top: 0;
   bottom: 0;
   border-radius: 0 2px 2px 0;
+  transform-origin: 0 50%;
   background: linear-gradient(180deg, var(--pal-gold-5), var(--pal-ember-4));
   box-shadow: 0 0 10px color-mix(in srgb, var(--pal-ember-4) 60%, transparent);
   pointer-events: none;
@@ -785,7 +786,7 @@
 }
 @keyframes health-trail-drain {
   to {
-    width: 0;
+    transform: scaleX(0);
     opacity: 0.2;
   }
 }
@@ -1169,7 +1170,7 @@
    outer edge to the bars' far end (the bars' width alone was too narrow:
    the user's note of 2026-11-28); without the portrait, the frame's width
    less a small margin. */
-.unit-frame > :is(.cast-track, .cast-ending) {
+.unit-frame > .part-castBar:not(.arena-cast) {
   position: absolute;
   top: calc(100% + 2px);
   left: var(--cast-x);
@@ -1178,12 +1179,17 @@
   --cast-x: var(--socket-x);
   --cast-w: calc(var(--health-x) + var(--health-w) - var(--socket-x));
 }
-.unit-frame.bare > :is(.cast-track, .cast-ending) {
+.unit-frame.bare > .part-castBar:not(.arena-cast) {
   --cast-x: 3%;
   --cast-w: 94%;
 }
-.unit-frame.mirrored > :is(.cast-track, .cast-ending) {
+.unit-frame.mirrored > .part-castBar:not(.arena-cast) {
   left: calc(100% - var(--cast-x) - var(--cast-w));
+}
+.part-castBar > :is(.cast-track, .cast-ending) {
+  position: relative;
+  width: 100%;
+  margin: 0;
 }
 /* In the team and opponent lists every frame keeps room below for its
    cast bar, so a cast never pushes the frames under it or resizes the list. */
@@ -1199,7 +1205,6 @@
 /* Endless motion stops for players who ask for less; one-off reactions
    (heals, hits, cast endings) stay, as they carry information. */
 @media (prefers-reduced-motion: reduce) {
-  .bar-spark,
   .unit-frame.low-health :is(.health-track, .unit-socket),
   .unit-frame.low-resource .resource-track,
   .unit-entry[aria-pressed="true"] .unit-frame:is(.teammate, .opponent)::after {

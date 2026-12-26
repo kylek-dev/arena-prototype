@@ -266,7 +266,7 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
         <button
           ref={trigger}
           type="button"
-          className="account-menu-trigger"
+          className="account-menu-trigger kit-button"
           aria-haspopup="menu"
           aria-expanded={open}
           aria-label={`Account menu for ${me.handle}`}
@@ -284,7 +284,12 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
         </Button>
       )}
       {open && (
-        <div className="account-menu-list" role="menu" aria-label="Account" ref={list}>
+        <div
+          className="account-menu-list kit-tooltip kit-menu"
+          role="menu"
+          aria-label="Account"
+          ref={list}
+        >
           <button type="button" role="menuitem" onClick={() => choose("history")}>
             Match history…
           </button>
@@ -323,7 +328,7 @@ function AccountMenu({ account, me }: { account: Account; me: Me }) {
       )}
       {/* Refusals of the menu's own actions; dialogs show theirs inside. */}
       {error && !dialog && !busy && (
-        <div className="account-bar-notice" role="alert">
+        <div className="account-bar-notice kit-tooltip" role="alert">
           <Text size="1">{accountErrorText(error)}</Text>
           <Button size="1" variant="soft" color="gray" onClick={() => account.dismiss()}>
             OK
@@ -382,7 +387,7 @@ export function AccountBar() {
   const guest = queue ? guestHandle(queue.guest) : null;
   const notice =
     account && state.error && !state.busy ? (
-      <div className="account-bar-notice" role="alert">
+      <div className="account-bar-notice kit-tooltip" role="alert">
         <Text size="1">{accountErrorText(state.error)}</Text>
         <Button size="1" variant="soft" color="gray" onClick={() => account.dismiss()}>
           OK

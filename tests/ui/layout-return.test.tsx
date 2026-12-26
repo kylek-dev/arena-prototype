@@ -7,6 +7,7 @@ import { useStore } from "../../web/src/state/store";
 import { config, persistence, preferences } from "../../web/src/state/config";
 import { layoutReturn } from "../../web/src/state/layout-return";
 import { interaction, selectedLayout, setMode } from "../../web/src/state/session";
+import { openTab } from "./tabs";
 
 /** Settings while its panel is open and the layout editor while it is on,
  * as the app shows them. */
@@ -77,6 +78,7 @@ it("adds and removes action bars from the layout editor", () => {
   setMode("layout");
   render(<Screen />);
   const start = config().bars.length;
+  openTab("Action bars");
   const add = screen.getByRole("button", { name: "Add bar" });
   while (config().bars.length < 4) fireEvent.click(add);
   expect((add as HTMLButtonElement).disabled).toBe(true);

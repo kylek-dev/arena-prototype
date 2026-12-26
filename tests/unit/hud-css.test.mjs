@@ -141,7 +141,7 @@ test('a unit frame keeps its size when a cast bar appears, so it never moves', (
     'utf8',
   ).replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(css, /\.unit-frame:has\([^)]*cast/);
-  const hung = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
+  const hung = css.match(/\.unit-frame > \.part-castBar:not\(\.arena-cast\)\s*\{([^}]*)\}/)[1];
   assert.match(hung, /position:\s*absolute/);
   // Below the box, and below a second resource's trough (ADR 0094), which
   // a frame shows for as long as its unit has the class, not per cast.
@@ -191,7 +191,7 @@ test('cast fills sit inside the trough, and frame cast bars span the frame', () 
     track,
     /padding:\s*calc\(var\(--cast-s\) \* var\(--cast-trough-top\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-right\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-bottom\)\)\s*calc\(var\(--cast-s\) \* var\(--cast-trough-left\)\)/,
   );
-  const hanging = css.match(/\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{([^}]*)\}/)[1];
+  const hanging = css.match(/\.unit-frame > \.part-castBar:not\(\.arena-cast\)\s*\{([^}]*)\}/)[1];
   // From the portrait's outer edge to the bars' far end, not the bars' width.
   assert.match(hanging, /--cast-x:\s*var\(--socket-x\)/);
   assert.match(hanging, /--cast-w:\s*calc\(var\(--health-x\) \+ var\(--health-w\) - var\(--socket-x\)\)/);
@@ -446,7 +446,7 @@ test('a unit frame is the same size with and without a second resource (ADR 0094
   assert.match(trough, /position:\s*absolute;/);
   assert.match(trough, /left:\s*var\(--second-x\);[^]*top:\s*var\(--second-y\);[^]*width:\s*var\(--second-w\);[^]*height:\s*var\(--second-h\);/);
   assert.match(block('\\.unit-frame\\.mirrored \\.second-resource'), /left:\s*calc\(100% - var\(--second-x\) - var\(--second-w\)\);/);
-  assert.match(css, /\.unit-frame > :is\(\.cast-track, \.cast-ending\)\s*\{[^}]*top:\s*calc\(100% \+ 2px\);/);
+  assert.match(css, /\.unit-frame > \.part-castBar:not\(\.arena-cast\)\s*\{[^}]*top:\s*calc\(100% \+ 2px\);/);
   assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
 });
 
@@ -546,4 +546,24 @@ test("no rule clips a dock window itself: its tabs and shadow lie outside it (th
         for (const selector of selectors.split(','))
           assert.doesNotMatch(selector.trim(), itself, `${file}: ${selector.trim()} clips its window`);
   }
+});
+
+test('unit frames are as large as the default layout\'s test takes them to be (ADR 0202)', () => {
+  // tests/domain/default-layout.test.ts places frames of this size.
+  const read = (path) =>
+    readFileSync(new URL(`../../web/src/features/unit-frames/${path}`, import.meta.url), 'utf8').replace(
+      /\/\*[\s\S]*?\*\//g,
+      '',
+    );
+  const css = read('unit-frames.css');
+  const art = read('unit-frame-art.css');
+  assert.match(css, /width:\s*calc\(272px \* var\(--art-share\)\)/);
+  assert.match(css, /\.opponent-list \.unit-frame\s*\{\s*margin-bottom:\s*calc\(33px \+ var\(--second-room\)\);/);
+  assert.match(css, /margin-top:\s*calc\(var\(--list-gap, 41px\) - 33px\)/);
+  assert.match(css, /--cast-h:\s*29px;/);
+  assert.equal(Number(art.match(/--frame-tall:\s*([\d.]+);/)[1]), 0.35072);
+  // The two forms are painted nearly alike in shape: a few px at most.
+  const [, w, h] = art.match(/--art-ratio:\s*(\d+)\s*\/\s*(\d+);/).map(Number);
+  const room = 272 * 0.35072 - 272 / (w / h);
+  assert.ok(room >= 0 && room < 5, `room ${room}`);
 });

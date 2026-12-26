@@ -1,5 +1,5 @@
 import { inMatch as inMatchOf } from "../../domain/network";
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import {
   IDLE_QUEUE,
   LEFT_QUEUE_NOTICES,
@@ -52,7 +52,7 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
   const status = queueStatus(state, now);
   if (state.connection === "ended")
     return (
-      <div className={`queue-bar warning${centered ? " centered" : ""}`} role="status">
+      <div className={`queue-bar kit-plate warning${centered ? " centered" : ""}`} role="status">
         <span className="queue-bar-text">{endedText(state.ended)}</span>
         <Button size="1" variant="soft" color="gray" onClick={() => queue.dismiss()}>
           OK
@@ -61,7 +61,11 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
     );
   if (status)
     return (
-      <div className={`queue-bar${centered ? " centered" : ""}`} role="status" aria-label="Queue">
+      <div
+        className={`queue-bar kit-plate${centered ? " centered" : ""}`}
+        role="status"
+        aria-label="Queue"
+      >
         <span className="queue-pulse" aria-hidden="true" />
         <div className="queue-bar-body">
           <div className="queue-bar-head">
@@ -86,7 +90,7 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
   if (state.lobby && !lobbyOpen && !inMatch && !scoreboardOpen)
     return (
       <div
-        className={`queue-bar${centered ? " centered" : ""}`}
+        className={`queue-bar kit-plate${centered ? " centered" : ""}`}
         role="status"
         aria-label="Custom lobby"
       >
@@ -115,7 +119,7 @@ function Bar({ queue, centered }: { queue: Queue; centered: boolean }) {
     );
   if (state.phase === "idle" && state.notice && LEFT_QUEUE_NOTICES.has(state.notice))
     return (
-      <div className={`queue-bar warning${centered ? " centered" : ""}`} role="status">
+      <div className={`queue-bar kit-plate warning${centered ? " centered" : ""}`} role="status">
         <span className="queue-bar-text">{noticeText(state.notice)}</span>
         <Button size="1" variant="soft" color="gray" onClick={() => queue.dismiss()}>
           OK

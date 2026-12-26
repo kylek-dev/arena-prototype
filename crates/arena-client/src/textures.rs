@@ -237,6 +237,34 @@ pub fn hold_until_prepared(
     }
 }
 
+/// The same for an infusion's texture loaded again after an edit (the
+/// infusion lab, ADR 0206): Bevy tells of it as a change, not a new image.
+pub(crate) fn hold_changed_infusions(
+    mut events: MessageReader<AssetEvent<Image>>,
+    server: Res<AssetServer>,
+    mut images: ResMut<Assets<Image>>,
+    mut mips: ResMut<MipQueue>,
+) {
+    for event in events.read() {
+        let AssetEvent::Modified { id } = event else {
+            continue;
+        };
+        let id = *id;
+        let ours = server
+            .get_path(id)
+            .is_some_and(|path| path.path().starts_with("textures/infusions"));
+        // Once it has its mips, the change was ours.
+        if ours
+            && !mips.held.contains_key(&id)
+            && images.get(id).is_some_and(|image| wants_mips(image, true))
+            && let Some(mut image) = images.get_mut(id)
+        {
+            hold(&mut image, &mut mips.held, id);
+            mips.waiting.push_back((id, true));
+        }
+    }
+}
+
 /// Takes an image out of the render world, remembering its usage.
 fn hold(image: &mut Image, held: &mut HeldImages, id: AssetId<Image>) {
     if image.asset_usage.contains(RenderAssetUsages::RENDER_WORLD) {
@@ -311,6 +339,12 @@ pub struct MipQueue {
 impl MipQueue {
     pub fn is_empty(&self) -> bool {
         self.waiting.is_empty()
+    }
+
+    /// Forgets the textures of a map that has gone.
+    pub(crate) fn forget(&mut self, images: &std::collections::HashSet<AssetId<Image>>) {
+        self.waiting.retain(|(id, _)| !images.contains(id));
+        self.held.retain(|id, _| !images.contains(id));
     }
 
     /// Gives a held image back to the render world.
@@ -497,15 +531,16 @@ struct Pending {
     normal: bool,
 }
 
-/// Arena textures waiting to be attached once loaded (and mipmapped).
-#[derive(Resource)]
+/// Arena textures waiting to be attached once loaded (and mipmapped);
+/// none without a map (`map_package`).
+#[derive(Resource, Default)]
 pub struct ArenaTextures {
     pending: Vec<Pending>,
 }
 
 impl ArenaTextures {
-    pub(crate) fn ready(&self) -> bool {
-        self.pending.iter().all(|p| p.done)
+    pub(crate) fn images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
+        self.pending.iter().map(|p| p.image.id())
     }
     /// Whether `id` is a texture still to be attached, and a normal map.
     fn waiting(&self, id: AssetId<Image>) -> Option<bool> {

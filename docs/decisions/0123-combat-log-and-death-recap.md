@@ -39,7 +39,7 @@ Phase 1 gave every hit, heal, shield, aura, control, interrupt, dispel, move, li
 
 ### Look (Lane B, pending review)
 
-A panel at the right above the action bars and a centred recap, both in a black stone border (an obsidian edge with a worn grey bevel, as the pet frames') over a light night tint so the arena shows through, palette colours only, sans-serif, square icons in a thin stone edge, no circles, avatars, stripes or brown. Lines are coloured by the reader's side (taken ember, healing green, control violet, deaths gold). The panel has three heights (Short, Medium, Tall) and the `combatLog` key (L) toggles it; both keys are bindable and never take a chord an existing profile uses.
+Since 2026-12-25 both stand on the stone kit's plates ([ADR 0185](0185-a-stone-kit-for-the-interface.md)), no longer see-through; as first built: a panel at the right above the action bars and a centred recap, both in a black stone border (an obsidian edge with a worn grey bevel, as the pet frames') over a light night tint so the arena shows through, palette colours only, sans-serif, square icons in a thin stone edge, no circles, avatars, stripes or brown. Lines are coloured by the reader's side (taken ember, healing green, control violet, deaths gold). The panel has three heights (Short, Medium, Tall) and the `combatLog` key (L) toggles it; both keys are bindable and never take a chord an existing profile uses.
 
 ## Consequences
 

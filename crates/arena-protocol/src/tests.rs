@@ -111,6 +111,7 @@ fn client_samples() -> Vec<ClientMessage> {
         ClientMessage::SetClass {
             class: WireClass(Class::Gladiator),
         },
+        ClientMessage::Loaded,
         // A build (ADR 0168), alone and in a hello.
         ClientMessage::SetStats {
             stats: WireStats(StatPoints::default_build()),
@@ -713,6 +714,10 @@ fn server_samples() -> Vec<ServerMessage> {
         ServerMessage::Snapshot(melee_snapshot()),
         ServerMessage::Pong { nonce: 1 },
         ServerMessage::Countdown { ticks: 150 },
+        ServerMessage::Loading {
+            loaded: vec![true, false],
+            ticks: 150,
+        },
         ServerMessage::FreeCastsSpent(vec![SpentFreeCast {
             spell: WireSpell::named("shadeslip"),
             target: 2,
@@ -1253,7 +1258,7 @@ fn reserved_and_new_events() -> Vec<WireEvent> {
 #[test]
 fn the_wire_layout_is_pinned() {
     // Golden frames: changing them requires a PROTOCOL_VERSION bump.
-    assert_eq!(PROTOCOL_VERSION, 58);
+    assert_eq!(PROTOCOL_VERSION, 59);
     // Cosmetics (protocol 51, ADR 0151): server variant 12, a list of
     // (name, title, glows); a name is 16 bytes, padded with zeros; a glow
     // is its class's wire index, the hand and its id.
@@ -1340,6 +1345,9 @@ fn the_wire_layout_is_pinned() {
         Ok(ClientMessage::SetStats { stats })
     );
     assert!(ClientMessage::decode(&[6, 1, 2, 3]).is_err());
+    // Loaded: variant 7, nothing else (ADR 0201).
+    assert_eq!(ClientMessage::Loaded.encode(), [7]);
+    assert_eq!(ClientMessage::decode(&[7]), Ok(ClientMessage::Loaded));
     // SetClass: variant 3, the class's wire index as one byte (ADR 0128);
     // an index past the last class does not decode.
     let index = Class::Nightblade.index();
@@ -1362,6 +1370,15 @@ fn the_wire_layout_is_pinned() {
     assert_eq!(
         ServerMessage::Countdown { ticks: 150 }.encode(),
         [10, 0x96, 0x01]
+    );
+    // Loading: variant 13, a flag a seat, then ticks as a varint.
+    assert_eq!(
+        ServerMessage::Loading {
+            loaded: vec![true, false],
+            ticks: 150
+        }
+        .encode(),
+        [13, 2, 1, 0, 0x96, 0x01]
     );
     // FreeCastsSpent: variant 11, a list of spell, target and ticks (all
     // varints, the target a byte).
@@ -3913,6 +3930,11 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                 ServerMessage::WorldDelta(delta) => assert!(!delta.body.is_empty()),
                 ServerMessage::Countdown { ticks } => {
                     assert!((1..=MAX_COUNTDOWN_TICKS).contains(ticks));
+                }
+                ServerMessage::Loading { loaded, ticks } => {
+                    let count = loaded.len();
+                    assert!((2..=MAX_FIGHTERS).contains(&count) && count.is_multiple_of(2));
+                    assert!(*ticks <= MAX_COUNTDOWN_TICKS);
                 }
                 ServerMessage::FreeCastsSpent(spent) => {
                     assert!((1..=arena_sim::procs::MAX_ENTRIES).contains(&spent.len()));

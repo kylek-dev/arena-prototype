@@ -1,4 +1,5 @@
-import { Button, Text } from "@radix-ui/themes";
+import { Text } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { IDLE_QUEUE, noticeText } from "../../domain/matchmaking";
 import { matchQueue } from "../../state/network";
 import { createStore, useStore } from "../../state/store";

@@ -142,7 +142,7 @@ export function Launcher() {
             <Hint key={entry.id} text={entry.hint ?? entry.name} side="top">
               <button
                 type="button"
-                className="launcher-button"
+                className="launcher-button kit-button"
                 data-menu={entry.id}
                 aria-label={entry.marked ? `${entry.name} (new item)` : entry.name}
                 aria-pressed={entry.open}

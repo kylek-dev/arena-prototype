@@ -58,7 +58,12 @@
   line-height: 1.2;
   text-align: right;
   text-overflow: ellipsis;
-  text-shadow: 0 1px 2px var(--pal-night-1);
+  text-shadow:
+    0 0 1px var(--pal-obsidian-1),
+    0 0 2px var(--pal-obsidian-1),
+    0 0 2px var(--pal-obsidian-1),
+    0 0 3px var(--pal-obsidian-1),
+    0 0 4px var(--pal-obsidian-1);
   white-space: nowrap;
 }
 .arena-cast-target.you {
@@ -77,18 +82,29 @@
    list keeps below each frame. A badge per kind: its name, what the next
    control of it does (half, a quarter, immune) tinting its edge, and the
    seconds until it resets over a sweep that empties with them. */
-.unit-frame > .dr-row {
+.unit-frame > .part-dr {
   position: absolute;
   z-index: 6;
   top: calc(100% + 3px);
   right: var(--socket-x);
+  pointer-events: none;
+}
+/* The target and focus frames' (off until asked for) stand above the name:
+   their cast bar and auras are below. */
+.unit-frame:is(.target, .focus) > .part-dr {
+  top: auto;
+  bottom: calc(100% + 3px);
+}
+.dr-row {
   display: flex;
-  flex-direction: row-reverse;
+  flex-direction: row;
   gap: 3px;
   margin: 0;
   padding: 0;
   list-style: none;
-  pointer-events: none;
+}
+.dr-row[data-align="end"] {
+  flex-direction: row-reverse;
 }
 /* A badge is its kind's icon at the player's size (`--dr-size`), edged
    in the step's tint; the step sits at its top and the seconds at its

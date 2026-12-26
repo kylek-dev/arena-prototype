@@ -66,7 +66,8 @@ it("moves frames still at old defaults, and keeps the chat apart from the launch
   const { chatAttached: _a, chatSizeCustom: _c, ...base } = defaultConfig();
   const profile = (launcher: ReturnType<typeof layout>, chat: ReturnType<typeof layout>) => ({
     ...base,
-    frames: { ...base.frames, launcher, chat },
+    // Every place as it was saved then: no px.
+    frames: { launcher, chat },
   });
   for (const [launcher, chat] of [
     [layout(0.99, 0.74), layout(0.01, 0.7)],
@@ -89,9 +90,8 @@ it("moves frames still at old defaults, and keeps the chat apart from the launch
   expect(defaultConfig().chatAttached).toBe(false);
   // The unit tooltip leaves the corner the launcher now takes.
   expect(
-    validateConfig({ ...base, frames: { ...base.frames, unitTooltip: layout(1, 1) } }).frames
-      .unitTooltip,
-  ).toEqual(defaultConfig().frames.unitTooltip);
+    validateConfig({ ...base, frames: { unitTooltip: layout(1, 1) } }).frames.unitTooltip,
+  ).toEqual(layout(1, 0.86));
 });
 
 it("gives profiles still at the first default width the wider default, and keeps chosen sizes", () => {

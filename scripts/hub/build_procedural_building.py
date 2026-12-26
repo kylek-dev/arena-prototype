@@ -37,7 +37,6 @@ output alone, such as to the review renders).
 
 import hashlib
 import json
-import os
 import math
 import time
 import random
@@ -2159,95 +2158,35 @@ def grime_layer(obj, model_id, size, samples, soft=()):
     return round(float(alpha.mean()), 3)
 
 
-def flush_faces(obj):
-    """Faces lying in the same plane, facing the same way and overlapping,
-    from different solids: the flicker of coplanar parts. Pairs facing
-    each other are hidden contacts and not counted."""
+def settle_faces(obj):
+    """Parts faces of different solids that lie in one plane and look the
+    same way (they flicker as the camera moves), by sinking the lesser one a
+    few millimetres (`flush_faces.py`). Returns how many sank; fails when
+    any are left."""
+    sys.path.insert(0, str(Path(__file__).parent))
+    import flush_faces
+
     mesh = obj.data
-    blocks = mesh.attributes["block"].data
-    buckets = {}
-    for poly in mesh.polygons:
-        # Underground faces never show.
-        if poly.area < 1e-5 or poly.center.z < 0.0:
-            continue
-        n = poly.normal
-        key = (round(n.x, 2), round(n.y, 2), round(n.z, 2), round(n.dot(poly.center) / 0.003))
-        buckets.setdefault(key, []).append(poly.index)
-    found = []
-    for faces in buckets.values():
-        if len(faces) < 2:
-            continue
-        boxes = []
-        for index in faces:
-            poly = mesh.polygons[index]
-            cos = [mesh.vertices[v].co for v in poly.vertices]
-            boxes.append((index, blocks[index].value, [min(c[a] for c in cos) for a in range(3)], [max(c[a] for c in cos) for a in range(3)]))
-        for i in range(len(boxes)):
-            for j in range(i + 1, len(boxes)):
-                a, b = boxes[i], boxes[j]
-                if a[1] == b[1]:
-                    continue
-                overlap = [min(a[3][k], b[3][k]) - max(a[2][k], b[2][k]) for k in range(3)]
-                if not (sorted(overlap)[1] > 0.01 and min(overlap) > -0.002):
-                    continue
-                # Boxes overlap; do the faces? (Arch stones' boxes overlap
-                # while the stones only meet edge to edge.)
-                if shared_area(mesh, a[0], b[0]) > 1e-4:
-                    found.append(tuple(round(c, 2) for c in mesh.polygons[a[0]].center))
-                    if os.environ.get("FLUSH_DETAIL"):
-                        pa, pb = mesh.polygons[a[0]], mesh.polygons[b[0]]
-                        print("PAIR", tuple(round(v, 2) for v in pa.normal), [mesh.materials[p.material_index].name.split("-")[-1] for p in (pa, pb)],
-                              [round(v, 3) for v in a[2] + a[3]], [round(v, 3) for v in b[2] + b[3]], a[1], b[1])
-    return found
-
-
-def shared_area(mesh, i, j):
-    """The area two coplanar convex faces share (Sutherland-Hodgman clip in
-    the plane)."""
-    n = mesh.polygons[i].normal
-    u = n.orthogonal().normalized()
-    v = n.cross(u)
-    flat = lambda k: [(mesh.vertices[x].co.dot(u), mesh.vertices[x].co.dot(v)) for x in mesh.polygons[k].vertices]
-
-    return clip_area(flat(i), flat(j))
-
-
-def polygon_area(poly):
-    return 0.5 * sum(poly[k - 1][0] * poly[k][1] - poly[k][0] * poly[k - 1][1] for k in range(len(poly)))
-
-
-def clip_area(subject, clip):
-    """The area two convex polygons (2D point lists) share."""
-    if polygon_area(subject) < 0:
-        subject = subject[::-1]
-    if polygon_area(clip) < 0:
-        clip = clip[::-1]
-    for k in range(len(clip)):
-        a, b = clip[k - 1], clip[k]
-        inside = lambda p: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 1e-9
-        out = []
-        for m in range(len(subject)):
-            p, q = subject[m - 1], subject[m]
-            if inside(q):
-                if not inside(p):
-                    out.append(cross_point(p, q, a, b))
-                out.append(q)
-            elif inside(p):
-                out.append(cross_point(p, q, a, b))
-        subject = out
-        if not subject:
-            return 0.0
-    return abs(polygon_area(subject))
-
-
-def cross_point(p, q, a, b):
-    d1 = (q[0] - p[0], q[1] - p[1])
-    d2 = (b[0] - a[0], b[1] - a[1])
-    den = d1[0] * d2[1] - d1[1] * d2[0]
-    if abs(den) < 1e-12:
-        return q
-    t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / den
-    return (p[0] + t * d1[0], p[1] + t * d1[1])
+    mesh.calc_loop_triangles()
+    points = np.empty(len(mesh.vertices) * 3, dtype=np.float32)
+    mesh.vertices.foreach_get("co", points)
+    tris, faces = (np.empty(len(mesh.loop_triangles) * n, dtype=np.int64) for n in (3, 1))
+    mesh.loop_triangles.foreach_get("vertices", tris)
+    mesh.loop_triangles.foreach_get("polygon_index", faces)
+    block, material = (np.empty(len(mesh.polygons), dtype=np.int64) for _ in range(2))
+    mesh.attributes["block"].data.foreach_get("value", block)
+    mesh.polygons.foreach_get("material_index", material)
+    # Masonry gives way to what is set in it, plain stone to ornament.
+    rank = np.where(material == WALL, 0, np.where(np.isin(material, (DRESSED, SLATE, FLOOR)), 1, 2))
+    tris = tris.reshape(-1, 3)
+    points, sunk = flush_faces.settle(points.reshape(-1, 3), tris, block[faces], rank[faces])
+    left = flush_faces.pairs(points[tris], block[faces])
+    if left:
+        where = [tuple(round(float(c), 2) for c in point) for *_, point in sorted(left, key=lambda p: -p[2])[:12]]
+        raise RuntimeError(f"{obj.name}: {len(left)} pairs of faces still flicker, at {where}")
+    mesh.vertices.foreach_set("co", points.astype(np.float32).ravel())
+    mesh.update()
+    return sunk
 
 
 def review(obj, model_id, plan=None):
@@ -2505,7 +2444,7 @@ def build(model_id, spec):
     map_surfaces(obj, rows, wear=spec.get("wear"), medallion=spec.get("medallion"), soot=spec.get("soot"), **spec.get("roof", {}))
     trimmed = apply_trims(obj, rows, spec.get("trims", []))
     fit_bands(obj, rows, spec.get("fit", {}))
-    flush = flush_faces(obj)
+    sunk = settle_faces(obj)
     digest = inputs_digest(model_id, spec, rows, obj, plan)
     lap("geometry")
     reason = changed(model_id, digest)
@@ -2591,7 +2530,7 @@ def build(model_id, spec):
     manifest_path.write_text(json.dumps(dict(sorted(manifest.items())), indent=2) + "\n")
     record_inputs(model_id, digest)
     print("BUILT", model_id, json.dumps(entry))
-    print("FLUSH", len(flush), flush[:20])
+    print("SETTLED", sunk, "faces that shared a plane")
     if not FAST:
         review(obj, model_id, plan)
         lap("review sheet")

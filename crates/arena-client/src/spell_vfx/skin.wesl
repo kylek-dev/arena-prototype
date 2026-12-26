@@ -37,10 +37,12 @@ struct Skin {
     // How much it covers, its grain a metre, how far it stands off (m),
     // its pattern.
     shape: vec4<f32>,
-    // The heartbeat's depth and beats a second.
+    // The heartbeat's depth and beats a second; z: 1 on hair.
     moves: vec4<f32>,
     // Where it crawls out from (rest pose, m); w: the farthest it reaches.
     origin: vec4<f32>,
+    // The heart of what glows, where it is hottest (slag).
+    hot: vec4<f32>,
 };
 
 @group(3) @binding(0) var<uniform> skin: Skin;
@@ -58,12 +60,22 @@ struct SkinOut {
     @location(4) axis_x: vec3<f32>,
     @location(5) axis_y: vec3<f32>,
     @location(6) axis_z: vec3<f32>,
+    // Where the bearer was struck last (rest pose, m), and how much of that
+    // blow still glows, 0 to 1.
+    @location(7) @interpolate(flat) blow: vec4<f32>,
+    // Slag's slow, smooth parts, worked out at the vertices: they stand
+    // closer together than these change, and a body far off has more pixels
+    // shaded than it shows. How its plates bend, and w: the drifting fire.
+    @location(8) slow: vec4<f32>,
+    // How far out from where it began this is, a little torn.
+    @location(9) out_by: f32,
 };
 
 const TAU: f32 = 6.2831853;
 const CRUST: f32 = 0.0;
 const VEINS: f32 = 1.0;
 const PLAIN: f32 = 2.0;
+const SLAG: f32 = 3.0;
 
 @if(MORPH_TARGETS)
 fn morph_vertex(vertex_in: UncompressedVertex, instance_index: u32) -> UncompressedVertex {
@@ -109,17 +121,39 @@ fn vertex(vertex_no_morph: Vertex) -> SkinOut {
     let seed = f32((tag >> 16u) & 255u);
     // Off the skin, and lifting further as it crumbles away.
     let lift = skin.shape.z + gone * 0.012;
-    let world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0)).xyz
+    var world = mesh_functions::mesh_position_local_to_world(world_from_local, vec4<f32>(vertex.position, 1.0)).xyz
         + normalize(normal) * lift;
+    // Hair is loose sheets seen from both sides: off it towards the eye.
+    if skin.moves.z > 0.5 {
+        let bare = world - normalize(normal) * lift;
+        world = bare + normalize(view.world_position - bare) * lift;
+    }
     var out: SkinOut;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.world = world;
     out.normal = normal;
     out.rest = vertex.position;
     out.state = vec3<f32>(come, gone, seed);
+    // Four bits of which way the blow came from, four of its glow (`skin.rs`).
+    let way = f32((tag >> 24u) & 15u) / 16.0 * TAU;
+    out.blow = vec4<f32>(sin(way) * 0.22, 1.2, cos(way) * 0.16, f32(tag >> 28u) / 15.0);
     out.axis_x = world_from_local[0].xyz;
     out.axis_y = world_from_local[1].xyz;
     out.axis_z = world_from_local[2].xyz;
+    out.slow = vec4<f32>(0.0);
+    out.out_by = 0.0;
+    if abs(skin.shape.w - SLAG) < 0.5 {
+        let p = vertex.position;
+        let q = p * skin.shape.y + vec3<f32>(seed * 3.7, seed * 1.3, seed * 2.1);
+        // Hair has no plates to bend.
+        var bend = vec3<f32>(0.0);
+        if skin.moves.z < 0.5 {
+            bend = noised(q * 0.8 + vec3(3.1)).yzw * 0.4;
+        }
+        let drift = fbm(p * 5.2 + vec3<f32>(seed, -globals.time * 0.55, globals.time * 0.12));
+        out.slow = vec4<f32>(bend, drift);
+        out.out_by = reach(p, seed);
+    }
     return out;
 }
 
@@ -302,6 +336,193 @@ fn ggx(towards: f32, rough: f32) -> f32 {
     return a2 / (3.14159265 * d * d);
 }
 
+// Slag: the skin burnt to black, matt, broken rock, cracked open over fire.
+// Its cracks are of every width; the fire in them drifts upward through the
+// body, so each opens, whitens and dulls in its own time, and where it runs
+// hot the rock beside it glows through. A burning front climbs from where it
+// began (the feet), a white line over flesh turning black. A blow opens the
+// cracks round where it fell. It ends cooling from the feet up, and then the
+// dead crust breaks off, piece by piece, no longer lit.
+fn slag(in: SkinOut, pixel: f32, out_by: f32) -> vec4<f32> {
+    let t = globals.time;
+    let come = in.state.x;
+    let gone = in.state.y;
+    let p = in.rest;
+    let scale = skin.shape.y;
+    let q = p * scale + vec3<f32>(in.state.z * 3.7, in.state.z * 1.3, in.state.z * 2.1);
+
+    // Plates: torn, long ones, their edges bitten by a finer grain.
+    let bend = in.slow.xyz;
+    // What is finer than a pixel is not worked out: the game's camera is too
+    // far off for the bite of the edges, the hairlines and the grain.
+    let bite_shows = shows(scale * 3.3, pixel * 1.6);
+    var bite = vec4<f32>(0.5, 0.0, 0.0, 0.0);
+    if bite_shows > 0.0 {
+        bite = mix(bite, noised(q * 3.3 + vec3(1.9)), bite_shows);
+    }
+    let c = plate(q + bend * 1.5 + (bite.x - 0.5) * 0.22);
+    // Hairline cracks across the plates.
+    let hair_shows = shows(scale * 5.0, pixel);
+    var hair_d = 1.0;
+    if hair_shows > 0.0 {
+        hair_d = mix(1.0, abs(noise(q * 1.9 + vec3<f32>(c.id * 13.0)) * 2.0 - 1.0), hair_shows);
+    }
+    let rough_shows = shows(scale * 6.1, pixel);
+    var rough = vec4<f32>(0.5, 0.0, 0.0, 0.0);
+    if rough_shows > 0.0 {
+        rough = mix(rough, noised(q * 6.1 + vec3(2.7)), rough_shows);
+    }
+
+    // The fire under it: drifting up, breathing out from where it began,
+    // and flaring where a blow fell.
+    let drift = in.slow.w;
+    let breath = 1.0 - skin.moves.x + skin.moves.x * (0.5 + 0.5 * sin(TAU * (t * skin.moves.y - out_by * 0.9) + c.seam * 4.0));
+    let away = distance(p * vec3<f32>(1.0, 0.8, 1.0), in.blow.xyz * vec3<f32>(1.0, 0.8, 1.0));
+    let struck = in.blow.w * (0.25 + 1.1 * exp(-away * away / 0.09));
+    // `come` counts on for as long again once the front has passed.
+    let running = come * 2.5 - out_by;
+    let fresh = exp(-max(running, 0.0) / 0.16) * (1.0 - step(0.999, come));
+    // It cools from the feet up over the first half of its end.
+    let height = clamp(p.y / 1.85, 0.0, 1.0);
+    let cold = smoothstep(-0.12, 0.06, gone * 2.3 - height - 0.12 + (drift - 0.5) * 0.3);
+    var fire = smoothstep(0.34, 0.7, drift) * breath;
+    fire = clamp(fire + fresh * 0.75 + struck, 0.0, 1.35) * (1.0 - cold);
+
+    // How wide each crack stands open: most fine, a few gaping.
+    let seam = c.seam * c.seam;
+    let width = (0.012 + 0.055 * seam) * (0.55 + 0.75 * min(fire, 1.3)) + pixel * scale * 0.35;
+    let core = 1.0 - smoothstep(width * 0.35, width, c.inset);
+    let glow_by = c.inset / (0.045 + 0.085 * fire * (0.35 + seam));
+    let halo = exp(-glow_by * glow_by) * (0.35 + 0.65 * smoothstep(0.35, 0.6, noise(q * 1.7 + vec3(c.seam * 9.0))));
+    let hairs = (1.0 - smoothstep(0.0, 0.05 + pixel * scale * 1.5, hair_d))
+        * smoothstep(0.45, 0.8, fire) * smoothstep(0.45, 0.62, c.id);
+    // Some thin plates glow through their middles, spotted like a coal.
+    let coal = smoothstep(0.72, 0.95, fract(c.id * 5.7)) * smoothstep(0.4, 0.75, rough.x) * smoothstep(0.35, 0.9, fire);
+
+    // The rock: plates stand up out of the cracks, rounded and pitted.
+    let rise = clamp((c.inset - width) / 0.13, 0.0, 1.0);
+    let into = c.inward * scale;
+    var slope = into * 0.009 * 2.0 * (1.0 - rise) / 0.13 * step(width, c.inset);
+    slope += (vec3<f32>(hash(vec3(c.id * 91.0)), hash(vec3(c.id * 53.0 + 1.0)), hash(vec3(c.id * 17.0 + 2.0))) - 0.5) * 0.7;
+    slope += bite.yzw * scale * 3.3 * 0.0035;
+    slope += rough.yzw * scale * 6.1 * 0.0016;
+    let normal = normalize(in.normal);
+    let stretch = max(dot(in.axis_x, in.axis_x), 1e-6);
+    let tilt = (in.axis_x * slope.x + in.axis_y * slope.y + in.axis_z * slope.z) / stretch;
+    let n = normalize(normal - (tilt - normal * dot(normal, tilt)));
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let eye = normalize(view.world_position - in.world);
+    let lit = max(dot(n, sun), 0.0);
+    let towards = max(dot(n, normalize(sun + eye)), 0.0);
+    let open = mix(0.1, 1.0, rise);
+    // Char, ash caught on what faces up, a dull glint where it is glassy.
+    let ash = smoothstep(0.35, 0.95, n.y) * smoothstep(0.45, 0.75, bite.x) * 0.5 + cold * 0.35 * smoothstep(0.3, 0.7, rough.x);
+    let albedo = mix(mix(skin.deep.rgb, skin.color.rgb, 0.25 + 0.75 * c.id * rough.x), vec3<f32>(0.16, 0.15, 0.15), ash);
+    let glint = ggx(towards, 0.42) * 0.045 * skin.deep.w * lit * smoothstep(0.4, 0.8, c.id);
+    // Where the eye grazes it the fire behind lights its edge, in places.
+    let graze = pow(saturate(1.0 - max(dot(normal, eye), 0.0)), 3.0) * smoothstep(0.4, 0.7, drift);
+    let rock = albedo * open * (0.3 + 0.12 * n.y + 0.85 * lit) + vec3<f32>(glint) * open;
+
+    // The front: a torn white line, its red glow ahead of it on the skin.
+    let climbing = 1.0 - step(0.999, come);
+    let line = exp(-pow(running / 0.022, 2.0)) * climbing;
+    let ahead = exp(-pow(min(running, 0.0) / 0.07, 2.0)) * climbing * step(0.001, come) * (1.0 - smoothstep(-0.01, 0.015, running));
+    let grown = smoothstep(-0.01, 0.015, running);
+
+    // The dead crust breaks off from the feet up, whole pieces at once.
+    let goes_at = 0.42 + 0.3 * height + 0.24 * c.id;
+    let left = 1.0 - step(goes_at, gone);
+    // The face keeps its own look under soot: only its edges burn.
+    let face = 1.0 - smoothstep(0.75, 1.25, length((p - vec3<f32>(0.0, 1.645, 0.13)) / vec3<f32>(0.085, 0.105, 0.12)));
+    let hides = mix(1.0, 0.45 + 0.2 * (1.0 - rise), face);
+
+    let e = skin.edge.rgb * skin.edge.w;
+    let h = skin.hot.rgb * skin.edge.w;
+    let heat = clamp(fire, 0.0, 1.3);
+    var glow = e * halo * heat * 0.5 + mix(e * 0.35, h * 1.5, smoothstep(0.35, 1.1, heat)) * core * (0.08 * (1.0 - cold) + heat)
+        + e * hairs * 0.6 + e * coal * 0.45 + e * graze * 0.35 * (1.0 - cold);
+    glow *= grown * left * mix(1.0, 0.55, face);
+    let still = step(0.001, come) * (1.0 - smoothstep(0.0, 0.1, gone));
+    glow += (h * 1.8 * line + e * 0.22 * ahead) * still;
+    // The skin just ahead of it is singed dark, not lit pale.
+    let a = clamp(max(skin.color.w * grown * left * hides, ahead * 0.7 * still), 0.0, 1.0);
+    return vec4<f32>(rock * a + glow, a);
+}
+
+// Hair under slag: singed to dull black strands that the same front lights
+// and the same cooling puts out. A few of them, and the edges of its locks,
+// still smoulder; the rest only shows the fire behind it at its rim.
+//
+// The strands are drawn from numbers too: over the skull they run back from
+// the brow, like the meridians of a globe, and below it they hang.
+fn singed(in: SkinOut, pixel: f32) -> vec4<f32> {
+    let come = in.state.x;
+    let gone = in.state.y;
+    let p = in.rest;
+    let height = clamp(p.y / 1.85, 0.0, 1.0);
+    let from_skull = p - vec3<f32>(0.0, 1.7, -0.02);
+    let brow = vec3<f32>(0.0, 0.5, 0.866);
+    let along = dot(from_skull, brow);
+    let off = from_skull - brow * along;
+    let over = off / max(length(off), 1e-3) + brow * along * 0.45;
+    let down = vec3<f32>(p.x * 9.0, p.y * 0.4, p.z * 9.0);
+    let hangs = 1.0 - smoothstep(1.56, 1.66, p.y);
+    let seed = vec3<f32>(in.state.z * 1.7);
+    let lock = mix(noise(over * 7.0 + seed), noise(down * 7.0 + seed), hangs);
+    let fine_shows = shows(260.0, pixel);
+    var strand = 0.5;
+    if fine_shows > 0.0 {
+        strand = mix(0.5, mix(noise(over * 27.0 + seed), noise(down * 27.0 + seed), hangs), fine_shows);
+    }
+
+    let running = come * 2.5 - in.out_by;
+    let climbing = 1.0 - step(0.999, come);
+    let fresh = exp(-max(running, 0.0) / 0.2) * climbing;
+    let cold = smoothstep(-0.12, 0.06, gone * 2.3 - height - 0.12 + (in.slow.w - 0.5) * 0.3);
+    let fire = clamp(smoothstep(0.3, 0.7, in.slow.w) * 0.8 + 0.2 + fresh * 0.8 + in.blow.w * 0.35, 0.0, 1.35) * (1.0 - cold);
+
+    let eye = normalize(view.world_position - in.world);
+    var n = normalize(in.normal);
+    n = select(n, -n, dot(n, eye) < 0.0);
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let lit = max(dot(n, sun), 0.0);
+    // Ash greys the raised strands.
+    let ash = smoothstep(0.55, 0.85, strand) * (0.35 + 0.4 * cold) * smoothstep(0.0, 0.8, n.y + 0.3);
+    let albedo = mix(mix(skin.deep.rgb, skin.color.rgb, strand), vec3<f32>(0.11, 0.1, 0.1), ash);
+    let char_lit = albedo * (0.35 + 0.65 * smoothstep(0.2, 0.6, strand)) * (0.3 + 0.12 * n.y + 0.85 * lit);
+
+    let e = skin.edge.rgb * skin.edge.w;
+    let h = skin.hot.rgb * skin.edge.w;
+    // The strands that still burn, and where one lock ends on the next.
+    let burning = smoothstep(0.6, 0.74, lock * 0.5 + strand * 0.5) * smoothstep(0.3, 0.8, fire);
+    let seam = exp(-pow((lock - 0.46) / 0.035, 2.0)) * smoothstep(0.35, 0.65, strand);
+    let graze = pow(saturate(1.0 - dot(n, eye)), 3.0) * (0.4 + 0.6 * strand);
+    var glow = mix(e * 0.6, h * 0.9, smoothstep(0.5, 1.2, fire)) * burning
+        + e * seam * fire * 0.4 + e * graze * fire * 0.45
+        + e * fresh * smoothstep(0.4, 0.7, strand) * 0.9;
+
+    let grown = smoothstep(-0.01, 0.015, running);
+    let left = 1.0 - step(0.42 + 0.3 * height + 0.24 * lock, gone);
+    glow *= grown * left;
+    let line = exp(-pow(running / 0.022, 2.0)) * climbing * step(0.001, come);
+    glow += h * 1.6 * line * (1.0 - smoothstep(0.0, 0.1, gone));
+    let a = clamp(skin.color.w * grown * left, 0.0, 1.0);
+    return vec4<f32>(char_lit * a + glow, a);
+}
+
+// How far out from where it began a point is (0 there, about 1 at the far
+// end of the body), a little torn.
+fn reach(p: vec3<f32>, seed: f32) -> f32 {
+    let torn = (fbm(p * 6.0 + vec3<f32>(seed)) - 0.5) * 0.22;
+    return distance(p, skin.origin.xyz) / skin.origin.w + torn;
+}
+
 @fragment
 fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     let t = globals.time;
@@ -317,10 +538,13 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     // rather than glitter.
     let pixel = length(fwidth(p)) + 1e-5;
 
-    // How far out from where it began this point is (0 there, about 1 at
-    // the far end of the body), a little torn.
-    let torn = (fbm(p * 6.0 + vec3<f32>(seed)) - 0.5) * 0.22;
-    let out_by = distance(p, skin.origin.xyz) / skin.origin.w + torn;
+    if abs(pattern - SLAG) < 0.5 {
+        if skin.moves.z > 0.5 {
+            return singed(in, pixel);
+        }
+        return slag(in, pixel, in.out_by);
+    }
+    let out_by = reach(p, seed);
     let front = come * 1.25;
     let grown = 1.0 - smoothstep(front - 0.07, front, out_by);
     let at_front = (1.0 - smoothstep(0.0, 0.09, abs(out_by - front))) * (1.0 - step(0.999, come));

@@ -1,0 +1,513 @@
+//! Edited looks, shaders and textures, shown as they are saved and without
+//! a build. What is wrong with one is told to the page, and the last one
+//! that worked stays.
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, PoisonError};
+
+use arena_sim::data::CombatData;
+use bevy::ecs::world::World;
+use bevy::prelude::*;
+use bevy::render::{
+    Render, RenderApp, RenderSystems,
+    error_handler::{RenderErrorHandler, RenderErrorPolicy},
+    render_resource::{CachedPipelineState, PipelineCache, PipelineDescriptor},
+};
+use bevy::shader::{Shader, ShaderCacheError};
+
+use super::page::{self, Message};
+use crate::{
+    Practice,
+    spell_vfx::{
+        fx_data::EmitterFile,
+        glows::GlowFile,
+        registry::{EMBEDDED, PATH, Registry},
+    },
+    textures,
+};
+
+/// Changed files not yet taken in.
+#[derive(Resource, Default)]
+pub(super) struct Inbox(pub Vec<Message>);
+
+/// A shader the lab takes edits of: where its source is, where the engine
+/// reads it, and as it was built in.
+struct Source {
+    path: &'static str,
+    embedded: &'static str,
+    built: &'static str,
+}
+
+const SHADERS: [Source; 3] = [
+    Source {
+        path: "crates/arena-client/src/weapon_glow/ice.wesl",
+        embedded: "embedded://arena_client/weapon_glow/ice.wesl",
+        built: include_str!("../weapon_glow/ice.wesl"),
+    },
+    Source {
+        path: "crates/arena-client/src/weapon_glow.wesl",
+        embedded: "embedded://arena_client/weapon_glow.wesl",
+        built: include_str!("../weapon_glow.wesl"),
+    },
+    Source {
+        path: "crates/arena-client/src/spell_vfx/fx.wesl",
+        embedded: "embedded://arena_client/spell_vfx/fx.wesl",
+        built: include_str!("../spell_vfx/fx.wesl"),
+    },
+];
+
+/// Seconds a new shader has to show no fault before it is the one gone back
+/// to: a WebGPU driver tells its faults some frames later.
+const TRIAL: f32 = 1.0;
+/// Frames before its pipelines can be asked about: the render world runs one
+/// behind.
+const FRAMES: u32 = 4;
+
+/// One shader's last version that worked, and the one being tried.
+struct Kept {
+    handle: Handle<Shader>,
+    good: String,
+    trial: Option<Trial>,
+}
+
+struct Trial {
+    text: String,
+    frames: u32,
+    seconds: f32,
+    told: bool,
+}
+
+/// What becomes of a shader on trial.
+#[derive(Debug, PartialEq)]
+enum Verdict {
+    Wait,
+    /// It draws: tell the page, once.
+    Works,
+    /// Drew long enough to be gone back to.
+    Keep,
+    Refuse(String),
+}
+
+/// What is known of `trial` this frame: `waiting` while a pipeline of it is
+/// still being made, and its first `fault`.
+fn judge(trial: &Trial, waiting: bool, fault: Option<String>) -> Verdict {
+    match fault {
+        Some(fault) if trial.frames >= FRAMES => Verdict::Refuse(fault),
+        _ if trial.frames < FRAMES || waiting => Verdict::Wait,
+        _ if trial.seconds >= TRIAL => Verdict::Keep,
+        _ if !trial.told => Verdict::Works,
+        _ => Verdict::Wait,
+    }
+}
+
+#[derive(Resource)]
+struct Shaders([Kept; SHADERS.len()]);
+
+/// What the render world last saw of each shader's pipelines.
+#[derive(Resource, Clone, Default)]
+struct Seen(Arc<Mutex<[Pipelines; SHADERS.len()]>>);
+
+#[derive(Clone, Debug, Default)]
+struct Pipelines {
+    id: Option<AssetId<Shader>>,
+    waiting: bool,
+    fault: Option<String>,
+}
+
+/// A fault the graphics driver told on its own time.
+#[derive(Resource, Default)]
+struct Fault(Option<String>);
+
+pub(super) struct ReloadPlugin;
+
+impl Plugin for ReloadPlugin {
+    fn build(&self, app: &mut App) {
+        let seen = Seen::default();
+        app.init_resource::<Inbox>()
+            .init_resource::<Looks>()
+            .init_resource::<Fault>()
+            .insert_resource(seen.clone())
+            // A broken shader must not end the lab, as it would the game.
+            .insert_resource(RenderErrorHandler(outlive))
+            .add_systems(Startup, find)
+            .add_systems(PreUpdate, (take.after(page::read), settle).chain())
+            .add_systems(
+                PostUpdate,
+                textures::hold_changed_infusions
+                    .after(bevy::asset::AssetEventSystems)
+                    .after(textures::hold_until_prepared),
+            );
+        if let Some(render) = app.get_sub_app_mut(RenderApp) {
+            render
+                .insert_resource(seen)
+                .add_systems(Render, watch.in_set(RenderSystems::Cleanup));
+        }
+    }
+}
+
+fn outlive(
+    error: &bevy::render::error_handler::RenderError,
+    main: &mut World,
+    _: &mut World,
+) -> RenderErrorPolicy {
+    main.resource_mut::<Fault>().0 = Some(error.description.clone());
+    RenderErrorPolicy::Ignore
+}
+
+fn find(mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>) {
+    let kept = SHADERS.map(|source| Kept {
+        handle: server.load(source.embedded),
+        good: source.built.to_owned(),
+        trial: None,
+    });
+    let mut seen = seen.0.lock().unwrap_or_else(PoisonError::into_inner);
+    for (seen, kept) in seen.iter_mut().zip(&kept) {
+        seen.id = Some(kept.handle.id());
+    }
+    commands.insert_resource(Shaders(kept));
+}
+
+/// Notes how the pipelines of the lab's shaders are doing.
+fn watch(seen: Res<Seen>, cache: Res<PipelineCache>) {
+    let mut seen = seen.0.lock().unwrap_or_else(PoisonError::into_inner);
+    for shader in seen.iter_mut() {
+        shader.waiting = false;
+        shader.fault = None;
+    }
+    for pipeline in cache.pipelines() {
+        let PipelineDescriptor::RenderPipelineDescriptor(descriptor) = &pipeline.descriptor else {
+            continue;
+        };
+        let vertex = descriptor.vertex.shader.id();
+        let fragment = descriptor.fragment.as_ref().map(|f| f.shader.id());
+        let Some(shader) = seen.iter_mut().find(|shader| {
+            shader.id == Some(vertex) || (shader.id.is_some() && shader.id == fragment)
+        }) else {
+            continue;
+        };
+        match &pipeline.state {
+            CachedPipelineState::Ok(_) => {}
+            CachedPipelineState::Err(
+                ShaderCacheError::ShaderNotLoaded(_)
+                | ShaderCacheError::ShaderImportNotYetAvailable,
+            )
+            | CachedPipelineState::Queued
+            | CachedPipelineState::Creating(_) => shader.waiting = true,
+            CachedPipelineState::Err(error) => {
+                shader.fault.get_or_insert_with(|| error.to_string());
+            }
+        }
+    }
+}
+
+/// The looks in use as text, and their emitters once a single infusion was
+/// tried with them.
+#[derive(Resource)]
+pub(super) struct Looks {
+    text: String,
+    emitters: Option<BTreeMap<String, EmitterFile>>,
+}
+
+impl Default for Looks {
+    fn default() -> Self {
+        Self {
+            text: EMBEDDED.to_owned(),
+            emitters: None,
+        }
+    }
+}
+
+impl Looks {
+    /// The registry `text` makes of the one in use, or everything wrong
+    /// with it; `None` when nothing changed. Where a single infusion did,
+    /// only that is read: the whole file takes about a second in a browser.
+    fn read(&mut self, text: &str) -> Result<Option<Registry>, Vec<String>> {
+        if text == self.text {
+            return Ok(None);
+        }
+        let registry = if let Some((id, section)) = one_glow(&self.text, text) {
+            let glow: GlowFile = toml::from_str(section)
+                .map_err(|error| vec![format!("{PATH}, in `glows.{id}`: {error}")])?;
+            let emitters = match &mut self.emitters {
+                Some(emitters) => emitters,
+                none => none.insert(emitters(&self.text)?),
+            };
+            Registry::embedded().with_glow(id, glow, emitters)?
+        } else {
+            let registry = Registry::parse(text, CombatData::embedded())?;
+            self.emitters = None;
+            registry
+        };
+        text.clone_into(&mut self.text);
+        Ok(Some(registry))
+    }
+}
+
+/// The emitters of a visuals file, as written.
+fn emitters(text: &str) -> Result<BTreeMap<String, EmitterFile>, Vec<String>> {
+    #[derive(serde::Deserialize)]
+    struct Emitters {
+        #[serde(default)]
+        emitters: BTreeMap<String, EmitterFile>,
+    }
+    toml::from_str(text)
+        .map(|file: Emitters| file.emitters)
+        .map_err(|error| vec![format!("{PATH}: {error}")])
+}
+
+/// The one infusion whose section holds all that differs between two visuals
+/// files, and what stands under its heading in the `new` one.
+fn one_glow<'a>(old: &str, new: &'a str) -> Option<(&'a str, &'a str)> {
+    let same = |a: &mut dyn Iterator<Item = (u8, u8)>| a.take_while(|(a, b)| a == b).count();
+    let before = same(&mut old.bytes().zip(new.bytes()));
+    let most = old.len().min(new.len()) - before;
+    let after = same(&mut old.bytes().rev().zip(new.bytes().rev())).min(most);
+    let bytes = new.as_bytes();
+    let start = (0..before)
+        .rev()
+        .find(|&k| bytes[k] == b'[' && (k == 0 || bytes[k - 1] == b'\n'))?;
+    let head = new[start..].find('\n')? + start;
+    let id = new[start..head].trim_end().strip_prefix("[glows.")?;
+    let id = id.strip_suffix(']')?;
+    // The heading itself is the same, and so is the next.
+    let end = |text: &str| {
+        text[head..]
+            .find("\n[")
+            .map_or(text.len(), |k| head + k + 1)
+    };
+    let whole = head < before && end(old) >= old.len() - after && end(new) >= new.len() - after;
+    whole.then(|| (id, &new[head..end(new)]))
+}
+
+/// Takes in what changed.
+fn take(
+    mut inbox: ResMut<Inbox>,
+    server: Res<AssetServer>,
+    mut practice: ResMut<Practice>,
+    mut shaders: ResMut<Shaders>,
+    mut sources: ResMut<Assets<Shader>>,
+    mut stage: ResMut<super::Stage>,
+    mut looks: ResMut<Looks>,
+) {
+    for message in inbox.0.drain(..) {
+        match message {
+            Message::Source { path, text } if path == PATH => match looks.read(&text) {
+                Ok(None) => report(&path, &[]),
+                Ok(Some(registry)) => {
+                    // What is dressed by the old one's halo or light, and
+                    // by its numbers, is dressed anew.
+                    if differs(Registry::embedded(), &registry) {
+                        stage.built = None;
+                    }
+                    // What flies names its emitter by number.
+                    if registry.emitters() != Registry::embedded().emitters() {
+                        practice.vfx.fx.clear();
+                    }
+                    Registry::replace(registry);
+                    report(&path, &[]);
+                }
+                Err(errors) => report(&path, &errors),
+            },
+            Message::Source { path, text } => {
+                let Some(k) = SHADERS.iter().position(|source| source.path == path) else {
+                    report(&path, &["The lab does not know this file.".to_owned()]);
+                    continue;
+                };
+                let kept = &mut shaders.0[k];
+                if kept.trial.is_none() && kept.good == text {
+                    report(&path, &[]);
+                    continue;
+                }
+                put(&mut sources, k, kept, &text);
+                kept.trial = Some(Trial {
+                    text,
+                    frames: 0,
+                    seconds: 0.0,
+                    told: false,
+                });
+            }
+            Message::Asset(path) => {
+                server.reload(&path);
+                report(&path, &[]);
+            }
+            Message::Set(_) => {}
+        }
+    }
+}
+
+fn put(sources: &mut Assets<Shader>, k: usize, kept: &Kept, text: &str) {
+    let shader = Shader::from_wesl(text.to_owned(), SHADERS[k].embedded);
+    if let Err(error) = sources.insert(kept.handle.id(), shader) {
+        warn!("{}: {error}", SHADERS[k].path);
+    }
+}
+
+/// Whether a weapon dressed by `old` must be dressed again for `new`: an
+/// infusion came or went, or gained or lost its air or its light.
+fn differs(old: &Registry, new: &Registry) -> bool {
+    let shape = |registry: &Registry| -> Vec<(String, bool, Option<f32>)> {
+        registry
+            .glows()
+            .iter()
+            .map(|glow| {
+                // A light's place and range are set when it is hung.
+                let light = glow.light.map(|light| light.at * 100.0 + light.range);
+                (glow.id.clone(), glow.halo > 0.0, light)
+            })
+            .collect()
+    };
+    shape(old) != shape(new)
+}
+
+/// Follows the shaders on trial: kept, or the last good one put back.
+fn settle(
+    time: Res<Time<Real>>,
+    seen: Res<Seen>,
+    mut fault: ResMut<Fault>,
+    mut shaders: ResMut<Shaders>,
+    mut sources: ResMut<Assets<Shader>>,
+    mut quiet: Local<f32>,
+) {
+    *quiet -= time.delta_secs();
+    let seen = seen
+        .0
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
+    let told = fault.0.take();
+    let mut heard = false;
+    for (k, kept) in shaders.0.iter_mut().enumerate() {
+        let Some(trial) = &mut kept.trial else {
+            continue;
+        };
+        trial.frames += 1;
+        trial.seconds += time.delta_secs();
+        let found = seen[k].fault.clone().or_else(|| told.clone());
+        heard |= told.is_some();
+        match judge(trial, seen[k].waiting, found) {
+            Verdict::Wait => {}
+            Verdict::Works => {
+                trial.told = true;
+                report(SHADERS[k].path, &[]);
+            }
+            Verdict::Keep => {
+                kept.good = std::mem::take(&mut trial.text);
+                kept.trial = None;
+            }
+            Verdict::Refuse(error) => {
+                kept.trial = None;
+                // What it drew meanwhile still comes in as faults.
+                *quiet = TRIAL;
+                let good = kept.good.clone();
+                put(&mut sources, k, kept, &good);
+                report(SHADERS[k].path, &[error]);
+            }
+        }
+    }
+    if let Some(told) = told.filter(|_| !heard && *quiet <= 0.0) {
+        page::tell(&serde_json::json!({ "error": told }));
+    }
+}
+
+/// Tells the page that the file at `path` is shown, or what is wrong with it.
+fn report(path: &str, errors: &[String]) {
+    page::tell(&serde_json::json!({ "source": path, "errors": errors }));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn trial(frames: u32, seconds: f32, told: bool) -> Trial {
+        Trial {
+            text: String::new(),
+            frames,
+            seconds,
+            told,
+        }
+    }
+
+    #[test]
+    fn a_shader_is_kept_only_after_a_while_without_a_fault() {
+        let fault = || Some("no".to_owned());
+        // What the render world says at first is of the shader before.
+        assert_eq!(judge(&trial(1, 0.1, false), false, fault()), Verdict::Wait);
+        assert_eq!(judge(&trial(1, 0.1, false), false, None), Verdict::Wait);
+        assert_eq!(judge(&trial(9, 0.1, false), true, None), Verdict::Wait);
+        assert_eq!(judge(&trial(9, 0.1, false), false, None), Verdict::Works);
+        assert_eq!(judge(&trial(9, 0.1, true), false, None), Verdict::Wait);
+        assert_eq!(judge(&trial(99, 1.1, true), false, None), Verdict::Keep);
+        // A late fault still counts.
+        assert_eq!(
+            judge(&trial(60, 0.9, true), false, fault()),
+            Verdict::Refuse("no".to_owned())
+        );
+    }
+
+    #[test]
+    fn a_bad_visuals_file_leaves_the_last_good_one() {
+        let text = EMBEDDED;
+        let mut looks = Looks::default();
+        let before = Registry::embedded().glows().to_vec();
+        let bad = text.replacen("halo = ", "halo = 9", 1);
+        assert_ne!(bad, text);
+        assert!(!looks.read(&bad).unwrap_err().is_empty());
+        assert!(!looks.read("not toml at all").unwrap_err().is_empty());
+        assert!(
+            looks.read(text).unwrap().is_none(),
+            "the good one's text is kept"
+        );
+        assert_eq!(Registry::embedded().glows(), before);
+        // An edited number is read, and nothing has to be dressed again.
+        let line = "pattern = \"blood\"\nbody = 2.0";
+        assert!(text.contains(line));
+        let text = text.replace(line, "pattern = \"blood\"\nbody = 1.25");
+        let edited = looks.read(&text).unwrap().unwrap();
+        let blood = edited.glow_named("glow-crimson-oath").unwrap();
+        assert_eq!(edited.glows()[usize::from(blood)].body, 1.25);
+        assert!(!differs(Registry::embedded(), &edited));
+    }
+
+    #[test]
+    fn one_infusion_read_alone_is_as_the_whole_file_has_it() {
+        let body = "[a]\nx = 1\n[glows.glow-b]\nbody = 2.0\n\n# c\n[glows.glow-c]\nbody = 3.0\n";
+        let edit = |from: &str, to: &str| body.replacen(from, to, 1);
+        let new = edit("2.0", "2.5\nrim = 1.0");
+        assert_eq!(
+            one_glow(body, &new),
+            Some(("glow-b", "\nbody = 2.5\nrim = 1.0\n\n# c\n"))
+        );
+        assert_eq!(one_glow(body, &edit("3.0", "4.0")).unwrap().0, "glow-c");
+        for other in [
+            edit("x = 1", "x = 2"),
+            edit("glow-b", "glow-d"),
+            edit("body = 2.0", "body = 1.0\n[glows.new]\nbody = 1.0"),
+            edit("[glows.glow-c]\n", ""),
+            edit("x = 1", "x = 2").replace("3.0", "4.0"),
+            String::new(),
+        ] {
+            assert_eq!(one_glow(body, &other), None, "{other}");
+        }
+        // Every infusion of the shipped file, its first number edited.
+        for id in Registry::embedded().glows().iter().map(|glow| &glow.id) {
+            let at = EMBEDDED.find(&format!("[glows.{id}]")).unwrap();
+            let k = at + EMBEDDED[at..].find("\nbody = ").unwrap();
+            let text = format!("{}\nbody = 1.5 #{}", &EMBEDDED[..k], &EMBEDDED[k + 8..]);
+            let alone = Looks::default().read(&text).unwrap().unwrap();
+            let glow = usize::from(alone.glow_named(id).unwrap());
+            assert_eq!(alone.glows()[glow].body, 1.5);
+            // But for that number, as the file has them: its emitters too.
+            let mut glows = alone.glows().to_vec();
+            glows[glow].body = Registry::embedded().glows()[glow].body;
+            assert_eq!(glows, Registry::embedded().glows());
+        }
+    }
+
+    #[test]
+    fn the_shaders_are_where_the_lab_says() {
+        for source in &SHADERS {
+            let name = source.path.trim_start_matches("crates/arena-client/src/");
+            assert_eq!(source.embedded, format!("embedded://arena_client/{name}"));
+            assert!(!source.built.is_empty());
+        }
+    }
+}

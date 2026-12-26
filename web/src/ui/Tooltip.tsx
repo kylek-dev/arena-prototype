@@ -32,12 +32,12 @@ export function Hint({
   children,
   text,
   side = "top",
-  className = "",
+  className = "kit-tooltip",
 }: {
   children: ReactElement;
   text: ReactNode;
   side?: Tooltip.TooltipContentProps["side"];
-  /** A look of its own for this tooltip (`kit-tooltip`, styles/kit.css). */
+  /** This tooltip's look: the kit's stone (`kit-tooltip`, styles/kit.css). */
   className?: string;
 }) {
   // A control whose label says it all has no text, and shows no tooltip.

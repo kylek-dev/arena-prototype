@@ -231,13 +231,16 @@ downloaded or third-party assets.
 
 - **Ice crystals** (`ice.glb`, SHA-256 `13492cf0592240433fe4121f57b31d08d346ef9de2bf0f06f29193ca9316d112`): six single crystals, 640 triangles together, built from formulas and fixed seeds by `scripts/vfx/build_ice_crystals.py` in Blender 5.3. Original work, no imported asset (ADR 0200).
 - **Shapes** (`shapes.glb`, SHA-256
-  `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
+  `9789879f98e3aa5ae704c5cc8c0a6a3740d79a8a168494218275440cd312cb96`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
   positions, normals and UVs only. Eight broken ones since 2026-12-18, the
   same way with seeds of their own and flat faces: gap, gap_rim, crystal,
   blade, splinters, chunk, broken_ring and broken_dome, 60 to 240 triangles.
+  Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
+  170 triangles by `render_told.py`, pour (a sheet that runs out and down)
+  and mat (a floor strip), both from formulas.
 - **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
   heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
   `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
@@ -247,9 +250,9 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, thirty-one 512 px layers stacked, linear data: red
+- **Layers** (`effects.png`, forty-five 512 px layers stacked, linear data: red
   heat, green erosion, alpha coverage; SHA-256
-  `5c3c4f20c3790a6d20245f7a4ddb00dce3f125f8d7354fb9603dcbc37337ce3c`): made by
+  `dd25918c2ffd545866bd105a8830219e6678db339181e1f3c54078d420235dc4`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -259,9 +262,16 @@ downloaded or third-party assets.
   with `--only rough-glass torn-rim broken-pane`, which keeps every other
   layer's pixels as they are and needs neither masters nor simulations. `ink`,
   `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
-  added the same way. Five layers no look names any more (`flare`, `energy`,
+  added the same way, and so was `coal-ring` (2026-12-25, the Sunwarden's
+  Slagskin: broken coals raked into a ring; drawn again coarser and hotter the
+  same day, to show from the game's camera). Five layers no look names any more (`flare`, `energy`,
   `circle`, `burst`, `torn-rim`) were taken out the same day, the
-  others' pixels copied as they were. The painted ones:
+  others' pixels copied as they were. Thirteen since 2026-12-25, for what a
+  Nightblade's abilities do (`rubble`, `stones`, `crater`, `wound`, `pour`,
+  `gobs`, `cleft`, `scar`, `verdict`, `word`, `crossed`, `reel`, `drag`), are
+  modelled and lit in Blender 5.3 (Cycles, fixed seeds, every shape from
+  seeded noise) by `scripts/vfx/render_told.py`, original work with no
+  downloaded parts, and packed by the same script. The painted ones:
   - **Made with** Meshy's image editor (`meshy_image_to_image`, model
     `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
     6,534 after) on 2026-12-17, each from a greyscale render of the
@@ -298,7 +308,7 @@ downloaded or third-party assets.
   user supplied, kept outside the repository and used only to judge the way
   light is drawn (fine streaks, solid silhouettes); nothing was copied or
   traced from them.
-- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy,
+- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy, pyoxipng,
   opencv and pillow; heavy steps under `scripts/with-lock.sh`):
   `$PY scripts/vfx/make_flipbooks.py --sim fire-burst fire-lick smoke dust-roll`,
   `$PY scripts/vfx/layer_fluids.py`,
@@ -588,6 +598,29 @@ gives its slices.
   measured for the slices, Lanczos downscale to 800 px wide, WebP quality 90
   with lossless alpha. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
+
+## Combat mark (2026-12-26)
+
+`assets/ui/combat-mark.webp`: the crossed swords on a unit frame whose unit
+is in combat ([ADR 0202](../docs/decisions/0202-unit-frame-parts-and-default-layout.md)).
+
+- **Supplied** by the user on 2026-12-26; the tool that made it is not
+  recorded. AI assistance does not establish exclusive rights.
+- **Master** (1024 × 1024 PNG on opaque black, in the gitignored
+  `assets/ui/source/`), SHA-256: `combat-mark.png`
+  `f9171280cb0edd4daaff70de62e41a0bcbbc2f5ccd214b5cb6e3eb63c401fbdc`.
+- **Prepared** by `scripts/prepare_ui_art.py combat_mark`: the black ground
+  made transparent; the inside of the rim drawn 1.18 times larger with its
+  steel and glow brighter, so the swords show at 34 px, and the stone ring
+  narrower by as much; 104 px wide.
+- **Status:** in use for review.
+
+## Rites menu icon (2026-12-26)
+
+`assets/ui/menu/rites.webp`: the scroll and quill on the menu bar, drawn by
+code (`scripts/draw_menu_icons.py`) in the style of the other menu icons,
+its bronze measured from `spells.webp`; no picture was copied or traced. It
+replaces an outlined one of 2026-12-21. **Status:** in use for review.
 
 ## Unit frame art: dark stone (2026-11-29)
 
@@ -3557,3 +3590,7 @@ Rounded-model follow-up (2026-11-08): the user supplied a screenshot of this pro
 ### Interface fonts
 
 Bundled from the pinned `@fontsource` packages in `package.json`, all SIL Open Font License 1.1, unchanged: Alegreya, Alegreya Sans, Marcellus, Cinzel, Spectral, Metamorphous, Inter and JetBrains Mono. Each package's `LICENSE` with its copyright line ships in the site as `assets/licenses/font-<name>-OFL.txt` (`scripts/font-licences.mjs`).
+
+### Ported effect code
+
+The stroke profile and the tearing thresholds of the torn ribbon paint (`crates/arena-client/src/spell_vfx/fx/torn.rs` and `torn` in `fx.wesl`) are ported from [slashfx](https://github.com/KanghyuckMoon/slashfx), **MIT**, Copyright (c) 2026 KanghyuckMoon, 2026-12-25, with Anthropic Claude Opus 5.6 assistance. Its notice is `slashfx-LICENSE.txt` beside the code and ships in the site as `assets/licenses/slashfx-MIT.txt`. No picture or other file of slashfx is used.

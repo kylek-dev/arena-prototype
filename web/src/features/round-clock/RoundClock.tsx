@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { matchMessage, type LinkState } from "../../domain/network";
 import {
   roundClockFromSeconds,
@@ -49,7 +49,7 @@ export function RoundClock() {
     <>
       {clock && (
         <div
-          className={`round-clock${clock.warning ? " warning" : ""}${clock.expired ? " expired" : ""}${queueOffset}`}
+          className={`round-clock kit-plate${clock.warning ? " warning" : ""}${clock.expired ? " expired" : ""}${queueOffset}`}
           role="timer"
           aria-label="Round time remaining"
           aria-live="off"
@@ -59,7 +59,7 @@ export function RoundClock() {
       )}
       {banner && (
         <div
-          className={`round-result ${banner.tone}${queueOffset}`}
+          className={`round-result kit-plate ${banner.tone}${queueOffset}`}
           role="status"
           aria-live="polite"
         >

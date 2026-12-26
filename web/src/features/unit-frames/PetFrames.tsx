@@ -3,6 +3,7 @@ import type { SummonUnit } from "../../domain/units/tags";
 import { interactUnit } from "../../runtime/commands";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
+import { FramePart } from "./FramePart";
 import "./pet-frames.css";
 
 /** The player's own summons, its companion first (ADR 0111). */
@@ -29,30 +30,51 @@ export function PetFrames() {
   const own = ownSummons(summons);
   if (!own.length) return null;
   return (
-    <div className="pet-frames" aria-label="Your summons">
-      {own.map((unit) => {
-        const waiting = unit.regrowMs > 0;
-        const health = Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100));
-        return (
-          <button
-            key={unit.tag}
-            type="button"
-            className={`pet-frame${unit.companion ? " companion" : ""}${waiting ? " waiting" : ""}`}
-            aria-pressed={selected === unit.actor}
-            aria-label={`${unit.name}, ${petStatus(unit)}, health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}`}
-            disabled={waiting}
-            onClick={() => interactUnit(unit.tag, "target")}
-          >
-            <span className="pet-heading">
-              <strong>{unit.name}</strong>
-              <span className="pet-order">{petStatus(unit)}</span>
-            </span>
-            <span className="health-track" aria-hidden="true">
-              <span className="health-fill" style={{ width: `${health}%` }} />
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    <FramePart part="pets">
+      <div className="pet-frames" aria-label="Your summons">
+        {own.map((unit) => {
+          const waiting = unit.regrowMs > 0;
+          const health = Math.min(100, Math.max(0, (unit.health / unit.maxHealth) * 100));
+          return (
+            <button
+              key={unit.tag}
+              type="button"
+              className={`pet-frame kit-plate${unit.companion ? " companion" : ""}${waiting ? " waiting" : ""}`}
+              aria-pressed={selected === unit.actor}
+              aria-label={`${unit.name}, ${petStatus(unit)}, health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}`}
+              disabled={waiting}
+              onClick={() => interactUnit(unit.tag, "target")}
+            >
+              <span className="pet-heading">
+                <strong>{unit.name}</strong>
+                <span className="pet-order">{petStatus(unit)}</span>
+              </span>
+              <span className="health-track" aria-hidden="true">
+                <span className="health-fill" style={{ width: `${health}%` }} />
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </FramePart>
+  );
+}
+
+/** The pet frame's place in the layout editor: one sample row. */
+export function PetSample() {
+  return (
+    <FramePart part="pets" className="pet-sample">
+      <div className="pet-frames">
+        <div className="pet-frame kit-plate">
+          <span className="pet-heading">
+            <strong>Summon</strong>
+            <span className="pet-order">Attack</span>
+          </span>
+          <span className="health-track">
+            <span className="health-fill" style={{ width: "80%" }} />
+          </span>
+        </div>
+      </div>
+    </FramePart>
   );
 }

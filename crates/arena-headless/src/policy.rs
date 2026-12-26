@@ -61,6 +61,12 @@ pub struct Memory {
     /// (the server would refuse it every tick); it walks round instead.
     /// `None`: it does not check sight.
     pub sight: Option<std::sync::Arc<arena_sim::map::Layout>>,
+    /// The side the bot strafes and goes round things to first, tossed for
+    /// at its first decision. Never by its actor number or its seat: teams
+    /// are the even and the odd actors, so a side taken by number is a whole
+    /// team's, and which team that helps depends on whether the map's start
+    /// rooms are a mirror image or a half turn of each other (ADR 0203).
+    pub first_side: Option<bool>,
 }
 
 impl Memory {
@@ -76,7 +82,8 @@ impl Memory {
     /// `way`, turned to one side where it would run straight into something:
     /// that stops a player's step (ADR 0190). The side changes every 3 s, as
     /// in [`round_the_pillar`]; with neither side open it keeps its way.
-    fn past_obstacles(&self, actor: usize, tick: u64, me: &Combatant, way: Axes) -> Axes {
+    fn past_obstacles(&self, tick: u64, me: &Combatant, way: Axes) -> Axes {
+        let first = self.first_side.unwrap_or_default();
         let Some(layout) = &self.sight else {
             return way;
         };
@@ -88,7 +95,7 @@ impl Memory {
             };
             layout.stops(me.position, step, me.height)
         };
-        let side = if (actor + (tick / 90) as usize).is_multiple_of(2) {
+        let side = if turns_left(first, tick, 90) {
             1.0
         } else {
             -1.0
@@ -151,9 +158,13 @@ pub fn decide(
     rng: &mut Rng,
     memory: &mut Memory,
 ) -> ActorInput {
+    // A bit no `unit` reads, of a copy: the toss moves no other draw.
+    memory
+        .first_side
+        .get_or_insert_with(|| rng.clone().next_u64() & 0x400 != 0);
     let mut input = intend(actor, tick, fighters, rng, memory);
     if let (Some(me), Some(way)) = (fighters.get(actor), input.movement) {
-        input.movement = Some(memory.past_obstacles(actor, tick, me, way));
+        input.movement = Some(memory.past_obstacles(tick, me, way));
     }
     input
 }
@@ -196,6 +207,7 @@ fn intend(
     } else {
         None
     };
+    let first = memory.first_side.unwrap_or_default();
     let sight = memory.sight.clone();
     let mut view = View {
         actor,
@@ -295,7 +307,7 @@ fn intend(
         let walks = me.spell(cast.spell).can_cast_while_moving;
         return ActorInput {
             movement: if walks {
-                Some(chase(actor, tick, me, distance, dx, dz, rng))
+                Some(chase(first, tick, me, distance, dx, dz, rng))
             } else {
                 still
             },
@@ -314,9 +326,9 @@ fn intend(
     // brings the bot nearer than its usual distance.
     let closer = crate::bots::close_in_reach(rules, &view);
     let movement = if hidden && !melee {
-        round_the_pillar(actor, tick, distance, dx, dz)
+        round_the_pillar(first, tick, distance, dx, dz)
     } else {
-        chase_to(actor, tick, me, distance, dx, dz, closer, rng)
+        chase_to(first, tick, me, distance, dx, dz, closer, rng)
     };
 
     // The class's priority list (ADR 0126). A timed cast that must stand
@@ -407,6 +419,12 @@ fn intend(
     }
 }
 
+/// Which of its two sides a bot takes at `tick`, changing every `period`
+/// ticks, `first` being the bot's own ([`Memory::first_side`]).
+fn turns_left(first: bool, tick: u64, period: u64) -> bool {
+    first == (tick / period).is_multiple_of(2)
+}
+
 /// The facing from `from` toward `to`: 0 faces −Z, counter-clockwise from
 /// above.
 pub fn heading(from: arena_sim::arena::Position, to: arena_sim::arena::Position) -> u16 {
@@ -420,7 +438,7 @@ pub fn heading(from: arena_sim::arena::Position, to: arena_sim::arena::Position)
 /// enough, it orbits its target instead of standing still, and farther it
 /// closes in with a little wander so it rounds pillars.
 fn chase(
-    actor: usize,
+    first: bool,
     tick: u64,
     me: &Combatant,
     distance: f64,
@@ -428,14 +446,14 @@ fn chase(
     dz: f64,
     rng: &mut Rng,
 ) -> Axes {
-    chase_to(actor, tick, me, distance, dx, dz, None, rng)
+    chase_to(first, tick, me, distance, dx, dz, None, rng)
 }
 
 /// [`chase`], closing to `closer` millimetres when that is nearer than the
 /// usual distance (a `close_in` rule, ADR 0126).
 #[allow(clippy::too_many_arguments)]
 fn chase_to(
-    actor: usize,
+    first: bool,
     tick: u64,
     me: &Combatant,
     distance: f64,
@@ -459,7 +477,7 @@ fn chase_to(
     let close_at = closer.map_or(close_at, |closer| close_at.min(f64::from(closer)));
     if distance < close_at {
         // Orbit/strafe around the target instead of standing frozen during GCDs or lockouts.
-        let sign = if (actor + (tick / 45) as usize).is_multiple_of(2) {
+        let sign = if turns_left(first, tick, 45) {
             1.0
         } else {
             -1.0
@@ -501,9 +519,9 @@ fn basic_range(me: &Combatant) -> u32 {
 /// A step round a pillar hiding the target `distance` away (`dx`, `dz`):
 /// toward it, turned 60° to one side (the side changes every 3 s, so a bot
 /// caught on a face tries the other way).
-fn round_the_pillar(actor: usize, tick: u64, distance: f64, dx: f64, dz: f64) -> Axes {
+fn round_the_pillar(first: bool, tick: u64, distance: f64, dx: f64, dz: f64) -> Axes {
     let (ux, uz) = (dx / distance, dz / distance);
-    let side = if (actor + (tick / 90) as usize).is_multiple_of(2) {
+    let side = if turns_left(first, tick, 90) {
         1.0
     } else {
         -1.0
@@ -1352,18 +1370,39 @@ mod tests {
     }
 
     /// The walk round a pillar turns 60° to one side and changes side
-    /// every 3 s (90 ticks), the two sides mirrored; actors of the other
-    /// parity start on the other side.
+    /// every 3 s (90 ticks), the two sides mirrored; a bot whose toss fell
+    /// the other way starts on the other side.
     #[test]
     fn the_walk_round_a_pillar_changes_side_every_3_s() {
-        let walk = |actor, tick| round_the_pillar(actor, tick, 10_000.0, 0.0, -10_000.0);
-        let first = walk(0, 0);
+        let walk = |first, tick| round_the_pillar(first, tick, 10_000.0, 0.0, -10_000.0);
+        let first = walk(true, 0);
         assert!(first.z < -400 && first.x.abs() > 800, "{first:?}");
-        assert_eq!(walk(0, 89), first);
-        let flipped = walk(0, 90);
+        assert_eq!(walk(true, 89), first);
+        let flipped = walk(true, 90);
         assert_eq!((flipped.x, flipped.z), (-first.x, first.z));
-        assert_eq!(walk(0, 180), first);
-        assert_eq!(walk(1, 0), flipped);
+        assert_eq!(walk(true, 180), first);
+        assert_eq!(walk(false, 0), flipped);
+    }
+
+    /// Bots toss for the side they start on, whatever their number, and
+    /// keep it.
+    #[test]
+    fn a_bot_tosses_for_its_first_side_and_keeps_it() {
+        let side = |actor: usize, seed| {
+            let fighters = [fighter(0, 0, 100), fighter(0, -9_000, 100)];
+            let (mut rng, mut memory) = (Rng::new(seed), Memory::default());
+            decide(actor, 0, &fighters, &mut rng, &mut memory);
+            let first = memory.first_side.expect("tossed");
+            for tick in 1..200 {
+                decide(actor, tick, &fighters, &mut rng, &mut memory);
+                assert_eq!(memory.first_side, Some(first));
+            }
+            first
+        };
+        for actor in 0..2 {
+            let left = (0..400).filter(|&seed| side(actor, seed)).count();
+            assert!((150..=250).contains(&left), "{left} of 400");
+        }
     }
 
     /// A fighter with a weapon does not walk round a pillar: it keeps
