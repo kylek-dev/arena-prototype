@@ -13,15 +13,14 @@ scrivened-steel-color.png  the steel, sRGB: soot and heat tint round the cuts
 scrivened-steel-data.png   linear: R height; G how deep in a cut (over 0.5) or
                            how near one (under it); B when along its row
                            the pen comes by, 0 to 1
-scrivened-steel-air.png    4 x 2 burnt scraps of metal, straight and torn: R what
-                           still glows, G how the light lies on it, B its body
+(scrivened-steel-air.png is scrivened_steel_ink.py's.)
 """
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter
+from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
 OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
@@ -203,42 +202,6 @@ def main():
     color = color * (1 - inside) + char * inside
     save(np.hstack(np.vsplit(color, 2)), "color")
     save(np.hstack(np.vsplit(np.dstack([height, deep, order]), 2)), "data")
-    scraps(rng)
-
-
-def scraps(rng):
-    """Burnt slivers and scraps of metal, 256 px each: straight, torn."""
-    page = np.zeros((512, 1024, 3), np.float32)
-    y, x = np.mgrid[0:256, 0:256].astype(np.float32) - 127.5
-    # Half its width at its middle, for slivers first, then broader scraps.
-    for k, thick in enumerate([9, 13, 17, 22, 30, 40, 26, 52]):
-        long = 112 if thick < 30 else 84
-        # Straight breaks: a few half-planes about the middle.
-        out = np.full((256, 256), -1e9, np.float32)
-        for side in (-1, 1):
-            for part in (-1, 1):
-                slope = part * rng.uniform(0.35, 1.0) * thick / long
-                out = np.maximum(out, (side * x + slope * y - thick * rng.uniform(0.7, 1.1)) / np.hypot(1, slope))
-            slope = rng.uniform(-1.1, 1.1)
-            out = np.maximum(out, (side * y + slope * x - long * rng.uniform(0.75, 1)) / np.hypot(1, slope))
-        # Bent and gnawed, no two sides alike; a bite out of one of them.
-        gnawed = noise((256, 256), 17, 90 + k)
-        out += gnawed * thick * 0.3 + np.abs(noise((256, 256), 8, 100 + k)) * thick * 0.22
-        bite = thick * rng.uniform(0.2, 0.7), rng.uniform(-0.5, 0.5) * long
-        out = np.maximum(out, thick * 0.5 - np.abs(x - bite[0] - thick * 0.6) - 0.7 * np.abs(y - bite[1]))
-        out += np.abs(noise((256, 256), 5, 60 + k)) * 2.6 + noise((256, 256), 1.6, 80 + k) * 0.9 - 1
-        shape = np.clip(0.5 - out / 1.6, 0, 1)
-        inner = distance_transform_edt(shape > 0.5)
-        lean = np.clip(0.75 + 0.7 * (np.cos(1.3 * k) * x + np.sin(1.3 * k) * y) / 90, 0.25, 1.4)
-        # Here a bright coal, there nothing: never an even line round it.
-        coals = np.clip(0.4 + 0.7 * noise((256, 256), 12, 110 + k), 0, 1.5)
-        hot = shape * (np.exp(-inner / 3.2) + 0.6 * np.exp(-inner / 9)) * lean * coals
-        fold = noise((256, 256), 15, 75 + k) * 1.4 + 0.12 * noise((256, 256), 3, 77 + k)
-        slope = np.gradient(fold, axis=0) * 7 + np.gradient(fold, axis=1) * 5
-        lit = np.clip(0.4 + slope * 0.5, 0.05, 1) * shape
-        top, left = (k // 4) * 256, (k % 4) * 256
-        page[top : top + 256, left : left + 256] = np.dstack([hot, lit, shape])
-    save(page, "air")
 
 
 def save(page, part):
