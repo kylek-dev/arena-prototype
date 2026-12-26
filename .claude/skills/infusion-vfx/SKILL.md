@@ -1,0 +1,100 @@
+---
+name: infusion-vfx
+description: "Use when making, redoing or judging how a weapon infusion looks (Hoarfrost Creep, Crimson Oath, Thunder Vein and the rest: 'do the lightning one', 'the blood looks cheap', 'match this picture'), one or many in parallel. Also the method for any other effect that must match a target picture: a spell, a burning body, a prop. Covers the target picture, taking it apart into layers, painted blade strips, fringe sheets, simulated flipbooks, the infusion lab and its tools, frame cost, and the blind check against Hoarfrost Creep. For a spell's timing, looks format and films use spell-vfx beside it."
+---
+
+# Infusions
+
+How Hoarfrost Creep went from ten refused rounds to "looks nice, good fog, and fps is smooth" and "I really like how this one came out" in one morning (2026-12-26). **What changed was not the skill of the numbers but the order of work: a picture to match, real art for every material, one layer at a time beside the picture.** It is now the bar: nothing is shown that looks cheaper than it.
+
+- `references/taste.md`: every verdict on infusions. **Read it before designing.**
+- `references/lessons.md`: traps with their repairs, and numbers that worked. Read it before writing a shader, an emitter or a measurement.
+- ADR 0200 (what each infusion is, how the layers are built), 0206 (the lab), 0150 (which part of a weapon glows), 0196 (rough matter).
+
+## 1. A target picture
+
+No picture, no work. Either the user's own, or one generated: the weapon upright on dark stone, the infusion on the **blade** (what a picture shows on the hilt is ignored unless they ask), photoreal and gritty, the design from the table in ADR 0200. Make the prompt name the material as a thing ("wet, near-black blood in ropes"), its light, its air and its small bits, and say what must not be there. Paid generation needs the user's yes and stays inside their budget; write down what it cost. Targets stay outside Git: `~/.cache/pitborn/pass/shots/infusions/target/`.
+
+Then write, before any building:
+
+- **Three words** that name its outline in grey at ten metres. If another infusion has the same three, change the design now.
+- **The layer list**, back to front, each with its material, its place on the blade, its size, its speed:
+
+| Layer | Hoarfrost Creep's | Built as |
+| --- | --- | --- |
+| blade | frosted ice, teal depths, bright edges | a painted strip, lit by the scene (`blade.wesl`) |
+| on the edges | feathers of frost | a painting on see-through sheets on the outline (`fringe.wesl`) |
+| round the blade | (none: the fog does it) | one quad that faces the camera, the kind's own shader (`air.wesl`): bolts, coils, rays |
+| the air | thick cold fog that sinks | simulated clouds as flipbooks, shed by emitters |
+| bits | ice dust, a glint now and then | emitters, few and small |
+| light | on the hand and the floor | `light` |
+
+- **What moves and how**: held, carried at a run, swung. Weight decides: fog sinks, embers rise, blood hangs and snaps, lightning jumps and is gone.
+
+If the picture has something none of these can carry (a solid coil of liquid, say), say so and build that piece as a new kind of layer in a file of its own. Do not fake it with dots or plain ribbons: that was refused every time.
+
+## 2. A checkout and its lab
+
+    scripts/infusion/checkout.sh thunder 8031     # ~/pitborn-inf-thunder, its lab, no build
+
+Each infusion lives in its own files, so several can be made at once:
+
+- `[glows.glow-<id>]` in `assets/data/visuals.toml`, and `[emitters.gw-<short>-*]` in one block beside it
+- `crates/arena-client/src/weapon_glow/<id>/{blade,fringe,air}.wesl`
+- `assets/textures/infusions/<id>-{color,data,fringe,air}.png`
+
+<!-- FIELDS: main fills in the exact names, limits and defaults of `coat`, `fringe` and `air`, what each shader is given, and the texture channels. -->
+
+    coat = { kind = "<id>", light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, extra = [0, 0, 0, 0], fringe = { ... } }
+
+**Saving any of these shows in the open lab at once; only Rust needs an engine build** (`scripts/build-engine.sh`, under the lock). A bad file changes nothing and the page says why. Shared files (`assets/vfx/sheets.png`, `effects.png`, `fx.wesl`, Rust) belong to whoever coordinates: ask instead of editing. The flipbooks there are to be used by all, in any colour: `fog-well`, `fog-curl`, `smoke`, `dust-roll`, `fire-lick`, `fire-burst`.
+
+## 3. One layer at a time
+
+For each layer: **art first, looked at alone** on dark and on pale ground; then on the blade; then beside the target. Go on only when it holds up there.
+
+    PORT=8031 GLOW=glow-thunder-vein scripts/infusion/shots.sh DIR
+    uv run --no-project --with pillow python -I scripts/infusion/beside.py DIR/beside.jpg TARGET.png DIR/close.png DIR/dagger.png
+
+Look at the picture yourself at full size and write what is worse than the target, the worst first. Fix that one thing. Stop when what is left is taste.
+
+1. **Blade.** The painting of the material on a flat piece of blade, both edges in it (`scripts/vfx/pack_rime.py` is the pattern). Clean where it meets the hilt. It must look like the material without any other layer.
+2. **Edges.** A painting on black, growing up from a straight line (`pack_fringe.py`). Uneven: high in places, bare in others.
+3. **Air.** Simulate (`sim_fog.py`, `pack_fog.py`), or use the sheets that exist. Mostly **behind** the blade; a thin veil before it.
+4. **Bits and light.** Last, and fewer than you think. Turn them off: if it falls apart, an earlier layer is weak.
+
+When the user is judging step by step, show a flat mockup or a short film before building a layer. When they have said not to ask, do the same comparison yourself, and keep each picture for the end.
+
+## 4. In motion
+
+    PORT=8031 GLOW=glow-thunder-vein scripts/infusion/film.sh DIR/film.mp4
+
+Read the strip, then the film. Held still it must live without a loop to be seen. At a run it goes with its bearer and trails close behind, never standing in the air as separate tufts. A swing leaves its matter **along the blade's path**, gone within a second; nothing flies off alone, no long arcs. Check both weapons and both renderers.
+
+## 5. What it costs
+
+    PORT=8031 GLOW=glow-thunder-vein scripts/infusion/perf.sh DIR
+
+Plain steel beside it, five takes, with proof that the effect was on the screen. The bar is Hoarfrost Creep: a greatsword close up and swinging 3 to 5 ms on WebGPU against 1.4 for plain steel, about 0.2 ms more at the game's distance. Over that, first make fewer and larger clouds; what costs is see-through area, not the count of specks. Say what was not measured.
+
+## 6. The judge
+
+You have looked too long. Give a fresh agent unlabelled pictures, close, at the game's distance and swinging, in random order, and ask:
+
+1. The new one and Hoarfrost Creep: **which is better finished, and what is wrong with each?** It must win or tie.
+2. The new one beside its target: what is missing?
+3. The whole set in grey at the game's distance: which look alike? Rework what is put together.
+
+A complaint about finish is a fault to repair, not an opinion to answer.
+
+## 7. Done
+
+- Tests for `weapon_glow` and `spell_vfx`, Clippy native and both WASM builds (as in AGENTS.md), `scripts/vfx/check_sheets.py` if a sheet changed.
+- `assets/README.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
+- One joined film a finished infusion for the user, and a line on what differs from the target.
+- `scripts/infusion/checkout.sh thunder --remove` once merged.
+- What they say goes into `references/taste.md`, in their words.
+
+## For other effects
+
+The method carries over: target picture, layer list, art for each material alone, one layer at a time beside the picture, motion, cost, blind judge. For **spells** keep spell-vfx's beats, format and VFX lab, and take from here the target picture, the simulated clouds and the painted, lit surfaces (a frozen or burning body is a `blade.wesl` on another mesh). `sim_fog.py --puff` makes any cold cloud; hot or thrown matter needs its own forces and colours.

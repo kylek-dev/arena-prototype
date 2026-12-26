@@ -1,0 +1,62 @@
+# Traps and numbers
+
+From building Hoarfrost Creep (ADR 0200). Numbers are where to start, not rules. Read the current value in the file: some were tuned after this was written.
+
+## Blade strip
+
+- The painting: a flat piece of the material, both blade edges in it, no light from one side. The strip is the piece and its mirror image **left for right**, joined where they differ least. Upside-down mirroring makes faces.
+- 768 x 2400, colour as sRGB, data linear: R height, G where light comes out, B how much is covered (white frost). Across is edge to edge whatever the blade's width; it is drawn out 1.9 times along a slim blade so that it repeats less.
+- Bevy's own PBR lights it: arena light and shadow fall on it, which is most of why it looks real. It is opaque, one draw. Emission on top: from the depths, and a rim right on the edge.
+- Mix 0.75 of the flat face normal into the smooth one, so the blade's ridge and bevels still part the light. Look into the depth by sliding the UV along the refracted ray.
+- A strip fades to noise from afar: fade the relief once a texel is under a pixel, and leave one strong reading (a bright edge, a dark core).
+- The arena's sun is warm. Cold materials need their red taken down (0.58, 0.84, 1.0).
+- The mesh stands 0.9 mm off the steel and runs 6 mm on into the guard. If the join at the hilt is jagged, the fault is the weapon's marked part: `scripts/weapons/mark_glow.py`, `foot`.
+
+## Fringe
+
+- A painting on black, 2048 x 256, bottom row on the edge, going round without a join; black adds no light. Premultiplied: adds its light and hides at most 0.4 behind it, or it vanishes over pale stone.
+- Two sheets to an edge, opened like a book (0.42 rad), about 0.38 blade widths high. Height uneven along the blade, bare for the first tenth at the guard.
+- White everywhere reads as solid. Coloured and clear where thin, white only on bright rims. The top rows go to nothing, or a clamped texture draws them on.
+
+## Clouds
+
+- `sim_fog.py --name calm --puff SEED --resolution 128 --frames 40 --skip 0`, then `pack_fog.py DIR 2 4`. Mantaflow gas heavier than air. A whole-blade simulation (`--outline`) is for showing the look as a film; the game uses single clouds that it places and moves itself.
+- A puff comes out mushroom-shaped and small unless it is stirred fine and starts as a bent strip. The cell must follow the cloud as it sinks. A round soft window, or the square shows. The outer 8 px of a cell stay empty.
+- Sheets: 2048 px, 4 x 4 cells, channels R heat, G what frays first, B light on it, A cover. 22 MB of graphics memory each, at most 12; each adds about 1 MB to the download. **Reuse one in another colour before making one.**
+- They come about **ten seconds after the blade** in WebGL2, two to three in WebGPU. A shot before that shows no clouds and is not a bug.
+- `nearer` below 0 puts a cloud behind the blade on the line of sight: -0.07 for the thick ones, +0.03 for a veil at a third of the alpha. Thick clouds in front hide the blade, and the blade is the point.
+- Fewer and larger is thicker and cheaper: rate 9 with size 0.2 to 0.29 looked like rate 22 with smaller ones, at half the cost.
+- Too faint is the usual first fault: brightness about [2.4, 1.9, 1.3], alpha up to 1. Colours pale, calm, `wash` 0.5; a saturated cloud in a swing reads as paint.
+- `fog = true` on a shed list: larger on a longer blade, laid along the whole way of a swing, rolled, mirrored and aged so that no two look alike, drawn after a runner. The amounts are constants: `SMEARED` 3.5, `CARRIED`, `DRAWN_AFTER` 0.88, `FOG_ROLL` 0.45, `TORN_SIZE` 1.5. Without them a swing leaves a row of equal tufts.
+
+## Bits
+
+- Know the sprite: `fleck` is a **handful of chips** (reads as confetti in clumps), `mote` has rays (a firework once it is larger than about 2 cm or many), `ember` is one plain chip: right for dust at 5 mm. `spark` is a streak, `shard` a flat crystal.
+- Dust: rate 30, 5 mm, life 0.5 to 0.9 s, brightness going up and down ([0, 4.5, 1, 3]) so that it catches the light. Glints: rate 8, a fifth of a second, 26 mm at most.
+- A shed emitter lives at most 0.9 s and falls at most 0.3 m; the schema refuses more.
+
+## Shaders
+
+- The material's bind group is literally `@group(3)`; `#{MATERIAL_BIND_GROUP}` does not work in our WESL.
+- **Every derivative and every plain `textureSample` before the first branch.** Browsers refuse them after one; after it use `textureSampleGrad`. Native builds do not complain.
+- WebGL2 allows 16 textures in a stage and the PBR shader uses nearly all. New pictures go into slots the material already has (the data strip sits in the emissive slot, with emission black).
+- WebGL2 also keeps only one directional light. Look at both renderers every time.
+- A new shader file must be known to the lab's server and to `infusion_lab/reload.rs`, or saving it changes nothing.
+- One small file an infusion. The old `weapon_glow.wesl` holds all sixteen in 1,500 lines, and a change for one can alter another.
+
+## Measuring
+
+What went wrong: the first figures said the fog cost nothing. The takes ran before the sheets had loaded, so there was no fog in them. Then one case gave 7.2 ms and 1.7 ms in two takes.
+
+- Wait for the sheets, take a picture at the end, and check that the effect is in it (`perf.sh` does all three).
+- Five takes. The first is often high; the card's clock moves, so plain steel stands beside every case in the same run.
+- Uncapped frames, 1920 x 1080. A 60 Hz cap hides everything under 16 ms.
+- The dearest view is close up on a long blade that swings, not the game's.
+- Nothing else on the card: `perf.sh` and `film.sh` queue for it. No films or measurements while the user plays.
+
+## The lab
+
+- Changes in `visuals.toml` inside one infusion reload that alone; elsewhere, the whole file. Every edit stays in memory: reload the page after a long session.
+- Its motions are made up; the game's camera, characters and arms are not in it. The last look is in the game.
+- A hidden Chrome on Windows takes the user's mouse unless `requestPointerLock` is replaced. The tools do it.
+- Simulations and other large working files stay in `~/.cache/pitborn/`, never in Git.
