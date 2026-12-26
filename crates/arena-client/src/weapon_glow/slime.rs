@@ -189,7 +189,12 @@ impl<'a> Slime<'a> {
         for lobe in &self.lobes[usize::from(face > 0.0)] {
             all = meet(all, to(lobe), self.wide * 0.2);
         }
+        // One side of the steel stays free along the whole blade.
         let far = Vec2::new(along, side) / self.wide;
+        let half = self.half(along).min(self.wide * 0.6);
+        let reach = 0.34 - 0.62 * gutter(far.x * 1.3 + face * 2.0, 0x5e);
+        let free = reach * half - side * self.lip;
+        all = -meet(-all, -free, self.wide * 0.32);
         all + self.wide
             * 0.016
             * ((far.x * 13.0 + 1.9 * (far.y * 9.0).sin()).sin()
@@ -389,7 +394,7 @@ pub(super) fn mesh(part: &Part, coil: &Coil, wide: f32, across: Vec3, through: V
     // Domes in its deep places.
     let r = |n: u32| unit(0xb0_bb, n);
     let mut domes: Vec<(Patch, f32)> = Vec::new();
-    let wanted = (14.0 + long / wide * 2.6) as usize;
+    let wanted = (7.0 + long / wide * 1.5) as usize;
     // Each great one has smaller ones crowded round it, and those have too.
     let mut crowd = 0;
     for k in 0..600 {
@@ -479,7 +484,9 @@ pub(super) fn mesh(part: &Part, coil: &Coil, wide: f32, across: Vec3, through: V
                 skin.at.push(at.to_array());
                 skin.normals.push([round.cos(), 0.0, round.sin()]);
                 skin.first.push([bulge.along, thick]);
-                skin.second.push([r(k + 7_200), STRING]);
+                // Their turns come one after another, not in a row.
+                let turn = (k * 2 % 5) as f32 / 5.0 + 0.08 * r(k + 7_200);
+                skin.second.push([turn, STRING]);
                 skin.ways.push([round.cos(), round.sin(), down, length]);
             }
         }

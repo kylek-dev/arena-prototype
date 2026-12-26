@@ -56,8 +56,8 @@ fn vertex(v: Vertex) -> VertexOutput {
         kind = 2.0;
         let down = v.way.z;
         let r = v.place.y;
-        let rate = mix(0.13, 0.22, fract(v.kind.x * 7.31));
-        let p = fract(t * rate + v.kind.x * 5.7 + own);
+        let rate = 0.27;
+        let p = fract(t * rate + v.kind.x + own);
         let grown = min(p / PARTS, 1.0);
         let after = max(p - PARTS, 0.0) / rate;
         let long = v.way.w * flow.look.w * (0.22 + 0.78 * grown * grown * (3.0 - 2.0 * grown));
@@ -96,7 +96,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         // A dome: swells slowly, bursts, leaves a pit that closes.
         kind = 1.0;
         let up = normalize((model * vec4<f32>(v.way.xyz, 0.0)).xyz);
-        let rate = mix(0.09, 0.19, fract(v.kind.x * 9.7));
+        let rate = mix(0.20, 0.36, fract(v.kind.x * 9.7));
         let p = fract(t * rate + v.kind.x * 3.9 + own);
         let grown = smoothstep(0.0, BURSTS, p);
         let pit = smoothstep(BURSTS, BURSTS + 0.012, p);
@@ -107,6 +107,10 @@ fn vertex(v: Vertex) -> VertexOutput {
         // The pit is a low torn ring.
         let ring = 0.20 * smoothstep(0.55, 0.85, length(flat_way)) - 0.02;
         world += (flat_way + up * mix(high, ring, pit)) * r;
+        // Not a ball: each is pressed out of shape its own way, and wobbles.
+        let bent = flat_way + up * high * 0.6;
+        world += bent * r * 0.20 * (1.0 - pit)
+            * sin(dot(n, vec3<f32>(2.1, 1.3, 2.7)) + v.kind.x * 50.0 + t * 1.6);
         n = normalize(mix(n, up + flat_way * 0.9, pit));
         thick = length(flat_way);
         foot = high;
@@ -116,7 +120,13 @@ fn vertex(v: Vertex) -> VertexOutput {
         let q = v.at * 34.0 + vec3<f32>(own);
         let a = q.x + q.z * 1.3 + q.y * 0.9 + t * 0.55;
         let b = q.y * 1.9 - q.z * 0.8 + t * 0.38;
-        world += n * (sin(a) + 0.6 * sin(b)) * 0.0011 * foot;
+        world += n * (sin(a) + 0.6 * sin(b)) * 0.0013 * foot;
+        // Heavy slow waves go down it to the guard.
+        let wave = v.place.x * 38.0 + 1.4 * sin(v.place.x * 17.0) + t * 2.6;
+        let swell = sin(wave);
+        world += n * swell * 0.0030 * foot * smoothstep(0.1, 0.7, thick);
+        let along = normalize((model * vec4<f32>(v.way.xyz, 0.0)).xyz);
+        n = normalize(n - along * cos(wave) * 0.12 * foot);
     }
     var out: VertexOutput;
     out.world_position = vec4<f32>(world, 1.0);
@@ -171,17 +181,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let vary = folds(at * 46.0 + vec3<f32>(1.0, own - t * 0.12, 4.0)).w;
     let round = normalize(in.world_normal);
     let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.26 * mass
-        + (small.xyz - round * dot(small.xyz, round)) * 0.22 * mass * smoothstep(-0.25, 0.5, vary));
+        + (small.xyz - round * dot(small.xyz, round)) * 0.34 * mass * smoothstep(-0.25, 0.5, vary));
     let nv = clamp(dot(n, pbr.V), 0.0, 1.0);
     let clots = folds((at - pbr.V * 0.004) * 150.0 + vec3<f32>(7.0 + own, 3.0 - t * 0.3, own)).w;
-    // How deep the eye looks: clear at the thin lip, black in the middle.
-    // The clear border is wide in one place and gone in another.
-    let deep = 0.45 + 0.45 * vary + 0.45 * nv * nv * (1.0 + 0.8 * small.w) + 6.5 * pow(thick, 0.95 + 0.6 * vary) * (1.0 + 0.4 * clots + 0.25 * small.w);
+    // How deep the eye looks: clear where thin, near black only where deepest.
+    // Murk: light finds its way through it in some places, and drifts.
+    let murk = folds((at - pbr.V * 0.006) * 62.0 + vec3<f32>(own + t * 0.55, 1.0 - t * 0.35, own)).w;
+    // Dirt and flakes of eaten steel in it, in patches, no two alike.
+    let grit = folds(at * 1900.0 + 1.6 * small.xyz + 2.0 * fine.zxy + vec3<f32>(own, 5.0, 1.0)).w;
+    let grime = grit * smoothstep(-0.35, 0.45, clots + 0.5 * vary);
+    let deep = max(1.75 + 0.60 * vary + 1.70 * thick + 1.70 * murk * smoothstep(0.1, 0.6, thick)
+        + 0.60 * clots + 0.45 * small.w, 0.70) + 0.17 * grit + 0.7 * smoothstep(0.35, 0.60, grime);
     // A dome is a thin skin over a hollow: dark, and light round its foot.
     // Light that falls in above gathers low in it.
     let low = clamp(0.5 - 0.5 * dot(round, normalize(vec3<f32>(0.0, 0.8, 0.0) + 0.6 * pbr.V)), 0.0, 1.0);
     let shell = max(2.9 - 2.0 * smoothstep(0.70, 0.95, thick) - 1.4 * low, 0.45);
-    let hole = mix(4.5, 1.5, smoothstep(0.62, 0.92, thick));
+    let hole = mix(4.5, 2.3, smoothstep(0.62, 0.92, thick));
     let depth = mix(mix(deep, thick * (1.2 + 5.5 * nv * nv), string), mix(shell, hole, pit), dome) / max(flow.look.y, 0.05);
     let clear = exp(-depth * vec3<f32>(2.25, 1.12, 5.5));
 
@@ -200,6 +215,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Wet: small and sharp, a window high on each round thing, and the sun.
     let mirrored = reflect(-pbr.V, n);
     let day = 0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33));
+    // Its skin is dirty: what it mirrors is broken by specks and streaks.
+    let broken = smoothstep(-0.30, 0.45, small.w + 0.7 * grime - 0.25 * clots);
     let window = pow(smoothstep(0.95, 1.06, mirrored.y + 0.16 * fine.w), 1.6);
     let graze = pow(1.0 - nv, 5.0);
     let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + pbr.V)), 0.0, 1.0), 340.0);
@@ -207,7 +224,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let left = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), pbr.V) * -0.45 + vec3<f32>(0.0, 0.55, 0.0) + pbr.V);
     let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), pbr.V) * 0.5 - vec3<f32>(0.0, 0.5, 0.0) + pbr.V * 0.8);
     let lamp = (smoothstep(0.972, 0.990, dot(n, left)) + 0.08 * smoothstep(0.90, 0.99, dot(n, right))) * max(dome * (1.0 - pit), max(string * 0.6, mass * 0.45));
-    let wet = vec3<f32>(0.86, 0.95, 0.82) * (day * ((0.5 - 0.15 * mass) * window + 0.05 * graze) + 0.5 * day * lamp)
+    let wet = vec3<f32>(0.80, 0.95, 0.74) * mix(1.0, broken, 1.0 - 0.5 * string) * (day * ((0.5 - 0.15 * mass) * window + 0.05 * graze) + 0.32 * day * lamp)
         + daylight * glint * 1.1;
 
     let cover = clamp(mix(1.0, 0.88, clear.g * mass) + 0.3 * graze, 0.0, 1.0);

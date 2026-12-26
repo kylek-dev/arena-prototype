@@ -551,7 +551,7 @@ grime = 0.45
 halo = 0.0
 halo_width = 0.22
 rag = 0.85
-coat = { light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.078, strings = 5 } }
+coat = { light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
 cover = 0.9
 torn = 0.8
 flow = 0.04
