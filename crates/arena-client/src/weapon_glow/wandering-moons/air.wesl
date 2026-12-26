@@ -2,7 +2,8 @@
 // each with a trail of dust (ADR 0200, `air.rs`), on cards. The picture
 // (scripts/vfx/wandering-moons_moons.py): four moons in a row, R, G which way
 // the surface looks, B how light it is, alpha what is there; under them dust.
-// Cards 0 to 2 are the moons; the rest, four to a moon, its trail.
+// Cards 0 to 2 are the moons; the next three lie in the planes of their roads
+// and carry the dust, so that it runs as smoothly as the road does.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
@@ -32,22 +33,20 @@ struct Vertex {
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec2<f32>,
-    // Which moon; for its trail, 0 at the moon to 1 where it ends.
     @location(1) @interpolate(flat) moon: f32,
-    @location(2) back: f32,
+    // Whether it is a moon, or the dust on its road.
+    @location(2) @interpolate(flat) dust: f32,
     // The card's own turn, for its light: cosine and sine.
     @location(3) @interpolate(flat) turn: vec2<f32>,
-    // How much of a trail's side the eye sees: 0 where it runs straight at it.
-    @location(4) broad: f32,
-    // How far a trail's piece bows out of its straight card, in half widths,
-    // and where on it this is, 0 to 1.
-    @location(5) @interpolate(flat) bow: f32,
-    @location(6) piece: f32,
+    // Where on its road the moon is (radians).
+    @location(4) @interpolate(flat) start: f32,
 };
 
 const MOONS: f32 = 3.0;
 // How long a trail is, in radians.
-const TRAIL: f32 = 1.8;
+const TRAIL: f32 = 4.4;
+// How large the card of a road is, 1 the road itself.
+const WIDE: f32 = 1.3;
 
 struct Road {
     middle: vec3<f32>,
@@ -93,9 +92,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     let size = big * array<f32, 3>(1.25, 0.8, 0.62)[i32(moon)];
     var world: vec3<f32>;
     out.moon = moon;
-    out.bow = 0.0;
-    out.piece = 0.0;
-    out.broad = 1.0;
+    out.dust = select(1.0, 0.0, v.card.x < MOONS);
+    out.start = 0.0;
     out.turn = vec2<f32>(1.0, 0.0);
     if v.card.x < MOONS {
         let place = on(r, r.start);
@@ -108,35 +106,12 @@ fn vertex(v: Vertex) -> VertexOutput {
         let s = sin(roll);
         world = place + ((right * c + up * s) * v.corner.x + (up * c - right * s) * v.corner.y) * size;
         out.at = v.corner;
-        out.back = -1.0;
         out.turn = vec2<f32>(c, s);
     } else {
-        // A band behind it, along its road, turned to the eye.
-        let count = max((v.card.y - MOONS) / MOONS, 1.0);
-        let k = floor((v.card.x - MOONS) / MOONS);
-        let back = (k + v.corner.x * 0.5 + 0.5) / count;
-        let a = r.start - back * TRAIL - 0.05;
-        let place = on(r, a);
-        let way = normalize(r.v * cos(a) - r.u * sin(a));
-        let eye = normalize(view.world_position - place);
-        let out_way = cross(way, eye);
-        out.broad = length(out_way);
-        let side = out_way / max(length(out_way), 0.2);
-        // The card is straight and the road is not: the fragment bends it.
-        let begins = r.start - k / count * TRAIL - 0.05;
-        let ends = begins - TRAIL / count;
-        let mid_way = r.v * cos((begins + ends) * 0.5) - r.u * sin((begins + ends) * 0.5);
-        let mid_side = cross(normalize(mid_way), eye);
-        let spread = size * (0.75 + 1.1 * (k + 0.5) / count);
-        let off = on(r, (begins + ends) * 0.5) - (on(r, begins) + on(r, ends)) * 0.5;
-        out.bow = clamp(dot(off, mid_side / max(length(mid_side), 0.2)) / spread, -2.0, 2.0);
-        out.piece = v.corner.x * 0.5 + 0.5;
-        let tall = 1.0 + abs(out.bow);
-        // It spreads and sinks as it is left behind.
-        world = place + side * v.corner.y * tall * size * (0.75 + 1.1 * back)
-            - vec3<f32>(0.0, 1.0, 0.0) * back * back * size * 0.9;
-        out.at = vec2<f32>(a, v.corner.y * tall);
-        out.back = back;
+        // Its whole road, as a disc: the dust is drawn on that.
+        out.at = v.corner * WIDE;
+        world = r.middle + r.u * out.at.x + r.v * out.at.y;
+        out.start = r.start;
     }
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     return out;
@@ -147,20 +122,24 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Both pictures first: browsers refuse a plain sample after a branch.
     let ball = textureSample(art, art_sampler,
         vec2<f32>((clamp(in.at.x, -0.98, 0.98) * 0.5 + 0.5 + in.moon) / 4.0, (0.5 - clamp(in.at.y, -0.98, 0.98) * 0.5) * 0.6667));
-    let y = in.at.y - in.bow * 4.0 * in.piece * (1.0 - in.piece);
-    let across = 0.6667 + 0.3333 * (0.5 - clamp(y, -0.96, 0.96) * 0.5);
-    // There and back, as the picture does not go round.
-    let band = abs(fract((in.at.x * 0.16 + in.moon * 0.31) * 0.5) * 2.0 - 1.0);
-    let gx = vec2<f32>(dpdx(in.at.x) * 0.16, dpdx(across));
-    let gy = vec2<f32>(dpdy(in.at.x) * 0.16, dpdy(across));
-    let fine = textureSampleGrad(art, art_sampler, vec2<f32>(band, across), gx, gy);
-    // Most of it is too fine to see: the same dust, blurred.
-    let haze = textureSampleGrad(art, art_sampler, vec2<f32>(band, across), gx + vec2<f32>(0.02, 0.0), gy + vec2<f32>(0.0, 0.03));
-    let grains = mix(haze, fine, 0.45);
+    let far = max(length(in.at), 0.05);
+    let round = atan2(in.at.y, in.at.x);
+    let back = fract((in.start - round) / 6.2832) * 6.2832 / TRAIL;
+    // Dust drifts inward and spreads as it is left behind. `y`: how many half
+    // widths off its middle this is.
+    let spread = 0.045 + 0.10 * back;
+    let y = (far - 1.0 + 0.07 * back) / spread;
+    // There and back, as the picture does not go round; blurred, for most of
+    // it is too fine to see. An angle jumps where it closes: no derivative.
+    let run = in.start - back * TRAIL;
+    let band = abs(fract((run * 0.16 + in.moon * 0.31) * 0.5) * 2.0 - 1.0);
+    let across = 0.6667 + 0.3333 * (0.5 - clamp(y * 0.5, -0.96, 0.96) * 0.5);
+    let fine = max(length(fwidth(in.at)), 1e-5);
+    let haze = textureSampleGrad(art, art_sampler, vec2<f32>(band, across), vec2<f32>(0.012 + fine * 0.2, 0.0), vec2<f32>(0.0, 0.02 + fine));
 
     // One cold light from the side for all of them, whichever way one looks.
     let cold = vec3<f32>(0.80, 0.90, 1.0);
-    if in.back < 0.0 {
+    if in.dust < 0.5 {
         let lean = ball.rg * 2.0 - 1.0;
         let turned = vec2<f32>(lean.x * in.turn.x - lean.y * in.turn.y, lean.x * in.turn.y + lean.y * in.turn.x);
         let n = vec3<f32>(turned, sqrt(max(1.0 - dot(turned, turned), 0.0)));
@@ -170,10 +149,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let cover = smoothstep(0.3, 0.7, ball.a);
         return vec4<f32>(light * air.look.x, 1.0) * cover;
     }
-    // Thick by the moon, then thinner till only grains are left.
-    let thin = 1.0 - in.back;
-    let left = smoothstep(in.back * 0.55, in.back * 0.55 + 0.4, grains.a) * thin * thin * smoothstep(0.04, 0.2, in.back)
-        * smoothstep(1.0, 0.7, abs(y)) * smoothstep(0.3, 0.75, in.broad);
-    let light = mix(vec3<f32>(0.20, 0.27, 0.42), cold * 0.85, grains.b) * left * 0.75;
-    return vec4<f32>(light * air.look.x, left * 0.45);
+    // Two soft strands that part and meet again, long in going.
+    let part = 0.55 * sin(run * 1.7 + in.moon * 2.0) * min(back * 2.0, 1.0);
+    let first = y - part;
+    let second = y + 0.5 + part * 1.4;
+    let strands = exp(-first * first * 3.5) + 0.4 * exp(-second * second * 9.0) * smoothstep(0.1, 0.4, back);
+    let gone = pow(max(1.0 - back, 0.0), 1.3) * smoothstep(0.0, 0.06, back);
+    let left = strands * gone * (0.25 + 1.1 * haze.a) * 0.42;
+    return vec4<f32>(vec3<f32>(0.62, 0.72, 0.88) * left * air.look.x, left * 0.5);
 }

@@ -1,8 +1,10 @@
-// Wandering Moons: the blade (ADR 0200, `blade.rs`), tarnished silver pitted by
-// craters (scripts/vfx/wandering-moons_strip.py), as Bevy's own material, lit
-// by the scene; and a cold, low light of its own that goes slowly up it like
-// morning over a moon, every crater's rim lit and its floor black. Data
-// painting: R height, G how bare the silver is, B how deep in a crater, A dust.
+// Wandering Moons: the blade (ADR 0200, `blade.rs`), tarnished silver struck by
+// craters (scripts/vfx/wandering-moons_strip.py), as Bevy's own material, in
+// the shade; and a slanted band of raking moonlight with hard borders that
+// never leaves it and wanders slowly up and down. How that light falls in the
+// craters is worked out in the picture. Data painting: R height, G how much of
+// the low light falls here (0.5 on flat metal), B how bare the silver is, A
+// how open to the sky.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -12,10 +14,11 @@ import bevy_pbr::render::{
 };
 
 struct Inside {
-    // How bright the light that crosses it, how bright the worn edge, how
-    // high the relief, how deep the craters look.
+    // How bright the band, how bright the worn edge, how high the relief, how
+    // deep the craters look.
     look: vec4<f32>,
-    // x: how many seconds a crossing takes; y: how broad the light is.
+    // x: how many seconds the band takes there and back; y: how much of the
+    // blade it covers.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
@@ -23,9 +26,11 @@ struct Inside {
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
 // How deep the craters are, in strip widths.
-const DEEP: f32 = 0.06;
+const DEEP: f32 = 0.05;
 // How much shorter the strip is laid along the blade: craters stay round.
 const SHORT: f32 = 1.6;
+// How many blade widths a step of 1 along the blade's own strip is.
+const WIDTHS: f32 = 1.95;
 
 fn height(uv: vec2<f32>, ux: vec2<f32>, uy: vec2<f32>) -> f32 {
     return textureSampleGrad(emissive_texture, emissive_sampler, uv, ux, uy).r;
@@ -39,6 +44,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let strip = vec2<f32>(in.uv.x, in.uv.y * SHORT);
     let ux = dpdx(strip);
     let uy = dpdy(strip);
+    let place = in.uv_b.x;
+    let rows = vec2<f32>(dpdx(in.uv.y), dpdy(in.uv.y));
+    let ways = vec2<f32>(dpdx(place), dpdy(place));
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -57,65 +65,58 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let near = smoothstep(8.0, 1.5, texel);
 
     // Craters go in: slide by how deep the metal is here.
-    let shape = vec2<f32>(1.0, TEXELS.x / TEXELS.y * SHORT / 1.9) * DEEP * inside.look.w;
+    let shape = vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w;
     let ray = -pbr.V;
-    let down = vec2<f32>(dot(ray, a), dot(ray, b) * 0.4) / max(-dot(ray, round), 0.4) * shape;
+    let down = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, round), 0.45) * shape;
     var at = strip + down * (0.66 - height(strip, ux, uy));
     at = strip + down * (0.66 - height(at, ux, uy));
 
     let art = textureSampleGrad(base_color_texture, base_color_sampler, at, ux, uy).rgb;
     let data = textureSampleGrad(emissive_texture, emissive_sampler, at, ux, uy);
-    let bare = data.g;
+    let bare = data.b;
     let step = 1.6 / TEXELS;
     let h = vec2<f32>(
         height(at + vec2<f32>(step.x, 0.0), ux, uy) - height(at - vec2<f32>(step.x, 0.0), ux, uy),
         height(at + vec2<f32>(0.0, step.y), ux, uy) - height(at - vec2<f32>(0.0, step.y), ux, uy),
     ) * inside.look.z * near;
-    let n = normalize(normal - (a * h.x + b * h.y) * 3.0);
-    pbr.N = n;
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 5.0);
 
-    // Old silver, black in its low places; the arena's sun is held back, so
-    // that its own light is what one sees.
-    let gray = dot(art, vec3<f32>(0.3, 0.5, 0.2));
-    let silver = mix(vec3<f32>(gray), art, 0.35) * vec3<f32>(0.84, 0.93, 1.12);
-    pbr.material.base_color = vec4<f32>(silver * mix(0.42, 1.0, bare) * (1.0 - 0.5 * data.b), 1.0);
-    pbr.material.metallic = mix(0.75, 0.25, data.a) * mix(0.75, 1.0, bare);
-    pbr.material.perceptual_roughness = mix(0.55, 0.36, bare);
-    pbr.specular_occlusion = 0.7 * (1.0 - 0.6 * data.b);
-    let lit = apply_pbr_lighting(pbr);
+    // In the shade: old dark silver. The arena's sun is held back and falls
+    // into the craters from the same side, so no crater has a ring of light.
+    let falls = data.g * 2.0;
+    pbr.material.base_color = vec4<f32>(art * vec3<f32>(0.86, 0.94, 1.08) * mix(0.35, 0.8, bare), 1.0);
+    pbr.material.metallic = 0.75 * bare;
+    pbr.material.perceptual_roughness = mix(0.62, 0.42, bare);
+    pbr.specular_occlusion = 0.6 * data.a;
+    let lit = apply_pbr_lighting(pbr).rgb * data.a * mix(1.0, min(falls, 1.6), 0.6);
 
-    // Where the light stands: it comes up along the blade at a slant and the
-    // night follows it. `day`: 0 where it is just rising.
+    // The band, in blade widths from its middle, so that it slants alike on a
+    // dagger and a greatsword. It never leaves the blade.
+    let long = clamp(length(rows) * WIDTHS / max(length(ways), 1e-6), 3.0, 18.0);
     let side = in.uv_b.y;
-    let pace = max(inside.extra.x, 1.0);
-    let broad = max(inside.extra.y, 0.05);
-    let place = in.uv_b.x + side * 0.055;
-    let day = fract(globals.time / pace + 0.35) * (1.45 + broad) - 0.15 - place;
-    let up = clamp(day / broad, 0.0, 1.0);
-    // Low where it rises, high behind; then the night takes it back.
-    let shine = smoothstep(0.0, 0.05, day) * (1.0 - smoothstep(0.35, 1.0, up));
-    let low = mix(0.10, 0.9, up);
-    // What stands up throws a long shadow along the blade while it is low.
-    var shade = 0.0;
-    let toward = vec2<f32>(0.35, -1.0) * vec2<f32>(1.0, TEXELS.x / TEXELS.y * SHORT / 1.9);
-    for (var k = 1; k <= 5; k++) {
-        let far = f32(k) * 0.022;
-        shade = max(shade, height(at + toward * far, ux, uy) - data.r - far * low * 3.2);
-    }
-    let falls = dot(n, normalize(normal * low + (a * 0.33 - b * 0.94)));
-    let open = 1.0 - clamp(shade * 9.0, 0.0, 1.0);
-    let raking = max(falls, 0.0) * open * shine;
-    // Its hard edge, where only rims are lit yet.
-    let first = smoothstep(-0.05, 0.0, day) * (1.0 - smoothstep(0.0, 0.06, day)) * smoothstep(0.66, 0.85, data.r);
-    let cold = vec3<f32>(0.66, 0.82, 1.0);
-    let edge = smoothstep(0.86, 1.0, abs(side)) * bare;
-    let light = cold * (raking * (0.16 + 1.5 * gray) * 1.5 + first * 0.5) * inside.look.x
-        + cold * edge * (0.10 + 0.9 * shine) * inside.look.y
-        // A little of the night's own blue in the dark, or it is only dull.
-        + vec3<f32>(0.05, 0.09, 0.22) * (0.25 + gray) * (1.0 - shine) * 0.35;
+    let t = globals.time * 6.2832 / max(inside.extra.x, 1.0);
+    let middle = 0.5 + 0.25 * sin(t) + 0.06 * sin(t * 2.7 + 1.0);
+    let half_way = 0.5 * inside.extra.y * (1.0 + 0.18 * sin(t * 1.7 + 2.0));
+    // The border is hard, but high places catch the light before low ones.
+    let off = (place - middle) * long - side * 0.46 + (data.r - 0.66) * 0.5;
+    let hard = 0.012 + 1.5 * length(ways) * long;
+    let band = smoothstep(-half_way * long - hard, -half_way * long + hard, off)
+        * (1.0 - smoothstep(half_way * long - hard, half_way * long + hard, off));
+
+    let gray = dot(art, vec3<f32>(0.3, 0.5, 0.2));
+    let hue = art / max(gray, 0.05);
+    // The blade's faces take it a little differently.
+    let facet = 0.8 + 0.35 * abs(dot(flat_way, pbr.V));
+    let cold = vec3<f32>(0.80, 0.90, 1.0);
+    let edge = smoothstep(0.955, 0.99, abs(side)) * bare;
+    let moon = cold * hue * falls * (0.03 + 1.15 * gray * gray + 0.35 * gray * bare) * facet * 1.7;
+    let light = moon * band * inside.look.x
+        + cold * edge * (0.08 + 0.8 * band) * inside.look.y
+        // A trace of the same light in the shade, or the craters vanish there.
+        + vec3<f32>(0.07, 0.085, 0.12) * falls * (0.1 + gray) * 0.35;
 
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb * mix(0.5, 0.9, shine) + light, 1.0);
+    out.color = vec4<f32>(lit * mix(0.27, 0.7, band) + light, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
