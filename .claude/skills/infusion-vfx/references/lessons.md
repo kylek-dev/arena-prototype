@@ -61,3 +61,5 @@ What went wrong: the first figures said the fog cost nothing. The takes ran befo
 - Its motions are made up; the game's camera, characters and arms are not in it. The last look is in the game.
 - A hidden Chrome on Windows takes the user's mouse unless `requestPointerLock` is replaced. The tools do it.
 - Simulations and other large working files stay in `~/.cache/pitborn/`, never in Git.
+
+- **A page opened fresh once showed the built-in shaders, not the edited ones**, and said nothing (2026-12-26; repaired in `reload.rs`: an edit waits until the engine has read its own). If an edit seems to do nothing, make it paint the blade red first.
