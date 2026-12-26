@@ -1,4 +1,4 @@
-"""Make Rime Whisper's blade and its blown snow (ADR 0200).
+"""Make Rime Whisper's blade (ADR 0200). Its blown snow is rime_whisper_wind.py's.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
         scripts/vfx/rime-whisper_strip.py PAINTING.png
@@ -11,9 +11,6 @@ cut in some way down so that the join has no symmetry.
 rime-whisper-color.png  its color, sRGB
 rime-whisper-data.png   linear: R height, G cracks and bubbles deep in the
                         ice, B snow on top, A scratched steel under it
-rime-whisper-air.png    1024 x 1024, goes round both ways: up is away from the
-                        blade. R grains and short streaks, G fine powder, each
-                        as bright as its rank, B puffs; from numbers alone
 """
 import sys
 from pathlib import Path
@@ -109,46 +106,4 @@ def blade(path):
     Image.fromarray((data.clip(0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-data.png", optimize=True)
 
 
-def stored(a):
-    """The file is read as sRGB: stored so that it comes back as it is."""
-    a = np.clip(a, 0, 1)
-    a = np.where(a <= 0.0031308, a * 12.92, 1.055 * np.maximum(a, 1e-6) ** (1 / 2.4) - 0.055)
-    return Image.fromarray((a * 255 + 0.5).astype(np.uint8))
-
-
-def grains(rng, n, count, wide, long):
-    """Separate grains, some drawn out by their haste, each at its own angle.
-    A grain is as bright as its rank, 0 to 1, so that a shader can leave out
-    as many as it likes: only those above a level are seen."""
-    a = np.zeros((n, n))
-    for _ in range(count):
-        x, y = rng.uniform(0, n, 2)
-        w = rng.uniform(*wide)
-        half = w + rng.uniform(0, 1) ** 4 * long
-        lean = rng.normal(0, 0.07)
-        size = int(half + 3 * w) + 2
-        dy, dx = np.mgrid[-size : size + 1, -size : size + 1]
-        dx, dy = dx - (x % 1), dy - (y % 1)
-        run = dy * np.cos(lean) + dx * np.sin(lean)
-        off = dx * np.cos(lean) - dy * np.sin(lean)
-        faint = 1 - 0.75 * np.clip(np.abs(run) / half, 0, 1) ** 2 * (half > 2 * w)
-        run = np.maximum(np.abs(run) - (half - w), 0)
-        dot = np.clip(1.45 - np.hypot(run, off) / w, 0, 1) * faint * rng.uniform(0.12, 1)
-        at = np.ix_((int(y) + np.arange(-size, size + 1)) % n, (int(x) + np.arange(-size, size + 1)) % n)
-        a[at] = np.maximum(a[at], dot)
-    return a
-
-
-def wind(name, n, seed):
-    rng = np.random.default_rng(seed)
-    area = (n / 1024) ** 2
-    big = grains(rng, n, int(2600 * area), (1.2, 2.9), 44)
-    small = grains(rng, n, int(17000 * area), (0.8, 1.6), 5)
-    puff = gaussian_filter(rng.normal(size=(n, n)), (46, 34), mode="wrap") * 40
-    puff += gaussian_filter(rng.normal(size=(n, n)), (17, 14), mode="wrap") * 10
-    puff = np.clip(0.5 + 0.24 * (puff - puff.mean()) / puff.std(), 0, 1)
-    stored(np.dstack([big, small, puff])).save(OUT / f"rime-whisper-{name}.png", optimize=True)
-
-
 blade(sys.argv[1])
-wind("air", 1024, 17)
