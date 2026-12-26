@@ -477,7 +477,7 @@ halo = 0.0
 halo_width = 0.28
 rag = 0.95
 air = { form = "clots", side = 0.24, down = 0.4, up = 0.14, skin = 0.075, at = [0.4, 0.86], wide = 0.13 }
-coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.2, from = 0.13, to = 0.9, torn = 0.0, braid = 1.0 } }
+coat = { cards = 7, air = 1.0, light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.2, from = 0.13, to = 0.9, torn = 0.0, braid = 1.0 } }
 cover = 0.95
 torn = 0.85
 flow = 0.05
@@ -485,7 +485,7 @@ pulse = [0.4, 0.9]
 dark = 0.25
 trail = { emit = ["gw-blood-sheet"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.3, flicker = 0.35, flicker_rate = 3.0 }
-shed = [{ emit = ["gw-blood-wisps"], fog = true, from = 0.05 }, { emit = ["gw-blood-drops"], fog = true, from = 0.2, to = 0.8 }]
+shed = [{ emit = ["gw-blood-wisps", "gw-blood-mist"], fog = true, from = 0.05 }, { emit = ["gw-blood-drops"], fog = true, from = 0.2, to = 0.8 }]
 
 # Hollow Star (legendary): a black blade that has come apart along a
 # crooked line, wide at one place; the gap is dark and deep and full of
@@ -554,7 +554,7 @@ grime = 0.45
 halo = 0.0
 halo_width = 0.22
 rag = 0.85
-coat = { light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
+coat = { cards = 13, air = 1.0, light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
 cover = 0.9
 torn = 0.8
 flow = 0.04
@@ -564,7 +564,7 @@ trail = { emit = ["gw-venom-sheet"], speed = 7.5 }
 light = { brightness = 0.0065, range = 1.9, flicker = 0.25, flicker_rate = 1.5 }
 shed = [
   { emit = ["gw-venom-drops"], fog = true, from = 0.15, to = 0.8 },
-  { emit = ["gw-venom-fume"], fog = true, from = 0.2, to = 0.6 },
+  { emit = ["gw-venom-fume"], fog = true, from = 0.1, to = 0.9 },
 ]
 
 # Ashen Shroud (uncommon): a blade burnt to charcoal, checked and ash
@@ -618,7 +618,7 @@ torn = 0.85
 pulse = [0.35, 1.0]
 trail = { emit = ["gw-script-wake"], speed = 7.5 }
 light = { brightness = 0.01, range = 2.2, flicker = 0.35, flicker_rate = 1.2 }
-shed = [{ emit = ["gw-script-embers"] }]
+shed = [{ emit = ["gw-script-ink"], fog = true }, { emit = ["gw-script-embers"] }]
 
 # Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
 # and great crystals have grown out of one edge of it, in a cluster below its
@@ -1013,6 +1013,29 @@ brightness = [0.0, 2.6, 1.0, 1.8]
 alpha = [1.0, 1.0, 0.7, 0.0]
 nearer = 0.02
 
+# The soft dark the ink hangs in, and what a swing leaves of it.
+[emitters.gw-script-ink]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+rate = 10
+life = [0.7, 0.9]
+speed = [0.03, 0.1]
+drag = 0.6
+gravity = -0.12
+align = "upright"
+size = [0.17, 0.22, 0.26]
+size_jitter = 0.35
+color = ["night-3", "night-3"]
+hot = "night-3"
+wash = 0.2
+brightness = [2.0, 1.4, 0.9]
+alpha = [0.0, 1.0, 0.85, 0.0]
+nearer = -0.1
+
 # Scrivened Steel's swing: a faint sheet close behind the blade, no arc.
 [emitters.gw-script-wake]
 kind = "ribbon"
@@ -1206,24 +1229,47 @@ kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
-radius = 0.015
-direction = "random"
-cone = 50.0
-rate = 14
-life = [0.35, 0.5]
-speed = [0.02, 0.06]
+radius = 0.03
+direction = "down"
+cone = 60.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.02, 0.08]
 drag = 0.5
-gravity = -0.1
+gravity = 0.25
 align = "upright"
-size = [0.08, 0.10, 0.11]
+size = [0.17, 0.22, 0.26]
 size_jitter = 0.35
-color = ["ember-2"]
+color = ["ember-2", "ember-2"]
 hot = "ember-3"
 wash = 0.2
-brightness = [1.1, 0.75, 0.5]
-alpha = [0.0, 0.36, 0.16, 0.0]
-dissolve = [0.3, 0.42, 0.7]
-nearer = -0.06
+brightness = [1.25, 0.9, 0.65]
+alpha = [0.0, 1.0, 0.9, 0.0]
+nearer = -0.1
+
+# The same, finer: blood beaten to spray, sagging.
+[emitters.gw-blood-mist]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "down"
+cone = 60.0
+rate = 12
+life = [0.7, 0.9]
+speed = [0.02, 0.08]
+drag = 0.5
+gravity = 0.4
+align = "upright"
+size = [0.17, 0.24, 0.28]
+size_jitter = 0.35
+color = ["ember-2", "ember-2"]
+hot = "ember-3"
+wash = 0.2
+brightness = [1.0, 0.72, 0.5]
+alpha = [0.0, 1.0, 0.9, 0.0]
+nearer = -0.12
 
 # A few beads of blood that have come off the ropes, and fall.
 [emitters.gw-blood-drops]
@@ -1386,20 +1432,20 @@ shape = "line"
 radius = 0.02
 direction = "down"
 cone = 30.0
-rate = 18
-life = [0.4, 0.55]
+rate = 10
+life = [0.7, 0.9]
 speed = [0.05, 0.12]
 drag = 0.5
-gravity = 1.1
+gravity = 0.45
 align = "upright"
-size = [0.08, 0.13, 0.16]
+size = [0.17, 0.22, 0.26]
 size_jitter = 0.35
 color = ["glow"]
 hot = "glow"
 wash = 0.3
 brightness = [0.8, 0.6, 0.4]
-alpha = [0.0, 0.34, 0.2, 0.0]
-nearer = -0.07
+alpha = [0.0, 1.0, 0.85, 0.0]
+nearer = -0.1
 
 # A short thin sheet of bile close behind a swing, gone at once.
 [emitters.gw-venom-sheet]
@@ -1428,7 +1474,7 @@ shape = "line"
 radius = 0.008
 direction = "down"
 cone = 10.0
-rate = 3
+rate = 9
 life = [0.2, 0.28]
 speed = [0.0, 0.1]
 gravity = 6.0
