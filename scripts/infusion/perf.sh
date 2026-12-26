@@ -26,9 +26,10 @@ page = Image.new("RGB", (2 * 640, len(with_it) * 380))
 for row, path in enumerate(with_it):
     pair = [Image.open(p).convert("RGB") for p in (path, Path(str(path).replace("-with.png", "-plain.png")))]
     a, b = (np.asarray(p, np.int16)[:, 300:] for p in pair)
-    part = (np.abs(a - b).max(2) > 24).mean() * 100
-    label = f"{path.stem[2:-5]}: {part:.1f}% of the picture differs from plain steel"
-    print(label, "" if part > 0.05 else "  <- NOTHING TO SEE, do not trust the numbers")
+    changed = np.abs(a - b).max(2) > 24
+    part, pixels = changed.mean() * 100, int(changed.sum())
+    label = f"{path.stem[2:-5]}: {pixels} pixels ({part:.2f}% of the picture) differ from plain steel"
+    print(label, "" if pixels > 60 else "  <- NOTHING TO SEE, do not trust the numbers")
     for k, p in enumerate(pair):
         page.paste(p.resize((640, 360)), (k * 640, row * 380 + 20))
     ImageDraw.Draw(page).text((6, row * 380 + 4), label, fill="white")

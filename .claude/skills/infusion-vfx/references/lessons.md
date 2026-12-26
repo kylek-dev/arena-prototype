@@ -64,3 +64,5 @@ What went wrong: the first figures said the fog cost nothing. The takes ran befo
 
 - **A page opened fresh once showed the built-in shaders, not the edited ones**, and said nothing (2026-12-26; repaired in `reload.rs`: an edit waits until the engine has read its own). If an edit seems to do nothing, make it paint the blade red first.
 - **Checkouts that share a target folder share its finished builds.** Cargo goes by file times, so after another checkout's build it calls yours fresh and tests or packs *their* code. Inside the lock, before any build or test: `touch crates/arena-client/src/lib.rs crates/arena-sim/src/lib.rs`.
+- **The lab moves close once it has measured the weapon**, so a camera set by a button before that is undone (WebGPU starts slower: its "game distance" was really close up until 2026-12-26). Give the view in the address.
+- **Pictures and films may share the graphics card (three at once), measurements never.** Queued one by one, a set of five agents waited 12 minutes with the card at 6 %.
