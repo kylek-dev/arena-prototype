@@ -126,6 +126,8 @@ After ten rounds the user stopped the guessing: real crystals as geometry (tried
 
 **The blade** (`weapon_glow/rime.rs`, `rime.wesl`): a painted strip of frosted steel over the whole width of the blade, its frosted edges on the blade's edges, instead of patterns made from numbers. Bevy's own material lights it; the shader adds the frost's relief, moves the coloured depths behind it as the blade turns, and lets light out of them and along the edge. `rime` in `visuals.toml` sets how much. Its two textures sit in slots every material has, for WebGL2 allows no more.
 
+The user's first word on it: a stronger glow, and a clean line where the blade meets the hilt. The marked blade (ADR 0150) ended along whole triangles above the real joint; `mark_glow.py` now follows the surface down to the crease where it meets the guard (`foot`), and the ice runs 6 mm on into the guard, whose own surface cuts it.
+
 While the steps run, Hoarfrost Creep sheds nothing and has no air of its own, and the test `a_swing_tears_more_off_the_blade` fails for it.
 
 ## Checked by

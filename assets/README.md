@@ -3324,6 +3324,9 @@ sword of the Gladiator slice, held in the finished kit's right-hand socket.
   the root's child node `Glow` with the same material. No face copied or moved;
   the textures are the same bytes; normals within 0.0015 of before (Blender's
   glTF round trip). Anthropic Claude Opus 5.5 (Claude Code) did the marking.
+- **Marked again** on 2026-12-26 (ADR 0200): a few triangles of the blade's foot
+  left with the guard are in the `Glow` part (1,460 of the 5,000). Nothing copied
+  or moved. Anthropic Claude Opus 5.6 (Claude Code) did the marking.
 
 The user reviewed it in the browser, held and sheathed, and accepted it on
 2026-11-25.

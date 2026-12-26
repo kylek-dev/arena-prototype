@@ -47,7 +47,7 @@ STEEP = 0.7
 # crease where it meets the guard (CREASE), over faces no further from the blade's middle plane than
 # `thick` and no lower than `down_to` (m).
 RULES = {
-    'gladiator-greatsword': {'above': 0.110},
+    'gladiator-greatsword': {'above': 0.110, 'foot': {'thick': 0.030, 'down_to': 0.100}},
     'moonlit-voidblade': {'above': 0.105, 'foot': {'thick': 0.0109, 'down_to': 0.080}},
 }
 
