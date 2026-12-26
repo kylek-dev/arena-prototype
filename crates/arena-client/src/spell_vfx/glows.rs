@@ -249,9 +249,9 @@ pub(crate) struct GlowFile {
     /// Pieces standing out from its edges (crystals).
     #[serde(default)]
     pub studs: Option<StudsFile>,
-    /// Crystals grown out of one of its edges, as geometry (ADR 0200).
+    /// The blade under frosted ice instead of its shell (ADR 0200).
     #[serde(default)]
-    pub crystals: Option<Crystals>,
+    pub rime: Option<Rime>,
     /// Orbs circling the blade.
     #[serde(default)]
     pub orbit: Option<OrbitFile>,
@@ -325,31 +325,16 @@ pub(crate) struct StudsFile {
     pub to: f32,
 }
 
-/// Most crystals on one blade.
-const MAX_CRYSTALS: u32 = 60;
-
-/// Crystals grown out of the edges, leaning toward the point by `lean` (0: straight out, 1: half way up); `light` is how bright
-/// they are inside and `edge` how much their edges shine.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Crystals {
-    pub lean: f32,
-    pub light: f32,
-    pub edge: f32,
-    pub clusters: Vec<Cluster>,
-}
-
-/// `count` of them on the edge on `side` (1 or -1), round one place `at` along
-/// the blade (0 to 1): a great one `long` (m, on a dagger 0.3 m long) and
-/// smaller ones mostly within `spread` of it (a share of the blade).
+/// Frosted ice over the blade (`weapon_glow/rime.rs`): how bright the light in
+/// it is, how bright its edges, how high the frost stands and how deep the
+/// ice looks, each 1 as painted.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Cluster {
-    pub side: f32,
-    pub at: f32,
-    pub long: f32,
-    pub count: u32,
-    pub spread: f32,
+pub(crate) struct Rime {
+    pub light: f32,
+    pub edge: f32,
+    pub relief: f32,
+    pub depth: f32,
 }
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
@@ -430,7 +415,7 @@ pub(crate) struct Glow {
     /// Each list's emitters, and from and to along the blade.
     pub shed: Vec<(Vec<u16>, [f32; 2])>,
     pub studs: Option<Studs>,
-    pub crystals: Option<Crystals>,
+    pub rime: Option<Rime>,
     pub orbit: Option<Orbit>,
     pub strike: Option<Strike>,
 }
@@ -726,22 +711,14 @@ fn check_more(
             }
         }
     }
-    if let Some(crystals) = &glow.crystals {
-        let at = format!("{at}.crystals");
-        range(errors, &format!("{at}.lean"), crystals.lean, -1.5, 1.5);
-        range(errors, &format!("{at}.light"), crystals.light, 0.0, 4.0);
-        range(errors, &format!("{at}.edge"), crystals.edge, 0.0, 4.0);
-        let all: u32 = crystals.clusters.iter().map(|cluster| cluster.count).sum();
-        if !(1..=MAX_CRYSTALS).contains(&all) {
-            errors.push(format!("{at}: 1 to {MAX_CRYSTALS} crystals, not {all}"));
-        }
-        for cluster in &crystals.clusters {
-            if cluster.side.abs() != 1.0 {
-                errors.push(format!("{at}.side: 1 or -1, not {}", cluster.side));
-            }
-            range(errors, &format!("{at}.at"), cluster.at, 0.0, 1.0);
-            range(errors, &format!("{at}.long"), cluster.long, 0.01, 0.25);
-            range(errors, &format!("{at}.spread"), cluster.spread, 0.0, 0.5);
+    if let Some(rime) = &glow.rime {
+        for (name, value) in [
+            ("light", rime.light),
+            ("edge", rime.edge),
+            ("relief", rime.relief),
+            ("depth", rime.depth),
+        ] {
+            range(errors, &format!("{at}.rime.{name}"), value, 0.0, 4.0);
         }
     }
     if let Some(studs) = &glow.studs {
@@ -905,7 +882,7 @@ pub(crate) fn resolve(
                     .iter()
                     .map(|shed| (ids(&shed.emit), [shed.from, shed.to]))
                     .collect(),
-                crystals: file.crystals.clone(),
+                rime: file.rime,
                 studs: file.studs.as_ref().map(|studs| Studs {
                     emit: ids(&studs.emit),
                     count: studs.count as usize,

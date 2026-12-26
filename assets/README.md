@@ -221,6 +221,10 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 | `ambience/dirt-6` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `7b23feb3ef8b987c77b19f5db51ba9f8df9e64bddae6d4e7dfe30d857ce0cce4` |
 | `ambience/dirt-7` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `cfdba350d0397c35eda95db8d6cfde8f5aed8ffc164a0613f12c0eb07436ff5a` |
 
+## Frosted blade of Hoarfrost Creep (2026-12-26)
+
+`assets/textures/infusions/rime-color.png` (SHA-256 `6ba2ff104b463be0a1523a034af2548f60bbae688beff194821c16ea55be88d6`) and `rime-data.png` (`576cc82ade8fe6a706f497a8265a383292fe20ef9c2c1784ec615ce4759d66be`): one flat painting of frosted steel, generated with Gemini (Nano Banana) on the user's subscription from a reference picture the user had made with Gemini, chosen by the user, then joined to its mirror image and split into colour, height, light and frost by `scripts/vfx/pack_rime.py` (ADR 0200). The painting and the reference are kept outside the repository.
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
@@ -229,7 +233,6 @@ second-generation spell visuals
 ([ADR 0130](../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
 downloaded or third-party assets.
 
-- **Ice crystals** (`ice.glb`, SHA-256 `13492cf0592240433fe4121f57b31d08d346ef9de2bf0f06f29193ca9316d112`): six single crystals, 640 triangles together, built from formulas and fixed seeds by `scripts/vfx/build_ice_crystals.py` in Blender 5.3. Original work, no imported asset (ADR 0200).
 - **Shapes** (`shapes.glb`, SHA-256
   `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
