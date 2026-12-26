@@ -800,14 +800,14 @@ heart = 1.2
 grime = 0.95
 halo = 0.0
 halo_width = 0.3
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0, extra = [0.4, 0.37, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0, extra = [0.4, 0.37, 0.56, 0.5] }
 cover = 1.0
 torn = 0.9
 flow = 0.05
 pulse = [0.35, 1.2]
 trail = { emit = ["gw-tear"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
-shed = [{ emit = ["gw-maw-ash"], from = 0.2, to = 0.62, fog = true }]
+shed = [{ emit = ["gw-maw-smoke"], fog = true }, { emit = ["gw-maw-ash"], from = 0.2, to = 0.62, fog = true }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting in scraps, and
 # white-gold light breaking out through every crack of it; slow broad rays fan
@@ -1282,6 +1282,29 @@ dissolve = [0.52, 0.7, 0.98]
 noise_scale = 9.0
 edge = 0.0
 tail_dissolve = 0.8
+
+# Loose black smoke round the infall (ADR 0200), drawn in; it is what stays
+# behind a runner and along a swing.
+[emitters.gw-maw-smoke]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.06
+direction = "in"
+rate = 10
+life = [0.3, 0.5]
+speed = [0.06, 0.16]
+drag = 0.4
+align = "upright"
+size = [0.25, 0.2, 0.12]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-1"]
+hot = "obsidian-4"
+wash = 0.3
+brightness = [0.8, 0.6, 0.3]
+alpha = [0.0, 0.6, 0.45, 0.0]
+nearer = -0.08
 
 # Gray and black dust drawn to the blade from both sides; on a swing it is
 # sucked back after it (ADR 0200).
