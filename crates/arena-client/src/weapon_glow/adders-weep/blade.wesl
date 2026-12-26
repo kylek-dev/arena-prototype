@@ -1,7 +1,7 @@
-// Adder's Weep: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Adder's Weep: the blade (ADR 0200, `blade.rs`): black steel eaten by acid,
+// bare; the slime on it is geometry (`coil.wesl`). Color painting: the steel.
+// Data painting: R height, G where a little acid still sits, B how deep it is
+// eaten.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -20,8 +20,15 @@ struct Inside {
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
-const DEEP: f32 = 0.05;
+
+// The strip at `uv`; a longer blade does not have it twice alike: past its
+// end it goes on turned over and from another place.
+fn strip(which: texture_2d<f32>, how: sampler, uv: vec2<f32>, ux: vec2<f32>, uy: vec2<f32>, turned: f32) -> vec4<f32> {
+    let one = textureSampleGrad(which, how, uv, ux, uy);
+    let flip = vec2<f32>(-1.0, 1.0);
+    let two = textureSampleGrad(which, how, vec2<f32>(1.0 - uv.x, uv.y + 0.37), ux * flip, uy * flip);
+    return mix(one, two, turned);
+}
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
@@ -45,43 +52,37 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
 
-    let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
-    let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
-
-    // The painting's own relief; from afar it is smooth.
+    let turned = smoothstep(0.93, 1.03, abs(in.uv.y));
+    let top = strip(emissive_texture, emissive_sampler, in.uv, ux, uy, turned);
+    let art = strip(base_color_texture, base_color_sampler, in.uv, ux, uy, turned).rgb;
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
+    let sx = vec2<f32>(step.x, 0.0);
+    let sy = vec2<f32>(0.0, step.y);
     let h = vec2<f32>(
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).r,
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
+        strip(emissive_texture, emissive_sampler, in.uv + sx, ux, uy, turned).r
+            - strip(emissive_texture, emissive_sampler, in.uv - sx, ux, uy, turned).r,
+        strip(emissive_texture, emissive_sampler, in.uv + sy, ux, uy, turned).r
+            - strip(emissive_texture, emissive_sampler, in.uv - sy, ux, uy, turned).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
-
-    let glow = low.g * (1.0 - 0.75 * crust);
-    pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
-    let lit = apply_pbr_lighting(pbr);
-    // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
-    // guard, 1 the point.
-    let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.5 * inside.look.z * near);
+    let eaten = top.b;
+    pbr.material.base_color = vec4<f32>(art * vec3<f32>(0.84, 0.94, 1.08) * (1.0 - 0.80 * eaten), 1.0);
+    pbr.material.metallic = 0.96;
+    pbr.material.perceptual_roughness = mix(0.40, 0.90, eaten);
+    pbr.specular_occlusion = 1.0 - 0.9 * eaten;
+    pbr.diffuse_occlusion = vec3<f32>(1.0 - 0.75 * eaten);
+    var lit = apply_pbr_lighting(pbr);
+    // A flat that catches the sun shines, but stays dark steel.
+    let strong = max(lit.r, max(lit.g, lit.b));
+    lit = vec4<f32>(lit.rgb * select(1.0, (0.34 + (strong - 0.34) * 0.10) / max(strong, 0.34), strong > 0.34), lit.a);
+    // Acid that still sits on rims and in pits: thin, so lime.
+    let breath = 0.8 + 0.2 * sin(globals.time * 0.7 + in.uv.y * 19.0);
+    let light = vec3<f32>(0.24, 0.42, 0.03) * top.g * breath * 0.55 * inside.look.x;
 
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb + light, 1.0);
+    out.color = vec4<f32>(lit.rgb * (1.0 - 0.6 * top.g) + light, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

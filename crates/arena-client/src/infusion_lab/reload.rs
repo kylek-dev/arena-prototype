@@ -23,7 +23,7 @@ use crate::{
         registry::{EMBEDDED, PATH, Registry},
     },
     textures,
-    weapon_glow::coat::KINDS,
+    weapon_glow::coat::{COILS, KINDS},
 };
 
 /// Changed files not yet taken in.
@@ -50,6 +50,7 @@ static SHADERS: LazyLock<Vec<Source>> = LazyLock::new(|| {
         ),
     ];
     let coats = KINDS.iter().flat_map(|kind| &kind.texts);
+    let coats = coats.chain(COILS.iter().map(|(_, text)| text));
     both.into_iter()
         .chain(coats.map(|text| (text.embedded, text.built)))
         .map(|(embedded, built)| Source {

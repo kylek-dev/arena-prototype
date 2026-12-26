@@ -40,7 +40,9 @@
 mod air;
 mod blade;
 pub(crate) mod coat;
+mod coil;
 mod fringe;
+mod slime;
 
 use std::collections::{HashMap, HashSet};
 
@@ -383,6 +385,7 @@ impl Glows {
         let surface = blade::material(kind, coat, &art);
         let fringe = fringe::Fringe::of(kind, coat, &art);
         let air = air::Air::of(kind, coat, &art);
+        let liquid = coil::material(kind, coat);
         let materials = match self.coats.remove(&index) {
             Some((_, materials)) => {
                 if let Some(mut material) = made.surfaces.get_mut(&materials.0) {
@@ -394,12 +397,16 @@ impl Glows {
                 if let Some(mut material) = made.airs.get_mut(&materials.2) {
                     *material = air;
                 }
+                if let Some(mut material) = made.liquids.get_mut(&materials.3) {
+                    *material = liquid;
+                }
                 materials
             }
             None => (
                 made.surfaces.add(surface),
                 made.fringes.add(fringe),
                 made.airs.add(air),
+                made.liquids.add(liquid),
             ),
         };
         self.coats.insert(index, (*coat, materials.clone()));
@@ -417,13 +424,15 @@ fn on_weapon(mesh: &Mesh, to_weapon: Mat4) -> Option<(Vec<Vec3>, Vec<u32>)> {
     Some((at.collect(), corners.collect()))
 }
 
-/// The meshes of a coat: the blade's, and its sheets' and cards' if any.
-type CoatMeshes = (Handle<Mesh>, Option<Handle<Mesh>>, Option<Handle<Mesh>>);
+/// The meshes of a coat: the blade's, and its sheets', cards' and ropes' if
+/// any.
+type CoatMeshes = (Handle<Mesh>, [Option<Handle<Mesh>>; 3]);
 /// Their materials.
 type CoatMaterials = (
     Handle<blade::Painted>,
     Handle<fringe::Fringe>,
     Handle<air::Air>,
+    Handle<coil::Liquid>,
 );
 
 /// Where coats' materials and paintings are kept; without a renderer there
@@ -435,12 +444,14 @@ pub(crate) struct Coats<'w> {
     surfaces: Option<ResMut<'w, Assets<blade::Painted>>>,
     fringes: Option<ResMut<'w, Assets<fringe::Fringe>>>,
     airs: Option<ResMut<'w, Assets<air::Air>>>,
+    liquids: Option<ResMut<'w, Assets<coil::Liquid>>>,
 }
 
 struct CoatAssets<'a> {
     surfaces: &'a mut Assets<blade::Painted>,
     fringes: &'a mut Assets<fringe::Fringe>,
     airs: &'a mut Assets<air::Air>,
+    liquids: &'a mut Assets<coil::Liquid>,
 }
 
 impl Coats<'_> {
@@ -453,6 +464,7 @@ impl Coats<'_> {
             surfaces: self.surfaces.as_mut()?,
             fringes: self.fringes.as_mut()?,
             airs: self.airs.as_mut()?,
+            liquids: self.liquids.as_mut()?,
         };
         let art = || (kind, paint.of(kind, &coat, server));
         Some((coat, glows.coat(index, &coat, art, &mut made)))
@@ -460,9 +472,13 @@ impl Coats<'_> {
 }
 
 /// What a coat's meshes depend on.
-type Grown = [u32; 7];
+type Grown = [u32; 18];
 
 fn bits(coat: &Coat) -> Grown {
+    let coil = coat.coil.map_or([0.0; 11], |coil| {
+        std::array::from_fn(|k| coil.numbers()[k].1)
+    });
+    let [a, b, c, d, e, f, g, h, i, j, k] = coil;
     [
         f32::from(u8::from(coat.fringe > 0.0)),
         coat.reach,
@@ -471,6 +487,17 @@ fn bits(coat: &Coat) -> Grown {
         coat.open,
         coat.from,
         f32::from(coat.cards),
+        a,
+        b,
+        c,
+        d,
+        e,
+        f,
+        g,
+        h,
+        i,
+        j,
+        k,
     ]
     .map(f32::to_bits)
 }
@@ -678,27 +705,33 @@ pub(crate) fn dress(
         let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
         for (node, source, to_weapon) in marked {
             let key = (model.to_owned(), source.id());
-            if let Some((coat, (surface, sheets, cards))) = coats.of(&mut glows, glowing.glow, look)
+            if let Some((coat, (surface, sheets, cards, liquid))) =
+                coats.of(&mut glows, glowing.glow, look)
             {
                 let key = (key.0, key.1, bits(&coat));
-                let Some((mesh, fringe, air)) = glows.coated.get(&key).cloned().or_else(|| {
-                    let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
-                    let blade = blade::mesh(blade, to_weapon, &part)?;
-                    let fringe = on_weapon(meshes.get(&source)?, to_weapon)
-                        .and_then(|(at, corners)| fringe::mesh(&at, &corners, &part, &coat));
-                    let made = (
-                        meshes.add(blade),
-                        fringe.map(|fringe| meshes.add(fringe)),
-                        (coat.cards > 0).then(|| meshes.add(air::mesh(&part, coat.cards))),
-                    );
-                    // Not one kept for every number a slider went through.
-                    let glow = glowing.grown;
-                    glows.coated.retain(|(model, part, grown), _| {
-                        (model, *part) != (&key.0, key.1) || Some(*grown) == glow
-                    });
-                    glows.coated.insert(key, made.clone());
-                    Some(made)
-                }) else {
+                let Some((mesh, [fringe, air, coil])) =
+                    glows.coated.get(&key).cloned().or_else(|| {
+                        let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
+                        let blade = blade::mesh(blade, to_weapon, &part)?;
+                        let fringe = on_weapon(meshes.get(&source)?, to_weapon)
+                            .and_then(|(at, corners)| fringe::mesh(&at, &corners, &part, &coat));
+                        let made = (
+                            meshes.add(blade),
+                            [
+                                fringe.map(|fringe| meshes.add(fringe)),
+                                (coat.cards > 0).then(|| meshes.add(air::mesh(&part, coat.cards))),
+                                coil::mesh(&part, &coat).map(|coil| meshes.add(coil)),
+                            ],
+                        );
+                        // Not one kept for every number a slider went through.
+                        let glow = glowing.grown;
+                        glows.coated.retain(|(model, part, grown), _| {
+                            (model, *part) != (&key.0, key.1) || Some(*grown) == glow
+                        });
+                        glows.coated.insert(key, made.clone());
+                        Some(made)
+                    })
+                else {
                     continue;
                 };
                 let layer = |mesh| {
@@ -724,6 +757,10 @@ pub(crate) fn dress(
                     let air = (layer(air), ChildOf(entity), MeshMaterial3d(cards));
                     // Laid out by their shader, past their bounds.
                     twins.push(commands.spawn((air, NoFrustumCulling)).id());
+                }
+                if let Some(coil) = coil.filter(|_| glowing.twins.is_empty()) {
+                    let coil = (layer(coil), ChildOf(entity), MeshMaterial3d(liquid));
+                    twins.push(commands.spawn((coil, NoFrustumCulling)).id());
                 }
                 glowing.twins.extend(twins);
                 continue;

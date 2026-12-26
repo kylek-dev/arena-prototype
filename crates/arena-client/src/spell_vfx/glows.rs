@@ -363,6 +363,74 @@ pub(crate) struct Coat {
     pub air: f32,
     #[serde(default)]
     pub extra: [f32; 4],
+    /// Ropes of liquid round it.
+    #[serde(default)]
+    pub coil: Option<Coil>,
+}
+
+/// Ropes of liquid round a blade (`weapon_glow/coil.rs`). Sizes are in parts
+/// of the blade's width.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Coil {
+    /// How many: the first is the heaviest.
+    pub strands: u8,
+    /// How often one goes round a blade six times as long as wide, more on a
+    /// slimmer one; 0: it lies along the blade.
+    pub turns: f32,
+    /// How far it stands off the edges, and how thick it is.
+    pub radius: f32,
+    pub thickness: f32,
+    /// Where it begins and ends along the blade (0 the heel, 1 the tip).
+    pub from: f32,
+    #[serde(default = "whole")]
+    pub to: f32,
+    /// How often it is torn through, how far its threads part, and how many
+    /// tongues and drops it throws.
+    #[serde(default = "one")]
+    pub torn: f32,
+    #[serde(default = "one")]
+    pub braid: f32,
+    #[serde(default = "one")]
+    pub spray: f32,
+    /// Over 0 it is no rope but slime lying this thick on the blade from one
+    /// edge (`weapon_glow/slime.rs`), and how many strings hang from it.
+    #[serde(default)]
+    pub slab: f32,
+    #[serde(default)]
+    pub strings: u8,
+    /// The light in it, how clear it is, how fast it runs, how far it drips.
+    #[serde(default = "one")]
+    pub light: f32,
+    #[serde(default = "one")]
+    pub clear: f32,
+    #[serde(default = "one")]
+    pub flow: f32,
+    #[serde(default = "one")]
+    pub drip: f32,
+}
+
+impl Coil {
+    /// Every number of it, what its mesh depends on first.
+    pub(crate) fn numbers(&self) -> [(&'static str, f32, f32, f32); 15] {
+        [
+            ("strands", f32::from(self.strands), 1.0, 4.0),
+            ("turns", self.turns, 0.0, 5.0),
+            ("radius", self.radius, 0.0, 1.0),
+            ("thickness", self.thickness, 0.04, 0.6),
+            ("from", self.from, 0.0, 0.9),
+            ("to", self.to, 0.1, 1.0),
+            ("torn", self.torn, 0.0, 3.0),
+            ("braid", self.braid, 0.0, 3.0),
+            ("spray", self.spray, 0.0, 3.0),
+            ("slab", self.slab, 0.0, 0.3),
+            ("strings", f32::from(self.strings), 0.0, 6.0),
+            ("light", self.light, 0.0, 4.0),
+            ("clear", self.clear, 0.0, 4.0),
+            ("flow", self.flow, 0.0, 4.0),
+            ("drip", self.drip, 0.0, 4.0),
+        ]
+    }
 }
 
 const fn tall() -> f32 {
@@ -775,6 +843,14 @@ fn check_more(
             ("extra", coat.extra[3], -20.0, 20.0),
         ] {
             range(errors, &format!("{at}.coat.{name}"), value, low, high);
+        }
+        if let Some(coil) = &coat.coil {
+            for (name, value, low, high) in coil.numbers() {
+                range(errors, &format!("{at}.coat.coil.{name}"), value, low, high);
+            }
+            if coil.from >= coil.to {
+                errors.push(format!("{PATH}: `{at}.coat.coil`: `from` is past `to`"));
+            }
         }
     }
     if let Some(studs) = &glow.studs {

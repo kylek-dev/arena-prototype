@@ -3,7 +3,8 @@
 //! meshes are the same for all; each infusion has its own three shaders in
 //! `weapon_glow/<infusion>/` and its own paintings,
 //! `textures/infusions/<infusion>-{color,data,fringe,air}.png`, which load
-//! when somebody first wears it.
+//! when somebody first wears it. A liquid has ropes round it as well
+//! ([`super::coil`]), with a shader of their own.
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -16,7 +17,7 @@ use bevy::{
     shader::Shader,
 };
 
-use super::{air::Air, blade::Painted, fringe::Fringe};
+use super::{air::Air, blade::Painted, coil::Liquid, fringe::Fringe};
 use crate::spell_vfx::glows::Coat;
 
 /// One shader of an infusion: where the engine reads it, and its text.
@@ -65,6 +66,19 @@ kinds!(
     "starless-maw" "thunder-vein" "vigil-dawn" "wandering-moons" "whetstone-gleam"
 );
 
+macro_rules! coils {
+    ($($id:literal)*) => {
+        /// The shaders of those that have ropes of liquid, by infusion.
+        pub(crate) const COILS: &[(&str, Text)] = &[$(($id, kinds!(@text $id, "/coil.wesl"))),*];
+
+        fn embed_coils(app: &mut App) {
+            $(bevy::asset::embedded_asset!(app, concat!($id, "/coil.wesl"));)*
+        }
+    };
+}
+
+coils!("adders-weep" "crimson-oath");
+
 /// The infusion of the glow `id`, among [`KINDS`].
 pub(crate) fn kind(id: &str) -> Option<u8> {
     let id = id.strip_prefix("glow-")?;
@@ -72,7 +86,7 @@ pub(crate) fn kind(id: &str) -> Option<u8> {
 }
 
 /// The shaders, for the pipelines: a material names its infusion in its key.
-static SHADERS: OnceLock<Vec<[Handle<Shader>; 3]>> = OnceLock::new();
+static SHADERS: OnceLock<Vec<[Option<Handle<Shader>>; 4]>> = OnceLock::new();
 
 /// Which of an infusion's shaders.
 #[derive(Clone, Copy)]
@@ -80,18 +94,21 @@ pub(super) enum Of {
     Blade,
     Fringe,
     Air,
+    Coil,
 }
 
 pub(super) fn shader(kind: u8, of: Of) -> Option<Handle<Shader>> {
-    Some(SHADERS.get()?.get(usize::from(kind))?[of as usize].clone())
+    SHADERS.get()?.get(usize::from(kind))?[of as usize].clone()
 }
 
 pub(super) fn plugin(app: &mut App) {
     embed(app);
+    embed_coils(app);
     app.add_plugins((
         MaterialPlugin::<Painted>::default(),
         MaterialPlugin::<Fringe>::default(),
         MaterialPlugin::<Air>::default(),
+        MaterialPlugin::<Liquid>::default(),
     ))
     .init_resource::<Paint>()
     .add_systems(Startup, load_shaders);
@@ -102,7 +119,13 @@ fn load_shaders(server: Option<Res<AssetServer>>) {
         SHADERS.get_or_init(|| {
             KINDS
                 .iter()
-                .map(|kind| [0, 1, 2].map(|k| server.load(kind.texts[k].embedded)))
+                .map(|kind| {
+                    let [blade, fringe, air] =
+                        [0, 1, 2].map(|k| Some(server.load(kind.texts[k].embedded)));
+                    let coil = COILS.iter().find(|(id, _)| *id == kind.id);
+                    let coil = coil.map(|(_, text)| server.load(text.embedded));
+                    [blade, fringe, air, coil]
+                })
                 .collect()
         });
     }
@@ -196,6 +219,7 @@ mod tests {
         for glow in glows {
             let kind = &KINDS[usize::from(kind(&glow.id).unwrap())];
             let Some(coat) = &glow.coat else { continue };
+            assert!(coat.coil.is_none() || COILS.iter().any(|(id, _)| *id == kind.id));
             for (part, wanted) in [
                 ("color", true),
                 ("data", true),
