@@ -773,7 +773,8 @@ pub(crate) struct EmitterFile {
     pub solid: bool,
     /// Metres a sprite or particle stands nearer the eye than its place, on
     /// the line of sight: it covers the body it is on from every side and
-    /// stays where it is on screen.
+    /// stays where it is on screen. Below 0 it stands behind: the fog of a
+    /// blade, which is not to hide it.
     #[serde(default)]
     pub nearer: f32,
 }
@@ -1560,9 +1561,9 @@ pub(crate) fn check_emitter(
     }
     let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
         && !matches!(e.align, Align::Ground | Align::Path);
-    if e.nearer != 0.0 && !(faces && (0.0..=1.0).contains(&e.nearer)) {
+    if e.nearer != 0.0 && !(faces && (-0.2..=1.0).contains(&e.nearer)) {
         errors.push(format!(
-            "{PATH}: `{at}`: `nearer` is 0 to 1 metres, for what faces the eye"
+            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
         ));
     }
     if e.solid && e.kind != Kind::Mesh {
