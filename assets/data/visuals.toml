@@ -1106,21 +1106,20 @@ noise_scale = 9.0
 tail_dissolve = 0.8
 cover = 0.2
 
-# A few threads of gray-black dust where a blade that eats light went; close
-# to it, gone at once.
+# A scrap of gray-black dust right behind the point, gone at once.
 [emitters.gw-tear]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
-offset = [0.0, -0.2, 0.0]
-life = [0.09, 0.09]
-size = [0.24, 0.16, 0.05]
-tip = 0.3
+offset = [0.0, -0.1, 0.0]
+life = [0.04, 0.04]
+size = [0.05, 0.03, 0.0]
+tip = 0.5
 uv_metres = 0.2
 color = ["obsidian-3", "obsidian-1"]
 hot = "obsidian-5"
 brightness = [1.0, 0.8, 0.5]
-alpha = [0.55, 0.35, 0.0]
+alpha = [0.4, 0.2, 0.0]
 dissolve = [0.52, 0.7, 0.98]
 noise_scale = 9.0
 edge = 0.0
