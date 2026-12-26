@@ -227,6 +227,10 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 
 `assets/textures/infusions/fringe.png` (SHA-256 `bff87941673723a2c410e1f7b87706289e0b1defcf7af3c13d466ddee8b5e934`): frost feathers on black, generated with Gemini (Nano Banana) on the user's subscription, with a piece of the user's reference picture as its guide, chosen by the user from a mockup; cut, calmed and joined to its mirror image by `scripts/vfx/pack_fringe.py` (row 737). The painting is kept outside the repository.
 
+## Fog of Hoarfrost Creep (2026-12-26)
+
+The last two sheets of `assets/vfx/sheets.png` (SHA-256 of the whole file `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`), `fog-well` and `fog-curl`: clouds of cold smoke solved in Blender 5.3 (`scripts/vfx/sim_fog.py -- --puff 2` and `4`, `--name calm --resolution 128 --frames 40 --skip 0`) and packed by `scripts/vfx/pack_fog.py DIR 2 4`. Original work; the other sheets are unchanged ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)).
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
@@ -246,9 +250,9 @@ downloaded or third-party assets.
   Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
   170 triangles by `render_told.py`, pour (a sheet that runs out and down)
   and mat (a floor strip), both from formulas.
-- **Flipbooks** (`sheets.png`, five 2048 px sheets stacked, linear data: red
+- **Flipbooks** (`sheets.png`, seven 2048 px sheets stacked (the last two are the fog above), linear data: red
   heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
-  `3e65ce4e853c931545f16cb9586e2cdff77498fc9e48b35dd9aa1fcee124b10a`): `fire-burst`,
+  `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`): `fire-burst`,
   `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
   (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
   from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in

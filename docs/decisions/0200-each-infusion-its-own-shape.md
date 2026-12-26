@@ -128,9 +128,9 @@ After ten rounds the user stopped the guessing: real crystals as geometry (tried
 
 The user's first word on it: a stronger glow, and a clean line where the blade meets the hilt. The marked blade (ADR 0150) ended along whole triangles above the real joint; `mark_glow.py` now follows the surface down to the crease where it meets the guard (`foot`), and the ice runs 6 mm on into the guard, whose own surface cuts it.
 
-**The frost on the edges**: spikes made as geometry were refused the same day ("solid white", "like hair"). Now it is a painting too (`weapon_glow/fringe.rs`, `fringe.wesl`), the user's choice from a flat mockup of two: ice feathers on see-through sheets that stand on the outline measured from the blade itself, two to an edge and a little apart, high in some places and hardly there in others, bare at the guard. One more draw a blade. `frost` and `reach` of `rime` set how bright and how far. The user has not judged it on the blade yet.
+**The frost on the edges**: spikes made as geometry were refused the same day ("solid white", "like hair"). Now it is a painting too (`weapon_glow/fringe.rs`, `fringe.wesl`), the user's choice from a flat mockup of two: ice feathers on see-through sheets that stand on the outline measured from the blade itself, two to an edge and a little apart, high in some places and hardly there in others, bare at the guard. One more draw a blade. `frost` and `reach` of `rime` set how bright and how far. The user accepted it on the blade.
 
-While the steps run, Hoarfrost Creep sheds nothing and has no air of its own, and the test `a_swing_tears_more_off_the_blade` fails for it.
+**The fog**: the user chose the calmer of two simulations shown as a film (2026-12-26). `scripts/vfx/sim_fog.py` solves single clouds of the same cold smoke in Blender (Mantaflow), `scripts/vfx/pack_fog.py` packs two of them as flipbook sheets (`fog-well`, `fog-curl`, 22 MB each on the GPU), and the blade sheds them (`gw-rime-fog-*`). They stand a little behind the blade on the line of sight (`nearer` below 0), so it stays clear, with a thin veil before it. `fog = true` on a `shed` list makes clouds larger on a longer blade, lays them along the whole way of a swing, rolls and mirrors them so that none looks like the next, and draws them after a runner. The user has not judged it on the blade yet.
 
 ## Checked by
 
