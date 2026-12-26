@@ -17,13 +17,16 @@ Object.assign(globalThis, {
     take: () => waiting.shift(),
     tell: (json: string) => {
       const what = JSON.parse(json);
+      // At once: what is told of a file later must not come before it.
+      post({ lab: "told", what });
       const at = saved.get(what.source);
-      if (at === undefined) return post({ lab: "told", what });
+      if (at === undefined) return;
       saved.delete(what.source);
+      if (what.errors?.length) return;
       // In the next picture but one it is on the screen.
       requestAnimationFrame(() =>
         requestAnimationFrame(() =>
-          post({ lab: "told", what: { ...what, seconds: (performance.now() - at) / 1000 } }),
+          post({ lab: "told", what: { seconds: (performance.now() - at) / 1000 } }),
         ),
       );
     },

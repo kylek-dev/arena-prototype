@@ -199,14 +199,14 @@ function Lab({ setup }: { setup: Setup }) {
         patch(name, () => ({ state: message.renderer === "webgpu" ? "WebGPU" : "WebGL2" }));
         ask(name);
       } else if (message.what.source !== undefined) {
-        const { source, errors = [], seconds } = message.what;
+        const { source, errors = [] } = message.what;
         patch(name, (was) => ({
           // A good file ends what the engine said of a bad one.
           errors: { ...was.errors, [source]: errors, ...(errors.length ? {} : { engine: [] }) },
-          ...(seconds === undefined || errors.length
-            ? {}
-            : { state: `Saved file shown after ${seconds.toFixed(2)} s` }),
         }));
+      } else if (message.what.seconds !== undefined) {
+        const state = `Saved file shown after ${message.what.seconds.toFixed(2)} s`;
+        patch(name, () => ({ state }));
       } else if (message.what.standing) {
         const { standing } = message.what;
         patch(name, () => ({ standing }));
