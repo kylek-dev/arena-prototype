@@ -797,7 +797,14 @@ fn worn(in: VertexOutput) -> vec4<f32> {
         lit = mix(lit, seen, far * 0.9);
         return vec4<f32>(lit * glow.outer.w, glow.outer.w);
     }
-    let breath = (0.75 + 0.5 * wander(t * 0.5 + m * 6.0, in.seed)) * (0.35 + 0.85 * place(u));
+    // Clear ice over the steel: slow clouds deep in it, a few long cracks,
+    // brightest where the crystals grow (`crystals.rs`).
+    let breath = (0.8 + 0.4 * wander(t * 0.5 + m * 6.0, in.seed)) * (0.3 + 0.9 * place(u));
+    let deep = fbm(vec2<f32>(m * 16.0, in.side * 0.9), in.seed + 21.0);
+    let line = noise(vec2<f32>(m * 13.0 + in.side * 1.7, in.side * 1.3 - m * 5.0), in.seed + 23.0);
+    let crack = smoothstep(0.05, 0.0, abs(line - 0.5)) * smoothstep(0.35, 0.6, deep);
+    let body = glow.outer.rgb * 0.05 + pure() * (0.08 + 0.75 * smoothstep(0.35, 0.8, deep) * breath)
+        + mix(pure(), glow.core.rgb, 0.6) * (crack * 0.8 * breath + 0.12 * min(room, 1.2));
     // Thick where it grew; past it black steel, with frost creeping in from
     // the edges in tongues.
     let creep = noise(vec2<f32>(m * 30.0, in.side * 1.5), in.seed + 6.0);
@@ -806,9 +813,11 @@ fn worn(in: VertexOutput) -> vec4<f32> {
     // Hoar on its edges, white, thickest where the ice is.
     let grain = noise(vec2<f32>(m * 150.0, in.side * 9.0), in.seed + 2.0);
     let hoar = smoothstep(0.62, 0.95, abs(in.side) * 0.75 + 0.45 * grain * place(u) + 0.12 * creep) * (0.25 + 0.75 * place(u));
-    let lit = mix(steel, ice(q, 0.7 * room, breath) * 0.8 + pure() * 0.12 * (0.5 + creep), rime) + mix(pure(), glow.core.rgb, 0.8) * hoar * 1.3;
+    let lit = mix(steel, body, rime) + mix(pure(), glow.core.rgb, 0.8) * hoar * 0.5;
     let seen = mix(pure() * 1.1, glow.core.rgb * 2.4, smoothstep(0.12, 0.45, (0.4 + 0.6 * place(u)) * (0.25 + 1.0 * noise(vec2<f32>(m * 19.0 - in.side * 0.9, in.side * 1.6), in.seed))));
-    return vec4<f32>(mix(lit, seen, far * 0.92) * glow.outer.w, glow.outer.w);
+    // Toward the point the ice thins and the weapon's own steel shows.
+    let cover = mix(max(hoar, 0.25), glow.outer.w, max(rime, far));
+    return vec4<f32>(mix(lit, seen, far * 0.92) * cover, cover);
 }
 
 // Where along the blade its edges are known, and there, `u` of the way up:
@@ -856,9 +865,6 @@ fn shaped(in: VertexOutput) -> vec4<f32> {
     if airs(CLOTS) {
         let hangs = ropes(in, perp, seen, pixel);
         stands = hangs + stands * (1.0 - hangs.a);
-    } else if airs(SHARDS) {
-        let grown_out = plates(in, dir, perp, pixel);
-        stands = grown_out + stands * (1.0 - grown_out.a);
     } else if airs(ARCS) {
         stands += bolts(in, p, seen, pixel) * vec4<f32>(1.0, 1.0, 1.0, 1.0 - stands.a);
     }
@@ -895,8 +901,11 @@ fn own_air(in: VertexOutput, pixel: f32) -> vec4<f32> {
         haze = 1.1 * soft(vec2<f32>(near, 0.0), 0.12) + 0.9 * burst * soft(vec2<f32>(near, 0.0), 0.25);
         hot = 0.35 * soft(vec2<f32>(near, 0.0), 0.05) * (0.4 + in.burns.y) + burst * soft(vec2<f32>(near, 0.0), 0.16);
     } else {
-        haze = 1.0 * soft(vec2<f32>(near, 0.0), 0.11);
-        hot = 0.6 * soft(vec2<f32>(near, 0.0), 0.05) * (0.5 + in.burns.x);
+        // Close to the steel, and none about the point.
+        let reach = dot(in.at, line) / max(dot(line, line), 1e-6);
+        let body = 1.0 - smoothstep(0.45, 0.85, reach);
+        haze = 0.6 * soft(vec2<f32>(near, 0.0), 0.07) * body;
+        hot = 0.4 * soft(vec2<f32>(near, 0.0), 0.035) * (0.5 + in.burns.x) * body;
         for (var k = 0; k < 5; k++) {
             let kf = f32(k);
             let f = fract(t / (2.3 + 0.9 * hash(vec3(kf, in.seed, 5.0))) + kf * 0.21);
@@ -917,7 +926,7 @@ fn own_air(in: VertexOutput, pixel: f32) -> vec4<f32> {
     let made = kindle(haze, hot, thick, soft(vec2<f32>(near, 0.0), 0.12), h);
     var lit = made.lit;
     var cover = made.cover;
-    let mist = clamp(fog * 1.5 * smoothstep(0.2, 0.62, thick + 0.15 * fog), 0.0, 1.0) * 0.62;
+    let mist = clamp(fog * 1.5 * smoothstep(0.2, 0.62, thick + 0.15 * fog), 0.0, 1.0) * select(0.62, 0.3, airs(SHARDS));
     if mist > 0.0 {
         // Pale and grey: it is lit by the day, not by the blade.
         let pale = mix(vec3<f32>(dot(glow.core.rgb, vec3<f32>(0.33))), pure(), 0.22) * (0.42 + 0.4 * thick);
@@ -926,70 +935,6 @@ fn own_air(in: VertexOutput, pixel: f32) -> vec4<f32> {
     }
     let part = 1.0 - pow(1.0 - cover, in.share);
     return vec4<f32>(lit * select(in.share, part / cover, cover > 0.001), part);
-}
-
-// Ice grown out of one edge of the blade: three great crystals, the largest below
-// its middle, and small ones between, clear, each with a lit face and a deep one.
-// How long each is on a dagger (m), where it stands on the blade, and how far
-// it leans to the point: a cluster below its middle, and one that strayed.
-const PLATES = array<vec3<f32>, 5>(
-    vec3<f32>(0.16, 0.32, 0.75),
-    vec3<f32>(0.08, 0.42, 1.6),
-    vec3<f32>(0.115, 0.2, 0.2),
-    vec3<f32>(0.055, 0.12, 0.0),
-    vec3<f32>(0.075, 0.66, 1.0),
-);
-fn plates(in: VertexOutput, dir: vec2<f32>, perp: vec2<f32>, pixel: f32) -> vec4<f32> {
-    let size = grown(in.length);
-    let far = distant(pixel, in.length);
-    let out = perp * in.lag.z;
-    var got = vec4<f32>(0.0);
-    for (var i = 0; i < 5; i++) {
-        // The small ones are lost far off.
-        if i != 0 && i != 2 && far > 0.6 {
-            continue;
-        }
-        let kf = f32(i);
-        let own = hash(vec3(kf, in.seed, 31.0));
-        let other = hash(vec3(kf, in.seed, 33.0));
-        let u = PLATES[i].y + 0.05 * own;
-        let long = PLATES[i].x * (0.8 + 0.45 * other) * size * (1.0 + 0.4 * far);
-        let a = station(in.low, u);
-        let b = station(in.high, u);
-        let edge = select(min(a, b), max(a, b), in.lag.z > 0.0);
-        let way = normalize(out + dir * (PLATES[i].z + 0.4 * hash(vec3(kf, in.seed, 35.0)) - 0.2));
-        let q = in.at - in.span * u - perp * edge + way * long * 0.12;
-        let x = dot(q, way) / long;
-        let broad = max(long * (0.16 + 0.1 * other), pixel * 2.7);
-        let y = dot(q, vec2<f32>(-way.y, way.x)) / broad;
-        if x < 0.0 || x > 1.0 || abs(y) > 1.0 {
-            continue;
-        }
-        let k = (i + i32(in.seed)) % 3;
-        let ends = CRYSTALS[k];
-        let axis = ends.zw - ends.xy;
-        let texels = length(axis);
-        let along = axis / texels;
-        let at = ends.xy + axis * x + vec2<f32>(-along.y, along.x) * y * CRYSTAL_WIDE[k];
-        let level = clamp(log2(pixel * texels / long), 0.0, 5.0);
-        let art = textureSampleLevel(skin, skin_sampler, at / vec2<f32>(2048.0, 512.0), level);
-        // Whole crystals: their outline is their own, cut to a point.
-        let point = mix(1.0 - smoothstep(0.62, 1.0, x), 1.0 - x, far);
-        // Chipped, and at its foot lost in the rime it grew from.
-        let chips = noise(vec2<f32>(x * 9.0, y * 2.0 + kf * 7.0), in.seed) - 0.5;
-        let shape = smoothstep(0.0, 0.12, 0.96 * point + 0.03 - abs(y) - 0.16 * chips * (1.0 - far));
-        let foot = smoothstep(0.42, 0.08, x + 0.35 * chips);
-        let face = smoothstep(-0.12, 0.05, y * in.lag.z + 0.25 * (x - 0.5));
-        let cover = shape * mix(0.72, 0.97, max(max(foot, face), far));
-        let ridge = smoothstep(0.1, 0.0, abs(y * in.lag.z + 0.25 * (x - 0.5) + 0.03));
-        let breath = 0.75 + 0.35 * wander(globals.time * 0.4, in.seed + kf);
-        var lit = ice(art, 0.4 + 0.6 * face, breath) * 0.8 + mix(pure() * 0.16, mix(pure(), glow.core.rgb, 0.6) * 0.75, face)
-            + glow.core.rgb * ridge * 0.5 + mix(pure(), glow.core.rgb, 0.5) * exp(-x * 4.0) * 0.8 * breath
-            + mix(pure(), glow.core.rgb, 0.75) * foot * (0.3 + 0.5 * noise(q * 260.0, in.seed));
-        lit = mix(lit, mix(pure() * 1.1, glow.core.rgb * 1.25, 0.6 + 0.4 * face), far * 0.8);
-        got = got + vec4<f32>(lit * cover, cover) * (1.0 - got.a);
-    }
-    return got;
 }
 
 // The skin where it stands out past the steel's edge. Premultiplied.

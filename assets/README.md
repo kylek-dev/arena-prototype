@@ -229,6 +229,7 @@ second-generation spell visuals
 ([ADR 0130](../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
 downloaded or third-party assets.
 
+- **Ice crystals** (`ice.glb`, SHA-256 `13492cf0592240433fe4121f57b31d08d346ef9de2bf0f06f29193ca9316d112`): six single crystals, 640 triangles together, built from formulas and fixed seeds by `scripts/vfx/build_ice_crystals.py` in Blender 5.3. Original work, no imported asset (ADR 0200).
 - **Shapes** (`shapes.glb`, SHA-256
   `c0223d579254ca300e2580bef65dbd00acc2b2672903d08cc4de5e2afa6c5fce`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3

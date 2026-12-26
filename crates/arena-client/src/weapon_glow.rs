@@ -37,6 +37,8 @@
 //! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
 //! `--glow` in the VFX lab ([`Trying`]). A unit in shadow (the Veil, a
 //! mirror) or hidden shows none. Presentation only: no combat rules.
+mod crystals;
+
 use std::collections::{HashMap, HashSet};
 
 use arena_sim::classes::Class;
@@ -253,10 +255,14 @@ pub(crate) struct WeaponGlowPlugin;
 impl Plugin for WeaponGlowPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "weapon_glow.wesl");
+        bevy::asset::embedded_asset!(app, "weapon_glow/ice.wesl");
         app.add_plugins(MaterialPlugin::<GlowMaterial>::default())
+            .add_plugins(MaterialPlugin::<crystals::Ice>::default())
             .init_resource::<Trying>()
             .init_resource::<Glows>()
-            .add_systems(Startup, (ask, fetch));
+            .init_resource::<crystals::Quarry>()
+            .add_systems(Startup, (ask, fetch, crystals::fetch))
+            .add_systems(PreUpdate, crystals::arrive);
     }
 }
 
@@ -312,6 +318,9 @@ pub(crate) struct Glows {
     parts: HashMap<String, Part>,
     blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     auras: HashMap<String, Handle<Mesh>>,
+    /// Each model's crystals, by the glow they are of.
+    crystals: HashMap<(String, u16), Handle<Mesh>>,
+    ices: HashMap<u16, Handle<crystals::Ice>>,
     unmarked: HashSet<String>,
 }
 
@@ -416,6 +425,7 @@ pub(crate) fn dress(
     mut glows: ResMut<Glows>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut made: ResMut<Assets<GlowMaterial>>,
+    (quarry, ices): (Res<crystals::Quarry>, Option<ResMut<Assets<crystals::Ice>>>),
     mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>)>,
     children: Query<&Children>,
     parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
@@ -423,6 +433,7 @@ pub(crate) fn dress(
     names: Query<&Name>,
 ) {
     let registry = Registry::embedded();
+    let mut ices = ices;
     for (entity, weapon, glowing) in &mut weapons {
         let wanted = wanted(
             registry,
@@ -482,6 +493,10 @@ pub(crate) fn dress(
             .collect();
         // Its model has not spawned yet, or its meshes not loaded.
         if found.is_empty() || found.iter().any(|(_, mesh)| meshes.get(mesh).is_none()) {
+            continue;
+        }
+        // Nor its crystals.
+        if look.crystals.is_some() && !quarry.ready() {
             continue;
         }
         let marked: Vec<(Entity, Handle<Mesh>, Mat4)> = found
@@ -566,6 +581,37 @@ pub(crate) fn dress(
             let twin = twin(&mut commands, entity, quad, aura, glowing.seed);
             glowing.twins.push(twin);
             glowing.aura = Some(twin);
+        }
+        if let (Some(grown), Some(ices)) = (&look.crystals, ices.as_deref_mut()) {
+            let key = (model.to_owned(), glowing.glow);
+            let mesh = match glows.crystals.get(&key) {
+                Some(mesh) => Some(mesh.clone()),
+                None => quarry.mesh(&part, grown).map(|mesh| {
+                    let mesh = meshes.add(mesh);
+                    glows.crystals.insert(key, mesh.clone());
+                    mesh
+                }),
+            };
+            if let Some(mesh) = mesh {
+                let ice = glows
+                    .ices
+                    .entry(glowing.glow)
+                    .or_insert_with(|| ices.add(crystals::material(look, grown)))
+                    .clone();
+                let twin = commands
+                    .spawn((
+                        Name::new("Glow crystals"),
+                        GlowTwin,
+                        ChildOf(entity),
+                        Mesh3d(mesh),
+                        MeshMaterial3d(ice),
+                        Transform::default(),
+                        Visibility::Inherited,
+                        NotShadowCaster,
+                    ))
+                    .id();
+                glowing.twins.push(twin);
+            }
         }
         glowing.dressed = true;
     }

@@ -120,6 +120,15 @@ Of the first round, for comparison. Small. Lab bench at 1920x1080 on an RTX 3070
 - Not usable: the six-fighter Crimson Oath runs and the first of Thunder Vein, while other work held the card.
 - Not measured: a swing, a greatsword, a browser.
 
+## Trial: crystals as geometry (2026-12-26, proposed)
+
+Hoarfrost Creep only, on `feat/ice-crystals`; the user compares it with the ice in the game and with round 10.
+
+- **What changes:** round 10 drew its crystals as five flat pictures turned to the camera, which looked like feathers. Now real crystals stand on both edges: `assets/vfx/ice.glb` holds six, `weapon_glow/crystals.rs` sets them along any weapon's edge as `crystals` in `visuals.toml` says and joins them into one mesh a model, so they are one more draw a weapon (48 crystals at most as set now).
+- **Their look:** Bevy's own material, so the arena's sun and shadows fall on them, and `ice.wesl` on top: the eye's ray is bent at the face and followed five steps through clouds and cracks inside. It copies neither the scene nor its depth.
+- **The blade:** clear deep ice made in the shader instead of the painted strip, the weapon's own steel showing toward the point; no light in the air about the point; less mist.
+- **Not measured or seen yet:** its cost, a swing, a browser (WebGPU and WebGL2).
+
 ## Checked by
 
 - Tests of `weapon_glow`, `spell_vfx`, `vfx_lab`, `character_animation` and `swing_clip`, among them that a run never counts as a strike; Clippy native, WebGL2 and WebGPU; both web builds.
