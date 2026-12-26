@@ -666,10 +666,10 @@ trail = { emit = ["gw-rag-dark"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.2, flicker = 0.45, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-cinders", "gw-soot"] }]
 
-# Thunder Vein (epic): black steel in a slim blue sheath. Light crawls on two
-# short stretches of it; now and then one long bolt leaves it, lights all of
-# it, strikes again down the same way and dies in beads. A swing leaves a
-# faint thread.
+# Thunder Vein (epic): cold cracked steel that lightning is caught in. Arcs
+# jump from crack to crack; a bolt runs along the blade, others fork far out
+# of it, strike again down the same way and break up. No two alike, never
+# still. A swing leaves a faint thread.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
 lean = { toward = "arcane-4", by = 0.25 }
@@ -681,18 +681,17 @@ rim = 0.25
 veil = 0.97
 heart = 1.4
 grime = 0.8
-halo = 1.7
+halo = 0.0
 halo_width = 0.27
 rag = 0.95
-air = { form = "arcs", side = 0.7, down = 0.7, up = 0.7, skin = 0.06, at = [0.06, 0.95], wide = 0.24 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 16, air = 1.0 }
 cover = 0.95
 torn = 0.9
 pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
-light = { brightness = 0.012, range = 2.4, flicker = 0.6, flicker_rate = 9.0 }
-shed = [{ emit = ["gw-storm-sparks"], from = 0.7 }]
-strike = { emit = ["gw-arc-bolt", "gw-arc-core", "gw-arc-splash"], every = 3.1, chance = 0.3, reach = 0.9 }
+light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal", "gw-storm-wisp-violet"], fog = true }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -1089,6 +1088,42 @@ noise_scale = 2.0
 scroll = [0.0, 0.8]
 edge = 1.0
 
+# A few threads of lightning along the way the point went, gone at once.
+[emitters.gw-storm-wake]
+kind = "ribbon"
+sprite = "ribbon-energy"
+offset = [0.0, -0.1, 0.0]
+life = [0.08, 0.08]
+size = [0.3, 0.2, 0.05]
+tip = 0.3
+uv_metres = 0.3
+color = ["glow"]
+hot = "core"
+brightness = [0.9, 0.5, 0.0]
+dissolve = [0.56, 0.68, 0.98]
+noise_scale = 9.0
+tail_dissolve = 0.8
+cover = 0.2
+
+# A black tear where a blade that eats light went, its lips just lit.
+[emitters.gw-tear]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.3, 0.0]
+life = [0.2, 0.2]
+size = [0.75, 0.6, 0.2]
+tip = 0.15
+uv_metres = 0.6
+color = ["arcane-1", "accent"]
+hot = "glow"
+brightness = [2.0, 1.4, 0.8]
+alpha = [0.97, 0.95, 0.0]
+dissolve = [0.2, 0.46, 0.95]
+noise_scale = 4.5
+edge = 1.6
+tail_dissolve = 0.5
+
 # Splinters of light falling into a split blade.
 [emitters.gw-star-splinters]
 kind = "particles"
@@ -1238,67 +1273,59 @@ cover = 0.7
 kind = "particles"
 sprite = "spark-streak"
 shape = "line"
-radius = 0.01
+radius = 0.03
 direction = "random"
-rate = 10
-life = [0.05, 0.16]
-speed = [0.7, 2.4]
+rate = 26
+life = [0.08, 0.3]
+speed = [0.3, 1.6]
 drag = 4.0
 align = "velocity"
 stretch = 0.008
-size = [0.02, 0.006]
+size = [0.007, 0.003]
 size_jitter = 0.7
 color = ["glow"]
 hot = "core"
-brightness = [6.0, 1.5]
+brightness = [9.0, 3.0]
 
-# An arc from the tip to the ground: two crackling strands and a splash of
-# sparks where it lands.
-[emitters.gw-arc-bolt]
-kind = "ribbon"
-sprite = "ribbon-energy"
-life = [0.13, 0.13]
-size = [0.035, 0.025, 0.0]
-wobble = 0.16
-wobble_speed = 20.0
-uv_metres = 0.3
-color = ["glow"]
-hot = "core"
-brightness = [4.0, 1.8, 0.0]
-dissolve = [0.2, 0.5, 0.95]
-cover = 0.3
-
-[emitters.gw-arc-core]
-kind = "ribbon"
-sprite = "ribbon-energy"
-life = [0.09, 0.09]
-size = [0.013, 0.008, 0.0]
-wobble = 0.14
-wobble_speed = 20.0
-uv_metres = 0.3
-color = ["core"]
-hot = "white"
-brightness = [11.0, 5.0, 0.0]
-dissolve = [0.1, 0.35, 0.9]
-
-[emitters.gw-arc-splash]
+# Charged air close to the steel (ADR 0200): thin wisps, teal and violet,
+# that rise and are gone; mostly behind the blade.
+[emitters.gw-storm-wisp-teal]
 kind = "particles"
-sprite = "spark-streak"
-at = "to"
-burst = 12
+sprite = "fog-curl"
+shape = "line"
+radius = 0.025
 direction = "up"
-cone = 70.0
-life = [0.1, 0.3]
-speed = [1.2, 3.6]
-drag = 3.0
-gravity = 6.0
-align = "velocity"
-stretch = 0.03
-size = [0.05, 0.012]
-size_jitter = 0.6
-color = ["glow"]
-hot = "core"
-brightness = [7.0, 1.5]
+cone = 60.0
+rate = 9
+life = [0.2, 0.42]
+speed = [0.08, 0.2]
+drag = 0.4
+align = "upright"
+size = [0.07, 0.11, 0.13]
+size_jitter = 0.4
+color = ["cerulean-1", "sky-3"]
+hot = "sky-5"
+brightness = [0.0, 1.8, 0.9, 0.0]
+nearer = -0.03
+
+[emitters.gw-storm-wisp-violet]
+kind = "particles"
+sprite = "fog-well"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 60.0
+rate = 9
+life = [0.2, 0.42]
+speed = [0.08, 0.2]
+drag = 0.4
+align = "upright"
+size = [0.08, 0.13, 0.15]
+size_jitter = 0.4
+color = ["arcane-4", "arcane-3"]
+hot = "arcane-5"
+brightness = [0.0, 1.8, 0.9, 0.0]
+nearer = -0.05
 
 # Raw amethyst standing out of the edges, the rock it broke from crumbling
 # off, and a dull glint.
@@ -1449,23 +1476,6 @@ dissolve = [0.3, 0.52, 0.96]
 noise_scale = 3.0
 tail_dissolve = 0.7
 
-# A thread of lightning along the way the point went, gone at once.
-[emitters.gw-storm-wake]
-kind = "ribbon"
-sprite = "ribbon-energy"
-offset = [0.0, -0.05, 0.0]
-life = [0.09, 0.09]
-size = [0.2, 0.14, 0.05]
-tip = 0.2
-uv_metres = 0.4
-color = ["glow"]
-hot = "glow"
-brightness = [1.5, 1.0, 0.2]
-dissolve = [0.4, 0.58, 0.96]
-noise_scale = 9.0
-tail_dissolve = 0.7
-cover = 0.3
-
 # Powder and cold breath drawn out behind a swing.
 [emitters.gw-frost-wake]
 kind = "ribbon"
@@ -1483,25 +1493,6 @@ alpha = [0.2, 0.14, 0.0]
 dissolve = [0.38, 0.58, 0.96]
 noise_scale = 4.5
 tail_dissolve = 0.6
-
-# A black tear where a blade that eats light went, its lips just lit.
-[emitters.gw-tear]
-kind = "ribbon"
-sprite = "ribbon-ink"
-blend = "alpha"
-offset = [0.0, -0.3, 0.0]
-life = [0.2, 0.2]
-size = [0.75, 0.6, 0.2]
-tip = 0.15
-uv_metres = 0.6
-color = ["arcane-1", "accent"]
-hot = "glow"
-brightness = [2.0, 1.4, 0.8]
-alpha = [0.97, 0.95, 0.0]
-dissolve = [0.2, 0.46, 0.95]
-noise_scale = 4.5
-edge = 1.6
-tail_dissolve = 0.5
 
 # The shared looks. Phase 3 adds each class's own.
 
