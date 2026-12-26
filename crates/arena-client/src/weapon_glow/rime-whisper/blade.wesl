@@ -100,7 +100,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Black ice: the steel under it only darkens it, blue where it is thin.
     let ice = vec3<f32>(0.010, 0.017, 0.026) + vec3<f32>(0.018, 0.027, 0.038) * old
         + vec3<f32>(0.24, 0.31, 0.37) * crack * crack + vec3<f32>(0.035, 0.055, 0.075) * crack;
-    let packed = vec3<f32>(0.62, 0.70, 0.80) * (0.10 + 0.72 * gray) * inside.look.y;
+    let packed = vec3<f32>(0.52, 0.68, 0.90) * (0.05 + 0.95 * gray) * inside.look.y;
     let bare = art * vec3<f32>(0.42, 0.47, 0.54);
     pbr.material.base_color = vec4<f32>(mix(mix(ice, bare, steel), packed, snow), 1.0);
     pbr.material.metallic = 0.7 * steel;
