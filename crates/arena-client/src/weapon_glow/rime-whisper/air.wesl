@@ -1,17 +1,18 @@
-// Rime Whisper: dry snow blown off one edge of the blade by a wind of its own
-// (ADR 0200, `air.rs`): separate grains and short streaks in gusts, thinner the
-// further they get. Three sheets as long as the blade, spread like an open
-// book, each with other grains at another speed. The picture
-// (scripts/vfx/rime-whisper_strip.py) goes round both ways: R grains and short
-// streaks, G fine powder, each as bright as its rank, B puffs.
-import bevy_pbr::render::mesh_functions::get_world_from_local;
+// Rime Whisper: a blizzard of its own (ADR 0200, `air.rs`). Hard wind tears
+// powder snow off one edge of the blade and carries it away sideways in long
+// veils, fast, thick and thin by turns. Each card is one veil: it begins just
+// before the blade, a little behind it, and points down the wind. The wind is
+// the weapon's own and the air it moves through, so a runner's veils bend back.
+// The picture (scripts/vfx/rime_whisper_wind.py) goes round both ways, across is
+// with the wind: R powder, G grains, B the light on it, A powder from afar.
+import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
     // How bright, how many cards.
     look: vec4<f32>,
-    // x: which edge, 1 or -1; y: how far out the furthest grains get, in blade
-    // widths; z: how fast, in blade widths a second.
+    // x: which edge, 1 or -1; y: how far the veils get, in blade widths; z: how
+    // fast, in blade widths a second; w: how thick.
     extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
@@ -32,103 +33,109 @@ struct Vertex {
 
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
-    // Along the blade and out from its edge, in blade widths.
+    // Down the wind from the blade's middle and across it, in blade widths.
     @location(0) at: vec2<f32>,
-    // 0 at the guard, 1 at the point.
-    @location(1) up: f32,
-    @location(2) @interpolate(flat) card: f32,
+    // Across the card, -1 to 1.
+    @location(1) side: f32,
+    // Which card, how hard it blows, how much of it is there, a number.
+    @location(2) @interpolate(flat) now: vec4<f32>,
 };
 
-// How many blade widths the picture is wide and high.
-const TILE: f32 = 3.6;
-
-// How many texels of the picture fall on a pixel at most.
-const FINE: f32 = 1.5;
-
-// How many of the grains are there: `much` 0 none, 1 all.
-fn shown(rank: f32, much: f32) -> f32 {
-    let level = 1.0 - much;
-    return smoothstep(level, level + 0.16, rank) * step(0.02, much);
-}
-
-// The grains, the picture laid `size` times as large.
-fn grains(at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, size: f32, run: f32) -> vec3<f32> {
-    let p = vec2<f32>(at.x, at.y - run) / size;
-    let q = vec2<f32>(at.x * 1.7 + at.y * 0.3, at.y * 1.7 - run * 0.9) / size;
-    // The sampler does not go round: `fract` does.
-    let one = textureSampleGrad(art, art_sampler, fract(p), dx / size, dy / size).rg;
-    let two = textureSampleGrad(art, art_sampler, fract(q), dx / size, dy / size).g;
-    return vec3<f32>(one, two);
-}
-
-// Gusts: one stretch of the blade is blown at, then another; between them it
-// is nearly calm.
-fn gust(up: f32, t: f32) -> f32 {
-    let a = 0.5 + 0.42 * sin(t * 0.83 + 0.9 * sin(t * 0.37));
-    let b = 0.5 + 0.46 * sin(t * 0.59 + 2.4 + 0.8 * sin(t * 0.71));
-    let one = exp(-pow((up - a) / 0.15, 2.0)) * (0.82 + 0.18 * sin(t * 2.1));
-    let two = exp(-pow((up - b) / 0.10, 2.0)) * (0.5 + 0.5 * sin(t * 1.3 + 1.0));
-    return clamp(max(one, two), 0.0, 1.0);
-}
+// How many blade widths the picture is long and high.
+const TILE: vec2<f32> = vec2<f32>(9.0, 5.2);
+// How far before the blade's middle a veil begins, in blade widths.
+const BEFORE: f32 = 1.5;
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
-    let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
-    let half_wide = (model * vec4<f32>(v.across.xyz, 0.0)).xyz * air.extra.x;
-    let wide = max(length(half_wide) * 2.0, 1e-4);
-    let edge_way = half_wide * 2.0 / wide;
-    let through = normalize(cross(blade, edge_way));
-    let lean = (v.card.x - 1.0) * 0.38;
-    let way = edge_way * cos(lean) + through * sin(lean);
-    let up = v.corner.x * 0.53 + 0.53;
-    let far = (v.corner.y * 0.5 + 0.5) * air.extra.y;
+    let edge = (model * vec4<f32>(v.across.xyz, 0.0)).xyz * air.extra.x;
+    let long = max(length(blade), 1e-4);
+    let wide = clamp(length(edge) * 2.0, long * 0.1, long * 0.16);
+    let k = v.card.x;
+    let many = max(v.card.y, 1.0);
+    let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let t = globals.time + seed;
+
+    // Spread over the blade, each drifting to and fro; the last one is before it.
+    let veil = k > many - 1.5;
+    var place = (k + 0.5) / (many - 1.0) + 0.06 * sin(t * 0.7 + k * 2.4);
+    if (veil) { place = 0.5 + 0.34 * sin(t * 0.43 + 1.0); }
+    let local = v.heel + v.blade * place;
+    let root = (model * vec4<f32>(local, 1.0)).xyz;
+    let was = (get_previous_world_from_local(v.instance) * vec4<f32>(local, 1.0)).xyz;
+    let moved = (root - was) / max(globals.delta_time, 0.004);
+    let fast = length(moved);
+
+    // The wind as it is seen; one that comes at the eye goes aside.
+    let eye = normalize(view.world_position - root);
+    let aside = cross(blade / long, eye);
+    let blows = normalize(edge) + aside * 0.15 * sign(dot(aside, edge) + 1e-4) - moved * 0.8;
+    let flat_way = blows - eye * dot(blows, eye);
+    let way = flat_way / max(length(flat_way), 1e-3);
+    let over = cross(eye, way);
+
+    let hard = clamp(0.62 + 0.30 * sin(t * 1.15 + k * 2.1 + sin(t * 0.61 + k)) + 0.16 * sin(t * 2.9 + k * 4.0), 0.25, 1.0);
+    // A short blade's veils are as long for their length as a long one's.
+    let short = clamp(pow(0.75 / long, 0.75), 1.0, 1.6);
+    let reach = air.extra.y * short * (0.72 + 0.4 * hard) * (0.9 + 0.2 * fract(k * 0.618));
+    let high = 0.27 * long / wide * sqrt(short) * select(1.0, 0.7, veil);
+    let down = mix(-BEFORE, reach, v.corner.x * 0.5 + 0.5);
+    let deep = select(-(0.02 + 0.09 * fract(k * 0.382 + 0.2)), 0.035, veil);
+    // They sink a little on their way and fan out.
+    let fans = 1.0 + 0.35 * max(down, 0.0) / reach;
+    let world = root + eye * deep + way * down * wide + over * v.corner.y * high * fans * wide
+        - vec3<f32>(0.0, 0.012 * down * wide, 0.0);
     var out: VertexOutput;
-    out.at = vec2<f32>(up * length(blade) / wide, far);
-    out.up = up;
-    out.card = v.card.x;
-    // It begins well inside the edge, for the edge is not straight and the
-    // steel hides where it begins.
-    let world = heel + blade * up + half_wide * 0.3 + way * wide * far;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+    out.at = vec2<f32>(down, v.corner.y * high * fans);
+    out.side = v.corner.y;
+    out.now = vec4<f32>(k, hard, select(1.0, 0.4, veil) * mix(1.0, 0.3, smoothstep(4.0, 10.0, fast)), reach);
     return out;
+}
+
+// The picture at `at` in blade widths: the sampler does not go round, `fract`
+// does.
+fn wind(at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, size: f32) -> vec4<f32> {
+    let tile = TILE * size;
+    return textureSampleGrad(art, art_sampler, fract(at / tile), dx / tile, dy / tile);
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let t = globals.time;
-    let k = in.card;
-    let far = in.at.y;
-    // Each sheet's stream bends its own way as it slows, and wavers.
-    let bend = far * (0.10 + 0.13 * (k - 1.0)) + far * far * 0.045 + 0.05 * sin(far * 1.9 - t * 3.1 + k * 2.0) * far;
-    let at = vec2<f32>(in.at.x - bend + k * 0.83, far) / TILE;
-    let dx = dpdx(at);
-    let dy = dpdy(at);
-    let fast = air.extra.z * (1.0 + 0.22 * k) / TILE;
-    // A grain is never smaller than a pixel or so: further away there are
-    // fewer of them, not finer ones, or they would flicker like noise.
-    let level = max(log2(max(length(dx), length(dy)) * 1024.0 / FINE), 0.0);
-    let size = exp2(floor(level));
-    let art_now = mix(grains(at, dx, dy, size, t * fast), grains(at, dx, dy, size * 2.0, t * fast), smoothstep(0.3, 0.7, fract(level)));
-    let distant = smoothstep(1.0, 3.2, level);
-    let puff = textureSampleGrad(art, art_sampler, fract(vec2<f32>(at.x * 0.6 + 0.3, at.y * 0.45 - t * fast * 0.5)), dx * 0.6, dy * 0.6).b;
+    let k = in.now.x;
+    let hard = in.now.y;
+    let dx = dpdx(in.at);
+    let dy = dpdy(in.at);
+    let down = max(in.at.x, 0.0);
+    let gone = clamp(in.at.x / in.now.w, 0.0, 1.0);
+    // It beats like a cloth, more the further it is out.
+    let beat = 0.16 * down * (sin(down * 1.1 - t * 6.3 + k * 1.9) + 0.4 * sin(down * 2.7 - t * 11.0 + k)) * 0.55;
+    let run = t * air.extra.z * (0.86 + 0.09 * k);
+    let p = vec2<f32>(in.at.x - run, in.at.y + beat + k * 0.71);
+    let q = vec2<f32>(in.at.x - run * 0.71 + k * 2.3, in.at.y * 1.1 - beat * 0.6 + k * 1.37);
+    let near_one = wind(p, dx, dy, 1.55);
+    let large = wind(q, dx, dy, 3.1);
+    // From afar only the soft of it: fine threads would turn to scribbles.
+    let texels = max(length(dx), length(dy)) * 1320.0 / TILE.x;
+    let afar = smoothstep(2.0, 6.0, texels);
+    let powder = mix(near_one.a * 0.34 + large.a * 0.56 + (near_one.r + large.r) * 0.22, near_one.a * 0.4 + large.a * 0.66, afar);
+    let light = mix(near_one.b, large.b, 0.4);
 
-    let blown = gust(in.up - bend * 0.06, t - far * 0.12);
-    let gone = far / air.extra.y;
-    let left = pow(max(1.0 - gone, 0.0), 1.6) * smoothstep(0.02, 0.35, far);
-    // Dense where it is torn from the edge, all along; less toward the point,
-    // which a curved blade carries away from here.
-    let torn = exp(-far / (0.24 + 0.34 * blown)) * (mix(0.52, 0.14, distant) + mix(0.85, 0.62, smoothstep(0.2, 1.8, level)) * blown) * smoothstep(0.0, 0.30, far + 0.22 * (puff - 0.5)) * smoothstep(1.0, 0.75, in.up);
-    let much = left * (0.16 + 1.15 * blown) * mix(smoothstep(0.22, 0.62, puff), 0.8, distant);
-    let large = shown(art_now.x, max(much, torn * 0.8));
-    let powder = max(shown(art_now.y, max(much * mix(0.85, 1.15, distant), torn)), shown(art_now.z, max(torn, much * distant)));
-    let ends = smoothstep(0.03, 0.16, in.up) * smoothstep(1.06, 0.92, in.up);
-    let grainy = large * mix(1.0, 0.22, smoothstep(0.2, 1.8, level)) + powder * mix(0.9, 0.55, distant);
-    // From the game's distance a grain is far below a pixel, and drawn larger
-    // it reads as scribbles: there the gust is one soft breath of powder.
-    let breath = clamp(max(much, torn), 0.0, 1.0) * (0.25 + 0.75 * puff) * 0.55;
-    let cover = clamp(mix(grainy, breath, smoothstep(2.4, 3.6, level)) * ends * air.look.x, 0.0, 0.95);
-    let light = vec3<f32>(1.02, 1.10, 1.20) * (0.85 + 0.3 * puff);
-    return vec4<f32>(light * cover, cover * 0.9);
+    // Thick where it is torn off the blade, then thinner, at last only shreds.
+    let begins = smoothstep(-BEFORE, 0.2, in.at.x - 0.8 * large.a);
+    let edges = 1.0 - smoothstep(0.25, 1.0, abs(in.side + 0.18 * sin(down * 1.6 - t * 4.1 + k * 3.0)));
+    let here = begins * edges * (1.0 - smoothstep(0.2, 1.0, gone));
+    // The powder hangs between its veils as well: never bare shreds.
+    let thick = here * (0.5 + 0.5 * hard);
+    let level = mix(0.52, -0.07, thick);
+    let cover = smoothstep(level, level + 0.66, powder) * smoothstep(0.0, 0.7, here) * in.now.z * air.extra.w;
+    let grains = near_one.g * near_one.g * smoothstep(0.0, 0.5, here) * (0.35 + 0.9 * hard) * (1.0 - smoothstep(0.8, 3.0, texels)) * in.now.z;
+
+    let shade = mix(vec3<f32>(0.24, 0.31, 0.44), vec3<f32>(0.96, 1.05, 1.18), smoothstep(0.15, 0.95, light) * (0.55 + 0.45 * smoothstep(0.1, 0.7, powder)));
+    let hides = clamp(cover, 0.0, 0.88);
+    let all = clamp(hides + grains * (1.0 - hides), 0.0, 1.0);
+    return vec4<f32>((shade * hides + vec3<f32>(1.1, 1.2, 1.32) * grains * (1.0 - hides * 0.5)) * air.look.x, all);
 }

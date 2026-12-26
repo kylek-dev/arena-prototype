@@ -448,7 +448,7 @@ veil = 0.9
 heart = 1.0
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 3, air = 1.0, extra = [1.0, 2.7, 6.5, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 8, air = 1.0, extra = [1.0, 4.6, 13.0, 0.9] }
 halo_width = 0.25
 rag = 0.75
 cover = 0.8
@@ -457,7 +457,7 @@ flow = 0.0
 pulse = [0.3, 0.6]
 trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.004, range = 2.1, flicker = 0.15, flicker_rate = 0.8 }
-shed = [{ emit = ["gw-whisper-grains"], fog = true }]
+shed = [{ emit = ["gw-whisper-grains"], fog = true }, { emit = ["gw-whisper-powder"], fog = true }]
 
 # Crimson Oath (epic): blood lies on the blade in two heaps, wet and near
 # black, red only where light comes through; between them the steel's own edge
@@ -528,7 +528,7 @@ veil = 0.92
 heart = 1.0
 grime = 0.6
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 8, air = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
 halo_width = 0.17
 rag = 0.8
 cover = 0.4
@@ -536,7 +536,7 @@ torn = 0.75
 pulse = [0.2, 0.5]
 trail = { emit = ["gw-no-wake"], speed = 8.0 }
 light = { brightness = 0.001, range = 1.2 }
-shed = [{ emit = ["gw-filings"], from = 0.35 }]
+shed = [{ emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.6, to = 0.64 }, { emit = ["gw-whet-stream"], from = 0.22, to = 0.25 }]
 
 # Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
 # wet, a sick light where it is thin; it drips, and its fume sinks.
@@ -700,7 +700,7 @@ pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal"], from = 0.1, to = 0.6 }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-cloud"], fog = true }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -1202,6 +1202,30 @@ hot = "white"
 brightness = [0.0, 6.0, 0.0]
 nearer = 0.04
 
+# Powder the wind has let go (ADR 0200): hardly there at rest, for the veils
+# hide it; what a run or a swing leaves along its way.
+[emitters.gw-whisper-powder]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+rate = 9
+life = [0.25, 0.45]
+speed = [0.1, 0.3]
+drag = 0.6
+gravity = 0.1
+align = "upright"
+size = [0.14, 0.24, 0.32]
+size_jitter = 0.35
+color = ["sky-7", "stone-7"]
+hot = "sky-7"
+wash = 0.5
+brightness = [1.7, 1.4, 1.1]
+alpha = [0.0, 0.26, 0.14, 0.0]
+nearer = -0.08
+
 # Dry snow blown about the blade, dull specks that hurry.
 [emitters.gw-whisper-grains]
 kind = "particles"
@@ -1491,6 +1515,27 @@ color = ["sand-8"]
 hot = "white"
 brightness = [7.0, 2.5]
 
+# A thin stream of sparks where the stone last bit (ADR 0200): it leaves the
+# edge at two places, bends down and is burnt out.
+[emitters.gw-whet-stream]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.008
+direction = "down"
+cone = 60.0
+rate = 260
+life = [0.12, 0.3]
+speed = [0.25, 0.7]
+gravity = 1.6
+align = "velocity"
+stretch = 0.03
+size = [0.026, 0.009]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [14.0, 9.0, 3.0]
+
 # The fume of the bile (ADR 0200): heavy, dim, it sinks at once and spreads
 # below the blade, thin at its top.
 [emitters.gw-venom-fume]
@@ -1757,26 +1802,28 @@ color = ["glow"]
 hot = "core"
 brightness = [9.0, 3.0]
 
-# Charged air close to the steel (ADR 0200): thin teal wisps
-# that rise and are gone; mostly behind the blade.
-[emitters.gw-storm-wisp-teal]
+# The thunderhead's own smoke (ADR 0200): what a run or a swing leaves of it,
+# blue-black, behind the blade.
+[emitters.gw-storm-cloud]
 kind = "particles"
-sprite = "fog-curl"
+sprite = "smoke-puff"
+blend = "alpha"
 shape = "line"
-radius = 0.025
-direction = "up"
-cone = 60.0
-rate = 6
-life = [0.12, 0.24]
-speed = [0.08, 0.2]
-drag = 0.4
+radius = 0.03
+direction = "random"
+rate = 11
+life = [0.5, 0.8]
+speed = [0.02, 0.1]
+drag = 0.5
 align = "upright"
-size = [0.05, 0.075, 0.09]
-size_jitter = 0.4
-color = ["cerulean-1", "sky-3"]
-hot = "sky-5"
-brightness = [0.0, 0.9, 0.45, 0.0]
-nearer = -0.03
+size = [0.24, 0.33, 0.4]
+size_jitter = 0.35
+color = ["obsidian-6", "obsidian-5", "obsidian-4"]
+hot = "stone-5"
+wash = 0.4
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 0.48, 0.28, 0.0]
+nearer = -0.09
 
 # Grit crumbling off the geode's crust.
 [emitters.gw-stone-grit]
