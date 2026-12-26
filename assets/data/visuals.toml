@@ -589,8 +589,8 @@ light = { brightness = 0.0045, range = 1.7, flicker = 0.6, flicker_rate = 4.0 }
 shed = [{ emit = ["gw-dark-wisps", "gw-ash"] }]
 
 # Scrivened Steel (rare): blackened steel with signs cut deep into it by a bad
-# hand. They light up in turn, as if being written, and die; burnt strokes
-# peel off and hang; ink-dark smoke. `extra`: seconds from sign to sign, signs
+# hand. They light up in turn, as if being written, and die; burnt slivers
+# peel off and hang; ink-dark smoke. `extra`: seconds from row to row, rows
 # from one pen to the next, seconds from white to red.
 [glows.glow-scrivened-steel]
 tint = { core = "gold-6", glow = "gold-4", accent = "obsidian-3" }
@@ -606,13 +606,13 @@ grime = 0.75
 halo = 0.0
 halo_width = 0.17
 rag = 0.6
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 9, air = 1.0, extra = [0.8, 6.0, 2.7, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.6, 6.0, 2.8, 0.0] }
 cover = 0.45
 torn = 0.85
 pulse = [0.35, 1.0]
 trail = { emit = ["gw-script-wake"], speed = 7.5 }
 light = { brightness = 0.01, range = 2.2, flicker = 0.35, flicker_rate = 1.2 }
-shed = [{ emit = ["gw-script-ink", "gw-script-veil"], fog = true }, { emit = ["gw-script-embers"] }]
+shed = [{ emit = ["gw-script-embers"] }]
 
 # Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
 # and great crystals have grown out of one edge of it, in a cluster below its
@@ -911,54 +911,6 @@ dissolve = [0.3, 0.55, 0.98]
 noise_scale = 2.0
 edge = 0.7
 
-# Scrivened Steel's smoke (ADR 0200): ink-dark, rising thin from the hot
-# signs, behind the blade.
-[emitters.gw-script-ink]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.012
-direction = "up"
-cone = 30.0
-rate = 12
-life = [0.45, 0.7]
-speed = [0.08, 0.22]
-drag = 0.4
-gravity = -0.15
-align = "upright"
-size = [0.12, 0.2, 0.26]
-size_jitter = 0.4
-color = ["obsidian-1"]
-hot = "obsidian-2"
-wash = 0.2
-brightness = [1.0, 0.9, 0.7]
-alpha = [0.0, 0.85, 0.5, 0.0]
-nearer = -0.05
-
-[emitters.gw-script-veil]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.012
-direction = "up"
-cone = 30.0
-rate = 2
-life = [0.6, 0.9]
-speed = [0.08, 0.22]
-drag = 0.4
-gravity = -0.15
-align = "upright"
-size = [0.08, 0.15, 0.2]
-size_jitter = 0.4
-color = ["obsidian-1"]
-hot = "obsidian-2"
-wash = 0.2
-brightness = [1.0, 0.9, 0.7]
-alpha = [0.0, 0.45, 0.3, 0.0]
-nearer = 0.03
-
 # Sparks the size of a pinhead off the sign being cut.
 [emitters.gw-script-embers]
 kind = "particles"
@@ -980,22 +932,22 @@ hot = "gold-6"
 brightness = [5.0, 2.5, 0.4]
 nearer = 0.02
 
-# A thin smear of ink with a hot line in it, behind a swing.
+# Scrivened Steel's swing: a faint sheet close behind the blade, no arc.
 [emitters.gw-script-wake]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
-offset = [0.0, -0.18, 0.0]
-life = [0.11, 0.11]
-size = [0.3, 0.26, 0.16]
+offset = [0.0, -0.2, 0.0]
+life = [0.04, 0.04]
+size = [0.42, 0.4]
 tip = 0.14
-uv_metres = 0.45
+uv_metres = 0.5
 color = ["obsidian-2"]
 hot = "gold-4"
-brightness = [1.0, 0.7, 0.3]
-alpha = [0.3, 0.18, 0.0]
-dissolve = [0.36, 0.58, 0.97]
-noise_scale = 2.2
+brightness = [1.0, 0.7]
+alpha = [0.2, 0.0]
+dissolve = [0.2, 0.9]
+noise_scale = 2.4
 tail_dissolve = 0.7
 
 # Cold fog that wells off the frozen blade, sinks and thins (ADR 0200): two
