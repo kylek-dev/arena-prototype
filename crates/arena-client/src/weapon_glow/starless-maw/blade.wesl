@@ -69,7 +69,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let z = vec2<f32>((in.uv_b.x - inside.extra.x) * run * HALVES, in.uv_b.y);
     let pixel = 2.0 * length(vec2<f32>(ux.x, uy.x)) + 1e-5;
     let r = length(z);
-    let hole = inside.extra.y;
+    // A little larger on a long slim blade, or it is lost there.
+    let hole = inside.extra.y * mix(1.0, 1.18, smoothstep(12.0, 18.0, run * HALVES));
     let t = globals.time;
     // Which way those run on the strip.
     let sa = select(-1.0, 1.0, ux.x * dpdx(in.uv_b.y) + uy.x * dpdy(in.uv_b.y) >= 0.0);
@@ -134,14 +135,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let inside_it = smoothstep(soft, -soft, edge);
     // Close round it a thin ring of light, brighter on one side; outside that
     // a second, faint one, bent off the middle.
-    let lit_side = 0.5 + 0.5 * sin(angle + 0.7 + 0.3 * sin(t * 0.4));
+    let lit_side = 0.5 + 0.5 * sin(angle + 0.7 + 0.5 * sin(t * 0.8));
+    // Light runs round it, a bright head and a long tail, once in 2 seconds.
+    let behind = fract((angle + t * 3.0) / 6.2832);
+    let runner = exp(-behind * 5.0) * smoothstep(0.0, 0.02, behind) + exp(-(1.0 - behind) * 40.0);
+    // Torn open in two places, which creep on; one opens and shuts.
+    let gap_a = abs(fract((angle - 2.3 + t * 0.35) / 6.2832) - 0.5) * 2.0;
+    let gap_b = abs(fract((angle + 1.5 + t * 0.22) / 6.2832) - 0.5) * 2.0;
+    let whole = smoothstep(0.17, 0.30, gap_a + 0.05 * wave(angle * 3.0, t))
+        * smoothstep(0.02, 0.12, gap_b - 0.10 * sin(t * 1.1));
     let uneven = clamp(0.66 + 0.75 * wave(angle, t * 0.9), 0.15, 1.3);
-    let thin = 0.006 + 0.009 * lit_side * uneven + pixel * 0.55;
+    let thin = 0.005 + (0.008 * lit_side + 0.008 * runner) * uneven + pixel * 0.55;
     let off = edge - 0.022;
-    let ring = exp(-(off / thin) * (off / thin)) * (0.035 + 1.2 * lit_side * lit_side * lit_side) * uneven * uneven * min(0.045 / thin, 1.0);
+    let ring = exp(-(off / thin) * (off / thin)) * (0.03 + 1.0 * lit_side * lit_side * lit_side + 0.9 * runner) * uneven * uneven * whole * min(0.045 / thin, 1.0);
     let bent_at = hole * (1.40 - 0.20 * sin(angle + 0.2));
     let thin2 = 0.009 + pixel * 0.55;
-    let bent = exp(-((r - bent_at) / thin2) * ((r - bent_at) / thin2)) * smoothstep(0.75, 0.1, lit_side)
+    let bent = exp(-((r - bent_at) / thin2) * ((r - bent_at) / thin2)) * smoothstep(0.75, 0.1, lit_side) * smoothstep(0.25, 0.6, gap_b)
         * (0.5 + 0.5 * wave(angle, -t * 0.7)) * min(0.03 / thin2, 1.0);
 
     // Gray steel that darkens the nearer it comes.
