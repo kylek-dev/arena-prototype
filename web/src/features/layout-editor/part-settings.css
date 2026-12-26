@@ -1,9 +1,0 @@
-.part-picker {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  padding: 6px 0;
-}
-.part-wide {
-  grid-column: 1 / -1;
-}

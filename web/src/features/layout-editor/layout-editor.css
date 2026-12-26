@@ -1,0 +1,82 @@
+/* The layout editor's window (LayoutToolbar): low and wide, its settings in
+   two columns, so most of the screen stays free for the layout. One height
+   for every tab: the window does not jump as tabs change. */
+.layout-editor-window {
+  width: min(680px, calc(100vw - 24px));
+}
+.layout-editor-window .window-body {
+  display: flex;
+  margin-right: 0;
+  padding: 4px 0 0;
+  overflow: hidden;
+}
+.layout-editor {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.layout-editor-panel {
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  height: 160px;
+  min-height: 0;
+  padding: 4px 12px;
+  overflow-y: auto;
+}
+.layout-editor .settings-group {
+  padding: 6px 14px;
+}
+.layout-editor .settings-group h4 {
+  margin-bottom: 2px;
+}
+.layout-editor .settings-rows {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 32px;
+}
+.layout-editor .setting-row {
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 170px);
+  min-height: 34px;
+  box-sizing: border-box;
+  padding: 4px 0;
+  border-top: 0;
+}
+.layout-editor .setting-check {
+  grid-template-columns: minmax(0, 1fr);
+}
+.layout-editor .settings-actions {
+  padding: 4px 0;
+}
+.part-picker {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+  padding: 2px 0 4px;
+}
+.part-picker > button {
+  flex: 1 1 auto;
+}
+.layout-editor-foot {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 8px 12px 6px;
+}
+.layout-editor-foot > .setting-hint {
+  flex: 1;
+  margin: 0;
+  text-align: center;
+}
+@container (max-width: 520px) {
+  .layout-editor .settings-rows {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* The keyboard's ring stands clear of the tab's name. */
+.layout-editor .kit-tab:focus-visible .rt-BaseTabListTriggerInner {
+  outline-offset: 3px;
+}

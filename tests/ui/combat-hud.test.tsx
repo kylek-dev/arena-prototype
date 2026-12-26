@@ -23,6 +23,7 @@ import {
   observeSwingFacing,
 } from "../../web/src/runtime/cast-feedback";
 import { ActionSlot } from "../../web/src/features/action-bars/ActionSlot";
+import { openTab } from "./tabs";
 
 beforeEach(() => {
   preferences.set(initial());
@@ -413,6 +414,7 @@ it("previews the attached bar in the player frame and drops a stale castBar sele
     </>,
   );
   expect(screen.getByText("Selected: Cast bar")).toBeTruthy();
+  openTab("General");
   fireEvent.click(screen.getByLabelText("Attach player cast bar to the player frame"));
   expect(selectedLayout.get()).toBeNull();
   expect(document.querySelector(".player-cast-bar")).toBeNull();

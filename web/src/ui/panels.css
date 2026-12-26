@@ -122,6 +122,26 @@ legend {
   z-index: 10;
   pointer-events: auto;
 }
+/* With tabs on its top edge: the outer box is what is placed and kept on
+   the screen, with room for the tabs above the window itself. */
+.movable-tabbed {
+  position: absolute;
+  z-index: 10;
+  display: flex;
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  padding-top: calc(33px * var(--ui-scale, 1));
+  transform-origin: top left;
+  pointer-events: none;
+}
+.movable-tabbed > .movable-window {
+  position: relative;
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  max-height: none;
+  overflow: visible;
+}
 .window-body {
   flex: 1 1 auto;
   min-height: 0;

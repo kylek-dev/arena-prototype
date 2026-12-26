@@ -8,6 +8,7 @@ import { config, persistence, preferences, updateConfig } from "../../web/src/st
 import { selectedPart, setPart } from "../../web/src/state/frame-parts";
 import { engine, focus, interaction, selectedLayout } from "../../web/src/state/session";
 import { teamSnapshot } from "./fixtures";
+import { openTab } from "./tabs";
 
 beforeEach(() => {
   preferences.set(initial());
@@ -71,6 +72,7 @@ it("drags a part of the selected frame, on every frame of a list, and not the fr
 it("moves the selected part with the arrow keys, from the frame and from the list", () => {
   editor();
   act(() => selectedLayout.set("target"));
+  openTab("Parts");
   const button = within(screen.getByRole("group", { name: "Parts" })).getByRole("button", {
     name: "Debuffs",
   });
@@ -175,4 +177,37 @@ it("draws a match with the saved parts, a part turned off left out", () => {
   expect(within(enemy).queryByRole("progressbar")).toBeNull();
   const mate = screen.getByRole("region", { name: "teammate status" });
   expect(within(mate).getByRole("progressbar")).toBeTruthy();
+});
+
+it("opens the tab of what is clicked on the screen", () => {
+  editor();
+  const open = () =>
+    screen.getByRole("tab", { selected: true }).querySelector(".kit-tab-label")?.textContent;
+  const click = (el: HTMLElement) => {
+    fireEvent.pointerDown(el, { button: 0, clientX: 300, clientY: 300, pointerId: 1 });
+    fireEvent.pointerUp(el, { pointerId: 1 });
+    fireEvent.click(el);
+  };
+  expect(open()).toBe("Selected");
+  expect(screen.getByText("Click a frame on the screen to change it.")).toBeTruthy();
+  openTab("General");
+  click(frame("opponents"));
+  expect(open()).toBe("Selected");
+  // Already selected, and clicked again from another tab.
+  openTab("General");
+  click(frame("opponents"));
+  expect(open()).toBe("Selected");
+  // A part opens Parts, which stays for the next unit frame and no other.
+  click(parts("opponents", "castBar")[0]);
+  expect(open()).toBe("Parts");
+  click(frame("target"));
+  expect(open()).toBe("Parts");
+  expect(screen.getByRole("heading", { name: "Target frame" })).toBeTruthy();
+  act(() => selectedLayout.set("chat"));
+  expect(open()).toBe("Selected");
+  // Picking a bar while on its tab chooses the one to remove.
+  openTab("Action bars");
+  act(() => selectedLayout.set(config().bars[0].id));
+  expect(open()).toBe("Action bars");
+  expect(screen.getByRole("button", { name: "Remove bar 1" })).toBeTruthy();
 });

@@ -13,7 +13,6 @@ import { updateConfig, useConfigSelector } from "../../state/config";
 import { nudgePart, selectedPart, setPart } from "../../state/frame-parts";
 import { useStore } from "../../state/store";
 import { Check, Group, Row } from "../settings/controls";
-import "./part-settings.css";
 
 const NAMES: Record<FramePart, string> = {
   castBar: "Cast bar",
@@ -26,7 +25,7 @@ const NAMES: Record<FramePart, string> = {
 
 /** The layout editor's settings for what hangs on the selected unit frame
  * (ADR 0202): pick a part here or on the frame, then place and size it. */
-export function PartSettings({ frame }: { frame: PartFrame }) {
+export function PartSettings({ frame, title }: { frame: PartFrame; title: string }) {
   const layout = useConfigSelector((c) => c.frames[frame]);
   const attached = useConfigSelector((c) => c.castBarAttached);
   const drSize = useConfigSelector((c) => c.arenaDrSize);
@@ -36,13 +35,13 @@ export function PartSettings({ frame }: { frame: PartFrame }) {
   const part = picked && parts.includes(picked) ? picked : null;
   const place = part && partOf(layout.parts, frame, part);
   return (
-    <Group title="Parts" description="Drag a part, or pick it and use the arrow keys.">
+    <Group title={title}>
       <div className="part-picker" role="group" aria-label="Parts">
         {parts.map((id) => (
           <Button
             key={id}
             variant="soft"
-            className={`kit-choice${id === "dr" ? " part-wide" : ""}`}
+            className="kit-choice"
             aria-pressed={id === part}
             onClick={() => selectedPart.set(id === part ? null : { frame, part: id })}
             onKeyDown={(e) => {
@@ -98,7 +97,7 @@ export function PartSettings({ frame }: { frame: PartFrame }) {
               onChange={(on) => updateConfig((c) => ({ ...c, arenaCastTarget: on }))}
             />
           )}
-          <div className="settings-actions">
+          <div className="settings-actions layout-reset">
             <Button variant="soft" onClick={() => setPart(frame, part, null)}>
               Reset part
             </Button>
