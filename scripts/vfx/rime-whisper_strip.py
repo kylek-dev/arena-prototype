@@ -1,0 +1,122 @@
+"""Make Rime Whisper's blade and its blown snow (ADR 0200).
+
+    uv run --no-project --with pillow --with numpy --with scipy python -I \
+        scripts/vfx/rime-whisper_strip.py PAINTING.png
+
+The painting is flat black ice over steel, white cracks and bubbles in it, a
+crust of snow along its right edge. It is never mirrored left for right, for
+the snow lies on one edge only: below it comes its own upside-down picture,
+cut in some way down so that the join has no symmetry.
+
+rime-whisper-color.png  its color, sRGB
+rime-whisper-data.png   linear: R height, G cracks and bubbles deep in the
+                        ice, B snow on top, A scratched steel under it
+rime-whisper-fringe.png 1024 x 1024, goes round both ways: up is away from the
+                        blade. R fine grains drawn out by the wind, G torn
+                        powder, B gusts; from numbers alone
+"""
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates
+
+OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
+W, H = 768, 2400
+JOIN = 170
+
+
+def join(a, b):
+    """`b` under `a`, over JOIN rows, along the path of least difference."""
+    end, start = a[-JOIN:], b[:JOIN]
+    cost = gaussian_filter(np.abs(end - start).sum(2), 1.5)
+    for x in range(1, cost.shape[1]):
+        above = np.pad(cost[:, x - 1], 1, constant_values=np.inf)
+        cost[:, x] += np.minimum(np.minimum(above[:-2], above[1:-1]), above[2:])
+    y = int(np.argmin(cost[12:-12, -1])) + 12
+    path = np.zeros(cost.shape[1])
+    for x in range(cost.shape[1] - 1, -1, -1):
+        path[x] = y
+        if x:
+            low = max(y - 1, 0)
+            y = low + int(np.argmin(cost[low : y + 2, x - 1]))
+    much = np.clip((np.arange(JOIN)[:, None] - path[None]) / 14 + 0.5, 0, 1)[..., None]
+    return np.vstack([a[:-JOIN], end * (1 - much) + start * much, b[JOIN:]])
+
+
+def best(a, b, low, high):
+    """The row of `b` between `low` and `high` that goes on best from `a`."""
+    end = gaussian_filter(a[-JOIN:], (3, 3, 0))
+    soft = gaussian_filter(b, (3, 3, 0))
+    return min(range(low, high, 6), key=lambda k: float(np.abs(end - soft[k : k + JOIN]).mean()))
+
+
+def blade(path):
+    piece = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255
+    turned = piece[::-1]
+    k = best(piece, turned, 220, 520)
+    strip = join(piece, turned[k:])
+    k = best(strip, piece, 60, 420)
+    strip = join(strip, piece[k:])
+    # From a row of the first piece to the same row of the last.
+    first = k + 40
+    last = strip.shape[0] - (piece.shape[0] - first)
+    strip = strip[first:last]
+    art = np.asarray(Image.fromarray((strip * 255).astype(np.uint8)).resize((W, H), Image.LANCZOS), np.float32) / 255
+    print("rows", strip.shape[0], "stretched", round(H / strip.shape[0], 2))
+    light = art.mean(2)
+    wrap = ("wrap", "nearest")
+    x = np.arange(W) / W
+    # Snow lies at the right, rough and pale; what is pale elsewhere is in the ice.
+    rough = gaussian_filter(np.abs(light - gaussian_filter(light, 3, mode=wrap)), 9, mode=wrap)
+    broad = gaussian_filter(light, 7, mode=wrap)
+    place = np.clip((x - 0.76) / 0.08, 0, 1)
+    snow = np.clip((broad - 0.36) / 0.16, 0, 1) * place * np.clip(rough / 0.03, 0, 1)
+    snow = np.maximum(snow, np.clip((x - 0.93) / 0.04, 0, 1) * np.clip((broad - 0.3) / 0.1, 0, 1))
+    snow = gaussian_filter(snow, 1.5, mode=wrap)
+    steel = np.clip((0.085 - x) / 0.01, 0, 1)[None] * np.ones((H, 1))
+    ground = gaussian_filter(np.minimum(light, 0.3), 60, mode=wrap)
+    crack = np.clip((light - ground - 0.045) / 0.42, 0, 1) * (1 - snow) * (1 - steel)
+    fine = light - gaussian_filter(light, 8, mode=wrap)
+    height = np.clip(0.4 + 0.42 * gaussian_filter(snow, 3, mode=wrap) + fine * (0.12 + 0.75 * snow + 0.6 * steel), 0, 1)
+    data = np.dstack([height, crack, snow, steel])
+    Image.fromarray((art * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-color.png", optimize=True)
+    Image.fromarray((data.clip(0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-data.png", optimize=True)
+
+
+def wind(n=1024):
+    rng = np.random.default_rng(17)
+
+    def even(a):
+        return (a - a.mean()) / a.std()
+
+    def octaves(wide, long, count, seed):
+        """Torn cloud, `long` / `wide` times longer along the wind."""
+        r = np.random.default_rng(seed)
+        total = np.zeros((n, n))
+        for k in range(count):
+            total += even(gaussian_filter(r.normal(size=(n, n)), (long / 1.9**k, wide / 2.05**k), mode="wrap")) * 0.7**k
+        return even(total)
+
+    grains = np.zeros((n, n))
+    # Dry grains, most of them specks, some smeared by their haste.
+    for share, wide, long, bright in ((0.0075, 0.7, 1.3, 0.9), (0.0035, 0.8, 5, 0.9), (0.0009, 0.9, 13, 1.0), (0.0007, 1.6, 2.2, 1.1)):
+        dots = (rng.random((n, n)) < share) * rng.uniform(0.2, 1, (n, n)) ** 1.5
+        a = gaussian_filter(dots, (long, wide), mode="wrap")
+        grains += a / np.percentile(a[a > 1e-4], 97) * bright
+    # Bent, so that nothing runs straight like a hair.
+    y, x = np.mgrid[:n, :n]
+    bend = 26 * even(gaussian_filter(rng.normal(size=(n, n)), (60, 60), mode="wrap")) + 7 * even(gaussian_filter(rng.normal(size=(n, n)), (20, 16), mode="wrap"))
+    cloud = map_coordinates(octaves(24, 125, 6, 3), [y, x + bend], order=1, mode="wrap")
+    cloud = np.clip(0.46 + 0.25 * cloud, 0, 1)
+    gusts = even(gaussian_filter(rng.normal(size=(n, n)), (130, 85), mode="wrap"))
+    grains = grains * np.clip(0.25 + 1.5 * cloud, 0, 1.5)
+    out = np.dstack([np.clip(grains, 0, 1), cloud, np.clip(0.5 + 0.25 * gusts, 0, 1)])
+    # The file is read as sRGB: stored so that it comes back as it is.
+    out = np.where(out <= 0.0031308, out * 12.92, 1.055 * np.maximum(out, 1e-6) ** (1 / 2.4) - 0.055)
+    Image.fromarray((out * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-fringe.png", optimize=True)
+
+
+blade(sys.argv[1])
+wind()

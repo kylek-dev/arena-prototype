@@ -1,7 +1,8 @@
-// Rime Whisper: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Rime Whisper: the blade (ADR 0200, `blade.rs`), dull steel sealed under
+// black ice (scripts/vfx/rime-whisper_strip.py) as Bevy's own material, lit by
+// the scene. Old white cracks stand deep in the ice and shift as the blade
+// turns; dry snow is packed along one edge. Hardly any light of its own. Data
+// painting: R height, G cracks and bubbles in the ice, B snow, A bare steel.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -11,25 +12,30 @@ import bevy_pbr::render::{
 };
 
 struct Inside {
-    // How bright the light in it, how bright the edges, how high the relief,
-    // how deep it looks.
+    // How bright the light in its cracks, how pale the snow, how high the
+    // relief, how thick the ice.
     look: vec4<f32>,
+    // x: which edge the snow lies on, 1 or -1.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
-const DEEP: f32 = 0.05;
+// How thick the ice is, in strip widths.
+const DEEP: f32 = 0.16;
+// How much shorter the strip is laid along the blade.
+const SHORT: f32 = 1.1;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     // Every derivative first: browsers refuse one after a branch.
     let dx = dpdx(in.world_position.xyz);
     let dy = dpdy(in.world_position.xyz);
-    let ux = dpdx(in.uv);
-    let uy = dpdy(in.uv);
+    let turned = select(1.0 - in.uv.x, in.uv.x, inside.extra.x > 0.0);
+    let strip = vec2<f32>(turned, in.uv.y * SHORT + 0.3);
+    let ux = dpdx(strip);
+    let uy = dpdy(strip);
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -45,40 +51,69 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
 
-    let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
-    let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
+    let top = textureSampleGrad(emissive_texture, emissive_sampler, strip, ux, uy);
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, strip, ux, uy).rgb;
+    let snow = top.b;
+    let steel = top.a;
+    let clear = (1.0 - snow) * (1.0 - steel);
 
-    // The painting's own relief; from afar it is smooth.
+    // A crack is a wall that goes down into the ice: seen at three depths,
+    // each fainter, along the eye's bent ray.
+    let ray = refract(-pbr.V, round, 1.0 / 1.31);
+    let slide = vec2<f32>(dot(ray, a), dot(ray, b) * TEXELS.x / TEXELS.y * SHORT / 1.9)
+        / max(-dot(ray, round), 0.45) * DEEP * inside.look.w * clear;
+    // On a long blade the strip comes round again: every other time its cracks
+    // are turned about, and at the joint there are none.
+    let round_no = floor(strip.y);
+    let turned_about = abs(round_no % 2.0) > 0.5;
+    let way = select(1.0, -1.0, turned_about);
+    let ice_at = select(strip, vec2<f32>(1.0 - strip.x, 0.43 - strip.y), turned_about);
+    let joint = smoothstep(0.0, 0.05, fract(strip.y)) * smoothstep(1.0, 0.95, fract(strip.y));
+    var crack = 0.0;
+    for (var k = 0; k < 4; k++) {
+        let deep = f32(k) / 3.0;
+        let seen = textureSampleGrad(emissive_texture, emissive_sampler, ice_at + way * slide * (0.15 + deep), ux * (1.0 + 2.5 * deep), uy * (1.0 + 2.5 * deep));
+        crack = max(crack, seen.g * (1.0 - 0.62 * deep) * (1.0 - seen.b));
+    }
+    // Not cracked alike all the way: whole stretches of it are black and clean.
+    let up = in.uv_b.x;
+    let whole = smoothstep(-0.7, 0.75, sin(up * 9.7 + 0.8) + 0.7 * sin(up * 23.0 + in.uv_b.y * 1.6 + 2.0));
+    crack *= clear * joint * (0.18 + 0.82 * whole);
+    // And a second, larger net of them right at the bottom, on the steel.
+    let floor_at = strip * vec2<f32>(0.7, 0.62) + vec2<f32>(0.12, 0.37) + slide * 1.7;
+    let below = textureSampleGrad(emissive_texture, emissive_sampler, floor_at, ux, uy);
+    let old = below.g * (1.0 - below.b) * clear;
+
+    // Snow has a grainy relief; the ice is smooth but for a few old scars.
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
     let h = vec2<f32>(
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).r,
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, strip + vec2<f32>(step.x, 0.0), ux, uy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, strip - vec2<f32>(step.x, 0.0), ux, uy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, strip + vec2<f32>(0.0, step.y), ux, uy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, strip - vec2<f32>(0.0, step.y), ux, uy).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.7 * inside.look.z * near);
 
-    let glow = low.g * (1.0 - 0.75 * crust);
-    pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
+    let gray = dot(art, vec3<f32>(0.3, 0.5, 0.2));
+    // Black ice: the steel under it only darkens it, blue where it is thin.
+    let ice = vec3<f32>(0.010, 0.017, 0.026) + vec3<f32>(0.018, 0.027, 0.038) * old
+        + vec3<f32>(0.24, 0.31, 0.37) * crack * crack + vec3<f32>(0.035, 0.055, 0.075) * crack;
+    let packed = vec3<f32>(0.62, 0.70, 0.80) * (0.10 + 0.72 * gray) * inside.look.y;
+    let bare = art * vec3<f32>(0.42, 0.47, 0.54);
+    pbr.material.base_color = vec4<f32>(mix(mix(ice, bare, steel), packed, snow), 1.0);
+    pbr.material.metallic = 0.7 * steel;
+    pbr.material.reflectance = vec3<f32>(mix(0.3, 0.2, snow));
+    pbr.material.perceptual_roughness = mix(mix(0.34, 0.5, steel), 0.96, snow);
+    pbr.specular_occlusion = mix(0.35, 0.3, snow);
     let lit = apply_pbr_lighting(pbr);
-    // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
-    // guard, 1 the point.
-    let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+
+    // The least of light in the cracks, waking and going out as if something
+    // breathed there.
+    let t = globals.time;
+    let breath = 0.5 + 0.5 * sin(t * 0.9 + in.uv_b.x * 7.0) * sin(t * 0.37 + in.uv_b.x * 3.0 + 1.0);
+    let light = vec3<f32>(0.20, 0.36, 0.55) * (crack * crack * 0.30 + old * 0.03) * (0.35 + 0.65 * breath) * inside.look.x;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
