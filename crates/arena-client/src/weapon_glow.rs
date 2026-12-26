@@ -83,7 +83,7 @@ const DAGGER: f32 = 0.3;
 /// How many times more a blade sheds while it swings.
 const SWUNG: f32 = 6.0;
 /// And how many times more fog, which is to be one smear along its way.
-const SMEARED: f32 = 8.0;
+const SMEARED: f32 = 3.5;
 /// How fast (m/s) a blade is carried at a run, when well over half as much
 /// fog again comes off it.
 const CARRIED: f32 = 6.0;
