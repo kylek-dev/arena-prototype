@@ -691,7 +691,7 @@ pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal", "gw-storm-wisp-violet"], fog = true }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal", "gw-storm-wisp-violet"] }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -1095,13 +1095,13 @@ kind = "ribbon"
 sprite = "ribbon-energy"
 offset = [0.0, -0.1, 0.0]
 life = [0.08, 0.08]
-size = [0.3, 0.2, 0.05]
+size = [0.14, 0.1, 0.03]
 tip = 0.3
-uv_metres = 0.3
+uv_metres = 0.18
 color = ["glow"]
 hot = "core"
 brightness = [0.9, 0.5, 0.0]
-dissolve = [0.56, 0.68, 0.98]
+dissolve = [0.62, 0.74, 0.98]
 noise_scale = 9.0
 tail_dissolve = 0.8
 cover = 0.2
@@ -1314,16 +1314,16 @@ shape = "line"
 radius = 0.025
 direction = "up"
 cone = 60.0
-rate = 9
-life = [0.2, 0.42]
+rate = 6
+life = [0.12, 0.24]
 speed = [0.08, 0.2]
 drag = 0.4
 align = "upright"
-size = [0.07, 0.11, 0.13]
+size = [0.05, 0.075, 0.09]
 size_jitter = 0.4
 color = ["cerulean-1", "sky-3"]
 hot = "sky-5"
-brightness = [0.0, 1.8, 0.9, 0.0]
+brightness = [0.0, 0.9, 0.45, 0.0]
 nearer = -0.03
 
 [emitters.gw-storm-wisp-violet]
@@ -1333,16 +1333,16 @@ shape = "line"
 radius = 0.03
 direction = "up"
 cone = 60.0
-rate = 9
-life = [0.2, 0.42]
+rate = 6
+life = [0.12, 0.24]
 speed = [0.08, 0.2]
 drag = 0.4
 align = "upright"
-size = [0.08, 0.13, 0.15]
+size = [0.055, 0.085, 0.1]
 size_jitter = 0.4
 color = ["arcane-4", "arcane-3"]
 hot = "arcane-5"
-brightness = [0.0, 1.8, 0.9, 0.0]
+brightness = [0.0, 0.9, 0.45, 0.0]
 nearer = -0.05
 
 # Raw amethyst standing out of the edges, the rock it broke from crumbling

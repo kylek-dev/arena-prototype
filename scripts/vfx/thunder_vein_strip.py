@@ -85,15 +85,15 @@ def main():
     # Cold and darker than painted, or it reads as bone; its heat colours all
     # blue and violet.
     heat = gaussian_filter(np.ptp(color, axis=2), 2.5, mode=WRAP)
-    heat = np.clip((heat - 0.05) * 5, 0, 1)[..., None]
+    heat = np.clip((heat - 0.07) * 4, 0, 1)[..., None]
     # Only half of its grain, for the strip is drawn out along it.
     even = light - gaussian_filter(light, 40, mode=WRAP)
     across = np.abs(np.linspace(-1, 1, SIZE[0]))[None]
-    deep = 0.36 + 0.62 * even + 0.22 * np.clip((across - 0.8) / 0.06, 0, 1) - 0.1 * np.exp(-((across / 0.16) ** 2))
-    deep = np.clip(deep * (1 - 0.6 * gaussian_filter(line.astype(np.float32), 1.0, mode=WRAP)), 0.02, 1)[..., None]
+    deep = 0.43 + 0.72 * even + 0.24 * np.clip((across - 0.8) / 0.06, 0, 1) - 0.1 * np.exp(-((across / 0.16) ** 2))
+    deep = np.clip(deep * (1 - 0.88 * gaussian_filter(line.astype(np.float32), 1.0, mode=WRAP)), 0.02, 1)[..., None]
     violet = np.clip(0.5 + 0.5 * np.sin(np.arange(SIZE[1]) / SIZE[1] * 6 * np.pi), 0, 1)[:, None, None]
     tint = np.array([0.42, 0.62, 1.0]) * (1 - violet) + np.array([0.66, 0.5, 1.0]) * violet
-    color = np.clip(deep * np.array([0.72, 0.80, 0.90]) * (1 - heat + heat * tint * 0.9), 0, 1)
+    color = np.clip(deep * np.array([0.85, 0.90, 0.96]) * (1 - heat + heat * tint * 0.9), 0, 1)
     save("thunder-vein", "color", color)
     save("thunder-vein", "data", np.dstack([height, near, np.load(sys.argv[2])]))
     print([round(float(x.mean()), 3) for x in (height, near)], line.mean())

@@ -99,22 +99,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     }
 
     let crack = low.g;
-    pbr.material.base_color = vec4<f32>(art * mix(1.0, 0.25, smoothstep(0.7, 1.0, top.g)), 1.0);
-    pbr.material.metallic = 0.8;
+    pbr.material.base_color = vec4<f32>(art * mix(1.0, 0.06, smoothstep(0.6, 0.95, top.g)), 1.0);
+    pbr.material.metallic = 0.85;
     pbr.material.perceptual_roughness = clamp(0.5 - 0.35 * (top.r - 0.55), 0.3, 0.8);
     let lit = apply_pbr_lighting(pbr);
 
     // The cracks smoulder; where an arc passes they flare.
     let tint = mix(BLUE, VIOLET, 0.5 + 0.5 * sin(in.uv.y * 7.0 + 1.0));
-    let flare = 0.45 + 1.1 * near_arc;
+    let flare = 0.16 + 1.5 * near_arc;
     let deep = tint * (crack * crack * 0.9 + pow(crack, 8.0) * 2.2) * flare
         + vec3<f32>(0.8, 0.9, 1.0) * pow(crack, 14.0) * 2.0 * near_arc;
     let line = smoothstep(0.3, 0.8, arcs);
     let arc = mix(tint, vec3<f32>(0.85, 0.94, 1.0), line) * (arcs * arcs * 2.2 + line * 4.0)
         + TEAL * smoothstep(0.03, 0.35, arcs) * 0.35;
-    let rim = mix(BLUE, TEAL, 0.4) * (0.14 * smoothstep(0.4, 1.0, side) + 1.3 * smoothstep(0.86, 1.0, side))
+    let rim = mix(BLUE, TEAL, 0.4) * (0.03 * smoothstep(0.4, 1.0, side) + 0.4 * smoothstep(0.88, 1.0, side))
         * (0.35 + 0.65 * min(near_arc, 1.0));
-    let light = (deep + arc) * inside.look.x + rim * inside.look.y + tint * near_arc * 0.1 * inside.look.x;
+    let light = (deep + arc) * inside.look.x + rim * inside.look.y + tint * near_arc * 0.05 * inside.look.x;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);

@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
 OVER = 3
 
 
-def grow(rng, w, h, start, goals, eta=4.0, spread=1.6, extra=0):
+def grow(rng, w, h, start, goals, eta=4.0, spread=1.6, extra=0, trunk=1):
     """Cells (x, y) and each one's parent, in the order they grew."""
     X, Y = np.meshgrid(np.arange(w), np.arange(h))
     phi = np.zeros((h, w))
@@ -60,7 +60,7 @@ def grow(rng, w, h, start, goals, eta=4.0, spread=1.6, extra=0):
     late = np.clip((X - start[0]) / (0.22 * w), 0.02, 1.0) ** 2
     for rank, goal in enumerate(goals):
         pull = 1 / (np.hypot(X - goal[0], Y - goal[1]) + 3.0) ** (spread * 2.2)
-        pull = pull if rank == 0 else pull * late
+        pull = pull if rank < trunk else pull * late
         for _ in range(2500):
             ys, xs = np.nonzero(beside)
             f = phi[ys, xs]
@@ -99,12 +99,13 @@ def kinks(line, rng, rough):
     return line
 
 
-def tree(rng, wide, high, cell, start, goals, thick, taper=0.55, eta=4.0, extra=0, rough=0.12, home=False):
+def tree(rng, wide, high, cell, start, goals, thick, taper=0.55, eta=4.0, extra=0, rough=0.12, home=False, trunk=1):
     """One bolt drawn on `wide` x `high` texels, grid cells `cell` texels
-    large: core, light, when, current. Places are shares of the picture."""
+    large: core, light, when, current. Places are shares of the picture. The
+    first `trunk` goals are stations of the main limb."""
     w, h = round(wide / cell), round(high / cell)
     at = lambda p: (int(np.clip(p[0] * w, 3, w - 4)), int(np.clip(p[1] * h, 3, h - 4)))
-    cells, parent, ends = grow(rng, w, h, at(start), [at(g) for g in goals], eta=eta, extra=extra)
+    cells, parent, ends = grow(rng, w, h, at(start), [at(g) for g in goals], eta=eta, extra=extra, trunk=trunk)
     n = len(cells)
     kids = [[] for _ in range(n)]
     steps = np.zeros(n)
@@ -116,7 +117,7 @@ def tree(rng, wide, high, cell, start, goals, thick, taper=0.55, eta=4.0, extra=
     for rank, end in reversed(list(enumerate(ends))):
         k = end
         while k >= 0:
-            strong[k] = max(strong[k], 1.0 if (rank == 0 or home) else 0.62 * 0.88**rank)
+            strong[k] = max(strong[k], 1.0 if (rank < trunk or home) else (0.62 if trunk == 1 else 0.8) * 0.88 ** (rank - trunk + 1))
             k = parent[k]
     size = np.ones(n)
     for k in range(n - 1, 0, -1):
@@ -194,14 +195,14 @@ def save(path, rgb, alpha=None):
     cv2.imwrite(str(path), (np.stack(out, -1) * 255 + 0.5).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 9])
 
 
-# Where each limb of a great bolt ends.
+# Three stations of a great bolt's main limb, then where its forks end.
 GREAT = [
-    [(0.96, 0.22), (0.80, 0.86), (0.55, 0.10), (0.42, 0.80), (0.95, 0.52)],
-    [(0.96, 0.62), (0.70, 0.12), (0.62, 0.92), (0.34, 0.16), (0.93, 0.28)],
-    [(0.97, 0.36), (0.60, 0.88), (0.90, 0.80), (0.38, 0.12), (0.68, 0.10)],
-    [(0.95, 0.80), (0.92, 0.18), (0.48, 0.90), (0.50, 0.08), (0.74, 0.50)],
-    [(0.97, 0.50), (0.58, 0.08), (0.78, 0.14), (0.52, 0.92), (0.84, 0.90)],
-    [(0.94, 0.12), (0.97, 0.66), (0.66, 0.92), (0.30, 0.86), (0.46, 0.14)],
+    [(0.24, 0.52), (0.55, 0.42), (0.96, 0.34), (0.72, 0.90), (0.50, 0.08), (0.94, 0.70), (0.34, 0.86), (0.78, 0.08)],
+    [(0.26, 0.46), (0.52, 0.58), (0.95, 0.66), (0.80, 0.12), (0.48, 0.94), (0.96, 0.34), (0.36, 0.10), (0.76, 0.93)],
+    [(0.22, 0.50), (0.58, 0.50), (0.97, 0.52), (0.66, 0.08), (0.70, 0.92), (0.92, 0.16), (0.38, 0.90), (0.94, 0.84)],
+    [(0.25, 0.55), (0.50, 0.46), (0.94, 0.24), (0.92, 0.80), (0.42, 0.10), (0.60, 0.93), (0.70, 0.08), (0.28, 0.88)],
+    [(0.23, 0.47), (0.54, 0.54), (0.94, 0.78), (0.95, 0.24), (0.56, 0.08), (0.40, 0.92), (0.74, 0.10), (0.68, 0.94)],
+    [(0.27, 0.50), (0.56, 0.60), (0.96, 0.46), (0.86, 0.92), (0.58, 0.10), (0.88, 0.12), (0.44, 0.93), (0.32, 0.12)],
 ]
 
 
@@ -217,11 +218,13 @@ def main():
     for k, goals in enumerate(GREAT):
         rng = np.random.default_rng(100 + k)
         y, x = k // 2 * 512, k % 2 * 1024
-        atlas[y : y + 512, x : x + 1024] = closed(tree(rng, 1024, 512, 7.0, (0.0, 0.5), goals, 7.0, extra=260))
+        atlas[y : y + 512, x : x + 1024] = closed(tree(rng, 1024, 512, 7.0, (0.0, 0.5), goals, 7.0, extra=420, trunk=3))
     for k in range(2):  # along the blade, weaving across it
         rng = np.random.default_rng(140 + k)
-        goals = [(0.98, 0.45), (0.3, 0.1), (0.55, 0.92), (0.8, 0.1), (0.16, 0.9)]
-        picture = tree(rng, 1024, 256, 6.0, (0.0, 0.5), goals, 5.0, taper=0.3, eta=3.0, extra=160, rough=0.15)
+        side = 1 if k else -1  # stations of its way, then its forks
+        goals = [(0.14, 0.5 + 0.04 * side), (0.38, 0.5 + 0.2 * side), (0.68, 0.5 - 0.2 * side), (0.98, 0.5 + 0.06 * side),
+                 (0.3, 0.12), (0.52, 0.9), (0.84, 0.1), (0.76, 0.92)]
+        picture = tree(rng, 1024, 256, 6.0, (0.0, 0.5), goals, 5.0, taper=0.3, eta=3.0, extra=160, rough=0.15, trunk=4)
         atlas[1536:1792, k * 1024 : (k + 1) * 1024] = closed(picture)
     for k in range(8):  # out and home
         rng = np.random.default_rng(160 + k)

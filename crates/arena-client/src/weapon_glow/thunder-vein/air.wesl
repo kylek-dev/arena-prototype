@@ -2,7 +2,8 @@
 // atlas (scripts/vfx/thunder_vein_bolts.py), rooted on the blade. It is born,
 // strikes again and dies on its own clock, then comes back as another bolt
 // elsewhere. Cards 0 and 1 run along the blade and take turns, so one is
-// always alive; 2 to 6 fork far out; the rest are small and quick.
+// always alive; 2 to 8 fork out of it, spread over its length and both its
+// sides; the rest are small and quick. None goes round the point.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
@@ -59,12 +60,12 @@ fn vertex(v: Vertex) -> VertexOutput {
     // Another number for every weapon in the world, the same all its life.
     let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
     let runner = k < 1.5;
-    let great = !runner && k < 6.5;
+    let great = !runner && k < 8.5;
     // How long between two births, and how long it lives (s).
-    var every = 0.5 + 0.09 * (k - 7.0);
+    var every = 0.5 + 0.09 * (k - 9.0);
     var lives = 0.3;
     if (runner) { every = 1.3; lives = 0.9; }
-    if (great) { every = 1.35 + 0.31 * (k - 2.0); lives = 0.62; }
+    if (great) { every = 1.0 + 0.12 * (k - 2.0); lives = 0.7; }
     let clock = globals.time + seed * 7.0 + select(k * 0.37, k * every * 0.5, runner);
     let n = floor(clock / every) % 997.0;
     let key = k * 31.0 + seed;
@@ -73,7 +74,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     let age = (clock - floor(clock / every) * every - late) / lives;
 
     let r = vec4<f32>(rand(n, key + 1.0), rand(n, key + 2.0), rand(n, key + 3.0), rand(n, key + 4.0));
-    let way = select(-1.0, 1.0, r.x > 0.5);
+    // The great ones share out the two sides, or all may stand on one.
+    let way = select(select(-1.0, 1.0, r.x > 0.5), (k % 2.0) * 2.0 - 1.0, great);
     let flip = select(-1.0, 1.0, rand(n, key + 5.0) > 0.5);
     var root: vec3<f32>;
     var along: vec3<f32>;
@@ -84,17 +86,19 @@ fn vertex(v: Vertex) -> VertexOutput {
     // Longer on a longer blade.
     let grown = sqrt(long / 0.4);
     if (runner) {
-        let reach = long * (0.82 + 0.3 * r.y);
-        let begin = select(1.04, 0.0, way > 0.0);
-        root = heel + blade * begin + side * wide * (r.z - 0.5) * select(0.4, 1.1, way > 0.0) + toward;
+        let reach = long * (0.6 + 0.24 * r.y);
+        let begin = select(0.88, 0.0, way > 0.0);
+        root = heel + blade * begin + side * wide * (r.z - 0.5) * 0.5 + toward;
         along = normalize(up * way + side * (r.w - 0.5) * 0.1);
         size = vec2<f32>(reach, max(reach * 0.25, wide * 2.4));
         cell = vec4<f32>(floor(r.w * 1.999) * 0.5, 0.75, 0.5, 0.125);
     } else if (great) {
-        let reach = (0.3 + 0.2 * r.y) * grown;
-        let turn = mix(0.5, 1.75, r.z);
-        root = heel + blade * (0.08 + 0.86 * rand(n, key + 6.0)) - side * way * wide * 0.4
-            + toward * select(1.0, -1.0, r.w > 0.6);
+        let reach = (0.25 + 0.13 * r.y) * grown;
+        // Each time another seventh of the blade; from low on it they
+        // rise, from high on it they also go down.
+        let place = 0.05 + 0.78 * (((k * 3.0 + n * 2.0) % 7.0) + rand(n, key + 6.0)) / 7.0;
+        let turn = mix(mix(0.65, 1.05, place), mix(1.6, 2.4, place), r.z);
+        root = heel + blade * place - side * way * wide * 0.15 + toward;
         along = up * cos(turn) + side * way * sin(turn);
         size = vec2<f32>(reach, reach * 0.5);
         let which = floor(r.w * 5.999);
@@ -102,12 +106,13 @@ fn vertex(v: Vertex) -> VertexOutput {
     } else {
         let which = floor(r.w * 3.999);
         let home = (k % 2.0) < 0.5;
-        let reach = (0.11 + 0.1 * r.y) * grown;
-        let place = 0.04 + 0.86 * rand(n, key + 6.0);
+        // The home ones stay below the point.
+        let reach = min((0.11 + 0.1 * r.y) * grown, select(1.0, 0.32, home) * long);
+        let place = 0.04 + select(0.76, 0.56, home) * rand(n, key + 6.0);
         // The home ones stand on the edge like a handle; the others leap
         // off the face.
         let turn = mix(0.35, 1.3, r.z);
-        root = heel + blade * place + side * way * wide * select(0.1, 0.75, home) + toward;
+        root = heel + blade * place + side * way * wide * select(0.1, 0.5, home) + toward;
         along = select(up * cos(turn) + side * way * sin(turn), up, home);
         rise = select(0.5, 0.1, home);
         size = vec2<f32>(reach, max(reach * 0.26, wide * 0.55));
@@ -139,15 +144,18 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let age = in.now.x;
     let reach = age / 0.13;
     // A leader feels its way out, bright at its tip.
-    let lead = step(bolt.b, reach) * (0.12 + 0.9 * smoothstep(0.16, 0.0, reach - bolt.b)) * step(age, 0.13);
+    let lead = smoothstep(reach + 0.02, reach - 0.12, bolt.b) * (0.4 + 0.7 * smoothstep(0.16, 0.0, reach - bolt.b)) * step(age, 0.13);
     // Then all of it at once; then its main limbs once or twice more.
     let main_limbs = smoothstep(0.22, 0.6, bolt.a);
     let flash = step(0.13, age) * exp(-max(age - 0.13, 0.0) * 7.0);
     let again = step(0.42, age) * exp(-max(age - 0.42, 0.0) * 9.0) * 0.8
         + step(0.66, age) * exp(-max(age - 0.66, 0.0) * 9.0) * 0.55;
-    // Between strokes it glows on, and at last breaks into pieces.
-    let gone = smoothstep(0.86, 1.0, age);
-    let broken = smoothstep(gone * 1.5 - 0.4, gone * 1.5, 0.5 + 0.5 * sin(bolt.b * 61.0 + in.now.w) * sin(bolt.b * 23.0 + in.now.w * 1.7));
+    // Between strokes it glows on, and at last breaks up,
+    // from its far ends home; what is left of it holds to the steel.
+    let gone = smoothstep(0.62, 1.0, age);
+    let torn = 0.09 * sin(bolt.b * 61.0 + in.now.w) * sin(bolt.b * 23.0 + in.now.w * 1.7);
+    let left = 1.35 * (1.0 - gone);
+    let broken = smoothstep(left, left - 0.22, bolt.b + torn);
     let glows = step(0.13, age) * 0.42 * main_limbs * (1.0 - gone);
     let power = (lead * 0.7 + flash * (0.5 + 0.5 * smoothstep(0.05, 0.4, bolt.a)) + (again + glows) * main_limbs * broken) * in.now.z;
 
