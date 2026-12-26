@@ -2,7 +2,7 @@
 // heel to its point, one after another, and leave there (ADR 0200, `air.rs`).
 // Its painting (scripts/vfx/pale_procession_pack.py): R four of them side by
 // side, heads on top; G noise that goes round both ways.
-import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
+import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
@@ -35,6 +35,8 @@ struct VertexOutput {
     @location(1) @interpolate(flat) card: f32,
     @location(2) @interpolate(flat) way: f32,
     @location(3) @interpolate(flat) own: f32,
+    // 1 on a blade at rest, 0 on one that runs or swings.
+    @location(4) @interpolate(flat) calm: f32,
 };
 
 fn chance(x: f32) -> f32 {
@@ -47,6 +49,10 @@ fn vertex(v: Vertex) -> VertexOutput {
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
     let wide = length((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
+    // A blade that moves would bend them: they are gone until it rests.
+    let was = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * 0.6, 1.0)).xyz;
+    let speed = distance(was, heel + blade * 0.6) / max(globals.delta_time, 0.002);
+    let calm = 1.0 - smoothstep(0.7, 2.4, speed);
     let t = globals.time;
     let many = max(v.card.y, 1.0);
     // An even file: each a step behind the one before.
@@ -62,11 +68,11 @@ fn vertex(v: Vertex) -> VertexOutput {
     let left = select(-1.0, 1.0, v.card.x % 2.0 > 0.5);
     // A step: it rises and leans a little with each.
     let step = way * 9.0 + own;
-    let tall = min(wide, 0.05) * (4.4 + 1.2 * chance(own + 1.0));
-    let off = wide * (1.35 + 0.6 * chance(own + 2.0)) * mix(1.0, 0.45, smoothstep(0.75, 1.1, way));
+    let tall = min(wide, 0.05) * (3.3 + 0.8 * chance(own + 1.0));
+    let off = wide * (1.15 + 0.5 * chance(own + 2.0)) * mix(1.0, 0.45, smoothstep(0.75, 1.1, way));
     let at = -0.02 + 1.1 * way;
     let foot = heel + blade * at + along * abs(sin(step * 3.1416)) * wide * 0.09
-        + side * left * off - eye * wide * (0.4 + 0.8 * chance(own + 3.0));
+        + side * left * off - eye * wide * (1.6 + 1.2 * chance(own + 3.0));
     let lean = side * (0.05 * sin(step * 3.1416) - 0.1 * left * smoothstep(0.7, 1.0, way));
     // It is drawn out long as it leaves.
     let long = tall * (1.0 + 0.5 * smoothstep(0.8, 1.0, way));
@@ -78,6 +84,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.card = floor(chance(own + 4.0) * 3.99);
     out.way = way;
     out.own = own;
+    out.calm = calm;
     return out;
 }
 
@@ -91,7 +98,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let mist = sqrt(textureSampleGrad(art, art_sampler, fract(drift), dx * 0.5, dy * 0.5).g);
     let fine = sqrt(textureSampleGrad(art, art_sampler, fract(drift * 2.3 + vec2<f32>(0.3, -t * 0.06)), dx, dy).g);
     // The mist it is of moves in it, more toward its foot.
-    let torn = (vec2<f32>(mist, fine) - 0.5) * vec2<f32>(0.13, 0.04) * (0.25 + at.y);
+    let torn = (vec2<f32>(mist, fine) - 0.5) * vec2<f32>(0.08, 0.03) * (0.25 + at.y);
     let on = clamp(at + torn, vec2<f32>(0.02), vec2<f32>(0.98));
     let shape = textureSampleGrad(art, art_sampler, vec2<f32>((on.x + in.card) * 0.25, on.y), dx * 0.25, dy).r;
     // It comes out of the guard and is gone at the point, from its foot up.
@@ -99,7 +106,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let goes = smoothstep(0.78, 1.0, in.way);
     let holes = smoothstep(goes * 1.15, goes * 1.15 + 0.35, mist * 0.65 + fine * 0.35 + 0.5 * (1.0 - at.y));
     let edge = smoothstep(1.0, 0.8, abs(in.at.x)) * smoothstep(1.0, 0.9, abs(in.at.y));
-    let much = shape * (0.95 + 0.35 * mist) * comes * holes * edge;
-    let hue = mix(vec3<f32>(0.2, 0.4, 0.27), vec3<f32>(0.6, 0.82, 0.66), smoothstep(0.1, 0.6, much));
-    return vec4<f32>(hue * much * 1.3 * air.look.x, min(much * 1.1, 0.6));
+    let much = shape * (0.95 + 0.35 * mist) * comes * holes * edge * in.calm;
+    let hue = mix(vec3<f32>(0.17, 0.32, 0.23), vec3<f32>(0.4, 0.58, 0.46), smoothstep(0.15, 0.9, much));
+    return vec4<f32>(hue * much * 1.3 * air.look.x, min(much * 0.7, 0.55));
 }

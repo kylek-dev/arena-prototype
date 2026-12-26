@@ -1,6 +1,8 @@
 // Pale Procession: the blade (ADR 0200, `blade.rs`), a blade gone to old bone,
-// as Bevy's own material, lit by the scene. A dead green light lies deep in
-// its cracks; it brightens where a walker goes by (air.wesl). Data painting
+// as Bevy's own material, lit by the scene. A dead green light wells from the
+// marrow line up its middle; it brightens where a walker goes by (air.wesl).
+// It is pitted at its edges, by the guard and at the point (the alpha of its
+// painting). Data painting
 // (scripts/vfx/pale_procession_pack.py): R height, G the light in the cracks,
 // B how near such a crack is.
 import bevy_pbr::render::{
@@ -51,26 +53,36 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
     let under = in.uv - slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y / 1.9) * DEEP * inside.look.w * top.g;
     let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
+    let bone = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy);
+    let far = in.uv_b.x;
+    let side = abs(in.uv_b.y);
+    let wavy = 0.12 * sin(in.uv.y * 17.0) * sin(in.uv.y * 7.0 + 1.3);
+    let porous = max(smoothstep(0.45, 0.9, side + wavy), max(smoothstep(0.28, 0.02, far + wavy * 0.4), smoothstep(0.72, 0.98, far + wavy * 0.4))) * (1.0 - top.g);
+    let art = bone.rgb * (1.0 - 0.9 * smoothstep(0.0, 0.7, bone.a) * porous);
 
     let texel = max(length(ux * TEXELS), length(uy * TEXELS) * 0.6);
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
-    let h = vec2<f32>(
+    var h = vec2<f32>(
         textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).r
             - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).r,
         textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
             - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
     );
+    h -= vec2<f32>(
+        textureSampleGrad(base_color_texture, base_color_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).a
+            - textureSampleGrad(base_color_texture, base_color_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).a,
+        textureSampleGrad(base_color_texture, base_color_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).a
+            - textureSampleGrad(base_color_texture, base_color_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).a,
+    ) * 0.9 * porous;
     pbr.N = normalize(normal - (a * h.x + b * h.y) * 2.8 * inside.look.z * near);
-    pbr.material.base_color = vec4<f32>(art * vec3<f32>(0.92, 1.0, 0.94), 1.0);
+    pbr.material.base_color = vec4<f32>(art * vec3<f32>(0.86, 0.9, 0.98), 1.0);
     pbr.material.metallic = 0.0;
     // Worn smooth where it stands high.
     pbr.material.perceptual_roughness = mix(0.9, 0.5, smoothstep(0.5, 0.75, top.r));
     let lit = apply_pbr_lighting(pbr);
 
     let t = globals.time;
-    let far = in.uv_b.x;
     // The light goes up with each walker, and sinks behind it.
     let walk = fract((t / max(inside.extra.x, 0.5) - far) * max(inside.extra.y, 1.0));
     let pass_ = exp(-walk * 3.5) + exp(-(1.0 - walk) * 14.0);
@@ -78,10 +90,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let much = 0.35 + 1.0 * pass_ + 0.3 * gutters;
     let open = max(low.g, top.g * 0.4);
     let crack = vec3<f32>(0.34, 1.2, 0.56) * smoothstep(0.04, 0.6, open) + vec3<f32>(1.2, 1.8, 1.3) * smoothstep(0.55, 1.0, open);
-    let by = (0.12 + art) * vec3<f32>(0.26, 0.9, 0.44) * top.b * (1.0 - top.g);
-    let side = abs(in.uv_b.y);
+    let by = (0.02 + art) * vec3<f32>(0.26, 0.9, 0.44) * top.b * (1.0 - top.g);
     // The fire's own light on the edges it burns from.
-    let edge = vec3<f32>(0.22, 0.68, 0.34) * smoothstep(0.62, 1.0, side) * (0.1 + art) * 1.0;
+    let edge = vec3<f32>(0.22, 0.68, 0.34) * smoothstep(0.8, 1.0, side) * art * 0.8;
     // Its last few centimeters stay dark: no glowing dot at the point.
     let tip = smoothstep(0.96, 0.84, far);
     let light = (tip * crack * mix(1.5, 1.0, near) + by) * much * inside.look.x + edge * (0.5 + 0.7 * pass_) * inside.look.y;
