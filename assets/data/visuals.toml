@@ -982,25 +982,25 @@ brightness = [2.4, 1.8, 1.2]
 alpha = [0.0, 0.35, 0.3, 0.0]
 nearer = 0.03
 
-# Ice dust in the fog (ADR 0200): specks a few millimetres across that hang,
+# Ice dust in the fog (ADR 0200): specks a millimetre or two across that hang,
 # turn and catch the light once or twice before they are gone.
 [emitters.gw-rime-dust]
 kind = "particles"
-sprite = "fleck"
+sprite = "mote"
 shape = "line"
-radius = 0.085
+radius = 0.095
 direction = "random"
-rate = 13
+rate = 42
 life = [0.5, 0.9]
 speed = [0.02, 0.12]
 drag = 0.6
-gravity = 0.12
+gravity = 0.15
 spin = [-0.6, 0.6]
-size = [0.03, 0.026]
-size_jitter = 0.6
+size = [0.02, 0.016]
+size_jitter = 0.7
 color = ["sky-6"]
 hot = "white"
-brightness = [0.0, 5.0, 1.2, 4.0]
+brightness = [0.0, 3.6, 0.7, 2.4]
 alpha = [1.0, 1.0, 0.8, 0.0]
 nearer = 0.02
 
@@ -1011,10 +1011,10 @@ sprite = "mote"
 shape = "line"
 radius = 0.045
 direction = "random"
-rate = 6
+rate = 8
 life = [0.12, 0.28]
 speed = [0.0, 0.0]
-size = [0.008, 0.03, 0.006]
+size = [0.01, 0.045, 0.008]
 size_jitter = 0.6
 color = ["sky-5"]
 hot = "white"
