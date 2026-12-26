@@ -42,6 +42,7 @@ mod blade;
 pub(crate) mod coat;
 mod coil;
 mod fringe;
+mod slime;
 
 use std::collections::{HashMap, HashSet};
 
@@ -471,13 +472,13 @@ impl Coats<'_> {
 }
 
 /// What a coat's meshes depend on.
-type Grown = [u32; 16];
+type Grown = [u32; 18];
 
 fn bits(coat: &Coat) -> Grown {
-    let coil = coat.coil.map_or([0.0; 9], |coil| {
+    let coil = coat.coil.map_or([0.0; 11], |coil| {
         std::array::from_fn(|k| coil.numbers()[k].1)
     });
-    let [a, b, c, d, e, f, g, h, i] = coil;
+    let [a, b, c, d, e, f, g, h, i, j, k] = coil;
     [
         f32::from(u8::from(coat.fringe > 0.0)),
         coat.reach,
@@ -495,6 +496,8 @@ fn bits(coat: &Coat) -> Grown {
         g,
         h,
         i,
+        j,
+        k,
     ]
     .map(f32::to_bits)
 }

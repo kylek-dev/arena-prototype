@@ -1,6 +1,7 @@
-// Adder's Weep: bile that has gathered along the blade's edges (ADR 0200,
-// `coil.rs`): thick, slow, near black where it is deep and a sick yellow
-// green where light comes through; it hangs down in strings and drips.
+// Adder's Weep: thick slime on the blade (ADR 0200, `slime.rs`): one mass from
+// one edge, domes that swell in it and burst, strings that hang from its lip
+// in the world, whichever way the blade is held, and let go. Lime where it is
+// thin, forest green, near black where it is deep.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::{get_world_from_local, mesh_normal_local_to_world, get_tag},
@@ -22,20 +23,21 @@ struct Vertex {
     @builtin(instance_index) instance: u32,
     @location(0) at: vec3<f32>,
     @location(1) normal: vec3<f32>,
-    // How far along its rope and how thick that is (m).
-    @location(2) rope: vec2<f32>,
-    // The number of the nearest place that drips, and how far from it; 9: the
-    // drop that falls there.
-    @location(3) drip: vec2<f32>,
-    // The way along the rope.
+    // How far along the blade (m), and how thick the slime is there (0 to 1);
+    // of a dome or a string the radius (m).
+    @location(2) place: vec2<f32>,
+    // Its own number; and 0 to 1 the mass, foot to top, 10 a dome, 11 a
+    // string.
+    @location(3) kind: vec2<f32>,
+    // Of a dome the way out of the steel; of a string the way round it (xy),
+    // how far down it (z), how long it is (w, m).
     @location(4) way: vec4<f32>,
 };
 
 const DOWN: vec3<f32> = vec3<f32>(0.0, -1.0, 0.0);
-// How much of a drop's time it hangs.
-const HANGS: f32 = 0.74;
-// What a metre of bile takes away of each color.
-const TAKES: vec3<f32> = vec3<f32>(520.0, 320.0, 2300.0);
+// How much of its time a dome lasts, and a string.
+const BURSTS: f32 = 0.80;
+const PARTS: f32 = 0.80;
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -44,52 +46,84 @@ fn vertex(v: Vertex) -> VertexOutput {
     let t = globals.time * flow.look.z;
     var world = (model * vec4<f32>(v.at, 1.0)).xyz;
     var n = normalize(mesh_normal_local_to_world(v.normal, v.instance));
-    let way = normalize((model * vec4<f32>(v.way.xyz, 0.0)).xyz);
-    let run = v.rope.x;
-    let rope = v.rope.y;
-
-    // It sways as one, slowly.
-    let sway = vec3<f32>(
-        sin(run * 23.0 + t * 0.9 + own),
-        sin(run * 31.0 - t * 1.15 + own * 1.7),
-        sin(run * 27.0 + t * 0.73 + own * 2.3));
-    world += sway * rope * 0.28;
-
-    // A drop gathers, draws out a neck, and lets go.
-    let rate = mix(0.13, 0.28, fract(v.drip.x * 5.71 + own));
-    let p = fract(t * rate + v.drip.x * 7.3 + own);
-    let gathers = clamp(p / HANGS, 0.0, 1.0);
-    let after = max(p - HANGS, 0.0) / rate;
-    let hangs = select(gathers * gathers * gathers, exp(-after * 26.0), p > HANGS);
-    let far = 3.4 * rope * flow.look.w * hangs;
-    if (v.drip.y > 8.0) {
-        let falls = min(4.9 * after * after, 0.4);
-        let size = rope * 0.36 * smoothstep(0.25, 0.8, gathers) * (1.0 - smoothstep(0.2, 0.27, after)) * min(flow.look.w, 1.0);
-        let long = 1.0 + 0.5 * hangs + min(after * 4.0, 0.5);
-        world += DOWN * (rope * 0.75 + 3.4 * rope * flow.look.w * select(hangs, 1.0, p > HANGS) + falls);
-        world += n * size * vec3<f32>(1.0, long, 1.0);
-        n = normalize(n / vec3<f32>(1.0, long, 1.0));
+    // What the fragment needs: how thick, how high above the steel, and which.
+    var thick = v.place.y;
+    var foot = v.kind.y;
+    var kind = 0.0;
+    if (v.kind.y > 10.5) {
+        // A string: it gathers, stretches slowly to its length, thins in the
+        // middle and parts there; its end falls, the rest draws back.
+        kind = 2.0;
+        let down = v.way.z;
+        let r = v.place.y;
+        let rate = mix(0.13, 0.22, fract(v.kind.x * 7.31));
+        let p = fract(t * rate + v.kind.x * 5.7 + own);
+        let grown = min(p / PARTS, 1.0);
+        let after = max(p - PARTS, 0.0) / rate;
+        let long = v.way.w * flow.look.w * (0.22 + 0.78 * grown * grown * (3.0 - 2.0 * grown));
+        let parted = step(PARTS, p);
+        let falls = parted * step(0.42, down);
+        let back = parted * (1.0 - step(0.42, down));
+        // Root, thread, heavy drop.
+        let end = (down - 0.90) / 0.10;
+        let drop = sqrt(max(1.0 - end * end, 0.0)) * smoothstep(0.70, 0.93, down);
+        let root = pow(1.0 - down, 7.0);
+        let thread = mix(0.36, 0.20, grown) * (1.0 - 0.45 * sin(3.14159 * clamp(down * 1.1, 0.0, 1.0)));
+        var wide = r * (max(thread * smoothstep(1.0, 0.985, down), drop * (0.75 + 0.45 * grown)) + 0.7 * root);
+        // Its root is closed and round, inside the lip.
+        wide *= sqrt(clamp(down * 14.0, 0.0, 1.0));
+        // It parts at its thinnest place.
+        wide *= 1.0 - parted * smoothstep(0.13, 0.07, abs(down - 0.42));
+        wide *= mix(1.0, 1.0 - smoothstep(0.24, 0.32, after), falls);
+        let shrinks = exp(-after * 9.0);
+        // However short it is, its drop is round.
+        let high = max(long * 0.10, r * 1.25);
+        let neck = max(long * 0.90 - high, 0.0);
+        let line = select(neck * down / 0.80, neck + high * (1.0 + end), down > 0.80);
+        var hangs = line;
+        hangs = mix(hangs, line * mix(0.35, 1.0, shrinks), back);
+        hangs = mix(hangs, max(line, mix(neck, line, exp(-after * 14.0))) + min(4.9 * after * after, 0.6), falls);
+        // It sways, most at its end.
+        let sway = vec3<f32>(sin(t * 1.3 + v.kind.x * 40.0 + down * 2.0), 0.0, sin(t * 1.07 + v.kind.x * 70.0 + down * 2.4));
+        world += DOWN * hangs + sway * long * 0.03 * down * down;
+        let ring = vec3<f32>(v.way.x, 0.0, v.way.y);
+        world += ring * wide;
+        n = normalize(ring + DOWN * clamp(end * 1.4, -0.8, 2.0) * smoothstep(0.75, 0.9, down));
+        // Its thread is thin, its drop bright but deeper.
+        thick = mix(0.16, 0.30, drop);
+        foot = 1.0;
+    } else if (v.kind.y > 9.5) {
+        // A dome: swells slowly, bursts, leaves a pit that closes.
+        kind = 1.0;
+        let up = normalize((model * vec4<f32>(v.way.xyz, 0.0)).xyz);
+        let rate = mix(0.09, 0.19, fract(v.kind.x * 9.7));
+        let p = fract(t * rate + v.kind.x * 3.9 + own);
+        let grown = smoothstep(0.0, BURSTS, p);
+        let pit = smoothstep(BURSTS, BURSTS + 0.012, p);
+        let closes = smoothstep(BURSTS + 0.05, 1.0, p);
+        let r = v.place.y * mix(0.25 + 0.75 * grown, 1.12 * (1.0 - closes), pit);
+        let high = dot(n, up);
+        let flat_way = n - up * high;
+        // The pit is a low torn ring.
+        let ring = 0.20 * smoothstep(0.55, 0.85, length(flat_way)) - 0.02;
+        world += (flat_way + up * mix(high, ring, pit)) * r;
+        n = normalize(mix(n, up + flat_way * 0.9, pit));
+        thick = length(flat_way);
+        foot = high;
+        kind = 1.0 + 0.5 * pit;
     } else {
-        // Swellings that run along it.
-        let a = run * 95.0 - t * 2.1 + own;
-        let b = run * 211.0 - t * 3.3 + own * 3.0;
-        world += n * rope * (0.09 * sin(a) + 0.04 * sin(b));
-        n -= way * rope * (0.09 * 95.0 * cos(a) + 0.04 * 211.0 * cos(b));
-        let under = max(dot(n, DOWN) / length(n), 0.0);
-        let here = exp(-v.drip.y * v.drip.y) * smoothstep(0.1, 1.0, under);
-        let hung = far * here * here;
-        world += DOWN * hung;
-        n = normalize(n) + way * hung * 2.0 * v.drip.y / (rope * 1.1) * under
-            + (normalize(n) - DOWN * under) * hung / max(rope, 1e-4) * 0.8;
-        n = normalize(n);
+        // The mass: slow swells creep down it; its foot stays where it is.
+        let q = v.at * 34.0 + vec3<f32>(own);
+        let a = q.x + q.z * 1.3 + q.y * 0.9 + t * 0.55;
+        let b = q.y * 1.9 - q.z * 0.8 + t * 0.38;
+        world += n * (sin(a) + 0.6 * sin(b)) * 0.0011 * foot;
     }
     var out: VertexOutput;
     out.world_position = vec4<f32>(world, 1.0);
     out.position = view.clip_from_world * out.world_position;
     out.world_normal = n;
-    out.uv = v.rope;
-    out.uv_b = v.drip;
-    // Where it is on the weapon, for what drifts inside it.
+    out.uv = vec2<f32>(v.place.x, thick);
+    out.uv_b = vec2<f32>(kind, foot);
     out.world_tangent = vec4<f32>(v.at, own);
     @if(VERTEX_OUTPUT_INSTANCE_INDEX)
     out.instance_index = v.instance;
@@ -97,7 +131,13 @@ fn vertex(v: Vertex) -> VertexOutput {
 }
 
 // Smooth, uneven, -1 to 1, and its slope.
-fn folds(p: vec3<f32>) -> vec4<f32> {
+fn folds(place: vec3<f32>) -> vec4<f32> {
+    // Turned out of the blade's own axes: along them it would show squares.
+    let p = vec3<f32>(
+        dot(place, vec3<f32>(0.36, 0.48, -0.80)),
+        dot(place, vec3<f32>(-0.80, 0.60, 0.0)),
+        dot(place, vec3<f32>(0.48, 0.64, 0.60)),
+    );
     let a = p + 1.3 * sin(p.yzx * 0.71 + vec3<f32>(0.3, 1.9, 4.1));
     let s = sin(a);
     let c = cos(a);
@@ -106,56 +146,73 @@ fn folds(p: vec3<f32>) -> vec4<f32> {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    // Not the engine's whole lighting: a skin this dark only mirrors the sun,
-    // and in WebGL2 that lighting takes seconds more to get ready.
+    // Not the engine's whole lighting: a wet skin only mirrors the sun, and
+    // in WebGL2 that lighting takes seconds more to get ready.
     var pbr = pbr_input_new();
     pbr.material.flags = material.flags;
     pbr.frag_coord = in.position;
     pbr.world_position = in.world_position;
     pbr.V = calculate_view(in.world_position, false);
     let t = globals.time * flow.look.z;
-    let rope = max(in.uv.y, 5e-4);
-    let at = in.world_tangent.xyz;
     let own = in.world_tangent.w;
-    // Small folds of its surface, drawn along as it runs.
-    let fine = folds(at * 330.0 + vec3<f32>(in.uv.x * 60.0 - t * 1.6 + own));
+    let mass = step(in.uv_b.x, 0.5);
+    let dome = step(0.75, in.uv_b.x) * step(in.uv_b.x, 1.75);
+    let pit = dome * clamp(in.uv_b.x * 2.0 - 2.0, 0.0, 1.0);
+    let string = step(1.75, in.uv_b.x);
+    let foot = clamp(in.uv_b.y, 0.0, 1.0);
+    // At its outline a corner of the pixel lies past the triangle, and what
+    // is read there past 0 and 1: a power of less than 0 would be black dots.
+    let thick = clamp(in.uv.y, 0.0, 1.0);
+    let at = in.world_tangent.xyz + in.world_normal * 0.004 * (1.0 - mass);
+    // Its skin is lumpy: broad folds, and small clots under it.
+    let fine = folds(at * 120.0 + vec3<f32>(own, own + t * 0.35, own));
+    let small = folds(at * 330.0 + vec3<f32>(own, own + t * 0.5, 2.0 + own));
+    // Lumpy and frothing in one place, smooth in another.
+    let vary = folds(at * 46.0 + vec3<f32>(1.0, own - t * 0.12, 4.0)).w;
     let round = normalize(in.world_normal);
-    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.10);
+    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.26 * mass
+        + (small.xyz - round * dot(small.xyz, round)) * 0.22 * mass * smoothstep(-0.25, 0.5, vary));
     let nv = clamp(dot(n, pbr.V), 0.0, 1.0);
-    // How much of it the eye looks through, with thick clots drifting in it.
-    let bent = refract(-pbr.V, n, 1.0 / 1.36);
-    let clots = folds((at + (pbr.V + bent) * rope) * 190.0 + vec3<f32>(7.0 + own - t * 0.5));
-    // Even a thick run is glass at its rim. A large weapon's is not black.
-    let scale = sqrt(0.005 / rope);
-    let through = 2.0 * rope * scale * max(-dot(bent, n) * 1.5 - 0.72, 0.02) * (1.0 + 0.7 * clots.w);
-    let clear = exp(-TAKES * through / max(flow.look.y, 0.05));
-    // The sun, and the light behind it: a round rope gathers the sun on its
-    // far side.
+    let clots = folds((at - pbr.V * 0.004) * 150.0 + vec3<f32>(7.0 + own, 3.0 - t * 0.3, own)).w;
+    // How deep the eye looks: clear at the thin lip, black in the middle.
+    // The clear border is wide in one place and gone in another.
+    let deep = 0.45 + 0.45 * vary + 0.45 * nv * nv * (1.0 + 0.8 * small.w) + 6.5 * pow(thick, 0.95 + 0.6 * vary) * (1.0 + 0.4 * clots + 0.25 * small.w);
+    // A dome is a thin skin over a hollow: dark, and light round its foot.
+    // Light that falls in above gathers low in it.
+    let low = clamp(0.5 - 0.5 * dot(round, normalize(vec3<f32>(0.0, 0.8, 0.0) + 0.6 * pbr.V)), 0.0, 1.0);
+    let shell = max(2.9 - 2.0 * smoothstep(0.70, 0.95, thick) - 1.4 * low, 0.45);
+    let hole = mix(4.5, 1.5, smoothstep(0.62, 0.92, thick));
+    let depth = mix(mix(deep, thick * (1.2 + 5.5 * nv * nv), string), mix(shell, hole, pit), dome) / max(flow.look.y, 0.05);
+    let clear = exp(-depth * vec3<f32>(2.25, 1.12, 5.5));
+
     let sun = lights.directional_lights[0];
-    let gathered = pow(clamp(dot(bent, sun.direction_to_light) * 0.5 + 0.5, 0.0, 1.0), 5.0)
-        + pow(clamp(dot(-n, sun.direction_to_light), 0.0, 1.0), 2.0) * 0.6;
     let daylight = sun.color.rgb * view.exposure;
     let ambient = lights.ambient_color.rgb * view.exposure;
-    let behind = daylight * gathered * 0.12 + ambient * 0.10 + vec3<f32>(0.36, 0.60, 0.07) * 0.16 * flow.look.x;
-    // Light drawn to bright threads where its folds gather it, dark between.
-    let threads = folds((at + bent * rope * 1.5) * vec3<f32>(300.0) + clots.xyz * 1.7 + vec3<f32>(own + t * 0.7));
-    let caustic = pow(1.0 - min(abs(threads.w) * 1.5, 1.0), 4.0);
-    // What it gives of its own where it is not wholly dark.
-    let glow = vec3<f32>(0.001, 0.013, 0.005) * (0.35 + 0.65 * clots.w * clots.w) * flow.look.x;
+    // Light from behind and above gathers low in what is round.
+    let gathered = pow(clamp(dot(-n, sun.direction_to_light) * 0.5 + 0.5, 0.0, 1.0), 3.0);
+    let inner = vec3<f32>(0.30 * flow.look.x) + daylight * gathered * 0.10 + ambient * 0.12;
+    // Its lower lip lies in its own shadow, and so does its foot.
+    let under = smoothstep(0.35, -0.75, n.y);
+    let shade = mix(1.0, 0.30, under * mass) * mix(1.0, mix(0.25, 1.0, smoothstep(0.0, 0.45, foot)), mass)
+        * mix(1.0, mix(0.22, 1.0, smoothstep(0.02, 0.22, foot)), dome * (1.0 - pit));
+    let body = inner * clear * shade + vec3<f32>(0.0014, 0.0100, 0.0022) * (1.0 + 0.4 * clots);
 
-    // A wet skin mirrors a pale sky above and little below.
+    // Wet: small and sharp, a window high on each round thing, and the sun.
     let mirrored = reflect(-pbr.V, n);
-    // A small bright one, brightest at its heart, broken where it folds.
-    let high = mirrored.y + 0.10 * fine.w;
-    let window = pow(smoothstep(0.80, 0.99, high), 1.6) * smoothstep(-0.25, 0.15, fine.w + 0.25);
-    let graze = 0.035 + 0.965 * pow(1.0 - nv, 5.0);
-    let sky = vec3<f32>(0.84, 0.93, 0.84) * (window * 1.6 + 0.05) * (0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33)));
-    let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + pbr.V)), 0.0, 1.0), 420.0);
-    let wet = sky * (graze * 0.3 + window * 0.42) + daylight * glint * 1.2;
+    let day = 0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33));
+    let window = pow(smoothstep(0.95, 1.06, mirrored.y + 0.16 * fine.w), 1.6);
+    let graze = pow(1.0 - nv, 5.0);
+    let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + pbr.V)), 0.0, 1.0), 340.0);
+    // A dome mirrors a lamp too, upper left, and faintly opposite.
+    let left = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), pbr.V) * -0.45 + vec3<f32>(0.0, 0.55, 0.0) + pbr.V);
+    let right = normalize(cross(vec3<f32>(0.0, 1.0, 0.0), pbr.V) * 0.5 - vec3<f32>(0.0, 0.5, 0.0) + pbr.V * 0.8);
+    let lamp = (smoothstep(0.972, 0.990, dot(n, left)) + 0.08 * smoothstep(0.90, 0.99, dot(n, right))) * max(dome * (1.0 - pit), max(string * 0.6, mass * 0.45));
+    let wet = vec3<f32>(0.86, 0.95, 0.82) * (day * ((0.5 - 0.15 * mass) * window + 0.05 * graze) + 0.5 * day * lamp)
+        + daylight * glint * 1.1;
 
-    let cover = clamp(1.0 - 0.72 * clear.g + graze * 0.4 + window * 0.5, 0.0, 1.0);
+    let cover = clamp(mix(1.0, 0.88, clear.g * mass) + 0.3 * graze, 0.0, 1.0);
     var out: FragmentOutput;
-    out.color = vec4<f32>(behind * clear * (0.70 + 1.2 * caustic) + glow * (1.0 - clear.g) + wet, cover);
+    out.color = vec4<f32>(body + wet, cover);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     out.color.a = cover;
     return out;

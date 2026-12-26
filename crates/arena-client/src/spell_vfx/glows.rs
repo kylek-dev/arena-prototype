@@ -393,6 +393,12 @@ pub(crate) struct Coil {
     pub braid: f32,
     #[serde(default = "one")]
     pub spray: f32,
+    /// Over 0 it is no rope but slime lying this thick on the blade from one
+    /// edge (`weapon_glow/slime.rs`), and how many strings hang from it.
+    #[serde(default)]
+    pub slab: f32,
+    #[serde(default)]
+    pub strings: u8,
     /// The light in it, how clear it is, how fast it runs, how far it drips.
     #[serde(default = "one")]
     pub light: f32,
@@ -406,7 +412,7 @@ pub(crate) struct Coil {
 
 impl Coil {
     /// Every number of it, what its mesh depends on first.
-    pub(crate) fn numbers(&self) -> [(&'static str, f32, f32, f32); 13] {
+    pub(crate) fn numbers(&self) -> [(&'static str, f32, f32, f32); 15] {
         [
             ("strands", f32::from(self.strands), 1.0, 4.0),
             ("turns", self.turns, 0.0, 5.0),
@@ -417,6 +423,8 @@ impl Coil {
             ("torn", self.torn, 0.0, 3.0),
             ("braid", self.braid, 0.0, 3.0),
             ("spray", self.spray, 0.0, 3.0),
+            ("slab", self.slab, 0.0, 0.3),
+            ("strings", f32::from(self.strings), 0.0, 6.0),
             ("light", self.light, 0.0, 4.0),
             ("clear", self.clear, 0.0, 4.0),
             ("flow", self.flow, 0.0, 4.0),

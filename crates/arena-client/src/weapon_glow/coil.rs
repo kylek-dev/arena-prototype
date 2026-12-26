@@ -104,14 +104,14 @@ pub(super) fn material(kind: u8, coat: &Coat) -> Liquid {
 
 /// One place on a thread.
 #[derive(Clone, Copy)]
-struct Bead {
-    at: Vec3,
+pub(super) struct Bead {
+    pub at: Vec3,
     /// How thick the thread is here (its radius, m).
-    thick: f32,
+    pub thick: f32,
     /// How far along its rope, m: a rope's threads and tongues share it.
-    run: f32,
+    pub run: f32,
     /// How thick the whole rope is here (its radius, m).
-    rope: f32,
+    pub rope: f32,
 }
 
 /// A place where a rope gathers into a hanging drop.
@@ -425,7 +425,7 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
 }
 
 /// A distance field on a grid, and which bead is nearest to each point.
-struct Field {
+pub(super) struct Field {
     low: Vec3,
     cell: f32,
     size: [usize; 3],
@@ -433,12 +433,12 @@ struct Field {
     near: Vec<u32>,
 }
 
-const NOBODY: u32 = u32::MAX;
+pub(super) const NOBODY: u32 = u32::MAX;
 /// The most points a field has; over that its cells are made larger.
 const POINTS: f32 = 3_000_000.0;
 
 impl Field {
-    fn of(threads: &[Vec<Bead>], cell: f32) -> Self {
+    pub(super) fn of(threads: &[Vec<Bead>], cell: f32) -> Self {
         let (mut low, mut high) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
         for bead in threads.iter().flatten() {
             low = low.min(bead.at - bead.thick);
@@ -458,6 +458,19 @@ impl Field {
             size,
             far: vec![f32::MAX; points],
             near: vec![NOBODY; points],
+        }
+    }
+
+    /// Makes it the distance `far` of every point.
+    pub(super) fn fill(&mut self, far: impl Fn(Vec3) -> f32) {
+        for z in 0..self.size[2] {
+            for y in 0..self.size[1] {
+                for x in 0..self.size[0] {
+                    let at = self.point([x, y, z]);
+                    let p = Vec3::new(x as f32, y as f32, z as f32);
+                    self.far[at] = far(self.low + p * self.cell);
+                }
+            }
         }
     }
 
@@ -509,7 +522,7 @@ impl Field {
     }
 
     /// The field and its slope at `p`.
-    fn at(&self, p: Vec3) -> (f32, Vec3) {
+    pub(super) fn at(&self, p: Vec3) -> (f32, Vec3) {
         let g = (p - self.low) / self.cell;
         let base = g.floor().max(Vec3::ZERO);
         let f = g - base;
@@ -530,7 +543,7 @@ impl Field {
 
     /// Its skin, where it is 0: one corner in every cell it goes through
     /// (surface nets), with the bead nearest to it.
-    fn skin(&self) -> (Vec<(Vec3, u32)>, Vec<u32>) {
+    pub(super) fn skin(&self) -> (Vec<(Vec3, u32)>, Vec<u32>) {
         let mut corner_of = vec![NOBODY; self.far.len()];
         let mut corners: Vec<(Vec3, u32)> = Vec::new();
         let step = [1, self.size[0], self.size[0] * self.size[1]];
@@ -636,6 +649,9 @@ pub(super) fn mesh(part: &Part, coat: &Coat) -> Option<Mesh> {
     let mut across = Vec3::ZERO;
     across[part.wide] = 1.0;
     let through = part.way().cross(across);
+    if coil.slab > 0.0 {
+        return Some(super::slime::mesh(part, coil, wide, across, through));
+    }
     let long = part.length() * (coil.to - coil.from);
     let mut ropes = Ropes::default();
     for k in 0..u32::from(coil.strands) {
@@ -753,14 +769,14 @@ mod tests {
             let steel = Mesh::from(Cuboid::new(0.01, length, wide))
                 .translated_by(Vec3::Y * (0.1 + length * 0.5));
             let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
-            for turns in [0.0, 2.2] {
+            for (turns, slab) in [(0.0, 0.0), (2.2, 0.0), (0.0, 0.1)] {
                 let mut coat = crate::spell_vfx::registry::Registry::embedded()
                     .glows()
                     .iter()
                     .find_map(|glow| glow.coat.filter(|coat| coat.coil.is_some()))
                     .unwrap();
                 let coil = coat.coil.as_mut().unwrap();
-                coil.turns = turns;
+                (coil.turns, coil.slab, coil.strings) = (turns, slab, 5);
                 coil.from = 0.12;
 
                 let liquid = mesh(&part, &coat).unwrap();
