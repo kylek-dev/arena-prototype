@@ -1,8 +1,13 @@
-// Ashen Shroud: flakes of ash that come off the blade, lift and flutter (ADR
-// 0200, `air.rs`): sixteen painted ones (scripts/vfx/ashen_flakes.py), four by
-// four. Each card is one flake after another: it loosens on an edge, rises
-// slowly, swings from side to side and turns over as paper does, and crumbles.
-import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
+// Ashen Shroud: a storm of ash that turns round the blade (ADR 0200, `air.rs`).
+// Two cards behind and one before are its smoke, simulated (scripts/vfx/
+// ashen-shroud_air.py), 24 pictures that loop, eight by three: R light on the
+// half behind the blade, G its cover, B and A the same of the half before it. Two
+// are filled with many flakes that go round with it, small and far. The rest are
+// single flakes that come off the blade, lift and flutter: each loosens on an
+// edge, rises slowly, swings from side to side and turns over as paper does, and
+// crumbles. The sixteen painted ones (scripts/vfx/ashen_flakes.py) lie under
+// the smoke, eight by two.
+import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals, lights};
 
 struct Air {
@@ -36,6 +41,9 @@ struct VertexOutput {
     @location(2) @interpolate(flat) state: vec2<f32>,
     // Which way it faces.
     @location(3) @interpolate(flat) face: vec3<f32>,
+    // What it is: 0 a flake, 1 smoke behind, 2 smoke before, 3 flakes behind, 4
+    // flakes before; a number of its own; the sheet's length over its width.
+    @location(4) @interpolate(flat) kind: vec3<f32>,
 };
 
 // A number from 0 to 1 for any other.
@@ -43,8 +51,52 @@ fn chance(n: f32) -> f32 {
     return fract(sin(n * 12.9898 + 4.13) * 43758.547);
 }
 
+const SHEETS: f32 = 5.0;
+
+// A sheet through the storm, along the blade and turned about it to the eye.
+fn storm(v: Vertex) -> VertexOutput {
+    let model = get_world_from_local(v.instance);
+    let before = get_previous_world_from_local(v.instance);
+    let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
+    let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
+    let long = length(blade);
+    let own = f32(get_tag(v.instance) & 1023u) * 0.731;
+    var kind = array<f32, 5>(1.0, 1.0, 3.0, 2.0, 4.0);
+    let what = kind[u32(v.card.x)];
+    let front = step(1.5, what) * (1.0 - step(2.5, what)) + step(3.5, what);
+    let eye = normalize(view.world_position - heel - blade * 0.5);
+    let raw = cross(blade, eye);
+    let side = raw / max(length(raw), 1e-4);
+    let wide = 0.109 + 0.215 * long;
+    // The smoke behind is two sheets, one for each half of the blade.
+    let half = step(v.card.x, 1.5);
+    let high = mix(0.6 * long + 0.03, 0.4 * long + 0.04, half);
+    let middle = 0.5 + half * mix(-0.22, 0.24, v.card.x);
+    let at = middle + v.corner.y * 0.5 * high / long;
+    // It hangs behind who carries it, more where the blade goes faster.
+    let spot = v.heel + v.blade * at;
+    let went = ((model * vec4<f32>(spot, 1.0)) - (before * vec4<f32>(spot, 1.0))).xyz / clamp(globals.delta_time, 0.004, 0.05);
+    let fast = length(went);
+    let behind = -went / max(fast, 1e-4) * min(fast * 0.045, 0.24);
+    let world = heel + blade * middle + blade / long * high * v.corner.y + side * wide * v.corner.x
+        + eye * wide * mix(-0.22 - 0.08 * v.card.x, 0.22, front) + behind;
+
+    var out: VertexOutput;
+    out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+    // The second mirrored, so that the two are not alike.
+    out.at = v.corner * select(vec2<f32>(1.0), vec2<f32>(-1.0, 1.0), v.card.x > 0.5 && v.card.x < 1.5);
+    out.cell = vec2<f32>((globals.time * 8.5 + own + v.card.x * 9.0) % 24.0, 0.0);
+    out.state = vec2<f32>(globals.time + own, 0.0);
+    out.face = eye;
+    out.kind = vec3<f32>(what, own + v.card.x, high / wide);
+    return out;
+}
+
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
+    if v.card.x < SHEETS - 0.5 {
+        return storm(v);
+    }
     let model = get_world_from_local(v.instance);
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
@@ -93,21 +145,115 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.cell = vec2<f32>(which % 4.0, floor(which / 4.0));
     out.face = cross(first, second);
     out.state = vec2<f32>(smoothstep(0.72, 1.0, age), chance(me + 15.0) * (1.0 - gone));
+    out.kind = vec3<f32>(0.0);
     return out;
+}
+
+fn picture(number: f32, at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let n = floor(number) % 24.0;
+    let found = textureSampleGrad(art, art_sampler, (vec2<f32>(n % 8.0, floor(n / 8.0)) + clamp(at, vec2<f32>(0.004), vec2<f32>(0.996))) * vec2<f32>(0.125, 0.25), dx, dy);
+    // Numbers, though the file is read as a picture.
+    return vec4<f32>(pow(found.rgb, vec3<f32>(0.4545)), found.a);
+}
+
+// One of the sixteen, by its row and column in the old order of four by four.
+fn flake(cell: vec2<f32>, inside: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let n = cell.y * 4.0 + cell.x;
+    let place = vec2<f32>(n % 8.0, 6.0 + floor(n / 8.0));
+    return textureSampleGrad(art, art_sampler, (place + clamp(inside, vec2<f32>(0.01), vec2<f32>(0.99))) * 0.125, dx * 0.125, dy * 0.125);
+}
+
+// The day on it: of the brightest light, no more than soot and ash give back.
+// (Not light 0: that is the weak fill where the sun casts shadows, and the sun
+// itself in WebGL2.)
+fn daylight() -> vec3<f32> {
+    var most = vec3<f32>(0.0);
+    for (var i = 0u; i < lights.n_directional_lights; i += 1u) {
+        let one = lights.directional_lights[i].color.rgb;
+        most = select(most, one, one.g > most.g);
+    }
+    let day = most * view.exposure * 0.318;
+    return day * min(1.0, 0.125 / max(day.g, 1e-5));
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let inside = in.at * vec2<f32>(0.5, -0.5) + 0.5;
-    let painted = textureSample(art, art_sampler, (in.cell + inside) * 0.25).rgb;
+    let dx = dpdx(inside);
+    let dy = dpdy(inside);
+    let sunlight = daylight();
+    let sky = lights.ambient_color.rgb * view.exposure;
+    if in.kind.x > 0.5 && in.kind.x < 2.5 {
+        let share = vec2<f32>(0.125, 0.25);
+        let ash = mix(picture(in.cell.x, inside, dx * share, dy * share), picture(in.cell.x + 1.0, inside, dx * share, dy * share), fract(in.cell.x));
+        let front = in.kind.x > 1.5;
+        let lit = select(ash.r, ash.b, front);
+        // Ragged and soft all round: no end of a sheet shows.
+        let t = in.state.x;
+        let low = abs(in.at.y) + 0.13 * sin(in.at.x * 4.0 + t * 0.7 + in.kind.y) + 0.07 * sin(in.at.x * 11.0 - t) + 0.2 * in.at.x * in.at.x;
+        let out_ = abs(in.at.x) + 0.1 * sin(in.at.y * 6.0 - t * 0.8 + in.kind.y) + 0.05 * sin(in.at.y * 15.0 + t) + 0.22 * low * low;
+        let ends = smoothstep(1.0, 0.55, low) * smoothstep(1.0, 0.68, out_);
+        let much = select(ash.g * 0.96, ash.a * ash.a * 0.3, front) * ends;
+        let day = pow(lit, 1.15);
+        let gray = sunlight * vec3<f32>(0.85, 0.98, 1.22) * (0.028 + 0.66 * day) + sky * (0.06 + 0.275 * day);
+        return vec4<f32>(gray * much, much);
+    }
+    if in.kind.x > 2.5 {
+        // Flakes that go round the blade at four distances, seen from the
+        // side: they hurry through the middle and turn edge-on at the sides.
+        // Their ways are bent and tilted, and they come in gusts: no ring shows.
+        let front = in.kind.x > 3.5;
+        let way = select(-1.0, 1.0, front);
+        var sum = vec4<f32>(0.0);
+        for (var k = 0.0; k < 3.5; k += 1.0) {
+            let bend = in.at.y * (2.3 + 0.9 * k) + in.state.x * (0.5 + 0.13 * k) + in.kind.y + k * 2.1;
+            let ring = (0.36 + 0.17 * k) * (1.0 + 0.13 * sin(bend) + 0.06 * sin(bend * 2.7));
+            let off = in.at.x / ring;
+            if abs(off) > 0.985 {
+                continue;
+            }
+            let many = 4.0 + 1.0 * k;
+            // (Not by the bent way: that would draw the flakes long.)
+            let rows = in.kind.z * 2.0 * many / (3.1416 * (0.36 + 0.17 * k));
+            let lattice = vec2<f32>((asin(off) / 3.1416 + 0.5) * many + way * in.state.x * many * (0.42 - 0.05 * k),
+                inside.y * rows + off * (0.75 - 0.5 * k) + in.state.x * (0.28 + 0.12 * k) + 7.3 * k);
+            let id = floor(lattice);
+            let me = id.x * 3.17 + id.y * 7.91 + k * 31.7 + select(0.0, 57.0, front);
+            // More near the blade's middle, none at the ends.
+            let gust = 0.3 * sin(id.y * 0.9 + id.x * 1.7 + k * 2.4) + 0.12;
+            if chance(me) > 0.72 + gust - 0.6 * pow(abs(in.at.y), 3.0) {
+                continue;
+            }
+            let size = 0.08 + 0.27 * pow(chance(me + 1.0), 2.8);
+            let beat = in.state.x * (1.4 + 2.0 * chance(me + 2.0)) + 6.283 * chance(me + 3.0);
+            let spot = vec2<f32>(0.5) + (vec2<f32>(chance(me + 4.0), chance(me + 5.0)) - 0.5) * (0.9 - 2.0 * size) + vec2<f32>(sin(beat), cos(beat * 1.3)) * 0.04;
+            let turn = 6.283 * chance(me + 6.0) + beat * 0.6;
+            let tip = max(abs(cos(beat * 0.7)), 0.18);
+            let d = (lattice - id - spot) / size;
+            // Torn: each bent its own way, some long and narrow.
+            let slim = mix(0.55, 1.0, chance(me + 8.0));
+            let flat_ = vec2<f32>(d.x * cos(turn) + d.y * sin(turn), (d.y * cos(turn) - d.x * sin(turn)) / (tip * slim));
+            let local = flat_ + vec2<f32>(0.0, 0.3 * (chance(me + 9.0) - 0.5) * flat_.x * flat_.x);
+            if max(abs(local.x), abs(local.y)) > 1.0 {
+                continue;
+            }
+            var pick = array<f32, 8>(9.0, 4.0, 10.0, 1.0, 6.0, 8.0, 13.0, 14.0);
+            let n = pick[u32(chance(me + 7.0) * 7.99)];
+            let step_ = many / size * 0.5;
+            let found = flake(vec2<f32>(n % 4.0, floor(n / 4.0)), local * 0.5 + 0.5, vec2<f32>(length(dx) * step_, 0.0), vec2<f32>(0.0, length(dx) * step_));
+            let bright = (0.35 + 0.65 * tip) * mix(0.45, 1.0, k / 3.0) * select(0.75, 1.0, front);
+            let light = vec3<f32>(max(found.g * 0.5, 0.05)) * (sunlight + sky) * air.look.x * bright;
+            let solid = found.a * (1.0 - smoothstep(0.86, 0.985, abs(off)));
+            sum = vec4<f32>(light * solid, solid) + sum * (1.0 - solid);
+        }
+        return sum;
+    }
+    let painted = flake(in.cell, inside, dx, dy).rgb;
     let most = max(painted.r, max(painted.g, painted.b));
     // Its thin places go first.
     let left = in.state.x * 0.5;
     let solid = smoothstep(0.004 + left, 0.012 + left * 1.25, most);
-    let sun = lights.directional_lights[0].color.rgb * view.exposure * 0.318
-        * (0.65 + 0.35 * abs(dot(in.face, lights.directional_lights[0].direction_to_light)));
-    let sky = lights.ambient_color.rgb * view.exposure;
-    let red = max(painted.r - painted.g * 1.25, 0.0) * in.state.y;
-    let light = vec3<f32>(max(painted.g * 0.5, 0.08)) * (sun + sky + 0.02) * air.look.x + vec3<f32>(1.0, 0.14, 0.015) * red * 9.0;
+    let sun = sunlight * (0.65 + 0.35 * abs(dot(in.face, lights.directional_lights[0].direction_to_light)));
+    let light = vec3<f32>(max(painted.g * 0.5, 0.08)) * (sun + sky + 0.02) * air.look.x;
     return vec4<f32>(light, 1.0) * solid;
 }
