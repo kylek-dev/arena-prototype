@@ -89,10 +89,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let pure = max(art_low - least * 0.75, vec3<f32>(0.0));
     // Cold light runs in along the edge, brightest on the very edge.
     let rim = (0.35 * smoothstep(0.45, 1.0, side) + 1.3 * smoothstep(0.82, 1.0, side)) * (0.45 + 0.55 * max(frost, 1.0 - near));
+    let violet = smoothstep(0.02, 0.14, art_low.b - art_low.g) * (1.0 - frost) * 0.3 * breath;
     let graze = pow(1.0 - clamp(dot(pbr.N, pbr.V), 0.0, 1.0), 3.0);
     let light = mix(pure, ICE * 0.4, 0.25) * glow * 2.0 * breath * inside.look.x
         + mix(ICE, vec3<f32>(0.85, 0.96, 1.0), 0.45) * rim * inside.look.y
         + ICE * 0.05 * inside.look.x
+        // The painting's quiet violet, which the light would drown.
+        + vec3<f32>(0.62, 0.34, 1.0) * violet * inside.look.x
         + ICE * graze * 0.12 * inside.look.y;
 
     var out: FragmentOutput;
