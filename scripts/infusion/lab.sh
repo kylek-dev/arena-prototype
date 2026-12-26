@@ -23,10 +23,13 @@ cp "$here"/lab.mjs "$work/"
 # with the settings above.
 drive() {
   cp "$here/$1" "$work/"
-  python3 -I - "$PORT" "$GLOW" "$VERSION" "$RENDERER" "$3" > "$work/job.json" <<'PY'
-import json, sys
-port, glow, version, renderer, more = sys.argv[1:]
-print(json.dumps({"port": int(port), "glow": glow, "version": version, "renderer": renderer, **json.loads(more)}))
+  python3 -I - "$PORT" "$GLOW" "$VERSION" "$RENDERER" "$3" "$root/web/dev/infusion-looks.ts" > "$work/job.json" <<'PY'
+import json, re, sys
+port, glow, version, renderer, more, looks = sys.argv[1:]
+# The game's camera, a little from the side.
+metres, pitch = re.search(r"GAME_VIEW = \{ distance: ([\d.]+), pitch: ([\d.]+) \}", open(looks).read()).groups()
+print(json.dumps({"port": int(port), "glow": glow, "version": version, "renderer": renderer,
+                  "gameView": f"0.35,{pitch},{metres}", **json.loads(more)}))
 PY
   (cd "$work" && timeout "$2" "$NODE" "$1")
 }

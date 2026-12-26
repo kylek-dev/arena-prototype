@@ -20,7 +20,7 @@ export async function lab(b, { width, height, ...look }) {
     Element.prototype.requestPointerLock = async () => {};
   });
   page.bad = [];
-  page.on("console", (m) => /ERROR|panicked/.test(m.text()) && page.bad.push(m.text().slice(0, 400)));
+  page.on("console", (m) => /ERROR|panicked|\.wesl/.test(m.text()) && page.bad.push(m.text().slice(0, 400)));
   page.on("pageerror", (e) => page.bad.push(String(e).slice(0, 300)));
   const q = new URLSearchParams({
     glow: look.glow ?? job.glow,
@@ -30,7 +30,10 @@ export async function lab(b, { width, height, ...look }) {
     background: look.background || "stone",
     motion: look.motion || "still",
   });
-  if (look.view) q.set("view", look.view);
+  // In the address, never by its button: the lab moves close once the engine has
+  // measured the weapon, which undid the button in the slower renderer.
+  const view = look.far ? job.gameView : look.view;
+  if (view) q.set("view", view);
   await page.goto(`http://127.0.0.1:${job.port}/dev/infusions.html?${q}`);
   await page
     .waitForFunction(
@@ -42,7 +45,6 @@ export async function lab(b, { width, height, ...look }) {
       { timeout: 40000 },
     )
     .catch(() => page.bad.push("the engine never started"));
-  if (look.far) await page.getByText("Game distance").click();
   return page;
 }
 
