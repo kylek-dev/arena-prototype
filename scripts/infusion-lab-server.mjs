@@ -108,9 +108,10 @@ export function infusionLabServer(root = repositoryRoot, env = process.env) {
       if (env.INFUSION_LAB !== "1") return;
       const others = versions(env.INFUSION_LAB_VERSIONS);
       server.middlewares.use(infusionLabMiddleware(root, env.INFUSION_LAB_NAME || "Today", others));
-      server.watcher.add(
-        [...SOURCES, "assets/textures/infusions", "assets/vfx"].map((file) => path.join(root, file)),
-      );
+      // The folders, not the files: Git and many editors save by putting a new
+      // file in the old one's place, and a watch on the old one ends there.
+      const folders = new Set([...SOURCES.map(path.dirname), "assets/textures/infusions", "assets/vfx"]);
+      server.watcher.add([...folders].map((folder) => path.join(root, folder)));
       const waiting = new Set();
       const saved = async (file) => {
         const what = changed(path.relative(root, file).split(path.sep).join("/"));

@@ -66,9 +66,10 @@ test('sends a saved source whole, never an emptied one, and only when asked for'
   const file = path.join(root, SOURCES[0]);
   await mkdir(path.dirname(file), { recursive: true });
   await copyFile(path.join(repository, SOURCES[0]), file);
+  const watched = [];
   const start = (env) => {
     const sent = [];
-    const watcher = Object.assign(new EventEmitter(), { add() {} });
+    const watcher = Object.assign(new EventEmitter(), { add: (each) => watched.push(...each) });
     const used = [];
     infusionLabServer(root, env).configureServer({
       watcher,
@@ -80,6 +81,8 @@ test('sends a saved source whole, never an emptied one, and only when asked for'
   const off = start({});
   assert.equal(off.used.length + off.watcher.listenerCount('change'), 0);
   const { sent, watcher } = start({ INFUSION_LAB: '1' });
+  // Never a file itself: a watch on it ends when a new one takes its place.
+  assert.ok(watched.length > 0 && watched.every((each) => !path.extname(each)));
   const save = async (text) => {
     await writeFile(file, text);
     watcher.emit('change', file);
