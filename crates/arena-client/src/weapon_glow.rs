@@ -635,7 +635,7 @@ pub(crate) fn dress(
                     // Not one kept for every number a slider went through.
                     glows
                         .frozen
-                        .retain(|(model, part, _), _| (&*model, *part) != (&key.0, key.1));
+                        .retain(|(model, part, _), _| (model, *part) != (&key.0, key.1));
                     glows.frozen.insert(key, coat.clone());
                     Some(coat)
                 }) else {
