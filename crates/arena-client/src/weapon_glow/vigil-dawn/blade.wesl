@@ -26,6 +26,13 @@ const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
 // How deep the light lies under the leaf, in strip widths.
 const DEEP: f32 = 0.045;
 
+// Where a place on the strip lies in the paintings: two strips side by side,
+// one going on where the other ends.
+fn packed(uv: vec2<f32>) -> vec2<f32> {
+    let second = floor(fract(uv.y * 0.5) * 2.0);
+    return vec2<f32>((clamp(uv.x, 0.004, 0.996) + second) * 0.5, uv.y);
+}
+
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     // Every derivative first: browsers refuse one after a branch.
@@ -33,6 +40,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let dy = dpdy(in.world_position.xyz);
     let ux = dpdx(in.uv);
     let uy = dpdy(in.uv);
+    let gx = ux * vec2<f32>(0.5, 1.0);
+    let gy = uy * vec2<f32>(0.5, 1.0);
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -49,26 +58,28 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let b = along / max(length(along), 1e-6);
 
     let slide = vec2<f32>(dot(pbr.V, a), dot(pbr.V, b)) / max(dot(pbr.V, normal), 0.4);
-    let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
+    let top = textureSampleGrad(emissive_texture, emissive_sampler, packed(in.uv), gx, gy);
     let under = in.uv - slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y / 1.9) * DEEP * inside.look.w * top.g;
-    let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
+    let low = textureSampleGrad(emissive_texture, emissive_sampler, packed(under), gx, gy);
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, packed(in.uv), gx, gy).rgb;
 
     let texel = max(length(ux * TEXELS), length(uy * TEXELS) * 0.6);
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
     let h = vec2<f32>(
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).r,
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, packed(in.uv + vec2<f32>(step.x, 0.0)), gx, gy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, packed(in.uv - vec2<f32>(step.x, 0.0)), gx, gy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, packed(in.uv + vec2<f32>(0.0, step.y)), gx, gy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, packed(in.uv - vec2<f32>(0.0, step.y)), gx, gy).r,
     );
     pbr.N = normalize(normal - (a * h.x + b * h.y) * 2.4 * inside.look.z * near);
     // Worn leaf shines, scorched leaf does not.
     let gold = smoothstep(0.08, 0.4, art.r);
-    pbr.material.base_color = vec4<f32>(pow(art, vec3<f32>(1.2)) * vec3<f32>(1.5, 1.42, 1.25), 1.0);
-    pbr.material.metallic = 0.6 * gold;
-    pbr.material.perceptual_roughness = mix(0.85, 0.36, gold);
+    // Yellow metal, not amber: darker than it is painted, in the same hue.
+    let bright = dot(art, vec3<f32>(0.3, 0.6, 0.1));
+    pbr.material.base_color = vec4<f32>(art * pow(bright, 0.42) * vec3<f32>(1.75, 1.76, 1.25), 1.0);
+    pbr.material.metallic = 0.82 * gold;
+    pbr.material.perceptual_roughness = mix(0.9, 0.3, gold);
     let lit = apply_pbr_lighting(pbr);
 
     let t = globals.time;
@@ -84,7 +95,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let crack = (white + amber) * much * mix(1.35, 1.0, near);
     // What stands by a crack is lit from it, its raised lips most of all.
     let lip = clamp(top.r - 0.45, 0.0, 0.5) * 2.0;
-    let by = art * vec3<f32>(3.4, 2.5, 1.15) * top.b * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
+    let by = pow(art, vec3<f32>(1.3)) * vec3<f32>(2.5, 2.2, 1.0) * top.b * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
     let edge = smoothstep(0.86, 1.0, abs(in.uv_b.y));
     // Its last few centimeters stay dark: no glowing dot at the point.
     let tip = smoothstep(0.96, 0.84, far);
