@@ -225,6 +225,8 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 
 `assets/textures/infusions/rime-color.png` (SHA-256 `6ba2ff104b463be0a1523a034af2548f60bbae688beff194821c16ea55be88d6`) and `rime-data.png` (`576cc82ade8fe6a706f497a8265a383292fe20ef9c2c1784ec615ce4759d66be`): one flat painting of frosted steel, generated with Gemini (Nano Banana) on the user's subscription from a reference picture the user had made with Gemini, chosen by the user, then joined to its mirror image and split into colour, height, light and frost by `scripts/vfx/pack_rime.py` (ADR 0200). The painting and the reference are kept outside the repository.
 
+`assets/textures/infusions/fringe.png` (SHA-256 `bff87941673723a2c410e1f7b87706289e0b1defcf7af3c13d466ddee8b5e934`): frost feathers on black, generated with Gemini (Nano Banana) on the user's subscription, with a piece of the user's reference picture as its guide, chosen by the user from a mockup; cut, calmed and joined to its mirror image by `scripts/vfx/pack_fringe.py` (row 737). The painting is kept outside the repository.
+
 ## Spell effect textures and shapes (2026-12-17)
 
 `assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
