@@ -553,7 +553,7 @@ pub(crate) fn dress(
             if let (Some(rime), Some(ices)) = (&look.rime, ices.as_deref_mut()) {
                 let Some(mesh) = glows.frozen.get(&key).cloned().or_else(|| {
                     let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
-                    let mesh = meshes.add(rime::mesh(blade, &part)?);
+                    let mesh = meshes.add(rime::mesh(blade, to_weapon, &part)?);
                     glows.frozen.insert(key, mesh.clone());
                     Some(mesh)
                 }) else {
