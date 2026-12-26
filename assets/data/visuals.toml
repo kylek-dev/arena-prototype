@@ -503,7 +503,7 @@ grime = 0.25
 halo = 0.0
 halo_width = 0.3
 rag = 0.9
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.8, 0.27, 1.0, 1.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.8, 0.245, 1.0, 1.0] }
 cover = 0.95
 torn = 0.8
 flow = 0.05

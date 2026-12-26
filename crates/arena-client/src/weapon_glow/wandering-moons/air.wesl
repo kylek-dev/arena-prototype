@@ -109,9 +109,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.sun = vec4<f32>(0.0);
     let was = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * 0.6, 1.0)).xyz;
     let moved = (heel + blade * 0.6 - was) / max(globals.delta_time, 0.004);
-    let drag = -moved * 0.055;
+    let drag = -moved * 0.022;
     var lag = vec2<f32>(dot(drag, r.u) / dot(r.u, r.u), dot(drag, r.v) / dot(r.v, r.v));
-    lag *= min(1.0, 0.42 / max(length(lag), 1e-4));
+    lag *= min(1.0, 0.26 / max(length(lag), 1e-4));
     out.start = 0.0;
     out.turn = vec2<f32>(1.0, 0.0);
     if !is_ring {
@@ -139,7 +139,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         // A swing blurs it away; what it sheds lies along the path instead.
         let speed = length(moved);
         out.beside = vec3<f32>(dot(from_blade, out_way / max(length(out_way), 1e-4)) / half, dot(from_blade, eye) / half,
-            1.0 - 0.5 * smoothstep(6.0, 12.0, speed));
+            1.0 - 0.5 * smoothstep(9.0, 18.0, speed));
         // The same cold light from the side as on the moons.
         let right = normalize(cross(view.world_from_view[1].xyz, eye));
         let light = normalize(right * 0.76 + cross(eye, right) * 0.46 + eye * 0.42);

@@ -104,9 +104,9 @@ fn vertex(v: Vertex) -> VertexOutput {
         let was = (before * vec4<f32>(v.heel + v.blade * 0.6, 1.0)).xyz;
         let moved = (heel + blade * 0.6 - was) / max(globals.delta_time, 0.004);
         let speed = length(moved);
-        let drag = -moved * 0.075 / reach;
+        let drag = -moved * 0.04 / reach;
         var lag = vec2<f32>(dot(drag, x_way), dot(drag, normalize(side * cos(lean) - up * sin(lean))) / open);
-        lag *= min(1.0, 0.75 / max(length(lag), 1e-4));
+        lag *= min(1.0, 0.5 / max(length(lag), 1e-4));
         let at = v.corner * (1.0 + length(lag));
         let world = hole + (x_way * at.x + y_way * at.y) * reach - eye * wide * 0.35;
         out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
@@ -114,7 +114,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         // Across from the blade, and before it (below 0 behind).
         out.at = vec2<f32>(at.x * sin(lean) + at.y * cos(lean) * open, at.y * sqrt(1.0 - open * open)) * reach / wide;
         out.now = vec4<f32>(2.0, seed, wide / reach, 0.0);
-        out.lag = vec4<f32>(lag, 1.0 - 0.75 * smoothstep(4.5, 9.0, speed), k);
+        out.lag = vec4<f32>(lag, 1.0 - 0.75 * smoothstep(9.0, 18.0, speed), k);
         return out;
     }
     if (v.card.x < 0.5) {

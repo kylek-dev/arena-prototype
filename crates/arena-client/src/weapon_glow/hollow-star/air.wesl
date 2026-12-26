@@ -85,9 +85,9 @@ fn vertex(v: Vertex) -> VertexOutput {
         // Dust is slower than steel.
         let was = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * place, 1.0)).xyz;
         let moved = (heel + blade * place - was) / max(globals.delta_time, 0.004);
-        let late = moved * (0.03 + 0.014 * c);
-        middle -= late * min(1.0, 0.5 * long / max(length(late), 1e-4));
-        let shows = smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.86, age) * (1.0 - 0.8 * smoothstep(4.5, 9.0, length(moved)));
+        let late = moved * (0.010 + 0.005 * c);
+        middle -= late * min(1.0, 0.20 * long / max(length(late), 1e-4));
+        let shows = smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.86, age) * (1.0 - 0.8 * smoothstep(9.0, 18.0, length(moved)));
         // Its bright side to the split.
         let which = select(0.0, 1.0, q.w > 0.45);
         let roll = (q.w - 0.5) * 1.3 + (age - 0.5) * 0.16;
@@ -97,7 +97,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         // And drawn out along the way it is carried.
         let speed = length(moved);
         let carried = moved / max(speed, 1e-4);
-        let world = middle + flat_ + carried * dot(flat_, carried) * min(speed * 0.11, 0.65);
+        let world = middle + flat_ + carried * dot(flat_, carried) * min(speed * 0.07, 0.55);
         out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
         out.at = v.corner * vec2<f32>(-hand, select(1.0, -1.0, q.x > 0.5));
         out.now = vec2<f32>(shows * select(1.0, 0.36, before_it), size / wide);
