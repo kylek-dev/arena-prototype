@@ -103,6 +103,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let thick = max(mixed.r - (1.0 - in.film.z) * 0.75 - 0.07, 0.0);
     let rim = smoothstep(0.05, 0.17, thick);
     let lean = (mixed.gb * 2.0 - 1.0) * vec2<f32>(1.0, -1.0);
+    // Red only where a sheet is thin and flat, not where a thick one ends.
+    let thin = 1.0 - smoothstep(0.35, 0.85, length(lean));
     let see = normalize(view.world_position - in.world);
     let n = normalize(in.right * lean.x + in.up * lean.y + see * sqrt(max(1.0 - dot(lean, lean), 0.06)));
     // What so much blood lets through: near black where it is thick.
@@ -118,6 +120,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let window = pow(smoothstep(0.80, 1.0, mirrored.y), 2.0);
     let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + see)), 0.0, 1.0), 120.0);
     let wet = vec3<f32>(0.9, 0.80, 0.80) * day * window * 0.34 + daylight * glint * 0.55;
-    let cover = rim * clamp(0.62 + deep * 0.5, 0.0, 0.97);
-    return vec4<f32>((behind * clear * vec3<f32>(1.0, 0.25, 0.25) + vec3<f32>(0.021, 0.0003, 0.0008) * (0.6 + 0.8 * clamp(n.y, 0.0, 1.0)) + wet * smoothstep(0.10, 0.26, thick)) * rim * air.look.x, cover);
+    let cover = rim * clamp(0.62 + deep * 0.5 + 0.3 * (1.0 - thin), 0.0, 0.97);
+    return vec4<f32>(((behind * clear * vec3<f32>(0.85, 0.2, 0.2) + vec3<f32>(0.027, 0.0004, 0.0009) * (0.6 + 0.8 * clamp(n.y, 0.0, 1.0))) * mix(0.5, 1.0, thin) + wet * smoothstep(0.10, 0.26, thick)) * rim * air.look.x, cover);
 }
