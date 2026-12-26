@@ -576,7 +576,9 @@ rim = 0.2
 veil = 0.96
 heart = 1.2
 grime = 0.9
-halo = 1.6
+trail = { emit = ["gw-ashen-wake"], speed = 7.5 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.9, reach = 1.0, tall = 0.5, long = 3.2, open = 0.5, from = 0.03, cards = 16, air = 1.5 }
+halo = 0.0
 halo_width = 0.25
 rag = 1.0
 cover = 0.95
@@ -585,9 +587,8 @@ flow = 0.03
 pulse = [0.5, 0.8]
 dark = 0.9
 drift = 0.25
-trail = { emit = ["gw-rag-dark"], speed = 7.5 }
-light = { brightness = 0.0045, range = 1.7, flicker = 0.6, flicker_rate = 4.0 }
-shed = [{ emit = ["gw-dark-wisps", "gw-ash"] }]
+light = { brightness = 0.0025, range = 1.4, flicker = 0.4, flicker_rate = 0.5 }
+shed = [{ emit = ["gw-ashen-smoke", "gw-ashen-smoke-well"], fog = true }, { emit = ["gw-ashen-dust"] }]
 
 # Scrivened Steel (rare): letters cut deep and burnt into blackened steel
 # by a bad hand, some white hot, some dying, some dead; burnt flakes lift
@@ -950,27 +951,6 @@ dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
 
-# Ash coming off a charred blade, and some of it still alight.
-[emitters.gw-ash]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-rate = 9
-life = [0.45, 0.9]
-speed = [0.06, 0.22]
-gravity = 0.12
-drag = 0.8
-spin = [-3.0, 3.0]
-size = [0.034, 0.024]
-size_jitter = 0.6
-color = ["obsidian-9", "obsidian-6"]
-hot = "glow"
-brightness = [1.0]
-alpha = [0.0, 0.95, 0.8, 0.0]
-
 # Soot curling off it, torn, black against the light.
 
 [emitters.gw-soot]
@@ -1257,6 +1237,97 @@ color = ["leaf-3"]
 hot = "glow"
 brightness = [1.1]
 alpha = [0.95, 0.95, 0.0]
+
+# Charcoal smoke, thick and slow, behind the blade.
+
+[emitters.gw-ashen-smoke]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.012
+direction = "up"
+cone = 14.0
+rate = 9
+life = [0.75, 0.9]
+speed = [0.08, 0.16]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.100, 0.140, 0.180]
+size_jitter = 0.35
+color = ["hair-dark-grey", "hair-dark-grey", "hair-dark-grey"]
+hot = "hair-dark-grey"
+wash = 0.3
+brightness = [1.9, 1.6, 1.2]
+alpha = [0.0, 0.95, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-ashen-smoke-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.012
+direction = "up"
+cone = 14.0
+rate = 9
+life = [0.75, 0.9]
+speed = [0.08, 0.16]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.100, 0.140, 0.180]
+size_jitter = 0.35
+color = ["hair-dark-grey", "hair-dark-grey", "hair-dark-grey"]
+hot = "hair-dark-grey"
+wash = 0.3
+brightness = [1.9, 1.6, 1.2]
+alpha = [0.0, 0.95, 0.75, 0.0]
+nearer = -0.07
+
+# Ash as fine as dust hanging in it; it gives no light.
+
+[emitters.gw-ashen-dust]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "up"
+cone = 90.0
+rate = 22
+life = [0.6, 0.9]
+speed = [0.02, 0.12]
+gravity = -0.12
+drag = 0.6
+spin = [-2.0, 2.0]
+size = [0.006, 0.0045]
+size_jitter = 0.8
+color = ["hair-dark-grey", "hair-dark-grey"]
+hot = "hair-dark-grey"
+brightness = [1.3]
+alpha = [0.0, 0.9, 0.7, 0.0]
+nearer = 0.02
+
+# What a swing leaves: a puff of ash. It fades before it tears into threads.
+
+[emitters.gw-ashen-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.14, 0.0]
+life = [0.06, 0.06]
+size = [0.32, 0.28, 0.24]
+tip = 0.12
+uv_metres = 0.7
+color = ["hair-dark-grey"]
+hot = "hair-dark-grey"
+brightness = [0.9, 0.8, 0.7]
+alpha = [0.36, 0.18, 0.0]
+dissolve = [0.2, 0.3, 0.45]
+noise_scale = 3.0
+tail_dissolve = 0.35
 
 # Burnt flakes lifting off cut letters, going out as they turn.
 [emitters.gw-burnt-flakes]
