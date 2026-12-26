@@ -770,9 +770,9 @@ trail = { emit = ["gw-rag"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.55, flicker_rate = 8.0 }
 shed = [{ emit = ["gw-ghost-scraps", "gw-dark-wisps"] }]
 
-# Starless Maw (legendary): a hole in the air at the middle of the blade.
-# Light goes round it in a torn disc and in, scraps are dragged after it,
-# and it is dark round it all. A swing leaves a black tear, lit at its lips.
+# Starless Maw (legendary): black steel with one small hole in it, no wider
+# than half the blade. Thin light and dust stream along the blade and fall
+# in, and what is round it bends. A swing leaves a black tear.
 [glows.glow-starless-maw]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
 lean = { toward = "arcane-5", by = 0.35 }
@@ -784,15 +784,16 @@ rim = 0.5
 veil = 0.98
 heart = 1.2
 grime = 0.95
-halo = 1.5
+halo = 0.0
 halo_width = 0.3
-air = { form = "maw", side = 0.45, down = 0.4, up = 0.4 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 1, air = 1.0, extra = [0.4, 0.42, 0.0, 0.0] }
 cover = 1.0
 torn = 0.9
 flow = 0.05
 pulse = [0.35, 1.2]
 trail = { emit = ["gw-tear"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
+shed = [{ emit = ["gw-maw-dust"], from = 0.36, to = 0.44 }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting off in scraps,
 # and a light too strong for it breaking out behind, through every crack;
@@ -1105,24 +1106,41 @@ noise_scale = 9.0
 tail_dissolve = 0.8
 cover = 0.2
 
-# A black tear where a blade that eats light went, its lips just lit.
+# A black tear where a blade that eats light went, torn at once.
 [emitters.gw-tear]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
 offset = [0.0, -0.3, 0.0]
-life = [0.2, 0.2]
-size = [0.75, 0.6, 0.2]
-tip = 0.15
+life = [0.16, 0.16]
+size = [0.6, 0.45, 0.2]
+tip = 0.2
 uv_metres = 0.6
 color = ["arcane-1", "accent"]
 hot = "glow"
-brightness = [2.0, 1.4, 0.8]
-alpha = [0.97, 0.95, 0.0]
-dissolve = [0.2, 0.46, 0.95]
-noise_scale = 4.5
-edge = 1.6
-tail_dissolve = 0.5
+brightness = [1.0, 0.7, 0.3]
+alpha = [0.8, 0.6, 0.0]
+dissolve = [0.36, 0.56, 0.97]
+noise_scale = 5.5
+edge = 0.8
+tail_dissolve = 0.7
+
+# Grains of dust and light that fall into the hole (ADR 0200).
+[emitters.gw-maw-dust]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.13
+direction = "in"
+rate = 26
+life = [0.3, 0.55]
+speed = [0.14, 0.34]
+size = [0.0035, 0.003, 0.0015]
+size_jitter = 0.7
+color = ["sky-8", "arcane-5"]
+hot = "white"
+brightness = [0.0, 1.2, 3.0]
+nearer = 0.02
 
 # Splinters of light falling into a split blade.
 [emitters.gw-star-splinters]
