@@ -1,6 +1,6 @@
 # Traps and numbers
 
-From building Hoarfrost Creep (ADR 0200). Numbers are where to start, not rules. Read the current value in the file: some were tuned after this was written.
+From building Hoarfrost Creep and the fifteen after it (ADR 0200). Numbers are where to start, not rules. Read the current value in the file: some were tuned after this was written.
 
 ## Blade strip
 
@@ -8,7 +8,8 @@ From building Hoarfrost Creep (ADR 0200). Numbers are where to start, not rules.
 - 768 x 2400, colour as sRGB, data linear: R height, G where light comes out, B how much is covered (white frost). Across is edge to edge whatever the blade's width; it is drawn out 1.9 times along a slim blade so that it repeats less.
 - Bevy's own PBR lights it: arena light and shadow fall on it, which is most of why it looks real. It is opaque, one draw. Emission on top: from the depths, and a rim right on the edge.
 - Mix 0.75 of the flat face normal into the smooth one, so the blade's ridge and bevels still part the light. Look into the depth by sliding the UV along the refracted ray.
-- A strip fades to noise from afar: fade the relief once a texel is under a pixel, and leave one strong reading (a bright edge, a dark core).
+- A strip fades to noise from afar: fade the relief once a texel is under a pixel, and leave one strong reading (a bright edge, a dark core). Grains and stars: larger, fewer and softer from afar; one never smaller than a pixel, only fainter.
+- The greatsword shows every repeat. Two strips side by side, cuts turned and mirrored, pieces of uneven length whose seams are one more crack, or a feature drawn in the shader in blade widths (Cinder Fissure's river).
 - The arena's sun is warm. Cold materials need their red taken down (0.58, 0.84, 1.0).
 - The mesh stands 0.9 mm off the steel and runs 6 mm on into the guard. If the join at the hilt is jagged, the fault is the weapon's marked part: `scripts/weapons/mark_glow.py`, `foot`.
 
@@ -16,6 +17,7 @@ From building Hoarfrost Creep (ADR 0200). Numbers are where to start, not rules.
 
 - A painting on black, 2048 x 256, bottom row on the edge, going round without a join; black adds no light. Premultiplied: adds its light and hides at most 0.4 behind it, or it vanishes over pale stone.
 - Two sheets to an edge, opened like a book (0.42 rad), about 0.38 blade widths high. Height uneven along the blade, bare for the first tenth at the guard.
+- It can also be solid: rock, leaf, crystal (nothing where the painting is black, all else hides what is behind). An even row of anything is a comb: long bare stretches, then one large or a few, each of its own size.
 - White everywhere reads as solid. Coloured and clear where thin, white only on bright rims. The top rows go to nothing, or a clamped texture draws them on.
 
 ## Clouds
@@ -38,6 +40,12 @@ From building Hoarfrost Creep (ADR 0200). Numbers are where to start, not rules.
 ## Shaders
 
 - The material's bind group is literally `@group(3)`; `#{MATERIAL_BIND_GROUP}` does not work in our WESL.
+- **Full lighting costs WebGL2 over three seconds a shader.** The browser stands still while it links each program that holds `apply_pbr_lighting`, and each infusion is one. Found by swapping shaders one by one for a flat color: only the blade's lighting mattered; air, edges and liquid cost nothing. `light.wesl` gives WebGL2 the sun, sky and ambient light alone: 3.4 s became 0.4 s. A liquid or card that needs a glint computes its own small one. WebGPU stops about 0.3 s for each new kind either way.
+- **WGSL reserves words you would use**: `with`, `from`, `target`, `filter`, `patch`, `ref`, `self`, `set`, `smooth`, `active`, `final`. Do not name a variable or a field so.
+- WebGL2 reads no constant array at a changing index: copy it into a `var` first.
+- Two daggers in step give the trick away: add `f32(get_tag(in.instance_index) & 1023u) * 0.731` to the time.
+- What must not smear at a run fades by the blade's own speed: this frame's place against `get_previous_world_from_local`, both ends, over `globals.delta_time`. Pale Procession fades from 0.5 to 1.6 m/s.
+- Matter that hangs or leans (strings, flames) needs the world's down, not the blade's.
 - **Every derivative and every plain `textureSample` before the first branch.** Browsers refuse them after one; after it use `textureSampleGrad`. Native builds do not complain.
 - WebGL2 allows 16 textures in a stage and the PBR shader uses nearly all. New pictures go into slots the material already has (the data strip sits in the emissive slot, with emission black).
 - WebGL2 also keeps only one directional light. Look at both renderers every time.

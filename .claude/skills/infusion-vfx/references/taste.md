@@ -33,6 +33,22 @@ Their words in quotes, December 2026. The general table is in `../../spell-vfx/r
 | Starless Maw's black hole "way too big" | a disc wider than the blade is long | small, at the blade |
 | sliders that "do not change anything" | numbers without a visible effect in the lab | every number shown must do something |
 
+## Not the user's words: named again and again by the lead and the judges, 2026-12-26
+
+From reviewing the other fifteen. The user has not judged those yet.
+
+| Fault | Where | What helped |
+| --- | --- | --- |
+| threads or thin curls that read as hair or eyelashes | flakes, smoke, dust | torn, folded scraps; soft soot; short pieces |
+| flames like a comb | even tongues along an edge | a few large ones of unlike height and girth, low licks, then nothing |
+| flat camouflage pattern | slime painted in patches | real thickness, a round lip, light through the thin parts |
+| craters like bubbles | a clean bright ring round each | one low light worked out with its shadows, broken rims, crowded swarms |
+| pink rims like a wound | the agate round a geode | gray, cream and brown bands of our own |
+| rays like flashlights | hard straight beams from one point | soft fans of thin shafts from many cracks, each at its own pace |
+| clean drawn rings | orbits, the hole | separate grains in clumps with gaps; a thin ring, uneven and torn |
+| long arcs behind a swing | trails | 0.02 to 0.06 s and faint, or none |
+| noise at the game's distance | scratches, grains, stars, small signs | fewer, larger, softer from afar; one strong reading |
+
 ## How they want to work
 
 - One infusion shown well beats four shown small. Large pictures; motion as one joined film.

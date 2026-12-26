@@ -1,143 +1,112 @@
-# ADR 0200: Each infusion has its own shape and movement
+# ADR 0200: Each infusion has its own material, place and movement
 
-Date: 2026-12-25. Status: in progress at the user's request; four of the sixteen were built as a first step; the user found them "more unique each, but not the level of quality the homogenous ones were", and the parts added "low quality, like the lightning looks worse, the blood looks worse". Three of them (Crimson Oath, Thunder Vein, Hoarfrost Creep) were made again from new source art, result pending the user's review (round 9, branch `pass/infusions-2`). **This branch holds a second, bolder variant of those three (round 10), shown beside it: the user chooses.** The rest wait for that. Builds on [ADR 0196](0196-infusions-of-rough-matter.md), whose rough blades, broad soft air and short trails stay.
+Date: 2026-12-25, rewritten 2026-12-26. Status: **Hoarfrost Creep accepted** by the user in the lab and in the game on 2026-12-26. **The other fifteen are proposed**: built the same way, waiting for the user's verdict. None is merged (branch `feat/infusion-set`). Replaces how infusions look in [ADR 0196](0196-infusions-of-rough-matter.md) and the wide soft air of [ADR 0180](0180-infusions-burn-in-soft-air.md). Their rules stay: no bubble, no orb at the tip, a body in front hides the light, no trail at a run.
 
 ## Context
 
 The user, after playing with the infusions of ADR 0196: "infusions are all a very similar effect and style. they are much better now, but are all super similar."
 
-They were: sixteen kinds of rough blade, but round every one the same torn haze of the same width, the same small bits shed, and the same rag behind a swing. At ten metres a blade is about 18 pixels long, its matter cannot be seen, and what is left is one cloud in sixteen hues.
+They were one recipe in sixteen hues: a rough blade, the same torn haze, the same small bits, the same rag behind a swing. From the game's camera a blade is about 18 pixels long; what was left of it was one cloud in sixteen colors.
+
+The first answers were different but worse: "more unique each, but not the level of quality the homogenous ones were". After ten rounds of numbers the user asked for a mockup first. Hoarfrost Creep was then built against a picture, one layer at a time, and accepted in a morning. The rest follow its method.
 
 ## Decision
 
-An infusion is told by **its structure, the place where it is thickest, and how it moves**; its hue comes last. No two share both structure and place. The rarer, the more happens: a common one is nearly still.
+**An infusion is told by its material, the place where it is thickest, and how it moves.** Hue comes last. No two share material and movement. Common and uncommon ones are quieter, not worse finished. Only the blade (the weapon's marked Glow part) changes; grip, guard and pommel stay.
 
-Difference must not cost finish. Every infusion is one body made of up to five layers, each of another size and speed:
+**A target picture first.** Each is taken apart into layers, and each layer is made and judged beside the picture before the next. Whetstone Gleam alone has no picture. The method is the `infusion-vfx` skill; the tool is the lab of [ADR 0206](0206-an-infusion-lab.md).
 
-1. **The blade itself becomes another material.** Only the blade (the weapon's marked Glow part): the user is content that grip, guard and pommel stay as they are.
-2. **One rich matter** with fine detail inside it and strong light and dark, thickest in one or two chosen places and never even along the blade.
-3. **A thin, wide, very soft haze** in a deeper hue than the matter, with dark smoke in it. No bubble, no orb at the tip.
-4. **A few small sharp bits** of very different sizes, near and far.
-5. **Its light** on the wearer and on the ground.
+**Layers.** An infusion uses those it needs:
 
-A common one has layers 1 and 4, an uncommon one 1 to 3 or 1, 2 and 4; from rare up, all five. A dagger is far smaller on the screen than a sword, so layers 1 and 2 are exaggerated, and every judgement is made at the game camera's real size.
+| Layer | What | Code in `weapon_glow/` |
+| --- | --- | --- |
+| Blade | a painted strip over the steel, both edges whole, lit by the scene, running 6 mm into the guard for a clean joint | `blade.rs`, `<id>/blade.wesl` |
+| Edges | a painting on sheets that stand on the measured outline, two to an edge | `fringe.rs`, `<id>/fringe.wesl` |
+| Air | up to 16 cards that the infusion's shader places: bolts, flakes, walkers, moons, a sheet of dust | `air.rs`, `<id>/air.wesl` |
+| Liquid | real geometry fitted to the blade: ropes, or a slab of slime with hanging strings | `coil.rs`, `slime.rs`, `<id>/coil.wesl` |
+| Bits and clouds | emitters: simulated fog, embers, dust, drops | `[emitters.gw-*]` |
+| Light | on the hand and the floor | `light` in the glow |
 
-| Infusion | Rarity | Structure | Thickest | The blade becomes | The matter and how it moves | Haze | Bits | What a swing leaves | State |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Whetstone Gleam | common | bare | nowhere | fresh ground steel | one dull glint crosses it now and then | none | pale sparks at a swing | a few sparks | planned |
-| Ember Temper | uncommon | flame | the upper edge, middle to point | steel at forging heat | flames that lick up off one edge | deep red | none | a lick of flame | planned |
-| Adder's Weep | uncommon | boil | the point | pitted, eaten metal | acid that swells in bubbles, bursts and drips | none | spat drops | spat drops | planned |
-| Ashen Shroud | uncommon | flakes | all round, far off the steel | grey burnt wood | paper-thin flakes that flutter, no light | charcoal smoke | larger flakes | a puff of ash | planned |
-| Rime Whisper | rare | streaks | the back edge, heel to middle | frosted dull steel | powder snow blown off sideways | slate blue | grains of snow | a gust | planned |
-| Scrivened Steel | rare | script | both flats, at the middle | dark steel cut with letters | lines that write themselves, peel off and hang | ink violet | broken strokes | a line of letters | planned |
-| Hoarfrost Creep | rare | crystal | the heel, thinning to a clear point | clear ice | broken teeth close to the steel, lit from inside; cold sinks from them | deep sea blue | shards that hover, fine needles | snapped ice | made again, pending review |
-| Cinder Fissure | rare | crust | the middle, wide | black rock | slabs that drift apart over a molten core and close again | rust red | crumbs of rock, embers | chips of rock | planned |
-| Crimson Oath | epic | skin | the lower edge, middle to point | wet, dark red metal | hot blood that streams to the point, pulls out in tongues and threads, and drips in a few ropes | black red | few drops, small and large | a torn sheet of blood | made again, pending review |
-| Thunder Vein | epic | arcs | the point and the heel, leaping between | black steel, cracked with light | arcs that crawl on it and snap outward; now and then one great forked bolt | indigo | sparks that jump, very small | a broken bolt | made again, pending review |
-| Geodeheart | epic | growth | one side only, a third of the way up | split stone | one great cluster of crystal, light turning in it | plum | splinters | shards | planned |
-| Wandering Moons | epic | orbit | round the heel, well off the steel | dull silver, cratered | broken moons on wide tilted roads | midnight blue | moon dust | nothing | planned |
-| Pale Procession | epic | procession | it travels, heel to point | old bone | pale figures of mist that walk up the blade and leave at its point | sick green | motes | the walkers drawn after it | planned |
-| Hollow Star | legendary | split | the whole length, in the gap | two dark halves held apart | starlight in the gap that surges and sinks | deep gold brown | points like stars | two thin rags | planned |
-| Starless Maw | legendary | hole | the middle, off the steel | steel that drinks light | a torn disc that is stretched and falls in | violet black | crumbs drawn inward | a black tear, lit at its lips | round one built |
-| Vigil Dawn | legendary | rays | the heel | white gold, warm all through | slow rays that fan out from the heel | amber | dust in the light | a fading sheet of rays | planned |
+- **Own files.** Each infusion has its own shaders and its own paintings (`assets/textures/infusions/<id>-*.png`, provenance in `assets/README.md`), so one can change without touching another. The numbers are `coat`, with `coil` inside it, in `[glows.*]` of `visuals.toml`. A glow with a coat no longer draws the old shell, and `halo = 0.0` drops the old aura.
+- **Paintings load when somebody first wears the infusion.** Until then the blade is bare steel.
+- **A swing leaves next to nothing.** A blade trails only while its own hand strikes. Speed alone cannot tell a swing from a run: an arm carries a dagger's tip at up to 11 m/s and a greatsword's at up to 19. Most trails now last 0.02 to 0.06 s and are faint. Hoarfrost Creep and Geodeheart keep 0.16 s.
 
-### Source art, 2026-12-25
+**Light in WebGL2 is cheaper.** Every `blade.wesl` takes the scene's light from the shared `light.wesl`. In WebGPU that is Bevy's full lighting. In WebGL2 the browser needed over three seconds for each shader that holds all of it, with the game standing still. There the blade now gets the sun, the sky and the ambient light, but no lamps and no shadows. Measured in the lab on an RTX 3070 Ti, a new infusion stops WebGL2 for 0.4 s instead of 3.4 s. WebGPU stops for about 0.3 s, unchanged.
 
-The first four used the general round dot for blood, two plain ribbons for bolts and the general crystal for ice. Now each matter has art of its own, made before anything is built on it and looked at alone, on dark and on pale ground: `scripts/vfx/make_skins.py` (what covers the steel, as a strip that tiles along it, 16 frames), `render_ice.py` (ice), `make_bolts.py` (great bolts, grown by dielectric breakdown), `blood_strands.py` (ropes, from the equations of a liquid thread) and `sim_blood.py` (blood thrown and burst, Blender's liquid).
+### The sixteen
 
-They were approved in two steps: the user, of the blood and lightning sheets: "those look much better, approved". The ice sheet awaits them. `pack_infusions.py` packs all of it into five textures, `assets/textures/infusions/` (provenance in `assets/README.md`). Spells can use them later.
+| Infusion | Rarity | Structure | Thickest | The blade becomes | How it moves | Bits | What a swing leaves | State |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Whetstone Gleam | common | bare | nowhere | fresh ground steel | a glint runs up the edges every few seconds | a filing now and then | short sparks | proposed |
+| Ember Temper | uncommon | flame | one edge, middle to point | forged steel, one edge hot | low flames lick up off that edge | sparks, scale | a faint smear | proposed |
+| Adder's Weep | uncommon | slime | one edge, over both flats | black steel, eaten | bubbles swell and burst; strings stretch and part | drops, low fume | a faint smear | proposed |
+| Ashen Shroud | uncommon | flakes | round the whole blade | charcoal under ash | scraps loosen, lift, turn and crumble | ash dust, dark smoke | a faint smear | proposed |
+| Rime Whisper | rare | blown snow | one edge, out to the side | black ice over steel | grains blow off in gusts, then calm | few dry specks | more specks, no trail | proposed |
+| Scrivened Steel | rare | script | both flats | scorched steel, signs cut in | an unseen pen writes from guard to point; signs cool and die | burnt slivers, embers | a faint smear | proposed |
+| Hoarfrost Creep | rare | frost and fog | both edges, uneven | frosted ice, teal depths | thick cold fog sinks | ice dust, rare glints | fog along the path, a breath of powder | **accepted** |
+| Cinder Fissure | rare | crust | the river down the middle | basalt over melt | melt creeps, its skin tears and closes | crumbs that fall, embers, thin smoke | a faint smear | proposed |
+| Crimson Oath | epic | ropes | round the blade, 0.13 to 0.9 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | few drops, faint wisps | a faint smear | proposed |
+| Thunder Vein | epic | bolts | all along, forking out | silver steel, dark cracks | bolts strike, strike again and break up | fine sparks, short wisps | a scrap at the point | proposed |
+| Geodeheart | epic | growth | the hollow, clusters on one edge | rock broken open on amethyst | a violet light passes from guard to point | falling grit | gray dust, 0.16 s | proposed |
+| Wandering Moons | epic | orbit | well off the steel | cratered old silver | three moons roll on tilted roads; a band of moonlight wanders | moon dust | more dust, no trail | proposed |
+| Pale Procession | epic | procession | beside the blade, traveling | old cracked bone | veiled figures walk up it and leave at the point | motes | a faint smear; the walkers fade | proposed |
+| Hollow Star | legendary | split | a gap, widest near the middle | dark iron, torn in two | stars drift, flare and die; splinters fall in | motes drawn in | a scrap at the point | proposed |
+| Starless Maw | legendary | hole | one small hole, 0.4 of the way up | gray steel, drawn in | crumbs and dust circle in and are gone | black ash, drawn in | a scrap at the point | proposed |
+| Vigil Dawn | legendary | rays | from the cracks, all along | scorched gold leaf | light swells from guard to point; soft fans come and go | burning leaf, dust, embers | next to nothing | proposed |
 
-How it is built:
-
-- `air = { form, side, down, up }` in `[glows.<id>]`: what the aura's quad draws, and the metres it needs beside, below and above the blade. `haze` (the default) is the air of ADR 0196; `clots`, `arcs`, `shards` and `maw` are new. They are laid out on the eye's own upright axes, so blood hangs whichever way the blade points.
-- The first three wear a **skin** from the textures: the same strip covers the steel (the shell) and runs on past its edge into the air (the aura's foremost slice), so matter grows out of the blade rather than lying round it. `at` and `wide` say where it is thickest. The aura's mesh carries the outline of each blade, so this follows any weapon.
-- **The air has the shape of its matter too** (round 10). In round 9 all three hung in the same round haze, and from the game's camera that haze was the outline: they looked nearly the same as before. Now:
-  - *Crimson Oath:* blood in two heaps with the weapon's own edge bare between them; four heavy torn strands hang from the heaps, taking turns, and stream behind in a run; the haze is only a stain under them.
-  - *Thunder Vein:* a black blade in a slim blue sheath, light crawling on two short stretches at a time; now and then one long bolt leaves it, up to 0.7 m, lights the whole blade and is gone. A slice of the quad is wide only while a bolt burns.
-  - *Hoarfrost Creep:* a cluster of clear crystals on one edge only, two of them large enough to be seen from afar, and cold fog that sinks and spreads.
-- Loose matter lags behind a moving blade and catches up.
-- **From afar** the art is smaller than a pixel. By how few pixels wide the blade is, each fades to one strong reading: dark red with its knots alight, black with a few white strokes that jump, a white blade with two broad shards on one side.
-- **A swing leaves nothing loose.** Round 9 threw sheets, broken bolts and crystals that flew on alone and read as stray scraps. Here a short, faint ribbon of the same matter (0.16 s at most) follows the blade's own path, and the strands and the fog stream after it.
-- The lamp on the hand flashes with the same bolts the shader draws.
-- **Nothing is left at a run.** Speed alone cannot tell a swing from a run (an arm carries a dagger's tip at up to 11 m/s, a greatsword's at up to 19), so a blade trails only while its own hand strikes: from the start of a weapon move's cut to 0.12 s past it, or while the kit's plain strike plays.
-- Blood falls as far as the legs. ADR 0180 kept sheds off them because a haze there hid the legs; these are thin ropes.
-
-## Test for finish
-
-Since 2026-12-25 a new look must win or tie against the one in the game, close and from the game's camera, with an agent that knows nothing of the work: unlabelled pairs in random order, the same frames standing, running and swinging. Last run, daggers: the new Crimson Oath, Thunder Vein and Hoarfrost Creep were each chosen on both cameras (clearly: Crimson Oath twice, Thunder Vein from afar; slightly: the rest). Crimson Oath's knots were then made brighter from afar and it was judged once more, by another agent: chosen on both (clearly close, slightly from afar). At the game's camera, standing, the brightest points of the blade are 0.79 (Crimson Oath), 0.84 and 0.84, against 0.78 for the skin of the bearer's back. Their complaints about the new ones: the blood hides the dagger's shape, the cracks look like marble in a run, the ice spikes are thin and dark, and from afar the thrown pieces are few and loose.
-
-**Round 10**, daggers, the same test against the looks of ADR 0196: chosen on all six pairs. Blood clearly on both cameras, ice clearly close and slightly from afar, lightning (after its swing was made fainter, by another agent) clearly close and slightly from afar. An earlier state lost on lightning and was reworked: a blade that is dark between bolts must still look charged. Against round 9, by a third agent: chosen for blood on both cameras (clearly close, slightly from afar) and close by for lightning and ice (slightly); round 9 was preferred from afar for lightning and ice (slightly). Complaints: the crystals on one side can look like feathers, the strands like a comb, the bolt is thin.
-
-## Test for likeness
-
-**By shape alone.** Three blocks in grey at the game's camera, 14 frames each, in random order: an agent that sees one version only must say which is blood, lightning and ice. Two agents a version, none told anything of it. All named all three rightly, in every version, so the count does not separate them. How sure they were does a little, "certain" out of six answers: ADR 0196 two (both lightning), round 9 one (lightning), round 10 four in its first state (lightning and ice twice each) and none in its last ("likely" throughout). Blood was partly told by elimination in every version, and in round 10 blood and lightning still look alike in grey while standing still.
-
-
-A sheet in grey, at the game's camera, of frames standing, running and swinging, lettered and without names, is sorted by an agent that knows nothing of the work. Any two it puts together are reworked. First run, 2026-12-25, daggers and greatsword, the four new ones among four in the style of ADR 0196 (Ember Temper, Pale Procession, Hollow Star, Vigil Dawn): each of the four new ones stood alone on both weapons; three of the old ones formed one group and the fourth leaned towards it. It also found Crimson Oath nearly invisible in a swing and Thunder Vein a bare blade between flashes; its ropes, drops and gouts were made larger, and a small arc now crawls on the blade over half the time. That version was not sorted again, nor the three made anew. All sixteen are to be sorted when they are built.
+- **Whetstone Gleam.** Some 2,200 single scratches on an even grain, a finer bevel, dark oil streaks. The edge is always the brightest line. No air and nothing on the edges.
+- **Ember Temper.** The hot edge runs from yellow-white through orange and cherry to dark steel; scale stays darker. The flames are our own fluid simulation, 32 looping frames. They lean upward however the blade is held, and lie back along it at a run.
+- **Adder's Weep.** One mass creeps from one edge over both flats, green light coming unevenly through it. Five strings hang straight down in the world. One side of the steel stays free. Its color is the one the user liked before.
+- **Ashen Shroud.** Charcoal split into uneven blocks. Spots of fire wake deep in the cracks, live some seconds and go cold. The flakes are torn, folded scraps: thin curls read as hair. It gives very little light.
+- **Rime Whisper.** Cracks and bubbles lie at four depths and shift as the blade turns. Snow is packed on one edge; the other is a bare steel line. From afar the grains are drawn larger and fewer, so nothing flickers.
+- **Scrivened Steel.** 26 invented signs, no alphabet's. Each goes from white through orange to red and out. Ink-black smoke stays on the blade. The point stays dark.
+- **Hoarfrost Creep.** Painted ice with depths that move behind the frost, painted feathers on the edges, and simulated clouds mostly behind the blade. The user chose the blade, the frost and the fog one by one.
+- **Cinder Fissure.** The eye's ray goes down into the gaps, so the plates hide what lies behind them. The river is drawn in the shader, wide in three places. Rendered lumps of rock break the outline.
+- **Crimson Oath.** One heavy rope and a thin one, melted into one skin that darkens with thickness, like glass. The blade shows through. The user made its target picture.
+- **Thunder Vein.** Sixteen bolts grown by dielectric breakdown, each on its own clock; one along the blade is always alive. None goes round the point. The user made its target picture.
+- **Geodeheart.** The hollow has real depth and shadows itself. Clusters of very different size stand on one edge only. The last tenth of the blade is bare steel.
+- **Wandering Moons.** The light in the craters is worked out per texel, shadows included. The dust lies where each moon lost it, in clumps, and is gone after about a quarter of the road.
+- **Pale Procession.** Three walkers from four figures, each turned and stretched by chance, by turns left and right. They fade from 0.5 m/s and are gone at 1.6 m/s, or they would smear. Ghost fire stands on the edges.
+- **Hollow Star.** A dark gap with single stars at three depths, in clusters with dark between. Its light falls on the broken faces. No smoke: it gathered at the tip.
+- **Starless Maw.** The painting itself is laid along the way water runs to a drain, so the steel bends in and goes dark. A thin, uneven ring of light lies close round the hole.
+- **Vigil Dawn.** Large torn sheets of old leaf, about half of it scorched. Eleven soft fans start at the strongest lights in the cracks, behind the blade, and fade in a run or a swing.
 
 ## Cost
 
-**Round 10**, in a frame: lab bench at 1920x1080 on an RTX 3070 Ti, native, six fighters standing with infused daggers, the data of ADR 0196 and round 10's in turn. The card's clock drifts, so the bloom pass (the same work every time) stands beside each: ms for the whole frame on the card / bloom.
+**Download and graphics memory** (2026-12-26, the built files): an infusion is 3.1 to 8.1 MB packed and 4.9 to 12.6 MB on the card, loaded when somebody in view first wears it; Pale Procession and Vigil Dawn, painted at twice the width, are the largest. All sixteen together: about 80 MB and 119 MB.
 
-| Six fighters | Before | Round 10 |
+- **In a frame:** infusion lab, 1920x1080, no frame cap, RTX 3070 Ti, one greatsword, middle of five takes beside plain steel. Where the plain takes were steady, each of the fifteen costs up to about 0.2 ms more, close up and swinging as well as at the game's distance, in both renderers. Plain steel is about 1.2 ms in WebGPU and 0.9 ms in WebGL2. Other work on the card spoiled some plain takes; nothing is read from those.
+- These runs are from before the cheaper WebGL2 light. Those of Thunder Vein, Pale Procession and the three of fire (Ember Temper, Ashen Shroud, Cinder Fissure) are also from before their last changes.
+- **Hoarfrost Creep** is the dearest: 3 to 5 ms close up and swinging in WebGPU, against 1.4 for plain steel in its own run, and about 0.2 ms more at the game's distance.
+- **Crimson Oath's ropes** take 10 to 18 ms to mesh, once for each weapon, in a native optimized build.
+- **Not measured:** several infused fighters at once, other graphics cards.
+- The five textures of round 9 (`blood-`, `drops-`, `storm-`, `bolts-` and `ice-data.png`) still load with the game, though every infusion now has a coat and draws none of them.
+
+## How it was judged
+
+A fresh agent saw stills (close, both weapons, the game's distance) and film frames without names, Hoarfrost Creep among them, and gave each a score for finish out of 10. The bar was to match or beat it.
+
+| Round | Scores | Hoarfrost Creep |
 | --- | --- | --- |
-| Thunder Vein | 8.94 / 1.53, 7.46 / 1.26, 5.39 / 1.01 (a fourth spoilt) | 9.02 / 1.53, 8.96 / 1.53, 5.75 / 0.95, 8.96 / 1.49 |
-| Crimson Oath | 7.82 / 1.34, 8.08 / 1.41 | 8.15 / 1.52, 7.10 / 1.22 |
-| Hoarfrost Creep | 8.65 / 1.49, 3.06 / 0.47 | 8.08 / 1.50, 3.34 / 0.52 |
+| 1 | Scrivened Steel 8, Thunder Vein 7.5, Geodeheart 7.5, Whetstone Gleam 6 | 5.5 |
+| 2 | Crimson Oath 7.5, Vigil Dawn 7 | 5.5 |
+| 3 | Cinder Fissure 8, Ember Temper 8, Ashen Shroud 6.5 | 4.5 |
+| 4 | Wandering Moons 7.5, Rime Whisper 6.5 | 5.5 |
+| 5 | Pale Procession 7.5, Adder's Weep 7 | 5 |
+| 6 | Hollow Star 7.5, Starless Maw 6 (sent back) | 4.5 |
+| 7 | Starless Maw 7 | 6 |
 
-- Thunder Vein: at an equal clock 0.02 to 0.08 ms more; over all runs, scaled by bloom, about 0.4 ms. Under the 0.5 ms allowed for six fighters.
-- Crimson Oath and Hoarfrost Creep: no rise that stands out of the noise.
-- On the processor: up to 0.3 ms more for Thunder Vein, up to 0.2 ms for Hoarfrost Creep, none for Crimson Oath, about as much as equal runs differ.
-- The download is that of round 9. Not measured: a swing, a greatsword, a browser.
+Scores compare within a round, not across rounds. They are agents' opinions, not the user's. Nearly all were changed a little after their score, to repair what the judge named, and were not scored again.
 
-**Round 9.** **Download:** five textures, 2.99 MB together as the browser gets them (block-compressed, then packed; ADR 0176), of a limit of 3 MB; 7.0 MB on the card, a quarter of what they would take plain. They load with the game, whoever wears an infusion.
+**Checked:** each in the lab in WebGPU and WebGL2, with a dagger and a greatsword, without a shader error. Scrivened Steel and Vigil Dawn were not seen on the dagger in WebGL2. With the cheaper light the looks were compared and found the same, and 238 tests passed.
 
-**In a frame**, lab bench at 1920x1080 on an RTX 3070 Ti, native, all six fighters standing with infused daggers, the data of ADR 0196 and this one's in turn, twice each; mean ms:
+**Not checked:** the fifteen in a match or in a character's hands, two infused daggers at once, other weapons than these two, anything held for longer than a film, and the whole set side by side for likeness.
 
-| Six fighters | Card, whole frame: before | Now | Processor, main world: before | Now |
-| --- | --- | --- | --- | --- |
-| Crimson Oath | 8.36, 8.80 | 8.92, 8.83 | 4.87, 4.84 | 5.00, 5.00 |
-| Thunder Vein | 7.85 (other run spoilt) | 8.80 (other run spoilt) | 4.83 | 4.83 |
-| Hoarfrost Creep | 8.50, 8.80 | 8.85, 8.79 | 4.82, 4.79 | 4.87, 4.85 |
+## What was tried and dropped
 
-- Crimson Oath and Hoarfrost Creep: 0.2 to 0.3 ms more on the card on average, for twelve blades. Equal runs of the old data differ by 0.3 to 0.4 ms, so this is a rough figure.
-- Thunder Vein: one good run each, nearly 1 ms apart; not settled.
-- Two runs were spoilt by other work on the card (worst frames of 17 ms). After these runs only the brightness of Crimson Oath's knots changed.
-- Not measured: one fighter alone, a swing, a greatsword, frame times in a browser.
-
-Of the first round, for comparison. Small. Lab bench at 1920x1080 on an RTX 3070 Ti, native, fighters standing with daggers, the data of ADR 0196 and this one's run in turn, twice each. The card's clock changes from run to run, so its times are given as a share of the bloom pass, which is the same work every time (about 0.5 ms in most runs).
-
-| On the card, over bloom | One fighter: before | One: now | Six fighters: before | Six: now |
-| --- | --- | --- | --- | --- |
-| Crimson Oath | 6.2, 7.0 | 5.9, 6.4 | not usable | not usable |
-| Thunder Vein | 6.2, 6.5 | 5.9, 5.8 | 6.1 | 6.4, 6.5 |
-| Hoarfrost Creep | 6.0, 5.9 | 6.1, 5.7 | 6.2, 6.4 | 6.1, 6.7 |
-| Starless Maw | 5.8, 5.8 | 5.5, 5.9 | 6.5, 5.9 | 6.1, 6.6 |
-
-- One infused fighter: no difference that stands out of the noise.
-- Six: about 3% more of the whole frame on the card on average, some 0.1 ms, less than the spread between two equal runs. In the pass that draws see-through things alone the rise is steady for Starless Maw, about 0.07 ms for all twelve blades.
-- On the processor only Hoarfrost Creep costs more: its twelve spikes a blade take about 0.5 ms a frame for six fighters, 0.1 ms for one.
-- Not usable: the six-fighter Crimson Oath runs and the first of Thunder Vein, while other work held the card.
-- Not measured: a swing, a greatsword, a browser.
-
-## Step by step to one picture (2026-12-26, proposed)
-
-After ten rounds the user stopped the guessing: real crystals as geometry (tried the same day, commit cd9f4ad4) were too big and not convincing. Now a picture the user made is the goal for Hoarfrost Creep, and one layer is built and judged at a time in the infusion lab, beside it: blade, frost on the edges, fog, motes and light.
-
-**The blade** (`weapon_glow/rime.rs`, `rime.wesl`): a painted strip of frosted steel over the whole width of the blade, its frosted edges on the blade's edges, instead of patterns made from numbers. Bevy's own material lights it; the shader adds the frost's relief, moves the coloured depths behind it as the blade turns, and lets light out of them and along the edge. `rime` in `visuals.toml` sets how much. Its two textures sit in slots every material has, for WebGL2 allows no more.
-
-The user's first word on it: a stronger glow, and a clean line where the blade meets the hilt. The marked blade (ADR 0150) ended along whole triangles above the real joint; `mark_glow.py` now follows the surface down to the crease where it meets the guard (`foot`), and the ice runs 6 mm on into the guard, whose own surface cuts it.
-
-**The frost on the edges**: spikes made as geometry were refused the same day ("solid white", "like hair"). Now it is a painting too (`weapon_glow/fringe.rs`, `fringe.wesl`), the user's choice from a flat mockup of two: ice feathers on see-through sheets that stand on the outline measured from the blade itself, two to an edge and a little apart, high in some places and hardly there in others, bare at the guard. One more draw a blade. `frost` and `reach` of `rime` set how bright and how far. The user accepted it on the blade.
-
-**The fog**: the user chose the calmer of two simulations shown as a film (2026-12-26). `scripts/vfx/sim_fog.py` solves single clouds of the same cold smoke in Blender (Mantaflow), `scripts/vfx/pack_fog.py` packs two of them as flipbook sheets (`fog-well`, `fog-curl`, 22 MB each on the GPU), and the blade sheds them (`gw-rime-fog-*`). They stand a little behind the blade on the line of sight (`nearer` below 0), so it stays clear, with a thin veil before it. `fog = true` on a `shed` list makes clouds larger on a longer blade, lays them along the whole way of a swing, rolls and mirrors them so that none looks like the next, and draws them after a runner. The user accepted it in the lab.
-
-**The dust and the light**: single specks of ice hang in the fog and turn in the light (`gw-rime-dust`), a crystal of the frost flashes now and then (`gw-rime-glints`), and the blade's light on the hand and floor is stronger. A blade carried at a run draws its fog out in one stream. The user has not judged this step, nor the whole in a match.
-
-## Checked by
-
-- Tests of `weapon_glow`, `spell_vfx`, `vfx_lab`, `character_animation` and `swing_clip`, among them that a run never counts as a strike; Clippy native, WebGL2 and WebGPU; both web builds.
-- Chrome on Windows, 2026-12-25, both renderers: the three held, in a run and in a swing, without a shader error; blood thrown off a swing was caught in WebGPU, broken bolts and snapped ice only in the lab. After the last change to Crimson Oath's knots, it and Hoarfrost Creep were seen again in both, held only.
-- Round 10, Chrome on Windows, 2026-12-25, both renderers: no shader error; the three seen standing or swinging from the game's distance. Not caught there: a run, the long bolt, a close view.
-- Lab films with daggers and a greatsword, standing, running and swinging: nothing is left at a run.
-- The user has not judged the three made anew yet.
+- **Formulas for matter.** Ribbons for bolts and round dots for blood looked cheap at once. Blood and lightning need art or simulation of the real thing.
+- **One haze for all.** Three new blades in the same round haze looked like the old ones from the game's camera: the haze was the outline. Air must have the shape of its own matter, or be absent.
+- **Loose pieces thrown by a swing.** Sheets of blood, broken bolts and snapped crystals flew on alone and read as scraps.
+- **Ice as geometry.** Large crystals were too big and not convincing; small needles came out "solid white" and "like hair". Frost is a painting with soft, see-through edges.
+- **All layers at once.** Ten rounds changed everything together, so no round said which layer was weak.
+- **A likeness test by shape alone.** Agents named blood, lightning and ice rightly in every version, good or bad, so it could not choose between them.

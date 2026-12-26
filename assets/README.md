@@ -223,9 +223,218 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 
 ## Frosted blade of Hoarfrost Creep (2026-12-26)
 
-`assets/textures/infusions/rime-color.png` (SHA-256 `6ba2ff104b463be0a1523a034af2548f60bbae688beff194821c16ea55be88d6`) and `rime-data.png` (`576cc82ade8fe6a706f497a8265a383292fe20ef9c2c1784ec615ce4759d66be`): one flat painting of frosted steel, generated with Gemini (Nano Banana) on the user's subscription from a reference picture the user had made with Gemini, chosen by the user, then joined to its mirror image and split into colour, height, light and frost by `scripts/vfx/pack_rime.py` (ADR 0200). The painting and the reference are kept outside the repository.
+`assets/textures/infusions/hoarfrost-creep-color.png` (SHA-256 `6ba2ff104b463be0a1523a034af2548f60bbae688beff194821c16ea55be88d6`) and `hoarfrost-creep-data.png` (`576cc82ade8fe6a706f497a8265a383292fe20ef9c2c1784ec615ce4759d66be`): one flat painting of frosted steel, generated with Gemini (Nano Banana) on the user's subscription from a reference picture the user had made with Gemini, chosen by the user, then joined to its mirror image and split into colour, height, light and frost by `scripts/vfx/pack_rime.py` (ADR 0200). The painting and the reference are kept outside the repository.
 
-`assets/textures/infusions/fringe.png` (SHA-256 `bff87941673723a2c410e1f7b87706289e0b1defcf7af3c13d466ddee8b5e934`): frost feathers on black, generated with Gemini (Nano Banana) on the user's subscription, with a piece of the user's reference picture as its guide, chosen by the user from a mockup; cut, calmed and joined to its mirror image by `scripts/vfx/pack_fringe.py` (row 737). The painting is kept outside the repository.
+`assets/textures/infusions/hoarfrost-creep-fringe.png` (SHA-256 `bff87941673723a2c410e1f7b87706289e0b1defcf7af3c13d466ddee8b5e934`): frost feathers on black, generated with Gemini (Nano Banana) on the user's subscription, with a piece of the user's reference picture as its guide, chosen by the user from a mockup; cut, calmed and joined to its mirror image by `scripts/vfx/pack_fringe.py` (row 737). The painting is kept outside the repository.
+
+## Paintings of the other fifteen infusions (2026-12-26)
+
+The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of [ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md): `color` and `data` cover the blade, `fringe` stands on its edges, `air` is on the cards round it. The scripts were written with Claude Opus 5.6 (Claude Code) at the user's request, with fixed seeds where they draw by chance. Repository MIT license, no attribution needed; AI assistance does not establish exclusive rights.
+
+- **Generated pictures:** Meshy text to image or image to image, model nano-banana-2 (Google's Gemini image model), 6 credits each, on the user's account with the user's approval. **30 pictures, 180 credits:** fire 42, liquid 30, spirit 42, stone 36, storm 30. The prompts asked for original matter and no text; they are given in short here and in full, where the maker kept them, in the notes beside the pictures.
+- **Not in Git:** every generated picture, every target picture and the user's reference pictures. They are kept outside the repository.
+- **From a picture of the user's:** six targets (Ember Temper, Ashen Shroud, Cinder Fissure, Pale Procession, Scrivened Steel, Vigil Dawn) are image to image from the user's Hoarfrost Creep reference, which the user made with Gemini. The targets were looked at while building. Only Pale Procession's went into a shipped file: the shapes of its walkers.
+- **Packing:** every script is in `scripts/vfx/` and names its command at its top.
+
+### Whetstone Gleam
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `whetstone-gleam-color.png` | ground steel | `abd7767dec3df103b7a999d57224dc7a3f72a9d6518d61599f4dae2bd1ab21c7` |
+| `whetstone-gleam-data.png` | height, roughness, oil, bevel | `62164a8c02f342622cd4cea986f16b2391eed74af5fbcb8ab28b50f1860cac5b` |
+
+No generated picture and no target, 0 credits.
+
+Numbers alone: `whetstone-gleam_strip.py`.
+
+### Ember Temper
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `ember-temper-color.png` | forged steel under scale | `c6c208fac903fb86a1873f11c6945111f76b826ab272d6839d09fe4574ec12a8` |
+| `ember-temper-data.png` | height, grain, scale | `6430fd5b4776797c24168842bb37d3cb1da26bfbb8d091fe1d2747e232f6bd7c` |
+| `ember-temper-fringe.png` | 32 looping frames of low flames | `d5f0f634b1d868d6da350c460a2e71fe5e138627e2b6530e69e1cac7ce5e25fb` |
+
+- Target: task `01a2b2b1-8dbb-72d2-a881-5f4cfda5283d`: a blade pulled from the forge too soon, one edge yellow-white, low torn flames on it.
+- Steel: task `01a2b2b2-1c72-717d-b0a2-afe628eda2d5`: a flat, cold bar of hand-forged steel, half under cracked blue-black scale.
+
+`fire_strips.py ember-temper` makes the strip from the steel. The flames are our own fluid simulation, `ember_flames.py`; no picture was used.
+
+### Adder's Weep
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `adders-weep-color.png` | black steel eaten by acid | `db12be25652e1a25bc58a9272a906e8fc30d410c1d0bf293ca9cdd7599aa9d66` |
+| `adders-weep-data.png` | height, acid left in the pits, depth of the pits | `d09aced2b493f68e6d98d64e5020cff93b8c88245f65b7ef0816ee9fd9753421` |
+
+- Target: task `01a2b2b4-1b4e-7636-a290-20da35af10df`: a dagger whose blade acid eats, under thick dark green bile.
+- Steel, two pictures: tasks `01a2b3aa-182f-772f-b9bd-51c4265b9b9e` (deep ragged craters, bitten edges) and `01a2b3aa-2152-7410-a099-6330a1d45e9b` (old forged plate, one winding channel, few craters).
+- Not used in the end: task `01a2b2c9-e720-7058-a341-a868b9ed3789`, steel with the bile painted on.
+
+`adders_weep_blade.py` makes the strip from the two pictures. The slime is geometry made in code.
+
+### Ashen Shroud
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `ashen-shroud-color.png` | charcoal in blocks, white ash | `3fc96ae65aa283b62a13ab09272c99e61caeaefab0f6e6a23ac8bc7638c2c77e` |
+| `ashen-shroud-data.png` | height, cracks, ash | `1e75c72b06c7564375b2112299f09873dd9786f82077c96ed901733d241715ea` |
+| `ashen-shroud-fringe.png` | torn crust of ash and peeling flakes | `9c67a46326119cfc7c9e3d16f10c4d18113a5c6e3c3031764b8ac211a5b9582e` |
+| `ashen-shroud-air.png` | sixteen flakes of ash, of which the game draws eight | `7088d7a9534bc5b25c2316b971febb718082f06765718f3054110ca7e93ca6de` |
+
+- Target: task `01a2b2b1-9900-738a-90e1-ae62a1c329d9`: a blade burnt to charcoal, ash on its high places, flakes and dark smoke.
+- Charcoal: task `01a2b2b2-289a-7467-9f44-d70abbe2d951`: a burnt plank, checked into uneven blocks, ash along both borders.
+- Flakes: task `01a2b2b2-335d-722a-a4a6-c7791948c10d`: sixteen separate flakes of burnt paper on black.
+
+`fire_strips.py ashen-shroud` makes the strip; `ashen_flakes.py` makes the other two from the flakes and the charcoal.
+
+### Rime Whisper
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `rime-whisper-color.png` | black ice over steel, packed snow on one edge | `fe2dc7cc54ee1a32682f39e56a541ef35aa946ce190e72ecf808c319c8f01475` |
+| `rime-whisper-data.png` | height, cracks and bubbles, snow, bare steel | `e2ead002bc993e3ac7fa77de90eba4c0fb24ecbcdfd710efbeeb453609d1b9e1` |
+| `rime-whisper-air.png` | grains, powder and puffs of snow | `43916a857a6e425dac94cd9dc8d50313b2f637feae8c3dfab2b9f0a9fb32625f` |
+
+- Target: task `01a2b2b1-cbe8-766a-b00d-a616ad48550e`: frost-bitten steel under clear black ice, wind tearing powder snow off one edge.
+- Ice: task `01a2b2b1-f292-74c0-9fba-f24866a023bf`: dark steel under black lake ice, white cracks, stacks of flat bubbles.
+
+`rime-whisper_strip.py` makes all three; the snow is numbers alone.
+
+### Scrivened Steel
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `scrivened-steel-color.png` | blackened steel, soot and heat tint round the cuts | `7cd53bf29d0f6ba88cecb2f0609d7333086488eeba6f5abfa00f54439541611a` |
+| `scrivened-steel-data.png` | height, the cut signs, when the pen comes by | `09e0369245519e6598b697bc3b437c21dbc0f0c4ad518704d2f2dd8395c0f3c4` |
+| `scrivened-steel-air.png` | eight burnt scraps of metal | `4a06db613471d6d3c704e053063f2cbdfef513264acda01052e6fc4a7873e920` |
+
+- Target: task `01a2b2b4-4709-7498-aee8-1f5fc6fa7f1e`: scorched steel, crude invented signs cut deep, some white-hot, some dead.
+- Steel: task `01a2b2b5-20ce-7146-808a-f0087a14cc98`: a flat strip of blackened, hammered steel, no letters.
+
+`scrivened_steel_pack.py` makes all three. The 26 signs are drawn in it stroke by stroke; the target's own signs are not used.
+
+### Cinder Fissure
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `cinder-fissure-color.png` | plates of basalt | `de8a8c83310398eff1f104baa58d76cbe872f504757f9f8c1d7e3eabd0e721c8` |
+| `cinder-fissure-data.png` | height, heat, rock | `6491729667992c28b64d4cc92df16685c6a0cec1bed6b6d4ff86b1d3a5accc1f` |
+| `cinder-fissure-fringe.png` | broken lumps of rock | `6582abf5658d729a2f99ab064d94019ebc3a35b5c3dd247db52d701e02785224` |
+| `cinder-fissure-air.png` | sixteen crumbs of rock | `db2b5c9542f3423a7317b00c7469d0b8c7eec92dbd54edc652fe4e177ce5a0df` |
+
+- Target: task `01a2b2b1-8213-754e-b091-c395c8af5339`: thick broken basalt plates that do not fit, slow lava deep between them.
+- Rock: task `01a2b2b2-1051-7282-b8cc-37428f967f37`: flat plates of black basalt with melt in uneven gaps.
+
+`fire_strips.py cinder-fissure` makes the strip. `cinder_rocks.py` renders the lumps in Blender 5.3 with the same rock on them; `pack_fire_fringe.py` and `cinder_crumbs.py` pack that render.
+
+### Crimson Oath
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `crimson-oath-color.png` | dark steel, strands of blood, cut signs | `dbdf06fcab8c233117ac0e72ba861b898dc1c5f6d476c2ddb91464aadf5fa758` |
+| `crimson-oath-data.png` | height, light in the signs, depth of the blood | `d934c40cb0b872da8357955ccd3e37b9eef89d335de4b10e5d0ad703db73d951` |
+
+- Target: the user's own picture. Which tool made it is not recorded in the notes.
+- Steel: task `01a2b2b4-0c43-775b-bcea-f43f26588e35`: old forged steel with an empty groove and an uneven net of wet blood.
+
+`crimson_oath_blade.py` keeps about 8% of the surface under blood and draws the signs, which are no script. The ropes are geometry made in code.
+
+### Thunder Vein
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `thunder-vein-color.png` | bright cracked steel | `e7c28ff79abf8fad5bacdf083b48f10576528f0b78a267f3615f61e3dd20553b` |
+| `thunder-vein-data.png` | height, cracks, crawling arcs | `72a94094d2cfb629e8cd149e6dc83f1d170b9e16a8a95fabd5f450bac4d488de` |
+| `thunder-vein-fringe.png` | small bolts on the edges | `73df0ce72b117d3fd469117e0a476525670c428f92a502266a9117022541f8e7` |
+| `thunder-vein-air.png` | atlas of bolts, large and small | `36150ca18a20d764333b3c594dd5692ee7e38befffa80402bdc636e67b89125b` |
+
+- Target: the user's own picture. Which tool made it is not recorded in the notes.
+- Steel: task `01a2b2b2-654b-77ed-8f4b-ccf526be6a58`: bare, pale sword steel with hairline cracks, some heat-tinted blue.
+
+`thunder_vein_bolts.py` grows every bolt and arc by dielectric breakdown, no picture used; `thunder_vein_strip.py` makes the strip from the steel and those arcs.
+
+### Geodeheart
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `geodeheart-color.png` | rock, agate and amethyst; alpha is height | `b0571f9406da1e835783295d52f077ae0bd3aae8074593d4f09d1aab1adb2a79` |
+| `geodeheart-data.png` | which way facets lean, rock, clear crystal or bare steel | `f45ae3afb5c4cd7d2e869c26b89c775dd3b4574169bd776e04888cb72a5d670e` |
+| `geodeheart-fringe.png` | clusters of amethyst, color and facing | `f3edbd6ae3fff319633cc53ae0f75d06f48f75e1e15d3bbb8baafff1419bbc43` |
+
+- Target: task `01a2b2b1-b188-75e0-af86-64c383657afc`: a blade overgrown with gray rock, broken open on a long geode.
+- Geode: task `01a2b2b1-ddfe-7387-bba7-88ecdbb24116`: a long strip of a split geode, seen flat.
+
+`geodeheart_crystals.py` renders the clusters in Blender 5.3 (Cycles) and packs the fringe. `geodeheart_strip.py` makes the strip from the geode, those clusters and Whetstone Gleam's steel, so `whetstone-gleam_strip.py` runs first.
+
+### Wandering Moons
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `wandering-moons-color.png` | tarnished silver | `90cca7c07c6e60c825a3abd09d073f4cb7abdd4efc33e1f9cf70a7d309a8f679` |
+| `wandering-moons-data.png` | height, low light, bare silver, open sky | `fe8b8e5d979d3f438432e87b59919bfdcefcd60ca2f8a9d8213ccf985d480852` |
+| `wandering-moons-fringe.png` | soft haze | `5a78161973c7113c5e002061794de17226cca20de7c3eb1264a56d607deade01` |
+| `wandering-moons-air.png` | four broken moons and a strip of dust | `f8df32bd273f52f557c8aa16d42f88ca290f7f97d9ca990fc1770c7bc9af828d` |
+
+- Target: task `01a2b2b1-bfa8-7184-867c-4d51b021663a`: old silver pitted with craters, a cold band of light, three small broken moons.
+- Not used in the end: task `01a2b2b1-e7b6-7272-bc22-53ebb2a585b9`, a flat plate of cratered silver.
+
+`wandering-moons_strip.py` makes blade and haze from numbers alone; `wandering-moons_moons.py` renders the moons in Blender 5.3 (Cycles) and packs them.
+
+### Pale Procession
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `pale-procession-color.png` | old cracked bone; alpha is pits | `cc511d5b6813a88edffbd306f2a6790986967b9048e97564c54c98dffc67140b` |
+| `pale-procession-data.png` | height, light in the marrow line | `235e90f5b676973ed61d94ef8fb77a045828e8bb7fe91318a353954425008cdd` |
+| `pale-procession-fringe.png` | noise for the ghost fire | `a5513cfb92d36bb35c053f694696d017705ade5fccb1ce1133fbc327590e6ca1` |
+| `pale-procession-air.png` | four walkers, and noise for the mist | `2662049ed44ecbb74a81ff3bc8edb1a70c26dd03d3170d3cd7b6b7ffd27c3bd7` |
+
+- Target: task `01a2b2b4-4ed9-7012-8bc6-3f1aecb0211d`: a blade of old porous bone, ghost fire, tall wisps that faintly suggest hooded walkers.
+- Bone: task `01a2b2ff-e770-7119-ae83-353f2b48414c`: one flat slab of very old dry bone.
+- Not used in the end: task `01a2b2b5-3744-7384-a6a8-d78a087a7bc9`, a first bone that read as bark.
+
+`pale_procession_pack.py` makes all four from the bone and the target: two walkers cut from the target, blurred and turned, are the shapes of mist. The rest is noise.
+
+### Hollow Star
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `hollow-star-color.png` | dark split iron | `4198f5ddfe0c27a43b996de0bb2ce70790c3013929ac3c353a2b4fb257a45d43` |
+| `hollow-star-data.png` | height, distance from the gap's wall | `27ef3c3ca8f2d4a9ae589723a162a41e6b1117ab11a21e8552bb96641773950d` |
+| `hollow-star-air.png` | eight splinters of the same iron | `8849520dada62d04adfb588355444194a667c02c22b96b57a2e3fd3b87918d50` |
+
+- Target: task `01a2b2b2-5a41-7075-a303-8f2cd9abe474`: a sword split lengthwise, dense starlight in the gap.
+- Iron: task `01a2b2b9-f481-70d6-9055-15c511fa498b`: a flat piece of dark iron blade with one crooked gap, painted plain white.
+
+`hollow_star_paint.py` makes all three. The stars are drawn by the shader.
+
+### Starless Maw
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `starless-maw-color.png` | gray steel | `b9edd206d572b8730ed7fb972c834dfa97b641a4bce29b3e6cf58e6e0470c792` |
+| `starless-maw-data.png` | height, fine broken scratches | `ff0c0a3b869b1a294f0e6806fac77c9edbc8cce790f20b47f99c9a7f5e86f2d5` |
+| `starless-maw-air.png` | dust, soot and sixteen crumbs | `7944c4c985628c773b3a523d0b4112a839831612254c6575bdf9adaf75565a26` |
+
+- Target: task `01a2b2b2-4c7b-7411-9531-d588918d68c5`: near-black steel with one small pit of perfect black, everything bending toward it.
+- Steel: task `01a2b2b9-e7ad-7529-82b6-da8483284bfe`: a flat piece of blackened steel with long fine scratches.
+
+`starless_maw_paint.py` makes all three; scratches, dust, soot and crumbs are our own code.
+
+### Vigil Dawn
+
+| File | What | SHA-256 |
+| --- | --- | --- |
+| `vigil-dawn-color.png` | torn sheets of old gold leaf | `ba6a4710b48a9da19095e751934422028b1d2151a4c182ff6f0f19838d2546ec` |
+| `vigil-dawn-data.png` | height, light in the cracks, nearness of a crack | `1a8b58ef9a895de8ccf712480fdc7e87c2c2761ade6fb10185bebd82d61c68a5` |
+| `vigil-dawn-fringe.png` | torn leaf off the edges | `cbade4c52b6b262a792c098541bf8659aa02eb00a235559c6946e8b3bc46033a` |
+| `vigil-dawn-air.png` | eight scraps of leaf, four rays | `dffc660d155d3413b6f02c70c32a0a00fad54a8a176dd22a3e877e75725adefc` |
+
+- Target: task `01a2b2b4-4a99-750e-9109-bb4299ed69c0`: scorched, crazed gilding with white-gold light through every crack.
+- Gilding: task `01a2b2b5-2de2-73ba-ab8d-e0a381016644`: a flat strip of very old gilding, cracked and scorched.
+
+`vigil_dawn_pack.py` makes all four from the gilding; the rays are numbers.
 
 ## Fog of Hoarfrost Creep (2026-12-26)
 
@@ -3559,7 +3768,7 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
 
 ## Infusion matter: blood, lightning, ice (2026-12-25)
 
-`assets/textures/infusions/*-data.png`, linear data that `weapon_glow.wesl` colours and lights ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Original, made by the scripts below, written with Claude Opus 5.6 (Claude Code) at the user's request; fixed seeds; no outside picture, model, texture or generation service, no credits. The user approved the blood and the lightning from sheets on 2026-12-25; the ice awaits their review. Repository MIT license, no attribution needed. Meant for spells too: the two throws of blood in `drops-data.png` are drawn by nothing yet.
+`assets/textures/infusions/*-data.png`, linear data that `weapon_glow.wesl` colours and lights ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Original, made by the scripts below, written with Claude Opus 5.6 (Claude Code) at the user's request; fixed seeds; no outside picture, model, texture or generation service, no credits. The user approved the blood and the lightning from sheets on 2026-12-25; the ice awaits their review. Repository MIT license, no attribution needed. Meant for spells too: the two throws of blood in `drops-data.png` are drawn by nothing yet. Since the paintings of 2026-12-26 (above) no infusion draws any of the five; they still load with the game.
 
 | File | What | Made by (`scripts/vfx/`) | SHA-256 |
 | --- | --- | --- | --- |
