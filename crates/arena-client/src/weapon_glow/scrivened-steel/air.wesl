@@ -45,6 +45,20 @@ fn chance(x: f32) -> f32 {
     return fract(sin(x * 12.9898 + 4.1) * 43758.547);
 }
 
+// Soft noise from 0 to 1, two sizes of it.
+fn cloud(p: vec2<f32>) -> f32 {
+    var sum = 0.0;
+    for (var k = 0; k < 2; k++) {
+        let at = p * (1.0 + f32(k) * 1.3) + f32(k) * 7.7;
+        let i = floor(at);
+        let f = fract(at) * fract(at) * (3.0 - 2.0 * fract(at));
+        let n = i.x + i.y * 57.0;
+        sum += mix(mix(chance(n), chance(n + 1.0), f.x), mix(chance(n + 57.0), chance(n + 58.0), f.x), f.y)
+            * (0.65 - 0.3 * f32(k));
+    }
+    return sum;
+}
+
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
@@ -59,7 +73,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     let round = floor(turn);
     let life = fract(turn) / 0.55;
     let c = own + round * 3.17;
-    let at = 0.1 + 0.8 * chance(c + 2.0);
+    let at = 0.08 + 0.7 * chance(c + 2.0);
     let side = select(-1.0, 1.0, chance(c + 3.0) > 0.5);
     let middle = heel + blade * at;
     let eye = normalize(view.world_position - middle);
@@ -86,7 +100,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         let root = heel + blade * (0.16 + 0.24 * (v.card.x + 0.7 * chance(own + 20.0)))
             + over * (0.7 + 0.35 * chance(own + 21.0)) * select(-1.0, 1.0, v.card.x % 2.0 > 0.5) - eye * wide * 0.3;
         let tall = wide * (3.0 + 2.5 * chance(own + 22.0));
-        world = root + right * v.corner.x * wide * 1.5
+        world = root + right * v.corner.x * wide * 2.0
             + vec3<f32>(0.0, 1.0, 0.0) * (v.corner.y * 0.5 + 0.5) * tall;
     }
     var out: VertexOutput;
@@ -110,12 +124,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let o = in.thread;
         let bend = y * (0.4 * sin(y * 5.0 - t * 1.1 + o) + 0.2 * sin(y * 11.0 - t * 1.9 + o * 2.3));
         let twist = 0.16 * y * sin(y * 8.0 - t * 1.5 + o * 1.7);
-        let thin = 0.05 + 0.13 * y;
+        let thin = 0.1 + 0.2 * y;
         let one = exp(-pow((in.at.x - bend - twist) / thin, 2.0));
         let two = exp(-pow((in.at.x - bend + twist * 1.4) / (thin * 0.7), 2.0));
-        let breaks = 0.72 + 0.28 * sin(y * 7.0 - t * 1.3 + o * 3.1) * sin(y * 3.1 - t * 0.7 + o);
-        let much = clamp(one * 0.8 + two * 0.5, 0.0, 1.0) * breaks * smoothstep(0.0, 0.08, y)
-            * smoothstep(1.0, 0.25, y) * smoothstep(1.0, 0.8, abs(in.at.x)) * 0.92;
+        // Torn: it goes up in rags, and is gone at both its ends.
+        let torn = cloud(vec2<f32>(in.at.x * 2.6 + o, y * 6.0 - t * 0.8 + o * 1.3));
+        let breaks = 0.3 + 0.7 * smoothstep(0.2, 0.7, torn);
+        let much = clamp(one * 0.8 + two * 0.5, 0.0, 1.0) * breaks * smoothstep(0.0, 0.28, y)
+            * smoothstep(1.0, 0.35, y) * smoothstep(1.0, 0.8, abs(in.at.x)) * 0.62;
         return vec4<f32>(vec3<f32>(0.008, 0.007, 0.01) * much, much);
     }
     let l = in.life;
@@ -123,7 +139,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let left = (1.0 - scrap.r) * 0.5 + scrap.g * 0.5 + 0.25 - smoothstep(0.55, 1.0, l) * 1.3;
     let body = scrap.b * smoothstep(0.0, 0.05, left) * smoothstep(0.0, 0.08, l);
     let burning = scrap.b * smoothstep(0.16, 0.03, left) * smoothstep(0.0, 0.04, left);
-    let ember = (scrap.r * 1.7 + burning * 1.3) * (0.35 + 0.65 * exp(-l * 2.5));
+    let ember = (scrap.r * 2.6 + burning * 1.3) * (0.35 + 0.65 * exp(-l * 2.5));
     let coal = vec3<f32>(3.4, 0.8, 0.09) * ember + vec3<f32>(2.0, 1.5, 0.9) * ember * ember * exp(-l * 4.0);
     let char_ = vec3<f32>(0.03, 0.026, 0.028) * (0.3 + 1.8 * scrap.g);
     return vec4<f32>(char_ * body + coal * body * air.look.x, body);

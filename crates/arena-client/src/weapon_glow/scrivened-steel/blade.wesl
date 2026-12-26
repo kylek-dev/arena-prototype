@@ -128,11 +128,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // White only where it is deepest, orange up its walls.
     let core = mix(0.66, 1.0, smoothstep(0.66, 0.88, low.g));
     let pit = hot(heat * mix(0.85, core, near) * mix(1.0, burns, 0.35 + 0.65 * near)) * seen * mix(0.6, 1.05, max(clinker, whole_hot));
+    // Its last few centimeters stay dark: no glowing dot at the point.
+    let tip = smoothstep(0.9, 0.8, in.uv_b.x);
     // Its lips burn, and the metal by it takes some of the light.
     let by = clamp(top.g * 2.0, 0.0, 1.0) * (1.0 - cut);
     let lips = hot(heat * 0.72) * pow(by, 5.0) * (0.35 + 2.2 * clamp(top.r - 0.5, 0.0, 0.5));
     let shine = art * vec3<f32>(3.4, 1.15, 0.3) * by * by * smoothstep(0.35, 1.0, heat) * 1.5;
-    let light = (pit * mix(1.5, 1.0, near) + lips) * inside.look.x + shine * inside.look.y;
+    // From afar the dying ones would only be speckle: the lit ones are left.
+    let quiet = tip * mix(smoothstep(0.3, 0.6, heat), 1.0, near);
+    let light = ((pit * mix(1.5, 1.0, near) + lips) * inside.look.x + shine * inside.look.y) * quiet;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);

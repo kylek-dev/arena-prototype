@@ -128,7 +128,7 @@ def strokes(sign, rng):
         dig = np.minimum(0.35 + t / 0.07, 1) * (0.2 + 0.95 * (1 - t) ** 0.75)
         dig *= 1 + 0.5 * gaussian_filter(rng.standard_normal(len(t)), 7)
         at.append(line)
-        wide.append(0.036 * dig * rng.uniform(0.85, 1.2))
+        wide.append(0.038 * dig * rng.uniform(0.85, 1.2))
         when.append((done + t * len(stroke)) / every)
         done += len(stroke) + 1
     return np.vstack(at), np.concatenate(wide), np.concatenate(when)
@@ -153,7 +153,7 @@ def main():
             p, r, t = strokes(next(left), rng)
             size = rng.uniform(0.5, 0.62) if both else rng.uniform(0.6, 0.95)
             turn = rng.uniform(-0.3, 0.3)
-            p = (p - (0, 0.5)) * (size * 0.74, size * pitch * 0.92)
+            p = (p - (0, 0.5)) * (size * 0.8, size * pitch)
             p = p @ np.array([[np.cos(turn), np.sin(turn)], [-np.sin(turn), np.cos(turn)]])
             side = (0.23 + rng.uniform(-0.02, 0.03)) * (-1) ** k if both else (0.98 - size) * 0.42
             place = (row + 0.5) * pitch + (1 - size) * pitch * rng.uniform(-0.36, 0.36)
@@ -221,14 +221,18 @@ def scraps(rng):
                 out = np.maximum(out, (side * x + slope * y - thick * rng.uniform(0.7, 1.1)) / np.hypot(1, slope))
             slope = rng.uniform(-1.1, 1.1)
             out = np.maximum(out, (side * y + slope * x - long * rng.uniform(0.75, 1)) / np.hypot(1, slope))
-        # A bite out of one side, and torn edges.
+        # Bent and gnawed, no two sides alike; a bite out of one of them.
+        gnawed = noise((256, 256), 17, 90 + k)
+        out += gnawed * thick * 0.3 + np.abs(noise((256, 256), 8, 100 + k)) * thick * 0.22
         bite = thick * rng.uniform(0.2, 0.7), rng.uniform(-0.5, 0.5) * long
         out = np.maximum(out, thick * 0.5 - np.abs(x - bite[0] - thick * 0.6) - 0.7 * np.abs(y - bite[1]))
         out += np.abs(noise((256, 256), 5, 60 + k)) * 2.6 + noise((256, 256), 1.6, 80 + k) * 0.9 - 1
         shape = np.clip(0.5 - out / 1.6, 0, 1)
         inner = distance_transform_edt(shape > 0.5)
         lean = np.clip(0.75 + 0.7 * (np.cos(1.3 * k) * x + np.sin(1.3 * k) * y) / 90, 0.25, 1.4)
-        hot = shape * (np.exp(-inner / 3.2) + 0.5 * np.exp(-inner / 10)) * lean
+        # Here a bright coal, there nothing: never an even line round it.
+        coals = np.clip(0.4 + 0.7 * noise((256, 256), 12, 110 + k), 0, 1.5)
+        hot = shape * (np.exp(-inner / 3.2) + 0.6 * np.exp(-inner / 9)) * lean * coals
         fold = noise((256, 256), 15, 75 + k) * 1.4 + 0.12 * noise((256, 256), 3, 77 + k)
         slope = np.gradient(fold, axis=0) * 7 + np.gradient(fold, axis=1) * 5
         lit = np.clip(0.4 + slope * 0.5, 0.05, 1) * shape
