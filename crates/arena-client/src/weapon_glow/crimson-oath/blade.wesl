@@ -59,7 +59,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.N = normalize(normal - (a * h.x + b * h.y) * mix(1.0, 4.0, blood) * inside.look.z * near);
 
     // The cut lies dark where its sign is lit, and the edge under its red.
-    let brink = smoothstep(0.86, 1.0, abs(in.uv_b.y));
+    // The edge's red swells and dies along it, is broken in places, and
+    // differs on the two sides.
+    let place = in.uv.y * TEXELS.y / TEXELS.x + select(0.0, 5.3, in.uv_b.y > 0.0);
+    let ember = 0.55 * sin(place * 3.1 + 0.7 * sin(place * 1.3)) + 0.30 * sin(place * 7.7 + 1.9 - globals.time * 0.35)
+        + 0.25 * sin(place * 17.0 + 2.0 * sin(place * 4.1));
+    let burns = smoothstep(-0.10, 0.75, ember);
+    let brink = smoothstep(0.86, 1.0, abs(in.uv_b.y)) * burns;
     let lit_part = smoothstep(0.03, 0.09, in.uv_b.x) * smoothstep(0.74, 0.70, in.uv_b.x);
     pbr.material.base_color = vec4<f32>(
         art * mix(0.78, 1.0, blood) * (1.0 - 0.7 * top.g * lit_part) * mix(vec3<f32>(1.0), vec3<f32>(0.55, 0.12, 0.11), brink), 1.0);
@@ -77,13 +83,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let side = abs(in.uv_b.y);
     let up = in.uv_b.x;
     let t = globals.time;
+    // Some signs burn low, some high.
+    let place_mid = in.uv.y * TEXELS.y / TEXELS.x;
     // The signs: a slow surge climbs them, none is ever out.
     let held = smoothstep(0.03, 0.09, up) * smoothstep(0.74, 0.70, up);
     let surge = pow(0.5 + 0.5 * sin(up * 7.0 - t * 1.1), 4.0);
     let gutters = 0.88 + 0.12 * sin(t * 2.3 + up * 31.0) * sin(t * 1.37 + up * 13.0);
     // Above the last sign one thin line runs out toward the point.
     let line = smoothstep(0.035, 0.012, side) * smoothstep(0.71, 0.75, up) * smoothstep(0.92, 0.76, up);
-    let sign_light = max(top.g * held, line * 0.75) * (0.72 + 0.6 * surge) * gutters;
+    let sign_light = max(top.g * held, line * 0.75) * (0.72 + 0.6 * surge) * gutters
+        * mix(0.30, 1.15, smoothstep(-0.7, 0.7, 0.6 * sin(place_mid * 2.3 + 0.9) + 0.6 * sin(place_mid * 5.9 + 2.0)));
     let red = vec3<f32>(1.0, 0.030, 0.022);
     let hot = vec3<f32>(1.0, 0.22, 0.13);
     // Its light comes red through thin blood, and runs along the edges.
@@ -95,7 +104,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let sky = smoothstep(0.25, 0.5, mirrored.y) * smoothstep(0.98, 0.7, mirrored.y) * (0.6 + 1.6 * day);
     let light = (red * sign_light * 2.6 + hot * pow(sign_light, 3.0) * 2.2) * inside.look.x
         + red * (0.075 * thin + 0.012 * blood) * inside.look.x
-        + red * (0.07 * smoothstep(0.62, 1.0, side) + 0.9 * smoothstep(0.90, 1.0, side)) * inside.look.y
+        + red * burns * (0.12 * smoothstep(0.80 - 0.35 * burns, 1.0, side) + 0.9 * burns * smoothstep(0.97 - 0.10 * burns, 1.0, side)) * inside.look.y
         + vec3<f32>(0.9, 0.80, 0.82) * sky * (0.05 + 0.5 * graze) * blood * near;
 
     var out: FragmentOutput;

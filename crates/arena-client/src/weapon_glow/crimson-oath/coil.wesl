@@ -54,7 +54,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         sin(run * 23.0 + t * 0.9 + own),
         sin(run * 31.0 - t * 1.15 + own * 1.7),
         sin(run * 27.0 + t * 0.73 + own * 2.3));
-    world += sway * rope * 0.28;
+    world += sway * rope * 0.36;
 
     // A drop gathers, draws out a neck, and lets go.
     let rate = mix(0.2, 0.42, fract(v.drip.x * 5.71 + own));
@@ -72,10 +72,12 @@ fn vertex(v: Vertex) -> VertexOutput {
         n = normalize(n / vec3<f32>(1.0, long, 1.0));
     } else {
         // Swellings that run along it.
-        let a = run * 95.0 - t * 2.1 + own;
-        let b = run * 211.0 - t * 3.3 + own * 3.0;
-        world += n * rope * (0.09 * sin(a) + 0.04 * sin(b));
-        n -= way * rope * (0.09 * 95.0 * cos(a) + 0.04 * 211.0 * cos(b));
+        // Great slow ones, narrow and far apart, and small ones between.
+        let a = run * 48.0 - t * 2.6 + own;
+        let b = run * 150.0 - t * 3.9 + own * 3.0;
+        let swell = 0.34 * exp(3.0 * (sin(a) - 1.0));
+        world += n * rope * (swell - 0.07 + 0.05 * sin(b));
+        n -= way * rope * (swell * 3.0 * 48.0 * cos(a) + 0.05 * 150.0 * cos(b));
         let under = max(dot(n, DOWN) / length(n), 0.0);
         let here = exp(-v.drip.y * v.drip.y) * smoothstep(0.1, 1.0, under);
         let hung = far * here * here;
@@ -119,13 +121,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let at = in.world_tangent.xyz;
     let own = in.world_tangent.w;
     // Small folds of its surface, drawn along as it runs.
-    let fine = folds(at * 330.0 + vec3<f32>(in.uv.x * 60.0 - t * 1.6 + own));
+    let fine = folds(at * 330.0 + vec3<f32>(in.uv.x * 60.0 - t * 3.2 + own));
     let round = normalize(in.world_normal);
-    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.10);
+    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.15);
     let nv = clamp(dot(n, pbr.V), 0.0, 1.0);
     // How much of it the eye looks through, with thick clots drifting in it.
     let bent = refract(-pbr.V, n, 1.0 / 1.36);
-    let clots = folds((at + (pbr.V + bent) * rope) * 190.0 + vec3<f32>(7.0 + own - t * 0.5));
+    let clots = folds((at + (pbr.V + bent) * rope) * 190.0 + vec3<f32>(7.0 + own + in.uv.x * 40.0 - t * 2.1));
     // Even a thick rope is glass at its rim. A large weapon's is not black.
     let scale = sqrt(0.005 / rope);
     let through = 2.0 * rope * scale * max(-dot(bent, n) * 1.5 - 0.72, 0.02) * (1.0 + 0.7 * clots.w);
@@ -148,7 +150,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let mirrored = reflect(-pbr.V, n);
     // A small bright one, brightest at its heart, broken where it folds.
     let high = mirrored.y + 0.10 * fine.w;
-    let window = pow(smoothstep(0.80, 0.99, high), 1.6) * smoothstep(-0.25, 0.15, fine.w + 0.25);
+    let window = pow(smoothstep(0.91, 1.02, high), 1.6) * smoothstep(-0.15, 0.25, fine.w);
     let graze = 0.035 + 0.965 * pow(1.0 - nv, 5.0);
     let sky = vec3<f32>(0.9, 0.86, 0.88) * (window * 1.6 + 0.05) * (0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33)));
     let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + pbr.V)), 0.0, 1.0), 420.0);

@@ -126,6 +126,8 @@ struct Site {
 struct Ropes {
     threads: Vec<Vec<Bead>>,
     sites: Vec<Site>,
+    /// Tips of splashes that let go of a drop now and then.
+    tips: Vec<Site>,
 }
 
 /// How a rope lies: where it is at each part of its way.
@@ -303,6 +305,14 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
             let reach = bead.rope * (1.1 + 1.5 * r(2));
             let lean = out * (0.75 + 0.35 * r(3)) + up * 0.25;
             let hook = up * (0.7 + 0.5 * r(5)) - out * 0.35;
+            if tongue % 3 != 2 {
+                ropes.tips.push(Site {
+                    at: bead.at + (lean + hook) * reach,
+                    run: bead.run,
+                    rope: bead.rope * 0.55,
+                    seed: r(8),
+                });
+            }
             ropes.threads.push(
                 (0..=11)
                     .map(|k| {
@@ -694,7 +704,7 @@ pub(super) fn mesh(part: &Part, coat: &Coat) -> Option<Mesh> {
         ways.push(line.normalize_or(part.way()).extend(1.0).to_array());
     }
     // A drop for every place that drips, folded into the rope until it falls.
-    for site in &ropes.sites {
+    for site in ropes.sites.iter().chain(&ropes.tips) {
         let first = at.len() as u32;
         let (rows, columns) = ROUND;
         for row in 0..=rows {
