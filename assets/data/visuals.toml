@@ -526,7 +526,7 @@ veil = 0.92
 heart = 1.0
 grime = 0.6
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, extra = [7.0, 0.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
 halo_width = 0.17
 rag = 0.8
 cover = 0.4
@@ -711,7 +711,7 @@ veil = 0.94
 heart = 1.2
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.5, tall = 2.6, long = 6.0, from = 0.06, open = 0.3, extra = [1.0, 2.6, 6.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.5, tall = 2.6, long = 8.4, from = 0.06, open = 0.3, extra = [1.0, 2.6, 8.4, 0.0] }
 halo_width = 0.25
 rag = 0.8
 cover = 0.9
@@ -720,7 +720,7 @@ pulse = [0.3, 0.6]
 dark = 0.15
 trail = { emit = ["gw-geode-wake"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
-shed = [{ emit = ["gw-stone-grit", "gw-geode-glints"] }]
+shed = [{ emit = ["gw-stone-grit"] }]
 
 # Wandering Moons (epic): four broken lumps of moon tumble round a blade
 # of tarnished, cratered silver that a cold light crosses, the rest of it
@@ -1170,14 +1170,14 @@ cover = 0.3
 kind = "ribbon"
 sprite = "ribbon-ink"
 offset = [0.0, -0.05, 0.0]
-life = [0.12, 0.12]
-size = [0.11, 0.08, 0.03]
+life = [0.15, 0.15]
+size = [0.15, 0.10, 0.04]
 tip = 0.1
 uv_metres = 0.16
 color = ["gold-5"]
 hot = "white"
-brightness = [2.4, 1.8, 0.4]
-dissolve = [0.70, 0.80, 0.99]
+brightness = [5.0, 3.4, 0.8]
+dissolve = [0.62, 0.76, 0.99]
 noise_scale = 7.0
 tail_dissolve = 0.9
 cover = 0.2
@@ -1374,41 +1374,26 @@ color = ["glow"]
 hot = "core"
 brightness = [7.0, 1.5]
 
-# Rock crumbling off the geode, and a dull glint.
+# Grit crumbling off the geode's crust.
 [emitters.gw-stone-grit]
 kind = "particles"
-sprite = "fleck"
+sprite = "ember"
 blend = "alpha"
 shape = "line"
 radius = 0.02
 direction = "down"
 cone = 60.0
-rate = 5
-life = [0.18, 0.38]
+rate = 13
+life = [0.25, 0.42]
 speed = [0.02, 0.15]
-gravity = 3.0
+gravity = 2.6
 spin = [-4.0, 4.0]
-size = [0.034, 0.024]
-size_jitter = 0.6
+size = [0.012, 0.010]
+size_jitter = 0.8
 color = ["obsidian-8", "obsidian-6"]
-hot = "glow"
+hot = "obsidian-8"
 brightness = [0.8]
 alpha = [0.95, 0.95, 0.0]
-
-[emitters.gw-geode-glints]
-kind = "particles"
-sprite = "fleck"
-shape = "line"
-radius = 0.025
-direction = "random"
-rate = 3
-life = [0.1, 0.3]
-speed = [0.0, 0.06]
-size = [0.026, 0.012]
-size_jitter = 0.6
-color = ["glow"]
-hot = "core"
-brightness = [2.6, 0.6]
 
 # A deep midnight haze behind the moons' blade, darker than what is behind it.
 [emitters.gw-moon-haze]
@@ -1418,18 +1403,18 @@ blend = "alpha"
 shape = "line"
 radius = 0.03
 direction = "random"
-rate = 7
-life = [0.8, 0.9]
+rate = 12
+life = [0.4, 0.5]
 speed = [0.01, 0.05]
 drag = 0.5
 align = "upright"
-size = [0.22, 0.27, 0.31]
+size = [0.2, 0.22, 0.24]
 size_jitter = 0.35
 color = ["night-4", "night-3", "night-2"]
 hot = "night-5"
 wash = 0.3
 brightness = [0.9, 0.7, 0.5]
-alpha = [0.0, 0.5, 0.5, 0.0]
+alpha = [0.0, 0.26, 0.26, 0.0]
 nearer = -0.08
 
 # Grains of moon dust that hang and catch the cold light once.

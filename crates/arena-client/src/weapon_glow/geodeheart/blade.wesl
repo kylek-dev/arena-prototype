@@ -2,7 +2,7 @@
 // on amethyst, a painted strip (scripts/vfx/geodeheart_strip.py) as Bevy's own
 // material, lit by the scene. Color painting: what it is made of, alpha how
 // high it stands. Data: R, G which way each facet leans, B how much it is
-// rock, A how clear a facet is.
+// rock, A how clear a facet is; on rock: where the crust is off the steel.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, lights},
@@ -20,12 +20,12 @@ struct Inside {
 @group(3) @binding(100) var<uniform> inside: Inside;
 
 // The strip, in texels.
-const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
+const TEXELS: vec2<f32> = vec2<f32>(640.0, 4096.0);
 // How deep the hollow is, in strip widths.
-const DEEP: f32 = 0.13;
+const DEEP: f32 = 0.10;
 const STEPS: i32 = 18;
 // How much shorter the strip is laid along the blade: crystals stay chunky.
-const SHORT: f32 = 1.45;
+const SHORT: f32 = 0.67;
 
 fn height(uv: vec2<f32>, ux: vec2<f32>, uy: vec2<f32>) -> f32 {
     return textureSampleGrad(base_color_texture, base_color_sampler, uv, ux, uy).a;
@@ -41,7 +41,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Every derivative first: browsers refuse one after a branch.
     let dx = dpdx(in.world_position.xyz);
     let dy = dpdy(in.world_position.xyz);
-    let strip = vec2<f32>(in.uv.x, in.uv.y * SHORT + 0.12);
+    let strip = vec2<f32>(in.uv.x, in.uv.y * SHORT);
     let ux = dpdx(strip);
     let uy = dpdy(strip);
     var pbr = pbr_input_from_standard_material(in, is_front);
@@ -63,7 +63,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let near = smoothstep(9.0, 2.0, texel);
 
     // Down the eye's ray into the hollow, to where it meets the crystal.
-    let shape = vec2<f32>(1.0, TEXELS.x / TEXELS.y * SHORT / 1.9) * DEEP * inside.look.w;
+    let shape = vec2<f32>(1.0, 768.0 / 2400.0 * SHORT / 1.9) * DEEP * inside.look.w;
     // Rock is a crust: only the hollow has depth.
     let first = textureSampleGrad(emissive_texture, emissive_sampler, strip, ux, uy).b;
     let ray = -pbr.V;
@@ -74,8 +74,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     var over = 1.0;
     var last = 0.0;
     // By a softened height: on sharp steps the picture would tear.
-    let sx = ux * 4.0 + vec2<f32>(6.0 / TEXELS.x, 0.0);
-    let sy = uy * 4.0 + vec2<f32>(0.0, 6.0 / TEXELS.y);
+    let sx = ux * 4.0 + vec2<f32>(9.0 / TEXELS.x, 0.0);
+    let sy = uy * 4.0 + vec2<f32>(0.0, 30.0 / TEXELS.y);
     var gap = 1.0 - height(at, sx, sy);
     for (var k = 0; k < STEPS; k++) {
         if gap <= 0.0 { break; }
@@ -90,6 +90,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let data = textureSampleGrad(emissive_texture, emissive_sampler, at, ux, uy);
     let rock = data.b;
     let crystal = 1.0 - rock;
+    let steel = rock * smoothstep(0.3, 0.7, data.a);
     let deep = 1.0 - art.a;
 
     // The rock's relief by its height, the crystals' by their facets.
@@ -100,7 +101,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     );
     let lean = (data.rg * 2.0 - 1.0) * (0.35 + 0.65 * near);
     let n = normalize(normal
-        - (a * h.x + b * h.y) * 1.5 * inside.look.z * near * mix(0.35, 1.0, rock)
+        - (a * h.x + b * h.y) * 1.5 * inside.look.z * near * mix(0.35, 1.5, rock) * (1.0 - 0.35 * steel)
         + (a * lean.x + b * lean.y) * 0.65 * crystal);
     pbr.N = n;
 
@@ -121,12 +122,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let gray = dot(art.rgb, vec3<f32>(0.3, 0.5, 0.2));
     let tone = mix(max(mix(vec3<f32>(gray), art.rgb, 1.5), vec3<f32>(0.0)) * (0.42 + 0.7 * gray),
         art.rgb * (0.4 + 0.9 * gray) * vec3<f32>(0.94, 0.97, 1.0), rock);
-    pbr.material.base_color = vec4<f32>(tone * open * sky, 1.0);
-    pbr.material.metallic = 0.0;
+    let bare = art.rgb * vec3<f32>(0.80, 0.84, 0.90);
+    pbr.material.base_color = vec4<f32>(mix(tone * open * sky, bare, steel), 1.0);
+    pbr.material.metallic = 0.92 * steel;
     pbr.material.reflectance = vec3<f32>(mix(0.5, 0.3, rock));
-    pbr.material.perceptual_roughness = mix(0.3, 0.92, rock);
+    pbr.material.perceptual_roughness = mix(mix(0.3, 0.92, rock), 0.40, steel);
     pbr.diffuse_occlusion = vec3<f32>(sky);
-    pbr.specular_occlusion = mix(sky * open, 0.6, rock);
+    pbr.specular_occlusion = mix(mix(sky * open, 0.6, rock), 0.9, steel);
     let lit = apply_pbr_lighting(pbr);
 
     // Facets that catch a lamp, one after another as the blade turns.
@@ -135,17 +137,26 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let caught = flash(n, pbr.V, sun, tight) * (0.35 + 0.65 * open)
         + 0.7 * flash(n, pbr.V, vec3<f32>(-0.7, 0.35, 0.5), tight)
         + 0.5 * flash(n, pbr.V, vec3<f32>(0.75, 0.1, 0.55), tight);
-    // A light goes slowly round, deep in the stone: some faces take it up as
-    // others lose it.
-    let t = globals.time * 0.55 + in.uv_b.x * 5.0;
-    let lamp = normalize(a * cos(t) + b * sin(t) * 0.8 + normal * 0.45);
-    let taken = max(dot(n, lamp), 0.0);
-    let inner = pow(taken, 3.0) * smoothstep(0.15, 0.75, deep) * crystal;
+    // A dim light travels in the depth of the stone, from the guard to the
+    // point and out, and then it is dark for a while. Each crystal takes it up
+    // from inside in its own moment.
+    let round_trip = globals.time / 5.5;
+    let place = fract(round_trip) * 1.75 - 0.25;
+    let own = data.a * 0.24 - 0.12;
+    let from_it = (in.uv_b.x + own - place) / 0.13;
+    let lit_by = exp(-from_it * from_it);
+    let lamp = normalize(b * sign(place - in.uv_b.x) * 0.8 + normal * 0.6);
+    let taken = 0.35 + 0.65 * max(dot(n, lamp), 0.0);
+    let inner = crystal * (lit_by * taken * (0.45 + 0.9 * smoothstep(0.2, 0.9, deep)) + 0.05 * smoothstep(0.3, 0.9, deep));
     let hue = art.rgb / max(max(art.r, max(art.g, art.b)), 0.08);
-    let violet = mix(vec3<f32>(0.36, 0.10, 0.85), hue, 0.35);
+    let violet = mix(vec3<f32>(0.34, 0.09, 0.80), hue, 0.35);
 
-    let light = violet * inner * (0.10 + 0.9 * dot(art.rgb, vec3<f32>(0.4))) * 1.5 * inside.look.x
-        + mix(vec3<f32>(0.72, 0.6, 1.0), vec3<f32>(1.0), 0.3) * caught * clear * 1.6 * inside.look.y;
+    // And now and then one facet throws a hard glint.
+    let when = fract(globals.time * 0.21 + data.a * 37.0);
+    let glint = crystal * smoothstep(0.55, 0.8, data.a) * smoothstep(0.03, 0.0, abs(when - 0.5)) * smoothstep(0.25, 0.5, dot(art.rgb, vec3<f32>(0.33)));
+
+    let light = violet * inner * (0.12 + 1.5 * dot(art.rgb, vec3<f32>(0.4))) * 4.4 * inside.look.x
+        + mix(vec3<f32>(0.72, 0.6, 1.0), vec3<f32>(1.0), 0.3) * (caught * clear * 1.6 + glint * 3.0) * inside.look.y;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);

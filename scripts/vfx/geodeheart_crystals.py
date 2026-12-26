@@ -5,8 +5,8 @@
     uv run --no-project --with pillow --with numpy --with scipy python -I \
         scripts/vfx/geodeheart_crystals.py pack
 
-`render` (Blender 5.3, Cycles) shows low, chunky clusters from the side, four
-blade widths long and half of one high, going round without a join: their
+`render` (Blender 5.3, Cycles) shows low, chunky clusters from the side, 5.6
+units long and half of one high, going round without a join: their
 color in a dim room, and which way each face looks. `pack` makes of the two
 
 geodeheart-fringe.png  2048 x 512. Upper half: color, sRGB, alpha what is
@@ -22,7 +22,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "target/vfx-cache/geodeheart"
-LONG, TALL = 4.0, 0.5
+LONG, TALL = 5.6, 0.5
 FOOT = 0.03
 
 
@@ -51,7 +51,7 @@ def render(samples):
         tree.links.new(where.outputs["Object"], n.inputs["Vector"])
         return n.outputs[0]
 
-    def amethyst(tree, out):
+    def amethyst(tree, out, pale=False):
         new, link = tree.nodes.new, tree.links.new
         glass = new("ShaderNodeBsdfGlass")
         glass.inputs["IOR"].default_value = 1.54
@@ -63,9 +63,9 @@ def render(samples):
         link(bump.outputs[0], glass.inputs["Normal"])
         # Milky toward its foot and in veils, clear and dark at its point.
         milk = new("ShaderNodeBsdfTranslucent")
-        milk.inputs["Color"].default_value = (0.50, 0.36, 0.62, 1)
+        milk.inputs["Color"].default_value = (0.66, 0.60, 0.70, 1) if pale else (0.50, 0.36, 0.62, 1)
         matt = new("ShaderNodeBsdfDiffuse")
-        matt.inputs["Color"].default_value = (0.40, 0.29, 0.50, 1)
+        matt.inputs["Color"].default_value = (0.56, 0.51, 0.60, 1) if pale else (0.40, 0.29, 0.50, 1)
         both = new("ShaderNodeMixShader")
         both.inputs[0].default_value = 0.5
         link(milk.outputs[0], both.inputs[1])
@@ -75,7 +75,7 @@ def render(samples):
         link(where.outputs["Generated"], split.inputs[0])
         foot = new("ShaderNodeMapRange")
         foot.inputs["From Min"].default_value, foot.inputs["From Max"].default_value = 0.75, 0.15
-        foot.inputs["To Max"].default_value = 0.42
+        foot.inputs["To Max"].default_value = 0.6 if pale else 0.42
         link(split.outputs["Z"], foot.inputs["Value"])
         veil = new("ShaderNodeMapRange")
         veil.inputs["From Min"].default_value, veil.inputs["From Max"].default_value = 0.52, 0.72
@@ -90,8 +90,8 @@ def render(samples):
         link(both.outputs[0], mix.inputs[2])
         link(mix.outputs[0], out.inputs["Surface"])
         deep = new("ShaderNodeVolumeAbsorption")
-        deep.inputs["Color"].default_value = (0.42, 0.13, 0.72, 1)
-        deep.inputs["Density"].default_value = 9.0
+        deep.inputs["Color"].default_value = (0.70, 0.58, 0.82, 1) if pale else (0.42, 0.13, 0.72, 1)
+        deep.inputs["Density"].default_value = 3.0 if pale else 9.0
         link(deep.outputs[0], out.inputs["Volume"])
 
     def stone(tree, out):
@@ -106,6 +106,7 @@ def render(samples):
         link(matt.outputs[0], out.inputs["Surface"])
 
     crystal, rock = material("Amethyst", amethyst), material("Rock", stone)
+    light = material("Pale", lambda tree, out: amethyst(tree, out, True))
 
     def put(bm, name, matrix, mat, smooth=False):
         mesh = bpy.data.meshes.new(name)
@@ -154,9 +155,10 @@ def render(samples):
         return bm
 
     # Where the clusters stand, how high their greatest crystal is.
-    spots = [(0.62, 0.40), (0.98, 0.22), (2.55, 0.19), (2.86, 0.31)]
+    # and whether they are pale.
+    spots = [(0.95, 0.44, False), (1.24, 0.20, True), (1.9, 0.15, True), (2.35, 0.29, True), (3.88, 0.36, False), (4.12, 0.17, True), (5.0, 0.21, False)]
     count = 0
-    for at, high in spots:
+    for at, high, pale in spots:
         for j in range(int(10 + 26 * high)):
             size = 1.0 if j == 0 else rng.uniform(0.3, 0.85)
             x = at + (0 if j == 0 else rng.normal(0, 0.30 * high + 0.05))
@@ -167,12 +169,14 @@ def render(samples):
             lean = (x - at) * 2.3 + rng.normal(0.08, 0.22)
             y = 0 if j == 0 else rng.normal(0, 0.09)
             matrix = Matrix.Translation((x, y, FOOT - 0.02)) @ Matrix.Rotation(lean, 4, "Y") @ Matrix.Rotation(-y * 3 + rng.normal(0, 0.15), 4, "X") @ Matrix.Rotation(rng.uniform(0, 6.3), 4, "Z")
-            put(quartz(long, thick), f"Crystal{count}", matrix, crystal)
+            put(quartz(long, thick), f"Crystal{count}", matrix, light if pale != (rng.random() < 0.2) else crystal)
             count += 1
-    for k in range(230):
+    for k in range(420):
         x = rng.uniform(0, LONG)
-        near = min(abs((x - s + LONG / 2) % LONG - LONG / 2) for s, _ in spots)
-        size = rng.uniform(0.022, 0.05) * (1.35 if near < 0.22 else 0.8)
+        near = min(abs((x - s + LONG / 2) % LONG - LONG / 2) for s, _, _ in spots)
+        if near > 0.24 * rng.uniform(0.3, 1):
+            continue
+        size = 0.018 + 0.075 * rng.random() ** 2.5
         put(lump(size), f"Lump{k}", Matrix.Translation((x, rng.normal(0, 0.055), FOOT - 0.035 + rng.normal(0, 0.012))), rock, True)
 
     camera = bpy.data.objects.new("Camera", bpy.data.cameras.new("Camera"))
@@ -183,12 +187,12 @@ def render(samples):
     scene.collection.objects.link(camera)
     scene.camera = camera
     # A dim room with a few lit windows for the faces to show.
-    for at, size, power in (((0.0, -3.0, 3.2), 1.0, 90), ((4.4, -2.4, 1.6), 0.7, 40), ((2.0, 3.0, 2.2), 2.4, 110), ((2.0, -4.0, -1.0), 1.5, 14)):
+    for at, size, power in (((0.0, -3.0, 3.2), 1.0, 90), ((LONG + 0.4, -2.4, 1.6), 0.7, 40), ((LONG / 2, 3.0, 2.2), 2.4, 110), ((LONG / 2, -4.0, -1.0), 1.5, 14)):
         lamp = bpy.data.objects.new("Lamp", bpy.data.lights.new("Lamp", "AREA"))
         lamp.data.size, lamp.data.energy = size, power
         lamp.data.shape, lamp.data.size_y = "RECTANGLE", 3.0
         lamp.location = at
-        lamp.rotation_euler = (Vector((2.0, 0, 0.2)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
+        lamp.rotation_euler = (Vector((LONG / 2, 0, 0.2)) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
         scene.collection.objects.link(lamp)
     world = bpy.data.worlds.new("Room")
     scene.world = world
@@ -208,7 +212,7 @@ def render(samples):
     scene.cycles.transmission_bounces = 12
     scene.cycles.sample_clamp_indirect = 6
     scene.render.film_transparent = True
-    scene.render.resolution_x, scene.render.resolution_y = 4096, 512
+    scene.render.resolution_x, scene.render.resolution_y = 5734, 512
     scene.view_settings.view_transform = "Raw"
     settings = scene.render.image_settings
     settings.file_format, settings.color_mode, settings.color_depth = "PNG", "RGBA", "16"
@@ -243,7 +247,7 @@ def render(samples):
     layer.material_override = material("Facing", facing)
     shoot("facing", 24)
     layer.material_override = None
-    for mat, value in ((crystal, 1.0), (rock, 0.0)):
+    for mat, value in ((crystal, 1.0), (light, 1.0), (rock, 0.0)):
         mat.node_tree.nodes.clear()
         what(value)(mat.node_tree, mat.node_tree.nodes.new("ShaderNodeOutputMaterial"))
     shoot("clear", 24)
@@ -257,7 +261,8 @@ def pack():
         return np.asarray(Image.open(WORK / f"{name}.png").convert("RGBA"), np.float32) / 255
 
     def small(a):
-        return a.reshape(256, 2, 2048, 2, -1).mean((1, 3))
+        a = a.reshape(256, 2, a.shape[1], -1).mean(1)
+        return np.dstack([np.asarray(Image.fromarray(a[..., c]).resize((2048, 256), Image.BOX)) for c in range(a.shape[2])])
 
     color, facing, clear = (load(n) for n in ("color", "facing", "clear"))
     cover = facing[..., 3:]

@@ -21,7 +21,7 @@ struct Fringe {
 @group(3) @binding(2) var art_sampler: sampler;
 
 // What the painting shows: how long, how high.
-const LONG: f32 = 4.0;
+const LONG: f32 = 5.6;
 const TALL: f32 = 0.5;
 
 @fragment
@@ -78,8 +78,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let graze = pow(1.0 - max(dot(n, v), 0.0), 4.0);
     light += (strong * 0.5 + 0.12) * caught * clear * vec3<f32>(0.9, 0.84, 1.0);
     light += sky * graze * clear * 0.6;
-    // The same slow light as in the blade, faint at their feet.
-    let turn = 0.6 + 0.4 * sin(globals.time * 0.55 + in.uv.x * 9.0);
-    light += vec3<f32>(0.30, 0.07, 0.75) * clear * turn * smoothstep(0.45, 1.0, row) * (0.03 + 1.6 * color.b);
+    // The light that travels in the blade comes by here too.
+    let place = fract(globals.time / 5.5) * 1.75 - 0.25;
+    let from_it = (in.uv_b.x - place) / 0.11;
+    light += vec3<f32>(0.34, 0.09, 0.80) * clear * exp(-from_it * from_it) * smoothstep(0.2, 1.0, row) * (0.25 + 5.0 * color.b);
     return vec4<f32>(light * fringe.look.x, 1.0) * cover;
 }
