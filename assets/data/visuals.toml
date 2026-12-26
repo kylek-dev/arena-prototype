@@ -195,6 +195,8 @@ sheet_layers = [
   { name = "smoke-puff", grid = 4 },
   { name = "dust-roll", grid = 4 },
   { name = "shatter", grid = 4 },
+  { name = "fog-well", grid = 4 },
+  { name = "fog-curl", grid = 4 },
 ]
 
 # Where effects sit on a body, in metres from a unit's feet: the struck
@@ -633,6 +635,7 @@ torn = 0.8
 flow = 0.0
 pulse = [0.2, 0.4]
 dark = 0.1
+shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl"] }]
 trail = { emit = ["gw-frost-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
 
@@ -905,6 +908,53 @@ alpha = [0.0, 0.8, 0.0]
 dissolve = [0.3, 0.55, 0.98]
 noise_scale = 2.0
 edge = 0.7
+
+# Cold fog that wells off the frozen blade, sinks and thins (ADR 0200): two
+# clouds solved in Blender (scripts/vfx/sim_fog.py). Lit blue where it leaves
+# the ice, grey as it goes.
+[emitters.gw-rime-fog-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 40.0
+rate = 7
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.17, 0.2, 0.24]
+size_jitter = 0.35
+color = ["sky-7", "stone-7", "stone-6"]
+hot = "cerulean-1"
+wash = 0.25
+brightness = [1.3, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.7, 0.0]
+
+[emitters.gw-rime-fog-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 40.0
+rate = 6
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.17, 0.2, 0.24]
+size_jitter = 0.35
+color = ["sky-7", "stone-7", "stone-6"]
+hot = "cerulean-1"
+wash = 0.25
+brightness = [1.3, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.7, 0.0]
 
 # Chips of ice breaking off and dropping, dull, one in a few catching light.
 [emitters.gw-ice-chips]
