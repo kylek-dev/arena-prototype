@@ -31,6 +31,7 @@ mod heraldry;
 mod hover;
 mod hub;
 mod humanoid;
+mod infusion_lab;
 mod leap;
 mod lighting;
 mod lightning;
@@ -506,6 +507,12 @@ pub fn run() {
         }
         app.insert_resource(vfx_lab::LabRequest(what));
     }
+    // The infusion lab is an app of its own (ADR 0206).
+    let build = if infusion_lab::asked() {
+        infusion_lab::build
+    } else {
+        build
+    };
     build(
         &mut app,
         "assets",

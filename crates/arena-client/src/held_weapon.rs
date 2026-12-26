@@ -139,6 +139,21 @@ impl HeldWeapon {
         }
     }
 
+    /// One that stands free, hung from `hand`, in nobody's: the infusion
+    /// lab's (ADR 0206).
+    pub(crate) fn free(hand: Entity, model: String) -> Self {
+        Self {
+            actor: 0,
+            side: Hand::Right,
+            paired: false,
+            model,
+            hand,
+            back: None,
+            seat: Transform::IDENTITY,
+            joints: Vec::new(),
+        }
+    }
+
     #[cfg(test)]
     pub fn test(
         hand: Entity,

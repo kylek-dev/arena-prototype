@@ -2,6 +2,7 @@
 //! checked and resolved into one [`Look`] per spell. Presentation only; the
 //! file is the client's, never part of the hashed combat data.
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use arena_sim::{
     anchors::AnchorKind,
@@ -656,7 +657,7 @@ pub(crate) struct Registry {
     pub body: Body,
     /// How tall each race's men and women are drawn (`[body.heights]`).
     heights: BTreeMap<String, Heights>,
-    looks: Vec<Look>,
+    looks: Arc<[Look]>,
     /// By class index: its weapon models (right hand, left hand) and its
     /// swings' look.
     classes: Vec<ClassLooks>,
@@ -666,7 +667,7 @@ pub(crate) struct Registry {
     anchors: Vec<Option<AnchorLooks>>,
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
-    procs: Vec<Option<Look>>,
+    procs: Arc<[Option<Look>]>,
     /// The burst on a caster paying a health cost, if the file names one.
     health_cost: Option<Look>,
     /// The motes under a fighter whose beat is open, if the file names one.
@@ -674,7 +675,7 @@ pub(crate) struct Registry {
     held: Option<String>,
     weapon_tints: WeaponTints,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
-    emitters: Vec<Emitter>,
+    emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
     fx_assets: Option<FxAssets>,
     /// Every weapon glow, in id order (ADR 0150).
@@ -701,10 +702,10 @@ impl Registry {
     }
 
     /// Makes `registry` the one [`Self::embedded`] returns from now on:
-    /// the VFX lab's reload of an edited file (ADR 0130), native only. The
+    /// the VFX lab's reload of an edited file (ADR 0130), and the infusion
+    /// lab's in the browser (ADR 0206). The
     /// one it replaces is leaked, as a reference to it may still be held;
     /// a reload costs a few kilobytes, in a development tool.
-    #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn replace(registry: Self) {
         let leaked: &'static Self = Box::leak(Box::new(registry));
         *CURRENT
@@ -785,7 +786,7 @@ impl Registry {
             None => (Vec::new(), BTreeMap::new()),
         };
         file.emitter_index = emitter_index;
-        let looks = spells(data)
+        let looks: Vec<Look> = spells(data)
             .map(|spell| resolve(&file, data, spell))
             .collect();
         let classes = Class::ALL
@@ -841,7 +842,7 @@ impl Registry {
                 })
             })
             .collect();
-        let procs = spells(data)
+        let procs: Vec<Option<Look>> = spells(data)
             .map(|spell| {
                 let id = file.procs.get(&data.ability(spell).id)?;
                 let school = &file.schools[data.ability(spell).school.as_str()];
@@ -863,19 +864,46 @@ impl Registry {
             side_edge: file.links.side_edge,
             body: file.body.points(),
             heights: file.body.heights.clone(),
-            emitters,
+            emitters: emitters.into(),
             fx_assets: file.fx_assets.clone(),
-            looks,
+            looks: looks.into(),
             classes,
             units,
             anchors,
-            procs,
+            procs: procs.into(),
             health_cost,
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
             weapon_tints: WeaponTints::resolve(&file.held.swing, &file.weapons),
             held: file.held.default,
         })
+    }
+
+    /// This registry with the one glow `id` as `file` has it, all of its
+    /// problems if it has any: the infusion lab's (ADR 0206), which cannot
+    /// wait for the whole file at each number tried. `emitters` are the
+    /// file's.
+    pub(crate) fn with_glow(
+        &self,
+        id: &str,
+        file: GlowFile,
+        emitters: &BTreeMap<String, EmitterFile>,
+    ) -> Result<Self, Vec<String>> {
+        let one = BTreeMap::from([(id.to_owned(), file)]);
+        let mut errors = Vec::new();
+        glows::check(&one, emitters, &mut errors);
+        let Some(slot) = self.glow_named(id) else {
+            errors.push(format!("{PATH}: no glow `{id}`"));
+            return Err(errors);
+        };
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        // As the whole file numbers them: in id order.
+        let index = emitters.keys().cloned().zip(0..).collect();
+        let mut new = self.clone();
+        new.glows[usize::from(slot)] = glows::resolve(&one, &index).remove(0);
+        Ok(new)
     }
 
     /// `spell`'s look.
