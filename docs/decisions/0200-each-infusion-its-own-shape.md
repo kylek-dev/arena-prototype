@@ -128,7 +128,7 @@ After ten rounds the user stopped the guessing: real crystals as geometry (tried
 
 The user's first word on it: a stronger glow, and a clean line where the blade meets the hilt. The marked blade (ADR 0150) ended along whole triangles above the real joint; `mark_glow.py` now follows the surface down to the crease where it meets the guard (`foot`), and the ice runs 6 mm on into the guard, whose own surface cuts it.
 
-**The frost on the edges** (`weapon_glow/needles.rs`), the blade having the user's yes: fine three-sided spikes, the longest about a sixth of the blade's width, in small bursts at uneven places with a crust of short ones between, a third of each burst lying back over the blade. They stand on the outline measured from the blade itself, bare at the guard, and are part of the ice's mesh: no draw more. `needles` and `long` of `rime` set how many and how long. The user has not judged them yet.
+**The frost on the edges** (`weapon_glow/needles.rs`), the blade having the user's yes: fine three-sided spikes, the longest about a sixth of the blade's width, in small bursts at uneven places with a crust of short ones between, a third of each burst lying back over the blade. They stand on the outline measured from the blade itself, bare at the guard, and are part of the ice's mesh: no draw more. `needles` and `long` of `rime` set how many and how long. The user refused them on 2026-12-26 (solid white, and like hair): `needles` is 0 until the frost is made another way.
 
 While the steps run, Hoarfrost Creep sheds nothing and has no air of its own, and the test `a_swing_tears_more_off_the_blade` fails for it.
 
