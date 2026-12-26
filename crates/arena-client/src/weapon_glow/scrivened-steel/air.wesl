@@ -21,6 +21,8 @@ const LASTS: f32 = 6.4;
 // Where a cloud leaves the blade, and where its sign is, in its card (-1 to 1).
 const ROOT: vec2<f32> = vec2<f32>(0.03, -0.5);
 const LAMP: vec2<f32> = vec2<f32>(0.0, 0.16);
+// The last few cards are a thin veil along the blade that joins the clouds.
+const VEILS: f32 = 3.0;
 
 struct Vertex {
     @builtin(instance_index) instance: u32,
@@ -59,7 +61,10 @@ fn vertex(v: Vertex) -> VertexOutput {
     let life = fract(run);
     let n = own * 5.3 + floor(run) * 3.71;
     // Each has its own stretch of the blade; left and right by turns.
-    let along = (v.card.x + 0.15 + 0.7 * chance(n)) / v.card.y * 0.94;
+    let clouds = v.card.y - VEILS;
+    let veil = v.card.x > clouds - 0.5;
+    let along = select((v.card.x + 0.15 + 0.7 * chance(n)) / clouds * 0.94,
+        (v.card.x - clouds + 0.35 + 0.3 * chance(n)) / VEILS * 0.96, veil);
     let hand = select(-1.0, 1.0, (v.card.x + floor(run)) % 2.0 > 0.5);
     let size = (0.07 + 0.172 * length(blade)) * (0.8 + 0.45 * chance(n + 1.0));
     let root = (model * vec4<f32>(v.heel + v.blade * along, 1.0)).xyz;
@@ -77,15 +82,20 @@ fn vertex(v: Vertex) -> VertexOutput {
     let before = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * along, 1.0)).xyz;
     var lag = (before - root) / max(globals.delta_time, 0.004) * 0.09;
     lag *= min(1.0, size * 1.3 / max(length(lag), 1e-4));
-    let world = root - see * (0.05 + 0.03 * chance(n + 4.0)) + (beside * lies.x + rise * lies.y) * size
+    var world = root - see * (0.05 + 0.03 * chance(n + 4.0)) + (beside * lies.x + rise * lies.y) * size
         + lag * clamp(lies.y * 0.6, 0.0, 1.0);
+    if veil {
+        let far_way = normalize(blade - see * dot(blade, see) + lift * 1e-4);
+        world = root - see * 0.1 + far_way * v.corner.y * length(blade) * 0.3
+            + cross(far_way, see) * v.corner.x * hand * size * 0.8 + lag * 0.4;
+    }
     // Two clouds of three carry a sign.
-    let burns = select(0.0, 1.0, chance(n + 5.0) < 0.67)
+    let burns = select(0.0, 1.0, chance(n + 5.0) < 0.67 && !veil)
         * (0.75 + 0.25 * sin(globals.time * 7.0 + n) * sin(globals.time * 4.3 + n * 2.0));
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.at = v.corner;
-    out.life = vec2<f32>(life, smoothstep(0.0, 0.07, life) * smoothstep(1.0, 0.7, life));
+    out.life = vec2<f32>(life, smoothstep(0.0, 0.07, life) * smoothstep(1.0, 0.7, life) * select(1.0, 0.5, veil));
     out.sign = vec2<f32>(floor(chance(n + 6.0) * 7.99), burns);
     return out;
 }
