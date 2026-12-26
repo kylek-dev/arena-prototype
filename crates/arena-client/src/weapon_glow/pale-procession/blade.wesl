@@ -82,7 +82,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let side = abs(in.uv_b.y);
     // The fire's own light on the edges it burns from.
     let edge = vec3<f32>(0.22, 0.68, 0.34) * smoothstep(0.62, 1.0, side) * (0.1 + art) * 1.0;
-    let light = (crack * mix(1.5, 1.0, near) + by) * much * inside.look.x + edge * (0.5 + 0.7 * pass_) * inside.look.y;
+    // Its last few centimeters stay dark: no glowing dot at the point.
+    let tip = smoothstep(0.96, 0.84, far);
+    let light = (tip * crack * mix(1.5, 1.0, near) + by) * much * inside.look.x + edge * (0.5 + 0.7 * pass_) * inside.look.y;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
