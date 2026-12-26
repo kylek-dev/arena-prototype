@@ -50,7 +50,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     // The far halves first: what comes later is drawn over it.
     let near = step(v.card.y * 0.5 - 0.5, v.card.x);
     let j = v.card.x - near * v.card.y * 0.5;
-    let radius = (0.108 + 0.055 * j) * pow(long / 0.75, -0.15);
+    let radius = (0.118 + 0.056 * j) * pow(long / 0.75, -0.05);
 
     let place = v.corner.y * 0.64 + 0.52;
     let local = v.heel + v.blade * place;
@@ -103,12 +103,12 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
 
     // Uneven and torn: no ring is ever whole, and it thins out at its ends.
     let torn = (0.52 - drift) * 0.7 + 0.12 * sin(along * 11.0 + j * 2.6 + t * 0.3);
-    let ends = smoothstep(-0.08, 0.2, in.at.y) * smoothstep(1.14, 0.84, in.at.y)
+    let ends = smoothstep(-0.12, 0.26, in.at.y + (drift - 0.5) * 0.35) * smoothstep(-0.12, 0.0, in.at.y) * smoothstep(1.14, 0.84, in.at.y)
         * smoothstep(0.0, 0.3, in.at.y + 0.08 - torn) * smoothstep(0.0, 0.3, 1.12 - in.at.y - torn);
     let rim = smoothstep(0.0, 0.5, 1.0 - abs(x)) * smoothstep(0.0, 0.5, 1.0 - abs(x) - torn * 0.6);
-    let much = here.a * 0.75 + drift * 0.7 - 0.02;
+    let much = here.a * 0.75 + drift * 0.7 + 0.01;
     let specks = mix(mix(here.r / max(here.a, 0.05), 0.25 + 0.6 * large.r / max(large.a, 0.05), mid), 0.62, afar);
-    let haze = smoothstep(0.0, 0.9, much) * clamp(0.24 + specks, 0.0, 1.2) * rim * ends * mix(0.95, 0.07, near) * in.now.x;
+    let haze = smoothstep(0.0, 0.9, much) * clamp(0.24 + specks, 0.0, 1.2) * rim * ends * mix(1.0, 0.07, near) * in.now.x;
 
     // A filing flashes as it turns. From afar fewer and larger ones do.
     let beat = pow(0.5 + 0.5 * cos(6.2832 * (here.b * 7.0 + t * (0.35 + 0.3 * here.b))), 18.0);
@@ -116,10 +116,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let glint = (here.g * (0.45 + 6.0 * beat) * (1.0 - 0.8 * mid) + large.g * large.g * slow * 5.0)
         * rim * ends * smoothstep(0.02, 0.5, much + 0.25) * mix(1.0, 0.4, near) * in.now.x;
 
-    let light = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.92, 0.91, 0.89), smoothstep(0.15, 1.05, much) * (0.45 + 0.55 * specks))
+    let light = mix(vec3<f32>(0.10, 0.10, 0.11), vec3<f32>(0.82, 0.81, 0.79), smoothstep(0.05, 1.0, much) * (0.45 + 0.55 * specks))
         // Lit by the sparks where they leave the edge.
         + vec3<f32>(1.0, 0.46, 0.13) * (exp(-pow((in.at.y - 0.6) / 0.12, 2.0)) + exp(-pow((in.at.y - 0.21) / 0.10, 2.0)))
-            * exp(-x * x * 3.0) * (0.42 + 0.15 * sin(t * 13.0 + sin(t * 7.1) * 2.0)) * (1.0 - 0.6 * afar);
-    let hides = clamp(haze * air.look.x, 0.0, 0.85);
+            * exp(-x * x * 3.0) * (0.30 + 0.12 * sin(t * 13.0 + sin(t * 7.1) * 2.0)) * (1.0 - 0.6 * afar);
+    let hides = clamp(haze * air.look.x, 0.0, 0.9);
     return vec4<f32>(light * hides + vec3<f32>(1.0, 0.94, 0.82) * glint * air.look.x, clamp(hides + glint * 0.3, 0.0, 1.0));
 }
