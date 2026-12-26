@@ -4,7 +4,7 @@
     uv run --no-project --with numpy --with scipy --with opencv-python-headless python -I \
         scripts/vfx/whetstone_gleam_dust.py OUTDIR [--install]
 
-Some 60,000 filings strewn in drifts: thick where slow air has swept them
+Some 2,000 flat filings, each 1.5 to 4.5 mm long, strewn in drifts: thick where slow air has swept them
 together, bare elsewhere. The drifts are noise carried along by its own
 eddies, so they lie in sheets and bends. Goes round both ways, seed fixed.
 
@@ -49,25 +49,25 @@ def main():
 
     filings = np.zeros((N, N), np.float32)
     turn = np.zeros((N, N), np.float32)
-    for many, low, high, bright in ((52000, 0.5, 0.9, 0.35), (7000, 0.9, 1.7, 0.65), (900, 1.8, 3.4, 1.0)):
+    for many, low, high, bright in ((1300, 1.6, 2.6, 0.8), (800, 2.6, 4.0, 0.95), (260, 4.0, 5.6, 1.0)):
         xs, ys = rng.integers(0, N, (2, many * 2))
         there = rng.random(many * 2) < 0.12 + far[ys, xs] ** 1.3
         for cx, cy in zip(xs[there][:many], ys[there][:many]):
             r = rng.uniform(low, high)
-            slant, flat = rng.uniform(0, np.pi), rng.uniform(0.3, 0.9)
-            k = int(np.ceil(r + 1.5))
+            slant, flat = rng.uniform(0, np.pi), rng.uniform(0.25, 0.7)
+            k = int(np.ceil(r + 3.5))
             dy, dx = np.mgrid[-k : k + 1, -k : k + 1]
             s = dx * np.cos(slant) + dy * np.sin(slant)
             t = (dy * np.cos(slant) - dx * np.sin(slant)) / flat
-            mark = np.clip(r + 0.5 - np.hypot(s, t), 0, 1) * bright * rng.uniform(0.6, 1)
+            mark = np.clip(r + 0.5 - (np.abs(s) + np.maximum(np.abs(s), np.abs(t))) * 0.6 - np.abs(t) * 0.4, 0, 1) * bright * rng.uniform(0.6, 1)
             rows, cols = (cy + dy) % N, (cx + dx) % N
             over = mark > filings[rows, cols]
             filings[rows[over], cols[over]] = mark[over]
-            around = np.hypot(dx, dy) < r + 1.4
+            around = np.hypot(dx, dy) < r + 3
             around &= over | (filings[rows, cols] == 0)
             turn[rows[around], cols[around]] = rng.random()
-    # It is specks, not smoke: between them there is air.
-    grain = np.clip(0.42 + 0.42 * noise(1.0) + 0.30 * noise(2.2) + 0.12 * noise(5), 0.04, 1.8)
+    # The finest of it is still metal: a harsh grain.
+    grain = np.clip(0.5 + 0.30 * noise(1.0) + 0.25 * noise(2.2) + 0.15 * noise(5), 0.1, 1.6)
     haze = np.clip(far * grain, 0, 1)
     curve = lambda q: np.where(q <= 0.0031308, q * 12.92, 1.055 * np.maximum(q, 1e-9) ** (1 / 2.4) - 0.055)
     out = np.stack([curve(turn), curve(filings), curve(haze), far], -1)
