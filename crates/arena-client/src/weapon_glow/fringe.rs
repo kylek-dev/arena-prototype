@@ -208,7 +208,7 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
             let high = gutter(far * 2.3 + 7.0, place);
             let ragged = gutter(far * 9.0 + 3.0, seed) - 0.5;
             let slim = (outline.width(along, part) / (wide * 0.7)).clamp(0.35, 1.0);
-            let tall = (0.14 + 1.15 * high.powf(1.7) + 0.25 * ragged).clamp(0.1, 1.15)
+            let tall = (0.1 + 1.25 * high.powf(2.8) + 0.2 * ragged).clamp(0.07, 1.1)
                 * wide
                 * TALL
                 * rime.reach
