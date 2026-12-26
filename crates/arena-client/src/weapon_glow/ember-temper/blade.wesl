@@ -1,7 +1,10 @@
-// Ember Temper: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Ember Temper: the blade (ADR 0200, `blade.rs`): steel pulled out of the
+// forge too soon. The painting (scripts/vfx/fire_strips.py) is cold forged
+// steel under scale; how hot it is comes from here: white-yellow along one edge
+// from the middle to the point, falling through orange and cherry red to black
+// toward the other edge and the guard. Scale lies on it as dark islands that
+// keep the light in, and it glows out round their rims. Data painting: R
+// height, G the steel's own grain, B scale rather than bare steel.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -20,16 +23,26 @@ struct Inside {
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
-const DEEP: f32 = 0.05;
+
+// The light of hot steel: dull red, cherry, orange, yellow, nearly white.
+fn hot(heat: f32) -> vec3<f32> {
+    let h = clamp(heat, 0.0, 1.15);
+    return vec3<f32>(
+        2.9 * h * h * h + 0.45 * h * h,
+        1.55 * pow(h, 4.8),
+        0.42 * pow(h, 9.0),
+    );
+}
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
     // Every derivative first: browsers refuse one after a branch.
     let dx = dpdx(in.world_position.xyz);
     let dy = dpdy(in.world_position.xyz);
-    let ux = dpdx(in.uv);
-    let uy = dpdy(in.uv);
+    // Shorter than the strip is laid: it would look like the grain of wood.
+    let uv = in.uv * vec2<f32>(1.0, 1.7);
+    let ux = dpdx(uv);
+    let uy = dpdy(uv);
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -44,44 +57,59 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let along = (ux.y * r1 + uy.y * r2) / select(area, 1e-12, abs(area) < 1e-12);
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
+    let t = globals.time;
 
-    let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
-    let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
-
-    // The painting's own relief; from afar it is smooth.
+    let data = textureSampleGrad(emissive_texture, emissive_sampler, uv, ux, uy);
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, uv, ux, uy).rgb;
+    let scale = data.b;
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
     let h = vec2<f32>(
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(step.x, 0.0), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(step.x, 0.0), ux, uy).r,
-        textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
-            - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, uv + vec2<f32>(step.x, 0.0), ux, uy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, uv - vec2<f32>(step.x, 0.0), ux, uy).r,
+        textureSampleGrad(emissive_texture, emissive_sampler, uv + vec2<f32>(0.0, step.y), ux, uy).r
+            - textureSampleGrad(emissive_texture, emissive_sampler, uv - vec2<f32>(0.0, step.y), ux, uy).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 3.4 * inside.look.z * near);
 
-    let glow = low.g * (1.0 - 0.75 * crust);
-    pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
+    // Uneven, as heat in a bar is: the painting far out of focus.
+    let cloudy = textureSampleGrad(emissive_texture, emissive_sampler, uv * vec2<f32>(0.6, 0.8) + vec2<f32>(0.2, t * 0.004),
+        vec2<f32>(60.0, 0.0) / TEXELS, vec2<f32>(0.0, 60.0) / TEXELS);
+    let uneven = (cloudy.b - 0.75) * 0.35 + 0.04 * sin(uv.y * 13.0 + uv.x * 5.0);
+    let place = in.uv_b.x;
+    // 1 on the hot edge, 0 on the other.
+    let edge = 0.5 + 0.5 * in.uv_b.y * inside.extra.x;
+    let length_way = smoothstep(0.06, 0.6, place + uneven) * (1.0 - 0.3 * smoothstep(0.86, 1.0, place));
+    let breath = 1.0 + 0.045 * sin(t * 1.3 + place * 8.0) * sin(t * 0.71 + 1.0 - place * 3.0);
+    let heat = clamp(length_way * (0.4 + 0.62 * pow(edge, 1.7)) * smoothstep(-0.12, 0.42, edge + uneven * 0.8) + uneven * 0.6 * length_way, 0.0, 1.05) * breath;
+    // Scale is colder than what it lies on; it thins and burns off where the
+    // steel is hottest.
+    let lid = scale * mix(1.0, 0.3, smoothstep(0.7, 1.0, heat)) * smoothstep(0.35, 0.62, data.r + 0.12);
+    // Heat knows no border: what the steel keeps back changes softly from
+    // scale to bare metal, though the scale itself ends sharply.
+    let soft_scale = textureSampleGrad(emissive_texture, emissive_sampler, uv,
+        vec2<f32>(80.0, 0.0) / TEXELS, vec2<f32>(0.0, 80.0) / TEXELS).b;
+    let held = mix(lid, soft_scale * mix(1.0, 0.3, smoothstep(0.7, 1.0, heat)), 0.78);
+    // Its rims, where it lifts.
+    let rim = smoothstep(0.05, 0.22, abs(h.x) + abs(h.y)) * near;
+    let seen = heat * (1.0 - 0.42 * held) + 0.1 * rim * heat + (data.g - 0.5) * 0.1 * heat;
+
+    // What the arena's light finds: gray scale, or steel in its temper colors.
+    let gray = dot(art, vec3<f32>(0.3, 0.5, 0.2));
+    let color = max(vec3<f32>(gray) * vec3<f32>(0.94, 0.97, 1.04) + (art - gray) * mix(1.5, 0.25, smoothstep(0.05, 0.4, place)), vec3<f32>(0.0));
+    let sooty = mix(0.42, 0.2, lid) * mix(1.0, 0.25, smoothstep(0.2, 0.7, heat));
+    pbr.material.base_color = vec4<f32>(color * sooty, 1.0);
+    pbr.material.metallic = mix(0.75, 0.1, scale);
+    pbr.material.perceptual_roughness = mix(0.42, 0.74, scale);
     let lit = apply_pbr_lighting(pbr);
-    // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
-    // guard, 1 the point.
-    let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+
+    let glow = hot(seen) * inside.look.x;
+    // The hot edge itself, thin and nearly white.
+    let line = vec3<f32>(2.2, 1.25, 0.42) * smoothstep(0.93, 1.0, edge) * smoothstep(0.55, 0.9, heat) * inside.look.y;
 
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb + light, 1.0);
+    out.color = vec4<f32>(lit.rgb + glow + line, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
