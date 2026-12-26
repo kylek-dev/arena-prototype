@@ -24,6 +24,7 @@ import { chord } from "../../web/src/domain/bindings/model";
 import { snapshot } from "./fixtures";
 import { moveSpell, dropSpell, hitTarget } from "./drag-fixture";
 import { endDrag, installSpellDragging } from "../../web/src/runtime/spell-drag";
+import { preferenceSyncStatus } from "../../web/src/state/preference-sync";
 
 beforeEach(() => {
   preferences.set(initial());
@@ -479,4 +480,15 @@ it("moves the layout editor window by its title without changing a frame layout"
   fireEvent.pointerUp(title, { pointerId: 1 });
   expect(window.style.left).not.toBe(before);
   expect(preferences.get().profiles[0].config.frames).toBe(frames);
+});
+
+it("says where the profiles are saved", () => {
+  preferenceSyncStatus.set("off");
+  render(<ProfileSettings />);
+  expect(screen.getByText("Saved in this browser.")).toBeTruthy();
+  act(() => preferenceSyncStatus.set("saved"));
+  expect(screen.getByText("Saved to your account.")).toBeTruthy();
+  act(() => preferenceSyncStatus.set("full"));
+  expect(screen.getByText(/Delete some here/)).toBeTruthy();
+  act(() => preferenceSyncStatus.set("off"));
 });

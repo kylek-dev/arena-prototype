@@ -50,6 +50,7 @@ import {
 import { browserLink, installJoinLinks, takeJoinFragment } from "./network";
 import { browserQueue, installPartyLinks } from "./matchmaking";
 import { browserAccount } from "./account";
+import { browserPreferenceSync } from "./browser-preference-sync";
 import { accountService, friendsService } from "../state/account";
 import { browserFriends } from "./friends";
 import { browserSocial, followAccount } from "./social";
@@ -147,6 +148,8 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     else void loadInventory();
   };
   const stopInventory = account.state.subscribe(followInventory);
+  // The settings profiles follow the account (ADR 0205).
+  const stopPreferenceSync = browserPreferenceSync(account);
   followInventory();
   const stopSystem = installSystemEvents(queue, friends, engine, link.state);
   const stopUiSoundEvents = installUiSoundEvents(queue);
@@ -280,6 +283,7 @@ export function startRuntime(canvas: HTMLCanvasElement) {
     stopSystem();
     stopSocial();
     stopInventory();
+    stopPreferenceSync();
     stopAccount();
     accountService.set(null);
     friendsService.set(null);

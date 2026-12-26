@@ -154,6 +154,19 @@ const MIGRATIONS: &[(i32, &str)] = &[
     ALTER TABLE accounts ADD COLUMN display_renamed BIGINT;
     ",
     ),
+    (
+        3,
+        "
+    -- The page's settings profiles (ADR 0205): JSON text the page wrote
+    -- and alone reads. `revision` counts the saves.
+    CREATE TABLE preferences (
+        account BIGINT PRIMARY KEY REFERENCES accounts (id) ON DELETE CASCADE,
+        revision BIGINT NOT NULL,
+        data TEXT NOT NULL,
+        saved BIGINT NOT NULL
+    );
+    ",
+    ),
 ];
 
 /// Taken by migrations so two doors starting at once take turns.
@@ -270,6 +283,17 @@ impl std::fmt::Debug for Store {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Store(..)")
     }
+}
+
+/// An account's stored settings profiles (ADR 0205).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Preferences {
+    /// Counts the saves, from 1.
+    pub revision: u64,
+    /// The page's JSON text, byte for byte.
+    pub data: String,
+    /// When it was saved (Unix seconds).
+    pub saved: u64,
 }
 
 impl Store {
@@ -513,8 +537,58 @@ impl Store {
         Ok(changed == 1)
     }
 
+    /// The account's settings profiles, once saved.
+    pub async fn preferences(&self, id: u64) -> StoreResult<Option<Preferences>> {
+        let row = self
+            .client()
+            .await?
+            .query_opt(
+                "SELECT revision, data, saved FROM preferences WHERE account = $1",
+                &[&db(id)],
+            )
+            .await?;
+        Ok(row.map(|row| Preferences {
+            revision: row.get::<_, i64>(0) as u64,
+            data: row.get(1),
+            saved: row.get::<_, i64>(2) as u64,
+        }))
+    }
+
+    /// Saves `data` over revision `base` (0: nothing saved yet) and answers
+    /// the new revision; `None` when another device saved since, and then
+    /// nothing changes.
+    pub async fn save_preferences(
+        &self,
+        id: u64,
+        base: u64,
+        data: &str,
+        now: u64,
+    ) -> StoreResult<Option<u64>> {
+        let client = self.client().await?;
+        let now = now as i64;
+        let row = if base == 0 {
+            client
+                .query_opt(
+                    "INSERT INTO preferences (account, revision, data, saved)
+                     VALUES ($1, 1, $2, $3) ON CONFLICT DO NOTHING RETURNING revision",
+                    &[&db(id), &data, &now],
+                )
+                .await?
+        } else {
+            client
+                .query_opt(
+                    "UPDATE preferences SET revision = revision + 1, data = $3, saved = $4
+                     WHERE account = $1 AND revision = $2 RETURNING revision",
+                    &[&db(id), &(base as i64), &data, &now],
+                )
+                .await?
+        };
+        Ok(row.map(|row| row.get::<_, i64>(0) as u64))
+    }
+
     /// Deletes the account and everything stored about it: its handle,
-    /// and (by cascade) friendships, requests and blocks, both ways.
+    /// and (by cascade) its settings profiles, friendships, requests and
+    /// blocks, both ways.
     pub async fn delete(&self, id: u64) -> StoreResult<bool> {
         let changed = self
             .client()
@@ -646,6 +720,41 @@ mod tests {
         // Logging in again after deletion makes a new account.
         let again = store.login("sub", 0, ids(&[4])).await.unwrap();
         assert_eq!(again.id, 4);
+    }
+
+    #[tokio::test]
+    async fn preferences_save_over_the_revision_they_were_read_at() {
+        let Some(store) = store().await else { return };
+        store.login("a", 0, ids(&[1])).await.unwrap();
+        store.login("b", 0, ids(&[2])).await.unwrap();
+        assert_eq!(store.preferences(1).await.unwrap(), None);
+        // Nothing to save over yet.
+        assert_eq!(store.save_preferences(1, 4, "x", 5).await.unwrap(), None);
+        assert_eq!(
+            store.save_preferences(1, 0, "one", 5).await.unwrap(),
+            Some(1)
+        );
+        // Another device that also saw nothing saved is refused.
+        assert_eq!(store.save_preferences(1, 0, "two", 6).await.unwrap(), None);
+        // Of two saves over one revision, one wins.
+        let (a, b) = tokio::join!(
+            store.save_preferences(1, 1, "a", 7),
+            store.save_preferences(1, 1, "b", 7)
+        );
+        let won = [a.unwrap(), b.unwrap()];
+        assert_eq!(won.iter().flatten().collect::<Vec<_>>(), [&2]);
+        let data = if won[0].is_some() { "a" } else { "b" };
+        assert_eq!(
+            store.preferences(1).await.unwrap(),
+            Some(Preferences {
+                revision: 2,
+                data: data.into(),
+                saved: 7
+            })
+        );
+        assert_eq!(store.preferences(2).await.unwrap(), None);
+        store.delete(1).await.unwrap();
+        assert_eq!(store.preferences(1).await.unwrap(), None);
     }
 
     #[tokio::test]
