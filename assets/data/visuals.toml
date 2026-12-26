@@ -667,7 +667,7 @@ pulse = [0.4, 1.2]
 dark = 0.3
 drift = 0.15
 light = { brightness = 0.013, range = 2.3, flicker = 0.25, flicker_rate = 0.9 }
-shed = [{ emit = ["gw-cinder-smoke", "gw-cinder-smoke-lit"], fog = true }, { emit = ["gw-cinder-embers"] }]
+shed = [{ emit = ["gw-cinder-smoke", "gw-cinder-smoke-lit"], fog = true, to = 0.68 }, { emit = ["gw-cinder-embers"] }]
 
 # Thunder Vein (epic): black steel in a slim blue sheath. Light crawls on two
 # short stretches of it; now and then one long bolt leaves it, lights all of
@@ -946,7 +946,7 @@ uv_metres = 0.7
 color = ["gold-2", "ember-1"]
 hot = "gold-3"
 brightness = [1.5, 0.9, 0.4]
-alpha = [0.42, 0.2, 0.0]
+alpha = [0.07, 0.03, 0.0]
 dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
@@ -1324,7 +1324,7 @@ uv_metres = 0.7
 color = ["hair-dark-grey"]
 hot = "hair-dark-grey"
 brightness = [0.9, 0.8, 0.7]
-alpha = [0.36, 0.18, 0.0]
+alpha = [0.07, 0.03, 0.0]
 dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
@@ -1355,7 +1355,7 @@ kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
-radius = 0.012
+radius = 0.035
 direction = "up"
 cone = 14.0
 rate = 12
@@ -1371,7 +1371,7 @@ hot = "hair-dark-grey"
 wash = 0.3
 brightness = [1.9, 1.6, 1.2]
 alpha = [0.0, 0.95, 0.75, 0.0]
-nearer = -0.07
+nearer = -0.02
 
 # The same smoke where it leaves the cracks, red from below.
 
@@ -1435,7 +1435,7 @@ uv_metres = 0.7
 color = ["obsidian-5"]
 hot = "gold-2"
 brightness = [1.0, 0.8, 0.5]
-alpha = [0.38, 0.18, 0.0]
+alpha = [0.07, 0.03, 0.0]
 dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
