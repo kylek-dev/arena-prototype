@@ -5,12 +5,9 @@ use super::*;
 /// The registry refuses `EMBEDDED` with `from` (which must occur once)
 /// replaced by `to`, and every error it gives.
 fn refused(from: &str, to: &str) -> Vec<String> {
-    assert_eq!(
-        EMBEDDED.matches(from).count(),
-        1,
-        "{from:?} must occur once"
-    );
-    Registry::parse(&EMBEDDED.replacen(from, to, 1), CombatData::embedded())
+    let (text, _) = Registry::with_old_infusions();
+    assert_eq!(text.matches(from).count(), 1, "{from:?} must occur once");
+    Registry::parse(&text.replacen(from, to, 1), CombatData::embedded())
         .expect_err("must be refused")
 }
 
@@ -416,8 +413,9 @@ fn a_look_says_how_its_areas_decal_and_its_links_tether_are_drawn() {
 fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
     const WAKE: &str = "[emitters.gw-arc-bolt]\nkind = \"ribbon\"";
     let with = |fields: &str| {
-        let text = EMBEDDED.replacen(WAKE, &format!("{WAKE}\n{fields}"), 1);
-        assert_ne!(text, EMBEDDED);
+        let (old, _) = Registry::with_old_infusions();
+        let text = old.replacen(WAKE, &format!("{WAKE}\n{fields}"), 1);
+        assert_ne!(text, *old);
         Registry::parse(&text, CombatData::embedded())
     };
     let whole = "paint = \"torn\"\nstreaks = 0.8\nlip = 0.5\nprofile = 1.0\ntail_dissolve = 0.4";
