@@ -1,7 +1,8 @@
-// Pale Procession: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Pale Procession: the blade (ADR 0200, `blade.rs`), a blade gone to old bone,
+// as Bevy's own material, lit by the scene. A dead green light lies deep in
+// its cracks; it brightens where a walker goes by (air.wesl). Data painting
+// (scripts/vfx/pale_procession_pack.py): R height, G the light in the cracks,
+// B how near such a crack is.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -11,16 +12,17 @@ import bevy_pbr::render::{
 };
 
 struct Inside {
-    // How bright the light in it, how bright the edges, how high the relief,
-    // how deep it looks.
+    // How bright the light in its cracks, how bright its edges, how high the
+    // bone's grain, how deep the light.
     look: vec4<f32>,
+    // Seconds a walker takes along the blade, how many walk at once.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
+// How deep the light lies under the bone, in strip widths.
 const DEEP: f32 = 0.05;
 
 @fragment
@@ -45,19 +47,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
 
+    let slide = vec2<f32>(dot(pbr.V, a), dot(pbr.V, b)) / max(dot(pbr.V, normal), 0.4);
     let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
+    let under = in.uv - slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y / 1.9) * DEEP * inside.look.w * top.g;
     let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
 
-    // The painting's own relief; from afar it is smooth.
-    let texel = max(length(ux * TEXELS), length(uy * TEXELS));
+    let texel = max(length(ux * TEXELS), length(uy * TEXELS) * 0.6);
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
     let h = vec2<f32>(
@@ -66,19 +62,27 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
             - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
-
-    let glow = low.g * (1.0 - 0.75 * crust);
-    pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 2.8 * inside.look.z * near);
+    pbr.material.base_color = vec4<f32>(art * vec3<f32>(0.92, 1.0, 0.94), 1.0);
+    pbr.material.metallic = 0.0;
+    // Worn smooth where it stands high.
+    pbr.material.perceptual_roughness = mix(0.9, 0.5, smoothstep(0.5, 0.75, top.r));
     let lit = apply_pbr_lighting(pbr);
-    // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
-    // guard, 1 the point.
+
+    let t = globals.time;
+    let far = in.uv_b.x;
+    // The light goes up with each walker, and sinks behind it.
+    let walk = fract((t / max(inside.extra.x, 0.5) - far) * max(inside.extra.y, 1.0));
+    let pass_ = exp(-walk * 3.5) + exp(-(1.0 - walk) * 14.0);
+    let gutters = 0.6 + 0.4 * sin(t * 2.3 + in.uv.y * 21.0) * sin(t * 1.4 - in.uv.y * 13.0 + in.uv.x * 8.0);
+    let much = 0.35 + 1.0 * pass_ + 0.3 * gutters;
+    let open = max(low.g, top.g * 0.4);
+    let crack = vec3<f32>(0.34, 1.2, 0.56) * smoothstep(0.04, 0.6, open) + vec3<f32>(1.2, 1.8, 1.3) * smoothstep(0.55, 1.0, open);
+    let by = (0.12 + art) * vec3<f32>(0.26, 0.9, 0.44) * top.b * (1.0 - top.g);
     let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+    // The fire's own light on the edges it burns from.
+    let edge = vec3<f32>(0.22, 0.68, 0.34) * smoothstep(0.62, 1.0, side) * (0.1 + art) * 1.0;
+    let light = (crack * mix(1.5, 1.0, near) + by) * much * inside.look.x + edge * (0.5 + 0.7 * pass_) * inside.look.y;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);

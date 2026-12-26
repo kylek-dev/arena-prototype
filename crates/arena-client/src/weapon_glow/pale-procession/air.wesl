@@ -1,13 +1,14 @@
-// Pale Procession: cards in the air round the blade (ADR 0200, `air.rs`), as many as
-// its coat's `cards`. Each is set out here; one not wanted is folded away
-// (every corner in one place). Keep them small: what they cover is drawn over
-// and over.
+// Pale Procession: tall shapes of mist that walk up beside the blade, from its
+// heel to its point, one after another, and leave there (ADR 0200, `air.rs`).
+// Its painting (scripts/vfx/pale_procession_pack.py): R four of them side by
+// side, heads on top; G noise that goes round both ways.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
     // How bright, how many cards.
     look: vec4<f32>,
+    // Seconds a walker takes along the blade, how many walk at once.
     extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
@@ -30,9 +31,15 @@ struct Vertex {
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec2<f32>,
+    // Which painting, and how far along its way it is.
     @location(1) @interpolate(flat) card: f32,
-    @location(2) @interpolate(flat) seed: f32,
+    @location(2) @interpolate(flat) way: f32,
+    @location(3) @interpolate(flat) own: f32,
 };
+
+fn chance(x: f32) -> f32 {
+    return fract(sin(x * 12.9898 + 4.1) * 43758.547);
+}
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -40,23 +47,59 @@ fn vertex(v: Vertex) -> VertexOutput {
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
     let wide = length((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
+    let t = globals.time;
+    let many = max(v.card.y, 1.0);
+    // An even file: each a step behind the one before.
+    let turn = t / max(air.extra.x, 0.5) + v.card.x / many;
+    let own = v.card.x * 5.17 + floor(turn) * 3.31 + f32(get_tag(v.instance) & 1023u) * 0.731;
+    let way = fract(turn);
     let middle = heel + blade * 0.5;
     let eye = normalize(view.world_position - middle);
-    // One card along the blade, turned about it to the eye.
-    let out_way = cross(blade, eye);
+    let out_way = cross(eye, blade);
     let side = out_way / max(length(out_way), 1e-5);
-    let world = middle + blade * 0.5 * v.corner.y + side * wide * 2.5 * v.corner.x;
+    let along = normalize(blade);
+    // They walk by turns to its left and right, some nearer, some further.
+    let left = select(-1.0, 1.0, v.card.x % 2.0 > 0.5);
+    // A step: it rises and leans a little with each.
+    let step = way * 9.0 + own;
+    let tall = min(wide, 0.05) * (4.4 + 1.2 * chance(own + 1.0));
+    let off = wide * (1.35 + 0.6 * chance(own + 2.0)) * mix(1.0, 0.45, smoothstep(0.75, 1.1, way));
+    let at = -0.02 + 1.1 * way;
+    let foot = heel + blade * at + along * abs(sin(step * 3.1416)) * wide * 0.09
+        + side * left * off - eye * wide * (0.4 + 0.8 * chance(own + 3.0));
+    let lean = side * (0.05 * sin(step * 3.1416) - 0.1 * left * smoothstep(0.7, 1.0, way));
+    // It is drawn out long as it leaves.
+    let long = tall * (1.0 + 0.5 * smoothstep(0.8, 1.0, way));
+    let world = foot + (along + lean) * long * (v.corner.y * 0.5 + 0.35)
+        + side * tall * 0.135 * v.corner.x;
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.at = v.corner;
-    out.card = v.card.x;
-    // Another number for every weapon in the world, the same all its life.
-    out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    out.card = floor(chance(own + 4.0) * 3.99);
+    out.way = way;
+    out.own = own;
     return out;
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let painted = textureSample(art, art_sampler, in.at * vec2<f32>(0.5, -0.5) + 0.5).rgb;
-    return vec4<f32>(painted * air.look.x, 0.0);
+    let t = globals.time;
+    let at = in.at * vec2<f32>(0.5, -0.5) + 0.5;
+    let drift = vec2<f32>(at.x * 0.25 + in.own * 0.37, at.y * 0.55 - t * 0.09);
+    let dx = dpdx(at);
+    let dy = dpdy(at);
+    let mist = sqrt(textureSampleGrad(art, art_sampler, fract(drift), dx * 0.5, dy * 0.5).g);
+    let fine = sqrt(textureSampleGrad(art, art_sampler, fract(drift * 2.3 + vec2<f32>(0.3, -t * 0.06)), dx, dy).g);
+    // The mist it is of moves in it, more toward its foot.
+    let torn = (vec2<f32>(mist, fine) - 0.5) * vec2<f32>(0.13, 0.04) * (0.25 + at.y);
+    let on = clamp(at + torn, vec2<f32>(0.02), vec2<f32>(0.98));
+    let shape = textureSampleGrad(art, art_sampler, vec2<f32>((on.x + in.card) * 0.25, on.y), dx * 0.25, dy).r;
+    // It comes out of the guard and is gone at the point, from its foot up.
+    let comes = smoothstep(0.0, 0.16, in.way);
+    let goes = smoothstep(0.78, 1.0, in.way);
+    let holes = smoothstep(goes * 1.15, goes * 1.15 + 0.35, mist * 0.65 + fine * 0.35 + 0.5 * (1.0 - at.y));
+    let edge = smoothstep(1.0, 0.8, abs(in.at.x)) * smoothstep(1.0, 0.9, abs(in.at.y));
+    let much = shape * (0.95 + 0.35 * mist) * comes * holes * edge;
+    let hue = mix(vec3<f32>(0.2, 0.4, 0.27), vec3<f32>(0.6, 0.82, 0.66), smoothstep(0.1, 0.6, much));
+    return vec4<f32>(hue * much * 1.3 * air.look.x, min(much * 1.1, 0.6));
 }
