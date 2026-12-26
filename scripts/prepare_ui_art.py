@@ -35,8 +35,8 @@ cropped to itself. Then:
   master has its own transparency and smooth edges, which are evened in
   brightness and stretched, so no window shows a repeat.
 - The combat mark (ADR 0202) is drawn some 34 px wide, where the master's
-  swords would be a dark smudge: inside its inner rim the picture is drawn
-  larger, its steel and glow brighter, the stone round it as painted (``combat-mark.webp``).
+  swords would be a dark smudge: the inside of its rim is drawn
+  larger, its steel and glow brighter, the stone round it narrower (``combat-mark.webp``).
 
 Name one or more parts to prepare only those, e.g.
 ``prepare_ui_art.py window_frame``.
@@ -446,10 +446,13 @@ def cursor():
 
 COMBAT_MARK = {
     "master": "combat-mark.png",
-    # The inside of the inner rim, in the master's pixels: middle and radius.
+    # In the master's pixels: the middle, the inside of the inner rim, and
+    # how far out that is drawn. The stone from there to `ring` is drawn
+    # narrower by as much, so the swords grow and stay whole.
     "middle": (516, 516),
     "radius": 306,
-    "zoom": 1.36,
+    "drawn": 360,
+    "ring": 440,
     # Brighter steel and glow on a ground left as dark: 1 is as painted.
     "gamma": 1.12,
     "gain": 1.95,
@@ -458,18 +461,27 @@ COMBAT_MARK = {
 }
 
 
+def sample(field, x, y):
+    """`field` (h, w, channels) between its pixels, at x and y."""
+    x0 = np.clip(np.floor(x).astype(int), 0, field.shape[1] - 2)
+    y0 = np.clip(np.floor(y).astype(int), 0, field.shape[0] - 2)
+    u, v = (x - x0)[..., None], (y - y0)[..., None]
+    top = field[y0, x0] * (1 - u) + field[y0, x0 + 1] * u
+    low = field[y0 + 1, x0] * (1 - u) + field[y0 + 1, x0 + 1] * u
+    return top * (1 - v) + low * v
+
+
 def combat_mark():
     spec = COMBAT_MARK
     color, _, alpha = cut_out(spec["master"])
-    art = Image.fromarray(np.clip(color, 0, 255).astype(np.uint8)).convert("RGB")
-    size, zoom, (mx, my) = art.width, spec["zoom"], spec["middle"]
-    inner = art.transform(
-        art.size, Image.AFFINE, (1 / zoom, 0, mx - mx / zoom, 0, 1 / zoom, my - my / zoom), Image.BICUBIC
-    )
-    lit = 255 * np.clip((np.asarray(inner) / 255.0) ** spec["gamma"] * spec["gain"], 0, 1)
-    y, x = np.mgrid[0 : art.height, 0:size]
-    inside = np.clip((spec["radius"] - np.hypot(x - mx, y - my)) / 6, 0, 1)[..., None]
-    color = np.asarray(art) * (1 - inside) + lit * inside
+    (mx, my), radius, drawn, ring = (spec[k] for k in ("middle", "radius", "drawn", "ring"))
+    y, x = np.mgrid[0 : color.shape[0], 0 : color.shape[1]].astype(np.float64)
+    far = np.maximum(np.hypot(x - mx, y - my), 1e-6)
+    back = np.interp(far, (0, drawn, ring, 2000), (0, radius, ring, 2000)) / far
+    color = sample(color, mx + (x - mx) * back, my + (y - my) * back)
+    lit = 255 * np.clip((color / 255) ** spec["gamma"] * spec["gain"], 0, 1)
+    inside = np.clip((drawn - far) / 6, 0, 1)[..., None]
+    color = color * (1 - inside) + lit * inside
     save(color, alpha, bbox(alpha > 0), spec["width"], OUT / "combat-mark.webp", sharpen=True)
 
 

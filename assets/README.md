@@ -609,8 +609,9 @@ is in combat ([ADR 0202](../docs/decisions/0202-unit-frame-parts-and-default-lay
   `assets/ui/source/`), SHA-256: `combat-mark.png`
   `f9171280cb0edd4daaff70de62e41a0bcbbc2f5ccd214b5cb6e3eb63c401fbdc`.
 - **Prepared** by `scripts/prepare_ui_art.py combat_mark`: the black ground
-  made transparent; inside the inner rim the picture drawn 1.36 times larger
-  with its steel and glow brighter, so the swords show at 34 px; 104 px wide.
+  made transparent; the inside of the rim drawn 1.18 times larger with its
+  steel and glow brighter, so the swords show at 34 px, and the stone ring
+  narrower by as much; 104 px wide.
 - **Status:** in use for review.
 
 ## Unit frame art: dark stone (2026-11-29)
