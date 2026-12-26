@@ -84,6 +84,8 @@ const DAGGER: f32 = 0.3;
 const SWUNG: f32 = 6.0;
 /// And how many times more fog, which is to be one smear along its way.
 const SMEARED: f32 = 8.0;
+/// How fast (m/s) a blade is carried at a run: twice the fog comes off it.
+const CARRIED: f32 = 6.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
 pub(crate) const GLOW: &str = "Glow";
@@ -1492,10 +1494,22 @@ pub(crate) fn shed(
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
         if *fog {
             ctx.scale = (blade.scale / DAGGER).clamp(1.0, 3.0);
-            let swept = blade.trail.before.filter(|_| swinging).map(|(heel, tip)| {
-                let was = |t: f32| heel.lerp(tip, t);
-                ((was(*from), was(*to)), dt)
+            // Carried fast it is drawn out too, and there is more of it.
+            let middle = |(heel, tip): (Vec3, Vec3)| (heel + tip) * 0.5;
+            let speed = blade.trail.before.map_or(0.0, |before| {
+                middle(before).distance(middle((blade.heel, blade.tip))) / dt.max(1e-4)
             });
+            if !swinging {
+                ctx.density *= 1.0 + (speed / CARRIED).min(1.0);
+            }
+            let swept = blade
+                .trail
+                .before
+                .filter(|_| swinging || speed > CARRIED * 0.5)
+                .map(|(heel, tip)| {
+                    let was = |t: f32| heel.lerp(tip, t);
+                    ((was(*from), was(*to)), dt)
+                });
             ctx.fog = Some(crate::spell_vfx::fx::Fog { feet, swept });
         }
         // A swing tears more of it off: its trail breaks up into that.

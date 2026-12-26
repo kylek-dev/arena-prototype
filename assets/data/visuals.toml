@@ -635,9 +635,9 @@ torn = 0.8
 flow = 0.0
 pulse = [0.2, 0.4]
 dark = 0.1
-shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl", "gw-rime-fog-veil"], fog = true }]
+shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl", "gw-rime-fog-veil"], fog = true }, { emit = ["gw-rime-dust"], fog = true }, { emit = ["gw-rime-glints"] }]
 trail = { emit = ["gw-frost-wake"], speed = 7.5 }
-light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
+light = { brightness = 0.012, range = 2.4, flicker = 0.2, flicker_rate = 0.6 }
 
 # Cinder Fissure (rare): plates of black basalt that do not fit, lava deep
 # in the cracks between them, skinned over in places; cinders and a hot
@@ -981,6 +981,45 @@ wash = 0.5
 brightness = [2.4, 1.8, 1.2]
 alpha = [0.0, 0.35, 0.3, 0.0]
 nearer = 0.03
+
+# Ice dust in the fog (ADR 0200): specks a few millimetres across that hang,
+# turn and catch the light once or twice before they are gone.
+[emitters.gw-rime-dust]
+kind = "particles"
+sprite = "fleck"
+shape = "line"
+radius = 0.085
+direction = "random"
+rate = 13
+life = [0.5, 0.9]
+speed = [0.02, 0.12]
+drag = 0.6
+gravity = 0.12
+spin = [-0.6, 0.6]
+size = [0.03, 0.026]
+size_jitter = 0.6
+color = ["sky-6"]
+hot = "white"
+brightness = [0.0, 5.0, 1.2, 4.0]
+alpha = [1.0, 1.0, 0.8, 0.0]
+nearer = 0.02
+
+# A crystal of the frost flashing where the light finds it.
+[emitters.gw-rime-glints]
+kind = "particles"
+sprite = "mote"
+shape = "line"
+radius = 0.045
+direction = "random"
+rate = 6
+life = [0.12, 0.28]
+speed = [0.0, 0.0]
+size = [0.008, 0.03, 0.006]
+size_jitter = 0.6
+color = ["sky-5"]
+hot = "white"
+brightness = [0.0, 6.0, 0.0]
+nearer = 0.04
 
 # Chips of ice breaking off and dropping, dull, one in a few catching light.
 [emitters.gw-ice-chips]
