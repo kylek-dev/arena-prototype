@@ -45,3 +45,13 @@ export async function lab(b, { width, height, ...look }) {
   if (look.far) await page.getByText("Game distance").click();
   return page;
 }
+
+/** What went wrong on it, as a word: engine errors, and files the lab refused
+ * (it then goes on showing the last good ones). */
+export async function faults(page) {
+  const said = await page.locator("body").innerText();
+  const refused = said.split("\n").filter((line, k, all) =>
+    /last good one is still shown/.test(line) || /last good one is still shown/.test(all[k - 1] ?? ""));
+  const all = [...new Set([...page.bad, ...refused])];
+  return all.length ? `ERRORS, do not judge this picture: ${all.join(" | ")}` : "no errors";
+}

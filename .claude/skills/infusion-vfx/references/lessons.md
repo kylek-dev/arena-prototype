@@ -52,6 +52,7 @@ What went wrong: the first figures said the fog cost nothing. The takes ran befo
 - Five takes. The first is often high; the card's clock moves, so plain steel stands beside every case in the same run.
 - Uncapped frames, 1920 x 1080. A 60 Hz cap hides everything under 16 ms.
 - The dearest view is close up on a long blade that swings, not the game's.
+- Other agents' stills are not in that queue: one run gave plain steel 2.1 ms and the infusion 1.5. If plain steel is not near 1.4 (WebGPU) or 1.1 (WebGL2), measure again.
 - Nothing else on the card: `perf.sh` and `film.sh` queue for it. No films or measurements while the user plays.
 
 ## The lab
