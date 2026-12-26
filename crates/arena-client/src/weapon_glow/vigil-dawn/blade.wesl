@@ -4,12 +4,13 @@
 // swells slowly from the guard to the point. Data painting
 // (scripts/vfx/vigil_dawn_pack.py): R how high the leaf stands, G the light in
 // its cracks, B how near a crack is.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -80,7 +81,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(art * pow(bright, 0.42) * vec3<f32>(1.75, 1.66, 1.2), 1.0);
     pbr.material.metallic = 0.82 * gold;
     pbr.material.perceptual_roughness = mix(0.9, 0.3, gold);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     let t = globals.time;
     let far = in.uv_b.x;

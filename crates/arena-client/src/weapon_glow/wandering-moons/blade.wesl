@@ -5,12 +5,13 @@
 // craters is worked out in the picture. Data painting: R height, G how much of
 // the low light falls here (0.5 on flat metal), B how bare the silver is, A
 // how open to the sky.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -88,7 +89,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.metallic = 0.75 * bare;
     pbr.material.perceptual_roughness = mix(0.62, 0.42, bare);
     pbr.specular_occlusion = 0.6 * data.a;
-    let lit = apply_pbr_lighting(pbr).rgb * data.a * mix(1.0, min(falls, 1.6), 0.6);
+    let lit = lit_by_scene(pbr).rgb * data.a * mix(1.0, min(falls, 1.6), 0.6);
 
     // The band, in blade widths from its middle, so that it slants alike on a
     // dagger and a greatsword. It never leaves the blade.

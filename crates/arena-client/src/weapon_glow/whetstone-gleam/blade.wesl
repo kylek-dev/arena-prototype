@@ -4,12 +4,13 @@
 // so that is added to what the scene gives; and every few seconds a hard glint
 // runs up the edge. No other light of its own. Data painting: R height, G how
 // rough, B oil, A the bevel.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, lights, view},
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -89,7 +90,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(art * mix(vec3<f32>(0.74, 0.76, 0.79), vec3<f32>(0.12, 0.12, 0.13), oil * 0.9) * mix(1.0, 0.62 + 0.3 * smoothstep(0.72, 1.0, abs(side)), bevel), 1.0);
     pbr.material.metallic = 0.94;
     pbr.material.perceptual_roughness = clamp(data.g - 0.2 * oil, 0.12, 0.9);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     // The band of light that lies across the scores.
     let line = normalize(a - b * mix(0.62, 0.2, bevel));

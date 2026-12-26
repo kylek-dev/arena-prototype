@@ -5,13 +5,14 @@
 // toward the other edge and the guard. Scale lies on it as dark islands that
 // keep the light in, and it glows out round their rims. Data painting: R
 // height, G the steel's own grain, B scale rather than bare steel.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -120,7 +121,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(color * sooty, 1.0);
     pbr.material.metallic = mix(0.75, 0.1, scale);
     pbr.material.perceptual_roughness = mix(0.42, 0.74, scale);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     let glow = hot(seen) * inside.look.x;
     // The hot edge itself, thin and nearly white.

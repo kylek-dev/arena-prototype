@@ -2,12 +2,13 @@
 // storm in it, as Bevy's own material, lit by the scene. Data painting: R
 // height, G how near a crack is, B a net of arcs, of which a few stretches
 // burn at a time, each a moment, then others elsewhere.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -102,7 +103,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(art * mix(1.0, 0.06, smoothstep(0.6, 0.95, top.g)), 1.0);
     pbr.material.metallic = 0.85;
     pbr.material.perceptual_roughness = clamp(0.5 - 0.35 * (top.r - 0.55), 0.3, 0.8);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     // The cracks smoulder; where an arc passes they flare.
     let tint = mix(BLUE, VIOLET, 0.5 + 0.5 * sin(in.uv.y * 7.0 + 1.0));

@@ -104,6 +104,7 @@ pub(super) fn shader(kind: u8, of: Of) -> Option<Handle<Shader>> {
 pub(super) fn plugin(app: &mut App) {
     embed(app);
     embed_coils(app);
+    bevy::shader::load_shader_library!(app, "light.wesl");
     app.add_plugins((
         MaterialPlugin::<Painted>::default(),
         MaterialPlugin::<Fringe>::default(),

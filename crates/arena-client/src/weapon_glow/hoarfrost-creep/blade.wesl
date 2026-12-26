@@ -2,12 +2,13 @@
 // Bevy's own material, lit by the scene. The frost on top stands up from the
 // blade; the coloured depths lie under it, so they shift behind it as the
 // blade turns; light comes out of them and out of the frozen edges.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -82,7 +83,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(body * COLD * mix(0.9, 1.1, frost), 1.0);
     pbr.material.metallic = 0.55 * steel;
     pbr.material.perceptual_roughness = mix(mix(0.2, 0.42, steel), 0.8, frost);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     let side = abs(in.uv_b.y);
     let t = globals.time;

@@ -7,13 +7,14 @@
 // It creeps along, its skin tears and closes again, and its light falls on the
 // banks. Data painting: R height, G how hot the painted melt, B rock rather
 // than what lies in a gap.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -226,7 +227,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.metallic = 0.0;
     pbr.material.reflectance = vec3<f32>(0.3);
     pbr.material.perceptual_roughness = 0.72;
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     let breath = 0.82 + 0.18 * sin(t * 0.9 + uv.y * 7.0) * sin(t * 0.57 + 2.0);
     let glow = hot(heat) * (0.45 + 0.85 * heat) * breath * inside.look.x;

@@ -3,12 +3,13 @@
 // material, lit by the scene. Color painting: what it is made of, alpha how
 // high it stands. Data: R, G which way each facet leans, B how much it is
 // rock, A how clear a facet is; on rock: where the crust is off the steel.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, lights},
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -135,7 +136,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.perceptual_roughness = mix(mix(0.3, 0.92, rock), 0.40, steel);
     pbr.diffuse_occlusion = vec3<f32>(sky);
     pbr.specular_occlusion = mix(mix(sky * open, 0.6, rock), 0.9, steel);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     // Facets that catch a lamp, one after another as the blade turns.
     let clear = crystal * smoothstep(0.35, 0.8, data.a);

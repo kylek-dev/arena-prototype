@@ -3,12 +3,13 @@
 // data (R height, B fine threads) are laid along the way things fall.
 // extra.x: where the hole is (0 the guard, 1 the point), extra.y: how large,
 // in halves of the blade's width.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -153,7 +154,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(streaks * vec3<f32>(0.94, 0.98, 1.06) * mix(1.0, 1.35, bevel) * drained, 1.0);
     pbr.material.metallic = 0.85;
     pbr.material.perceptual_roughness = clamp(mix(0.50, 0.38, bevel) - 0.5 * (top.r - 0.5) + 0.2 * near_hole, 0.28, 0.8);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
     let shut = 1.0 - inside_it;
     // Its color goes first.
     let steel = mix(vec3<f32>(dot(lit.rgb, vec3<f32>(0.25, 0.65, 0.10))) * vec3<f32>(0.95, 0.99, 1.08), lit.rgb, smoothstep(0.2, 0.9, fall_off));

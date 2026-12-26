@@ -2,12 +2,13 @@
 // wet blood on it and a line of cut signs down its middle that glow. Color
 // painting: what it is made of. Data painting: R height, G the light in the
 // signs, B how deep the blood is.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::{globals, lights, view},
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -73,7 +74,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.perceptual_roughness = mix(0.40, 0.14, blood);
     // Blood mirrors the sun, not the whole gray sky.
     pbr.specular_occlusion = 1.0 - 0.85 * blood;
-    var lit = apply_pbr_lighting(pbr);
+    var lit = lit_by_scene(pbr);
     // A flat that catches the sun shines, but stays steel and not white.
     let strong = max(lit.r, max(lit.g, lit.b)) * (1.0 - blood);
     lit = vec4<f32>(lit.rgb * select(1.0, (0.55 + (strong - 0.55) * 0.10) / max(strong, 0.55), strong > 0.55), lit.a);

@@ -3,12 +3,13 @@
 // the scene. Old white cracks stand deep in the ice and shift as the blade
 // turns; dry snow is packed along one edge. Hardly any light of its own. Data
 // painting: R height, G cracks and bubbles in the ice, B snow, A bare steel.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -112,7 +113,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.reflectance = vec3<f32>(mix(0.3, 0.2, snow));
     pbr.material.perceptual_roughness = mix(mix(0.34, 0.5, steel), 0.96, snow);
     pbr.specular_occlusion = mix(0.35, 0.3, snow);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     // The least of light in the cracks, waking and going out as if something
     // breathed there.

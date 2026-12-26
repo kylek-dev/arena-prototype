@@ -2,13 +2,14 @@
 // crooked line, starlight standing deep in the gap. Data painting: R height;
 // G how far from the gap's wall (0.5 on it, more inside). extra.x: how
 // much wider the gap is than painted at its widest place, in 200 texels.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_world_from_local,
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -171,7 +172,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(mix(art * 0.36, art * 0.75 + vec3<f32>(0.022, 0.021, 0.02) + vec3<f32>(0.24, 0.235, 0.225) * used, bevel), 1.0);
     pbr.material.metallic = mix(0.4, 0.85, bevel);
     pbr.material.perceptual_roughness = mix(0.68, mix(0.6, 0.36, used), bevel);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
     let light = (art * 3.0 + 0.05) * mix(EMBER, GOLD, exp(-off * 9.0)) * spill * 3.4 * inside.look.x
         + mix(GOLD, PALE, 0.2) * lip * 1.5 * inside.look.x
         + EMBER * smoothstep(0.88, 1.0, side) * 0.12 * inside.look.y;

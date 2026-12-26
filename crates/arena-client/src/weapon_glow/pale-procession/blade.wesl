@@ -5,12 +5,13 @@
 // painting). Data painting
 // (scripts/vfx/pale_procession_pack.py): R height, G the light in the cracks,
 // B how near such a crack is.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -89,7 +90,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.metallic = 0.0;
     // Worn smooth where it stands high.
     pbr.material.perceptual_roughness = mix(0.9, 0.5, smoothstep(0.5, 0.75, top.r));
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     let t = globals.time;
     // The light goes up with each walker, and sinks behind it.

@@ -5,12 +5,13 @@
 // (scripts/vfx/scrivened_steel_pack.py): R height; G how deep in a cut (over
 // 0.5) or how near one (under it); B when the pen is there, along its row.
 // Both paintings hold two strips side by side, so that no sign comes twice.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -96,7 +97,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(art * mix(1.25, 0.8, cut), 1.0);
     pbr.material.metallic = mix(0.75, 0.1, cut);
     pbr.material.perceptual_roughness = mix(mix(0.46, 0.3, edge), 0.95, cut);
-    let lit = apply_pbr_lighting(pbr);
+    let lit = lit_by_scene(pbr);
 
     // Which row this is, counted from the guard, and how long ago the pen
     // was at this place in it.

@@ -2,12 +2,13 @@
 // bare; the slime on it is geometry (`coil.wesl`). Color painting: the steel.
 // Data painting: R height, G where a little acid still sits, B how deep it is
 // eaten.
+import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_functions::main_pass_post_lighting_processing,
 };
 
 struct Inside {
@@ -73,7 +74,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.perceptual_roughness = mix(0.40, 0.90, eaten);
     pbr.specular_occlusion = 1.0 - 0.9 * eaten;
     pbr.diffuse_occlusion = vec3<f32>(1.0 - 0.75 * eaten);
-    var lit = apply_pbr_lighting(pbr);
+    var lit = lit_by_scene(pbr);
     // A flat that catches the sun shines, but stays dark steel.
     let strong = max(lit.r, max(lit.g, lit.b));
     lit = vec4<f32>(lit.rgb * select(1.0, (0.34 + (strong - 0.34) * 0.10) / max(strong, 0.34), strong > 0.34), lit.a);
