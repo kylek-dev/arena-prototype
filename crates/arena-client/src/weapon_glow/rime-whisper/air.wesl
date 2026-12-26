@@ -124,7 +124,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let large = shown(art_now.x, max(much, torn * 0.8));
     let powder = max(shown(art_now.y, max(much * mix(0.85, 1.15, distant), torn)), shown(art_now.z, max(torn, much * distant)));
     let ends = smoothstep(0.03, 0.16, in.up) * smoothstep(1.06, 0.92, in.up);
-    let cover = clamp((large * mix(1.0, 0.22, smoothstep(0.2, 1.8, level)) + powder * mix(0.9, 0.55, distant)) * ends * air.look.x, 0.0, 0.95);
+    let grainy = large * mix(1.0, 0.22, smoothstep(0.2, 1.8, level)) + powder * mix(0.9, 0.55, distant);
+    // From the game's distance a grain is far below a pixel, and drawn larger
+    // it reads as scribbles: there the gust is one soft breath of powder.
+    let breath = clamp(max(much, torn), 0.0, 1.0) * (0.25 + 0.75 * puff) * 0.55;
+    let cover = clamp(mix(grainy, breath, smoothstep(2.4, 3.6, level)) * ends * air.look.x, 0.0, 0.95);
     let light = vec3<f32>(1.02, 1.10, 1.20) * (0.85 + 0.3 * puff);
     return vec4<f32>(light * cover, cover * 0.9);
 }
