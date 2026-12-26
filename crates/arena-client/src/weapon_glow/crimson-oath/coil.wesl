@@ -6,8 +6,9 @@ import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::{get_world_from_local, mesh_normal_local_to_world, get_tag},
     mesh_view_bindings::{view, globals, lights},
-    pbr_fragment::pbr_input_from_standard_material,
-    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+    pbr_bindings::material,
+    pbr_functions::{calculate_view, main_pass_post_lighting_processing},
+    pbr_types::pbr_input_new,
 };
 
 struct Flow {
@@ -35,7 +36,7 @@ const DOWN: vec3<f32> = vec3<f32>(0.0, -1.0, 0.0);
 // How much of a drop's time it hangs.
 const HANGS: f32 = 0.74;
 // What a metre of blood takes away of each color.
-const TAKES: vec3<f32> = vec3<f32>(330.0, 2400.0, 2100.0);
+const TAKES: vec3<f32> = vec3<f32>(190.0, 1900.0, 1700.0);
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -73,8 +74,8 @@ fn vertex(v: Vertex) -> VertexOutput {
         // Swellings that run along it.
         let a = run * 95.0 - t * 2.1 + own;
         let b = run * 211.0 - t * 3.3 + own * 3.0;
-        world += n * rope * (0.13 * sin(a) + 0.07 * sin(b));
-        n -= way * rope * (0.13 * 95.0 * cos(a) + 0.07 * 211.0 * cos(b));
+        world += n * rope * (0.09 * sin(a) + 0.04 * sin(b));
+        n -= way * rope * (0.09 * 95.0 * cos(a) + 0.04 * 211.0 * cos(b));
         let under = max(dot(n, DOWN) / length(n), 0.0);
         let here = exp(-v.drip.y * v.drip.y) * smoothstep(0.1, 1.0, under);
         let hung = far * here * here;
@@ -106,7 +107,13 @@ fn folds(p: vec3<f32>) -> vec4<f32> {
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
-    var pbr = pbr_input_from_standard_material(in, is_front);
+    // Not the engine's whole lighting: a skin this dark only mirrors the sun,
+    // and in WebGL2 that lighting takes seconds more to get ready.
+    var pbr = pbr_input_new();
+    pbr.material.flags = material.flags;
+    pbr.frag_coord = in.position;
+    pbr.world_position = in.world_position;
+    pbr.V = calculate_view(in.world_position, false);
     let t = globals.time * flow.look.z;
     let rope = max(in.uv.y, 5e-4);
     let at = in.world_tangent.xyz;
@@ -114,21 +121,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Small folds of its surface, drawn along as it runs.
     let fine = folds(at * 330.0 + vec3<f32>(in.uv.x * 60.0 - t * 1.6 + own));
     let round = normalize(in.world_normal);
-    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.22);
+    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.10);
     let nv = clamp(dot(n, pbr.V), 0.0, 1.0);
-    pbr.N = n;
-    pbr.material.base_color = vec4<f32>(0.035, 0.0005, 0.0008, 1.0);
-    pbr.material.metallic = 0.0;
-    pbr.material.perceptual_roughness = 0.11;
-    // What the sky gives a wet skin is below; of the scene's only the sun.
-    pbr.specular_occlusion = 0.0;
-    pbr.diffuse_occlusion = vec3<f32>(0.3);
-    let lit = apply_pbr_lighting(pbr).rgb;
-
     // How much of it the eye looks through, with thick clots drifting in it.
     let bent = refract(-pbr.V, n, 1.0 / 1.36);
     let clots = folds((at + (pbr.V + bent) * rope) * 190.0 + vec3<f32>(7.0 + own - t * 0.5));
-    let through = 2.0 * rope * max(-dot(bent, n) * 1.35 - 0.42, 0.03) * (1.0 + 0.8 * clots.w);
+    // Even a thick rope is glass at its rim. A large weapon's is not black.
+    let scale = sqrt(0.005 / rope);
+    let through = 2.0 * rope * scale * max(-dot(bent, n) * 1.5 - 0.72, 0.02) * (1.0 + 0.7 * clots.w);
     let clear = exp(-TAKES * through / max(flow.look.y, 0.05));
     // The sun, and the light behind it: a round rope gathers the sun on its
     // far side.
@@ -137,20 +137,26 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         + pow(clamp(dot(-n, sun.direction_to_light), 0.0, 1.0), 2.0) * 0.6;
     let daylight = sun.color.rgb * view.exposure;
     let ambient = lights.ambient_color.rgb * view.exposure;
-    let behind = daylight * gathered * 0.16 + ambient * 0.22 + vec3<f32>(1.0, 0.05, 0.045) * 0.55 * flow.look.x;
+    let behind = daylight * gathered * 0.30 + ambient * 0.16 + vec3<f32>(1.0, 0.045, 0.04) * 0.24 * flow.look.x;
+    // Light drawn to bright threads where its folds gather it, dark between.
+    let threads = folds((at + bent * rope * 1.5) * vec3<f32>(300.0) + clots.xyz * 1.7 + vec3<f32>(own + t * 0.7));
+    let caustic = pow(1.0 - min(abs(threads.w) * 1.5, 1.0), 4.0);
     // What it gives of its own where it is not wholly dark.
-    let glow = vec3<f32>(0.045, 0.0004, 0.001) * (0.35 + 0.65 * clots.w * clots.w) * flow.look.x;
+    let glow = vec3<f32>(0.022, 0.0002, 0.0006) * (0.35 + 0.65 * clots.w * clots.w) * flow.look.x;
 
     // A wet skin mirrors a pale sky above and little below.
     let mirrored = reflect(-pbr.V, n);
-    let window = smoothstep(0.35, 0.6, mirrored.y + 0.12 * fine.w) * smoothstep(0.98, 0.7, mirrored.y);
+    // A small bright one, brightest at its heart, broken where it folds.
+    let high = mirrored.y + 0.10 * fine.w;
+    let window = pow(smoothstep(0.80, 0.99, high), 1.6) * smoothstep(-0.25, 0.15, fine.w + 0.25);
     let graze = 0.035 + 0.965 * pow(1.0 - nv, 5.0);
     let sky = vec3<f32>(0.9, 0.86, 0.88) * (window * 1.6 + 0.05) * (0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33)));
-    let wet = sky * (graze * 0.3 + window * 0.07);
+    let glint = pow(clamp(dot(n, normalize(sun.direction_to_light + pbr.V)), 0.0, 1.0), 420.0);
+    let wet = sky * (graze * 0.3 + window * 0.42) + daylight * glint * 1.2;
 
-    let cover = clamp(1.0 - 0.6 * clear.r * clear.r + graze * 0.3, 0.0, 1.0);
+    let cover = clamp(1.0 - 0.82 * clear.r + graze * 0.4 + window * 0.5, 0.0, 1.0);
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit + behind * clear * 1.15 + glow * (1.0 - clear.r) + wet, cover);
+    out.color = vec4<f32>(behind * clear * (0.70 + 1.2 * caustic) + glow * (1.0 - clear.r) + wet, cover);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     out.color.a = cover;
     return out;

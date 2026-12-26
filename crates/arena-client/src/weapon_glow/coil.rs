@@ -142,27 +142,36 @@ struct Course<'a> {
     turns: f32,
     /// Its radius where it is of middling thickness (m).
     thick: f32,
+    /// How far it stands off the blade, in the blade's widths.
+    loose: f32,
 }
 
 impl Course<'_> {
+    /// Which way round it winds.
+    fn hand(&self) -> f32 {
+        self.turns.signum()
+    }
+
     /// Its middle at `t` of its way (0 to 1), and how far to the side it is
     /// there: 1 over an edge, 0 over a flat.
     fn at(&self, t: f32) -> (Vec3, f32) {
         let around = self.turns * TAU;
-        let far = t * around.max(TAU);
+        let far = t * around.abs().max(TAU);
         let uneven = |rate: f32, n: u32| gutter(3.0 + far * rate, self.seed ^ n) - 0.5;
-        let angle = self.start + around * t + 1.1 * uneven(0.21, 1) * around.min(1.0);
+        let angle = self.start + around * t + 0.45 * uneven(0.21, 1) * around.abs().min(1.0);
         let along = self.coil.from + (self.coil.to - self.coil.from) * t;
         // Flatter over the blade, steeper round its edges.
-        let pitch = (self.coil.to - self.coil.from) / self.turns.max(1.0);
-        let along = along + 0.045 * pitch * (2.0 * angle).sin() * self.turns.min(1.0);
-        let along = (along + 0.35 * self.wide / self.part.length() * uneven(0.33, 2))
+        let pitch = (self.coil.to - self.coil.from) / self.turns.abs().max(1.0);
+        let along =
+            along + self.hand() * 0.05 * pitch * (2.0 * angle).sin() * self.turns.abs().min(1.0);
+        let along = (along + 0.18 * self.wide / self.part.length() * uneven(0.33, 2))
             .clamp(self.coil.from * 0.8, 1.0);
         let (low, high) = self.part.width_at(along).unwrap_or_default();
         let (sin, cos) = angle.sin_cos();
-        let loose = self.wide * self.coil.radius * (0.35 + 1.3 * gutter(far * 0.45, self.seed ^ 3));
+        let loose = self.wide * self.loose * (0.7 + 0.6 * gutter(far * 0.45, self.seed ^ 3));
         // Wide of the edges, close to the flats.
-        let side = (high - low) * 0.5 + loose + self.thick * 0.4;
+        let side =
+            (high - low) * 0.5 + loose + self.thick * if self.turns == 0.0 { -0.1 } else { 0.4 };
         let over = self.part.thick + self.thick * 0.9 + loose * 0.3;
         let mut p = self.part.heel.lerp(self.part.tip, along);
         p[self.part.wide] = (low + high) * 0.5;
@@ -177,14 +186,13 @@ const FINE: f32 = 56.0;
 
 /// One rope: its pieces, and what hangs, sticks and stands out of them.
 fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
-    let around = course.turns * TAU;
     let long = course.part.length() * (course.coil.to - course.coil.from);
-    let steps = (FINE * (course.turns + long / course.wide * 0.4))
+    let steps = (FINE * (course.turns.abs() + long / course.wide * 0.4))
         .ceil()
         .max(8.0) as usize;
     let coil = course.coil;
     // Where it is torn through: about once in a turn and a half.
-    let spans = (course.turns / 1.6).max(long / course.wide / 7.0);
+    let spans = (course.turns.abs() / 1.6).max(long / course.wide / 7.0);
     let pieces = ((spans * 1.6 * coil.torn).round() as usize + 1).max(1);
     let mut run = first;
     for piece in 0..pieces {
@@ -210,18 +218,24 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
             // Its ends stand off a little and run out thin.
             let end = s.min(1.0 - s) * (to - from) * steps as f32 / FINE;
             let end = (end / 0.33).clamp(0.0, 1.0);
-            let off = (1.0 - end).powi(2) * course.wide * 0.1;
+            let off = (1.0 - end).powi(2) * course.wide * 0.03;
             at += course.across * off * (at - course.part.heel).dot(course.across).signum();
             if let Some(last) = middle.last() {
                 run += last.at.distance(at);
             }
             let far = run / course.wide;
-            let lumpy = 0.68 + 0.7 * gutter(far * 1.5, seed ^ 5).powf(1.6);
-            let bead = 0.88 + 0.3 * gutter(far * 6.0, seed ^ 6);
+            // One smooth body that swells a little, thinner toward the point.
+            let lumpy = if course.turns == 0.0 {
+                // What only lies along an edge gathers in heavy places.
+                0.3 + 1.5 * gutter(far * 1.9, seed ^ 5).powf(1.7)
+            } else {
+                (0.8 + 0.4 * gutter(far * 1.1, seed ^ 5)) * (1.12 - 0.42 * s)
+            };
+            let bead = 0.95 + 0.1 * gutter(far * 4.0, seed ^ 6);
             let rope = course.thick
                 * lumpy
                 * bead
-                * (0.9 + 0.28 * side)
+                * (0.88 + 0.24 * side)
                 * (0.07 + 0.93 * end * (1.3 - 0.3 * end));
             middle.push(Bead {
                 at,
@@ -235,68 +249,126 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
             let (a, b) = (k.saturating_sub(1), (k + 1).min(last));
             (middle[b].at - middle[a].at).normalize_or(Vec3::Y)
         };
-        // The threads it is twisted from: close together, and here and there
-        // apart, so that one sees between them.
-        for thread in 0..3 {
+        // Its body, and two thinner threads twisted into its skin: folds of one
+        // liquid. Here and there one lifts off and rejoins it.
+        for thread in 0..3_u32 {
             let phase = unit(seed, 40 + thread) * TAU;
             let beads = (0..=last).map(|k| {
                 let bead = middle[k];
+                if thread == 0 {
+                    return Bead {
+                        thick: bead.rope * 0.8,
+                        ..bead
+                    };
+                }
                 let far = bead.run / course.wide;
                 let axis = way(k);
                 let a = axis.cross(course.through).normalize_or(course.across);
                 let b = axis.cross(a);
-                let apart = gutter(far * 1.1 + 5.0, seed ^ (50 + thread)).powi(3) * coil.braid;
-                let turn = phase + TAU * thread as f32 / 3.0 + far * 4.2;
-                let off = bead.rope * (0.5 + 2.4 * apart);
-                let own = 0.5 + 0.4 * gutter(far * 2.2, seed ^ (60 + thread));
+                let apart = gutter(far * 0.9 + 5.0, seed ^ (50 + thread)).powi(4) * coil.braid;
+                let turn = phase + TAU * thread as f32 / 2.0 + far * 2.3;
+                let off = bead.rope * (0.62 + 1.6 * apart);
                 Bead {
                     at: bead.at + (a * turn.cos() + b * turn.sin()) * off,
-                    thick: bead.rope * own,
+                    thick: (bead.rope * 0.36).max(course.wide * CELL * 0.9),
                     ..bead
                 }
             });
             ropes.threads.push(beads.collect());
         }
-        // Tongues thrown off its bends, each ending in a bead.
+        // At the outside of each turn a hooked splash that ends in a bead, and
+        // beads that have come off below it.
+        let from_heel = |p: Vec3| (p - course.part.heel).dot(course.across);
         let length = middle[last].run - middle[0].run;
-        let tongues = (length / course.wide * 1.9 * coil.spray).round() as u32;
-        for tongue in 0..tongues {
-            let r = |n: u32| unit(seed ^ 0x70_6e, tongue * 8 + n);
-            let k = ((tongue as f32 + r(0)) / tongues as f32 * last as f32) as usize;
-            let bead = middle[k.min(last)];
-            let along = course.part.heel
-                + course.part.way() * (bead.at - course.part.heel).dot(course.part.way());
-            let out = (bead.at - along).normalize_or(course.across);
-            let axis = way(k.min(last)) * if r(1) < 0.5 { 1.0 } else { -1.0 };
-            // Short, thick at its root and curling back along the rope: a long
-            // straight one is a peg, not a liquid.
-            let reach = bead.rope * (1.1 + 1.1 * r(2) * r(2));
-            let lean = out * (0.7 + 0.4 * r(3)) + axis * (0.1 + 0.4 * r(4));
-            let curl = axis * (0.6 + 0.7 * r(5)) - out * (0.25 + 0.3 * r(7));
+        let mut bends: Vec<usize> = (3..last.saturating_sub(3))
+            .filter(|k| {
+                let out = |k: usize| from_heel(middle[k].at).abs();
+                out(*k) > out(k - 1)
+                    && out(*k) >= out(k + 1)
+                    && middle[*k].rope > course.thick * 0.5
+            })
+            .collect();
+        if course.turns == 0.0 {
+            let n = (length / course.wide * 0.6).round() as usize;
+            bends = (0..n).map(|k| (2 * k + 1) * last / (2 * n)).collect();
+        }
+        let tongues = (bends.len() as f32 * 1.4 * coil.spray).round() as usize;
+        for tongue in 0..if bends.is_empty() { 0 } else { tongues } {
+            let r = |n: u32| unit(seed ^ 0x70_6e, tongue as u32 * 8 + n);
+            let spread = ((r(0) - 0.5) * 0.36 * FINE) as i32;
+            let k = (bends[tongue % bends.len()] as i32 + spread).clamp(0, last as i32) as usize;
+            let bead = middle[k];
+            let out = course.across * from_heel(bead.at).signum();
+            let up = course.part.way() * if r(1) < 0.7 { 1.0 } else { -1.0 };
+            let reach = bead.rope * (1.1 + 1.5 * r(2));
+            let lean = out * (0.75 + 0.35 * r(3)) + up * 0.25;
+            let hook = up * (0.7 + 0.5 * r(5)) - out * 0.35;
             ropes.threads.push(
-                (0..=9)
+                (0..=11)
                     .map(|k| {
-                        let t = k as f32 / 9.0;
-                        let tip = ((t - 0.88) / 0.12).abs().min(1.0);
-                        let ball = (1.0 - tip * tip) * 0.13;
+                        let t = k as f32 / 11.0;
+                        let ball = (1.0 - ((t - 0.93) / 0.13).powi(2)).max(0.0).sqrt() * 0.2;
                         Bead {
-                            at: bead.at + (lean * t + curl * t * t) * reach,
-                            thick: (bead.rope * (0.62 * (1.0 - t).powf(1.3) + 0.07 + ball))
-                                .max(course.wide * CELL * 1.15),
+                            at: bead.at + (lean * t + hook * t * t) * reach,
+                            thick: (bead.rope * (0.7 * (1.0 - t).powf(2.2) + 0.08 + ball))
+                                .max(course.wide * CELL * 0.9),
                             ..bead
                         }
                     })
                     .collect(),
             );
-            // What has just come off it.
-            if r(6) < 0.45 {
-                let at = bead.at + (lean + curl) * reach * (1.5 + 0.5 * r(7));
-                let thick = (bead.rope * (0.14 + 0.16 * r(3))).max(course.wide * CELL * 1.9);
+            if r(6) < 0.7 {
+                let at = bead.at + out * bead.rope * (0.6 + 1.6 * r(4))
+                    - course.part.way() * bead.rope * (2.2 + 2.2 * r(7));
+                let thick = (bead.rope * (0.16 + 0.14 * r(3))).max(course.wide * CELL * 1.2);
                 ropes.threads.push(vec![Bead { at, thick, ..bead }]);
             }
         }
+        // Side threads that leave it over a flat and run down to an edge.
+        if course.turns != 0.0 {
+            let flats: Vec<usize> = (4..last.saturating_sub(4))
+                .filter(|k| (from_heel(middle[*k].at) > 0.0) != (from_heel(middle[k - 1].at) > 0.0))
+                .collect();
+            for (n, k) in flats.iter().enumerate() {
+                let r = |m: u32| unit(seed ^ 0xf1_a7, n as u32 * 8 + m);
+                for side in [-1.0_f32, 1.0] {
+                    if r(if side > 0.0 { 1 } else { 0 }) > 0.8 {
+                        continue;
+                    }
+                    let k = (*k as f32 + side * (0.03 + 0.05 * r(2)) * FINE) as usize;
+                    let bead = middle[k.min(last)];
+                    let toward = from_heel(bead.at).signum();
+                    let down = if r(3) < 0.5 { 1.0 } else { -1.0 } * (0.45 + 0.4 * r(4));
+                    let shift = down * course.wide / course.part.length();
+                    let (edge, _) = course.part.edge_point(
+                        (course.part.along(bead.at) + shift).clamp(coil.from, 1.0),
+                        toward,
+                    );
+                    let above = (bead.at - course.part.heel).dot(course.through).signum();
+                    let curl = course.part.way() * down * course.wide * 0.16;
+                    ropes.threads.push(
+                        (0..=14)
+                            .map(|k| {
+                                let t = k as f32 / 14.0;
+                                let lie = (t * (1.0 - t) * 4.0).min(1.0);
+                                let at = bead.at.lerp(edge, t) - curl * lie;
+                                let low = (at - course.part.heel).dot(course.through) * above;
+                                let lift = (course.part.thick * (1.0 - t * t) - low).max(0.0);
+                                Bead {
+                                    at: at + course.through * above * lift,
+                                    thick: (bead.rope
+                                        * (0.2 + 0.5 * (1.0 - t).powi(5) + 0.16 * t.powi(4)))
+                                    .max(course.wide * CELL * 0.9),
+                                    ..bead
+                                }
+                            })
+                            .collect(),
+                    );
+                }
+            }
+        }
         // Thin bridges to the blade's edge, pulled thinnest in the middle.
-        let bridges = (length / course.wide * 0.9).round() as u32;
+        let bridges = (length / course.wide * 0.35).round() as u32;
         for bridge in 0..bridges {
             let r = |n: u32| unit(seed ^ 0xb1_d6, bridge * 4 + n);
             let k = (((bridge as f32 + r(0)) / bridges as f32 * last as f32) as usize).min(last);
@@ -307,7 +379,7 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
                 .part
                 .edge_point(course.part.along(bead.at) + shift, side);
             let edge = edge - out * course.wide * 0.05;
-            if edge.distance(bead.at) > course.wide * 0.75 {
+            if edge.distance(bead.at) > course.wide * 0.4 {
                 continue;
             }
             ropes.threads.push(
@@ -340,7 +412,6 @@ fn rope(ropes: &mut Ropes, course: &Course, first: f32) {
         // Another piece's places are far from this one's.
         run += course.wide * 3.0;
     }
-    debug_assert!(around >= 0.0);
 }
 
 /// A distance field on a grid, and which bead is nearest to each point.
@@ -418,7 +489,7 @@ impl Field {
             }
         }
         // They run together where they are nearer than half their thickness.
-        let soft = thread.iter().map(|bead| bead.rope).fold(0.0, f32::max) * 0.3;
+        let soft = thread.iter().map(|bead| bead.rope).fold(0.0, f32::max) * 0.42;
         for at in touched.drain(..) {
             let (a, b) = (self.far[at], own[at]);
             let h = (soft - (a - b).abs()).max(0.0) / soft.max(1e-6);
@@ -537,7 +608,7 @@ const EDGES: [(usize, usize); 12] = [
 ];
 
 /// A coil's mesh is this fine: its cells in parts of the blade's width.
-const CELL: f32 = 0.023;
+const CELL: f32 = 0.021;
 /// Rows and columns of a falling drop.
 const ROUND: (u32, u32) = (7, 10);
 /// The second coordinate of a corner of a drop that falls.
@@ -559,8 +630,9 @@ pub(super) fn mesh(part: &Part, coat: &Coat) -> Option<Mesh> {
     let mut ropes = Ropes::default();
     for k in 0..u32::from(coil.strands) {
         let seed = hash(0xb1_00d, k);
-        // The first is the heavy one; the next are thinner, on other roads.
-        let size = [1.0, 0.6, 0.45, 0.36][k as usize % 4];
+        // The first is the heavy one; the next are far thinner, lie close to
+        // the blade and every other one winds against it.
+        let size = [1.0, 0.42, 0.34, 0.3][k as usize % 4];
         let course = Course {
             part,
             coil,
@@ -569,9 +641,13 @@ pub(super) fn mesh(part: &Part, coat: &Coat) -> Option<Mesh> {
             through,
             across,
             start: [0.12, 0.58, 0.33, 0.8][k as usize % 4] * TAU,
-            // As written for a blade six times as long as it is wide.
-            turns: coil.turns * long / (wide * 6.0) * (1.0 - 0.16 * k as f32),
+            // As written for a blade six times as long as it is wide; a longer
+            // one has a little more, not as many more as it is longer.
+            turns: coil.turns
+                * (long / (wide * 6.0)).powf(0.4)
+                * [1.0, -0.8, 0.7, -0.6][k as usize % 4],
             thick: wide * coil.thickness * 0.5 * size,
+            loose: coil.radius * [1.0, 0.25, 0.5, 0.25][k as usize % 4],
         };
         rope(&mut ropes, &course, 10.0 * k as f32 * wide * 6.0);
     }
@@ -676,6 +752,7 @@ mod tests {
                 let coil = coat.coil.as_mut().unwrap();
                 coil.turns = turns;
                 coil.from = 0.12;
+
                 let liquid = mesh(&part, &coat).unwrap();
                 let points = liquid.attribute(Mesh::ATTRIBUTE_POSITION).unwrap();
                 let points = points.as_float3().unwrap();
