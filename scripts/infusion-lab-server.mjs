@@ -17,7 +17,7 @@ export const SOURCES = [
   "crates/arena-client/src/weapon_glow.wesl",
   "crates/arena-client/src/spell_vfx/fx.wesl",
   // Only where the crystals are built (feat/ice-crystals).
-  "crates/arena-client/src/weapon_glow/ice.wesl",
+  "crates/arena-client/src/weapon_glow/rime.wesl",
 ];
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".glb": "model/gltf-binary" };
 const CATALOGUE = "crates/arena-world/src/economy/catalogue.json";

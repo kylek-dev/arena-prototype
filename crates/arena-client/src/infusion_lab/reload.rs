@@ -39,9 +39,9 @@ struct Source {
 
 const SHADERS: [Source; 3] = [
     Source {
-        path: "crates/arena-client/src/weapon_glow/ice.wesl",
-        embedded: "embedded://arena_client/weapon_glow/ice.wesl",
-        built: include_str!("../weapon_glow/ice.wesl"),
+        path: "crates/arena-client/src/weapon_glow/rime.wesl",
+        embedded: "embedded://arena_client/weapon_glow/rime.wesl",
+        built: include_str!("../weapon_glow/rime.wesl"),
     },
     Source {
         path: "crates/arena-client/src/weapon_glow.wesl",

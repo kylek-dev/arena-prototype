@@ -623,26 +623,18 @@ edge = 0.5
 rim = 0.3
 veil = 0.96
 heart = 0.9
-grime = 0.1
-halo = 1.6
+grime = 0.4
+halo = 0.0
 halo_width = 0.25
-rag = 0.5
-air = { form = "shards", side = 0.24, down = 0.42, up = 0.24, skin = 0.03, at = [0.25, 0.25], wide = 0.5 }
-crystals = { lean = 0.8, light = 2.6, edge = 1.2, clusters = [
-    { side = 1.0, at = 0.3, long = 0.15, count = 9, spread = 0.1 },
-    { side = 1.0, at = 0.1, long = 0.09, count = 7, spread = 0.07 },
-    { side = 1.0, at = 0.56, long = 0.075, count = 7, spread = 0.09 },
-    { side = 1.0, at = 0.35, long = 0.035, count = 16, spread = 0.36 },
-    { side = -1.0, at = 0.16, long = 0.06, count = 9, spread = 0.12 },
-] }
+rag = 0.95
+rime = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0 }
 cover = 0.85
 torn = 0.8
 flow = 0.0
 pulse = [0.2, 0.4]
-dark = 0.0
+dark = 0.1
 trail = { emit = ["gw-frost-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
-shed = [{ emit = ["gw-frost-splinters"] }, { emit = ["gw-frost-mist"], to = 0.7 }]
 
 # Cinder Fissure (rare): plates of black basalt that do not fit, lava deep
 # in the cracks between them, skinned over in places; cinders and a hot
@@ -1105,26 +1097,6 @@ hot = "core"
 brightness = [2.4, 1.2, 0.2]
 cover = 0.7
 
-# Splinters of rime snapping off the edge.
-[emitters.gw-frost-splinters]
-kind = "particles"
-sprite = "shard"
-blend = "alpha"
-shape = "line"
-radius = 0.012
-direction = "random"
-rate = 4
-life = [0.18, 0.4]
-speed = [0.05, 0.25]
-gravity = 1.8
-spin = [-5.0, 5.0]
-size = [0.04, 0.028]
-size_jitter = 0.7
-color = ["stone-6"]
-hot = "core"
-brightness = [0.8]
-alpha = [0.85, 0.7, 0.0]
-
 # Cinders breaking out of the cracks, cooling as they go.
 [emitters.gw-cinders]
 kind = "particles"
@@ -1343,27 +1315,6 @@ color = ["glow", "gold-3", "ember-2"]
 hot = "core"
 brightness = [2.6, 1.4, 0.2]
 cover = 0.7
-
-# Cold mist sinking off an ice blade: smoke as it was simulated, thin.
-[emitters.gw-frost-mist]
-kind = "particles"
-sprite = "smoke-puff"
-blend = "alpha"
-shape = "line"
-radius = 0.02
-direction = "down"
-cone = 30.0
-rate = 9
-life = [0.6, 0.9]
-speed = [0.08, 0.22]
-gravity = 0.05
-spin = [-0.4, 0.4]
-size = [0.09, 0.17, 0.24]
-size_jitter = 0.4
-color = ["stone-6", "cerulean-1"]
-hot = "stone-7"
-brightness = [0.6]
-alpha = [0.0, 0.26, 0.0]
 
 # A sheet of blood drawn out behind a swing: wet, torn, joined to the blade.
 [emitters.gw-blood-sheet]
