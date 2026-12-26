@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# A film of an infusion, stepped picture by picture (30 a second whatever the
-# card does), two scenes side by side, and a contact strip to look at yourself.
+# A film of an infusion, 30 pictures a second, taken live: with a stepped clock
+# the shaders read a speed of zero. Two scenes side by side, and a contact strip
+# to look at yourself. Keep the card free of other work meanwhile.
 #   PORT=8031 GLOW=glow-thunder-vein scripts/infusion/film.sh OUT.mp4 [SCENE ...]
 # SCENE is LABEL:WEAPON:MOTION:BACKGROUND:VIEW:RENDERER. Without any: the dagger
 # still and running, then both weapons swinging. FRAMES (75). Writes OUT.mp4 and

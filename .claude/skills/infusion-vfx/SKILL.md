@@ -95,7 +95,7 @@ When the user is judging step by step, show a flat mockup or a short film before
 
     PORT=8031 GLOW=glow-thunder-vein scripts/infusion/film.sh DIR/film.mp4
 
-Read the strip, then the film. **The film tool holds the clock and steps it**, so whatever depends on the blade's speed (walkers or rays that fade at a run) does not show in it: take stills of the run with the clock going (`shots.sh`). Held still it must live without a loop to be seen. At a run it goes with its bearer and trails close behind, never standing in the air as separate tufts. A swing leaves its matter **along the blade's path**, gone within a second; nothing flies off alone, no long arcs. The rule tests want a trail of every infusion: 0.02 to 0.06 s and faint is enough, or `gw-no-wake`, which draws nothing. Check both weapons and both renderers.
+Read the strip, then the film. The film is taken live, so what depends on the blade's speed shows. On a character that speed is higher than it feels (a runner's blade 7 m/s and more): no fade below about 15 m/s, or the blade is bare in the game. Look at it there too, weapon in hand and on the back. Held still it must live without a loop to be seen. At a run it goes with its bearer and trails close behind, never standing in the air as separate tufts. A swing leaves its matter **along the blade's path**, gone within a second; nothing flies off alone, no long arcs. The rule tests want a trail of every infusion: 0.02 to 0.06 s and faint is enough, or `gw-no-wake`, which draws nothing. Check both weapons and both renderers.
 
 ## 5. What it costs
 
