@@ -1900,7 +1900,7 @@ mod tests {
 
     #[test]
     fn crystals_stand_on_both_edges_unevenly_and_lean_toward_the_tip() {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let geode = &registry.glows()[usize::from(registry.glow_named("glow-geodeheart").unwrap())];
         let spec = geode.studs.as_ref().unwrap();
         let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
@@ -2013,7 +2013,7 @@ mod tests {
     /// once and where any were, the most sprites and meshes a frame, and
     /// how many frames drew a strike's ribbon.
     fn run(id: &str, seconds: f32) -> (usize, Vec<Vec3>, usize, usize, usize) {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let blade = wake(registry, id);
         let mut fx = Fx::new(2_400, 384, 96);
         let (mut most, mut sprites, mut meshes, mut struck) = (0, 0, 0, 0);
@@ -2184,7 +2184,7 @@ mod tests {
     /// drops: more of them come off a blade while it swings.
     #[test]
     fn a_swing_tears_more_off_the_blade() {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let shed_by = |id: &str, pace: f32| {
             let mut blade = wake(registry, id);
             let mut fx = Fx::new(2_400, 384, 96);
@@ -2218,7 +2218,7 @@ mod tests {
     /// drew the blade, and goes most of the way with a bearer who runs.
     #[test]
     fn fog_is_smeared_by_a_swing_and_goes_with_its_bearer() {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let dt = 1.0 / 60.0;
         let mut blade = wake(registry, "glow-hoarfrost-creep");
         let mut fx = Fx::new(2_400, 384, 96);
