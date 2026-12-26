@@ -358,6 +358,42 @@ impl Glows {
             }
         }
     }
+
+    /// The ice of the glow `index`, as `rime` has it now.
+    fn ice(
+        &mut self,
+        index: u16,
+        rime: &Rime,
+        strip: &rime::Strip,
+        ices: &mut Assets<rime::Frozen>,
+    ) -> Handle<rime::Frozen> {
+        match self.rimes.get_mut(&index) {
+            Some((was, ice)) => {
+                if was != rime {
+                    if let Some(mut material) = ices.get_mut(&*ice) {
+                        *material = strip.material(rime);
+                    }
+                    *was = *rime;
+                }
+                ice.clone()
+            }
+            None => {
+                let ice = ices.add(strip.material(rime));
+                self.rimes.insert(index, (*rime, ice.clone()));
+                ice
+            }
+        }
+    }
+}
+
+/// How many needles stand on `rime` and how long: what its mesh depends on.
+fn bits(rime: &Rime) -> [u32; 2] {
+    [rime.needles, rime.long].map(f32::to_bits)
+}
+
+/// [`bits`] of a glow under ice: with others, its weapon is dressed anew.
+fn grown(look: &Glow) -> Option<[u32; 2]> {
+    look.rime.as_ref().map(bits)
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
@@ -373,6 +409,8 @@ pub(crate) struct Glowing {
     /// Its light, if its glow throws one.
     light: Option<Entity>,
     dressed: bool,
+    /// How its ice was grown when it was dressed ([`grown`]).
+    grown: Option<[u32; 2]>,
     trail: Trail,
     /// Its aura, if it has one, and how far its matter lags behind it.
     aura: Option<Entity>,
@@ -446,11 +484,18 @@ pub(crate) fn dress(
         };
         let wanted = own.map_or_else(worn, |own| registry.glow_named(own.0.as_deref()?));
         let mut glowing = match (glowing, wanted) {
-            (Some(glowing), Some(glow)) if glowing.glow == glow && glowing.dressed => {
+            (Some(glowing), Some(glow))
+                if glowing.glow == glow
+                    && glowing.dressed
+                    && glowing.grown == grown(&registry.glows()[usize::from(glow)]) =>
+            {
                 // A reloaded file may have changed how it shines.
                 let look = &registry.glows()[usize::from(glow)];
                 glows.material(glow, look, Draw::Shell, &mut made);
                 glows.material(glow, look, Draw::Aura, &mut made);
+                if let (Some(rime), Some(ices)) = (&look.rime, ices.as_deref_mut()) {
+                    glows.ice(glow, rime, &strip, ices);
+                }
                 continue;
             }
             (Some(glowing), None) => {
@@ -480,6 +525,7 @@ pub(crate) fn dress(
                     twins: Vec::new(),
                     light: None,
                     dressed: false,
+                    grown: None,
                     trail: Trail::default(),
                     aura: None,
                     lag: Lag::default(),
@@ -489,6 +535,7 @@ pub(crate) fn dress(
             }
         };
         let look = &registry.glows()[usize::from(glowing.glow)];
+        glowing.grown = grown(look);
         let found: Vec<(Entity, Handle<Mesh>)> = children
             .iter_descendants(entity)
             .filter_map(|part| Some((part, parts.get(part).ok()?.0.clone())))
@@ -553,24 +600,20 @@ pub(crate) fn dress(
         for (node, source, to_weapon) in marked {
             let key = (model.to_owned(), source.id());
             if let (Some(rime), Some(ices)) = (&look.rime, ices.as_deref_mut()) {
-                let grown = [rime.needles, rime.long].map(f32::to_bits);
-                let key = (key.0, key.1, grown);
+                let key = (key.0, key.1, bits(rime));
                 let Some(mesh) = glows.frozen.get(&key).cloned().or_else(|| {
                     let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
                     let mesh = meshes.add(rime::mesh(blade, to_weapon, &part, rime)?);
+                    // Not one kept for every number a slider went through.
+                    glows
+                        .frozen
+                        .retain(|(model, part, _), _| (&*model, *part) != (&key.0, key.1));
                     glows.frozen.insert(key, mesh.clone());
                     Some(mesh)
                 }) else {
                     continue;
                 };
-                let ice = match glows.rimes.get(&glowing.glow) {
-                    Some((was, ice)) if was == rime => ice.clone(),
-                    _ => {
-                        let ice = ices.add(strip.material(rime));
-                        glows.rimes.insert(glowing.glow, (*rime, ice.clone()));
-                        ice
-                    }
-                };
+                let ice = glows.ice(glowing.glow, rime, &strip, ices);
                 let twin = commands
                     .spawn((
                         Name::new("Glow twin"),
