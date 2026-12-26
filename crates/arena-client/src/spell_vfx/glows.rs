@@ -249,9 +249,9 @@ pub(crate) struct GlowFile {
     /// Pieces standing out from its edges (crystals).
     #[serde(default)]
     pub studs: Option<StudsFile>,
-    /// The blade under frosted ice instead of its shell (ADR 0200).
+    /// The blade under a painted coat instead of its shell (ADR 0200).
     #[serde(default)]
-    pub rime: Option<Rime>,
+    pub coat: Option<Coat>,
     /// Orbs circling the blade.
     #[serde(default)]
     pub orbit: Option<OrbitFile>,
@@ -330,20 +330,56 @@ pub(crate) struct StudsFile {
     pub to: f32,
 }
 
-/// Frosted ice over the blade (`weapon_glow/rime.rs`): how bright the light in
-/// it is, how bright its edges, how high the frost stands and how deep the
-/// ice looks, each 1 as painted; how bright the frost that grows out of its
-/// edges is (`fringe.rs`) and how far it reaches, 1 as made.
+/// The blade under a painted coat (`weapon_glow/coat.rs`): how bright the
+/// light in it is, how bright its edges, how high its relief stands and how
+/// deep it looks, each 1 as painted. Then the painted sheets on its edges:
+/// how bright (0: none), how far they reach (1 as made), and in blade widths
+/// how high the painting stands and how long it is, how far the sheets lean
+/// apart (radians), and where they begin along the blade. Then the cards in
+/// the air: how many (0: none) and how bright. `extra` is the infusion's own
+/// shaders'.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Rime {
+pub(crate) struct Coat {
     pub light: f32,
     pub edge: f32,
     pub relief: f32,
     pub depth: f32,
-    pub frost: f32,
+    #[serde(default)]
+    pub fringe: f32,
+    #[serde(default = "one")]
     pub reach: f32,
+    #[serde(default = "tall")]
+    pub tall: f32,
+    #[serde(default = "long")]
+    pub long: f32,
+    #[serde(default = "open")]
+    pub open: f32,
+    #[serde(default = "tenth")]
+    pub from: f32,
+    #[serde(default)]
+    pub cards: u8,
+    #[serde(default = "one")]
+    pub air: f32,
+    #[serde(default)]
+    pub extra: [f32; 4],
 }
+
+const fn tall() -> f32 {
+    0.38
+}
+const fn long() -> f32 {
+    4.0
+}
+const fn open() -> f32 {
+    0.42
+}
+const fn tenth() -> f32 {
+    0.1
+}
+
+/// The most cards a coat has.
+const MAX_CARDS: u8 = 16;
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
 /// its own pace about `speed` turns a second, `radius` metres out, drifting
@@ -423,7 +459,7 @@ pub(crate) struct Glow {
     /// Each list's emitters, and from and to along the blade.
     pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
     pub studs: Option<Studs>,
-    pub rime: Option<Rime>,
+    pub coat: Option<Coat>,
     pub orbit: Option<Orbit>,
     pub strike: Option<Strike>,
 }
@@ -719,16 +755,26 @@ fn check_more(
             }
         }
     }
-    if let Some(rime) = &glow.rime {
-        for (name, value) in [
-            ("light", rime.light),
-            ("edge", rime.edge),
-            ("relief", rime.relief),
-            ("depth", rime.depth),
-            ("frost", rime.frost),
-            ("reach", rime.reach),
+    if let Some(coat) = &glow.coat {
+        for (name, value, low, high) in [
+            ("light", coat.light, 0.0, 4.0),
+            ("edge", coat.edge, 0.0, 4.0),
+            ("relief", coat.relief, 0.0, 4.0),
+            ("depth", coat.depth, 0.0, 4.0),
+            ("fringe", coat.fringe, 0.0, 4.0),
+            ("reach", coat.reach, 0.0, 4.0),
+            ("tall", coat.tall, 0.05, 3.0),
+            ("long", coat.long, 0.5, 16.0),
+            ("open", coat.open, 0.0, 1.5),
+            ("from", coat.from, 0.0, 0.9),
+            ("air", coat.air, 0.0, 4.0),
+            ("cards", f32::from(coat.cards), 0.0, f32::from(MAX_CARDS)),
+            ("extra", coat.extra[0], -20.0, 20.0),
+            ("extra", coat.extra[1], -20.0, 20.0),
+            ("extra", coat.extra[2], -20.0, 20.0),
+            ("extra", coat.extra[3], -20.0, 20.0),
         ] {
-            range(errors, &format!("{at}.rime.{name}"), value, 0.0, 4.0);
+            range(errors, &format!("{at}.coat.{name}"), value, low, high);
         }
     }
     if let Some(studs) = &glow.studs {
@@ -892,7 +938,7 @@ pub(crate) fn resolve(
                     .iter()
                     .map(|shed| (ids(&shed.emit), [shed.from, shed.to], shed.fog))
                     .collect(),
-                rime: file.rime,
+                coat: file.coat,
                 studs: file.studs.as_ref().map(|studs| Studs {
                     emit: ids(&studs.emit),
                     count: studs.count as usize,

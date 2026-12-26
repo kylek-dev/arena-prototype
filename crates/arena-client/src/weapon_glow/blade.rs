@@ -1,24 +1,24 @@
-//! A blade under frosted ice (ADR 0200): a painted strip of it, colour and
-//! relief (scripts/vfx/pack_rime.py), over the weapon's own steel, its frosted
-//! edges on the blade's edges whatever the blade's shape. It is Bevy's own
-//! material, so the arena's light and shadows fall on it, and `rime.wesl` adds
-//! the depth of the ice and the light in it. One opaque draw a blade.
+//! A blade under a painted strip (ADR 0200), colour and relief
+//! (scripts/vfx/pack_rime.py for frosted ice), over the weapon's own steel,
+//! its painted edges on the blade's edges whatever the blade's shape. It is
+//! Bevy's own material, so the arena's light and shadows fall on it, and the
+//! infusion's `blade.wesl` adds what is in it. One opaque draw a blade.
 use std::collections::HashMap;
 
 use bevy::{
-    image::{
-        ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler,
-        ImageSamplerDescriptor,
-    },
-    mesh::{Indices, VertexAttributeValues},
-    pbr::{ExtendedMaterial, MaterialExtension},
+    material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
+    mesh::{Indices, MeshVertexBufferLayoutRef, VertexAttributeValues},
+    pbr::{ExtendedMaterial, MaterialExtension, MaterialExtensionKey, MaterialExtensionPipeline},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
-    shader::ShaderRef,
 };
 
-use super::Part;
-use crate::spell_vfx::glows::Rime;
+use super::{
+    Part,
+    air::Which,
+    coat::{self, Of},
+};
+use crate::spell_vfx::glows::Coat;
 
 /// The strip's length over its width, and how much longer it is drawn so
 /// that it repeats less on a slim blade.
@@ -32,37 +32,33 @@ const OFF: f32 = 0.0009;
 const SINK: f32 = 0.006;
 const FOOT: f32 = 0.12;
 
-pub(crate) type Frozen = ExtendedMaterial<StandardMaterial, Inside>;
+pub(crate) type Painted = ExtendedMaterial<StandardMaterial, Surface>;
 
-/// `rime.wesl`'s numbers.
+/// `blade.wesl`'s numbers.
 #[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
-pub(crate) struct InsideUniform {
-    /// How bright the depths are, how bright the edges, how high the frost
-    /// stands and how deep the ice is (both 1: as painted).
+pub(crate) struct SurfaceUniform {
+    /// How bright the light in it, how bright its edges, how high its relief
+    /// stands and how deep it looks (all 1: as painted).
     look: Vec4,
+    /// The infusion's own numbers.
+    extra: Vec4,
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
-pub(crate) struct Inside {
+#[bind_group_data(Which)]
+pub(crate) struct Surface {
     #[uniform(100)]
-    look: InsideUniform,
+    look: SurfaceUniform,
+    kind: u8,
 }
 
-impl From<&Rime> for Inside {
-    fn from(rime: &Rime) -> Self {
-        Self {
-            look: InsideUniform {
-                look: Vec4::new(rime.light, rime.edge, rime.relief, rime.depth),
-            },
-        }
+impl From<&Surface> for Which {
+    fn from(surface: &Surface) -> Self {
+        Self(surface.kind)
     }
 }
 
-impl MaterialExtension for Inside {
-    fn fragment_shader() -> ShaderRef {
-        "embedded://arena_client/weapon_glow/rime.wesl".into()
-    }
-
+impl MaterialExtension for Surface {
     fn enable_prepass() -> bool {
         false
     }
@@ -70,53 +66,40 @@ impl MaterialExtension for Inside {
     fn enable_shadows() -> bool {
         false
     }
-}
 
-/// The strip: its colour, and its height, light and frost.
-#[derive(Resource, Default)]
-pub(crate) struct Strip {
-    color: Handle<Image>,
-    data: Handle<Image>,
-}
-
-pub(crate) fn fetch(server: Option<Res<AssetServer>>, mut strip: ResMut<Strip>) {
-    let Some(server) = server else {
-        return;
-    };
-    let load = |path: &'static str, srgb: bool| {
-        server
-            .load_builder()
-            .with_settings(move |settings: &mut ImageLoaderSettings| {
-                settings.is_srgb = srgb;
-                settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                    address_mode_u: ImageAddressMode::ClampToEdge,
-                    address_mode_v: ImageAddressMode::Repeat,
-                    mag_filter: ImageFilterMode::Linear,
-                    min_filter: ImageFilterMode::Linear,
-                    mipmap_filter: ImageFilterMode::Linear,
-                    anisotropy_clamp: 8,
-                    ..default()
-                });
-            })
-            .load(path)
-    };
-    strip.color = load("textures/infusions/rime-color.png", true);
-    strip.data = load("textures/infusions/rime-data.png", false);
-}
-
-impl Strip {
-    /// The two are in slots the material has anyway: WebGL2 allows no more
-    /// textures. The shader reads the second as data; it gives no light.
-    pub(super) fn material(&self, rime: &Rime) -> Frozen {
-        ExtendedMaterial {
-            base: StandardMaterial {
-                base_color_texture: Some(self.color.clone()),
-                emissive_texture: Some(self.data.clone()),
-                emissive: LinearRgba::BLACK,
-                ..default()
-            },
-            extension: rime.into(),
+    fn specialize(
+        _pipeline: &MaterialExtensionPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        _layout: &MeshVertexBufferLayoutRef,
+        key: MaterialExtensionKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        if let (Some(fragment), Some(shader)) = (
+            &mut descriptor.fragment,
+            coat::shader(key.bind_group_data.0, Of::Blade),
+        ) {
+            fragment.shader = shader;
         }
+        Ok(())
+    }
+}
+
+/// The two paintings are in slots the material has anyway: WebGL2 allows no
+/// more textures. The shader reads the second as data; it gives no light.
+pub(super) fn material(kind: u8, coat: &Coat, art: &coat::Art) -> Painted {
+    ExtendedMaterial {
+        base: StandardMaterial {
+            base_color_texture: Some(art.color.clone()),
+            emissive_texture: Some(art.data.clone()),
+            emissive: LinearRgba::BLACK,
+            ..default()
+        },
+        extension: Surface {
+            look: SurfaceUniform {
+                look: Vec4::new(coat.light, coat.edge, coat.relief, coat.depth),
+                extra: Vec4::from(coat.extra),
+            },
+            kind,
+        },
     }
 }
 

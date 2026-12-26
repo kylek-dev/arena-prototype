@@ -7,18 +7,20 @@
 //
 // A saved source or picture is sent to the open pages as the custom event
 // "infusion-lab:saved", so the engine takes it in without a build.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { repositoryRoot } from "./map-editor-server.mjs";
 
+const GLOWS = "crates/arena-client/src/weapon_glow";
 export const SOURCES = [
   "assets/data/visuals.toml",
-  "crates/arena-client/src/weapon_glow.wesl",
+  `${GLOWS}.wesl`,
   "crates/arena-client/src/spell_vfx/fx.wesl",
-  // Only where the crystals are built (feat/ice-crystals).
-  "crates/arena-client/src/weapon_glow/rime.wesl",
-  "crates/arena-client/src/weapon_glow/fringe.wesl",
+  // Each infusion's own.
+  ...readdirSync(path.join(repositoryRoot, GLOWS), { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap(({ name }) => ["blade", "fringe", "air"].map((part) => `${GLOWS}/${name}/${part}.wesl`)),
 ];
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".glb": "model/gltf-binary" };
 const CATALOGUE = "crates/arena-world/src/economy/catalogue.json";

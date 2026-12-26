@@ -6,6 +6,8 @@ import bevy_pbr::render::forward_io::VertexOutput;
 struct Frost {
     // How bright.
     look: vec4<f32>,
+    // Unused here.
+    extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> frost: Frost;
 @group(3) @binding(1) var art: texture_2d<f32>;

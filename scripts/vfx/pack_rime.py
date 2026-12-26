@@ -9,8 +9,8 @@ each joined to the next along the path where they differ least, so the strip
 runs on along any blade. (Turned upside down the joins would be symmetric, and
 the eye finds faces in those.)
 
-rime-color.png  its colour, sRGB
-rime-data.png   linear: R how high the frost stands, G where light comes out
+hoarfrost-creep-color.png  its colour, sRGB
+hoarfrost-creep-data.png   linear: R how high the frost stands, G where light comes out
                 of the depths, B how much it is white frost rather than clear
                 ice or steel
 Across the strip is across the blade, both edges whole; down it is along.
@@ -57,7 +57,7 @@ def main():
     half = piece.shape[0] // 2
     strip = strip[half : strip.shape[0] - (piece.shape[0] - half)]
     color = Image.fromarray((strip * 255 + 0.5).astype(np.uint8)).resize(SIZE, Image.LANCZOS)
-    color.save(OUT / "rime-color.png", optimize=True)
+    color.save(OUT / "hoarfrost-creep-color.png", optimize=True)
 
     c = np.asarray(color, np.float32) / 255
     wrap = ("wrap", "nearest")
@@ -72,7 +72,7 @@ def main():
     fine = light - gaussian_filter(light, 14, mode=wrap)
     height = np.clip(0.35 + 1.1 * fine + 0.4 * gaussian_filter(frost, 2, mode=wrap), 0, 1)
     data = np.dstack([height, glow, frost])
-    Image.fromarray((data * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-data.png", optimize=True)
+    Image.fromarray((data * 255 + 0.5).astype(np.uint8)).save(OUT / "hoarfrost-creep-data.png", optimize=True)
     print(color.size, [round(float(data[..., k].mean()), 3) for k in range(3)])
 
 

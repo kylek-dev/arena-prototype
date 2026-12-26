@@ -37,8 +37,10 @@
 //! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
 //! `--glow` in the VFX lab ([`Trying`]). A unit in shadow (the Veil, a
 //! mirror) or hidden shows none. Presentation only: no combat rules.
+mod air;
+mod blade;
+pub(crate) mod coat;
 mod fringe;
-mod rime;
 
 use std::collections::{HashMap, HashSet};
 
@@ -46,6 +48,7 @@ use arena_sim::classes::Class;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
+    ecs::system::SystemParam,
     image::{
         ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler,
         ImageSamplerDescriptor,
@@ -70,7 +73,7 @@ use crate::{
     spell_vfx::{
         blades::LONGEST,
         fx::{Ctx, Edge, Fx, LUMENS, Run, hash},
-        glows::{AirForm, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH, Rime},
+        glows::{AirForm, Coat, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
         registry::Registry,
     },
 };
@@ -261,16 +264,11 @@ pub(crate) struct WeaponGlowPlugin;
 impl Plugin for WeaponGlowPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "weapon_glow.wesl");
-        bevy::asset::embedded_asset!(app, "weapon_glow/rime.wesl");
-        bevy::asset::embedded_asset!(app, "weapon_glow/fringe.wesl");
         app.add_plugins(MaterialPlugin::<GlowMaterial>::default())
-            .add_plugins(MaterialPlugin::<rime::Frozen>::default())
-            .add_plugins(MaterialPlugin::<fringe::Frost>::default())
+            .add_plugins(coat::plugin)
             .init_resource::<Trying>()
             .init_resource::<Glows>()
-            .init_resource::<rime::Strip>()
-            .init_resource::<fringe::Feathers>()
-            .add_systems(Startup, (ask, fetch, rime::fetch, fringe::fetch));
+            .add_systems(Startup, (ask, fetch));
     }
 }
 
@@ -326,10 +324,11 @@ pub(crate) struct Glows {
     parts: HashMap<String, Part>,
     blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     auras: HashMap<String, Handle<Mesh>>,
-    /// The blades again, laid out for frosted ice, and its material by glow.
-    /// Of each weapon's meshes, by how far the frost on its edges reaches.
-    frozen: HashMap<(String, AssetId<Mesh>, [u32; 2]), Coat>,
-    rimes: HashMap<u16, (Rime, Handle<rime::Frozen>, Handle<fringe::Frost>)>,
+    /// The blades again, laid out for a coat, with its sheets and cards: of
+    /// each weapon's meshes, by the coat's numbers they are made from. And
+    /// the coats' materials by glow.
+    coated: HashMap<(String, AssetId<Mesh>, Grown), CoatMeshes>,
+    coats: HashMap<u16, (Coat, CoatMaterials)>,
     unmarked: HashSet<String>,
 }
 
@@ -367,32 +366,44 @@ impl Glows {
         }
     }
 
-    /// The ice of the glow `index` and the frost on its edges, as `rime` has
-    /// them now.
-    fn ice(
+    /// The materials of the coat of the glow `index`, as its numbers are now.
+    fn coat(
         &mut self,
         index: u16,
-        rime: &Rime,
-        (strip, feathers): (&rime::Strip, &fringe::Feathers),
-        (ices, frosts): (&mut Assets<rime::Frozen>, &mut Assets<fringe::Frost>),
-    ) -> (Handle<rime::Frozen>, Handle<fringe::Frost>) {
-        let (was, ice, frost) = self.rimes.entry(index).or_insert_with(|| {
-            (
-                *rime,
-                ices.add(strip.material(rime)),
-                frosts.add(fringe::Frost::of(rime, feathers)),
-            )
-        });
-        if was != rime {
-            if let Some(mut material) = ices.get_mut(&*ice) {
-                *material = strip.material(rime);
-            }
-            if let Some(mut material) = frosts.get_mut(&*frost) {
-                *material = fringe::Frost::of(rime, feathers);
-            }
-            *was = *rime;
+        coat: &Coat,
+        art: impl FnOnce() -> (u8, coat::Art),
+        made: &mut CoatAssets,
+    ) -> CoatMaterials {
+        if let Some((was, materials)) = self.coats.get(&index)
+            && was == coat
+        {
+            return materials.clone();
         }
-        (ice.clone(), frost.clone())
+        let (kind, art) = art();
+        let surface = blade::material(kind, coat, &art);
+        let fringe = fringe::Fringe::of(kind, coat, &art);
+        let air = air::Air::of(kind, coat, &art);
+        let materials = match self.coats.remove(&index) {
+            Some((_, materials)) => {
+                if let Some(mut material) = made.surfaces.get_mut(&materials.0) {
+                    *material = surface;
+                }
+                if let Some(mut material) = made.fringes.get_mut(&materials.1) {
+                    *material = fringe;
+                }
+                if let Some(mut material) = made.airs.get_mut(&materials.2) {
+                    *material = air;
+                }
+                materials
+            }
+            None => (
+                made.surfaces.add(surface),
+                made.fringes.add(fringe),
+                made.airs.add(air),
+            ),
+        };
+        self.coats.insert(index, (*coat, materials.clone()));
+        materials
     }
 }
 
@@ -406,18 +417,67 @@ fn on_weapon(mesh: &Mesh, to_weapon: Mat4) -> Option<(Vec<Vec3>, Vec<u32>)> {
     Some((at.collect(), corners.collect()))
 }
 
-/// The meshes of the ice on a blade and of the frost on its edges, if any.
-type Coat = (Handle<Mesh>, Option<Handle<Mesh>>);
+/// The meshes of a coat: the blade's, and its sheets' and cards' if any.
+type CoatMeshes = (Handle<Mesh>, Option<Handle<Mesh>>, Option<Handle<Mesh>>);
+/// Their materials.
+type CoatMaterials = (
+    Handle<blade::Painted>,
+    Handle<fringe::Fringe>,
+    Handle<air::Air>,
+);
 
-/// Whether there is frost on `rime`'s edges and how far it reaches: what its
-/// meshes depend on.
-fn bits(rime: &Rime) -> [u32; 2] {
-    [f32::from(u8::from(rime.frost > 0.0)), rime.reach].map(f32::to_bits)
+/// Where coats' materials and paintings are kept; without a renderer there
+/// are none.
+#[derive(SystemParam)]
+pub(crate) struct Coats<'w> {
+    paint: Option<ResMut<'w, coat::Paint>>,
+    server: Option<Res<'w, AssetServer>>,
+    surfaces: Option<ResMut<'w, Assets<blade::Painted>>>,
+    fringes: Option<ResMut<'w, Assets<fringe::Fringe>>>,
+    airs: Option<ResMut<'w, Assets<air::Air>>>,
 }
 
-/// [`bits`] of a glow under ice: with others, its weapon is dressed anew.
-fn grown(look: &Glow) -> Option<[u32; 2]> {
-    look.rime.as_ref().map(bits)
+struct CoatAssets<'a> {
+    surfaces: &'a mut Assets<blade::Painted>,
+    fringes: &'a mut Assets<fringe::Fringe>,
+    airs: &'a mut Assets<air::Air>,
+}
+
+impl Coats<'_> {
+    /// The materials of `look`'s coat, if it has one and they can be made.
+    fn of(&mut self, glows: &mut Glows, index: u16, look: &Glow) -> Option<(Coat, CoatMaterials)> {
+        let coat = look.coat?;
+        let (paint, server) = (self.paint.as_mut()?, self.server.as_ref()?);
+        let kind = coat::kind(&look.id)?;
+        let mut made = CoatAssets {
+            surfaces: self.surfaces.as_mut()?,
+            fringes: self.fringes.as_mut()?,
+            airs: self.airs.as_mut()?,
+        };
+        let art = || (kind, paint.of(kind, &coat, server));
+        Some((coat, glows.coat(index, &coat, art, &mut made)))
+    }
+}
+
+/// What a coat's meshes depend on.
+type Grown = [u32; 7];
+
+fn bits(coat: &Coat) -> Grown {
+    [
+        f32::from(u8::from(coat.fringe > 0.0)),
+        coat.reach,
+        coat.tall,
+        coat.long,
+        coat.open,
+        coat.from,
+        f32::from(coat.cards),
+    ]
+    .map(f32::to_bits)
+}
+
+/// [`bits`] of a glow with a coat: with others, its weapon is dressed anew.
+fn grown(look: &Glow) -> Option<Grown> {
+    look.coat.as_ref().map(bits)
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
@@ -433,8 +493,8 @@ pub(crate) struct Glowing {
     /// Its light, if its glow throws one.
     light: Option<Entity>,
     dressed: bool,
-    /// How its ice was grown when it was dressed ([`grown`]).
-    grown: Option<[u32; 2]>,
+    /// What its coat was made from when it was dressed ([`grown`]).
+    grown: Option<Grown>,
     trail: Trail,
     /// Its aura, if it has one, and how far its matter lags behind it.
     aura: Option<Entity>,
@@ -493,12 +553,7 @@ pub(crate) fn dress(
     mut glows: ResMut<Glows>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut made: ResMut<Assets<GlowMaterial>>,
-    (strip, feathers, mut ices, mut frosts): (
-        Res<rime::Strip>,
-        Res<fringe::Feathers>,
-        Option<ResMut<Assets<rime::Frozen>>>,
-        Option<ResMut<Assets<fringe::Frost>>>,
-    ),
+    mut coats: Coats,
     mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>, Option<&OwnGlow>)>,
     children: Query<&Children>,
     parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
@@ -522,11 +577,7 @@ pub(crate) fn dress(
                 let look = &registry.glows()[usize::from(glow)];
                 glows.material(glow, look, Draw::Shell, &mut made);
                 glows.material(glow, look, Draw::Aura, &mut made);
-                if let (Some(rime), Some(ices), Some(frosts)) =
-                    (&look.rime, ices.as_deref_mut(), frosts.as_deref_mut())
-                {
-                    glows.ice(glow, rime, (&strip, &feathers), (ices, frosts));
-                }
+                coats.of(&mut glows, glow, look);
                 continue;
             }
             (Some(glowing), None) => {
@@ -627,56 +678,54 @@ pub(crate) fn dress(
         let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
         for (node, source, to_weapon) in marked {
             let key = (model.to_owned(), source.id());
-            if let (Some(rime), Some(ices), Some(frosts)) =
-                (&look.rime, ices.as_deref_mut(), frosts.as_deref_mut())
+            if let Some((coat, (surface, sheets, cards))) = coats.of(&mut glows, glowing.glow, look)
             {
-                let key = (key.0, key.1, bits(rime));
-                let Some((mesh, frost)) = glows.frozen.get(&key).cloned().or_else(|| {
+                let key = (key.0, key.1, bits(&coat));
+                let Some((mesh, fringe, air)) = glows.coated.get(&key).cloned().or_else(|| {
                     let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
-                    let ice = rime::mesh(blade, to_weapon, &part)?;
-                    let frost = on_weapon(meshes.get(&source)?, to_weapon)
-                        .and_then(|(at, corners)| fringe::mesh(&at, &corners, &part, rime));
-                    let coat = (meshes.add(ice), frost.map(|frost| meshes.add(frost)));
+                    let blade = blade::mesh(blade, to_weapon, &part)?;
+                    let fringe = on_weapon(meshes.get(&source)?, to_weapon)
+                        .and_then(|(at, corners)| fringe::mesh(&at, &corners, &part, &coat));
+                    let made = (
+                        meshes.add(blade),
+                        fringe.map(|fringe| meshes.add(fringe)),
+                        (coat.cards > 0).then(|| meshes.add(air::mesh(&part, coat.cards))),
+                    );
                     // Not one kept for every number a slider went through.
-                    glows
-                        .frozen
-                        .retain(|(model, part, _), _| (model, *part) != (&key.0, key.1));
-                    glows.frozen.insert(key, coat.clone());
-                    Some(coat)
+                    let glow = glowing.grown;
+                    glows.coated.retain(|(model, part, grown), _| {
+                        (model, *part) != (&key.0, key.1) || Some(*grown) == glow
+                    });
+                    glows.coated.insert(key, made.clone());
+                    Some(made)
                 }) else {
                     continue;
                 };
-                let (ice, feathered) =
-                    glows.ice(glowing.glow, rime, (&strip, &feathers), (ices, frosts));
-                let twin = commands
-                    .spawn((
+                let layer = |mesh| {
+                    (
                         Name::new("Glow twin"),
                         GlowTwin,
-                        ChildOf(node),
                         Mesh3d(mesh),
-                        MeshMaterial3d(ice),
+                        MeshTag::new(glowing.seed & 1023),
                         Transform::default(),
                         Visibility::Inherited,
                         NotShadowCaster,
-                    ))
-                    .id();
-                glowing.twins.push(twin);
-                if let Some(frost) = frost {
-                    // In the weapon's own space, as it was measured.
-                    let twin = commands
-                        .spawn((
-                            Name::new("Glow twin"),
-                            GlowTwin,
-                            ChildOf(entity),
-                            Mesh3d(frost),
-                            MeshMaterial3d(feathered),
-                            Transform::default(),
-                            Visibility::Inherited,
-                            NotShadowCaster,
-                        ))
-                        .id();
-                    glowing.twins.push(twin);
+                    )
+                };
+                let blade = (layer(mesh), ChildOf(node), MeshMaterial3d(surface));
+                let mut twins = vec![commands.spawn(blade).id()];
+                // These in the weapon's own space, as they were measured; the
+                // cards once, however many meshes the blade is made of.
+                if let Some(fringe) = fringe {
+                    let fringe = (layer(fringe), ChildOf(entity), MeshMaterial3d(sheets));
+                    twins.push(commands.spawn(fringe).id());
                 }
+                if let Some(air) = air.filter(|_| glowing.twins.is_empty()) {
+                    let air = (layer(air), ChildOf(entity), MeshMaterial3d(cards));
+                    // Laid out by their shader, past their bounds.
+                    twins.push(commands.spawn((air, NoFrustumCulling)).id());
+                }
+                glowing.twins.extend(twins);
                 continue;
             }
             let blade = match glows.blades.get(&key) {

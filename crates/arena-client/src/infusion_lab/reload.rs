@@ -2,7 +2,7 @@
 //! a build. What is wrong with one is told to the page, and the last one
 //! that worked stays.
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
 use arena_sim::data::CombatData;
 use bevy::ecs::world::World;
@@ -23,6 +23,7 @@ use crate::{
         registry::{EMBEDDED, PATH, Registry},
     },
     textures,
+    weapon_glow::coat::KINDS,
 };
 
 /// Changed files not yet taken in.
@@ -32,33 +33,32 @@ pub(super) struct Inbox(pub Vec<Message>);
 /// A shader the lab takes edits of: where its source is, where the engine
 /// reads it, and as it was built in.
 struct Source {
-    path: &'static str,
+    path: String,
     embedded: &'static str,
     built: &'static str,
 }
 
-const SHADERS: [Source; 4] = [
-    Source {
-        path: "crates/arena-client/src/weapon_glow/fringe.wesl",
-        embedded: "embedded://arena_client/weapon_glow/fringe.wesl",
-        built: include_str!("../weapon_glow/fringe.wesl"),
-    },
-    Source {
-        path: "crates/arena-client/src/weapon_glow/rime.wesl",
-        embedded: "embedded://arena_client/weapon_glow/rime.wesl",
-        built: include_str!("../weapon_glow/rime.wesl"),
-    },
-    Source {
-        path: "crates/arena-client/src/weapon_glow.wesl",
-        embedded: "embedded://arena_client/weapon_glow.wesl",
-        built: include_str!("../weapon_glow.wesl"),
-    },
-    Source {
-        path: "crates/arena-client/src/spell_vfx/fx.wesl",
-        embedded: "embedded://arena_client/spell_vfx/fx.wesl",
-        built: include_str!("../spell_vfx/fx.wesl"),
-    },
-];
+static SHADERS: LazyLock<Vec<Source>> = LazyLock::new(|| {
+    let both = [
+        (
+            "embedded://arena_client/weapon_glow.wesl",
+            include_str!("../weapon_glow.wesl"),
+        ),
+        (
+            "embedded://arena_client/spell_vfx/fx.wesl",
+            include_str!("../spell_vfx/fx.wesl"),
+        ),
+    ];
+    let coats = KINDS.iter().flat_map(|kind| &kind.texts);
+    both.into_iter()
+        .chain(coats.map(|text| (text.embedded, text.built)))
+        .map(|(embedded, built)| Source {
+            path: embedded.replace("embedded://arena_client", "crates/arena-client/src"),
+            embedded,
+            built,
+        })
+        .collect()
+});
 
 /// Seconds a new shader has to show no fault before it is the one gone back
 /// to: a WebGPU driver tells its faults some frames later.
@@ -111,11 +111,11 @@ fn judge(trial: &Trial, waiting: bool, fault: Option<String>) -> Verdict {
 }
 
 #[derive(Resource)]
-struct Shaders([Kept; SHADERS.len()]);
+struct Shaders(Vec<Kept>);
 
 /// What the render world last saw of each shader's pipelines.
 #[derive(Resource, Clone, Default)]
-struct Seen(Arc<Mutex<[Pipelines; SHADERS.len()]>>);
+struct Seen(Arc<Mutex<Vec<Pipelines>>>);
 
 #[derive(Clone, Debug, Default)]
 struct Pipelines {
@@ -165,13 +165,17 @@ fn outlive(
 }
 
 fn find(mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>) {
-    let kept = SHADERS.map(|source| Kept {
-        handle: server.load(source.embedded),
-        good: source.built.to_owned(),
-        trial: None,
-        refused: None,
-    });
+    let kept: Vec<Kept> = SHADERS
+        .iter()
+        .map(|source| Kept {
+            handle: server.load(source.embedded),
+            good: source.built.to_owned(),
+            trial: None,
+            refused: None,
+        })
+        .collect();
     let mut seen = seen.0.lock().unwrap_or_else(PoisonError::into_inner);
+    seen.resize_with(kept.len(), Pipelines::default);
     for (seen, kept) in seen.iter_mut().zip(&kept) {
         seen.id = Some(kept.handle.id());
     }
@@ -366,16 +370,16 @@ fn put(sources: &mut Assets<Shader>, k: usize, kept: &Kept, text: &str) {
 }
 
 /// Whether a weapon dressed by `old` must be dressed again for `new`: an
-/// infusion came or went, or gained or lost its air or its light.
+/// infusion came or went, or gained or lost its air, its coat or its light.
 fn differs(old: &Registry, new: &Registry) -> bool {
-    let shape = |registry: &Registry| -> Vec<(String, bool, Option<f32>)> {
+    let shape = |registry: &Registry| -> Vec<(String, bool, bool, Option<f32>)> {
         registry
             .glows()
             .iter()
             .map(|glow| {
                 // A light's place and range are set when it is hung.
                 let light = glow.light.map(|light| light.at * 100.0 + light.range);
-                (glow.id.clone(), glow.halo > 0.0, light)
+                (glow.id.clone(), glow.halo > 0.0, glow.coat.is_some(), light)
             })
             .collect()
     };
@@ -419,7 +423,7 @@ fn settle(
             Verdict::Wait => {}
             Verdict::Works => {
                 trial.told = true;
-                report(SHADERS[k].path, &[]);
+                report(&SHADERS[k].path, &[]);
             }
             Verdict::Keep => {
                 kept.good = std::mem::take(&mut trial.text);
@@ -432,7 +436,7 @@ fn settle(
                 *quiet = QUIET;
                 let good = kept.good.clone();
                 put(&mut sources, k, kept, &good);
-                report(SHADERS[k].path, &[error]);
+                report(&SHADERS[k].path, &[error]);
             }
         }
     }
@@ -492,9 +496,10 @@ mod tests {
         );
         assert_eq!(Registry::embedded().glows(), before);
         // An edited number is read, and nothing has to be dressed again.
-        let line = "pattern = \"blood\"\nbody = 2.0";
-        assert!(text.contains(line));
-        let text = text.replace(line, "pattern = \"blood\"\nbody = 1.25");
+        let head = text.find("[glows.glow-crimson-oath]").unwrap();
+        let at = head + text[head..].find("\nbody = ").unwrap() + 8;
+        let end = at + text[at..].find('\n').unwrap();
+        let text = format!("{}1.25{}", &text[..at], &text[end..]);
         let edited = looks.read(&text).unwrap().unwrap();
         let blood = edited.glow_named("glow-crimson-oath").unwrap();
         assert_eq!(edited.glows()[usize::from(blood)].body, 1.25);
@@ -538,7 +543,7 @@ mod tests {
 
     #[test]
     fn the_shaders_are_where_the_lab_says() {
-        for source in &SHADERS {
+        for source in SHADERS.iter() {
             let name = source.path.trim_start_matches("crates/arena-client/src/");
             assert_eq!(source.embedded, format!("embedded://arena_client/{name}"));
             assert!(!source.built.is_empty());

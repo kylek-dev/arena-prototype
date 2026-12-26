@@ -1,71 +1,72 @@
-//! Frost that grows out of a frozen blade's edges (ADR 0200): a painting of
-//! ice feathers (scripts/vfx/pack_fringe.py) on see-through sheets that stand
+//! What grows out of a coated blade's edges (ADR 0200), frost first: a
+//! painting (scripts/vfx/pack_fringe.py) on see-through sheets that stand
 //! on the blade's own outline, so they fit any blade. Two to an edge, a little
 //! apart like an open book, so that they have depth and the blade seen from
-//! its edge still has frost. High in some places and hardly there in others.
-//! One draw a blade, light that adds and hides a little.
+//! its edge still has them. High in some places and hardly there in others.
+//! One draw a blade, light that adds and hides a little. The infusion's own
+//! `fringe.wesl` draws it.
 use bevy::{
     asset::RenderAssetUsages,
-    image::{
-        ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler,
-        ImageSamplerDescriptor,
-    },
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
-    shader::ShaderRef,
 };
 
-use super::{Part, gutter, unit};
-use crate::spell_vfx::{fx::hash, glows::Rime};
+use super::{
+    Part,
+    air::Which,
+    coat::{self, Of},
+    gutter, unit,
+};
+use crate::spell_vfx::{fx::hash, glows::Coat};
 
 /// How many places along the blade its outline is measured at.
 const PLACES: usize = 240;
-/// Where the frost begins and ends along the blade: bare at the guard.
-const FROM: f32 = 0.1;
+/// Where it ends along the blade; where it begins is the coat's `from`.
 const TO: f32 = 0.995;
 /// How far along the blade it takes to come up at the guard.
 const COMES: f32 = 0.14;
-/// In blade widths: the painting's height where the frost stands highest, and
-/// its length.
-const TALL: f32 = 0.38;
-const LONG: f32 = 4.0;
-/// How far either sheet leans out of the blade's plane (radians).
-const OPEN: f32 = 0.42;
-
 #[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
-pub(crate) struct FrostUniform {
-    /// x: how bright; the rest unused.
+pub(crate) struct FringeUniform {
+    /// How bright and how far it reaches; the rest unused.
     look: Vec4,
+    /// The infusion's own numbers.
+    extra: Vec4,
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
-pub(crate) struct Frost {
+#[bind_group_data(Which)]
+pub(crate) struct Fringe {
     #[uniform(0)]
-    look: FrostUniform,
+    look: FringeUniform,
     #[texture(1)]
     #[sampler(2)]
     art: Handle<Image>,
+    kind: u8,
 }
 
-impl Frost {
-    pub(super) fn of(rime: &Rime, art: &Feathers) -> Self {
+impl From<&Fringe> for Which {
+    fn from(fringe: &Fringe) -> Self {
+        Self(fringe.kind)
+    }
+}
+
+impl Fringe {
+    pub(super) fn of(kind: u8, coat: &Coat, art: &coat::Art) -> Self {
         Self {
-            look: FrostUniform {
-                look: Vec4::new(rime.frost, 0.0, 0.0, 0.0),
+            look: FringeUniform {
+                look: Vec4::new(coat.fringe, coat.reach, 0.0, 0.0),
+                extra: Vec4::from(coat.extra),
             },
-            art: art.0.clone(),
+            art: art.fringe.clone(),
+            kind,
         }
     }
 }
 
-impl Material for Frost {
-    fn fragment_shader() -> ShaderRef {
-        "embedded://arena_client/weapon_glow/fringe.wesl".into()
-    }
-
+impl Material for Fringe {
     fn alpha_mode(&self) -> AlphaMode {
         AlphaMode::Premultiplied
     }
@@ -83,35 +84,17 @@ impl Material for Frost {
         _pipeline: &MaterialPipeline,
         descriptor: &mut RenderPipelineDescriptor,
         _layout: &MeshVertexBufferLayoutRef,
-        _key: MaterialPipelineKey<Self>,
+        key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
+        if let (Some(fragment), Some(shader)) = (
+            &mut descriptor.fragment,
+            coat::shader(key.bind_group_data.0, Of::Fringe),
+        ) {
+            fragment.shader = shader;
+        }
         descriptor.primitive.cull_mode = None;
         Ok(())
     }
-}
-
-/// The painting.
-#[derive(Resource, Default)]
-pub(crate) struct Feathers(Handle<Image>);
-
-pub(crate) fn fetch(server: Option<Res<AssetServer>>, mut art: ResMut<Feathers>) {
-    let Some(server) = server else {
-        return;
-    };
-    art.0 = server
-        .load_builder()
-        .with_settings(|settings: &mut ImageLoaderSettings| {
-            settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
-                address_mode_u: ImageAddressMode::Repeat,
-                address_mode_v: ImageAddressMode::ClampToEdge,
-                mag_filter: ImageFilterMode::Linear,
-                min_filter: ImageFilterMode::Linear,
-                mipmap_filter: ImageFilterMode::Linear,
-                anisotropy_clamp: 8,
-                ..default()
-            });
-        })
-        .load("textures/infusions/fringe.png");
 }
 
 /// The blade's two edges, in the weapon's space.
@@ -179,10 +162,11 @@ impl Outline {
 /// The frost of a blade whose surface is `steel`, in the weapon's space: on
 /// its first coordinates where on the painting, on its second how far it has
 /// come up at the guard and the point.
-pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) -> Option<Mesh> {
-    if rime.frost <= 0.0 || rime.reach <= 0.0 {
+pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, coat: &Coat) -> Option<Mesh> {
+    if coat.fringe <= 0.0 || coat.reach <= 0.0 {
         return None;
     }
+    let (from, open) = (coat.from, coat.open);
     let outline = Outline::measure(steel, corners, part);
     let wide = outline.width(0.5, part).max(0.01);
     let up = part.way();
@@ -190,7 +174,7 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
     let steps = ((run * 24.0) as u32).clamp(48, 400);
     let (mut at, mut normals, mut uvs, mut shown) = (vec![], vec![], vec![], vec![]);
     let mut indices: Vec<u32> = Vec::new();
-    for (sheet, (side, lean)) in [(-1.0, OPEN), (-1.0, -OPEN), (1.0, OPEN), (1.0, -OPEN)]
+    for (sheet, (side, lean)) in [(-1.0, open), (-1.0, -open), (1.0, open), (1.0, -open)]
         .into_iter()
         .enumerate()
     {
@@ -200,7 +184,7 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
         let first = at.len() as u32;
         let mut rows = 0;
         for k in 0..=steps {
-            let along = FROM + (TO - FROM) * k as f32 / steps as f32;
+            let along = from + (TO - from) * k as f32 / steps as f32;
             let Some((edge, out)) = outline.at(along, side, part) else {
                 continue;
             };
@@ -210,17 +194,17 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
             let slim = (outline.width(along, part) / (wide * 0.7)).clamp(0.35, 1.0);
             let tall = (0.1 + 1.25 * high.powf(2.8) + 0.2 * ragged).clamp(0.07, 1.1)
                 * wide
-                * TALL
-                * rime.reach
+                * coat.tall
+                * coat.reach
                 * slim;
             let through = up.cross(out).normalize_or_zero();
             let way = out * lean.cos() + through * lean.sin();
             // From a little inside the ice, so that no gap shows.
             let root = edge - out * wide * 0.012;
-            let comes = ((along - FROM) / COMES)
+            let comes = ((along - from) / COMES)
                 .min((TO - along) / 0.03)
                 .clamp(0.0, 1.0);
-            let u = far / LONG + unit(seed, 3);
+            let u = far / coat.long + unit(seed, 3);
             for (p, v) in [(root, 1.0), (root + way * tall, 0.0)] {
                 at.push(p.to_array());
                 normals.push(through.to_array());
@@ -266,15 +250,13 @@ mod tests {
                     .collect()
             };
             let corners: Vec<u32> = steel.indices().unwrap().iter().map(|k| k as u32).collect();
-            let mut rime = Rime {
-                light: 1.0,
-                edge: 1.0,
-                relief: 1.0,
-                depth: 1.0,
-                frost: 1.0,
-                reach: 1.0,
-            };
-            let frost = mesh(&points(&steel), &corners, &part, &rime).unwrap();
+            let glows = crate::spell_vfx::registry::Registry::embedded().glows();
+            let mut coat = glows
+                .iter()
+                .find(|glow| glow.id == "glow-hoarfrost-creep")
+                .and_then(|glow| glow.coat)
+                .unwrap();
+            let frost = mesh(&points(&steel), &corners, &part, &coat).unwrap();
             let at = points(&frost);
             let mut heights = Vec::new();
             for pair in at.as_chunks::<2>().0 {
@@ -291,8 +273,8 @@ mod tests {
             for side in [-1.0, 1.0] {
                 assert!(at.iter().any(|p| p.z * side > wide * 0.5));
             }
-            rime.frost = 0.0;
-            assert!(mesh(&points(&steel), &corners, &part, &rime).is_none());
+            coat.fringe = 0.0;
+            assert!(mesh(&points(&steel), &corners, &part, &coat).is_none());
         }
     }
 }

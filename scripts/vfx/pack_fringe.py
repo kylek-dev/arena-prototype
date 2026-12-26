@@ -8,7 +8,7 @@ over ROOT_ROW and its mirror image, side by side, go round without a join. The
 black is no light, so one picture is colour and cover both: its fainter parts
 are fainter still, and its blue calmer, for the blade gives the colour.
 
-fringe.png  sRGB: along it is along the edge, its bottom row the edge itself
+hoarfrost-creep-fringe.png  sRGB: along it is along the edge, its bottom row the edge itself
 """
 import sys
 from pathlib import Path
@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions/fringe.png"
+OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions/hoarfrost-creep-fringe.png"
 TALL = 256
 SIZE = (2048, 256)
 
