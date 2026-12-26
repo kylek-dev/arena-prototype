@@ -93,7 +93,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         size = vec2<f32>(reach, max(reach * 0.25, wide * 2.4));
         cell = vec4<f32>(floor(r.w * 1.999) * 0.5, 0.75, 0.5, 0.125);
     } else if (great) {
-        let reach = (0.25 + 0.13 * r.y) * grown;
+        let reach = (0.19 + 0.085 * r.y) * grown;
         // Each time another seventh of the blade; from low on it they
         // rise, from high on it they also go down.
         let place = 0.05 + 0.78 * (((k * 3.0 + n * 2.0) % 7.0) + rand(n, key + 6.0)) / 7.0;
@@ -133,7 +133,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     return out;
 }
 
-const TEAL: vec3<f32> = vec3<f32>(0.10, 0.75, 0.95);
+const TEAL: vec3<f32> = vec3<f32>(0.10, 0.48, 1.0);
 const BLUE: vec3<f32> = vec3<f32>(0.10, 0.32, 1.0);
 const VIOLET: vec3<f32> = vec3<f32>(0.42, 0.14, 1.0);
 
@@ -163,8 +163,8 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let hue = mix(mix(TEAL, BLUE, smoothstep(0.0, 0.35, bolt.b)), VIOLET, clamp(in.now.y * 1.5 - 0.45 + 0.4 * far, 0.0, 0.95));
     let halo = bolt.g * bolt.g;
     let hot = mix(hue, vec3<f32>(0.86, 0.93, 1.0), smoothstep(0.1, 0.7, bolt.r));
-    let light = (hot * bolt.r * 6.5 + hue * (halo * 3.6 + bolt.g * 0.8)) * power;
+    let light = (hot * bolt.r * 6.5 + hue * (halo * 3.6 + max(bolt.g - 0.22, 0.0) * 0.9) * smoothstep(0.10, 0.30, bolt.g)) * power;
     // It hides a little of a pale floor, or its colour is lost there.
-    let hides = clamp((bolt.g * 0.7 + bolt.r * 0.5) * power, 0.0, 0.75);
+    let hides = clamp((max(bolt.g - 0.2, 0.0) * 0.85 + bolt.r * 0.5) * power, 0.0, 0.75);
     return vec4<f32>(light * air.look.x, hides);
 }

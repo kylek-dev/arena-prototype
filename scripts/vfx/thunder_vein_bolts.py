@@ -153,8 +153,12 @@ def tree(rng, wide, high, cell, start, goals, thick, taper=0.55, eta=4.0, extra=
         for k in range(len(pts) - 1):
             a, b = (tuple(int(v * 16) for v in pts[j]) for j in (k, k + 1))
             e = float(power[k])
-            t = max(1, round(thick * OVER * e**1.15))
-            cv2.line(light, a, b, float(0.18 + 0.82 * min(1, e * 1.5)), t, cv2.LINE_8, 4)
+            # It comes out of the steel as thin as a crack, and goes home so.
+            root = min(1.0, 0.12 + float(far[k]) / 0.10)
+            if home:
+                root = min(root, 0.12 + max(1 - float(far[k]), 0) / 0.10)
+            t = max(1, round(thick * OVER * (e * root) ** 1.15))
+            cv2.line(light, a, b, float(0.18 + 0.82 * min(1, e * root * 1.5)), t, cv2.LINE_8, 4)
             for picture, value in ((carried, min(e, 1)), (when, min(float(far[k]), 1)), (mark, 255)):
                 cv2.line(picture, a, b, value, t + 2, cv2.LINE_8, 4)
     down = lambda x: cv2.resize(x, (wide, high), interpolation=cv2.INTER_AREA)

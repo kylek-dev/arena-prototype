@@ -669,7 +669,7 @@ shed = [{ emit = ["gw-cinders", "gw-soot"] }]
 # Thunder Vein (epic): cold cracked steel that lightning is caught in. Arcs
 # jump from crack to crack; a bolt runs along the blade, others fork far out
 # of it, strike again down the same way and break up. No two alike, never
-# still. A swing leaves a faint thread.
+# still. A swing leaves next to nothing.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
 lean = { toward = "arcane-4", by = 0.25 }
@@ -691,7 +691,7 @@ pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal", "gw-storm-wisp-violet"] }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal"], from = 0.1, to = 0.6 }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -1089,18 +1089,18 @@ noise_scale = 2.0
 scroll = [0.0, 0.8]
 edge = 1.0
 
-# A few threads of lightning along the way the point went, gone at once.
+# A scrap of light right behind the point, gone at once.
 [emitters.gw-storm-wake]
 kind = "ribbon"
 sprite = "ribbon-energy"
 offset = [0.0, -0.1, 0.0]
-life = [0.08, 0.08]
-size = [0.14, 0.1, 0.03]
-tip = 0.3
+life = [0.04, 0.04]
+size = [0.05, 0.03, 0.0]
+tip = 0.5
 uv_metres = 0.18
 color = ["glow"]
 hot = "core"
-brightness = [0.9, 0.5, 0.0]
+brightness = [0.5, 0.25, 0.0]
 dissolve = [0.62, 0.74, 0.98]
 noise_scale = 9.0
 tail_dissolve = 0.8
@@ -1388,7 +1388,7 @@ color = ["glow"]
 hot = "core"
 brightness = [9.0, 3.0]
 
-# Charged air close to the steel (ADR 0200): thin wisps, teal and violet,
+# Charged air close to the steel (ADR 0200): thin teal wisps
 # that rise and are gone; mostly behind the blade.
 [emitters.gw-storm-wisp-teal]
 kind = "particles"
@@ -1408,25 +1408,6 @@ color = ["cerulean-1", "sky-3"]
 hot = "sky-5"
 brightness = [0.0, 0.9, 0.45, 0.0]
 nearer = -0.03
-
-[emitters.gw-storm-wisp-violet]
-kind = "particles"
-sprite = "fog-well"
-shape = "line"
-radius = 0.03
-direction = "up"
-cone = 60.0
-rate = 6
-life = [0.12, 0.24]
-speed = [0.08, 0.2]
-drag = 0.4
-align = "upright"
-size = [0.055, 0.085, 0.1]
-size_jitter = 0.4
-color = ["arcane-4", "arcane-3"]
-hot = "arcane-5"
-brightness = [0.0, 0.9, 0.45, 0.0]
-nearer = -0.05
 
 # Raw amethyst standing out of the edges, the rock it broke from crumbling
 # off, and a dull glint.
