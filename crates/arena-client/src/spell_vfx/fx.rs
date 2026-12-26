@@ -173,7 +173,7 @@ pub(crate) struct Fog {
 
 /// The share of its bearer's way that fog goes with them, and the longest
 /// step (m) in one frame that is a run and not a leap through space.
-const DRAWN_AFTER: f32 = 0.8;
+const DRAWN_AFTER: f32 = 0.88;
 const RUN_STEP: f32 = 1.0;
 /// How far (radians) a cloud off a still blade is rolled; and for one a swing
 /// tore off, how much larger it is and how far into its life at most.
