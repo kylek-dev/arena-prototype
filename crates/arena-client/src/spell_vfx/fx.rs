@@ -175,6 +175,11 @@ pub(crate) struct Fog {
 /// step (m) in one frame that is a run and not a leap through space.
 const DRAWN_AFTER: f32 = 0.8;
 const RUN_STEP: f32 = 1.0;
+/// How far (radians) a cloud off a still blade is rolled; and for one a swing
+/// tore off, how much larger it is and how far into its life at most.
+const FOG_ROLL: f32 = 0.45;
+const TORN_SIZE: f32 = 1.35;
+const TORN_AGE: f32 = 0.35;
 
 /// How far along its arc a flight is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -408,6 +413,8 @@ pub(crate) struct Particle {
     light: f32,
     /// Where its bearer stood, for fog, which is drawn after them.
     after: Option<Vec3>,
+    /// Whether its picture is turned left for right.
+    mirrored: bool,
 }
 
 impl Particle {
@@ -885,9 +892,21 @@ impl Fx {
             hot: e.hot.resolve(&ctx.colors),
             light: ctx.intensity,
             after: ctx.fog.map(|fog| fog.feet),
+            mirrored: false,
         };
+        if let Some(fog) = ctx.fog {
+            // No two clouds alike: rolled a little and every other one
+            // mirrored; torn off by a swing, rolled any way, loose already.
+            particle.mirrored = rng.unit() < 0.5;
+            particle.rot = rng.signed() * FOG_ROLL;
+            if fog.swept.is_some() {
+                particle.rot = rng.signed() * std::f32::consts::PI;
+                particle.size *= TORN_SIZE;
+                particle.age = particle.life * TORN_AGE * rng.unit();
+            }
+        }
         if age > 0.0 {
-            particle.age = age;
+            particle.age += age;
             step(&mut particle, e, age);
         }
         if particle.age >= particle.life {
@@ -1362,12 +1381,15 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     if e.align == Align::Ground {
         centre.y = centre.y.max(GROUND_LIFT);
     }
-    let axes = axes(e.align, view, size, p.rot, p.vel, e.stretch);
+    let (mut across, high) = axes(e.align, view, size, p.rot, p.vel, e.stretch);
+    if p.mirrored {
+        across = -across;
+    }
     let noise = noise_origin(p.seed) + Vec2::from(e.scroll) * p.age;
     quad(
         out,
         centre,
-        axes,
+        (across, high),
         cell(e.frames, frame_of(e, p.age, t)),
         (noise, e.noise_scale),
         &look,
