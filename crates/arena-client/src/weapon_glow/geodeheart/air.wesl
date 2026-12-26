@@ -1,13 +1,18 @@
-// Geodeheart: cards in the air round the blade (ADR 0200, `air.rs`), as many as
-// its coat's `cards`. Each is set out here; one not wanted is folded away
-// (every corner in one place). Keep them small: what they cover is drawn over
-// and over.
-import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
+// Geodeheart: ground crystal. Dust of rock and amethyst is drawn round the
+// blade in torn bands, behind it and before it, its grains catching the sun as
+// they turn; crumbs and splinters of the broken geode ride in it at different
+// depths (ADR 0200, `air.rs`). A runner's streams back; a swing leaves it.
+// Its painting (scripts/vfx/geodeheart_dust.py): eight pictures that go round,
+// on top the half behind the blade, under it the half before: R how thick, G
+// the light on it, B and alpha how far it goes until the next; last, eight
+// crumbs: R and G which way the stone looks, B rock or crystal, alpha its shape.
+import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
     // How bright, how many cards.
     look: vec4<f32>,
+    // The fringe's own.
     extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
@@ -29,10 +34,23 @@ struct Vertex {
 
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
+    // A sheet: metres to the right of the blade, and shares of it along it.
+    // A crumb: its corner, -1 to 1, turned.
     @location(0) at: vec2<f32>,
+    // Which card; how thick a sheet is, or which crumb.
     @location(1) @interpolate(flat) card: f32,
-    @location(2) @interpolate(flat) seed: f32,
+    @location(2) @interpolate(flat) much: f32,
+    // A sheet: half its breadth to the left and to the right (m), how far it
+    // is drawn along the blade by a run, the blade's length (m).
+    @location(3) @interpolate(flat) reach: vec4<f32>,
+    @location(4) @interpolate(flat) seed: f32,
 };
+
+const SHEETS: i32 = 3;
+
+fn chance(x: f32) -> f32 {
+    return fract(sin(x * 12.9898 + 4.1) * 43758.547);
+}
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -40,23 +58,150 @@ fn vertex(v: Vertex) -> VertexOutput {
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
     let wide = length((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
+    let long = max(length(blade), 1e-3);
+    let along = blade / long;
     let middle = heel + blade * 0.5;
     let eye = normalize(view.world_position - middle);
-    // One card along the blade, turned about it to the eye.
-    let out_way = cross(blade, eye);
-    let side = out_way / max(length(out_way), 1e-5);
-    let world = middle + blade * 0.5 * v.corner.y + side * wide * 2.5 * v.corner.x;
+    let out_way = cross(along, eye);
+    let right = out_way / max(length(out_way), 1e-3);
+    let toward = cross(right, along);
+    // How its bearer carries it, and how fast it turns in the hand.
+    let before = get_previous_world_from_local(v.instance);
+    let pace = 1.0 / max(globals.delta_time, 0.004);
+    let heel_goes = (heel - (before * vec4<f32>(v.heel, 1.0)).xyz) * pace;
+    let tip_goes = (heel + blade - (before * vec4<f32>(v.heel + v.blade, 1.0)).xyz) * pace;
+    // A swing leaves the air behind: it comes again when the blade rests.
+    let calm = 1.0 - smoothstep(1.5, 5.0, distance(heel_goes, tip_goes));
+    let run = (heel_goes + tip_goes) * 0.5;
+    let fast = length(run);
+    let back = -run / max(fast, 1e-3) * smoothstep(0.3, 5.0, fast);
+    let t = globals.time;
+    let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    // A little fuller on a short blade.
+    let size = 0.05 + 0.95 * long;
+
     var out: VertexOutput;
-    out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
-    out.at = v.corner;
     out.card = v.card.x;
-    // Another number for every weapon in the world, the same all its life.
-    out.seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    out.seed = seed;
+    let k = i32(v.card.x);
+    if k < SHEETS {
+        // Three long sheets turned to the eye: far, near behind, before.
+        let half = size * mix(0.33, 0.29, step(0.5, v.card.x));
+        let drawn = dot(back, right);
+        let left_reach = half * (1.0 + select(-0.35, 1.3, drawn < 0.0) * abs(drawn));
+        let right_reach = half * (1.0 + select(-0.35, 1.3, drawn > 0.0) * abs(drawn));
+        let x = select(right_reach, -left_reach, v.corner.x < 0.0);
+        let u = mix(-0.27, 1.14, v.corner.y * 0.5 + 0.5);
+        let lag = dot(back, along) * 0.9;
+        let away = select(select(0.04, -0.03, k == 1), -0.066, k == 0);
+        let world = heel + blade * u + right * x + along * lag * abs(x) + toward * away;
+        out.at = vec2<f32>(x, u);
+        out.reach = vec4<f32>(left_reach, right_reach, lag, long);
+        out.much = calm;
+        out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
+        return out;
+    }
+    // A crumb goes round with the dust, and slowly up.
+    let own = v.card.x * 7.31 + seed;
+    let up_ = t / (13.0 + 9.0 * chance(own)) + chance(own + 1.0);
+    let way = fract(up_);
+    let c = own + floor(up_) * 3.17;
+    let far = size * (0.075 + 0.13 * chance(c + 2.0));
+    let round = t * 0.075 / far * 0.9 + chance(c + 3.0) * 6.283;
+    // Not so deep as broad: a bearer's back may be close behind.
+    let from_ = heel + blade * (way * 1.05 - 0.05 + 0.02 * sin(t + c))
+        + right * far * cos(round) - toward * min(far, 0.065) * sin(round)
+        + back * size * 0.16 * (0.5 + chance(c + 4.0));
+    let roll = chance(c + 5.0) * 6.283 + t * (chance(c + 6.0) - 0.5) * 1.6;
+    let tilt = 0.72 + 0.28 * cos(t * (0.5 + chance(c + 7.0)) + c);
+    let q = vec2<f32>(v.corner.x * tilt, v.corner.y);
+    let spun = vec2<f32>(q.x * cos(roll) - q.y * sin(roll), q.x * sin(roll) + q.y * cos(roll));
+    let big = chance(c + 8.0);
+    let small = min(size, 0.9) * (0.0022 + 0.0022 * big);
+    let there = smoothstep(0.0, 0.08, way) * smoothstep(1.0, 0.92, way) * calm;
+    out.clip = view.clip_from_world * vec4<f32>(from_ + (right * spun.x + along * spun.y) * small * there, 1.0);
+    out.at = v.corner;
+    out.much = floor(chance(c + 9.0) * 7.99);
+    // The sun, as the turned crumb has it: up and to the left, toward the eye.
+    let sun = normalize(vec3<f32>(-0.45, 0.75, 0.3));
+    let sx = dot(sun, right);
+    let sy = dot(sun, along);
+    out.reach = vec4<f32>(sx * cos(roll) + sy * sin(roll), -sx * sin(roll) + sy * cos(roll), abs(dot(sun, toward)) * 0.6 + 0.35, 1.0);
     return out;
+}
+
+// One place of the sheet in one of its eight pictures.
+fn place(at: vec2<f32>, picture: f32, first: f32, rows: f32) -> vec2<f32> {
+    let x = clamp(at.x, 0.01, 0.99);
+    return vec2<f32>((picture + x) / 8.0, (first + 16.0 + (1.0 - fract(at.y)) * (rows - 32.0)) / 2048.0);
+}
+
+// How thick and how lit the air is there, each picture carried on into the
+// next along its own flow.
+fn seen(at: vec2<f32>, when: f32, first: f32, rows: f32, tile: f32, dx: vec2<f32>, dy: vec2<f32>) -> vec2<f32> {
+    let one = floor(when);
+    let two = (one + 1.0) % 8.0;
+    let part = when - one;
+    let by = vec2<f32>(0.25, 0.25 / tile);
+    let a = (textureSampleGrad(art, art_sampler, place(at, one, first, rows), dx, dy).ba - 0.502) * by;
+    let b = (textureSampleGrad(art, art_sampler, place(at, two, first, rows), dx, dy).ba - 0.502) * by;
+    let now = textureSampleGrad(art, art_sampler, place(at - a * part, one, first, rows), dx, dy).rg;
+    let next = textureSampleGrad(art, art_sampler, place(at + b * (1.0 - part), two, first, rows), dx, dy).rg;
+    return mix(now, next, part);
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let painted = textureSample(art, art_sampler, in.at * vec2<f32>(0.5, -0.5) + 0.5).rgb;
-    return vec4<f32>(painted * air.look.x, 0.0);
+    let dx = dpdx(in.at);
+    let dy = dpdy(in.at);
+    let k = i32(in.card + 0.5);
+    if k >= SHEETS {
+        let grad = vec2<f32>(0.0613, 0.0613);
+        let on = vec2<f32>((in.much + in.at.x * 0.49 + 0.5) / 8.0, (7.0 + in.at.y * -0.49 + 0.5) / 8.0);
+        let stone = textureSampleGrad(art, art_sampler, on, dx * grad, dy * grad);
+        let flat_ = stone.rg * 2.0 - 1.0;
+        let looks = normalize(vec3<f32>(flat_, sqrt(max(1.0 - dot(flat_, flat_), 0.04))));
+        let sun = normalize(in.reach.xyz);
+        let light = max(dot(looks, sun), 0.0);
+        let shine = pow(max(dot(looks, normalize(sun + vec3<f32>(0.0, 0.0, 1.0))), 0.0), 40.0);
+        let crystal = smoothstep(0.4, 0.8, stone.b);
+        let rock = vec3<f32>(0.32, 0.3, 0.29) * (0.15 + 1.5 * light);
+        let glass = vec3<f32>(0.36, 0.16, 0.66) * (0.3 + 1.8 * light) + vec3<f32>(1.3, 1.1, 1.5) * shine;
+        return vec4<f32>(mix(rock, glass, crystal), 1.0) * smoothstep(0.35, 0.65, stone.a);
+    }
+    let t = globals.time;
+    let own = in.seed + f32(k) * 0.41;
+    let half = select(in.reach.y, in.reach.x, in.at.x < 0.0);
+    // The swirl swells and draws in along the blade, on each side its own way.
+    let part = select(0.0, 2.1, in.at.x < 0.0) + own * 7.0;
+    let swells = 0.80 + 0.13 * sin(in.at.y * 7.3 + part + t * 0.31) + 0.10 * sin(in.at.y * 13.1 - part * 1.7 - t * 0.23);
+    let x = in.at.x / half / swells;
+    let u = in.at.y - in.reach.z * abs(in.at.x) / in.reach.w * 0.4;
+    // The painting is 2.67 times as long as it is broad.
+    let tile = 2.667;
+    let breadth = in.reach.x + in.reach.y;
+    let before = k == 2;
+    let first = select(0.0, 1024.0, before);
+    let rows = select(1024.0, 768.0, before);
+    let at = vec2<f32>(x * 0.5 + 0.5, u * in.reach.w / (breadth * tile) + own);
+    let grad = vec2<f32>(0.0625 / half, rows / 2048.0 / (breadth * tile) * in.reach.w);
+    let s = seen(at, fract(t * select(0.4, 0.3, k == 0) + f32(k) * 0.33) * 8.0, first, rows, tile, dx * grad, dy * grad);
+    let ends = 1.0 - smoothstep(-0.26, 0.02, u) * smoothstep(1.13, 0.88, u);
+    let torn = ends * 0.85 + 0.15;
+    let thick = clamp((s.x - torn) / (1.0 - torn * 0.7), 0.0, 1.0);
+    let cover = (1.0 - exp(-thick * 3.4)) * smoothstep(1.0, 0.86, abs(x));
+    // Gray rock and violet crystal lie in it by streaks; colored light from
+    // the broken stones passes over it.
+    let streak = 0.5 + 0.5 * sin(u * 17.0 - x * 5.0 + own * 9.0 - t * 0.5) * sin(u * 6.1 + x * 2.3 + own);
+    let hue = mix(vec3<f32>(0.52, 0.48, 0.55), vec3<f32>(0.5, 0.27, 0.8), streak);
+    let thrown = pow(0.5 + 0.5 * sin(u * 11.0 + x * 4.0 - t * 0.8 + own * 3.0), 6.0);
+    let lit = s.y;
+    let sun_lit = lit * lit * (1.6 - 0.4 * lit) * 1.5;
+    let color = hue * (0.07 + 1.3 * sun_lit) + vec3<f32>(0.3, 0.06, 0.62) * thrown * lit * 0.5
+        + vec3<f32>(2.6, 2.2, 3.0) * smoothstep(0.72, 1.0, lit);
+    let most = select(select(0.95, 0.24, before), 0.6, k == 0);
+    // What goes before the blade leaves the blade itself nearly clear.
+    let clear = select(1.0, mix(0.4, 1.0, smoothstep(0.02, 0.07, abs(in.at.x))), before);
+    let a = cover * in.much * most * clear;
+    return vec4<f32>(color * a * air.look.x, a * 0.85);
 }
