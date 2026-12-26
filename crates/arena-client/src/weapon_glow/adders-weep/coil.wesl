@@ -1,0 +1,156 @@
+// Adder's Weep: bile that has gathered along the blade's edges (ADR 0200,
+// `coil.rs`): thick, slow, near black where it is deep and a sick yellow
+// green where light comes through; it hangs down in strings and drips.
+import bevy_pbr::render::{
+    forward_io::{VertexOutput, FragmentOutput},
+    mesh_functions::{get_world_from_local, mesh_normal_local_to_world, get_tag},
+    mesh_view_bindings::{view, globals, lights},
+    pbr_fragment::pbr_input_from_standard_material,
+    pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
+};
+
+struct Flow {
+    // How bright the light in it, how clear, how fast it runs, how far it
+    // drips.
+    look: vec4<f32>,
+    extra: vec4<f32>,
+};
+@group(3) @binding(100) var<uniform> flow: Flow;
+
+struct Vertex {
+    @builtin(instance_index) instance: u32,
+    @location(0) at: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    // How far along its rope and how thick that is (m).
+    @location(2) rope: vec2<f32>,
+    // The number of the nearest place that drips, and how far from it; 9: the
+    // drop that falls there.
+    @location(3) drip: vec2<f32>,
+    // The way along the rope.
+    @location(4) way: vec4<f32>,
+};
+
+const DOWN: vec3<f32> = vec3<f32>(0.0, -1.0, 0.0);
+// How much of a drop's time it hangs.
+const HANGS: f32 = 0.74;
+// What a metre of bile takes away of each color.
+const TAKES: vec3<f32> = vec3<f32>(1150.0, 430.0, 2400.0);
+
+@vertex
+fn vertex(v: Vertex) -> VertexOutput {
+    let model = get_world_from_local(v.instance);
+    let own = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let t = globals.time * flow.look.z;
+    var world = (model * vec4<f32>(v.at, 1.0)).xyz;
+    var n = normalize(mesh_normal_local_to_world(v.normal, v.instance));
+    let way = normalize((model * vec4<f32>(v.way.xyz, 0.0)).xyz);
+    let run = v.rope.x;
+    let rope = v.rope.y;
+
+    // It sways as one, slowly.
+    let sway = vec3<f32>(
+        sin(run * 23.0 + t * 0.9 + own),
+        sin(run * 31.0 - t * 1.15 + own * 1.7),
+        sin(run * 27.0 + t * 0.73 + own * 2.3));
+    world += sway * rope * 0.28;
+
+    // A drop gathers, draws out a neck, and lets go.
+    let rate = mix(0.13, 0.28, fract(v.drip.x * 5.71 + own));
+    let p = fract(t * rate + v.drip.x * 7.3 + own);
+    let gathers = clamp(p / HANGS, 0.0, 1.0);
+    let after = max(p - HANGS, 0.0) / rate;
+    let hangs = select(gathers * gathers * gathers, exp(-after * 26.0), p > HANGS);
+    let far = 3.4 * rope * flow.look.w * hangs;
+    if (v.drip.y > 8.0) {
+        let falls = min(4.9 * after * after, 0.4);
+        let size = rope * 0.36 * smoothstep(0.25, 0.8, gathers) * (1.0 - smoothstep(0.2, 0.27, after)) * min(flow.look.w, 1.0);
+        let long = 1.0 + 0.5 * hangs + min(after * 4.0, 0.5);
+        world += DOWN * (rope * 0.75 + 3.4 * rope * flow.look.w * select(hangs, 1.0, p > HANGS) + falls);
+        world += n * size * vec3<f32>(1.0, long, 1.0);
+        n = normalize(n / vec3<f32>(1.0, long, 1.0));
+    } else {
+        // Swellings that run along it.
+        let a = run * 95.0 - t * 2.1 + own;
+        let b = run * 211.0 - t * 3.3 + own * 3.0;
+        world += n * rope * (0.13 * sin(a) + 0.07 * sin(b));
+        n -= way * rope * (0.13 * 95.0 * cos(a) + 0.07 * 211.0 * cos(b));
+        let under = max(dot(n, DOWN) / length(n), 0.0);
+        let here = exp(-v.drip.y * v.drip.y) * smoothstep(0.1, 1.0, under);
+        let hung = far * here * here;
+        world += DOWN * hung;
+        n = normalize(n) + way * hung * 2.0 * v.drip.y / (rope * 1.1) * under
+            + (normalize(n) - DOWN * under) * hung / max(rope, 1e-4) * 0.8;
+        n = normalize(n);
+    }
+    var out: VertexOutput;
+    out.world_position = vec4<f32>(world, 1.0);
+    out.position = view.clip_from_world * out.world_position;
+    out.world_normal = n;
+    out.uv = v.rope;
+    out.uv_b = v.drip;
+    // Where it is on the weapon, for what drifts inside it.
+    out.world_tangent = vec4<f32>(v.at, own);
+    @if(VERTEX_OUTPUT_INSTANCE_INDEX)
+    out.instance_index = v.instance;
+    return out;
+}
+
+// Smooth, uneven, -1 to 1, and its slope.
+fn folds(p: vec3<f32>) -> vec4<f32> {
+    let a = p + 1.3 * sin(p.yzx * 0.71 + vec3<f32>(0.3, 1.9, 4.1));
+    let s = sin(a);
+    let c = cos(a);
+    return vec4<f32>(c.x * s.y, c.y * s.z, c.z * s.x, (s.x * c.y + s.y * c.z + s.z * c.x) * 0.5);
+}
+
+@fragment
+fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
+    var pbr = pbr_input_from_standard_material(in, is_front);
+    let t = globals.time * flow.look.z;
+    let rope = max(in.uv.y, 5e-4);
+    let at = in.world_tangent.xyz;
+    let own = in.world_tangent.w;
+    // Small folds of its surface, drawn along as it runs.
+    let fine = folds(at * 330.0 + vec3<f32>(in.uv.x * 60.0 - t * 1.6 + own));
+    let round = normalize(in.world_normal);
+    let n = normalize(round + (fine.xyz - round * dot(fine.xyz, round)) * 0.22);
+    let nv = clamp(dot(n, pbr.V), 0.0, 1.0);
+    pbr.N = n;
+    pbr.material.base_color = vec4<f32>(0.004, 0.030, 0.010, 1.0);
+    pbr.material.metallic = 0.0;
+    pbr.material.perceptual_roughness = 0.11;
+    // What the sky gives a wet skin is below; of the scene's only the sun.
+    pbr.specular_occlusion = 0.0;
+    pbr.diffuse_occlusion = vec3<f32>(0.3);
+    let lit = apply_pbr_lighting(pbr).rgb;
+
+    // How much of it the eye looks through, with thick clots drifting in it.
+    let bent = refract(-pbr.V, n, 1.0 / 1.36);
+    let clots = folds((at + (pbr.V + bent) * rope) * 190.0 + vec3<f32>(7.0 + own - t * 0.5));
+    let through = 2.0 * rope * max(-dot(bent, n) * 1.35 - 0.42, 0.03) * (1.0 + 0.8 * clots.w);
+    let clear = exp(-TAKES * through / max(flow.look.y, 0.05));
+    // The sun, and the light behind it: a round rope gathers the sun on its
+    // far side.
+    let sun = lights.directional_lights[0];
+    let gathered = pow(clamp(dot(bent, sun.direction_to_light) * 0.5 + 0.5, 0.0, 1.0), 5.0)
+        + pow(clamp(dot(-n, sun.direction_to_light), 0.0, 1.0), 2.0) * 0.6;
+    let daylight = sun.color.rgb * view.exposure;
+    let ambient = lights.ambient_color.rgb * view.exposure;
+    let behind = daylight * gathered * 0.16 + ambient * 0.22 + vec3<f32>(0.50, 0.66, 0.10) * 0.4 * flow.look.x;
+    // What it gives of its own where it is not wholly dark.
+    let glow = vec3<f32>(0.002, 0.026, 0.009) * (0.35 + 0.65 * clots.w * clots.w) * flow.look.x;
+
+    // A wet skin mirrors a pale sky above and little below.
+    let mirrored = reflect(-pbr.V, n);
+    let window = smoothstep(0.35, 0.6, mirrored.y + 0.12 * fine.w) * smoothstep(0.98, 0.7, mirrored.y);
+    let graze = 0.035 + 0.965 * pow(1.0 - nv, 5.0);
+    let sky = vec3<f32>(0.84, 0.93, 0.84) * (window * 1.6 + 0.05) * (0.25 + 1.2 * dot(ambient + daylight * 0.05, vec3<f32>(0.33)));
+    let wet = sky * (graze * 0.3 + window * 0.07);
+
+    let cover = clamp(1.0 - 0.6 * clear.g * clear.g + graze * 0.3, 0.0, 1.0);
+    var out: FragmentOutput;
+    out.color = vec4<f32>(lit + behind * clear * 1.15 + glow * (1.0 - clear.g) + wet, cover);
+    out.color = main_pass_post_lighting_processing(pbr, out.color);
+    out.color.a = cover;
+    return out;
+}

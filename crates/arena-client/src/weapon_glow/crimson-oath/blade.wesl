@@ -1,10 +1,10 @@
-// Crimson Oath: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Crimson Oath: the blade (ADR 0200, `blade.rs`): dark steel with a net of
+// wet blood on it and a line of cut signs down its middle that glow. Color
+// painting: what it is made of. Data painting: R height, G the light in the
+// signs, B how deep the blood is.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
-    mesh_view_bindings::globals,
+    mesh_view_bindings::{globals, lights, view},
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
     pbr_functions::{apply_pbr_lighting, main_pass_post_lighting_processing},
@@ -20,8 +20,6 @@ struct Inside {
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
-const DEEP: f32 = 0.05;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
@@ -46,16 +44,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let b = along / max(length(along), 1e-6);
 
     let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
-    let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
-
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
+    let blood = smoothstep(0.05, 0.4, top.b);
     // The painting's own relief; from afar it is smooth.
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(7.0, 1.5, texel);
@@ -66,19 +56,38 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
             - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * mix(1.5, 4.0, blood) * inside.look.z * near);
 
-    let glow = low.g * (1.0 - 0.75 * crust);
     pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
+    pbr.material.metallic = 0.75 * (1.0 - blood);
+    pbr.material.perceptual_roughness = mix(0.5, 0.14, blood);
+    // Blood mirrors the sun, not the whole gray sky.
+    pbr.specular_occlusion = 1.0 - 0.85 * blood;
     let lit = apply_pbr_lighting(pbr);
+
     // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
     // guard, 1 the point.
     let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+    let up = in.uv_b.x;
+    let t = globals.time;
+    // The signs: a slow surge climbs them, none is ever out.
+    let held = smoothstep(0.03, 0.09, up) * smoothstep(0.90, 0.76, up);
+    let surge = pow(0.5 + 0.5 * sin(up * 7.0 - t * 1.1), 4.0);
+    let gutters = 0.88 + 0.12 * sin(t * 2.3 + up * 31.0) * sin(t * 1.37 + up * 13.0);
+    let sign_light = top.g * held * (0.72 + 0.6 * surge) * gutters;
+    let red = vec3<f32>(1.0, 0.030, 0.022);
+    let hot = vec3<f32>(1.0, 0.22, 0.13);
+    // Its light comes red through thin blood, and runs along the edges.
+    let thin = blood * (1.0 - smoothstep(0.35, 0.85, top.b));
+    let graze = pow(1.0 - clamp(dot(pbr.N, pbr.V), 0.0, 1.0), 4.0);
+    // As on the ropes, a pale sky in the wet skin.
+    let mirrored = reflect(-pbr.V, pbr.N);
+    let day = dot((lights.ambient_color.rgb + lights.directional_lights[0].color.rgb * 0.05) * view.exposure, vec3<f32>(0.33));
+    let sky = smoothstep(0.25, 0.5, mirrored.y) * smoothstep(0.98, 0.7, mirrored.y) * (0.6 + 1.6 * day);
+    let light = (red * sign_light * 2.6 + hot * pow(sign_light, 3.0) * 2.2) * inside.look.x
+        + red * (0.075 * thin + 0.012 * blood) * inside.look.x
+        + red * (0.05 * smoothstep(0.70, 1.0, side) + 0.5 * smoothstep(0.90, 1.0, side)) * inside.look.y
+        + vec3<f32>(0.9, 0.80, 0.82) * sky * (0.05 + 0.5 * graze) * blood * near;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
