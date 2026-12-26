@@ -86,8 +86,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let lip = clamp(top.r - 0.45, 0.0, 0.5) * 2.0;
     let by = art * vec3<f32>(3.4, 2.5, 1.15) * top.b * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
     let edge = smoothstep(0.86, 1.0, abs(in.uv_b.y));
-    let light = crack * inside.look.x + by * inside.look.y
-        + vec3<f32>(1.5, 0.85, 0.25) * edge * (0.12 + 0.5 * top.b) * much * inside.look.y;
+    // Its last few centimeters stay dark: no glowing dot at the point.
+    let tip = smoothstep(0.96, 0.84, far);
+    let light = tip * (crack * inside.look.x + by * inside.look.y
+        + vec3<f32>(1.5, 0.85, 0.25) * edge * (0.12 + 0.5 * top.b) * much * inside.look.y);
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
