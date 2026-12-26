@@ -301,6 +301,11 @@ pub(crate) struct LightFile {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ShedFile {
     pub emit: Vec<String>,
+    /// Whether it is fog: written for a dagger and larger on a longer
+    /// blade, laid along the whole way of a swing, and drawn after its
+    /// bearer rather than left where they were.
+    #[serde(default)]
+    pub fog: bool,
     #[serde(default)]
     pub from: f32,
     #[serde(default = "whole")]
@@ -416,7 +421,7 @@ pub(crate) struct Glow {
     pub drift: f32,
     pub light: Option<GlowLight>,
     /// Each list's emitters, and from and to along the blade.
-    pub shed: Vec<(Vec<u16>, [f32; 2])>,
+    pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
     pub studs: Option<Studs>,
     pub rime: Option<Rime>,
     pub orbit: Option<Orbit>,
@@ -885,7 +890,7 @@ pub(crate) fn resolve(
                 shed: file
                     .shed
                     .iter()
-                    .map(|shed| (ids(&shed.emit), [shed.from, shed.to]))
+                    .map(|shed| (ids(&shed.emit), [shed.from, shed.to], shed.fog))
                     .collect(),
                 rime: file.rime,
                 studs: file.studs.as_ref().map(|studs| Studs {
