@@ -11,6 +11,7 @@ import {
 import { castBarAnimator } from "../../runtime/cast-bar-animation";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
+import { SparkLight } from "../unit-frames/health-effects";
 
 /**
  * A cast bar that fills smoothly every frame from the cast's progress and
@@ -59,7 +60,7 @@ export function CastBar(
     return (
       <span className={`nameplate-cast${channel ? " channel" : ""}`} aria-hidden="true">
         <span ref={fill} className="nameplate-cast-fill">
-          <span className="bar-spark" />
+          <SparkLight />
         </span>
         <span className="nameplate-cast-label">{spellLabel(spell)}</span>
       </span>
@@ -75,7 +76,7 @@ export function CastBar(
       aria-valuenow={Math.round(castFill(spell, castProgress(cast)) * 100)}
     >
       <div ref={fill} className="cast-fill">
-        <span className="bar-spark" aria-hidden="true" />
+        <SparkLight />
       </div>
       {channel && (
         <span className="cast-pulses" aria-hidden="true">

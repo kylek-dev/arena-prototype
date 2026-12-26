@@ -7,6 +7,10 @@
 //! the presentation checks, such as starting-room ceilings at least three
 //! character heights tall.
 
+mod builtin;
+
+pub use builtin::{BuiltIn, built_in, built_in_by_hash, built_ins, fnv1a};
+
 use arena_sim::arena::Position;
 use arena_sim::map::{Edge, Layout, Pillar, Room, Spawn};
 use serde::{Deserialize, Serialize};
@@ -125,6 +129,49 @@ impl Venue {
     }
 }
 
+/// Presentation settings for one pillar, parallel to `Layout::pillars`.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PillarLook {
+    /// How high it is drawn, where it is not the venue's `pillar_height`: a
+    /// low cover (a fallen bell) the camera may see over. The rules know no
+    /// heights: it blocks sight like any pillar.
+    pub height: Option<f32>,
+}
+
+/// Plain walls round the floor in place of the stands: how high each side is
+/// drawn (metres). The camera stays inside the floor whatever their height.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Walls {
+    pub north: f32,
+    pub south: f32,
+    pub west: f32,
+    pub east: f32,
+}
+impl Walls {
+    pub fn height(&self, edge: Edge) -> f32 {
+        match edge {
+            Edge::North => self.north,
+            Edge::South => self.south,
+            Edge::West => self.west,
+            Edge::East => self.east,
+        }
+    }
+}
+
+/// A rectangle of the floor drawn as still water, level with the rest.
+/// Presentation only: it changes nothing in the rules.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Water {
+    pub x: f32,
+    pub z: f32,
+    pub width: f32,
+    pub depth: f32,
+}
+/// Most water rectangles one map may have.
+const MAX_WATER: usize = 32;
+
 /// Presentation settings for one room, parallel to `Layout::rooms`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoomLook {
@@ -135,8 +182,12 @@ pub struct RoomLook {
 pub struct MapFile {
     pub name: String,
     pub layout: Layout,
+    pub pillars: Vec<PillarLook>,
     pub rooms: Vec<RoomLook>,
     pub venue: Venue,
+    /// Plain walls instead of the venue's stands and building.
+    pub walls: Option<Walls>,
+    pub water: Vec<Water>,
     pub ground: Ground,
     pub props: Vec<Prop>,
 }
@@ -150,6 +201,10 @@ struct FileJson {
     pillars: Vec<PillarJson>,
     rooms: Vec<RoomJson>,
     venue: Venue,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    walls: Option<Walls>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    water: Vec<Water>,
     #[serde(default)]
     ground: Ground,
     #[serde(default)]
@@ -168,6 +223,8 @@ struct PillarJson {
     z: f64,
     width: f64,
     depth: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    height: Option<f32>,
 }
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -279,6 +336,13 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
     let map = MapFile {
         name: file.name,
         layout,
+        pillars: file
+            .pillars
+            .iter()
+            .map(|pillar| PillarLook {
+                height: pillar.height,
+            })
+            .collect(),
         rooms: file
             .rooms
             .iter()
@@ -287,11 +351,14 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
             })
             .collect(),
         venue: file.venue,
+        walls: file.walls,
+        water: file.water,
         ground: file.ground,
         props: file.props,
     };
     let mut errors = map.layout.validate().err().unwrap_or_default();
     errors.extend(map.check_venue());
+    errors.extend(map.check_shell());
     errors.extend(map.check_props());
     if map.name.trim().is_empty() {
         errors.push("The map needs a name.".into());
@@ -369,6 +436,60 @@ impl MapFile {
         errors
     }
 
+    /// The low pillars, the plain walls and the water.
+    fn check_shell(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        for (i, look) in self.pillars.iter().enumerate() {
+            // Lower than this and nobody would believe it stops a spell.
+            if look.height.is_some_and(|h| !(4.0..=150.0).contains(&h)) {
+                errors.push(format!("Pillar {}'s height must be 4–150 m.", i + 1));
+            }
+        }
+        if let Some(walls) = &self.walls {
+            for edge in [Edge::North, Edge::South, Edge::West, Edge::East] {
+                let height = walls.height(edge);
+                if !(2.0..=60.0).contains(&height) {
+                    errors.push(format!("The {edge:?} wall must be 2–60 m high."));
+                }
+                for (room, look) in self.layout.rooms.iter().zip(&self.rooms) {
+                    if room.edge == edge && look.ceiling > height - 0.8 {
+                        errors.push(format!(
+                            "The {edge:?} wall must reach 0.8 m above the room behind it."
+                        ));
+                    }
+                }
+            }
+        }
+        if self.water.len() > MAX_WATER {
+            errors.push(format!("A map can have at most {MAX_WATER} waters."));
+        }
+        let (hx, hz) = (
+            metres(self.layout.half_x) as f32,
+            metres(self.layout.half_z) as f32,
+        );
+        for (i, water) in self.water.iter().enumerate() {
+            let sized = |size: f32| size.is_finite() && size >= 0.5;
+            // Also false for numbers that are not finite.
+            let inside = water.x.abs() + water.width / 2.0 <= hx + 0.001
+                && water.z.abs() + water.depth / 2.0 <= hz + 0.001;
+            if !(sized(water.width) && sized(water.depth) && inside) {
+                errors.push(format!(
+                    "Water {} must be at least 0.5 m wide and lie on the floor.",
+                    i + 1
+                ));
+            }
+        }
+        errors
+    }
+
+    /// How high pillar `index` is drawn (metres), its crown not counted.
+    pub fn pillar_height(&self, index: usize) -> f32 {
+        self.pillars
+            .get(index)
+            .and_then(|look| look.height)
+            .unwrap_or(self.venue.pillar_height)
+    }
+
     fn check_props(&self) -> Vec<String> {
         let mut errors = Vec::new();
         if self.props.len() > MAX_PROPS {
@@ -430,11 +551,13 @@ impl MapFile {
                 .layout
                 .pillars
                 .iter()
-                .map(|p| PillarJson {
+                .enumerate()
+                .map(|(i, p)| PillarJson {
                     x: metres(p.center.x),
                     z: metres(p.center.z),
                     width: metres(p.half_x * 2),
                     depth: metres(p.half_z * 2),
+                    height: self.pillars.get(i).and_then(|look| look.height),
                 })
                 .collect(),
             rooms: self
@@ -469,6 +592,8 @@ impl MapFile {
                 })
                 .collect(),
             venue: self.venue,
+            walls: self.walls,
+            water: self.water.clone(),
             ground: self.ground,
             props: self.props.clone(),
         };

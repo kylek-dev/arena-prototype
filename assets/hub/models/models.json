@@ -5,11 +5,11 @@
       25.65,
       24.27
     ],
-    "triangles": 234786,
+    "triangles": 234798,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 197546,
+        "dressed": 197558,
         "trim": 3566,
         "glass": 1992,
         "wall": 12498,
@@ -113,7 +113,7 @@
     },
     "occlusion": {
       "size": 4096,
-      "mean": 0.292
+      "mean": 0.291
     },
     "trims": [
       {
@@ -581,7 +581,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.408
+      "mean": 0.407
     },
     "front": 0.55,
     "plan": {
@@ -762,7 +762,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.516
+      "mean": 0.532
     },
     "front": 0.4,
     "plan": {
@@ -861,7 +861,7 @@
       0.068,
       61.5
     ],
-    "triangles": 27702,
+    "triangles": 27710,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
@@ -869,7 +869,7 @@
         "floor": 11592,
         "copper": 3900,
         "beam": 162,
-        "plaster": 1606,
+        "plaster": 1614,
         "dressed": 1016,
         "gilt": 1992,
         "close-puddles": 848,
@@ -992,7 +992,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.571
+      "mean": 0.57
     },
     "front": 0.3,
     "plan": {
@@ -1059,7 +1059,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.589
+      "mean": 0.588
     },
     "front": 0.0,
     "plan": {
@@ -1083,8 +1083,8 @@
         "door": 192,
         "dressed": 30456,
         "iron": 1036,
-        "wall": 4692,
         "cloth": 48,
+        "wall": 4692,
         "gilt": 380,
         "glass": 1624,
         "slate": 1560
@@ -1151,7 +1151,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.458
+      "mean": 0.454
     },
     "front": 1.0,
     "plan": {
@@ -1356,7 +1356,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.485
+      "mean": 0.484
     },
     "front": 0.0,
     "plan": {
@@ -1397,15 +1397,15 @@
     "size": [
       12.8,
       15.9,
-      9.93
+      9.88
     ],
-    "triangles": 17676,
+    "triangles": 17536,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "wall": 2162,
-        "dressed": 10808,
-        "slate": 120,
+        "dressed": 10764,
+        "slate": 24,
         "iron": 3878,
         "beam": 268,
         "glass": 12,
@@ -1467,7 +1467,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.46
+      "mean": 0.484
     },
     "front": 0.0,
     "plan": {
@@ -1744,7 +1744,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.416
+      "mean": 0.414
     },
     "front": 1.1,
     "plan": {
@@ -2033,7 +2033,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.445
+      "mean": 0.446
     },
     "front": 0.0,
     "plan": {
@@ -2759,7 +2759,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.601
+      "mean": 0.603
     },
     "front": 1.5,
     "plan": {
@@ -2827,7 +2827,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.532
+      "mean": 0.531
     },
     "front": 1.5,
     "plan": {
@@ -2911,7 +2911,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.629
+      "mean": 0.631
     },
     "front": 0.35,
     "plan": {

@@ -13,6 +13,8 @@ use arena_map::{Ground, MapFile, Venue};
 use arena_sim::map::Edge;
 use bevy::prelude::*;
 
+mod shell;
+
 const PILLAR_CROWN: f32 = 1.6;
 /// Pillar bands repeat at this spacing up the shaft.
 const PILLAR_BAND: f32 = 12.0;
@@ -48,6 +50,8 @@ pub(crate) enum Surface {
     PillarEdge,
     /// The plinth course between the floor and the shaft.
     PillarBase,
+    /// Still water over the floor, on maps with plain walls (`shell`).
+    Water,
 }
 
 impl Surface {
@@ -61,7 +65,7 @@ impl Surface {
         }
     }
 
-    const ALL: [Surface; 17] = [
+    const ALL: [Surface; 18] = [
         Surface::Floor,
         Surface::RoomFloor,
         Surface::Sand,
@@ -79,14 +83,18 @@ impl Surface {
         Surface::PillarStone,
         Surface::PillarEdge,
         Surface::PillarBase,
+        Surface::Water,
     ];
 
-    /// Texture and metres per repeat. Every venue surface is textured.
+    /// Texture and metres per repeat. Every venue surface is textured;
+    /// water is on plain maps, which load no textures.
     fn texture(self) -> (&'static str, f32) {
         match self {
-            Surface::Floor | Surface::RoomFloor | Surface::Base | Surface::Stands => {
-                (textures::FLOOR_PATH, textures::FLOOR_TILE)
-            }
+            Surface::Floor
+            | Surface::RoomFloor
+            | Surface::Base
+            | Surface::Stands
+            | Surface::Water => (textures::FLOOR_PATH, textures::FLOOR_TILE),
             Surface::Sand => (textures::SAND_PATH, 6.0),
             Surface::Snow => (textures::SNOW_PATH, 7.0),
             Surface::Grass => (textures::GRASS_PATH, 3.0),
@@ -128,7 +136,22 @@ impl Surface {
             Surface::PillarStone => palette::STONE_6,
             Surface::PillarEdge => palette::STONE_7,
             Surface::PillarBase => palette::STONE_5,
+            Surface::Water => palette::NIGHT_4,
         })
+    }
+
+    /// Plain grey, for a map drawn as a layout only (`shell`): light covers
+    /// on a dark floor, walls between the two, water darkest.
+    fn grey(self) -> Color {
+        let value = match self {
+            Surface::Water => 0.24,
+            Surface::Base => 0.3,
+            Surface::PitWall | Surface::PillarBase => 0.5,
+            Surface::PillarStone => 0.66,
+            Surface::PillarEdge => 0.74,
+            _ => 0.4,
+        };
+        Color::srgb(value, value, value)
     }
 }
 
@@ -140,6 +163,9 @@ enum Collision {
     Wall,
     /// Floors: also enclose, and keep low views above the map.
     Floor,
+    /// A `Wall` that is not drawn: it keeps the camera over the floor where
+    /// the wall one sees is lower than the camera flies.
+    Barrier,
     /// Free-standing pillars may hide the player from a distant camera.
     Pillar,
 }
@@ -166,7 +192,7 @@ impl Piece {
     fn obstacle(&self) -> Option<(Transform, camera::Obstacle)> {
         match self.collision {
             Collision::None => None,
-            Collision::Wall => Some(camera::solid_wall(self.transform)),
+            Collision::Wall | Collision::Barrier => Some(camera::solid_wall(self.transform)),
             Collision::Floor => Some(camera::solid_floor(self.transform)),
             Collision::Pillar if self.hexagonal() => Some(camera::solid_pillar(self.transform)),
             Collision::Pillar => Some(camera::solid_box(self.transform)),
@@ -340,6 +366,9 @@ fn subtract(t: Transform, hole: (Vec3, Vec3)) -> Vec<Transform> {
 
 /// Every static venue box for a map, including floor, rooms and pillars.
 pub(crate) fn boxes(map: &MapFile) -> Vec<Piece> {
+    if let Some(walls) = &map.walls {
+        return shell::boxes(map, walls);
+    }
     let plan = Plan::new(map);
     let v = plan.v;
     let mut pieces = Vec::new();
@@ -586,53 +615,69 @@ pub(crate) fn boxes(map: &MapFile) -> Vec<Piece> {
             Collision::None,
         );
     }
-    let crown = v.pillar_height + PILLAR_CROWN;
-    for pillar in &map.layout.pillars {
+    pieces.extend(pillars(map));
+    pieces
+}
+
+/// The map's pillars: plinth, shaft, bands and crown. One drawn at a height
+/// of its own is a low cover, without a crown.
+fn pillars(map: &MapFile) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    let mut add = |center: Vec3, size: Vec3, surface: Surface| {
+        pieces.push(Piece {
+            transform: Transform::from_translation(center).with_scale(size),
+            surface,
+            collision: Collision::Pillar,
+        });
+    };
+    for (index, pillar) in map.layout.pillars.iter().enumerate() {
+        let height = map.pillar_height(index);
         let c = Vec3::new(mm(pillar.center.x), 0.0, mm(pillar.center.z));
         let size = Vec3::new(mm(pillar.half_x) * 2.0, 0.0, mm(pillar.half_z) * 2.0);
         let grow = |by: f32| size + Vec3::new(by, 0.0, by);
         add(
-            at(c + Vec3::Y * 0.12, grow(0.35) + Vec3::Y * 0.24),
+            c + Vec3::Y * 0.12,
+            grow(0.35) + Vec3::Y * 0.24,
             Surface::PillarBase,
-            Collision::Pillar,
         );
         add(
-            at(
-                c + Vec3::Y * v.pillar_height * 0.5,
-                size + Vec3::Y * v.pillar_height,
-            ),
+            c + Vec3::Y * height * 0.5,
+            size + Vec3::Y * height,
             Surface::PillarStone,
-            Collision::Pillar,
         );
         // Banding gives the tall shafts a readable scale and rhythm.
         let mut y = PILLAR_BAND;
-        while y < v.pillar_height - 4.0 {
+        while y < height - 4.0 {
             add(
-                at(c + Vec3::Y * y, grow(0.3) + Vec3::Y * 0.6),
+                c + Vec3::Y * y,
+                grow(0.3) + Vec3::Y * 0.6,
                 Surface::PillarEdge,
-                Collision::Pillar,
             );
             y += PILLAR_BAND;
         }
-        add(
-            at(
-                c + Vec3::Y * (v.pillar_height + crown) * 0.5,
+        let top = pillar_top(map, index);
+        if top > height {
+            add(
+                c + Vec3::Y * (height + top) * 0.5,
                 grow(0.8) + Vec3::Y * PILLAR_CROWN,
-            ),
-            Surface::PillarEdge,
-            Collision::Pillar,
-        );
+                Surface::PillarEdge,
+            );
+        }
     }
     pieces
 }
 
 /// Height of a pillar including its crown, used by picking proxies.
-pub(crate) fn pillar_top(venue: &Venue) -> f32 {
-    venue.pillar_height + PILLAR_CROWN
+pub(crate) fn pillar_top(map: &MapFile, index: usize) -> f32 {
+    let low = map.pillars.get(index).is_some_and(|p| p.height.is_some());
+    map.pillar_height(index) + if low { 0.0 } else { PILLAR_CROWN }
 }
 
 /// Banner hanging points (top centre and facing) in each facade bay.
 fn banner_slots(map: &MapFile) -> Vec<(Vec3, Quat)> {
+    if map.walls.is_some() {
+        return Vec::new();
+    }
     let plan = Plan::new(map);
     let mut slots = Vec::new();
     for side in plan.sides(plan.v.wall_inner()) {
@@ -650,6 +695,9 @@ fn banner_slots(map: &MapFile) -> Vec<(Vec3, Quat)> {
 
 /// Rooftop flagpole bases along the cornice lip, every other bay.
 fn pole_slots(map: &MapFile) -> Vec<Vec3> {
+    if map.walls.is_some() {
+        return Vec::new();
+    }
     let plan = Plan::new(map);
     let lip = plan.v.footprint() - CORNICE_DEPTH + 1.2;
     let mut slots = Vec::new();
@@ -663,7 +711,8 @@ fn pole_slots(map: &MapFile) -> Vec<Vec3> {
     slots
 }
 
-/// Materials and heraldry shared by every rebuild, so textures load once.
+/// Materials and heraldry shared by every rebuild of the map that stands, so
+/// its textures load once; there are none without a map (`map_package`).
 #[derive(Resource)]
 pub(crate) struct VenueAssets {
     surfaces: Vec<(Surface, Handle<StandardMaterial>)>,
@@ -676,6 +725,8 @@ pub(crate) struct VenueAssets {
     tassel: Handle<Mesh>,
     pole: Handle<Mesh>,
     tip: Handle<Mesh>,
+    /// The banners' and pennants' painted cloth.
+    cloths: Vec<Handle<Image>>,
 }
 
 impl VenueAssets {
@@ -683,21 +734,30 @@ impl VenueAssets {
         meshes: &mut Assets<Mesh>,
         materials: &mut Assets<StandardMaterial>,
         images: &mut Assets<Image>,
+        map: &MapFile,
     ) -> Self {
+        let grey = map.walls.is_some();
         let surfaces = Surface::ALL
             .iter()
             .map(|&surface| {
                 let handle = materials.add(StandardMaterial {
-                    base_color: surface.tint(),
-                    perceptual_roughness: if surface == Surface::Gold { 0.6 } else { 0.92 },
+                    base_color: if grey { surface.grey() } else { surface.tint() },
+                    perceptual_roughness: match surface {
+                        Surface::Gold => 0.6,
+                        Surface::Water => 0.25,
+                        _ => 0.92,
+                    },
                     ..default()
                 });
                 (surface, handle)
             })
             .collect();
+        let mut cloths = Vec::new();
         let mut cloth = |image: Image| {
+            let image = images.add(image);
+            cloths.push(image.clone());
             materials.add(StandardMaterial {
-                base_color_texture: Some(images.add(image)),
+                base_color_texture: Some(image),
                 perceptual_roughness: 0.88,
                 double_sided: true,
                 cull_mode: None,
@@ -728,6 +788,7 @@ impl VenueAssets {
             }),
             pole: meshes.add(Cylinder::new(0.12, 7.0)),
             tip: meshes.add(Sphere::new(0.3)),
+            cloths,
         }
     }
 
@@ -760,6 +821,11 @@ impl VenueAssets {
             .expect("every surface has a material")
     }
 
+    /// The textures painted for the venue here, not loaded.
+    pub(crate) fn images(&self) -> impl Iterator<Item = AssetId<Image>> + '_ {
+        self.cloths.iter().map(Handle::id)
+    }
+
     /// Materials grouped by texture, for `textures::ArenaTextures`.
     pub(crate) fn texture_sets(&self) -> Vec<(&'static str, Vec<Handle<StandardMaterial>>)> {
         let mut sets: Vec<(&'static str, Vec<Handle<StandardMaterial>>)> = Vec::new();
@@ -782,6 +848,10 @@ pub(crate) fn spawn(
     map: &MapFile,
 ) {
     for piece in boxes(map) {
+        if piece.collision == Collision::Barrier {
+            commands.spawn((VenueEntity, camera::solid_wall(piece.transform)));
+            continue;
+        }
         let block = assets.block(meshes, piece.surface, &piece.transform, piece.hexagonal());
         let mut entity = commands.spawn((VenueEntity, block));
         match piece.obstacle() {
@@ -879,6 +949,17 @@ mod tests {
                 .iter()
                 .any(|(min, max)| p.cmpgt(*min).all() && p.cmplt(*max).all())
         }
+    }
+
+    /// The Colosseum is drawn box for box as it was before maps with a shell
+    /// of their own (ADR 0201): a change here must be meant.
+    #[test]
+    fn the_colosseum_is_drawn_as_it_always_was() {
+        let drawn = format!("{:?}", boxes(&colosseum()));
+        assert_eq!(
+            arena_map::fnv1a(drawn.as_bytes()),
+            8_646_442_311_696_720_630
+        );
     }
 
     #[test]
@@ -1047,7 +1128,7 @@ mod tests {
         let mut meshes = Assets::<Mesh>::default();
         let mut materials = Assets::<StandardMaterial>::default();
         let mut images = Assets::<Image>::default();
-        let assets = VenueAssets::new(&mut meshes, &mut materials, &mut images);
+        let assets = VenueAssets::new(&mut meshes, &mut materials, &mut images, &colosseum());
         let map = colosseum();
         let mut queue = bevy::ecs::world::CommandQueue::default();
         spawn(

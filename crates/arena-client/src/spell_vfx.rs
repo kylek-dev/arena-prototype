@@ -47,6 +47,7 @@
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
 pub(crate) mod blades;
 mod edges;
+pub(crate) mod flames;
 pub(crate) mod fx;
 pub(crate) mod fx_data;
 mod geometry;
@@ -56,6 +57,7 @@ pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
+mod weapon_tint;
 
 use arena_sim::{
     arena::{Despawn, Interrupter, Position, Source},
@@ -196,6 +198,9 @@ pub(crate) struct Impact {
     direct: bool,
     seed: u32,
     age: f32,
+    /// Seconds until the blade that deals it is seen on its target
+    /// ([`Effects::meet_blades`]); `None` until it is asked.
+    wait: Option<f32>,
     /// Where it began, taken on the first frame it is drawn.
     began: Option<Began>,
 }
@@ -330,6 +335,8 @@ pub(crate) struct Effects {
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// The skins on the bodies now (ADR 0171).
     pub(crate) skins: Vec<skin::Worn>,
+    /// This frame's tongues of flame off burning bodies ([`flames::follow`]).
+    pub(crate) tongues: Vec<fx::Tongue>,
     /// How each unit's animation is frozen by a blow, by actor
     /// ([`Effects::holds`]).
     holds: Vec<Hold>,
@@ -467,6 +474,7 @@ impl Effects {
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
             skins: Vec::new(),
+            tongues: Vec::new(),
             moments: Vec::new(),
         }
     }
@@ -515,6 +523,49 @@ impl Effects {
         let cap = self.limits.projectiles + self.limits.flashes;
         push_capped(&mut self.struck, cap, key);
         true
+    }
+
+    /// Whether a spell of the same blow whose look covers this one's
+    /// ([`Look::covers`]) struck this tick.
+    fn covered(&self, (tick, actor, target, spell): Struck) -> bool {
+        let registry = Registry::embedded();
+        self.struck.iter().any(|&(at, by, on, with)| {
+            (at, by, on) == (tick, actor, target)
+                && registry.look(with).covers(registry.look(spell))
+        })
+    }
+
+    /// `dt` on, the blows of spells wait for the blades that deal them: a
+    /// swing asked for by its blow starts a moment before its blade is on
+    /// the target ([`blades::Blade::until`]), and what the blow does is not
+    /// seen before it lands.
+    fn meet_blades(&mut self, dt: f32) {
+        let blades = &self.blades;
+        for impact in &mut self.impacts {
+            impact.wait = Some(match impact.wait {
+                Some(wait) => (wait - dt).max(0.0),
+                None if impact.direct && matches!(impact.of, Of::Spell(_)) => impact
+                    .actor
+                    .and_then(|actor| blades.get(actor))
+                    .map_or(0.0, |blade| blade.until),
+                None => 0.0,
+            });
+        }
+    }
+
+    /// Whether what lays `caster`'s `spell` on `unit` has yet to be seen to
+    /// arrive, a flight or a blade, and `unit` did not bear it before: its
+    /// aura is not drawn until then.
+    fn unlanded(&self, caster: usize, unit: usize, spell: SpellId) -> bool {
+        let coming = self.impacts.iter().any(|impact| {
+            impact.wait.is_some_and(|wait| wait > 0.0)
+                && (impact.unit, impact.actor, impact.of) == (unit, Some(caster), Of::Spell(spell))
+        }) || self.projectiles.iter().any(|shot| {
+            !shot.back
+                && !shot.empty
+                && (shot.target, shot.actor, shot.spell) == (unit, caster, spell)
+        });
+        coming && !self.edges.bore(unit, spell)
     }
 
     #[cfg(test)]
@@ -600,6 +651,7 @@ impl Effects {
             direct: false,
             seed,
             age: 0.0,
+            wait: None,
             began: None,
         });
     }
@@ -616,6 +668,7 @@ impl Effects {
             direct: true,
             seed,
             age: 0.0,
+            wait: None,
             began: None,
         };
         impact.heard(&mut self.moments);
@@ -679,6 +732,16 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         practice.push_zap(lightning::Zap::new(actor, target, tick));
     }
     strike(practice, actor, target, spell);
+}
+
+/// What a harmful blow from `source` does to the skin its target burns in
+/// (Slagskin flares): as it lands, so after any projectile of its look.
+pub(crate) fn on_struck(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    let flies = source
+        .spell()
+        .and_then(|spell| Registry::embedded().look(spell).parts.projectile)
+        .map(|shot| (shot.speed, shot.max_flight_ms as f32 / 1000.0));
+    skin::struck(practice, actor, target, flies);
 }
 
 /// Whether a direct blow of `spell` can only be a pulse of its lasting
@@ -749,6 +812,12 @@ pub(crate) fn on_applied(
     }
     if let Some(of) = uncast(practice, actor, target, spell, effect) {
         flare(practice, actor, target, spell, of);
+        return;
+    }
+    if practice
+        .vfx
+        .covered((practice.arena.tick(), actor, target, spell))
+    {
         return;
     }
     flash(practice, actor, spell);
@@ -2047,7 +2116,12 @@ pub(crate) fn build(
                 registry,
                 &moments.wake,
                 blade.edges(),
-                moments.colors,
+                weapon_tint::swing_colors(
+                    registry,
+                    (&vfx.blades, &vfx.glow_wakes),
+                    Some(actor),
+                    fighter.class,
+                ),
                 (seed, 1.0),
             );
         }
@@ -2069,6 +2143,9 @@ pub(crate) fn build(
             }
             crate::weapon_glow::shed(&mut fx, registry, wake, (dt, now), unit.translation());
         }
+    }
+    for &tongue in &vfx.tongues {
+        fx.tongue(tongue);
     }
     vfx.edges
         .watch(&practice.arena, registry, drawn, &mut vfx.moments);
@@ -2251,6 +2328,7 @@ fn build_rest(
 ) {
     let limits = registry.limits;
     let shows = |actor: usize| drawn.at(actor).is_some();
+    practice.vfx.meet_blades(dt);
     let fighters = practice.arena.fighters();
 
     // Cast glows: on the hand of each shown unit casting or channelling.
@@ -2332,6 +2410,7 @@ fn build_rest(
 
     // Swings: an instant strike's arc swept once around its unit, its
     // leading edge crossing from one end to the other, then fading.
+    let worn = (&practice.vfx.blades[..], &practice.vfx.glow_wakes[..]);
     practice.vfx.swings.retain_mut(|swing| {
         let Some(look) = registry.look_of(swing.of) else {
             return false;
@@ -2347,12 +2426,18 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let seed = hash(swing.unit as u32, 0x5317_0000 ^ look.id.len() as u32);
+            let colors = match swing.of {
+                Of::Weapon(class) => {
+                    weapon_tint::swing_colors(registry, worn, Some(swing.unit), class)
+                }
+                _ => moments.colors,
+            };
             let mut ctx = on(
                 &drawn.body(registry, swing.unit),
                 swing.unit,
                 unit,
                 At::Feet,
-                moments.colors,
+                colors,
                 seed,
             );
             ctx.pin = Some(*swing.began.get_or_insert_with(|| ctx.place()));
@@ -2478,10 +2563,28 @@ fn build_rest(
             if seen[..slot].contains(&Some((spell, by_proc))) || unnamed_passive(registry, spell) {
                 continue;
             }
+            let covered = fighter.auras.iter().any(|other| {
+                other.caster == aura.caster && registry.look(other.spell).covers(look)
+            });
+            if covered || practice.vfx.unlanded(aura.caster, actor, spell) {
+                continue;
+            }
             let Some(part) = look.parts.aura else {
                 continue;
             };
             seen[slot] = Some((spell, by_proc));
+            if look.fx.as_ref().is_some_and(|moments| moments.still) {
+                let holds = &mut practice.vfx.holds;
+                if holds.len() <= actor {
+                    holds.resize(actor + 1, Hold::default());
+                }
+                // Over this frame, whose passing is taken off below, and
+                // the next; it goes on by itself once the aura is gone.
+                holds[actor] = Hold {
+                    wait: 0.0,
+                    left: holds[actor].left.max(dt + 0.02),
+                };
+            }
             // A link with no line between its ends shows whose it is on
             // them: its look's `accent` is its side's colour there.
             let mut colors = look.fx.as_ref().map(|moments| moments.colors);
@@ -3074,6 +3177,7 @@ fn build_rest(
                     // This frame ages it by `dt` yet: to what was left of
                     // the frame, and after a hitch still its first moment.
                     age: (shot.age - flight).min(LANDED) - dt,
+                    wait: Some(0.0),
                     began: None,
                 });
             }
@@ -3168,7 +3272,7 @@ fn build_rest(
     effects.arrived = arrived;
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
-    let (blades, own) = (&effects.blades, effects.own);
+    let (blades, glowing, own) = (&effects.blades, &effects.glow_wakes, effects.own);
     for hold in holds.iter_mut() {
         if hold.wait > 0.0 {
             hold.wait = (hold.wait - dt).max(0.0);
@@ -3186,6 +3290,9 @@ fn build_rest(
         let Some(unit) = drawn.at(impact.unit) else {
             return false;
         };
+        if impact.wait.is_some_and(|wait| wait > 0.0) {
+            return shows(impact.unit);
+        }
         let before = impact.age;
         impact.age += dt;
         let life = part.duration_ms as f32 / 1000.0;
@@ -3194,14 +3301,13 @@ fn build_rest(
         }
         if let Some(moments) = &look.fx {
             let struck = drawn.body(registry, impact.unit);
-            let mut ctx = on(
-                &struck,
-                impact.unit,
-                unit,
-                At::Chest,
-                moments.colors,
-                impact.seed,
-            );
+            let colors = match impact.of {
+                Of::Weapon(class) => {
+                    weapon_tint::swing_colors(registry, (blades, glowing), impact.actor, class)
+                }
+                _ => moments.colors,
+            };
+            let mut ctx = on(&struck, impact.unit, unit, At::Chest, colors, impact.seed);
             ctx.scale = impact.scale;
             // A blow's line is taken once, from where its caster was drawn
             // as it landed: the caster's later steps (or its slipping into

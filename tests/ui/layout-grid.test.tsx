@@ -7,6 +7,7 @@ import { Frames } from "../../web/src/features/unit-frames/Frames";
 import { config, persistence, preferences } from "../../web/src/state/config";
 import { engine, interaction, selectedLayout } from "../../web/src/state/session";
 import { snapshot } from "./fixtures";
+import { openTab } from "./tabs";
 
 beforeEach(() => {
   preferences.set(initial());
@@ -38,6 +39,7 @@ it("draws the grid while editing and follows its settings", () => {
   const grid = document.querySelector<HTMLElement>(".layout-grid")!;
   expect(grid.style.getPropertyValue("--grid")).toBe("32px");
   expect(grid.classList.contains("snapping")).toBe(true);
+  openTab("General");
   fireEvent.change(screen.getByLabelText("Grid size"), { target: { value: "48" } });
   expect(
     document.querySelector<HTMLElement>(".layout-grid")!.style.getPropertyValue("--grid"),
@@ -62,6 +64,7 @@ it("snaps a dragged or arrowed frame's corner to the grid, and leaves it free wh
   const before = left(frame);
   fireEvent.keyDown(frame, { code: "ArrowRight" });
   expect(left(frame)).toBe(before + 32);
+  openTab("General");
   fireEvent.click(screen.getByRole("checkbox", { name: "Snap to grid" }));
   expect(config().layoutGrid.snap).toBe(false);
   drag(frame, 37, 0);

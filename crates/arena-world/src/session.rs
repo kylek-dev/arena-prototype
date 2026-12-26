@@ -59,6 +59,11 @@ pub struct Limits {
     /// the round starts (ADR 0061); `0` starts at once. At most
     /// `MAX_COUNTDOWN_TICKS`.
     pub countdown: u64,
+    /// How long a match waits for its players to load the map (ADR 0201),
+    /// counted from the first connection: until then it starts only when
+    /// every seat has joined and loaded, after it when every seat has
+    /// joined. `0` never waits for loading.
+    pub load_timeout: u64,
 }
 impl Default for Limits {
     fn default() -> Self {
@@ -71,6 +76,7 @@ impl Default for Limits {
             spectator_delay: DEFAULT_SPECTATOR_DELAY,
             max_spectators: DEFAULT_MAX_SPECTATORS,
             countdown: 0,
+            load_timeout: 0,
         }
     }
 }
@@ -132,6 +138,8 @@ pub enum Phase {
 struct Seat {
     conn: Option<ConnId>,
     joined: bool,
+    /// Whether the current connection's client says it has the map loaded.
+    loaded: bool,
     /// Highest `seq` accepted on the current connection.
     last_seq: Option<u32>,
     /// Last `seq` folded into a tick (reported as `Snapshot.ack`).
@@ -211,6 +219,8 @@ pub struct Session {
     starts_at: Option<u64>,
     /// The countdown has just started: tell every connection.
     announce_countdown: bool,
+    /// Who has loaded has changed: tell every connection.
+    announce_loading: bool,
     map: u64,
     limits: Limits,
     metrics: Arc<Metrics>,
@@ -231,6 +241,7 @@ impl Session {
             clock: 0,
             starts_at: None,
             announce_countdown: false,
+            announce_loading: false,
             map,
             limits,
             metrics,
@@ -462,6 +473,9 @@ impl Session {
             false
         };
         slot.joined = true;
+        // A new connection may be a reloaded page: it says so again.
+        slot.loaded = false;
+        self.announce_loading = true;
         slot.absent_since = None;
         // A new connection starts its own sequence, and nothing of it has
         // been applied yet: an old connection's acknowledgement would make
@@ -499,7 +513,7 @@ impl Session {
                 Snapshot::capture(&self.arena, ack, Vec::new(), &self.connected()).view(Some(seat)),
             ),
         });
-        if let Some(message) = self.countdown_left(0) {
+        if let Some(message) = self.countdown_left(0).or_else(|| self.loading()) {
             out.push(Out::Send { conn, message });
         }
         let looks = self.appearances();
@@ -596,7 +610,10 @@ impl Session {
                         Snapshot::capture(&self.arena, 0, Vec::new(), &self.connected()).view(None),
                     ),
                 });
-                if let Some(message) = self.countdown_left(self.limits.spectator_delay) {
+                if let Some(message) = self
+                    .countdown_left(self.limits.spectator_delay)
+                    .or_else(|| self.loading())
+                {
                     out.push(Out::Send { conn, message });
                 }
             }
@@ -639,6 +656,45 @@ impl Session {
                 .saturating_add(extra)
                 .min(u64::from(MAX_COUNTDOWN_TICKS)) as u16,
         })
+    }
+
+    /// Who has loaded the map and how long the match still waits for the
+    /// rest (ADR 0201), while it does.
+    fn loading(&self) -> Option<ServerMessage> {
+        (self.limits.load_timeout > 0 && self.phase == Phase::Waiting && self.starts_at.is_none())
+            .then(|| ServerMessage::Loading {
+                loaded: self.seats.iter().map(|seat| seat.loaded).collect(),
+                ticks: self
+                    .limits
+                    .load_timeout
+                    .saturating_sub(self.clock)
+                    .min(u64::from(MAX_COUNTDOWN_TICKS)) as u16,
+            })
+    }
+
+    /// [`Self::loading`] for every connection, once, when it has changed.
+    fn take_loading_announcement(&mut self) -> Option<ServerMessage> {
+        std::mem::take(&mut self.announce_loading)
+            .then(|| self.loading())
+            .flatten()
+    }
+
+    /// `conn`'s client has the map loaded. It only counts while the match
+    /// waits; saying it again changes nothing.
+    pub fn loaded(&mut self, seat: usize, conn: ConnId) {
+        if let Some(slot) = self.seats.get_mut(seat)
+            && slot.conn == Some(conn)
+            && !slot.loaded
+        {
+            slot.loaded = true;
+            self.announce_loading = true;
+        }
+    }
+
+    /// Whether a match whose seats have all joined may start: everyone has
+    /// loaded, or has had the time to.
+    fn loading_is_over(&self) -> bool {
+        self.clock >= self.limits.load_timeout || self.seats.iter().all(|seat| seat.loaded)
     }
 
     /// The countdown's announcement, once, when it has just started: for
@@ -696,6 +752,8 @@ impl Session {
             slot.conn = None;
             slot.pending.clear();
             slot.absent_since = Some(self.clock);
+            slot.loaded = false;
+            self.announce_loading = true;
         }
     }
 
@@ -726,6 +784,14 @@ impl Session {
     pub fn tick(&mut self) -> Vec<Out> {
         let outcome = self.advance_tick();
         let mut out = Vec::new();
+        if let Some(message) = self.take_loading_announcement() {
+            for conn in self.connections() {
+                out.push(Out::Send {
+                    conn,
+                    message: message.clone(),
+                });
+            }
+        }
         if let Some((seated, watching)) = self.take_countdown_announcement() {
             for (conn, message) in self.countdown_recipients(&seated, &watching) {
                 out.push(Out::Send {
@@ -759,6 +825,15 @@ impl Session {
     /// connected seat or spectator.
     pub(crate) fn tick_encoded(&mut self, mut emit: impl FnMut(EncodedOut)) {
         let outcome = self.advance_tick();
+        if let Some(message) = self.take_loading_announcement() {
+            let frame: Arc<[u8]> = Arc::from(message.encode());
+            for conn in self.connections() {
+                emit(EncodedOut::SharedFrame {
+                    conn,
+                    frame: frame.clone(),
+                });
+            }
+        }
         if let Some((seated, watching)) = self.take_countdown_announcement() {
             let seated_frame: Arc<[u8]> = Arc::from(seated.encode());
             let watching_frame: Arc<[u8]> = Arc::from(watching.encode());
@@ -946,7 +1021,8 @@ impl Session {
                         seat.ack = last.seq;
                     }
                 }
-                if self.seats.iter().all(|seat| seat.joined) {
+                let joined = self.seats.iter().all(|seat| seat.joined);
+                if joined && (self.starts_at.is_some() || self.loading_is_over()) {
                     // Everyone is in: count down, then start (ADR 0061).
                     // A match with a preparation phase starts at once: the
                     // phase replaces the countdown (the user's decision
@@ -973,7 +1049,7 @@ impl Session {
                         Some(at) if self.clock >= at => self.phase = Phase::Running,
                         Some(_) => {}
                     }
-                } else if self.clock >= self.limits.start_timeout {
+                } else if !joined && self.clock >= self.limits.start_timeout {
                     return TickOutcome::Close(self.end(Some(ErrorCode::MatchOver)));
                 }
                 TickOutcome::Snapshots {

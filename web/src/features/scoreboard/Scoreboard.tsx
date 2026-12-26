@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useState } from "react";
 import {
   IDLE_QUEUE,
@@ -133,7 +133,7 @@ function ScoreboardModal({
   return (
     <div className={`scoreboard-backdrop${queueVisible ? " below-queue" : ""}`}>
       <section
-        className={`scoreboard ${tone}`}
+        className={`scoreboard kit-panel ${tone}`}
         role="dialog"
         aria-modal="false"
         aria-labelledby="scoreboard-title"
@@ -162,7 +162,7 @@ function ScoreboardModal({
             reward arriving late) scrolls here: the footer's buttons never
             move (the user, 2026-12-21). */}
         <div className="scoreboard-body">
-          <div className="scoreboard-table-wrap">
+          <div className="scoreboard-table-wrap kit-well">
             <table className="scoreboard-table">
               <thead>
                 <tr>

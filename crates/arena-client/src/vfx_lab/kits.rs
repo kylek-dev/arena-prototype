@@ -89,6 +89,7 @@ pub(super) fn roster(
     assets: &Path,
     fighters: usize,
     female: &[Option<usize>],
+    (undead, hair): (bool, Option<usize>),
 ) -> Result<String, String> {
     let path = assets.join("character.json");
     let text =
@@ -107,19 +108,25 @@ pub(super) fn roster(
             } else {
                 look
             };
+            let ancestry = if undead && actor == 0 {
+                "undead"
+            } else {
+                "human"
+            };
             let kit = kits
                 .iter()
-                .find(|kit| kit["ancestry"] == "human" && kit["body"] == look.body)
-                .ok_or_else(|| format!("{}: no human {} kit", path.display(), look.body))?;
-            Ok(spec(kit, look))
+                .find(|kit| kit["ancestry"] == ancestry && kit["body"] == look.body)
+                .ok_or_else(|| format!("{}: no {ancestry} {} kit", path.display(), look.body))?;
+            Ok(spec(kit, look, hair.filter(|_| actor == 0)))
         })
         .collect::<Result<Vec<_>, String>>()?;
     Ok(json!({ "specs": specs }).to_string())
 }
 
 /// `renderSpec` for a look with no outfit pieces (the shipped kits have
-/// none): the chosen options' nodes and the uncovered body show.
-fn spec(kit: &Value, look: &Look) -> Value {
+/// none): the chosen options' nodes and the uncovered body show. `hair` is
+/// one of the kit's styles by its place, instead of the look's.
+fn spec(kit: &Value, look: &Look, hair: Option<usize>) -> Value {
     let list = |value: &Value| value.as_array().cloned().unwrap_or_default();
     let mut shown = list(&kit["regions"]);
     let mut parts: Vec<(Value, bool)> = Vec::new();
@@ -127,9 +134,15 @@ fn spec(kit: &Value, look: &Look) -> Value {
     for (group, options) in kit["groups"].as_object().into_iter().flatten() {
         let options = list(options);
         let wanted = look.options.iter().find(|(name, _)| name == group);
-        let chosen = options
-            .iter()
-            .find(|option| wanted.is_some_and(|(_, id)| option["id"] == *id))
+        let placed = hair
+            .filter(|_| group == "hair")
+            .and_then(|i| options.get(i));
+        let chosen = placed
+            .or_else(|| {
+                options
+                    .iter()
+                    .find(|option| wanted.is_some_and(|(_, id)| option["id"] == *id))
+            })
             .or_else(|| options.iter().find(|option| option["id"] == "none"))
             .or_else(|| options.first());
         if let Some(chosen) = chosen {
@@ -222,7 +235,7 @@ mod tests {
                     "{group} {id}"
                 );
             }
-            let parsed = crate::appearance::Spec::from_value(&spec(&kit, look)).unwrap();
+            let parsed = crate::appearance::Spec::from_value(&spec(&kit, look, None)).unwrap();
             assert_eq!(parsed.visible("Body_Head"), Some(true));
             assert_eq!(parsed.visible(look.options[0].1), Some(true));
             let hair = parsed

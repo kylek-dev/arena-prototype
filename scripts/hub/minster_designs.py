@@ -604,6 +604,8 @@ def black_minster():
             # Under the lowest of the game's ground markers (`close_designs.py`).
             top = 0.0 + (0.003 if (i + j) % 2 else 0.0)
             b.box((x0 + 0.006, y00 + 0.006, -0.3), (x0 + 2 * iw / cols - 0.006, y00 + (iy1 - y0) / rows_ - 0.006, top), FLOOR if (i + j) % 2 else DRESSED, bevel=0)
+    # The mortar in their joints, or they show black hairs.
+    b.box((-iw, y0, -0.3), (iw, iy1, -0.004), DRESSED, bevel=0)
     b.box((-pw / 2 - 0.3, FACE_Y - 0.12, -0.3), (pw / 2 + 0.3, y0 + 0.004, -0.003), DRESSED, bevel=0)
     for s in (-1, 1):
         b.box((s * 1.32 - 0.03, y0 + 0.1, 0.0), (s * 1.32 + 0.03, iy1 - 4.1, 0.005), DRESSED, bevel=0)
@@ -791,29 +793,24 @@ def forge_hall():
     for s in (-1, 1):
         f.profile(b, [(-0.05, lip - 1.5), (0.35, lip - 1.3), (0.5, lip - 0.8), (1.3, lip - 0.45), (1.45, lip - 0.12), (2.35, lip + 0.02), (-0.05, lip + 0.02)],
                   s * 2.2 - 0.24, s * 2.2 + 0.24, DRESSED, bevel=0.025)
-    b.box((-2.75, -out, lip), (2.75, 0.3, lip + 0.34), DRESSED, bevel=0.03)
-    b.box((-2.85, -out - 0.1, lip + 0.32), (2.85, 0.3, lip + 0.46), DRESSED, bevel=0.02)
-    courses = 9
+    b.box((-2.8, -out - 0.05, lip), (2.8, 0.3, lip + 0.46), DRESSED, bevel=0.03)
     foot, top = lip + 0.44, 9.4
-    at = lambda q: (2.62 - 1.5 * q, -out + 0.12 + (0.5 + out) * q, foot + (top - foot) * q)
-    for k in range(courses):
-        # Each course of slates laps the one under it, from the lip to the
-        # chimney's face, and runs back into the chimney.
-        (hx, y, z), (tx, ty, tz) = at(k / courses), at((k + 1) / courses)
-        hx, y, z = hx + 0.05, y - 0.05, z - 0.02
-        low = [Vector(p) for p in ((-hx, y, z), (hx, y, z), (hx, 2.6, z), (-hx, 2.6, z))]
-        high = [Vector(p) for p in ((-tx, ty, tz), (tx, ty, tz), (tx, 2.6, tz), (-tx, 2.6, tz))]
-        b.count += 1
-        low, high = [b.bm.verts.new(p) for p in low], [b.bm.verts.new(p) for p in high]
-        faces = [b.bm.faces.new(low[::-1]), b.bm.faces.new(high)] + [b.bm.faces.new((low[i], low[(i + 1) % 4], high[(i + 1) % 4], high[i])) for i in range(4)]
-        bmesh.ops.recalc_face_normals(b.bm, faces=faces)
-        b.tag(faces, SLATE)
+    at = lambda q: (2.67 - 1.5 * q, -out + 0.07 + (0.5 + out) * q, foot - 0.02 + (top - foot) * q)
+    # Its slates are the texture's alone: laps of real ones, lit from below by
+    # the forge, were bright hairs that came and went as the camera moved.
+    (hx, y, z), (tx, ty, tz) = at(0), at(1)
+    b.count += 1
+    low = [b.bm.verts.new(p) for p in ((-hx, y, z), (hx, y, z), (hx, 1.95, z), (-hx, 1.95, z))]
+    high = [b.bm.verts.new(p) for p in ((-tx, ty, tz), (tx, ty, tz), (tx, 1.95, tz), (-tx, 1.95, tz))]
+    faces = [b.bm.faces.new(low[::-1]), b.bm.faces.new(high)] + [b.bm.faces.new((low[i], low[(i + 1) % 4], high[(i + 1) % 4], high[i])) for i in range(4)]
+    bmesh.ops.recalc_face_normals(b.bm, faces=faces)
+    b.tag(faces, SLATE)
     # Lead rolls down the hips.
     for s in (-1, 1):
         p, q = at(0), at(1)
         rod(b, Vector((s * (p[0] + 0.03), p[1] - 0.03, p[2])), Vector((s * (q[0] + 0.03), q[1] - 0.03, q[2])), 0.07, IRON)
     for k in range(9):
-        frustum(b, (-2.4 + 0.6 * k, -out - 0.1), 0.05, 0.03, lip + 0.36, lip + 0.42, IRON, 6)
+        frustum(b, (-2.4 + 0.6 * k, -out - 0.05), 0.05, 0.03, lip + 0.36, lip + 0.42, IRON, 6)
     # Chains from the bay's ceiling.
     for x, y, links in ((-2.2, 0.9, 9), (-1.5, 1.7, 5), (1.2, 1.5, 7), (2.3, 0.8, 11), (0.2, 2.1, 6)):
         chain(b, x, y, head + 0.02, links)
@@ -874,12 +871,14 @@ def forge_hall():
             u = -reach + 0.5 + (2 * reach - 1.0) * k / (n - 1)
             if name != "front" and (k == 0 or k == n - 1):
                 continue
-            face.profile(b, [(-0.25, E + 0.1), (0.2, E + 0.1), (0.2, E + 1.0), (-0.25, E + 1.0)], u - 0.45, u + 0.45, WALL, bevel=0.015)
+            face.profile(b, [(-0.25, E), (0.2, E), (0.2, E + 1.0), (-0.25, E + 1.0)], u - 0.45, u + 0.45, WALL, bevel=0.015)
             face.profile(b, [(-0.3, E + 0.98), (0.25, E + 0.98), (0.25, E + 1.06), (-0.02, E + 1.22), (-0.3, E + 1.06)], u - 0.49, u + 0.49, DRESSED, bevel=0.012)
-    b.box((-W + 0.1, 0.1, E - 0.1), (W - 0.1, 2 * D - 0.1, E + 0.14), DRESSED, bevel=0)
+    # The roof lies a hand below its curb: a step of 2 cm there drew a line
+    # that came and went.
+    b.box((-W + 0.02, 0.02, E - 0.1), (W - 0.02, 2 * D - 0.02, E + 0.02), DRESSED, bevel=0)
     # The chimney: a tapering octagon keep with dark smoke slits, spiked.
     c = (0, 2.6)
-    frustum(b, c, 2.3, 1.75, E + 0.1, 9.2, WALL, 8)
+    frustum(b, c, 2.55, 1.75, E - 0.05, 9.2, WALL, 8)
     frustum(b, c, 1.9, 1.9, 9.15, 9.45, DRESSED, 8)
     frustum(b, c, 1.62, 1.35, 9.4, 13.2, WALL, 8)
     frustum(b, c, 1.4, 1.75, 13.1, 13.6, DRESSED, 8)
@@ -958,17 +957,17 @@ def mirror_shrine():
     # The plinth stops at the window.
     for x0, x1 in ((-W, -w / 2 - 0.44), (w / 2 + 0.44, W)):
         f.profile(b, [(-0.05, SKIRT), (0.16, SKIRT), (0.16, 0.5), (0.0, 0.7), (-0.05, 0.7)], x0, x1, DRESSED)
-    b.ring(path, [(-0.05, E - 0.34), (0.05, E - 0.34), (0.2, E - 0.16), (0.2, E + 0.05), (-0.05, E + 0.05)], DRESSED)
+    b.ring(path, [(-0.05, E - 0.34), (0.05, E - 0.34), (0.2, E - 0.16), (0.2, E + 0.14), (-0.05, E + 0.14)], DRESSED)
     gablet(f, b, 0, 2.95, 6.6, 11.1, -0.05, 0.26, wide=0.28, crockets=9, tip=0.9)
     f.prism(b, [(-1.4, E), (1.4, E), (0.0, 11.0)], -0.5, 0.02, WALL, bevel=0)
     quatrefoil(f, b, 0, 9.45, 0.42, -0.04, 0.1)
     for face in (Facade((-W, D, 0), -Y, -X), Facade((W, D, 0), Y, X)):
         light(face, b, cut, 0, 1.0, 1.8, 4.2, 1.0, 0.6, lights=1, blind=True)
-    b.box((-W + 0.05, 0.05, E - 0.05), (W - 0.05, 2 * D - 0.05, E + 0.16), DRESSED, bevel=0)
+    b.box((-W + 0.02, 0.02, E - 0.05), (W - 0.02, 2 * D - 0.02, E + 0.03), DRESSED, bevel=0)
     # The lantern: an open octagon of shafts, a cold light in it.
     up = 0.9
     c = (0, 2.6)
-    frustum(b, c, 1.95, 1.8, E + 0.1, up + 9.4, WALL, 8)
+    frustum(b, c, 1.95, 1.8, E - 0.05, up + 9.4, WALL, 8)
     frustum(b, c, 1.95, 1.85, up + 9.35, up + 9.6, DRESSED, 8)
     for k in range(8):
         a = 2 * math.pi * (k + 0.5) / 8
@@ -1142,15 +1141,16 @@ def precinct():
             corners[(c[0], c[1])] = True
         block(f, 0.0, length, -0.66, 0.0, 1.2)
     for (x, z) in sorted(corners):
-        # Taller corner piers, moulded and pinnacled.
+        # Taller corner piers, moulded and pinnacled. Their caps lie clear of the
+        # gatehouse plinth's, which are as high.
         sx = 0.28 * (1 if x > 0 else -1) if (x, z) != (0, 0) else 0
         cx, cy = x + sx, -z - (0.28 if z > 0 else -0.28)
         k = len(solids) % 7
         b.box((cx - 0.52, cy - 0.52, SKIRT), (cx + 0.52, cy + 0.52, 2.2), WALL, bevel=0.025)
         b.box((cx - 0.6, cy - 0.6, SKIRT), (cx + 0.6, cy + 0.6, 0.42), DRESSED, bevel=0.025)
-        b.box((cx - 0.62, cy - 0.62, 2.18), (cx + 0.62, cy + 0.62, 2.4), DRESSED, bevel=0.025)
+        b.box((cx - 0.62, cy - 0.62, 2.172), (cx + 0.62, cy + 0.62, 2.392), DRESSED, bevel=0.025)
         solids.append((cx - 0.52, cy - 0.52, 0, cx + 0.52, cy + 0.52, 2.4))
-        pinnacle(b, Vector((cx, cy, 2.4)), 0.3, 0.7, 1.2)
+        pinnacle(b, Vector((cx, cy, 2.392)), 0.3, 0.7, 1.2)
     wall_solids = []
     for index, (p, q) in enumerate(WALLS):
         f, length = inner_face(p, q)

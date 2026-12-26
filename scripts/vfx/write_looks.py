@@ -53,10 +53,10 @@ def helper(kind):
     return make
 
 
-def look(comment, role, tint, parts, clip=None, moments=None, decal=None, tether=None, **tables):
+def look(comment, role, tint, parts, clip=None, moments=None, decal=None, tether=None, covers=None, **tables):
     # `tables`: a look's other fields, written as given (`skin={...}`).
     return {'comment': comment, 'role': role, 'tint': tint, 'clip': clip,
-            'moments': moments or {}, 'parts': parts, 'decal': decal, 'tether': tether,
+            'moments': moments or {}, 'parts': parts, 'decal': decal, 'tether': tether, 'covers': covers,
             'tables': tables}
 
 
@@ -88,7 +88,7 @@ def write_look(name, made):
     text = comment(made['comment']) + f'[fx.{name}]\nrole = {value(made["role"])}\ntint = {value(tint)}\n'
     if made['clip']:
         text += f'clip = {value(made["clip"])}\n'
-    for key in ('decal', 'tether'):
+    for key in ('decal', 'tether', 'covers'):
         if made.get(key):
             text += f'{key} = {value(made[key])}\n'
     text += ''.join(f'{at} = {value(fields)}\n' for at, fields in moments.items())

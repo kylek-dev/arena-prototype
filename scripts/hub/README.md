@@ -126,12 +126,20 @@ Each build prints `TIME stage seconds` lines. On a 9800X3D the
 occlusion bake is about 20 s for a house, and the review renders about
 25 s (16 EEVEE samples; WSL renders EEVEE in software). The GPU did not
 help: CUDA baked the bakery's occlusion in 16 to 53 s, against 20 s on the
-CPU, with the Windows desktop and the game sharing the card. The `FLUSH` line it prints lists
-same-facing coplanar faces from different solids that share area (measured
-by clipping the two polygons, not by their bounding boxes); set
-`FLUSH_DETAIL=1` to print each pair's materials and extents. A few are
-hidden contacts (under a roof slab, inside a lantern); any other is
-flicker.
+CPU, with the Windows desktop and the game sharing the card.
+
+Two faces of different solids in one plane, looking the same way and
+overlapping, flicker as the camera moves. The build parts them itself
+(`flush_faces.py`): the lesser face sinks 3.5 mm or more into its own solid,
+masonry before dressed stone before ornament, then the smaller before the
+larger. The `SETTLED` line counts them, and a build that cannot part them
+fails. Lay a thing on another by 2.5 mm or more and it stays as designed.
+`tests/unit/test_hub_flush.py` looks through all models as they stand in the
+hub, where two may meet; it needs NumPy, which `scripts/check.sh` brings.
+Something else looks the same and no check finds it: a long ledge, lap or
+joint only 1 to 5 cm wide, lit or shaded unlike its surroundings, is under a
+pixel wide from 15 m and comes and goes. Give it to the texture, make it 8 cm
+or more, or fill the joint.
 
 ### Collision plans
 

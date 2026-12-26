@@ -38,6 +38,7 @@
     .custom-lobby,
     .movable-window,
     .match-ready,
+    .scoreboard,
     .loading-panel,
     .rt-BaseDialogContent,
     .rt-PopoverContent,
@@ -62,6 +63,7 @@
     .custom-lobby,
     .movable-window,
     .match-ready,
+    .scoreboard,
     .loading-panel,
     .rt-BaseDialogContent
   ) {
@@ -83,6 +85,7 @@
     .custom-lobby,
     .movable-window,
     .match-ready,
+    .scoreboard,
     .loading-panel,
     .rt-BaseDialogContent
   )::before {

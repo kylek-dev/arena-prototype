@@ -1,4 +1,5 @@
-import { Button, Text } from "@radix-ui/themes";
+import { Text } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useRef } from "react";
 import { PRIVACY_URL } from "../../domain/account";
 import { LOADING_ACCOUNT } from "../../runtime/account";
@@ -55,12 +56,13 @@ export function LauncherPage() {
         <div className="launcher-hero">
           <div className="launcher-page-enter">
             <div className="launcher-page-ways">
-              <Button ref={enter} size="4" onClick={enterGame}>
+              <Button ref={enter} size="4" className="kit-ornate" onClick={enterGame}>
                 Enter the game
               </Button>
               {!made && kits && (
                 <Button
                   size="4"
+                  className="kit-ornate"
                   variant="surface"
                   color="gray"
                   onClick={() => customizerVisible.set(true)}

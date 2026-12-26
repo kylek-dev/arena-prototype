@@ -4,12 +4,14 @@ import { useStore } from "../../state/store";
 import { interactUnit, unitRoster } from "../../runtime/commands";
 import { resolveUnit, type UnitTag } from "../../domain/units/tags";
 import type { Entity } from "../../domain/units/selection";
-import { useEffect, useMemo, type ComponentProps } from "react";
+import { type CSSProperties, useEffect, useMemo, type ComponentProps } from "react";
 import { Placed } from "../../ui/Placed";
 import { controlLabel, priorityControl } from "../../domain/units/auras";
 import { isAuraFrameRole, UnitAuras } from "../auras/UnitAuras";
 import { UnitFrame } from "./UnitFrame";
-import { PetFrames } from "./PetFrames";
+import { showsCombat } from "./CombatMark";
+import { PetFrames, PetSample } from "./PetFrames";
+import { PartsOf } from "./FramePart";
 import { SAMPLE_CAST } from "../cast-bar/PlayerCastBar";
 import { hoveredFrame } from "../../runtime/unit-hover";
 import { IDLE_QUEUE } from "../../domain/matchmaking";
@@ -86,7 +88,7 @@ function TaggedFrame({
         tag.startsWith("Opponent")
           ? `Target ${unit?.name ?? tag}`
           : `Target ${tag}: ${unit?.name ?? "—"}`
-      }${heldBy ? ` (${heldBy})` : ""}`}
+      }${heldBy ? ` (${heldBy})` : ""}${showsCombat(unit) ? ", in combat" : ""}`}
       onMouseEnter={() => hoveredFrame.set(unit ? tag : null)}
       onMouseLeave={() => {
         if (hoveredFrame.get() === tag) hoveredFrame.set(null);
@@ -216,28 +218,31 @@ export function Frames() {
                     classId: state.player.classId,
                   }
                 : {}),
-              // The attached player cast bar previews inside the player frame.
-              cast: role === "player" && castBarAttached ? SAMPLE_CAST : null,
+              cast: SAMPLE_CAST,
+              inCombat: true,
             }
           : liveUnit;
         return (
           <Placed
             key={role}
             id={role}
+            parts
             value={frames[role]}
             onChange={(l) => updateConfig((c) => ({ ...c, frames: { ...c.frames, [role]: l } }))}
           >
-            <TaggedFrame
-              tag={tag}
-              role={role}
-              unit={unit ?? null}
-              editing={editing}
-              selected={!!unit && unit.id === selectedId}
-              showCast={role !== "player" || castBarAttached}
-              portrait={frames[role].portrait !== false}
-            />
-            {/* The player's summons and companion (ADR 0111). */}
-            {role === "player" && !editing && <PetFrames />}
+            <PartsOf.Provider value={{ id: role, layout: frames[role], editing }}>
+              <TaggedFrame
+                tag={tag}
+                role={role}
+                unit={unit ?? null}
+                editing={editing}
+                selected={!!unit && unit.id === selectedId}
+                showCast={role !== "player" || castBarAttached}
+                portrait={frames[role].portrait !== false}
+              />
+              {/* The player's summons and companion (ADR 0111). */}
+              {role === "player" && (editing ? <PetSample /> : <PetFrames />)}
+            </PartsOf.Provider>
           </Placed>
         );
       })}
@@ -249,6 +254,8 @@ export function Frames() {
               health: Math.round(DEFAULT_HEALTH * 0.75),
               maxHealth: DEFAULT_HEALTH,
               ...SAMPLE_RESOURCE,
+              cast: SAMPLE_CAST,
+              inCombat: true,
             }))
           : state
             ? unitRoster(state, focused)[side].filter(
@@ -267,33 +274,41 @@ export function Frames() {
           <Placed
             key={side}
             id={side}
+            parts
             value={frames[side]}
             onChange={(l) => updateConfig((c) => ({ ...c, frames: { ...c.frames, [side]: l } }))}
           >
-            <div
-              className="opponent-list"
-              role="group"
-              aria-label={side === "team" ? "Team" : "Opponents"}
-            >
-              {units.map((unit, index) => (
-                <TaggedFrame
-                  key={unit.id}
-                  tag={frameTag(unit, side, index)}
-                  role={side === "team" ? "teammate" : "opponent"}
-                  unit={unit}
-                  editing={editing}
-                  selected={unit.id === selectedId}
-                  portrait={frames[side].portrait !== false}
-                />
-              ))}
-              {away.map((mate, index) => (
-                <PartyMate
-                  key={`party-${index}-${mate}`}
-                  handle={mate}
-                  portrait={frames[side].portrait !== false}
-                />
-              ))}
-            </div>
+            <PartsOf.Provider value={{ id: side, layout: frames[side], editing }}>
+              <div
+                className="opponent-list"
+                style={
+                  frames[side].gap === undefined
+                    ? undefined
+                    : ({ "--list-gap": `${frames[side].gap}px` } as CSSProperties)
+                }
+                role="group"
+                aria-label={side === "team" ? "Team" : "Opponents"}
+              >
+                {units.map((unit, index) => (
+                  <TaggedFrame
+                    key={unit.id}
+                    tag={frameTag(unit, side, index)}
+                    role={side === "team" ? "teammate" : "opponent"}
+                    unit={unit}
+                    editing={editing}
+                    selected={unit.id === selectedId}
+                    portrait={frames[side].portrait !== false}
+                  />
+                ))}
+                {away.map((mate, index) => (
+                  <PartyMate
+                    key={`party-${index}-${mate}`}
+                    handle={mate}
+                    portrait={frames[side].portrait !== false}
+                  />
+                ))}
+              </div>
+            </PartsOf.Provider>
           </Placed>
         );
       })}

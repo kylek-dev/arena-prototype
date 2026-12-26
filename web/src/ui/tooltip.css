@@ -5,17 +5,16 @@
   max-height: var(--radix-tooltip-content-available-height);
   overflow: auto;
   overflow-wrap: anywhere;
-  background: var(--gray-3);
+  background: var(--pal-obsidian-2);
   color: var(--gray-12);
-  border: 1px solid var(--gray-7);
-  border-radius: var(--radius-3);
-  box-shadow: var(--shadow-4);
+  border: 1px solid var(--pal-obsidian-7);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--pal-obsidian-1) 75%, transparent);
   padding: 14px;
   font-size: 12px;
   line-height: 1.5;
 }
 .tooltip-arrow {
-  fill: var(--gray-7);
+  fill: var(--pal-obsidian-7);
 }
 .unit-tooltip {
   width: 280px;

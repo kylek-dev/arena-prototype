@@ -558,7 +558,9 @@ impl Matchmaker {
                 reason: Refused::NotHost,
             }];
         }
-        if !settings.is_valid() {
+        // A map that is only for testing (ADR 0201) is refused like an
+        // unknown one.
+        if !settings.is_valid() || !settings.map.is_open() {
             return vec![Out::Refused {
                 conn,
                 reason: Refused::InvalidSettings,
@@ -793,6 +795,19 @@ mod tests {
         };
         assert_eq!(
             mm.set_lobby_settings(1, bad),
+            vec![Out::Refused {
+                conn: 1,
+                reason: Refused::InvalidSettings
+            }]
+        );
+        // A map that is only for testing (ADR 0201) cannot be chosen.
+        let testing = MatchSettings {
+            map: MapId::DrownedCathedral,
+            ..MatchSettings::default()
+        };
+        assert!(testing.is_valid() && !testing.map.is_open());
+        assert_eq!(
+            mm.set_lobby_settings(1, testing),
             vec![Out::Refused {
                 conn: 1,
                 reason: Refused::InvalidSettings

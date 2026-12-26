@@ -88,4 +88,18 @@ Asked for by the user, after approving the tabs: the rest of the interface, the 
 - **Friends** is one list under headings with counts (requests, online, offline, sent, blocked), so a row only says what its heading does not, with a search over all of it. Presence is a small cut stone.
 - A prompt opened from Settings lay behind it, since Settings became a floating window (ADR 0166): dialogs now lie over floating ones.
 
-Not in the kit yet: action bars and their tooltips, scoreboard, chat, combat log, custom lobby, launcher page. Texts in windows keep their size in pixels at every interface scale, as before, while Radix buttons grow. Lab: `web/dev/windows.html`.
+Texts in windows keep their size in pixels at every interface scale, as before, while Radix buttons grow. Lab: `web/dev/windows.html`.
+
+## The rest of the interface (2026-12-25)
+
+The user asked to "continue with the UI styling for each missing area". Built, pending the user's look; the list of parts is in [UI-REVIEW.md](../UI-REVIEW.md) (2026-12-25).
+
+- **`kit-plate`** is the ground of a small HUD part: the tooltip's stone in a button's plain rim, drawn over the part's own 1 px border, so nothing moved or grew. `--kit-lamp` lights it from below in the colour of its news. The clock, preparation, results, queue, match status, summons, loss of control, spectator bar, FPS display, combat log and death recap stand on it. No new picture was made.
+- **Chat and the combat log** are on screen for hours, so at rest their ground is plain near black at 90%, without texture. They were a see-through tint, unreadable over a bright arena.
+- **Action slots** are the kit's slot. Every state is a line inside the rim (`--slot-ring`): out of range or no target in ember with a red wash, not usable now in grey without a line, locked out in violet with the school's name, ready by a proc in bright gold with a glow, held in white. The icon stays recognisable under a cooldown.
+- **Every tooltip** (`Hint`) and the unit card wear `kit-tooltip`.
+- **Refused casts** stand on a band of dark that fades to both sides, not in a box.
+- **The scoreboard** is a window in the window frame; the outcome is told by its title and the light behind it, no longer by a coloured border.
+- **The character creator's** swatches are square and its view buttons a plate; the launcher page, the account menu and the match history use the kit's pieces.
+
+Lab: `web/dev/hud.html?show=…` (the parts are listed in `web/dev/hud-lab.tsx`).

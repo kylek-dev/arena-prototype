@@ -135,7 +135,6 @@ pub(crate) async fn run_bot(
     bot: u64,
     deadline: Instant,
     shared: Arc<Shared>,
-    layout: Arc<arena_sim::map::Layout>,
 ) -> Result<Totals, String> {
     let mut totals = Totals::default();
     let mut rng = Rng::new(scenario.seed ^ bot.wrapping_mul(0x9E37_79B9_7F4A_7C15));
@@ -160,7 +159,6 @@ pub(crate) async fn run_bot(
             seed: rng.next_u64(),
             reconnect_every: scenario.reconnect_every,
             away: scenario.away,
-            layout: layout.clone(),
             shared: shared.clone(),
         };
         let stats = bot::play(seat, deadline).await;

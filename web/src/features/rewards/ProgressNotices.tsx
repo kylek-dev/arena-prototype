@@ -95,7 +95,7 @@ function Notice({ notice }: { notice: ProgressNotice }) {
   }, [notice]);
   return (
     <section
-      className={`progress-notice ${notice.kind}`}
+      className={`progress-notice kit-tooltip ${notice.kind}`}
       role="status"
       aria-label={`${title(notice)}${notice.preview ? " (preview)" : ""}`}
     >
@@ -106,7 +106,7 @@ function Notice({ notice }: { notice: ProgressNotice }) {
         </span>
         <button
           type="button"
-          className="progress-notice-close"
+          className="progress-notice-close kit-close"
           aria-label="Dismiss"
           onClick={() => dismissNotice(notice.id)}
         >

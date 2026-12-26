@@ -2600,3 +2600,77 @@ async fn display_names_and_titles_are_chosen_at_the_door_within_their_rules() {
     );
     door.stop().await.unwrap();
 }
+
+/// Settings profiles at the door (ADR 0205): each account its own, kept
+/// byte for byte, saved only over the revision they were changed from, and
+/// gone with the account.
+#[tokio::test]
+async fn preferences_follow_the_account_and_never_overwrite_a_newer_save() {
+    if no_database() {
+        return;
+    }
+    let fake = Fake::default();
+    let provider = fake_provider(fake.clone()).await;
+    let (door, _) = door_tuned(
+        Origins::Only(vec!["https://arena.example.com".into()]),
+        provider,
+        |config| config.auth_burst = 100,
+    )
+    .await;
+    let addr = door.addr;
+    let erin = log_in_as(addr, &fake, "erin").await;
+    let wren = log_in_as(addr, &fake, "wren").await;
+    let read = |cookie: String, query: &'static str| async move {
+        let cookie = format!("Cookie: __Host-arena_session={cookie}\r\n");
+        let reply = request(addr, "GET", &format!("/api/preferences{query}"), &cookie).await;
+        assert_eq!(reply.status, 200);
+        serde_json::from_str::<serde_json::Value>(&reply.body).unwrap()
+    };
+    let save = |cookie: Option<String>, base: u64, text: String, origin: bool| async move {
+        let body = serde_json::json!({ "base": base, "preferences": text }).to_string();
+        post_json(addr, cookie.as_deref(), "/api/preferences", &body, origin).await
+    };
+    let erins = Some(erin.clone());
+    let none = serde_json::json!({ "revision": 0 });
+    assert_eq!(read(erin.clone(), "").await, none);
+
+    // Who may: only a session, and only our own page may save.
+    let guest = request(addr, "GET", "/api/preferences", "").await;
+    assert_eq!(guest.status, 401);
+    assert_eq!(save(None, 0, "{}".into(), true).await.0, 401);
+    assert_eq!(save(erins.clone(), 0, "{}".into(), false).await.0, 403);
+    // What: one JSON object of a sensible size.
+    for text in ["", "[]", "{", "{} {}", "null"] {
+        let (status, body) = save(erins.clone(), 0, text.into(), true).await;
+        assert_eq!((status, body["error"].as_str()), (422, Some("invalid")));
+    }
+    let long = format!("{{\"a\":\"{}\"}}", "x".repeat(256 * 1024));
+    let (status, body) = save(erins.clone(), 0, long, true).await;
+    assert_eq!((status, body["error"].as_str()), (413, Some("too_large")));
+    assert_eq!(read(erin.clone(), "").await, none);
+
+    let first = r#"{ "version":1, "x":0.30000000000000004, "n":"Größe" }"#;
+    let (status, body) = save(erins.clone(), 0, first.into(), true).await;
+    assert_eq!((status, body), (200, serde_json::json!({ "revision": 1 })));
+    let stored = read(erin.clone(), "").await;
+    assert_eq!(stored["revision"], 1);
+    assert_eq!(stored["preferences"].as_str(), Some(first));
+    assert!(stored["age"].as_u64().unwrap() < 60);
+    // A page that has this revision is not sent it again.
+    assert_eq!(
+        read(erin.clone(), "?have=1").await,
+        serde_json::json!({ "revision": 1 })
+    );
+    // Another account sees nothing of it.
+    assert_eq!(read(wren, "").await, none);
+
+    // A second device that has not seen the save gets it, and saves nothing.
+    let (status, body) = save(erins.clone(), 0, r#"{"b":2}"#.into(), true).await;
+    assert_eq!((status, body["error"].as_str()), (409, Some("changed")));
+    assert_eq!(body["preferences"].as_str(), Some(first));
+    assert_eq!(body["revision"], 1);
+    let (status, body) = save(erins, 1, r#"{"b":2}"#.into(), true).await;
+    assert_eq!((status, body), (200, serde_json::json!({ "revision": 2 })));
+    assert_eq!(read(erin, "").await["preferences"], r#"{"b":2}"#);
+    door.stop().await.unwrap();
+}

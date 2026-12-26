@@ -1,6 +1,7 @@
 //! `arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N]
 //!  [--allow-origin URL]... [--any-origin] [--trusted-proxy CIDR]...
-//!  [--connections-per-address N] [--countdown-seconds N] [--preparation-seconds N]`
+//!  [--connections-per-address N] [--countdown-seconds N] [--preparation-seconds N]
+//!  [--load-seconds N]`
 //!
 //! A match's preparation phase (ADR 0119) runs once every seat has joined:
 //! `--preparation-seconds` (`0` to `60`) or, without it, the combat data's
@@ -43,10 +44,13 @@ const MAX_ROUND_SECONDS: u64 = MAX_ROUND_TICKS / TICKS_PER_SECOND;
 const USAGE: &str = "usage: arena-world [--bind ADDR] [--dev] [--debug-json] [--drain-seconds N] \
 [--round-seconds N] [--spectator-delay-seconds N] [--max-spectators N] [--allow-origin URL]... \
 [--any-origin] [--trusted-proxy CIDR]... [--connections-per-address N] [--countdown-seconds N] \
-[--preparation-seconds N]";
+[--preparation-seconds N] [--load-seconds N]";
 /// The pre-round countdown when `--countdown-seconds` is not given, for a
 /// match with no preparation phase (ADR 0061, ADR 0119).
 const DEFAULT_COUNTDOWN_SECONDS: u64 = 5;
+/// How long a match waits for its players to load the map when
+/// `--load-seconds` is not given (ADR 0201); its preparation follows.
+const DEFAULT_LOAD_SECONDS: u64 = 45;
 /// How often a drain reports the matches it is waiting for.
 const DRAIN_REPORT: Duration = Duration::from_secs(10);
 
@@ -138,6 +142,7 @@ async fn run() -> Result<(), String> {
     let mut round_seconds = None;
     let mut spectator_delay_seconds: Option<u64> = None;
     let mut countdown_seconds = DEFAULT_COUNTDOWN_SECONDS;
+    let mut load_seconds = DEFAULT_LOAD_SECONDS;
     let mut preparation_seconds: Option<u64> = None;
     let mut max_spectators: Option<usize> = None;
     let mut allowed = Vec::new();
@@ -180,6 +185,14 @@ async fn run() -> Result<(), String> {
                     return Err("--spectator-delay-seconds must be between 0 and 60".into());
                 }
                 spectator_delay_seconds = Some(parsed);
+            }
+            "--load-seconds" => {
+                let value = args.next().ok_or(USAGE)?;
+                load_seconds = value
+                    .parse()
+                    .ok()
+                    .filter(|seconds| *seconds <= 60)
+                    .ok_or(format!("invalid --load-seconds {value}: expected 0 to 60"))?;
             }
             "--countdown-seconds" => {
                 let value = args.next().ok_or(USAGE)?;
@@ -262,6 +275,7 @@ async fn run() -> Result<(), String> {
     if let Some(delay) = spectator_delay_seconds {
         config.limits.spectator_delay = delay * TICKS_PER_SECOND;
     }
+    config.limits.load_timeout = load_seconds * TICKS_PER_SECOND;
     config.limits.countdown = countdown_seconds * TICKS_PER_SECOND;
     // The preparation phase (ADR 0119): the data's unless told otherwise.
     config.preparation_ticks = preparation_seconds.map_or_else(

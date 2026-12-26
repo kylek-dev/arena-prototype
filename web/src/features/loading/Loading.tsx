@@ -24,7 +24,7 @@ export function Loading() {
 
   if (ready && !failure) {
     return characterStatus === "failed" ? (
-      <p id="model-notice" className="model-notice" role="status">
+      <p id="model-notice" className="model-notice kit-plate" role="status">
         Your character could not be loaded. A stand-in is shown.
       </p>
     ) : null;

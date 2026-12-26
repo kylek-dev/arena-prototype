@@ -101,10 +101,10 @@ function PerformancePanel() {
     .map((ms, i) => `${(i * 240) / (stats.engine.graph.length - 1)},${y(ms)}`)
     .join(" ");
   return (
-    <aside id="debug" className="diagnostics" aria-label="Frame timing diagnostics">
+    <aside id="debug" className="diagnostics kit-plate" aria-label="Frame timing diagnostics">
       <div className="diagnostics-heading">
         <strong>{stats.fps === null ? "—" : Math.round(stats.fps)} browser FPS</strong>
-        <button type="button" onClick={resetFrameTiming}>
+        <button type="button" className="kit-button" onClick={resetFrameTiming}>
           Reset samples
         </button>
       </div>
@@ -158,6 +158,7 @@ function PerformancePanel() {
       <p>Rates: last 1 s. Statistics: last 3600 intervals per series.</p>
       <button
         type="button"
+        className="kit-button"
         aria-expanded={details}
         aria-controls="debug-state"
         onClick={() => setDetails(!details)}

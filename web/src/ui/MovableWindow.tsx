@@ -9,6 +9,7 @@ export function MovableWindow({
   close,
   className = "",
   anchor = { x: 0.5, y: 0.03 },
+  tabbed = false,
 }: {
   title: string;
   children: ReactNode;
@@ -16,19 +17,16 @@ export function MovableWindow({
   className?: string;
   /** Initial placement as fractions of the free space (see `layout`). */
   anchor?: { x: number; y: number };
+  /** Its children put a tab row (`kit-tabs`) on its top edge. The row then
+   * counts as part of the window, so it stays on the screen too. */
+  tabbed?: boolean;
 }) {
   const [value, setValue] = useState(() => layout(anchor.x, anchor.y));
   useWindowSound();
   const placement = useMovable(value, setValue, true);
 
-  return (
-    <aside
-      ref={placement.ref}
-      className={`movable-window kit-panel ${className}`}
-      style={placement.style}
-      aria-label={title}
-      data-keyboard-owner="true"
-    >
+  const content = (
+    <>
       <div className="window-heading kit-header">
         <div
           className="window-grip"
@@ -45,6 +43,18 @@ export function MovableWindow({
       </div>
       {/* Only the body scrolls, inside the window's stone frame. */}
       <div className="window-body">{children}</div>
+    </>
+  );
+
+  return (
+    <aside
+      ref={placement.ref}
+      className={`${tabbed ? "movable-tabbed" : "movable-window kit-panel"} ${className}`}
+      style={placement.style}
+      aria-label={title}
+      data-keyboard-owner="true"
+    >
+      {tabbed ? <div className="movable-window kit-panel kit-tabbed">{content}</div> : content}
     </aside>
   );
 }

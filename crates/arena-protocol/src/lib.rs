@@ -266,7 +266,10 @@ use serde::{Deserialize, Serialize};
 ///     each last (ADR 0167).
 /// 58: `WireAppearance.brow_color` (after `facial_hair_color`) and
 ///     `WireAppearance.muscle` (a percent, after `build`) (ADR 0181).
-pub const PROTOCOL_VERSION: u16 = 58;
+/// 59: the fair start (ADR 0201): `ClientMessage::Loaded` (variant 7), once
+///     a connection, when the client has the match's map on the screen, and
+///     `ServerMessage::Loading` (variant 13), who has.
+pub const PROTOCOL_VERSION: u16 = 59;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -823,6 +826,11 @@ pub enum ClientMessage {
     SetStats {
         stats: WireStats,
     },
+    /// This connection's client has loaded the match's map and can see it
+    /// (protocol 59, ADR 0201). It only decides when a waiting match starts:
+    /// nothing is gained by saying it too early. Ignored in a hub world,
+    /// from a spectator, and once the match runs.
+    Loaded,
 }
 
 /// Wire identifier for a spell: its [`SpellId`] index in the combat data
@@ -1312,6 +1320,16 @@ pub enum ServerMessage {
     /// has any (protocol 51). Each seat wears only its class's glows. Hub
     /// worlds carry the same in each `Member`.
     Cosmetics(Vec<Cosmetics>),
+    /// Matches: which seats have loaded the map, in server actor order
+    /// (`2..=MAX_FIGHTERS`, even), while the match waits for them (protocol
+    /// 59, ADR 0201). It starts when every seat has joined and loaded, or
+    /// `ticks` server ticks from now if every seat has joined by then (`0`:
+    /// as soon as they have; at most `MAX_COUNTDOWN_TICKS`). Sent to
+    /// everyone when the list changes and to each connection that attaches.
+    Loading {
+        loaded: Vec<bool>,
+        ticks: u16,
+    },
 }
 
 /// One free cast a player spent ([`ServerMessage::FreeCastsSpent`]).
@@ -4864,6 +4882,13 @@ impl ServerMessage {
             }
             Self::MemberLeft { id: 0 } => Err(DecodeError::OverLimit),
             Self::WorldDelta(delta) if delta.body.is_empty() => Err(DecodeError::OverLimit),
+            Self::Loading { loaded, ticks }
+                if !(2..=MAX_FIGHTERS).contains(&loaded.len())
+                    || !loaded.len().is_multiple_of(2)
+                    || *ticks > MAX_COUNTDOWN_TICKS =>
+            {
+                Err(DecodeError::Malformed)
+            }
             Self::Countdown { ticks } if !(1..=MAX_COUNTDOWN_TICKS).contains(ticks) => {
                 Err(DecodeError::OverLimit)
             }

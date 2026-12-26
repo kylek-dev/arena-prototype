@@ -20,9 +20,6 @@
   gap: 8px;
   padding: 8px 12px;
   color: var(--pal-gold-5);
-  background: var(--pal-night-2);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
   max-width: min(360px, calc(100vw - 32px));
 }
 .account-menu {
@@ -36,16 +33,11 @@
   align-items: center;
   gap: 6px;
   padding: 6px 10px;
-  color: var(--gray-12);
-  background: none;
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
   font: inherit;
   cursor: var(--cursor-game-set);
 }
-.account-menu-trigger:hover,
-.account-menu-trigger[aria-expanded="true"] {
-  background: var(--gray-3);
+.overlay-theme .account-menu-trigger[aria-expanded="true"] {
+  --kit-face: var(--kit-button-hover);
 }
 .account-menu-list {
   position: absolute;
@@ -54,28 +46,9 @@
   z-index: 2;
   display: grid;
   min-width: 200px;
-  padding: 4px;
-  background: var(--pal-night-2);
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-3);
-  box-shadow: var(--shadow-5);
 }
 .account-menu-list button {
-  padding: 8px 10px;
-  color: var(--gray-12);
-  text-align: left;
-  background: none;
-  border: 0;
-  border-radius: var(--radius-2);
-  font: inherit;
   cursor: var(--cursor-game-set);
-}
-.account-menu-list button:hover,
-.account-menu-list button:focus-visible {
-  background: var(--gray-4);
-}
-.account-menu-list button.danger {
-  color: var(--red-11);
 }
 .account-actions {
   display: flex;
@@ -129,16 +102,16 @@
   display: grid;
   gap: 6px;
 }
+/* A recess in the dialog's stone; the outcome colours its rim and word. */
 .history-match {
-  border: 1px solid var(--gray-6);
-  border-radius: var(--radius-2);
-  background: var(--pal-night-2);
+  border: 1px solid var(--pal-obsidian-6);
+  background: color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent);
 }
 .history-won {
-  border-color: color-mix(in srgb, var(--pal-leaf-4) 45%, var(--gray-6));
+  border-color: color-mix(in srgb, var(--pal-leaf-4) 45%, var(--pal-obsidian-6));
 }
 .history-lost {
-  border-color: color-mix(in srgb, var(--pal-ember-3) 45%, var(--gray-6));
+  border-color: color-mix(in srgb, var(--pal-ember-3) 45%, var(--pal-obsidian-6));
 }
 .history-match summary {
   display: grid;
@@ -197,7 +170,7 @@
   text-align: left;
 }
 .history-scores thead th {
-  color: var(--gray-10);
+  color: var(--gray-11);
   font-weight: 500;
 }
 .history-team th {

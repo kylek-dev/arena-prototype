@@ -22,6 +22,7 @@ mkdir -p web/public/pkg web/public/assets/characters
 python3 scripts/prepare_character.py
 mkdir -p web/public/assets/licenses
 cp assets/animations/LICENSE.txt web/public/assets/licenses/universal-strafes-MIT.txt
+cp crates/arena-client/src/spell_vfx/fx/slashfx-LICENSE.txt web/public/assets/licenses/slashfx-MIT.txt
 python3 scripts/prepare_weapon.py
 # Prepared CC0 textures are tracked; regenerate them with scripts/fetch_textures.py.
 rm -rf web/public/assets/textures

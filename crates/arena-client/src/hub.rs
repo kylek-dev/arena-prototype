@@ -479,6 +479,8 @@ fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
 pub(crate) fn load_models(
     mut commands: Commands,
     startup: Res<crate::startup::State>,
+    hub: Res<Hub>,
+    package: Option<Res<crate::map_package::Package>>,
     server: Res<AssetServer>,
     assets: Option<ResMut<HubAssets>>,
     waiting: Query<(Entity, &HubModel), Without<WorldAssetRoot>>,
@@ -490,7 +492,10 @@ pub(crate) fn load_models(
     if crate::loading::Settings::get().hub_models_after_arena() && !startup.ready() {
         return;
     }
-    if !assets.queue.is_empty() {
+    // Never beside an arena map (ADR 0201): a page reloaded into a match
+    // loads its character and that map, and the town only on returning.
+    let arena = package.is_some_and(|package| package.wanted());
+    if !assets.queue.is_empty() && (hub.active() || !arena) {
         assets.load_next(&server);
     }
     for (entity, model) in &waiting {
@@ -1029,6 +1034,7 @@ mod tests {
         .init_asset::<Image>()
         .init_asset::<StandardMaterial>()
         .init_resource::<crate::startup::State>()
+        .init_resource::<Hub>()
         .add_systems(Update, load_models);
         app.finish();
         app.cleanup();

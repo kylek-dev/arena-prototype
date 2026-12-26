@@ -142,8 +142,7 @@ export function Nameplates() {
             aria-hidden="true"
             style={
               {
-                left: `${x * 100}%`,
-                top: `${y * 100}%`,
+                translate: standsAt(x, y),
                 zIndex: depth.get(`name-${key}`),
                 ...(px === undefined ? {} : { "--name-scale": px / HEAD_NAME_FONT }),
               } as CSSProperties
@@ -155,6 +154,15 @@ export function Nameplates() {
       })}
     </div>
   );
+}
+
+/** Where a plate or name stands: a move from the screen's corner, on whole
+ * screen pixels so its letters stay sharp. A move is not laid out again at
+ * every frame, as `left` and `top` were (ADR 0204). */
+function standsAt(x: number, y: number, lift = 0): string {
+  const dots = window.devicePixelRatio || 1;
+  const px = (at: number) => `${Math.round(at * dots) / dots}px`;
+  return `${px(x * window.innerWidth)} ${px(y * window.innerHeight + lift)}`;
 }
 
 /** The font size (px) names over heads and on plates are drawn at, then scaled
@@ -231,9 +239,8 @@ function Nameplate({
       className={`nameplate ${friendly ? "friendly" : "enemy"}${summon ? " summon" : ""}${unit.disconnected ? " disconnected" : ""}${isLowHealth(unit, lowHealth) ? " low-health" : ""}${heal !== null ? " healing" : ""}`}
       style={
         {
-          left: `${x * 100}%`,
+          translate: standsAt(x, y, lift),
           zIndex: depth,
-          top: lift ? `calc(${y * 100}% + ${lift}px)` : `${y * 100}%`,
         } as CSSProperties
       }
       aria-label={`${unit.name}${unit.disconnected ? " (disconnected)" : ""} health ${formatAmount(unit.health)}/${formatAmount(unit.maxHealth)}${activeCast ? `, casting ${spellLabel(activeCast.spell)}` : ""}. ${spectating ? "Follow player" : friendly ? "Target; more options on Shift-right-click" : "Target; attack on right-click, more options on Shift-right-click"}`}

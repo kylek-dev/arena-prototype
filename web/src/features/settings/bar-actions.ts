@@ -7,7 +7,7 @@ import { updateConfig } from "../../state/config";
 export function addBar() {
   updateConfig((c) => {
     if (c.bars.length >= MAX_BARS) return c;
-    const bar = newBar(`bar-${crypto.randomUUID()}`);
+    const bar = newBar(`bar-${crypto.randomUUID()}`, c.bars.length);
     return {
       ...c,
       bars: [...c.bars, bar],

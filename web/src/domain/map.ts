@@ -27,6 +27,17 @@ export interface Pillar {
   z: number;
   width: number;
   depth: number;
+  /** Drawn height where it is not the venue's; a low cover. */
+  height?: number;
+}
+/** Plain walls round the floor instead of the stands: each side's height. */
+export type Walls = Record<Edge, number>;
+/** A rectangle of the floor drawn as still water; the rules ignore it. */
+export interface Water {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
 }
 export interface SpawnPoint {
   /** From the room's centre line, toward +X (north/south rooms) or +Z (west/east). */
@@ -75,6 +86,8 @@ export interface ArenaMap {
   pillars: Pillar[];
   rooms: Room[];
   venue: Venue;
+  walls?: Walls;
+  water?: Water[];
   props: MapProp[];
 }
 
@@ -150,6 +163,13 @@ export function parseMap(text: string): ArenaMap {
   numbers(raw.floor, ["width", "depth"], "floor");
   if (!Array.isArray(raw.pillars)) fail("pillar list");
   (raw.pillars as unknown[]).forEach((p) => numbers(p, ["x", "z", "width", "depth"], "pillar"));
+  for (const p of raw.pillars as Record<string, unknown>[])
+    if (p.height !== undefined && !isNumber(p.height)) fail("pillar height");
+  if (raw.walls !== undefined) numbers(raw.walls, EDGES, "walls");
+  if (raw.water !== undefined) {
+    if (!Array.isArray(raw.water)) fail("water list");
+    (raw.water as unknown[]).forEach((w) => numbers(w, ["x", "z", "width", "depth"], "water"));
+  }
   if (!Array.isArray(raw.rooms)) fail("room list");
   for (const room of raw.rooms as unknown[]) {
     numbers(room, ["offset", "width", "depth", "ceiling"], "room");
@@ -186,6 +206,8 @@ export function parseMap(text: string): ArenaMap {
     pillars: clean.pillars,
     rooms: clean.rooms,
     venue: clean.venue,
+    ...(clean.walls && { walls: clean.walls }),
+    ...(clean.water?.length && { water: clean.water }),
     props: (props as unknown[]).map((p) => {
       if (!isObject(p) || typeof p.model !== "string") throw new Error("Each prop needs a model.");
       numbers(p, ["x", "z"], "prop");
@@ -479,6 +501,7 @@ export function updatePillar(map: ArenaMap, index: number, patch: Partial<Pillar
       z: round(next.z),
       width: round(next.width),
       depth: round(next.depth),
+      ...(next.height !== undefined && { height: next.height }),
     };
   });
   return { ...map, pillars };
