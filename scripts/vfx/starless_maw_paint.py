@@ -9,7 +9,7 @@ starless-maw-data.png   linear: R height; G broad torn streaks, B fine threads.
                         G and B are not laid on the blade: the shader reads
                         them along the way things fall (across: which stream,
                         going round; down: how far along it, going round).
-starless-maw-air.png    1024 x 1024, sRGB curve: R threads, G grains of dust,
+starless-maw-air.png    1024 x 1024, sRGB curve: R broad smoke, G grains of dust,
                         B torn smoke, all three laid the same way and longer
 """
 import sys
@@ -65,6 +65,14 @@ def scratches(rng, high, wide):
     return out
 
 
+def cloud(rng, high, wide, down, across):
+    """Soft smoke drawn out downward, 0 to 1, no edge in it."""
+    n = sum(a * gaussian_filter(rng.normal(size=(high, wide)), (down * k, across * k), mode=ROUND) * k
+            for a, k in ((1.0, 1.0), (0.9, 0.5), (0.7, 0.25), (0.45, 0.12)))
+    n = (n - n.mean()) / n.std()
+    return np.clip(0.5 + n / 5, 0, 1)
+
+
 def main():
     piece = np.asarray(Image.open(sys.argv[1]).convert("RGB"), np.float32) / 255
     # The ground it lies on, out: its edges run a little ragged.
@@ -90,16 +98,15 @@ def main():
     save("starless-maw", "color", color)
     save("starless-maw", "data", np.dstack([0.5 + 1.3 * fine, rags, lines]))
     n = 1024
-    lines = threads(rng, n, n, 60, (0.12, 0.42), (2.0, 5.5), 4.0)
     dust = np.zeros((n, n), np.float32)
     for size, count, much in ((0.8, 2600, 0.6), (1.3, 700, 1.0)):
         dots = np.zeros((n, n), np.float32)
         dots[rng.integers(n, size=count), rng.integers(n, size=count)] = rng.random(count)
         dots = gaussian_filter(dots, (size * 2.4, size), mode=ROUND)
         dust = np.maximum(dust, much * dots / dots.max() * 1.6)
-    smoke = torn(rng, n, n, 60, 16, 0.2, 0.3)
+    smoke = cloud(rng, n, n, 120, 52), cloud(rng, n, n, 46, 24)
     dust *= 0.15 + 0.85 * torn(rng, n, n, 70, 24, 0.0, 0.25)
-    air = np.clip(np.dstack([lines, dust, smoke]), 0, 1)
+    air = np.clip(np.dstack([smoke[0], dust, smoke[1]]), 0, 1)
     save("starless-maw", "air", np.where(air <= 0.0031308, air * 12.92, 1.055 * air ** (1 / 2.4) - 0.055))
 
 
