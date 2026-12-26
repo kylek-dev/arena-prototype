@@ -7,6 +7,7 @@
 // height, G the steel's own grain, B scale rather than bare steel.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_functions::get_tag,
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
@@ -23,6 +24,16 @@ struct Inside {
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
+
+fn chance(n: f32) -> f32 {
+    return fract(sin(n * 12.9898 + 4.13) * 43758.547);
+}
+
+// A soft uneven line, 0 to 1.
+fn uneven_line(x: f32) -> f32 {
+    let k = floor(x);
+    return mix(chance(k), chance(k + 1.0), smoothstep(0.0, 1.0, x - k));
+}
 
 // The light of hot steel: dull red, cherry, orange, yellow, nearly white.
 fn hot(heat: f32) -> vec3<f32> {
@@ -57,7 +68,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let along = (ux.y * r1 + uy.y * r2) / select(area, 1e-12, abs(area) < 1e-12);
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
-    let t = globals.time;
+    let t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
 
     let data = textureSampleGrad(emissive_texture, emissive_sampler, uv, ux, uy);
     let art = textureSampleGrad(base_color_texture, base_color_sampler, uv, ux, uy).rgb;
@@ -79,10 +90,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let uneven = (cloudy.b - 0.75) * 0.35 + 0.04 * sin(uv.y * 13.0 + uv.x * 5.0);
     let place = in.uv_b.x;
     // 1 on the hot edge, 0 on the other.
-    let edge = 0.5 + 0.5 * in.uv_b.y * inside.extra.x;
+    let side = 0.5 + 0.5 * in.uv_b.y * inside.extra.x;
+    // On a long slim blade an even edge is a lamp: there the heat lies in long
+    // and short stretches, reaches in here and is nearly out there.
+    let slim = smoothstep(1.2, 1.6, in.uv.y / max(in.uv_b.x, 0.01));
+    // (Aslant and wavy, or it would be bands across the blade.)
+    let far = in.uv.y * 5.9375 + (1.0 - side) * (1.9 + 0.9 * sin(in.uv.y * 9.0)) + 2.0 * uneven;
+    let waves = 0.65 * uneven_line(far * 0.62 + 3.0 + 0.12 * sin(t * 0.21)) + 0.35 * uneven_line(far * 1.9 + 11.0);
+    let edge = side - slim * 0.42 * (1.0 - smoothstep(0.25, 0.7, waves)) * smoothstep(0.5, 1.0, side);
     let length_way = smoothstep(0.06, 0.6, place + uneven) * (1.0 - 0.3 * smoothstep(0.86, 1.0, place));
     let breath = 1.0 + 0.045 * sin(t * 1.3 + place * 8.0) * sin(t * 0.71 + 1.0 - place * 3.0);
-    let heat = clamp(length_way * (0.4 + 0.62 * pow(edge, 1.7)) * smoothstep(-0.12, 0.42, edge + uneven * 0.8) + uneven * 0.6 * length_way, 0.0, 1.05) * breath;
+    let heat = clamp(length_way * (0.4 + 0.62 * pow(edge, 1.7)) * smoothstep(-0.12, 0.42, edge + uneven * 0.8) + uneven * mix(0.6, 0.3, slim) * length_way, 0.0, 1.05) * breath;
     // Scale is colder than what it lies on; it thins and burns off where the
     // steel is hottest.
     let lid = scale * mix(1.0, 0.3, smoothstep(0.7, 1.0, heat)) * smoothstep(0.35, 0.62, data.r + 0.12);
@@ -106,7 +124,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     let glow = hot(seen) * inside.look.x;
     // The hot edge itself, thin and nearly white.
-    let line = vec3<f32>(2.2, 1.25, 0.42) * smoothstep(0.93, 1.0, edge) * smoothstep(0.55, 0.9, heat) * inside.look.y;
+    let line = vec3<f32>(2.2, 1.25, 0.42) * smoothstep(0.93 - 0.07 * slim * waves, 1.0, edge) * mix(1.0, smoothstep(0.35, 0.8, waves), slim) * smoothstep(0.55, 0.9, heat) * inside.look.y;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + glow + line, 1.0);

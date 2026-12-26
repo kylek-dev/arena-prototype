@@ -61,7 +61,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     let side = select(-1.0, 1.0, chance(me + 3.0) > 0.5);
     // Many small, few large.
     // (On a long slim blade they are larger beside it, or they are only specks.)
-    let size = wide * mix(0.85, 2.0, smoothstep(12.0, 20.0, length(blade) / max(wide, 1e-4))) * (0.14 + 0.5 * pow(chance(me + 4.0), 2.6));
+    let size = wide * mix(0.85, 1.5, smoothstep(12.0, 20.0, length(blade) / max(wide, 1e-4))) * (0.13 + 0.36 * pow(chance(me + 4.0), 2.2));
     let beat = globals.time * (2.2 + 2.0 * chance(me + 5.0)) + 6.283 * chance(me + 6.0);
     // Loose a moment on the edge, then up and off.
     let gone = smoothstep(0.08, 1.0, age);
@@ -86,7 +86,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.at = v.corner;
-    let which = floor(chance(me + 14.0) * 15.99);
+    // The curled ones, not the sheets that lie flat.
+    let pick = array<f32, 8>(3.0, 5.0, 6.0, 14.0, 15.0, 6.0, 14.0, 5.0);
+    let which = pick[u32(chance(me + 14.0) * 7.99)];
     out.cell = vec2<f32>(which % 4.0, floor(which / 4.0));
     out.face = cross(first, second);
     out.state = vec2<f32>(smoothstep(0.72, 1.0, age), chance(me + 15.0) * (1.0 - gone));
@@ -105,6 +107,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         * (0.65 + 0.35 * abs(dot(in.face, lights.directional_lights[0].direction_to_light)));
     let sky = lights.ambient_color.rgb * view.exposure;
     let red = max(painted.r - painted.g * 1.25, 0.0) * in.state.y;
-    let light = vec3<f32>(max(painted.g, 0.12)) * (sun + sky + 0.02) * air.look.x + vec3<f32>(1.0, 0.14, 0.015) * red * 9.0;
+    let light = vec3<f32>(max(painted.g * 0.62, 0.09)) * (sun + sky + 0.02) * air.look.x + vec3<f32>(1.0, 0.14, 0.015) * red * 9.0;
     return vec4<f32>(light, 1.0) * solid;
 }

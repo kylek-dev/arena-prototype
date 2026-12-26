@@ -9,6 +9,7 @@
 // than what lies in a gap.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
+    mesh_functions::get_tag,
     mesh_view_bindings::globals,
     pbr_bindings::{base_color_texture, base_color_sampler, emissive_texture, emissive_sampler},
     pbr_fragment::pbr_input_from_standard_material,
@@ -47,27 +48,35 @@ fn noise(p: vec2<f32>) -> f32 {
     );
 }
 
-// Where the river crosses the blade at each whole width along it: to and fro.
+// Where the river crosses the blade at each bend: to and fro, near and far.
 fn bend(k: f32) -> f32 {
-    return (0.05 + 0.19 * chance(vec2<f32>(k, 3.0))) * (1.0 - 4.0 * fract(k * 0.5));
+    return (0.03 + 0.22 * chance(vec2<f32>(k, 3.0))) * (1.0 - 4.0 * fract(k * 0.5));
 }
 
-fn swell(place: f32, at: f32) -> f32 {
-    let off = (place - at) / 0.065;
-    return exp(-off * off);
+// The bends do not come at even steps: long reaches and short ones.
+fn reach(y: f32) -> f32 {
+    return y + 0.42 * sin(y * 1.13 + 0.6) + 0.3 * sin(y * 0.47 + 2.0);
+}
+
+// A wide place in it: it drifts to and fro, fills and runs low.
+fn swell(place: f32, at: f32, long: f32, t: f32) -> f32 {
+    let off = (place - at - 0.035 * sin(t * 0.13 + at * 40.0)) / long;
+    return exp(-off * off) * (0.78 + 0.3 * sin(t * 0.31 + at * 23.0));
 }
 
 // How far inside the river a point is, below 0 on the rock beside it, in blade
 // widths. `p`: across from the middle, along from the guard.
-fn river(spot: vec2<f32>, place: f32) -> f32 {
+fn river(spot: vec2<f32>, place: f32, t: f32) -> f32 {
     // Broken banks, not brushed ones.
-    let p = spot + vec2<f32>(
+    var p = spot + vec2<f32>(
         (noise(spot * 5.0) - 0.5) * 0.12 + (noise(spot * 14.0 + 7.0) - 0.5) * 0.045,
         (noise(spot * 6.0 + 19.0) - 0.5) * 0.16,
     );
+    p.y = reach(p.y);
     let k = floor(p.y);
     let middle = mix(bend(k), bend(k + 1.0), p.y - k);
-    let pools = max(swell(place, 0.2), max(swell(place, 0.47), 0.75 * swell(place, 0.73)));
+    // One large, one long and lean, one small: not at even steps either.
+    let pools = max(swell(place, 0.16, 0.055, t), max(0.72 * swell(place, 0.5, 0.11, t), 0.9 * swell(place, 0.7, 0.04, t)));
     let wide = 0.032 + 0.115 * pools - 0.09 * smoothstep(0.86, 0.95, place);
     var inside_it = wide - abs(p.x - middle) * 0.85;
     // An arm from most bends, thinner the further out.
@@ -99,12 +108,25 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let dy = dpdy(in.world_position.xyz);
     // The plates shorter than the strip is laid: thicker lumps. Drawn together
     // here and out there, so that on a long blade none comes twice alike.
-    let uv = vec2<f32>(
+    var uv = vec2<f32>(
         in.uv.x + (0.05 * sin(in.uv.y * 4.1) + 0.09 * sin(in.uv.y * 1.7 + 0.8)) * (1.0 - abs(in.uv_b.y)),
         in.uv.y * 1.15 + 0.07 * sin(in.uv.y * 5.3 + 1.0) + 0.2 * sin(in.uv.y * 2.3),
     );
-    let ux = dpdx(uv);
-    let uy = dpdy(uv);
+    var ux = dpdx(uv);
+    var uy = dpdy(uv);
+    // The painting is shorter than a long blade. So the blade is broken into
+    // pieces of uneven length, each with its own part of it, turned over or not
+    // and larger or smaller; where two meet is one more crack.
+    let cut = in.uv.y * LONG * 0.42 + 0.5 * sin(in.uv.y * LONG * 0.5 + 1.0) + 0.09 * (noise(in.uv * vec2<f32>(6.0, 30.0)) - 0.5);
+    let piece = floor(cut);
+    let seam = smoothstep(0.012, 0.05, min(cut - piece, piece + 1.0 - cut));
+    let turned = select(1.0, -1.0, chance(vec2<f32>(piece, 21.0)) > 0.5);
+    // (Across never past the painting's own sides.)
+    let size = chance(vec2<f32>(piece, 22.0));
+    let larger = vec2<f32>(turned * mix(0.76, 0.96, size), mix(0.8, 1.2, size));
+    uv = (uv - vec2<f32>(0.5, 0.0)) * larger + vec2<f32>(0.5, chance(vec2<f32>(piece, 23.0)));
+    ux *= larger;
+    uy *= larger;
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -119,22 +141,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let along = (ux.y * r1 + uy.y * r2) / select(area, 1e-12, abs(area) < 1e-12);
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
-    let t = globals.time;
+    let t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
 
     // Down along the eye's ray until it meets rock.
     let slope = vec2<f32>(dot(-pbr.V, a), dot(-pbr.V, b)) / max(dot(pbr.V, normal), 0.55)
         * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w;
     // The same place in blade widths, and what a step into the gap is there.
     let spot = vec2<f32>(in.uv.x - 0.5, in.uv.y * LONG);
-    let into = slope * vec2<f32>(1.0, LONG);
+    let into = slope * vec2<f32>(turned, LONG);
     let place = in.uv_b.x;
     var at = in.uv;
     var deep = 0.0;
     var last = 0.0;
     var over = 0.0;
     for (var k = 0; k < STEPS; k++) {
-        let bank = 1.0 - smoothstep(-0.03, 0.01, river(spot + into * deep, place));
-        let floor_here = 0.72 - bank * textureSampleGrad(emissive_texture, emissive_sampler, uv + slope * deep, ux, uy).r;
+        let bank = 1.0 - smoothstep(-0.03, 0.01, river(spot + into * deep, place, t));
+        let floor_here = 0.72 - bank * seam * textureSampleGrad(emissive_texture, emissive_sampler, uv + slope * deep, ux, uy).r;
         if (floor_here <= deep) {
             // Between the last two steps, where they cross.
             let under = deep - floor_here;
@@ -150,7 +172,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let art = textureSampleGrad(base_color_texture, base_color_sampler, at, ux, uy).rgb;
     let rock = here.b;
 
-    let wet = river(spot + into * deep, place);
+    let wet = river(spot + into * deep, place, t);
     let beside = min(wet, 0.0);
     let stream = smoothstep(-0.006, 0.004, wet);
 
@@ -171,6 +193,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let grain = textureSampleGrad(base_color_texture, base_color_sampler,
         at * vec2<f32>(1.7, 2.3) + vec2<f32>(0.0, -t * 0.006), ux * 2.0, uy * 2.0).g;
     let surge = 0.5 + 0.5 * sin(t * 0.7 + flow.y * 1.9) * sin(t * 0.43 - flow.y * 0.8 + flow.x * 4.0);
+    // Heat comes down the seam in slow, uneven waves.
+    let pulse = 0.5 + 0.3 * sin(flow.y * 1.7 - t * 0.55) + 0.2 * sin(flow.y * 3.9 - t * 0.83 + 2.0);
     // Deep red at the banks, white-yellow in the middle of a wide place, and
     // dark scabs that drift on it.
     let scab = smoothstep(0.5, 0.68, skin + 0.1 * surge) * (1.0 - 0.45 * smoothstep(0.05, 0.12, wet));
@@ -179,7 +203,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let bed = smoothstep(0.5, 0.05, rock) * smoothstep(0.42, 0.12, here.r);
     let close = smoothstep(-0.26, -0.02, beside);
     let seep = max(here.g * 0.55, bed * (0.2 + 0.4 * surge * smoothstep(0.03, 0.2, grain))) * close * close;
-    let heat = max(run * (1.0 - 0.62 * scab) * (0.88 + 0.16 * surge) + (grain - 0.2) * 0.12 * stream, seep * (1.0 - stream));
+    let heat = max(run * (1.0 - 0.62 * scab) * (0.58 + 0.52 * pulse) + (grain - 0.2) * 0.12 * stream, seep * (1.0 - stream));
 
     // The rock's own relief; from afar it is smooth.
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
