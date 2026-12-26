@@ -22,7 +22,7 @@ struct Inside {
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(640.0, 4096.0);
 // How deep the hollow is, in strip widths.
-const DEEP: f32 = 0.10;
+const DEEP: f32 = 0.05;
 const STEPS: i32 = 18;
 // How much shorter the strip is laid along the blade: crystals stay chunky.
 const SHORT: f32 = 0.67;
@@ -41,9 +41,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // Every derivative first: browsers refuse one after a branch.
     let dx = dpdx(in.world_position.xyz);
     let dy = dpdy(in.world_position.xyz);
-    let strip = vec2<f32>(in.uv.x, in.uv.y * SHORT);
+    var strip = vec2<f32>(in.uv.x, in.uv.y * SHORT);
     let ux = dpdx(strip);
     let uy = dpdy(strip);
+    let torn = textureSample(base_color_texture, base_color_sampler, strip).a;
     var pbr = pbr_input_from_standard_material(in, is_front);
     // The blade's own faces, so that its ridge and bevels still part the light.
     let round = normalize(in.world_normal);
@@ -58,6 +59,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let along = (ux.y * r1 + uy.y * r2) / select(area, 1e-12, abs(area) < 1e-12);
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
+    // The point of any blade is bare steel, whatever part of the strip it gets:
+    // there the strip's own bare stretch is laid. The crust ends broken.
+    if in.uv_b.x + (torn - 0.8) * 0.05 > 0.90 {
+        strip = vec2<f32>(strip.x, 0.885 + (in.uv_b.x - 0.90) * 0.5);
+    }
     // From afar a pixel holds many facets.
     let texel = max(length(ux * TEXELS), length(uy * TEXELS));
     let near = smoothstep(9.0, 2.0, texel);
@@ -68,14 +74,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let first = textureSampleGrad(emissive_texture, emissive_sampler, strip, ux, uy).b;
     let ray = -pbr.V;
     // By the smooth surface, for at each small face the hollow would jump; and
-    // less along the blade than across it.
-    let down = vec2<f32>(dot(ray, a), dot(ray, b) * 0.2) / max(-dot(ray, round), 0.35) * shape * (1.0 - 0.85 * first);
+    // only across the blade: along it the steps would show as level rows.
+    let down = vec2<f32>(dot(ray, a), 0.0) / max(-dot(ray, round), 0.35) * shape * (1.0 - 0.85 * first);
     var at = strip;
     var over = 1.0;
     var last = 0.0;
     // By a softened height: on sharp steps the picture would tear.
-    let sx = ux * 4.0 + vec2<f32>(9.0 / TEXELS.x, 0.0);
-    let sy = uy * 4.0 + vec2<f32>(0.0, 30.0 / TEXELS.y);
+    let sx = ux * 4.0 + vec2<f32>(16.0 / TEXELS.x, 0.0);
+    let sy = uy * 4.0 + vec2<f32>(0.0, 44.0 / TEXELS.y);
     var gap = 1.0 - height(at, sx, sy);
     for (var k = 0; k < STEPS; k++) {
         if gap <= 0.0 { break; }
@@ -121,7 +127,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // The arena's sun is strong and warm: darker, and purer where it is clear.
     let gray = dot(art.rgb, vec3<f32>(0.3, 0.5, 0.2));
     let tone = mix(max(mix(vec3<f32>(gray), art.rgb, 1.5), vec3<f32>(0.0)) * (0.42 + 0.7 * gray),
-        art.rgb * (0.4 + 0.9 * gray) * vec3<f32>(0.94, 0.97, 1.0), rock);
+        mix(vec3<f32>(gray), art.rgb, mix(0.3, 0.62, near)) * (0.45 + 0.95 * gray) * vec3<f32>(0.94, 0.98, 1.04), rock);
     let bare = art.rgb * vec3<f32>(0.80, 0.84, 0.90);
     pbr.material.base_color = vec4<f32>(mix(tone * open * sky, bare, steel), 1.0);
     pbr.material.metallic = 0.92 * steel;
@@ -140,14 +146,14 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     // A dim light travels in the depth of the stone, from the guard to the
     // point and out, and then it is dark for a while. Each crystal takes it up
     // from inside in its own moment.
-    let round_trip = globals.time / 5.5;
+    let round_trip = globals.time / 4.0;
     let place = fract(round_trip) * 1.75 - 0.25;
     let own = data.a * 0.24 - 0.12;
     let from_it = (in.uv_b.x + own - place) / 0.13;
     let lit_by = exp(-from_it * from_it);
     let lamp = normalize(b * sign(place - in.uv_b.x) * 0.8 + normal * 0.6);
     let taken = 0.35 + 0.65 * max(dot(n, lamp), 0.0);
-    let inner = crystal * (lit_by * taken * (0.45 + 0.9 * smoothstep(0.2, 0.9, deep)) + 0.05 * smoothstep(0.3, 0.9, deep));
+    let inner = crystal * (lit_by * taken * (0.45 + 0.9 * smoothstep(0.2, 0.9, deep)) + (0.05 + 0.13 * (1.0 - near)) * smoothstep(0.2, 0.8, deep));
     let hue = art.rgb / max(max(art.r, max(art.g, art.b)), 0.08);
     let violet = mix(vec3<f32>(0.34, 0.09, 0.80), hue, 0.35);
 

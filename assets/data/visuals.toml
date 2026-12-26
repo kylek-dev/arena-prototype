@@ -447,14 +447,14 @@ veil = 0.9
 heart = 1.0
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.5, tall = 2.6, long = 2.6, open = 0.25, from = 0.04, extra = [1.0, 1.5, 7.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 3, air = 1.0, extra = [1.0, 2.7, 6.5, 0.0] }
 halo_width = 0.25
 rag = 0.75
 cover = 0.8
 torn = 0.8
 flow = 0.0
 pulse = [0.3, 0.6]
-trail = { emit = ["gw-whisper-wake"], speed = 7.5 }
+trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.004, range = 2.1, flicker = 0.15, flicker_rate = 0.8 }
 shed = [{ emit = ["gw-whisper-grains"], fog = true }]
 
@@ -532,9 +532,9 @@ rag = 0.8
 cover = 0.4
 torn = 0.75
 pulse = [0.2, 0.5]
-trail = { emit = ["gw-whet-sparks"], speed = 8.0 }
+trail = { emit = ["gw-no-wake"], speed = 8.0 }
 light = { brightness = 0.001, range = 1.2 }
-shed = [{ emit = ["gw-filings"], from = 0.3 }]
+shed = [{ emit = ["gw-filings"], from = 0.35 }]
 
 # Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
 # wet, a sick light where it is thin; it drips, and its fume sinks.
@@ -737,16 +737,16 @@ veil = 0.92
 heart = 1.0
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 1.0, cards = 15, air = 1.0, extra = [15.0, 0.5, 1.0, 1.0] }
+coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 3.0, long = 2.6, open = 0.35, from = 0.05, cards = 6, air = 1.0, extra = [19.0, 0.3, 1.0, 1.0] }
 halo_width = 0.26
 rag = 0.85
 cover = 0.8
 torn = 0.8
 pulse = [0.25, 0.4]
 dark = 0.15
-trail = { emit = ["gw-moon-wake"], speed = 7.5 }
+trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
-shed = [{ emit = ["gw-moon-haze"], fog = true }, { emit = ["gw-moon-grains"] }]
+shed = [{ emit = ["gw-moon-grains"] }]
 
 # Pale Procession (epic): dead fire in ragged tongues, torn off a blade
 # gone black, more smoke than flame; scraps of it rise and go out.
@@ -865,42 +865,6 @@ brightness = [0.75, 0.6, 0.4]
 alpha = [0.7, 0.5, 0.0]
 dissolve = [0.50, 0.66, 0.98]
 noise_scale = 8.0
-tail_dissolve = 0.85
-
-# Gray dust drawn out behind the silver.
-[emitters.gw-moon-wake]
-kind = "ribbon"
-sprite = "ribbon-ink"
-blend = "alpha"
-offset = [0.0, -0.2, 0.0]
-life = [0.16, 0.16]
-size = [0.36, 0.3, 0.16]
-tip = 0.12
-uv_metres = 0.5
-color = ["stone-7"]
-hot = "sky-8"
-brightness = [0.8, 0.6, 0.35]
-alpha = [0.65, 0.45, 0.0]
-dissolve = [0.52, 0.68, 0.98]
-noise_scale = 6.0
-tail_dissolve = 0.85
-
-# Powder snow torn off in a swing.
-[emitters.gw-whisper-wake]
-kind = "ribbon"
-sprite = "ribbon-ink"
-blend = "alpha"
-offset = [0.0, -0.2, 0.0]
-life = [0.16, 0.16]
-size = [0.4, 0.46, 0.42]
-tip = 0.12
-uv_metres = 0.28
-color = ["stone-7"]
-hot = "sky-8"
-brightness = [1.0, 0.85, 0.6]
-alpha = [0.75, 0.55, 0.0]
-dissolve = [0.46, 0.62, 0.98]
-noise_scale = 9.0
 tail_dissolve = 0.85
 
 # The same in soot, its edges just lit.
@@ -1164,43 +1128,41 @@ hot = "core"
 brightness = [0.5, 2.6, 3.4]
 cover = 0.3
 
-# The few sparks a fresh edge strikes from the air in a swing: a thin, broken
-# line, never a sheet.
-[emitters.gw-whet-sparks]
+# Nothing to be seen. A blade tears off more of what it sheds while it
+# swings, and it swings only where it has a trail (`weapon_glow.rs`).
+[emitters.gw-no-wake]
 kind = "ribbon"
 sprite = "ribbon-ink"
-offset = [0.0, -0.05, 0.0]
-life = [0.15, 0.15]
-size = [0.15, 0.10, 0.04]
+blend = "alpha"
+life = [0.05, 0.05]
+size = [0.01, 0.01]
 tip = 0.1
-uv_metres = 0.16
-color = ["gold-5"]
-hot = "white"
-brightness = [5.0, 3.4, 0.8]
-dissolve = [0.62, 0.76, 0.99]
-noise_scale = 7.0
-tail_dissolve = 0.9
-cover = 0.2
+uv_metres = 0.5
+color = ["obsidian-6"]
+hot = "obsidian-6"
+brightness = [0.0]
+alpha = [0.0]
+dissolve = [0.99]
 
-# A filing dropping off a fresh edge.
+# A white-hot spark off a fresh edge: one now and then, a few in a swing.
 [emitters.gw-filings]
 kind = "particles"
 sprite = "spark-streak"
 shape = "line"
-radius = 0.004
+radius = 0.02
 direction = "down"
-cone = 50.0
-rate = 2
-life = [0.12, 0.25]
-speed = [0.1, 0.35]
+cone = 70.0
+rate = 1.8
+life = [0.05, 0.13]
+speed = [0.5, 1.6]
 gravity = 3.0
 align = "velocity"
-stretch = 0.02
-size = [0.018, 0.008]
+stretch = 0.012
+size = [0.016, 0.006]
 size_jitter = 0.6
-color = ["stone-6"]
-hot = "core"
-brightness = [2.2, 0.8]
+color = ["sand-8"]
+hot = "white"
+brightness = [7.0, 2.5]
 
 # Bile falling a hand's breadth from the blade, more from its tip.
 [emitters.gw-venom-drops]
@@ -1394,28 +1356,6 @@ color = ["obsidian-8", "obsidian-6"]
 hot = "obsidian-8"
 brightness = [0.8]
 alpha = [0.95, 0.95, 0.0]
-
-# A deep midnight haze behind the moons' blade, darker than what is behind it.
-[emitters.gw-moon-haze]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-rate = 12
-life = [0.4, 0.5]
-speed = [0.01, 0.05]
-drag = 0.5
-align = "upright"
-size = [0.2, 0.22, 0.24]
-size_jitter = 0.35
-color = ["night-4", "night-3", "night-2"]
-hot = "night-5"
-wash = 0.3
-brightness = [0.9, 0.7, 0.5]
-alpha = [0.0, 0.26, 0.26, 0.0]
-nearer = -0.08
 
 # Grains of moon dust that hang and catch the cold light once.
 [emitters.gw-moon-grains]

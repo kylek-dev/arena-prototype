@@ -33,7 +33,7 @@ SIZE = (640, 4096)
 # How wide the agate is; where clusters stand on the edge, as parts of the
 # strip; how long the clusters' render is; which of them lie on the flat: where
 # in the render, where here (along, across), how large, which way.
-AGATE = 74.0
+AGATE = 60.0
 SHEET = 5.6
 CLUSTERS = [0.174, 0.23, 0.35, 0.43, 0.71, 0.75]
 FLATS = [(2.35, 0.300, 0.72, 0.62, 1), (1.9, 0.125, 0.25, 0.85, -1), (5.0, 0.655, 0.44, 0.72, -1)]
@@ -43,6 +43,12 @@ rng = np.random.default_rng(11)
 def noise(size, sigma):
     n = gaussian_filter(rng.normal(size=size), sigma, mode="wrap")
     return n / n.std()
+
+
+def soft(paint, cover, sigma):
+    """`paint` blurred within what `cover` covers."""
+    much = gaussian_filter(cover, sigma)[..., None]
+    return gaussian_filter(paint * cover[..., None], (sigma, sigma, 0)) / np.maximum(much, 1e-3)
 
 
 def quilt(pieces, patch=92, over=30):
@@ -157,6 +163,9 @@ def main():
     art = strip[:H]
     halves = [art, art[:, ::-1]]
     rims = [rim_of(h) for h in halves]
+    # One half is moved along, or the same crystals would stand side by side in
+    # level rows. Its seam falls where the steel is bare.
+    halves[1], rims[1] = (np.roll(v, int(0.9 * H), axis=0) for v in (halves[1], rims[1]))
     print("rims", [(round(r.min()), round(r.mean()), round(r.max())) for r in rims])
     thin = [int(np.percentile(r, 5)) - 6 for r in rims]
     rock = quilt([h[:, 6:t] for h, t in zip(halves, thin)], patch=min(92, min(thin) - 10), over=26)
@@ -165,7 +174,7 @@ def main():
     # off from it, a small one to the side, and a last vein.
     y = np.arange(H, dtype=np.float32)
     knots = np.array([0, 0.05, 0.09, 0.14, 0.21, 0.27, 0.32, 0.36, 0.385, 0.42, 0.50, 0.555, 0.585, 0.615, 0.65, 0.68, 0.72, 0.76, 0.80, 1.0]) * H
-    width = np.array([-90, -40, 170, 296, 330, 272, 226, 110, 16, 12, 10, 40, 160, 200, 110, 14, 9, 8, -80, -90.0])
+    width = np.array([-90, -40, 190, 320, 345, 310, 280, 190, 60, 20, 18, 130, 262, 312, 250, 96, 16, 10, -80, -90.0])
     middle = np.interp(y, np.array([0, 0.1, 0.2, 0.3, 0.37, 0.42, 0.47, 0.52, 0.57, 0.615, 0.67, 0.72, 0.77, 1.0]) * H,
                        W / 2 + np.array([0, -40, -14, 34, 70, 20, -70, -20, 90, 120, 60, -20, 30, 0.0]))
     width, middle = gaussian_filter1d(width, 1), gaussian_filter1d(middle, 22, mode="wrap")
@@ -217,7 +226,7 @@ def main():
     # steel (the sheet of Whetstone Gleam, darkened).
     f = y[:, None] / H
     side = np.abs(x - W / 2) / (W / 2)
-    point = np.interp(f, [0, 0.03, 0.31, 0.38, 0.49, 0.55, 0.59, 0.68, 0.76, 0.84, 0.97, 1.0], [0.0, -0.8, -0.5, 0.75, 1.1, 0.2, -0.5, -0.2, 0.7, 1.9, 1.9, 0.0])
+    point = np.interp(f, [0, 0.03, 0.31, 0.38, 0.49, 0.55, 0.59, 0.68, 0.76, 0.84, 0.97, 1.0], [0.0, -0.8, -0.5, 0.75, 1.0, 0.1, -0.5, -0.2, 0.7, 1.9, 1.9, 0.0])
     off = 0.62 * noise((H, W), (90, 60)) + 0.34 * noise((H, W), 24) + 0.16 * noise((H, W), 7) + 0.05 * noise((H, W), 2) + 2.5 * (side - 0.66) + 0.45 * (x < W / 2) + point
     off = np.minimum(off, (-d - 26) / 16)
     # Where clusters stand on the right edge it has held.
@@ -229,7 +238,7 @@ def main():
     sheet = np.vstack([sheet, sheet, sheet[:, ::-1]])[:H]
     worn = np.clip(0.5 + 0.5 * noise((H, W), (40, 26)), 0, 1)[..., None]
     rust = np.exp(-crust / 26.0)[..., None] * (0.4 + 0.6 * worn)
-    metal = sheet * (0.60 + 0.25 * worn) * (1 - rust * np.array([0.42, 0.58, 0.68])) * (1 - 0.62 * np.exp(-crust / 7.0))[..., None]
+    metal = sheet * (0.60 + 0.25 * worn) * (1 - rust * np.array([0.42, 0.50, 0.54])) * (1 - 0.62 * np.exp(-crust / 7.0))[..., None]
     lip = np.exp(-distance_transform_edt(steel < 0.5) / 7.0)[..., None]
     crusted = crusted * (1 + 0.28 * lip)
     crusted = crusted * (1 - steel[..., None]) + metal * steel[..., None]
@@ -288,6 +297,8 @@ def main():
         cover = cover * np.clip((foot - ragged) / 3, 0, 1)
         shade = (gaussian_filter(cover, 12) * np.clip(foot / 30, 0, 1))[..., None] * 0.6
         paint = np.clip(look[0][..., :3], 0, 1)
+        # Glass throws hard black and white stripes: half of that is enough.
+        paint = 0.45 * paint + 0.55 * soft(paint, cover, 11)
         paint = np.where(paint <= 0.0031308, paint * 12.92, 1.055 * np.maximum(paint, 1e-6) ** (1 / 2.4) - 0.055)
         c = cover[..., None]
         color[here] = color[here] * (1 - shade) * (1 - c) + paint * c

@@ -255,7 +255,7 @@ def render(samples):
 
 def pack():
     from PIL import Image
-    from scipy.ndimage import distance_transform_edt
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
 
     def load(name):
         return np.asarray(Image.open(WORK / f"{name}.png").convert("RGBA"), np.float32) / 255
@@ -268,6 +268,9 @@ def pack():
     cover = facing[..., 3:]
     halves = []
     rgb = np.clip(color[..., :3], 0, 1)
+    # Glass throws hard black and white stripes: half of that is enough.
+    much = np.maximum(gaussian_filter(cover, (11, 11, 0)), 1e-3)
+    rgb = 0.45 * rgb + 0.55 * gaussian_filter(rgb * cover, (11, 11, 0)) / much
     look = np.dstack([facing[..., 0], facing[..., 2], clear[..., 0]])
     alpha = small(cover)
     # The sheet's top is empty: a texture held at its end would draw it on.
