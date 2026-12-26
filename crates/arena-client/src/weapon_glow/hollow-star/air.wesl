@@ -87,7 +87,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         let moved = (heel + blade * place - was) / max(globals.delta_time, 0.004);
         let late = moved * (0.010 + 0.005 * c);
         middle -= late * min(1.0, 0.20 * long / max(length(late), 1e-4));
-        let shows = smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.86, age) * (1.0 - 0.8 * smoothstep(9.0, 18.0, length(moved)));
+        let shows = smoothstep(0.0, 0.14, age) * smoothstep(1.0, 0.86, age) * (1.0 - 0.25 * smoothstep(14.0, 32.0, length(moved)));
         // Its bright side to the split.
         let which = select(0.0, 1.0, q.w > 0.45);
         let roll = (q.w - 0.5) * 1.3 + (age - 0.5) * 0.16;

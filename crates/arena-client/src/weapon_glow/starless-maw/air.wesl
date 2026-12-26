@@ -114,7 +114,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         // Across from the blade, and before it (below 0 behind).
         out.at = vec2<f32>(at.x * sin(lean) + at.y * cos(lean) * open, at.y * sqrt(1.0 - open * open)) * reach / wide;
         out.now = vec4<f32>(2.0, seed, wide / reach, 0.0);
-        out.lag = vec4<f32>(lag, 1.0 - 0.75 * smoothstep(9.0, 18.0, speed), k);
+        out.lag = vec4<f32>(lag, 1.0 - 0.25 * smoothstep(14.0, 32.0, speed), k);
         return out;
     }
     if (v.card.x < 0.5) {
