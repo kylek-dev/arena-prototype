@@ -1179,20 +1179,21 @@ hot = "white"
 brightness = [0.0, 2.5, 5.0]
 nearer = 0.02
 
-# What a swing of it leaves: a dark rag, its lips just gold.
+# What a swing of it leaves: a dark scrap right behind the point, its lips
+# just gold.
 [emitters.gw-star-rag]
 kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
-offset = [0.0, -0.22, 0.0]
-life = [0.1, 0.1]
-size = [0.22, 0.16, 0.06]
-tip = 0.15
+offset = [0.0, -0.1, 0.0]
+life = [0.04, 0.04]
+size = [0.05, 0.03, 0.0]
+tip = 0.5
 uv_metres = 0.25
 color = ["accent"]
 hot = "glow"
 brightness = [2.0, 1.4, 0.5]
-alpha = [0.8, 0.6, 0.0]
+alpha = [0.4, 0.2, 0.0]
 dissolve = [0.5, 0.68, 0.98]
 noise_scale = 8.0
 edge = 0.5
