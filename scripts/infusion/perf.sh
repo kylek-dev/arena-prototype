@@ -4,8 +4,8 @@
 # sheets are in. Close up and swinging, the dearest view, or as asked.
 #   PORT=8031 GLOW=glow-thunder-vein scripts/infusion/perf.sh OUTDIR [CASE ...]
 # CASE is NAME:WEAPON:MOTION:far (far: the game's camera; may be left out).
-# Prints mean/95% ms a take, writes perf.jpg and how much of the picture the
-# infusion changed: a cheap number with nothing on the screen proves nothing.
+# Prints mean/95% ms a take, writes perf.jpg (then held still) and how much of
+# the picture the infusion changed: a cheap number with nothing on the screen proves nothing.
 [[ "${INFUSION_ON_CARD:-}" == 1 ]] || { source "$(dirname "$0")/lab.sh"; rm -rf "$work"; trap - EXIT; INFUSION_ON_CARD=1 on_card "$0" "$@"; exit; }
 source "$(dirname "$0")/lab.sh"
 out="${1:?OUTDIR}"; shift

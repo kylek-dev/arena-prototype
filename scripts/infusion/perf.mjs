@@ -1,4 +1,4 @@
-import { browser, job, lab } from "./lab.mjs";
+import { browser, faults, job, lab } from "./lab.mjs";
 
 const b = await browser("--disable-gpu-vsync", "--disable-frame-rate-limit");
 const take = (frame) =>
@@ -29,8 +29,11 @@ for (const renderer of ["webgpu", "webgl2"])
         said.push(`${mean.toFixed(2)}/${t[Math.floor(t.length * 0.95)].toFixed(1)}`);
         await page.waitForTimeout(200);
       }
+      // Held still for the proof: two swings are never in the same place.
+      await page.getByText("Still", { exact: true }).click();
+      await page.waitForTimeout(1500);
       await page.screenshot({ path: `p-${renderer}-${name}-${kind}.png` });
-      console.log(renderer, name, kind, "mean/95% ms:", said.join("  "), page.bad.length ? page.bad : "");
+      console.log(renderer, name, kind, "mean/95% ms:", said.join("  "), await faults(page));
       await page.close();
     }
 await b.close();

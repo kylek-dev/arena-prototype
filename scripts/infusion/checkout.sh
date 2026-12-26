@@ -40,7 +40,7 @@ if [[ ! -d "$dir" ]]; then
   cp -al "$(readlink -f "$root/node_modules")" "$dir/node_modules"
   rm -rf "$dir"/node_modules/{.vite,.vite-temp,.vitest-cache}
   # Real copies: the builds copy over these files in place.
-  cp -rn "$root/web/public/." "$dir/web/public/"
+  cp -r --update=none "$root/web/public/." "$dir/web/public/"
 fi
 stop
 cd "$dir"

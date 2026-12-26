@@ -1,5 +1,5 @@
 import { mkdirSync } from "node:fs";
-import { browser, job, lab } from "./lab.mjs";
+import { browser, faults, job, lab } from "./lab.mjs";
 
 // A browser for each: pages of one browser wait for each other.
 const film = async ({ label, ...look }, n) => {
@@ -20,7 +20,7 @@ const film = async ({ label, ...look }, n) => {
       clip: { x: 300, y: 30, width: 800, height: 970 },
     });
   }
-  console.log(label, page.bad.length ? page.bad : "no errors");
+  console.log(label, await faults(page));
   await b.close();
 };
 await Promise.all(job.scenes.map(film));
