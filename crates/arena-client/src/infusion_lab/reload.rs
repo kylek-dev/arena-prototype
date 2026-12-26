@@ -37,7 +37,12 @@ struct Source {
     built: &'static str,
 }
 
-const SHADERS: [Source; 3] = [
+const SHADERS: [Source; 4] = [
+    Source {
+        path: "crates/arena-client/src/weapon_glow/fringe.wesl",
+        embedded: "embedded://arena_client/weapon_glow/fringe.wesl",
+        built: include_str!("../weapon_glow/fringe.wesl"),
+    },
     Source {
         path: "crates/arena-client/src/weapon_glow/rime.wesl",
         embedded: "embedded://arena_client/weapon_glow/rime.wesl",

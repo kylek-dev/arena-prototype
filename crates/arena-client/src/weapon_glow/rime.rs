@@ -17,7 +17,7 @@ use bevy::{
     shader::ShaderRef,
 };
 
-use super::{Part, needles};
+use super::Part;
 use crate::spell_vfx::glows::Rime;
 
 /// The strip's length over its width, and how much longer it is drawn so
@@ -124,9 +124,8 @@ impl Strip {
 /// `to_weapon`, a hair off the steel
 /// and with the strip laid on it: first where on the strip, then how far along
 /// the blade and on which side of its middle. Its open foot goes on into the
-/// guard, and `rime`'s needles stand on its edges: on their second coordinates
-/// the side is 2 at the foot to 3 at the tip, or as much below 0.
-pub(super) fn mesh(mut blade: Mesh, to_weapon: Mat4, part: &Part, rime: &Rime) -> Option<Mesh> {
+/// guard.
+pub(super) fn mesh(mut blade: Mesh, to_weapon: Mat4, part: &Part) -> Option<Mesh> {
     let wide = part
         .widths
         .iter()
@@ -161,13 +160,7 @@ pub(super) fn mesh(mut blade: Mesh, to_weapon: Mat4, part: &Part, rime: &Rime) -
         .zip(&normals)
         .map(|(p, n)| (Vec3::from(*p) + Vec3::from(*n) * OFF).to_array())
         .collect();
-    let from_weapon = to_weapon.inverse();
-    let down = from_weapon.transform_vector3(part.way() * -SINK);
-    let on_weapon: Vec<Vec3> = at
-        .iter()
-        .map(|p| to_weapon.transform_point3(Vec3::from(*p)))
-        .collect();
-    let grown = needles::grow(&on_weapon, &corners, part, rime);
+    let down = to_weapon.inverse().transform_vector3(part.way() * -SINK);
     for [a, b] in foot(&steel, &corners, &on_blade) {
         let first = at.len() as u32;
         for k in [a, b] {
@@ -181,19 +174,6 @@ pub(super) fn mesh(mut blade: Mesh, to_weapon: Mat4, part: &Part, rime: &Rime) -
             on_blade.push(on_blade[k]);
         }
         corners.extend([b, a, first, b, first, first + 1]);
-    }
-    for (k, needle) in grown.iter().enumerate() {
-        for face in needles::faces(needle, k as u32) {
-            let [a, b, c] = face.map(|(p, _)| from_weapon.transform_point3(p));
-            let normal = (b - a).cross(c - a).normalize_or(Vec3::Y).to_array();
-            for (p, (_, up)) in [a, b, c].into_iter().zip(face) {
-                corners.push(at.len() as u32);
-                at.push(p.to_array());
-                normals.push(normal);
-                on_strip.push([needle.side * 0.48 + 0.5, needle.along * run]);
-                on_blade.push([needle.along, needle.side * (2.0 + up)]);
-            }
-        }
     }
     blade.insert_attribute(Mesh::ATTRIBUTE_POSITION, at);
     blade.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
@@ -237,21 +217,12 @@ fn pairs(mesh: &Mesh, attribute: bevy::mesh::MeshVertexAttribute) -> Option<Vec<
 mod tests {
     use super::*;
 
-    const BARE: Rime = Rime {
-        light: 1.0,
-        edge: 1.0,
-        relief: 1.0,
-        depth: 1.0,
-        needles: 0.0,
-        long: 1.0,
-    };
-
     #[test]
     fn the_strips_edges_lie_on_the_blades_and_it_stands_off_the_steel() {
         let steel = Mesh::from(Cuboid::new(0.01, 0.3, 0.04)).translated_by(Vec3::Y * 0.25);
         let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
         let blade = super::super::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
-        let ice = mesh(blade, Mat4::IDENTITY, &part, &BARE).unwrap();
+        let ice = mesh(blade, Mat4::IDENTITY, &part).unwrap();
         let at = ice
             .attribute(Mesh::ATTRIBUTE_POSITION)
             .unwrap()
@@ -290,7 +261,7 @@ mod tests {
             let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
             let blade = super::super::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
             let before = blade.indices().unwrap().len();
-            let ice = mesh(blade, Mat4::IDENTITY, &part, &BARE).unwrap();
+            let ice = mesh(blade, Mat4::IDENTITY, &part).unwrap();
             let at = ice
                 .attribute(Mesh::ATTRIBUTE_POSITION)
                 .unwrap()
