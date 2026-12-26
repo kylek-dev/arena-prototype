@@ -2,7 +2,7 @@
 // scraps of burning gold leaf in the air (ADR 0200, `air.rs`). Its painting
 // (scripts/vfx/vigil_dawn_pack.py): over, eight scraps on black; under, four
 // rays from their root out, R the ray, G the dust in it.
-import bevy_pbr::render::mesh_functions::{get_world_from_local, get_tag};
+import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
@@ -37,7 +37,8 @@ struct VertexOutput {
     @location(2) @interpolate(flat) life: f32,
 };
 
-const RAYS: i32 = 9;
+const RAYS: i32 = 11;
+const MANY: i32 = 9;
 // Where the light in the cracks is strongest, as the pack script prints it:
 // how many strips along the blade (0 to 2), which side of its middle, how
 // strong.
@@ -75,28 +76,36 @@ fn vertex(v: Vertex) -> VertexOutput {
     if i32(v.card.x) < RAYS {
         // `var`: WebGL2 reads no constant array at a changing place.
         var cracks = CRACKS;
-        let crack = cracks[i32(v.card.x)];
-        let place = crack.x * STRIP * 2.0 * wide / max(long, 1e-3);
-        let root = heel + blade * place + over * crack.y;
+        // Those that lie on this blade, clear of its point.
+        let run = STRIP * 2.0 * wide / max(long, 1e-3);
+        var on_it = 1;
+        for (var k = 1; k < MANY; k++) {
+            on_it += select(0, 1, cracks[k].x * run < 0.86);
+        }
+        let k = i32(v.card.x);
+        let crack = cracks[k % on_it];
+        let place = clamp(crack.x * run + 0.07 * (chance(own + 6.0) - 0.5), 0.02, 0.9);
+        let root = heel + blade * place + over * crack.y * 0.6;
         let eye = normalize(view.world_position - root);
         let out_way = cross(eye, blade);
         let side = out_way / max(length(out_way), 1e-5);
         let up = normalize(cross(side, eye));
-        // Out over the nearer edge, over the other from a crack by the middle; on
-        // toward the point; it drifts slowly.
-        let left = select(-1.0, 1.0, dot(over, side) * crack.y * (abs(crack.y) - 0.405) > 0.0);
-        let angle = left * (0.62 + 0.75 * chance(own) + 0.16 * sin(t * (0.11 + 0.08 * chance(own + 1.0)) + own));
+        // By turns to either side, leaning on toward the point; they drift.
+        let left = select(-1.0, 1.0, (k + k / on_it) % 2 == 0);
+        let angle = left * (0.45 + 0.85 * chance(own) + 0.14 * sin(t * (0.11 + 0.08 * chance(own + 1.0)) + own));
         let along = up * cos(angle) + side * sin(angle);
         let beside = side * cos(angle) - up * sin(angle);
-        let reach = min(long * 0.8, air.extra.y) * (0.35 + 0.65 * chance(own + 2.0)) * (0.92 + 0.08 * sin(t * 0.37 + own));
-        let half = reach * (0.2 + 0.34 * chance(own + 3.0));
-        // Behind the blade, so that it stays clear; none off a short one.
-        let there = select(0.0, 1.0, place < 0.86);
-        world = root - eye * wide * 0.5 + (along * reach * (v.corner.x * 0.5 + 0.5) + beside * half * v.corner.y) * there;
+        let reach = min(long * 0.6, air.extra.y) * (0.5 + 0.5 * chance(own + 2.0));
+        let half = reach * (0.3 + 0.3 * chance(own + 3.0));
+        // Behind the blade, so that it stays clear.
+        world = root - eye * wide * 0.5 + along * reach * (v.corner.x * 0.5 + 0.5) + beside * half * v.corner.y;
+        // A swing or a run leaves them behind: they fade until it rests.
+        let was = (get_previous_world_from_local(v.instance) * vec4<f32>(v.heel + v.blade * 0.6, 1.0)).xyz;
+        let calm = 1.0 - smoothstep(0.7, 2.4, distance(was, heel + blade * 0.6) / max(globals.delta_time, 0.002));
         out.card = 8.0 + floor(chance(own + 4.0) * 3.99);
-        // Never all at once.
-        let breath = 0.5 + 0.5 * sin(t * (0.22 + 0.2 * chance(own + 5.0)) + own * 3.0);
-        out.life = crack.z * 1.35 * smoothstep(0.05, 0.75, breath);
+        // Each comes and goes at its own pace.
+        let breath = 0.5 + 0.5 * sin(t * (0.3 + 0.35 * chance(own + 5.0)) + own * 3.0);
+        out.life = calm * (0.25 + 0.75 * chance(own + 7.0)) * (0.15 + 0.85 * breath);
     } else {
         let turn = t / (3.6 + 2.8 * chance(own)) + chance(own + 1.0);
         let round = floor(turn);
@@ -138,7 +147,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let hue = mix(vec3<f32>(1.0, 0.8, 0.48), vec3<f32>(1.0, 0.62, 0.24), in.at.x * 0.5 + 0.5);
         let ray = (painted.r * 2.6 + painted.g * 2.0) * in.life * air.extra.w;
         // It hides a little: over pale stone light alone is not seen.
-        return vec4<f32>(hue * ray * 1.8 * air.look.x, min(ray * 0.25, 0.35));
+        return vec4<f32>(hue * ray * 1.25 * air.look.x, min(ray * 0.2, 0.25));
     }
     let l = in.life - 2.0;
     let thick = max(painted.r, max(painted.g, painted.b));

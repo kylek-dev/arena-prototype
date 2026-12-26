@@ -21,8 +21,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, label
-from scipy.spatial import cKDTree
+from scipy.ndimage import distance_transform_edt, gaussian_filter, label
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scrivened_steel_pack import OUT, SIZE, join, noise  # noqa: E402
@@ -45,7 +44,9 @@ LONGER = 1.9
 
 def even(shape, size, seed):
     """Noise that is as long as wide on the blade."""
-    return noise(shape, (size / LONGER, size), seed)
+    # Made wider and cut: noise swings further at a border.
+    more = int(3 * size)
+    return noise((shape[0], shape[1] + 2 * more), (size / LONGER, size), seed)[:, more : more + shape[1]]
 
 
 def long_strip(piece):
@@ -68,50 +69,77 @@ def long_strip(piece):
     return np.asarray(page.resize((SIZE[0], 2 * SIZE[1]), Image.LANCZOS), np.float32) / 255
 
 
-def facets(shape, size, seed):
-    """Crumpled foil: flat faces, each tilted its own way, sharp creases
-    between. How each place is turned to the light, about 0."""
-    h, w = shape
-    rng = np.random.default_rng(seed)
-    many = int(h * LONGER * w / size**2)
-    at = rng.uniform(0, 1, (many, 2)) * (h * LONGER, w)
-    tilt = rng.standard_normal(many)
-    every = np.vstack([at + (k * h * LONGER, 0) for k in (-1, 0, 1)])
-    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-    # Bent creases.
-    y = y * LONGER + size * 0.16 * even(shape, size * 0.6, seed + 1)
-    x = x + size * 0.16 * even(shape, size * 0.6, seed + 2)
-    far, which = cKDTree(every).query(np.stack([y, x], -1).reshape(-1, 2), k=2)
-    face = tilt[which[:, 0] % many].reshape(shape)
-    crease = np.exp(-((far[:, 1] - far[:, 0]).reshape(shape) / 2.2))
-    return (face + 1.3 * crease * np.sign(face)).astype(np.float32)
+def burning(c):
+    """How much of `c` is light: white, or amber purer than the leaf ever is."""
+    hot = np.clip((grey(c) - 0.8) / 0.16, 0, 1)
+    pure = np.clip((c[..., 0] - c[..., 2] - 0.62) / 0.25, 0, 1) * np.clip((c[..., 0] - 0.78) / 0.15, 0, 1)
+    return np.maximum(hot, 0.55 * pure)
 
 
 def beaten(piece, shape):
-    """Beaten leaf without a crack, in the piece's own gold: laid in torn
-    sheets over each other, crinkled; and the burnt rims of the sheets."""
-    h, w = piece.shape[:2]
-    clean = piece[int(0.02 * h) : int(0.2 * h), int(0.06 * w) : int(0.46 * w)].reshape(-1, 3)
-    clean = clean[np.argsort(grey(clean))]
-    ramp = np.stack([clean[int(q * (len(clean) - 1))] if q < 1 else clean[-1] for q in np.linspace(0.02, 0.995, 24)])
-    ramp = gaussian_filter1d(ramp, 1.2, axis=0)
-    turned = 0.7 * facets(shape, 120, 21) + 0.5 * facets(shape, 52, 22) + 0.25 * facets(shape, 22, 23)
-    # Crumpled in places, nearly smooth in others.
-    crowd = np.clip(0.65 + 0.4 * even(shape, 90, 24), 0.25, 1.2)
-    tone = 0.36 + 0.42 * turned * crowd + 0.03 * even(shape, 2.5, 26)
-    # No face quite black: that looks cut out.
-    tone = np.where(tone < 0.24, 0.24 + (tone - 0.24) * 0.22, tone)
-    at = np.clip(tone, 0, 1) * 23
-    page = np.stack([np.interp(at, np.arange(24), ramp[:, k]) for k in range(3)], -1).astype(np.float32)
-    # The sheets' rims: where the great faces meet, not everywhere.
-    big = np.sign(even(shape, 75, 27) + 0.2 * even(shape, 14, 28) + 0.07 * even(shape, 5, 29))
-    inner = np.minimum(distance_transform_edt(big > 0), 1e3) + 1e3 * (big <= 0)
-    rims = np.exp(-inner / 5.0) * np.clip(0.4 + 0.7 * even(shape, 40, 30), 0, 1)
-    for k in range(2):
-        big = even(shape, 44, 41 + k) + 0.2 * even(shape, 11, 43 + k) + 0.07 * even(shape, 4, 45 + k) - 0.7
-        inner = np.where(big > 0, distance_transform_edt(big > 0), 1e3)
-        rims = np.maximum(rims, np.exp(-inner / 4.0) * np.clip(0.55 + 0.7 * even(shape, 30, 47 + k), 0, 1))
-    return page, rims
+    """Leaf laid in large torn sheets over each other, each cut from the piece
+    where no light is, true to shape and turned about, some gold, some
+    scorched. Also how high it lies, where it is burnt, and where it is torn
+    away down to the steel."""
+    rng = np.random.default_rng(21)
+    h, w = shape
+    light = grey(piece)
+    lit = gaussian_filter(burning(piece), 3)
+    # A row of scratches, which would be known again wherever it is laid.
+    shy = np.zeros_like(lit)
+    shy[int(0.12 * len(lit)) : int(0.205 * len(lit)), int(0.28 * lit.shape[1]) : int(0.52 * lit.shape[1])] = 1
+    # Scorched leaf wherever no sheet comes to lie.
+    under = piece[int(0.24 * len(piece)) : int(0.42 * len(piece)), int(0.08 * piece.shape[1]) : int(0.5 * piece.shape[1])]
+    under = np.asarray(Image.fromarray((under * 200).astype(np.uint8)).resize((w, 600), Image.LANCZOS), np.float32) / 255
+    page = np.vstack([under, under[::-1]] * 4)[:h]
+    high = np.zeros(shape, np.float32)
+    black = np.zeros(shape, np.float32)
+    for k in range(380):
+        tall, wide = rng.integers(430, 660, 2)
+        # Of the picture: less than half of that, the way round it will lie.
+        turn = int(rng.integers(4))
+        sy, sx = (int(q / 2.3) for q in ((wide, tall) if turn % 2 else (tall, wide)))
+        want = 0.24 if rng.random() < 0.32 else 0.5
+        best = None
+        for _ in range(140):
+            y, x = rng.integers(0, piece.shape[0] - sy), rng.integers(0, piece.shape[1] - sx)
+            cost = 14 * lit[y : y + sy, x : x + sx].mean() + 1.0 * shy[y : y + sy, x : x + sx].mean() + 2.5 * abs(light[y : y + sy, x : x + sx].mean() - want) + 0.05 * rng.random()
+            if best is None or cost < best[0]:
+                best = cost, y, x
+        _, y, x = best
+        # A crack in it is burnt shut: its light, or what is left of it, gray.
+        cut = piece[y : y + sy, x : x + sx]
+        pale = np.clip((cut[..., 2] / np.maximum(cut[..., 0], 0.05) - 0.62) / 0.15, 0, 1) * np.clip((grey(cut) - 0.4) / 0.15, 0, 1)
+        shut = np.clip(np.maximum(lit[y : y + sy, x : x + sx] * 5, gaussian_filter(pale, 1.5) * 1.5), 0, 1)[..., None]
+        cut = cut * (1 - shut) + np.array([0.17, 0.1, 0.045], np.float32) * shut
+        cut = cut * max(want * 0.95 / max(grey(cut).mean(), 0.05), 1) ** 0.6
+        cut = np.rot90(cut, turn)[:: rng.choice([-1, 1])]
+        rows_ = int(tall / LONGER)
+        cut = np.asarray(Image.fromarray((cut.clip(0, 1) * 255).astype(np.uint8)).resize((wide, rows_), Image.LANCZOS), np.float32) / 255
+        yy, xx = np.mgrid[0:rows_, 0:wide].astype(np.float32)
+        # Its outline turned some way: square to the blade they look like bricks.
+        lean = rng.uniform(0, np.pi)
+        dx, dy = xx - wide / 2, (yy - rows_ / 2) * LONGER
+        u, v = dx * np.cos(lean) + dy * np.sin(lean), dy * np.cos(lean) - dx * np.sin(lean)
+        size = min(wide, tall)
+        far = np.minimum(size * 0.4 - np.abs(u) - 0.25 * v, size * rng.uniform(0.24, 0.36) - np.abs(v))
+        far = np.minimum(far, np.minimum(np.minimum(xx, wide - xx), np.minimum(yy, rows_ - yy) * LONGER) - 45)
+        far += 30 * even((rows_, wide), 46, 500 + k) + 7 * even((rows_, wide), 11, 700 + k)
+        on = np.clip(far / 2, 0, 1)
+        deep = np.clip(0.55 + 0.45 * even((rows_, wide), 45, 900 + k), 0.05, 1)
+        rim = np.exp(-np.clip(far, 0, None) / (4 + 16 * deep)) * deep
+        shadow = 0.8 * np.exp(-np.clip(-far, 0, None) / 10.0)
+        rows = (np.arange(rows_) + int(rng.uniform(0, h))) % h
+        first = int(rng.uniform(-0.6 * wide, w - 0.4 * wide))
+        cols = np.arange(max(first, 0), min(first + wide, w))
+        at = np.ix_(rows, cols)
+        some = np.s_[:, cols - first]
+        on, rim, shadow, far = on[some], rim[some], shadow[some], far[some]
+        page[at] = page[at] * (1 - on[..., None]) + cut[some] * on[..., None]
+        black[at] = np.maximum(black[at], shadow) * (1 - on) + rim * on
+        high[at] = high[at] * (1 - on) + (0.12 + 0.2 * np.clip(far / 9, 0, 1) + 0.08 * rng.random()) * on
+    torn = even(shape, 38, 78) + 0.3 * even(shape, 11, 79) + 0.1 * even(shape, 4, 80) - 1.8
+    return page, high, black, np.clip(torn * 14, 0, 1)
 
 
 def halves(page):
@@ -123,10 +151,7 @@ def main():
     piece = piece[:, int(0.045 * piece.shape[1]) : int(0.955 * piece.shape[1])]
     c = long_strip(piece)
     light = grey(c)
-    # What burns: white, or amber purer than the leaf ever is.
-    hot = np.clip((light - 0.8) / 0.16, 0, 1)
-    pure = np.clip((c[..., 0] - c[..., 2] - 0.62) / 0.25, 0, 1) * np.clip((c[..., 0] - 0.78) / 0.15, 0, 1)
-    hot = np.maximum(hot, 0.55 * pure)
+    hot = burning(c)
     # Crumpled leaf shines too, but no light is near it.
     near_big = gaussian_filter((hot > 0.5).astype(np.float32), 5, mode=WRAP)
     hot *= np.clip(near_big * 5 - 0.35, 0, 1)
@@ -137,27 +162,31 @@ def main():
     glow = np.clip(gaussian_filter(hot, 0.8, mode=WRAP), 0, 1)
     around = sum(gaussian_filter(hot, s, mode=WRAP) * a for s, a in [(6, 1.2), (16, 1.3), (38, 1.4)])
     around = np.clip(around * 1.5, 0, 1)
-    # The painted leaf is kept only by the cracks: elsewhere it is brown and
-    # streaked, and drawn out along a blade it looks like bark.
-    laid, rims = beaten(piece, light.shape)
-    keep = np.clip(gaussian_filter(hot, (6, 11), mode=WRAP) * 8 + 0.12 * even(light.shape, 14, 31) - 0.12, 0, 1)[..., None]
-    # Scorched black beside some of the sheets' rims.
-    beside = gaussian_filter(rims, (7, 13), mode=WRAP) * np.clip(0.4 + even(light.shape, 60, 35), 0, 1.3)
-    scorch = np.clip(3.2 * beside + 0.12 * even(light.shape, 9, 36) - 0.12, 0, 1)
+    # The painted leaf, with its own burnt lips and hollows, is kept round the
+    # cracks; further off it is streaked, and drawn out looks like bark.
+    laid, high, black, torn = beaten(piece, light.shape)
+    keep = np.clip(gaussian_filter(hot, (13, 25), mode=WRAP) * 7 + 0.2 * even(light.shape, 26, 31) - 0.2, 0, 0.9)[..., None]
+    # Burnt round the cracks too, further here than there.
+    heat = gaussian_filter(hot, (16, 30), mode=WRAP) * 7 * np.clip(0.7 + 0.5 * even(light.shape, 50, 35), 0.1, 1.4)
+    black = np.clip(np.maximum(black, np.clip(heat, 0, 0.85)), 0, 1) * (1 - 0.25 * keep[..., 0])
     leaf = c * keep + laid * (1 - keep)
-    leaf = leaf * (1 - (0.8 * scorch)[..., None] * np.array([0.8, 0.92, 1.0]))
+    # Black where it is burnt through, brown where only singed.
+    leaf = leaf * (1 - black[..., None] * np.array([0.8, 0.9, 0.97]))
+    steel = 0.13 + 0.03 * even(light.shape, 3, 81)[..., None] * np.array([1.0, 1.0, 1.05])
+    torn = torn * (1 - keep[..., 0])
+    leaf = leaf * (1 - torn[..., None]) + steel * torn[..., None]
     leaf = leaf * (1 - np.clip(glow * 1.3, 0, 1))[..., None]
     leaf = leaf / (1 + 0.8 * around[..., None] * keep)
-    # The rims of its sheets and of the cracks are burnt thin.
+    # The cracks' own lips are burnt thin.
     lip = np.clip(gaussian_filter(hot, 3.5, mode=WRAP) * 5, 0, 1) * (1 - glow)
-    leaf = leaf * (1 - 0.75 * np.clip(rims + 0.6 * lip, 0, 1)[..., None] * np.array([0.8, 0.95, 1.0]))
+    leaf = leaf * (1 - 0.75 * np.clip(0.6 * lip, 0, 1)[..., None] * np.array([0.8, 0.95, 1.0]))
     fine = grey(leaf) - gaussian_filter(grey(leaf), 9, mode=WRAP)
-    height = np.clip(0.5 + 0.7 * np.clip(fine, -0.4, 0.4) * (1 - glow) + 0.2 * rims - 0.5 * gaussian_filter(glow, 1.5, mode=WRAP) + 0.25 * np.clip(around - glow, 0, 1), 0, 1)
+    height = np.clip(0.5 + 0.7 * np.clip(fine, -0.4, 0.4) * (1 - glow) + (high - 0.24) * (1 - torn) - 0.25 * torn - 0.5 * gaussian_filter(glow, 1.5, mode=WRAP) + 0.25 * np.clip(around - glow, 0, 1), 0, 1)
     save(halves(leaf), "color")
     save(halves(np.dstack([height, glow, around])), "data")
-    fringe(laid, glow * 0)
+    fringe(laid * 1.1, glow * 0)
     air(laid, glow * 0)
-    print("light", float(glow.mean()), "near", float(around.mean()))
+    print("light", float(glow.mean()), "near", float(around.mean()), "dark", float((grey(leaf) < 0.2).mean()))
     # The strongest light, no two places close together.
     broad = gaussian_filter(glow, 20, mode=WRAP)
     for _ in range(9):
@@ -266,13 +295,13 @@ def air(leaf, glow):
         spread = 0.45 + 0.55 * t
         across = s / spread
         base = 512 + across.repeat(1024, 1) if across.shape[1] == 1 else 512 + across * 470
-        line = gaussian_filter(rng.standard_normal(1024), 46)
-        thin = gaussian_filter(rng.standard_normal(1024), 15)
+        line = gaussian_filter(rng.standard_normal(1024), 20)
+        thin = gaussian_filter(rng.standard_normal(1024), 7)
         line = line / line.std() + 0.35 * thin / thin.std()
         shafts = np.interp(base.ravel(), np.arange(1024), line).reshape(base.shape)
-        ray = np.clip(0.5 + 0.42 * shafts, 0, 1.5) * np.clip(1 - np.abs(across), 0, 1) ** 0.8
+        ray = np.clip(0.3 + 0.42 * shafts, 0, 1.5) * np.clip(1 - np.abs(across), 0, 1) ** 0.8
         mist = np.clip(0.72 + 0.26 * noise((128, 1024), (13, 34), 410 + k), 0.1, 1.4)
-        ray = gaussian_filter(ray, (1.2, 3)) * mist * (1 - t) ** 1.25 * np.clip(t / 0.03, 0, 1)
+        ray = gaussian_filter(ray, (1.2, 3)) * mist * (1 - t) ** 1.25 * np.clip(t / 0.3, 0, 1) ** 1.3
         ray *= np.clip((1 - np.abs(s)) / 0.12, 0, 1)
         specks = np.clip(noise((128, 1024), 1.0, 420 + k) - 2.9, 0, 1) * 2
         top = 512 + 128 * k

@@ -77,7 +77,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let gold = smoothstep(0.08, 0.4, art.r);
     // Yellow metal, not amber: darker than it is painted, in the same hue.
     let bright = dot(art, vec3<f32>(0.3, 0.6, 0.1));
-    pbr.material.base_color = vec4<f32>(art * pow(bright, 0.42) * vec3<f32>(1.75, 1.76, 1.25), 1.0);
+    pbr.material.base_color = vec4<f32>(art * pow(bright, 0.42) * vec3<f32>(1.75, 1.66, 1.2), 1.0);
     pbr.material.metallic = 0.82 * gold;
     pbr.material.perceptual_roughness = mix(0.9, 0.3, gold);
     let lit = apply_pbr_lighting(pbr);
@@ -95,7 +95,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let crack = (white + amber) * much * mix(1.35, 1.0, near);
     // What stands by a crack is lit from it, its raised lips most of all.
     let lip = clamp(top.r - 0.45, 0.0, 0.5) * 2.0;
-    let by = pow(art, vec3<f32>(1.3)) * vec3<f32>(2.5, 2.2, 1.0) * top.b * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
+    let by = pow(art, vec3<f32>(1.3)) * vec3<f32>(3.4, 2.5, 1.05) * pow(top.b, 1.3) * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
     let edge = smoothstep(0.86, 1.0, abs(in.uv_b.y));
     // Its last few centimeters stay dark: no glowing dot at the point.
     let tip = smoothstep(0.96, 0.84, far);
