@@ -683,6 +683,23 @@ pub(crate) struct Registry {
 }
 
 impl Registry {
+    /// The visuals file with the infusions of `tests/infusions.toml` in place
+    /// of its own.
+    #[cfg(test)]
+    pub(crate) fn with_old_infusions() -> &'static (String, Self) {
+        static OLD: std::sync::LazyLock<(String, Registry)> = std::sync::LazyLock::new(|| {
+            let from = EMBEDDED.find("# Ember Temper (uncommon)").unwrap();
+            let to = EMBEDDED
+                .find("# ---- The Gladiator (Phase 3 step e")
+                .unwrap();
+            let old = include_str!("tests/infusions.toml");
+            let text = format!("{}{old}{}", &EMBEDDED[..from], &EMBEDDED[to..]);
+            let registry = Registry::parse(&text, CombatData::embedded()).unwrap();
+            (text, registry)
+        });
+        &OLD
+    }
+
     /// The shipped registry against the shipped combat data. A bad file
     /// fails the client's tests, so this never panics in a build that
     /// passed them.
