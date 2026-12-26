@@ -9,8 +9,8 @@ meets itself where the pieces join.
 
 hollow-star-color.png  sRGB, the iron; black in the gap
 hollow-star-data.png   linear: R height; G how far from the gap's wall, 0.5 on
-                       it, 1 deep in the gap, 0 far out on the iron; B the
-                       starlight: soft clouds below 0.5, stars above
+                       it, 1 deep in the gap, 0 far out on the iron; B
+                       nothing
 hollow-star-air.png    1024 x 512, sRGB and cover: eight splinters of the same
                        iron, the side to the light (left) edged in gold
 """
@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from thunder_vein_strip import OUT, WRAP, save, strip  # noqa: E402
 
 # How far from the wall G still tells, in texels.
-FAR = 130.0
+FAR = 200.0
 
 
 def smooth(a, b, x):
@@ -53,24 +53,6 @@ def straightened(piece, gap):
     rows = np.broadcast_to(y[:, None], from_x.shape)
     take = lambda p, order: map_coordinates(p, [rows, from_x], order=order, mode="nearest")
     return np.dstack([take(piece[..., k], 1) for k in range(3)]), take(gap.astype(np.float32), 1) > 0.5
-
-
-def starlight(rng, high, wide):
-    around = ("wrap", "nearest")
-    cloud = sum(a * gaussian_filter(rng.normal(size=(high, wide)), (s * 1.5, s), mode=around) * s
-                for a, s in ((1, 60), (0.7, 26), (0.5, 11), (0.3, 5)))
-    cloud = smooth(-1.6, 2.2, (cloud - cloud.mean()) / cloud.std())
-    stars = np.zeros((high, wide), np.float32)
-    for size, count, much in ((1.6, 2600, 0.5), (2.8, 800, 0.8), (4.6, 200, 1.0)):
-        dots = np.zeros_like(stars)
-        # Stars stand in crowds.
-        ys, xs = rng.integers(high, size=count * 3), rng.integers(wide, size=count * 3)
-        keep = rng.random(count * 3) < cloud[ys, xs] ** 1.5
-        dots[ys[keep], xs[keep]] = rng.uniform(0.4, 1, keep.sum())
-        # Round on the blade, where the strip is drawn out 1.9 times.
-        dots = gaussian_filter(dots, (size / 1.4, size * 1.36), mode=around) * 2 * np.pi * size**2
-        stars = np.maximum(stars, much * np.clip(dots, 0, 1))
-    return np.maximum(cloud * 0.48, np.where(stars > 0.08, 0.5 + 0.5 * stars, 0))
 
 
 def splinters(rng, iron):
@@ -133,7 +115,7 @@ def main():
         (0.18, gaussian_filter(noise.normal(size=gap.shape), (15, 40), mode=WRAP)),
         (0.07, gaussian_filter(noise.normal(size=gap.shape), (5, 14), mode=WRAP))))
     rough = np.round(rough * 5) / 5 * 0.6 + rough * 0.4
-    away = away + gaussian_filter(rough, 1.5, mode=WRAP) * np.clip(-away, 0, 90)
+    away = away + gaussian_filter(rough, 1.5, mode=WRAP) * np.clip(-away, 0, 110)
     away = gaussian_filter(away, 1.2, mode=WRAP)
     # The painted gap's own soft border goes with it.
     outside = smooth(1.0, -4.0, away)[..., None]
@@ -143,7 +125,7 @@ def main():
     height = np.where(away > -3, 0.1, 0.45 + 1.1 * np.clip(fine, -0.3, 0.3) - 0.2 * np.exp(np.minimum(away, 0) / 45))
     rng = np.random.default_rng(11)
     save("hollow-star", "color", iron * outside)
-    save("hollow-star", "data", np.dstack([gaussian_filter(height, 0.8, mode=WRAP), 0.5 + 0.5 * away / FAR, starlight(rng, *gap.shape)]))
+    save("hollow-star", "data", np.dstack([gaussian_filter(height, 0.8, mode=WRAP), 0.5 + 0.5 * away / FAR, np.zeros(gap.shape)]))
     save("hollow-star", "air", splinters(rng, iron))
     print("gap", gap.mean())
 
