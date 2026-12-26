@@ -765,7 +765,7 @@ grime = 0.3
 halo = 0.0
 halo_width = 0.28
 rag = 1.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 3, air = 1.0, extra = [7.0, 3.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 5, air = 1.0, extra = [7.0, 3.0, 0.0, 0.0] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
@@ -774,7 +774,7 @@ dark = 0.15
 drift = 0.5
 trail = { emit = ["gw-pale-wake"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.3, flicker = 0.4, flicker_rate = 3.0 }
-shed = [{ emit = ["gw-pale-mist"], fog = true }, { emit = ["gw-pale-motes"], fog = true }]
+shed = [{ emit = ["gw-pale-motes"], fog = true }]
 
 # Starless Maw (legendary): a hole in the air at the middle of the blade.
 # Light goes round it in a torn disc and in, scraps are dragged after it,
@@ -979,31 +979,7 @@ hot = "sand-8"
 brightness = [6.0, 3.0, 0.5]
 nearer = 0.02
 
-# Pale Procession (ADR 0200): thin mist that rises past the walkers.
-[emitters.gw-pale-mist]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "up"
-cone = 25.0
-rate = 6
-life = [0.4, 0.55]
-speed = [0.1, 0.25]
-drag = 0.3
-gravity = -0.2
-align = "upright"
-size = [0.12, 0.17, 0.2]
-size_jitter = 0.4
-color = ["leaf-4", "stone-6"]
-hot = "leaf-7"
-wash = 0.65
-brightness = [1.0, 0.8, 0.6]
-alpha = [0.0, 0.26, 0.16, 0.0]
-nearer = -0.06
-
-# Dim motes that rise with them.
+# Dim motes that rise with Pale Procession's walkers.
 [emitters.gw-pale-motes]
 kind = "particles"
 sprite = "ember"

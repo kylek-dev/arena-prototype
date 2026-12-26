@@ -16,7 +16,7 @@ struct Fringe {
 // How far the painting goes along the edge (the coat's `long`) and how far it
 // is from one tongue to the next, in blade widths.
 const LONG: f32 = 5.0;
-const EVERY: f32 = 1.05;
+const EVERY: f32 = 1.15;
 
 fn chance(x: f32) -> f32 {
     return fract(sin(x * 12.9898 + 4.1) * 43758.547);
@@ -39,27 +39,29 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // How high the sheet stands here: no tongue is taller, so none is cut.
     let sheet = high / max(1.0 - in.uv.y, 0.02);
     // They rise along the edge toward the point, close to it, and sway.
-    let along = in.uv.x * LONG - high * (1.7 + 0.5 * high) + (rough.x - 0.65) * 0.7 * high + (rough.y - 0.65) * 0.25 * high;
+    let along = in.uv.x * LONG - high * (1.7 + 0.5 * high) + (rough.x - 0.65) * 0.42 * high + (rough.y - 0.65) * 0.12 * high;
     var body = 0.0;
-    var heart = 0.0;
+    var core = 0.0;
     for (var k = -1; k <= 1; k++) {
         let cell = floor(along / EVERY) + f32(k);
         let own = chance(cell);
-        // Not in every place one, and no two as tall.
-        let there = smoothstep(0.42, 0.5, chance(cell + 31.0));
-        let tall = min((0.5 + 0.8 * own) * (0.82 + 0.18 * sin(t * (2.1 + own) + own * 40.0)), max(sheet, 0.05) * 0.96);
+        // In few places one, at no even step, and most of them low.
+        let there = step(0.57, chance(cell + 31.0));
+        let tall = min((0.28 + 1.15 * own * own) * (0.82 + 0.18 * sin(t * (2.1 + own) + own * 40.0)), max(sheet, 0.05) * 0.96);
         let y = clamp(high / tall, 0.0, 1.0);
-        let middle = (cell + 0.35 + 0.3 * chance(cell + 17.0)) * EVERY + 0.1 * y * sin(t * 2.7 + own * 60.0 - high * 5.0);
+        let middle = (cell + 0.1 + 0.8 * chance(cell + 17.0)) * EVERY + 0.12 * y * sin(t * 2.7 + own * 60.0 - high * 5.0);
         // A broad foot on the edge, drawn out to a soft point.
-        let wide = (0.34 + 0.2 * chance(cell + 53.0)) * pow(1.0 - y, 0.85) + 1e-3;
-        // Eaten from its sides by the noise: it licks, it has no outline.
+        let wide = (0.3 + 0.3 * chance(cell + 53.0)) * pow(1.0 - y, 0.8) + 1e-3;
         let inside = clamp(1.0 - abs(along - middle) / wide, 0.0, 1.0) * there;
-        let eaten = (inside - max(0.75 - rough.x * 0.6 - rough.y * 0.35, 0.03) * (0.35 + 0.9 * y)) * smoothstep(0.0, 0.12, inside) * smoothstep(0.95, 0.5, y);
-        body = max(body, smoothstep(0.0, 0.5, eaten) * (1.0 - 0.7 * y));
-        heart = max(heart, smoothstep(0.25, 0.85, eaten) * (1.0 - y) * (1.0 - y));
+        // Thin at its sides and end, deep in its middle; the noise only stirs
+        // it, or its edges are torn paper.
+        let deep = inside * (0.72 + 0.5 * (rough.x - 0.5) + 0.25 * (rough.y - 0.5));
+        body = max(body, smoothstep(0.02, 0.7, deep) * pow(1.0 - y, 1.1));
+        core = max(core, smoothstep(0.3, 0.85, deep) * pow(1.0 - y, 1.6));
     }
     // The sheet's own end is never seen.
     let here = in.uv_b.x * smoothstep(0.0, 0.3, in.uv.y);
-    let light = (vec3<f32>(0.13, 0.46, 0.22) * body + vec3<f32>(0.62, 0.95, 0.66) * heart) * fringe.look.x;
-    return vec4<f32>(light, 0.35 * body) * here;
+    // Dark and thin outside, green within, pale at the heart by the bone.
+    let light = (vec3<f32>(0.05, 0.24, 0.12) * body + vec3<f32>(0.14, 0.5, 0.25) * body * body + vec3<f32>(0.72, 1.05, 0.74) * core * core) * fringe.look.x;
+    return vec4<f32>(light, 0.45 * body) * here;
 }
