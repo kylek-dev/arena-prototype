@@ -178,7 +178,7 @@ const RUN_STEP: f32 = 1.0;
 /// How far (radians) a cloud off a still blade is rolled; and for one a swing
 /// tore off, how much larger it is and how far into its life at most.
 const FOG_ROLL: f32 = 0.45;
-const TORN_SIZE: f32 = 1.35;
+const TORN_SIZE: f32 = 1.5;
 const TORN_AGE: f32 = 0.35;
 
 /// How far along its arc a flight is.
