@@ -10,9 +10,11 @@ into the cells beside it, the likelier the stronger the field there. Here one
 end after another pulls, so that a bolt has a few long limbs, each with its
 own forks. What a limb carries sets how thick and bright it is. Seeds are fixed.
 
-thunder-vein-air.png, 2048 x 2048, RGBA. Three rows of two great bolts
+thunder-vein-air.png, 2048 x 2048, RGBA. Two rows of two great bolts
 (1024 x 512, from the left middle to the right), two long ones (1024 x 256)
-and eight small ones (512 x 128): out of the steel and home again. The colour
+and eight small ones (512 x 128): out of the steel and home again. Below them
+the four clouds of thunder_vein_clouds.py (512 x 512), which must have run into
+the same OUTDIR first. The colour
 is sRGB, so the numbers in it are stored through its curve: R the channel's
 core, G the light round it, B when the leader gets there (0 the root, 1 the
 end); A (linear) how much of the current runs here, 1 the main channel.
@@ -205,8 +207,6 @@ GREAT = [
     [(0.26, 0.46), (0.52, 0.58), (0.95, 0.66), (0.80, 0.12), (0.48, 0.94), (0.96, 0.34), (0.36, 0.10), (0.76, 0.93)],
     [(0.22, 0.50), (0.58, 0.50), (0.97, 0.52), (0.66, 0.08), (0.70, 0.92), (0.92, 0.16), (0.38, 0.90), (0.94, 0.84)],
     [(0.25, 0.55), (0.50, 0.46), (0.94, 0.24), (0.92, 0.80), (0.42, 0.10), (0.60, 0.93), (0.70, 0.08), (0.28, 0.88)],
-    [(0.23, 0.47), (0.54, 0.54), (0.94, 0.78), (0.95, 0.24), (0.56, 0.08), (0.40, 0.92), (0.74, 0.10), (0.68, 0.94)],
-    [(0.27, 0.50), (0.56, 0.60), (0.96, 0.46), (0.86, 0.92), (0.58, 0.10), (0.88, 0.12), (0.44, 0.93), (0.32, 0.12)],
 ]
 
 
@@ -229,15 +229,16 @@ def main():
         goals = [(0.14, 0.5 + 0.04 * side), (0.38, 0.5 + 0.2 * side), (0.68, 0.5 - 0.2 * side), (0.98, 0.5 + 0.06 * side),
                  (0.3, 0.12), (0.52, 0.9), (0.84, 0.1), (0.76, 0.92)]
         picture = tree(rng, 1024, 256, 6.0, (0.0, 0.5), goals, 5.0, taper=0.3, eta=3.0, extra=160, rough=0.15, trunk=4)
-        atlas[1536:1792, k * 1024 : (k + 1) * 1024] = closed(picture)
+        atlas[1024:1280, k * 1024 : (k + 1) * 1024] = closed(picture)
     for k in range(8):  # out and home
         rng = np.random.default_rng(160 + k)
         top = 0.12 + 0.2 * rng.random()
         goals = [(0.35 + 0.3 * rng.random(), top), (0.97, 0.9)] if k % 2 else [(0.96, 0.55), (0.5, 0.12)]
         start = (0.02, 0.9 if k % 2 else 0.5)
         picture = tree(rng, 512, 128, 4.0, start, goals, 3.4, taper=0.2, eta=3.5, extra=45, rough=0.15, home=k % 2 == 1)
-        y, x = 1792 + k // 4 * 128, k % 4 * 512
+        y, x = 1280 + k // 4 * 128, k % 4 * 512
         atlas[y : y + 128, x : x + 512] = closed(picture, 8, 9)
+    atlas[1536:] = np.concatenate(list(np.load(a.out / "clouds.npy")), 1)
     save(to / "thunder-vein-air.png", atlas[..., :3], atlas[..., 3])
 
     # Small ones on the edges.

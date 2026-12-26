@@ -700,7 +700,7 @@ pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-wisp-teal"], from = 0.1, to = 0.6 }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-cloud"], fog = true }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, dark faces and lit ones, crystals standing out of both edges;
@@ -1642,26 +1642,28 @@ color = ["glow"]
 hot = "core"
 brightness = [9.0, 3.0]
 
-# Charged air close to the steel (ADR 0200): thin teal wisps
-# that rise and are gone; mostly behind the blade.
-[emitters.gw-storm-wisp-teal]
+# The thunderhead's own smoke (ADR 0200): what a run or a swing leaves of it,
+# blue-black, behind the blade.
+[emitters.gw-storm-cloud]
 kind = "particles"
-sprite = "fog-curl"
+sprite = "smoke-puff"
+blend = "alpha"
 shape = "line"
-radius = 0.025
-direction = "up"
-cone = 60.0
-rate = 6
-life = [0.12, 0.24]
-speed = [0.08, 0.2]
-drag = 0.4
+radius = 0.03
+direction = "random"
+rate = 11
+life = [0.5, 0.8]
+speed = [0.02, 0.1]
+drag = 0.5
 align = "upright"
-size = [0.05, 0.075, 0.09]
-size_jitter = 0.4
-color = ["cerulean-1", "sky-3"]
-hot = "sky-5"
-brightness = [0.0, 0.9, 0.45, 0.0]
-nearer = -0.03
+size = [0.24, 0.33, 0.4]
+size_jitter = 0.35
+color = ["obsidian-6", "obsidian-5", "obsidian-4"]
+hot = "stone-5"
+wash = 0.4
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 0.48, 0.28, 0.0]
+nearer = -0.09
 
 # Grit crumbling off the geode's crust.
 [emitters.gw-stone-grit]
