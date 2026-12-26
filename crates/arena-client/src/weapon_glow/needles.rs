@@ -16,11 +16,11 @@ const FROM: f32 = 0.13;
 const TO: f32 = 0.985;
 /// In blade widths: from burst to burst, from crust needle to crust needle,
 /// and the longest needle.
-const BURSTS: f32 = 0.42;
-const CRUST: f32 = 0.022;
-const LONGEST: f32 = 0.16;
+const BURSTS: f32 = 0.36;
+const CRUST: f32 = 0.026;
+const LONGEST: f32 = 0.19;
 /// The needles of one burst.
-const BURST: u32 = 11;
+const BURST: u32 = 10;
 
 /// A needle: its foot, its tip, how thick it is at the foot, and how far
 /// along the blade and on which side of it it stands.
@@ -122,7 +122,7 @@ pub(super) fn grow(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
             // Rooted in the ice, not on its rim.
             foot: edge - out * long * 0.12 + through * lift * part.thick * 0.25,
             tip: edge + way * long,
-            thick: long * (0.11 + 0.08 * unit(seed, 7)),
+            thick: long * (0.2 + 0.16 * unit(seed, 7)),
             along,
             side,
         });
@@ -139,12 +139,21 @@ pub(super) fn grow(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
                 let seed = hash(seed, 100 + k);
                 // From the middle of it outward they lean away and shorten.
                 let away = unit(seed, 1) + unit(seed, 2) - 1.0;
-                let long = great * (0.3 + 0.7 * unit(seed, 3)) * (1.0 - 0.6 * away.abs());
-                let lift = (unit(seed, 4) - 0.5) * 1.3;
+                let long = great * (0.25 + 0.75 * unit(seed, 3).powi(2)) * (1.0 - 0.5 * away.abs());
+                // Every third lies back over a face of the blade: a star.
+                let (turn, lift) = if k % 3 == 2 {
+                    let face = if unit(seed, 4) < 0.5 { -1.0 } else { 1.0 };
+                    ((unit(seed, 5) - 0.5) * 5.4, face * 0.75)
+                } else {
+                    (
+                        away * 1.25 + (unit(seed, 5) - 0.5) * 0.6,
+                        (unit(seed, 4) - 0.5) * 1.1,
+                    )
+                };
                 one(
-                    (middle + away * 0.11 / run).min(TO),
+                    (middle + away * 0.09 / run).min(TO),
                     side,
-                    away * 1.15 + (unit(seed, 5) - 0.5) * 0.5,
+                    turn,
                     lift,
                     long,
                     seed,
@@ -164,7 +173,7 @@ pub(super) fn grow(steel: &[Vec3], corners: &[u32], part: &Part, rime: &Rime) ->
                 side,
                 (unit(seed, 2) - 0.5) * 1.9,
                 (unit(seed, 3) - 0.5) * 1.6,
-                0.08 + 0.2 * unit(seed, 4).powi(2),
+                0.09 + 0.2 * unit(seed, 4).powi(2),
                 seed,
             );
         }
@@ -219,8 +228,8 @@ mod tests {
             assert!((200..1600).contains(&needles.len()), "{}", needles.len());
             for needle in &needles {
                 assert!(needle.foot.z * needle.side > wide * 0.45, "{needle:?}");
-                assert!(needle.tip.z * needle.side > wide * 0.5, "{needle:?}");
-                assert!(needle.foot.distance(needle.tip) < wide * 0.2, "{needle:?}");
+                assert!(needle.tip.z * needle.side > wide * 0.3, "{needle:?}");
+                assert!(needle.foot.distance(needle.tip) < wide * 0.25, "{needle:?}");
                 assert!(needle.foot.y > 0.1 + length * 0.1, "{needle:?}");
             }
             for side in [-1.0, 1.0] {
