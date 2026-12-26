@@ -898,26 +898,6 @@ noise_scale = 2.4
 edge = 1.2
 tail_dissolve = 0.7
 
-# Sparks thrown off hot steel: they fly, fall and are out.
-[emitters.gw-forge-sparks]
-kind = "particles"
-sprite = "spark-streak"
-shape = "line"
-radius = 0.01
-direction = "random"
-rate = 9
-life = [0.12, 0.38]
-speed = [0.15, 0.55]
-gravity = 1.2
-align = "velocity"
-stretch = 0.03
-size = [0.026, 0.008]
-size_jitter = 0.7
-color = ["glow", "ember-3"]
-hot = "core"
-brightness = [4.5, 1.0]
-cover = 0.4
-
 # Few sparks off hot steel, and scale that flakes away as it cools: thin dark
 # chips, red for a moment.
 
@@ -982,29 +962,6 @@ noise_scale = 3.0
 tail_dissolve = 0.35
 
 # Soot curling off it, torn, black against the light.
-
-[emitters.gw-soot]
-kind = "particles"
-sprite = "ink"
-blend = "alpha"
-shape = "line"
-radius = 0.015
-direction = "up"
-cone = 35.0
-rate = 5
-life = [0.35, 0.75]
-speed = [0.1, 0.35]
-gravity = -0.25
-align = "upright"
-size = [0.04, 0.1, 0.14]
-size_jitter = 0.5
-color = ["obsidian-2"]
-hot = "glow"
-brightness = [1.0, 0.7, 0.4]
-alpha = [0.0, 0.8, 0.0]
-dissolve = [0.3, 0.55, 0.98]
-noise_scale = 2.0
-edge = 0.7
 
 # Sparks the size of a pinhead off the sign being cut.
 [emitters.gw-script-embers]
