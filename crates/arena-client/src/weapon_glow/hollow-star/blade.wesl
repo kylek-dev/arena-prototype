@@ -36,19 +36,33 @@ fn rand4(c: vec2<f32>, layer: f32) -> vec4<f32> {
     return vec4<f32>(v & vec4<u32>(0xffffu)) / 65535.0;
 }
 
+// Soft noise, 0 to 1.
+fn cloud(p: vec2<f32>, layer: f32) -> f32 {
+    let c = floor(p);
+    let f = smoothstep(vec2<f32>(0.0), vec2<f32>(1.0), p - c);
+    return mix(
+        mix(rand4(c, layer).x, rand4(c + vec2<f32>(1.0, 0.0), layer).x, f.x),
+        mix(rand4(c + vec2<f32>(0.0, 1.0), layer).x, rand4(c + vec2<f32>(1.0, 1.0), layer).x, f.x),
+        f.y,
+    );
+}
+
 // Stars, at most one a cell, each with its own place, size and clock.
 fn points(p: vec2<f32>, cells: f32, layer: f32, crowd: f32, grain: f32) -> f32 {
     let g = p * cells;
     let r = rand4(floor(g), layer);
     let away = length(fract(g) - 0.5 - (r.xy - 0.5) * 0.6);
-    let size = mix(0.045, 0.15, r.z * r.z * r.z);
+    let size = mix(0.04, 0.17, r.z * r.z * r.z * r.z);
     // Never smaller than the screen can show; then fainter instead.
     let seen = max(size, grain * cells * 0.6);
-    let there = smoothstep(r.w - 0.06, r.w + 0.06, crowd);
-    let twinkle = 0.7 + 0.3 * sin(globals.time * (1.2 + 2.6 * r.x) + r.y * 40.0);
+    let there = smoothstep(r.w - 0.05, r.w + 0.05, crowd);
+    // Each comes and goes; now and then one flares, and dies.
+    let clock = globals.time * (0.5 + 1.1 * r.x) + r.y * 40.0;
+    let life = 0.12 + 0.88 * smoothstep(-0.7, 0.6, sin(clock));
+    let flare = 1.0 + 2.5 * pow(0.5 + 0.5 * sin(clock * 0.61 + r.w * 30.0), 24.0);
     let core = exp(-(away / seen) * (away / seen)) * (size / seen) * (size / seen);
     let halo = 0.05 * exp(-away * 9.0) * smoothstep(0.5, 0.3, away) * r.z;
-    return (core + halo) * (0.35 + 0.65 * r.z) * there * twinkle;
+    return (core + halo) * (0.25 + 0.75 * r.z) * there * life * flare;
 }
 
 @fragment
@@ -122,10 +136,17 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let shift = vec2<f32>(dot(ray, sideways), dot(ray, normalize(own[1].xyz))) * inside.look.w;
     let p = vec2<f32>(in.uv.x, in.uv.y * TALL);
     let grain = texel / TEXELS.x;
-    let stars = points(p + shift * 0.14, 13.0, 1.0, deep * 0.62, grain) * 11.0
-        + points(p + shift * 0.26, 21.0, 2.0, deep * 0.72, grain) * 6.0
-        + points(p + shift * 0.42, 34.0, 3.0, deep * 0.8, grain) * 2.8;
-    let starlight = mix(EMBER, GOLD, 0.5) * (0.012 + 0.075 * deep * deep * surge)
+    // In clusters, with dark between them. The small ones are left out once
+    // the screen cannot part them: they would be glitter.
+    let crowd = deep * smoothstep(0.30, 0.72, cloud(p * 5.0 + shift * 0.26 + vec2<f32>(0.0, t * 0.03), 9.0));
+    let fine = smoothstep(0.014, 0.005, grain);
+    // Nor on the steep side of a crease, where they would be squeezed.
+    let squeezed = length(vec2<f32>(ux.x, uy.x)) / max(length(vec2<f32>(ux.y, uy.y)) * TALL, 1e-6);
+    let stars = (points(p + shift * 0.14 + vec2<f32>(0.004, 0.011) * t, 9.0, 1.0, deep * 0.16 + crowd * 0.38, grain) * 12.0
+        + points(p + shift * 0.26 + vec2<f32>(-0.006, 0.021) * t, 17.0, 2.0, crowd * 0.46, grain) * 6.0 * (0.35 + 0.65 * fine)
+        + points(p + shift * 0.42 + vec2<f32>(0.009, 0.034) * t, 30.0, 3.0, crowd * 0.5, grain) * 2.4 * fine)
+        * smoothstep(2.6, 1.7, squeezed);
+    let starlight = mix(EMBER, GOLD, 0.5) * (0.004 + 0.035 * crowd * surge)
         + mix(GOLD, vec3<f32>(1.0, 0.95, 0.84), 0.7) * stars;
     let lit_wall = wall_art * GOLD * 7.0 * (0.4 + surge) + GOLD * 0.12;
     let within = mix(lit_wall, starlight, behind);
@@ -134,15 +155,22 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let off = max(-wall, 0.0) + 2.0 * smoothstep(0.12, 0.02, top.g);
     let facing = clamp(0.32 - dot(relief, to_gap) * 5.0, 0.0, 1.6);
     let spill = exp(-off * 7.5) * facing * (0.35 + 0.95 * surge);
+    // Light creeps along the lip, one way on the left, the other on the right.
+    let hand = select(-1.0, 1.0, in.uv.x > 0.5);
+    let creep = cloud(vec2<f32>(in.uv.y * TALL * 2.6 + hand * t * 0.33, hand * 5.0), 11.0);
     let thin = 0.010 + soft;
-    let lip = min(0.03 / thin, 1.0) * smoothstep(0.02, 0.12, top.g) * exp(-(wall / thin) * (wall / thin)) * (0.5 + 0.8 * surge);
+    let lip = min(0.03 / thin, 1.0) * smoothstep(0.02, 0.12, top.g) * exp(-(wall / thin) * (wall / thin)) * (0.22 + 2.0 * creep * creep);
 
     // Forged, dull; its bevels ground bright.
     let side = abs(in.uv_b.y);
-    let bevel = smoothstep(0.70, 0.78, side);
-    pbr.material.base_color = vec4<f32>(mix(art * 0.36, art * 0.9 + vec3<f32>(0.16, 0.155, 0.15), bevel), 1.0);
+    let nick = cloud(vec2<f32>(in.uv.x * 3.0, in.uv.y * TALL * 7.0), 13.0);
+    let bevel = smoothstep(0.70, 0.80, side + 0.10 * (nick - 0.5));
+    // Bright only where it was used last.
+    let used = smoothstep(0.52, 0.86, cloud(vec2<f32>(in.uv.x * 2.0, in.uv.y * TALL * 1.7), 15.0) * 0.75
+        + 0.25 * nick + 0.9 * (top.r - 0.5)) * smoothstep(0.74, 0.92, side);
+    pbr.material.base_color = vec4<f32>(mix(art * 0.36, art * 0.75 + vec3<f32>(0.022, 0.021, 0.02) + vec3<f32>(0.24, 0.235, 0.225) * used, bevel), 1.0);
     pbr.material.metallic = mix(0.4, 0.85, bevel);
-    pbr.material.perceptual_roughness = mix(0.68, 0.42, bevel);
+    pbr.material.perceptual_roughness = mix(0.68, mix(0.6, 0.36, used), bevel);
     let lit = apply_pbr_lighting(pbr);
     let light = (art * 3.0 + 0.05) * mix(EMBER, GOLD, exp(-off * 9.0)) * spill * 3.4 * inside.look.x
         + mix(GOLD, PALE, 0.2) * lip * 1.5 * inside.look.x

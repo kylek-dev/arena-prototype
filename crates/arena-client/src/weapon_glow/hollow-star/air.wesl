@@ -69,7 +69,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     let middle = heel + blade * place + side * way * off * wide + up * (sway + (r.w - 0.5) * age) * wide
         + front * (v.across.w + 0.004);
     let shows = smoothstep(0.0, 0.12, age) * smoothstep(1.0, 0.9, age);
-    let size = wide * mix(0.13, 0.5, r.z * r.z * r.z) * shows;
+    // A little larger from afar, or they are lost.
+    let far = 1.0 + 0.7 * smoothstep(2.0, 8.0, distance(view.world_position, middle));
+    let size = far * wide * mix(0.13, 0.5, r.z * r.z * r.z) * shows;
     // The lit side to the blade, turning a little.
     let turn = (r.w - 0.5) * 0.7 + (age * 1.4 - 0.5) * (r.y - 0.5) * 2.0;
     let x = side * way * cos(turn) + up * sin(turn);
