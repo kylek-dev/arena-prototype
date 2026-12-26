@@ -8,6 +8,9 @@ to its guard, in blade lengths from its middle line. The blade stands with its
 point up at z 0 to 1; its guard and grip are in the fog's way. Smoke heavier
 than air (Mantaflow gas) wells out in patches that wander along the blade.
 Every kept frame's density goes to NAME.npy as [frame, z, y, x], 0 to 255.
+
+With `--puff SEED` instead of an outline: one cloud off a short piece of the
+blade, let go and left to sink, curl and thin, for a flipbook (pack_fog.py).
 """
 import argparse
 import shutil
@@ -25,7 +28,8 @@ MIDDLE = (0.0, 0.0, 0.25)
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--outline", required=True)
+    p.add_argument("--outline")
+    p.add_argument("--puff", type=int)
     p.add_argument("--out", required=True)
     p.add_argument("--name", choices=list(KINDS), required=True)
     p.add_argument("--resolution", type=int, default=200)
@@ -34,17 +38,30 @@ def main():
     p.add_argument("--fine", type=int, default=0)
     a = p.parse_args(sys.argv[sys.argv.index("--") + 1:])
     heavy, curl, thins, stirs = KINDS[a.name]
+    puff = a.puff is not None
+    if puff:  # torn finer, for it is seen alone
+        heavy, curl, stirs = heavy * 0.6, 0.35, 0.5
+    name = f"puff-{a.puff}" if puff else a.name
+    size, middle = ((0.6, 0.4, 0.8), (0, 0, 0)) if puff else (BOX, MIDDLE)
     out = Path(a.out).resolve()
-    cache = out / f"cache-{a.name}-{a.resolution}"
+    cache = out / f"cache-{name}-{a.resolution}"
     shutil.rmtree(cache, ignore_errors=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.frame_start, scene.frame_end = 1, a.frames
     scene.render.fps = 24
 
-    edges = np.load(a.outline)
+    if puff:
+        # A leaf of a strip, bent a little, its own for each seed.
+        rng = np.random.default_rng(a.puff)
+        u = np.linspace(0, 1, 24)
+        bend = 0.03 * np.sin(u * rng.uniform(2, 5) + rng.uniform(0, 6))
+        wide = 0.012 + 0.045 * np.sin(u * np.pi) ** 0.7 * (0.7 + 0.3 * np.sin(u * 9 + a.puff))
+        edges, z = np.stack([bend - wide, bend + wide], 1), 0.26 - 0.3 * u
+    else:
+        edges = np.load(a.outline)
+        z = np.linspace(1, 0, len(edges))
     n = len(edges)
-    z = np.linspace(1, 0, n)
     at, faces = [], []
     for (left, right), h in zip(edges, z):
         at += [(left, 0.0, h), (right, 0.0, h), (right, 0.03, h), (left, 0.03, h)]
@@ -68,12 +85,16 @@ def main():
     patches.contrast, patches.intensity = 4.5, 0.62
     f.use_texture, f.noise_texture = True, patches
     f.texture_map_type, f.texture_size = "AUTO", 1.0
-    f.texture_offset = 0.0
+    f.texture_offset = 3.7 * (a.puff or 0)
     f.keyframe_insert("texture_offset", frame=1)
-    f.texture_offset = 0.011 * a.frames
+    f.texture_offset += 0.011 * a.frames
     f.keyframe_insert("texture_offset", frame=a.frames)
     f.use_initial_velocity = True
     f.velocity_normal = 0.05
+    if puff:
+        for frame, on in ((1, True), (12, True), (13, False)):
+            f.use_inflow = on
+            f.keyframe_insert("use_inflow", frame=frame)
 
     def way(scale, where):
         bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12, location=where)
@@ -83,16 +104,17 @@ def main():
         m = o.modifiers.new("Fluid", "FLUID")
         m.fluid_type = "EFFECTOR"
         m.effector_settings.effector_type = "COLLISION"
-    way((0.21, 0.04, 0.045), (0, 0, -0.05))
-    way((0.05, 0.05, 0.24), (0, 0, -0.27))
+    if not puff:
+        way((0.21, 0.04, 0.045), (0, 0, -0.05))
+        way((0.05, 0.05, 0.24), (0, 0, -0.27))
 
-    bpy.ops.object.effector_add(type="TURBULENCE", location=(0, 0, 0.3))
+    bpy.ops.object.effector_add(type="TURBULENCE", location=(0, 0, 0.3 * (not puff)))
     field = bpy.context.object.field
-    field.strength, field.size, field.flow, field.seed = stirs, 0.35, 0.0, 7
+    field.strength, field.size, field.flow, field.seed = stirs, 0.12 if puff else 0.35, 0.0, 7 + (a.puff or 0)
 
-    bpy.ops.mesh.primitive_cube_add(size=1, location=MIDDLE)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=middle)
     box = bpy.context.object
-    box.scale = BOX
+    box.scale = size
     bpy.ops.object.transform_apply(scale=True)
     mod = box.modifiers.new("Fluid", "FLUID")
     mod.fluid_type = "DOMAIN"
@@ -124,7 +146,7 @@ def main():
         dom.density_grid.foreach_get(grid) if hasattr(dom.density_grid, "foreach_get") else None
         times = round((len(grid) / (x * y * zz)) ** (1 / 3))
         kept.append((grid.reshape(zz * times, y * times, x * times).clip(0, 1) * 255).astype(np.uint8))
-    np.save(out / f"{a.name}-{a.resolution}.npy", np.stack(kept))
+    np.save(out / f"{name}-{a.resolution}.npy", np.stack(kept))
     print("kept", np.stack(kept).shape, float(np.mean(kept)), "largest", int(np.max(kept)), flush=True)
     shutil.rmtree(cache, ignore_errors=True)
 
