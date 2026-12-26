@@ -752,7 +752,7 @@ pulse = [0.25, 0.4]
 dark = 0.15
 trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
-shed = [{ emit = ["gw-moon-grains"] }]
+shed = [{ emit = ["gw-moon-mist"], from = 0.1, to = 0.7, fog = true }, { emit = ["gw-moon-grains"] }]
 
 # Pale Procession (epic): a blade of old bone, a dead green light in its
 # cracks, cold ghost fire in ragged tongues on its edges, and pale shapes of
@@ -1347,6 +1347,29 @@ hot = "gold-4"
 wash = 0.4
 brightness = [0.9, 0.6, 0.3]
 alpha = [0.0, 0.5, 0.35, 0.0]
+nearer = -0.08
+
+# Finest moon dust round the rings (ADR 0200), faint; it lies behind a runner
+# and along a swing.
+[emitters.gw-moon-mist]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "random"
+rate = 6
+life = [0.45, 0.65]
+speed = [0.02, 0.07]
+drag = 0.5
+align = "upright"
+size = [0.16, 0.22, 0.26]
+size_jitter = 0.4
+color = ["stone-7", "night-4"]
+hot = "sky-6"
+wash = 0.5
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.0, 0.3, 0.22, 0.0]
 nearer = -0.08
 
 # Points of its light, drawn in.
