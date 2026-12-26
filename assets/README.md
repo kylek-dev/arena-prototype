@@ -614,6 +614,13 @@ is in combat ([ADR 0202](../docs/decisions/0202-unit-frame-parts-and-default-lay
   narrower by as much; 104 px wide.
 - **Status:** in use for review.
 
+## Rites menu icon (2026-12-26)
+
+`assets/ui/menu/rites.webp`: the scroll and quill on the menu bar, drawn by
+code (`scripts/draw_menu_icons.py`) in the style of the other menu icons,
+its bronze measured from `spells.webp`; no picture was copied or traced. It
+replaces an outlined one of 2026-12-21. **Status:** in use for review.
+
 ## Unit frame art: dark stone (2026-11-29)
 
 `assets/ui/unit-frame.webp`, `assets/ui/unit-frame-bare.webp` and the
