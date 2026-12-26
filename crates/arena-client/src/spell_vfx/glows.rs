@@ -327,8 +327,8 @@ pub(crate) struct StudsFile {
 
 /// Frosted ice over the blade (`weapon_glow/rime.rs`): how bright the light in
 /// it is, how bright its edges, how high the frost stands and how deep the
-/// ice looks, each 1 as painted; how many frost needles stand on its edges
-/// (`needles.rs`) and how long, 1 as made.
+/// ice looks, each 1 as painted; how bright the frost that grows out of its
+/// edges is (`fringe.rs`) and how far it reaches, 1 as made.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Rime {
@@ -336,8 +336,8 @@ pub(crate) struct Rime {
     pub edge: f32,
     pub relief: f32,
     pub depth: f32,
-    pub needles: f32,
-    pub long: f32,
+    pub frost: f32,
+    pub reach: f32,
 }
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
@@ -720,8 +720,8 @@ fn check_more(
             ("edge", rime.edge),
             ("relief", rime.relief),
             ("depth", rime.depth),
-            ("needles", rime.needles),
-            ("long", rime.long),
+            ("frost", rime.frost),
+            ("reach", rime.reach),
         ] {
             range(errors, &format!("{at}.rime.{name}"), value, 0.0, 4.0);
         }

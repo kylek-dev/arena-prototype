@@ -72,7 +72,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
 
     let glow = low.g * (1.0 - 0.75 * frost);
-    let needle = abs(in.uv_b.y) > 1.5;
     let steel = clamp(1.0 - 1.6 * glow - 1.4 * frost, 0.0, 1.0);
     // Milky where the ice is thick: its darkest is steel seen through it, not
     // black.
@@ -81,15 +80,9 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr.material.base_color = vec4<f32>(body * COLD * mix(0.9, 1.1, frost), 1.0);
     pbr.material.metallic = 0.55 * steel;
     pbr.material.perceptual_roughness = mix(mix(0.2, 0.42, steel), 0.8, frost);
-    if (needle) {
-        pbr.N = normal;
-        pbr.material.base_color = vec4<f32>(0.42, 0.66, 0.8, 1.0);
-        pbr.material.metallic = 0.0;
-        pbr.material.perceptual_roughness = 0.35;
-    }
     let lit = apply_pbr_lighting(pbr);
 
-    let side = min(abs(in.uv_b.y), 1.0);
+    let side = abs(in.uv_b.y);
     let t = globals.time;
     // Slow, and never the same in two places.
     let breath = 0.85 + 0.15 * sin(t * 0.8 + in.uv.y * 9.0) * sin(t * 0.53 + in.uv.y * 4.0 + 1.0);
@@ -107,16 +100,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         + vec3<f32>(0.62, 0.34, 1.0) * violet * inside.look.x
         + ICE * graze * 0.12 * inside.look.y;
 
-    // A needle on the edge: clear at its foot, white and bright to its point,
-    // its own edges lit.
-    let up = clamp(abs(in.uv_b.y) - 2.0, 0.0, 1.0);
-    let clear = pow(1.0 - clamp(dot(normal, pbr.V), 0.0, 1.0), 2.0);
-    let spark = mix(ICE, vec3<f32>(0.85, 0.96, 1.0), 0.25 + 0.5 * up)
-        * (0.3 + 0.5 * up + 0.6 * clear) * inside.look.y;
-    let shine = select(light, spark, needle);
-
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb + shine, 1.0);
+    out.color = vec4<f32>(lit.rgb + light, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }
