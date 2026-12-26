@@ -183,9 +183,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let in_cloud = smoothstep(0.02, 0.4, edge);
         let light = (far.x * (1.0 - 0.85 * dust.a) + near.x) * in_cloud * in.cloud.z * air.extra.w * 7.0;
         let hue = mix(vec3<f32>(1.0, 0.60, 0.22), vec3<f32>(1.0, 0.93, 0.80), smoothstep(0.1, 0.6, mix(far.y, near.y, step(far.x, near.x))));
-        // Old gold and brown, never the orange of a fire.
+        // Old gold and brown, never the orange of a fire: bright at its heart and
+        // near black at its rim, or it is lost before warm stone.
         let gray = dot(dust.rgb, vec3<f32>(0.35, 0.5, 0.15));
-        let gold = mix(vec3<f32>(gray), dust.rgb, 0.92) * vec3<f32>(0.82, 0.83, 0.92) * (0.55 + 0.75 * smoothstep(0.05, 0.6, gray))
+        let gold = mix(vec3<f32>(gray), dust.rgb, 0.92) * vec3<f32>(0.82, 0.83, 0.92) * (0.28 + 1.75 * smoothstep(0.06, 0.5, gray))
             + vec3<f32>(0.040, 0.024, 0.012) * dust.a;
         return vec4<f32>(gold * in.now.x * air.extra.z + hue * light, dust.a * in.now.x);
     }
