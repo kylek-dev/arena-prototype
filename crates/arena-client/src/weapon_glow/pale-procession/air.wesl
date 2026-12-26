@@ -1,15 +1,19 @@
-// Pale Procession: tall shapes of mist that walk up beside the blade, from its
-// heel to its point, one after another, and leave there; and thin mist behind
-// it (ADR 0200, `air.rs`).
-// Its painting (scripts/vfx/pale_procession_pack.py): R four of them side by
-// side, heads on top; G noise that goes round both ways.
+// Pale Procession: a crowd of the dead. A few great veils of ghost mist, each
+// more than half as long as the blade, drift past it and round it at their own
+// depth and pace, lean back along their walk and come apart as they leave; low
+// mist from the same flow joins them (ADR 0200, `air.rs`). A runner's stream
+// back from him; a swing scatters them.
+// Its painting (scripts/vfx/pale_procession_shrouds.py): 8 x 2 cells, a row a
+// veil, eight pictures that go round. R how thick, G the light on it, B and
+// alpha how far the mist goes until the next picture.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
 
 struct Air {
     // How bright, how many cards.
     look: vec4<f32>,
-    // Seconds a walker takes along the blade, how many walk at once.
+    // Seconds a veil takes past the blade; how long it is (m, on a blade a
+    // metre long); how many there are at once: the other cards are mist.
     extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
@@ -32,13 +36,16 @@ struct Vertex {
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
     @location(0) at: vec2<f32>,
-    // Which painting, and how far along its way it is.
-    @location(1) @interpolate(flat) card: f32,
-    @location(2) @interpolate(flat) way: f32,
-    @location(3) @interpolate(flat) own: f32,
-    // 1 on a blade at rest, 0 on one that runs or swings.
-    @location(4) @interpolate(flat) calm: f32,
+    // Which figure, how far through its pictures, how thick, how far off.
+    @location(1) @interpolate(flat) row: f32,
+    @location(2) @interpolate(flat) when: f32,
+    @location(3) @interpolate(flat) much: f32,
+    @location(4) @interpolate(flat) far: f32,
+    // How torn it is.
+    @location(5) @interpolate(flat) torn: f32,
 };
+
+const UP = vec3<f32>(0.0, 1.0, 0.0);
 
 fn chance(x: f32) -> f32 {
     return fract(sin(x * 12.9898 + 4.1) * 43758.547);
@@ -49,83 +56,114 @@ fn vertex(v: Vertex) -> VertexOutput {
     let model = get_world_from_local(v.instance);
     let heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     let blade = (model * vec4<f32>(v.blade, 0.0)).xyz;
-    let wide = length((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
-    // A blade that moves would smear them: they are gone at once, and back when
-    // it rests. The faster of its two ends counts, for one may stand still.
+    let long = max(length(blade), 1e-3);
+    let along = blade / long;
+    // How its bearer carries it, and how fast it turns in the hand.
     let before = get_previous_world_from_local(v.instance);
-    let foot_was = (before * vec4<f32>(v.heel, 1.0)).xyz;
-    let tip_was = (before * vec4<f32>(v.heel + v.blade, 1.0)).xyz;
-    let speed = max(distance(foot_was, heel), distance(tip_was, heel + blade)) / max(globals.delta_time, 0.002);
-    let calm = 1.0 - smoothstep(0.5, 1.6, speed);
+    let pace = 1.0 / max(globals.delta_time, 0.004);
+    let heel_goes = (heel - (before * vec4<f32>(v.heel, 1.0)).xyz) * pace;
+    let tip_goes = (heel + blade - (before * vec4<f32>(v.heel + v.blade, 1.0)).xyz) * pace;
+    let swung = distance(heel_goes, tip_goes);
+    let calm = 1.0 - smoothstep(1.5, 5.0, swung);
+    let run = (heel_goes + tip_goes) * 0.5;
+    let fast = length(run);
+    let back = -run / max(fast, 1e-3) * smoothstep(0.3, 5.0, fast);
+
     let t = globals.time;
-    let many = max(air.extra.y, 1.0);
-    let is_mist = v.card.x > many - 0.5;
-    // An even file: each a step behind the one before.
-    let turn = t / max(air.extra.x, 0.5) + v.card.x / many;
-    let own = v.card.x * 5.17 + floor(turn) * 3.31 + f32(get_tag(v.instance) & 1023u) * 0.731;
+    let k = v.card.x;
+    let seed = f32(get_tag(v.instance) & 1023u) * 0.731;
+    let veils = air.extra.z;
+    let low = k > veils - 0.5;
+    // Evenly after one another, each at its own pace.
+    let turn = t / max(air.extra.x, 0.5) * select(1.0, 0.8, low) + select(k / max(veils, 1.0), k * 0.37, low) + seed;
+    let own = k * 5.17 + floor(turn) * 3.31 + seed;
     let way = fract(turn);
+
     let middle = heel + blade * 0.5;
     let eye = normalize(view.world_position - middle);
-    let out_way = cross(eye, blade);
-    let side = out_way / max(length(out_way), 1e-5);
-    let along = normalize(blade);
-    // They walk by turns to its left and right, some nearer, some further.
-    let left = select(-1.0, 1.0, v.card.x % 2.0 > 0.5);
-    // A step: it rises and leans a little with each.
-    let step = way * 9.0 + own;
-    let tall = min(wide, 0.05) * (2.5 + 1.9 * chance(own + 1.0));
-    let off = wide * (1.15 + 0.5 * chance(own + 2.0)) * mix(1.0, 0.45, smoothstep(0.75, 1.1, way));
-    let at = -0.02 + 1.1 * way;
-    let foot = heel + blade * at + along * abs(sin(step * 3.1416)) * wide * 0.09
-        + side * left * off - eye * wide * (1.6 + 1.2 * chance(own + 3.0));
-    let lean = side * (0.22 * (chance(own + 5.0) - 0.5) + 0.05 * sin(step * 3.1416) - 0.1 * left * smoothstep(0.7, 1.0, way));
-    // It is drawn out long as it leaves.
-    let long = tall * (1.0 + 0.5 * smoothstep(0.8, 1.0, way));
-    var world = foot + (along + lean) * long * (v.corner.y * 0.5 + 0.35)
-        + side * tall * 0.135 * (0.75 + 0.6 * chance(own + 6.0)) * v.corner.x;
-    if is_mist {
-        // Thin mist that wells up behind the blade.
-        let lies = heel + blade * (0.1 + 0.75 * way) - eye * wide * 1.4 + side * left * wide * 0.5;
-        world = lies + (along * v.corner.y * 1.5 + side * v.corner.x) * min(wide, 0.05) * (1.5 + 0.9 * way);
+    let out_way = cross(along, eye);
+    let side = out_way / max(length(out_way), 1e-3);
+    // They stand upright, and lean with a blade that slants.
+    let sky = UP - eye * dot(UP, eye);
+    let stand = normalize(sky + along * dot(along, UP) * 0.9 + back * 0.9);
+    let right = normalize(cross(stand, eye));
+    let size = clamp(long, 0.35, 1.1) * 0.9 + 0.06;
+
+    // By turns to the left and to the right, across behind the blade.
+    let heads = select(-1.0, 1.0, (k + floor(turn)) % 2.0 > 0.5);
+    let front = k > veils - 1.5 && !low;
+    let depth = select(fract(k * 0.618 + 0.2), 0.5, low);
+    let away = select(-(0.02 + 0.055 * depth), 0.045, front);
+    var tall = size * air.extra.y * mix(0.86, 1.12, chance(own + 1.0));
+    var broad = tall * 0.225 * mix(0.88, 1.2, chance(own + 2.0));
+    let ease = way * way * (3.0 - 2.0 * way);
+    var off = heads * size * (ease - 0.5) * mix(0.17, 0.25, chance(own + 3.0)) + size * 0.05 * sin(t * 0.21 + own);
+    var at = mix(0.31, 0.5, way) + 0.3 * (fract(k * 0.4 + 0.1) - 0.45) + 0.08 * (chance(own + 4.0) - 0.5) + 0.012 * sin(way * 30.0 + own);
+    if low {
+        // Mist, broad and low, from the veils' hems.
+        tall = size * 0.52;
+        broad = size * 0.24;
+        at = -0.02 + 0.3 * (k - veils) + 0.08 * way;
+        off = size * 0.05 * sin(t * 0.17 + own * 3.0);
     }
+    // What hangs lower stays further behind.
+    let high = v.corner.y * 0.5 + 0.5;
+    let wind = back * tall * (1.0 - high) * (1.0 - high) * 0.6;
+    let sway = right * sin(t * 0.6 + own + high * 2.0) * 0.02 * tall;
+    let world = heel + blade * at + side * off + eye * away + stand * tall * (high - 0.5)
+        + right * broad * v.corner.x + wind + sway;
+
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
-    out.at = v.corner;
-    // Below 0: mist. Each of the four figures, turned one way or the other.
-    out.card = select(floor(chance(own + 4.0) * 3.99), -1.0, is_mist);
-    out.at.x *= select(-1.0, 1.0, chance(own + 7.0) > 0.5);
-    out.way = way;
-    out.own = own;
-    out.calm = calm;
+    out.at = vec2<f32>(v.corner.x * -heads * 0.5 + 0.5, 0.5 - v.corner.y * 0.5);
+    if low { out.at.y = 0.56 + out.at.y * 0.4; }
+    out.row = f32(chance(own + 5.0) > 0.5);
+    out.when = fract(t * 0.3 + chance(own + 6.0)) * 8.0;
+    let there = smoothstep(0.0, 0.12, way) * smoothstep(1.0, 0.84, way);
+    out.much = there * calm * mix(1.0, 0.8, depth) * select(1.0, 0.3, front);
+    out.far = depth;
+    // It comes together out of the mist, and comes apart again.
+    out.torn = 0.5 * smoothstep(0.7, 1.0, way) + 0.45 * smoothstep(0.2, 0.0, way);
+    if low { out.torn = -1.0; }
     return out;
 }
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
-    let t = globals.time;
-    let at = in.at * vec2<f32>(0.5, -0.5) + 0.5;
-    let drift = vec2<f32>(at.x * 0.25 + in.own * 0.37, at.y * 0.55 - t * 0.09);
-    let dx = dpdx(at);
-    let dy = dpdy(at);
-    let mist = sqrt(textureSampleGrad(art, art_sampler, fract(drift), dx * 0.5, dy * 0.5).g);
-    let fine = sqrt(textureSampleGrad(art, art_sampler, fract(drift * 2.3 + vec2<f32>(0.3, -t * 0.06)), dx, dy).g);
-    // The mist it is of moves in it, more toward its foot.
-    let torn = (vec2<f32>(mist, fine) - 0.5) * vec2<f32>(0.08, 0.03) * (0.25 + at.y);
-    let on = clamp(at + torn, vec2<f32>(0.02), vec2<f32>(0.98));
-    let shape = textureSampleGrad(art, art_sampler, vec2<f32>((on.x + in.card) * 0.25, on.y), dx * 0.25, dy).r;
-    if in.card < -0.5 {
-        let round = clamp(1.0 - dot(in.at, in.at), 0.0, 1.0);
-        let cloud = round * round * smoothstep(0.35, 0.85, mist * 0.7 + fine * 0.3) * sin(in.way * 3.1416) * in.calm;
-        return vec4<f32>(vec3<f32>(0.16, 0.27, 0.2) * cloud * 0.5 * air.look.x, cloud * 0.22);
+    let dx = dpdx(in.at) / vec2<f32>(8.0, 2.0);
+    let dy = dpdy(in.at) / vec2<f32>(8.0, 2.0);
+    let first = floor(in.when);
+    let part = in.when - first;
+    // Where the mist here comes from in this picture, and goes to in the next.
+    let a = cell(in.at, first, in.row);
+    let b = cell(in.at, (first + 1.0) % 8.0, in.row);
+    let from_a = textureSampleGrad(art, art_sampler, a, dx, dy);
+    let from_b = textureSampleGrad(art, art_sampler, b, dx, dy);
+    let goes_a = (from_a.ba - 0.502) * 0.25 * part;
+    let goes_b = (from_b.ba - 0.502) * 0.25 * (1.0 - part);
+    let now = textureSampleGrad(art, art_sampler, cell(in.at - goes_a, first, in.row), dx, dy);
+    let next = textureSampleGrad(art, art_sampler, cell(in.at + goes_b, (first + 1.0) % 8.0, in.row), dx, dy);
+    let seen = mix(now.rg, next.rg, part);
+    let is_low = in.torn < -0.5;
+    // Its hem goes first when it comes apart, then its thin places.
+    let torn = select(in.torn * (0.45 + 0.75 * in.at.y), 0.0, is_low);
+    var thick = clamp((seen.x - torn) / (1.0 - torn * 0.8), 0.0, 1.0);
+    if is_low {
+        let up = (in.at.y - 0.56) / 0.4;
+        thick *= smoothstep(0.0, 0.35, up) * smoothstep(1.0, 0.65, up) * 1.5;
     }
-    // It comes out of the guard and is gone at the point, from its foot up.
-    let comes = smoothstep(0.0, 0.16, in.way);
-    let goes = smoothstep(0.78, 1.0, in.way);
-    // Some whole, some in rags already.
-    let rags = goes * 1.15 + 0.32 * chance(in.own + 8.0);
-    let holes = smoothstep(rags, rags + 0.35, mist * 0.65 + fine * 0.35 + 0.5 * (1.0 - at.y));
-    let edge = smoothstep(1.0, 0.8, abs(in.at.x)) * smoothstep(1.0, 0.9, abs(in.at.y));
-    let much = shape * (0.95 + 0.35 * mist) * comes * holes * edge * in.calm;
-    let hue = mix(vec3<f32>(0.17, 0.32, 0.23), vec3<f32>(0.4, 0.58, 0.46), smoothstep(0.15, 0.9, much));
-    return vec4<f32>(hue * much * 1.3 * air.look.x, min(much * 0.7, 0.55));
+    let cover = (1.0 - exp(-thick * 3.6)) * in.much;
+    let bright = smoothstep(0.22, 0.9, seen.y);
+    let fold = smoothstep(0.25, 0.9, thick);
+    // The marrow's cold blue-green: nearly black in its own shade, pale only
+    // along a fold that the light finds.
+    var hue = mix(vec3<f32>(0.006, 0.05, 0.05), vec3<f32>(0.42, 0.98, 0.84), bright);
+    hue += vec3<f32>(0.6, 0.75, 0.68) * bright * bright * fold;
+    hue = mix(hue, vec3<f32>(0.03, 0.17, 0.16), in.far * 0.45);
+    return vec4<f32>(hue * cover * air.look.x, cover * 0.8);
+}
+
+fn cell(at: vec2<f32>, picture: f32, row: f32) -> vec2<f32> {
+    let inside = clamp(at, vec2<f32>(0.01, 0.005), vec2<f32>(0.99, 0.995));
+    return (vec2<f32>(picture, row) + inside) / vec2<f32>(8.0, 2.0);
 }

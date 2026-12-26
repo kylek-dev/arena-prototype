@@ -755,9 +755,10 @@ light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
 shed = [{ emit = ["gw-moon-grains"] }]
 
 # Pale Procession (epic): a blade of old bone, a dead green light in its
-# cracks, cold ghost fire in ragged tongues on its edges, and pale shapes of
-# mist that walk up beside it in a file and leave at its point. `extra`:
-# seconds a walker takes, how many walk at once (the same as `cards`).
+# cracks, cold ghost fire in ragged tongues on its edges, and a procession of
+# torn veils that drift up past it, bowed, and come apart at its point, in low
+# mist. `extra`: seconds a veil takes, its length (of the blade), how many go
+# at once (the other `cards` are the mist).
 [glows.glow-pale-procession]
 tint = { core = "leaf-7", glow = "leaf-4", accent = "leaf-1" }
 lean = { toward = "stone-6", by = 0.3 }
@@ -772,7 +773,7 @@ grime = 0.3
 halo = 0.0
 halo_width = 0.28
 rag = 1.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 5, air = 1.0, extra = [7.0, 3.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 10, air = 1.0, extra = [14.0, 0.86, 6.0, 0.0] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
@@ -781,7 +782,7 @@ dark = 0.15
 drift = 0.5
 trail = { emit = ["gw-pale-wake"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.3, flicker = 0.4, flicker_rate = 3.0 }
-shed = [{ emit = ["gw-pale-motes"], fog = true }]
+shed = [{ emit = ["gw-pale-mist"], fog = true }, { emit = ["gw-pale-motes"], fog = true }]
 
 # Starless Maw (legendary): gray steel with one small hole in it, no wider
 # than half the blade. The steel round it is drawn in and goes dark, a thin
@@ -1060,6 +1061,31 @@ size = [0.42, 0.4]
 tip = 0.14
 uv_metres = 0.5
 color = ["leaf-4"]
+# The mist Pale Procession's dead walk in: thin when they walk, and all that
+# is left of them in a swing.
+[emitters.gw-pale-mist]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 60.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.03, 0.1]
+drag = 0.5
+gravity = 0.2
+align = "upright"
+size = [0.17, 0.22, 0.26]
+size_jitter = 0.35
+color = ["teal-4", "teal-3", "teal-3"]
+hot = "teal-5"
+wash = 0.85
+brightness = [1.6, 1.2, 0.7]
+alpha = [0.0, 0.5, 0.36, 0.0]
+nearer = -0.07
+
 hot = "leaf-7"
 brightness = [1.1, 0.8]
 alpha = [0.2, 0.0]
