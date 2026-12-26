@@ -1,7 +1,9 @@
-// Vigil Dawn: the blade (ADR 0200, `blade.rs`), a painted strip as Bevy's own
-// material, lit by the scene. Colour painting: what it is made of. Data
-// painting: R height, G where light comes out of the depths, B how much it is
-// crust on top rather than what lies under it.
+// Vigil Dawn: the blade (ADR 0200, `blade.rs`), scorched gilding over a blade
+// full of light, as Bevy's own material, lit by the scene. The light lies deep
+// under the leaf, so it slides behind the torn lips as the blade turns, and
+// swells slowly from the guard to the point. Data painting
+// (scripts/vfx/vigil_dawn_pack.py): R how high the leaf stands, G the light in
+// its cracks, B how near a crack is.
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_view_bindings::globals,
@@ -11,17 +13,18 @@ import bevy_pbr::render::{
 };
 
 struct Inside {
-    // How bright the light in it, how bright the edges, how high the relief,
-    // how deep it looks.
+    // How bright the light under the leaf, how bright the leaf by it, how high
+    // the leaf stands, how deep the light.
     look: vec4<f32>,
+    // Seconds a swell takes along the blade; the rest is the air's.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
 
 // The strip, in texels.
 const TEXELS: vec2<f32> = vec2<f32>(768.0, 2400.0);
-// How deep the light lies under the surface, in strip widths.
-const DEEP: f32 = 0.05;
+// How deep the light lies under the leaf, in strip widths.
+const DEEP: f32 = 0.045;
 
 @fragment
 fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> FragmentOutput {
@@ -45,19 +48,13 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let a = across / max(length(across), 1e-6);
     let b = along / max(length(along), 1e-6);
 
+    let slide = vec2<f32>(dot(pbr.V, a), dot(pbr.V, b)) / max(dot(pbr.V, normal), 0.4);
     let top = textureSampleGrad(emissive_texture, emissive_sampler, in.uv, ux, uy);
-    // Where the eye's ray, bent by what it goes through, meets what lies deep.
-    let ray = refract(-pbr.V, normal, 1.0 / 1.4);
-    let slide = vec2<f32>(dot(ray, a), dot(ray, b)) / max(-dot(ray, normal), 0.35);
-    let under = in.uv + slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y) * DEEP * inside.look.w * (1.0 - top.b);
+    let under = in.uv - slide * vec2<f32>(1.0, TEXELS.x / TEXELS.y / 1.9) * DEEP * inside.look.w * top.g;
     let low = textureSampleGrad(emissive_texture, emissive_sampler, under, ux, uy);
-    let art_top = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
-    let art_low = textureSampleGrad(base_color_texture, base_color_sampler, under, ux, uy).rgb;
-    let crust = top.b;
-    let art = mix(art_low, art_top, clamp(0.35 + crust, 0.0, 1.0));
+    let art = textureSampleGrad(base_color_texture, base_color_sampler, in.uv, ux, uy).rgb;
 
-    // The painting's own relief; from afar it is smooth.
-    let texel = max(length(ux * TEXELS), length(uy * TEXELS));
+    let texel = max(length(ux * TEXELS), length(uy * TEXELS) * 0.6);
     let near = smoothstep(7.0, 1.5, texel);
     let step = 1.5 / TEXELS;
     let h = vec2<f32>(
@@ -66,19 +63,31 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
         textureSampleGrad(emissive_texture, emissive_sampler, in.uv + vec2<f32>(0.0, step.y), ux, uy).r
             - textureSampleGrad(emissive_texture, emissive_sampler, in.uv - vec2<f32>(0.0, step.y), ux, uy).r,
     );
-    pbr.N = normalize(normal - (a * h.x + b * h.y) * 1.6 * inside.look.z * near);
-
-    let glow = low.g * (1.0 - 0.75 * crust);
-    pbr.material.base_color = vec4<f32>(art, 1.0);
-    pbr.material.metallic = 0.4 * (1.0 - crust);
-    pbr.material.perceptual_roughness = mix(0.4, 0.85, crust);
+    pbr.N = normalize(normal - (a * h.x + b * h.y) * 2.4 * inside.look.z * near);
+    // Worn leaf shines, scorched leaf does not.
+    let gold = smoothstep(0.08, 0.4, art.r);
+    pbr.material.base_color = vec4<f32>(pow(art, vec3<f32>(1.2)) * vec3<f32>(1.5, 1.42, 1.25), 1.0);
+    pbr.material.metallic = 0.6 * gold;
+    pbr.material.perceptual_roughness = mix(0.85, 0.36, gold);
     let lit = apply_pbr_lighting(pbr);
-    // Where across the blade: 0 its middle, 1 its edge. in.uv_b.x: 0 the
-    // guard, 1 the point.
-    let side = abs(in.uv_b.y);
-    let breath = 0.85 + 0.15 * sin(globals.time * 0.8 + in.uv.y * 9.0);
-    let light = art_low * glow * 2.4 * breath * inside.look.x
-        + art_low * smoothstep(0.82, 1.0, side) * inside.look.y;
+
+    let t = globals.time;
+    let far = in.uv_b.x;
+    // It swells from the guard on, never the same in two places, and never out.
+    let swell = 0.5 + 0.5 * sin((far * 0.8 - t / max(inside.extra.x, 0.5)) * 6.2832);
+    let uneven = 0.5 + 0.5 * sin(in.uv.y * 11.0 + in.uv.x * 5.0 + t * 0.43) * sin(in.uv.y * 6.3 - t * 0.31 + in.uv.x * 9.0);
+    let much = 0.55 + 0.5 * swell + 0.35 * uneven + 0.45 * smoothstep(0.35, 0.0, far);
+    let open = mix(low.g, max(low.g, top.g * 0.6), 0.5);
+    // White at its heart, amber where the leaf is thin over it.
+    let white = vec3<f32>(7.5, 6.2, 3.9) * smoothstep(0.35, 0.85, open);
+    let amber = vec3<f32>(2.2, 0.95, 0.16) * smoothstep(0.06, 0.6, open);
+    let crack = (white + amber) * much * mix(1.35, 1.0, near);
+    // What stands by a crack is lit from it, its raised lips most of all.
+    let lip = clamp(top.r - 0.45, 0.0, 0.5) * 2.0;
+    let by = art * vec3<f32>(3.4, 2.5, 1.15) * top.b * (1.0 - top.g) * (0.35 + 1.5 * lip) * much;
+    let edge = smoothstep(0.86, 1.0, abs(in.uv_b.y));
+    let light = crack * inside.look.x + by * inside.look.y
+        + vec3<f32>(1.5, 0.85, 0.25) * edge * (0.12 + 0.5 * top.b) * much * inside.look.y;
 
     var out: FragmentOutput;
     out.color = vec4<f32>(lit.rgb + light, 1.0);
