@@ -37,6 +37,7 @@
 //! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
 //! `--glow` in the VFX lab ([`Trying`]). A unit in shadow (the Veil, a
 //! mirror) or hidden shows none. Presentation only: no combat rules.
+mod needles;
 mod rime;
 
 use std::collections::{HashMap, HashSet};
@@ -318,7 +319,8 @@ pub(crate) struct Glows {
     blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     auras: HashMap<String, Handle<Mesh>>,
     /// The blades again, laid out for frosted ice, and its material by glow.
-    frozen: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
+    /// The ice of each weapon's meshes, by how many needles and how long.
+    frozen: HashMap<(String, AssetId<Mesh>, [u32; 2]), Handle<Mesh>>,
     rimes: HashMap<u16, (Rime, Handle<rime::Frozen>)>,
     unmarked: HashSet<String>,
 }
@@ -551,9 +553,11 @@ pub(crate) fn dress(
         for (node, source, to_weapon) in marked {
             let key = (model.to_owned(), source.id());
             if let (Some(rime), Some(ices)) = (&look.rime, ices.as_deref_mut()) {
+                let grown = [rime.needles, rime.long].map(f32::to_bits);
+                let key = (key.0, key.1, grown);
                 let Some(mesh) = glows.frozen.get(&key).cloned().or_else(|| {
                     let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
-                    let mesh = meshes.add(rime::mesh(blade, to_weapon, &part)?);
+                    let mesh = meshes.add(rime::mesh(blade, to_weapon, &part, rime)?);
                     glows.frozen.insert(key, mesh.clone());
                     Some(mesh)
                 }) else {
@@ -797,6 +801,13 @@ impl Part {
     /// Its length from heel to tip (m).
     pub(crate) fn length(&self) -> f32 {
         (self.far - self.near).max(1e-3)
+    }
+
+    /// The way along it from the grip to the tip.
+    fn way(&self) -> Vec3 {
+        let mut way = Vec3::ZERO;
+        way[self.long] = self.sign;
+        way
     }
 
     /// How far along it `p` is, from the heel's 0 to the tip's 1.
