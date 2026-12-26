@@ -157,7 +157,24 @@ pub(crate) struct Ctx {
     /// What its particle emitters' rates are multiplied by: 1, but more
     /// along a longer glowing blade (ADR 0150).
     pub density: f32,
+    /// Fog off a blade (ADR 0200).
+    pub fog: Option<Fog>,
 }
+
+/// How fog leaves its blade and goes on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Fog {
+    /// Where its bearer stands, whom it is drawn after.
+    pub feet: Vec3,
+    /// Where `path` was a frame ago and how long that is (s), while the
+    /// blade swings: the fog is laid over all the way between.
+    pub swept: Option<((Vec3, Vec3), f32)>,
+}
+
+/// The share of its bearer's way that fog goes with them, and the longest
+/// step (m) in one frame that is a run and not a leap through space.
+const DRAWN_AFTER: f32 = 0.8;
+const RUN_STEP: f32 = 1.0;
 
 /// How far along its arc a flight is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -211,6 +228,7 @@ impl Ctx {
             pin: None,
             flight: None,
             density: 1.0,
+            fog: None,
         }
     }
 
@@ -388,6 +406,8 @@ pub(crate) struct Particle {
     body: [Vec3; 4],
     hot: Vec3,
     light: f32,
+    /// Where its bearer stood, for fog, which is drawn after them.
+    after: Option<Vec3>,
 }
 
 impl Particle {
@@ -622,6 +642,14 @@ impl Fx {
                     None => return false,
                 }
             }
+            if let Some(was) = p.after
+                && let Some(feet) = anchor(usize::from(p.unit), At::Feet, p.hand, p.palm)
+            {
+                if feet.distance(was) < RUN_STEP {
+                    p.origin += (feet - was) * DRAWN_AFTER;
+                }
+                p.after = Some(feet);
+            }
             if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand, p.palm).is_none()
             {
                 return false;
@@ -770,7 +798,12 @@ impl Fx {
             Spawn::Disc => (level * radius * rng.unit().sqrt(), level),
             Spawn::Cone => (Vec3::ZERO, forward),
             Spawn::Line => {
-                let along = ctx.path.0.lerp(ctx.path.1, rng.unit());
+                let (mut heel, mut tip) = ctx.path;
+                if let Some(((was_heel, was_tip), dt)) = ctx.fog.and_then(|fog| fog.swept) {
+                    let ago = (age / dt.max(1e-4)).clamp(0.0, 1.0);
+                    (heel, tip) = (heel.lerp(was_heel, ago), tip.lerp(was_tip, ago));
+                }
+                let along = heel.lerp(tip, rng.unit());
                 // Within `radius` of the line, out from it the way it lies
                 // (none: on it, any way out, as before).
                 if radius > 0.0 {
@@ -852,6 +885,7 @@ impl Fx {
             body,
             hot: e.hot.resolve(&ctx.colors),
             light: ctx.intensity,
+            after: ctx.fog.map(|fog| fog.feet),
         };
         if age > 0.0 {
             particle.age = age;

@@ -82,6 +82,8 @@ const APART: f32 = 1.0 / 90.0;
 const DAGGER: f32 = 0.3;
 /// How many times more a blade sheds while it swings.
 const SWUNG: f32 = 6.0;
+/// And how many times more fog, which is to be one smear along its way.
+const SMEARED: f32 = 14.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
 pub(crate) const GLOW: &str = "Glow";
@@ -1179,6 +1181,8 @@ pub(crate) struct Trail {
     len: usize,
     /// The blade's guard and tip last frame, and where its bearer stood.
     last: Option<(Vec3, Vec3, Vec3)>,
+    /// The guard and tip the frame before.
+    before: Option<(Vec3, Vec3)>,
 }
 
 impl Trail {
@@ -1207,6 +1211,7 @@ impl Trail {
             return;
         };
         let last = self.last.replace((heel, tip, feet));
+        self.before = last.map(|(heel, tip, _)| (heel, tip));
         let Some((last_heel, last_tip, last_feet)) = last else {
             return;
         };
@@ -1480,14 +1485,22 @@ pub(crate) fn shed(
     // greatsword, within reason.
     let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
     let swinging = matches!(blade.trail.edges(), [_, .., now] if now.age == 0.0);
-    for (k, (list, [from, to])) in glow.shed.iter().enumerate() {
+    for (k, (list, [from, to], fog)) in glow.shed.iter().enumerate() {
         let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
         ctx.path = (line(*from), line(*to));
         ctx.forward = blade.across;
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
+        if *fog {
+            ctx.scale = (blade.scale / DAGGER).clamp(1.0, 3.0);
+            let swept = blade.trail.before.filter(|_| swinging).map(|(heel, tip)| {
+                let was = |t: f32| heel.lerp(tip, t);
+                ((was(*from), was(*to)), dt)
+            });
+            ctx.fog = Some(crate::spell_vfx::fx::Fog { feet, swept });
+        }
         // A swing tears more of it off: its trail breaks up into that.
         if swinging {
-            ctx.density *= SWUNG;
+            ctx.density *= if *fog { SMEARED } else { SWUNG };
         }
         fx.run(registry, list, &ctx, ages, Run::Lasting);
     }
@@ -2020,7 +2033,7 @@ mod tests {
                 glow.pattern,
                 glow.shed
                     .iter()
-                    .flat_map(|(list, _)| list.clone())
+                    .flat_map(|(list, ..)| list.clone())
                     .collect::<Vec<_>>(),
                 glow.studs.is_some(),
                 glow.orbit.is_some(),
@@ -2133,6 +2146,49 @@ mod tests {
             let (still, swung) = (shed_by(id, 0.0), shed_by(id, 12.0));
             assert!(swung >= still * 2 + 2, "{id}: {still} still, {swung} swung");
         }
+    }
+
+    /// Fog lies over the whole way of a swing, not in a tuft where each frame
+    /// drew the blade, and goes most of the way with a bearer who runs.
+    #[test]
+    fn fog_is_smeared_by_a_swing_and_goes_with_its_bearer() {
+        let registry = Registry::embedded();
+        let dt = 1.0 / 60.0;
+        let mut blade = wake(registry, "glow-hoarfrost-creep");
+        let mut fx = Fx::new(2_400, 384, 96);
+        // One frame's long step, from one side to the other.
+        for x in [0.0, 1.0] {
+            let to = (Vec3::new(x, 1.0, 0.0), Vec3::new(x, 1.4, 0.0));
+            (blade.heel, blade.tip) = to;
+            blade.trail.step(dt, Some(to), Vec3::ZERO, 7.5);
+        }
+        for k in 0..12 {
+            shed(
+                &mut fx,
+                registry,
+                &blade,
+                (dt, 1.0 + k as f32 * dt),
+                Vec3::ZERO,
+            );
+        }
+        let at: Vec<Vec3> = fx.particles().map(|p| p.position()).collect();
+        for third in 0..3 {
+            let from = third as f32 / 3.0;
+            let here = at.iter().filter(|p| (from..from + 0.34).contains(&p.x));
+            assert!(here.count() > at.len() / 8, "third {third} of {}", at.len());
+        }
+        // Its bearer runs on 0.1 m; the fog goes most of that with them.
+        let before = at[at.len() - 1];
+        let ran = Vec3::X * 0.1;
+        fx.update(1e-5, registry.emitters(), |_, _, _, _| Some(ran));
+        let moved = fx.particles().last().unwrap().position() - before;
+        assert!((0.07..0.095).contains(&moved.x), "{moved}");
+        // A leap through space leaves it.
+        fx.update(1e-5, registry.emitters(), |_, _, _, _| {
+            Some(ran + Vec3::X * 9.0)
+        });
+        let leapt = fx.particles().last().unwrap().position() - before;
+        assert!(leapt.x < 0.1, "{leapt}");
     }
 
     #[test]

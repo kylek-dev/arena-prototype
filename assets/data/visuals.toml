@@ -635,7 +635,7 @@ torn = 0.8
 flow = 0.0
 pulse = [0.2, 0.4]
 dark = 0.1
-shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl", "gw-rime-fog-veil"] }]
+shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl", "gw-rime-fog-veil"], fog = true }]
 trail = { emit = ["gw-frost-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.1, flicker_rate = 0.5 }
 
@@ -928,10 +928,10 @@ gravity = 0.3
 align = "upright"
 size = [0.17, 0.2, 0.24]
 size_jitter = 0.35
-color = ["sky-7", "stone-7", "stone-6"]
-hot = "cerulean-1"
+color = ["sky-5", "sky-7", "stone-7"]
+hot = "sky-4"
 wash = 0.5
-brightness = [2.2, 1.5, 1.1]
+brightness = [3.4, 1.9, 1.2]
 alpha = [0.0, 0.95, 0.9, 0.0]
 nearer = -0.07
 
@@ -951,10 +951,10 @@ gravity = 0.3
 align = "upright"
 size = [0.17, 0.2, 0.24]
 size_jitter = 0.35
-color = ["sky-7", "stone-7", "stone-6"]
-hot = "cerulean-1"
+color = ["sky-5", "sky-7", "stone-7"]
+hot = "sky-4"
 wash = 0.5
-brightness = [2.2, 1.5, 1.1]
+brightness = [3.4, 1.9, 1.2]
 alpha = [0.0, 0.95, 0.9, 0.0]
 nearer = -0.07
 
@@ -975,10 +975,10 @@ gravity = 0.3
 align = "upright"
 size = [0.17, 0.2, 0.24]
 size_jitter = 0.35
-color = ["sky-7", "stone-7", "stone-6"]
-hot = "cerulean-1"
+color = ["sky-5", "sky-7", "stone-7"]
+hot = "sky-4"
 wash = 0.5
-brightness = [2.2, 1.5, 1.1]
+brightness = [3.4, 1.9, 1.2]
 alpha = [0.0, 0.35, 0.3, 0.0]
 nearer = 0.03
 
@@ -1437,10 +1437,10 @@ life = [0.16, 0.16]
 size = [0.36, 0.36, 0.3]
 tip = 0.15
 uv_metres = 0.5
-color = ["stone-7"]
+color = ["sky-7"]
 hot = "stone-7"
 brightness = [0.9]
-alpha = [0.75, 0.6, 0.0]
+alpha = [0.2, 0.14, 0.0]
 dissolve = [0.38, 0.58, 0.96]
 noise_scale = 4.5
 tail_dissolve = 0.6
