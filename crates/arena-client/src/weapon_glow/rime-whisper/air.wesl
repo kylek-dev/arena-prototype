@@ -42,12 +42,23 @@ struct VertexOutput {
 // How many blade widths the picture is wide and high.
 const TILE: f32 = 3.6;
 
-// How many of the grains are there: `much` 0 none, 1 all. Too small to see one
-// by one, they are as much veil as they cover.
-fn shown(rank: f32, much: f32, small: f32, full: f32) -> f32 {
+// How many texels of the picture fall on a pixel at most.
+const FINE: f32 = 1.5;
+
+// How many of the grains are there: `much` 0 none, 1 all.
+fn shown(rank: f32, much: f32) -> f32 {
     let level = 1.0 - much;
-    let each = smoothstep(level, level + 0.16, rank) * step(0.02, much);
-    return mix(each, clamp(rank * full * much, 0.0, 1.0), small);
+    return smoothstep(level, level + 0.16, rank) * step(0.02, much);
+}
+
+// The grains, the picture laid `size` times as large.
+fn grains(at: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, size: f32, run: f32) -> vec3<f32> {
+    let p = vec2<f32>(at.x, at.y - run) / size;
+    let q = vec2<f32>(at.x * 1.7 + at.y * 0.3, at.y * 1.7 - run * 0.9) / size;
+    // The sampler does not go round: `fract` does.
+    let one = textureSampleGrad(art, art_sampler, fract(p), dx / size, dy / size).rg;
+    let two = textureSampleGrad(art, art_sampler, fract(q), dx / size, dy / size).g;
+    return vec3<f32>(one, two);
 }
 
 // Gusts: one stretch of the blade is blown at, then another; between them it
@@ -95,23 +106,25 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let dx = dpdx(at);
     let dy = dpdy(at);
     let fast = air.extra.z * (1.0 + 0.22 * k) / TILE;
-    // The sampler does not go round: `fract` does.
-    let near = textureSampleGrad(art, art_sampler, fract(vec2<f32>(at.x, at.y - t * fast)), dx * 0.5, dy * 0.5).rgb;
+    // A grain is never smaller than a pixel or so: further away there are
+    // fewer of them, not finer ones, or they would flicker like noise.
+    let level = max(log2(max(length(dx), length(dy)) * 1024.0 / FINE), 0.0);
+    let size = exp2(floor(level));
+    let art_now = mix(grains(at, dx, dy, size, t * fast), grains(at, dx, dy, size * 2.0, t * fast), smoothstep(0.3, 0.7, fract(level)));
+    let distant = smoothstep(1.0, 3.2, level);
     let puff = textureSampleGrad(art, art_sampler, fract(vec2<f32>(at.x * 0.6 + 0.3, at.y * 0.45 - t * fast * 0.5)), dx * 0.6, dy * 0.6).b;
-    let other = textureSampleGrad(art, art_sampler, fract(vec2<f32>(at.x * 1.7 + at.y * 0.3, at.y * 1.7 - t * fast * 0.9)), dx * 0.85, dy * 0.85).rgb;
-    let small = smoothstep(5.0, 11.0, max(length(dx), length(dy)) * 1024.0);
 
     let blown = gust(in.up - bend * 0.06, t - far * 0.12);
     let gone = far / air.extra.y;
     let left = pow(max(1.0 - gone, 0.0), 1.6) * smoothstep(0.02, 0.35, far);
     // Dense where it is torn from the edge, all along; less toward the point,
     // which a curved blade carries away from here.
-    let torn = exp(-far / (0.24 + 0.34 * blown)) * (0.42 + 0.85 * blown) * smoothstep(0.0, 0.30, far + 0.22 * (puff - 0.5)) * smoothstep(1.0, 0.75, in.up);
-    let much = left * (0.16 + 1.15 * blown) * smoothstep(0.22, 0.62, puff);
-    let grains = shown(near.r, max(much * 0.95, torn * 0.8), small, 10.0);
-    let powder = max(shown(near.g, max(much * 0.7, torn), small, 6.0), shown(other.g, torn, small, 6.0));
+    let torn = exp(-far / (0.24 + 0.34 * blown)) * (mix(0.52, 0.14, distant) + mix(0.85, 0.62, smoothstep(0.2, 1.8, level)) * blown) * smoothstep(0.0, 0.30, far + 0.22 * (puff - 0.5)) * smoothstep(1.0, 0.75, in.up);
+    let much = left * (0.16 + 1.15 * blown) * mix(smoothstep(0.22, 0.62, puff), 0.8, distant);
+    let large = shown(art_now.x, max(much, torn * 0.8));
+    let powder = max(shown(art_now.y, max(much * mix(0.85, 1.15, distant), torn)), shown(art_now.z, max(torn, much * distant)));
     let ends = smoothstep(0.03, 0.16, in.up) * smoothstep(1.06, 0.92, in.up);
-    let cover = clamp((grains + powder * 0.7) * ends * air.look.x, 0.0, 0.95);
-    let light = vec3<f32>(0.90, 0.98, 1.08) * (0.85 + 0.3 * puff);
+    let cover = clamp((large * mix(1.0, 0.22, smoothstep(0.2, 1.8, level)) + powder * mix(0.9, 0.55, distant)) * ends * air.look.x, 0.0, 0.95);
+    let light = vec3<f32>(1.02, 1.10, 1.20) * (0.85 + 0.3 * puff);
     return vec4<f32>(light * cover, cover * 0.9);
 }

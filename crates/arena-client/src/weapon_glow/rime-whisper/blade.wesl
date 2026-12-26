@@ -62,13 +62,18 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let ray = refract(-pbr.V, round, 1.0 / 1.31);
     let slide = vec2<f32>(dot(ray, a), dot(ray, b) * TEXELS.x / TEXELS.y * SHORT / 1.9)
         / max(-dot(ray, round), 0.45) * DEEP * inside.look.w * clear;
-    // On a long blade the strip comes round again: every other time its cracks
-    // are turned about, and at the joint there are none.
+    // On a long blade the strip comes round again: each time its cracks are
+    // turned, stretched, slanted and moved another way, some times there are
+    // hardly any, and at the joint there are none.
     let round_no = floor(strip.y);
-    let turned_about = abs(round_no % 2.0) > 0.5;
-    let way = select(1.0, -1.0, turned_about);
-    let ice_at = select(strip, vec2<f32>(1.0 - strip.x, 0.43 - strip.y), turned_about);
-    let joint = smoothstep(0.0, 0.05, fract(strip.y)) * smoothstep(1.0, 0.95, fract(strip.y));
+    let h1 = fract(sin(round_no * 12.99 + 1.7) * 437.58);
+    let h2 = fract(sin(round_no * 78.23 + 0.4) * 193.41);
+    let h3 = fract(sin(round_no * 39.35 + 2.9) * 311.73);
+    let way = vec2<f32>(select(-1.0, 1.0, h1 > 0.5) * (0.62 + 0.5 * h2), select(-1.0, 1.0, h3 > 0.5) * (0.45 + 0.75 * h1));
+    let slant = (h2 - 0.5) * 1.1;
+    let within = fract(strip.y);
+    let ice_at = vec2<f32>(0.5 + way.x * (strip.x - 0.5) + slant * (within - 0.5) + 0.16 * (h3 - 0.5), way.y * within + h3 * 5.0 + h2);
+    let joint = smoothstep(0.0, 0.10, within) * smoothstep(1.0, 0.90, within) * (0.25 + 0.75 * smoothstep(0.15, 0.6, fract(h1 * 5.3 + h2)));
     var crack = 0.0;
     for (var k = 0; k < 4; k++) {
         let deep = f32(k) / 3.0;

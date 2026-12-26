@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
 W, H = 768, 2400
@@ -87,12 +87,23 @@ def blade(path):
     grain = (grain - grain.mean()) / grain.std()
     heaps = gaussian_filter(rng.normal(size=(H, W)), (34, 9), mode=wrap)
     heaps = heaps / heaps.std()
-    lies = gaussian_filter(snow, 5, mode=wrap) + 0.10 * heaps
-    snow = gaussian_filter(np.clip((lies + 0.17 * grain - 0.48) / 0.16, 0, 1), 0.7, mode=wrap)
-    white = np.clip(0.66 + 0.13 * grain + 0.06 * heaps, 0.25, 1)[..., None]
+    # A drift along the edge, here thick, there nearly gone.
+    drift = gaussian_filter(rng.normal(size=(H, 1)), (70, 0), mode=wrap)
+    drift = drift / drift.std() + 0.5 * heaps
+    reach = 0.15 + 0.055 * drift
+    lies = 0.5 + (x[None] - (1 - np.clip(reach, 0.035, 0.29))) / 0.045
+    lies = np.maximum(lies, 0.3 * gaussian_filter(snow, 5, mode=wrap))
+    snow = gaussian_filter(np.clip((lies + 0.24 * grain - 0.5) / 0.4, 0, 1), 0.8, mode=wrap)
+    # It is heaped: high at the edge of the blade, rounded down to the ice, where
+    # it lies in its own soft shade.
+    dome = 1 - np.exp(-distance_transform_edt(snow > 0.35) / 26)
+    dome = gaussian_filter(dome, 5, mode=wrap)
+    slope = np.gradient(gaussian_filter(dome + 0.10 * heaps, 6, mode=wrap), axis=0)
+    slope = np.clip(slope / (2.2 * slope.std()), -1, 1)
+    white = np.clip(0.24 + 0.60 * dome + 0.10 * slope + 0.10 * grain, 0.08, 1)[..., None]
     art = art * (1 - snow[..., None]) + snow[..., None] * white
     crack = crack * (1 - snow)
-    height = height * (1 - snow) + snow * np.clip(0.62 + 0.10 * grain + 0.08 * heaps, 0, 1)
+    height = height * (1 - snow) + snow * np.clip(0.42 + 0.42 * dome + 0.09 * grain, 0, 1)
     data = np.dstack([height, crack, snow, steel])
     Image.fromarray((art * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-color.png", optimize=True)
     Image.fromarray((data.clip(0, 1) * 255 + 0.5).astype(np.uint8)).save(OUT / "rime-whisper-data.png", optimize=True)
