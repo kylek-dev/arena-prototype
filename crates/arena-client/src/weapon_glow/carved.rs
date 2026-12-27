@@ -16,7 +16,7 @@ use super::{
     Part,
     blade::{OFF, Painted, Surface, SurfaceUniform},
 };
-use crate::spell_vfx::glows::Carved;
+use crate::spell_vfx::glows::{Carved, Coat, Glow};
 
 /// The map of the weapon model at `path`.
 pub(super) fn map(server: &AssetServer, path: &str) -> Handle<Image> {
@@ -68,6 +68,18 @@ pub(super) fn surface(kind: u8, look: &Carved) -> Surface {
         Vec4::from(look.extra),
     );
     Surface::carved(kind, numbers)
+}
+
+/// The coat of `look` with the bolts it has round a carved weapon as its cards.
+pub(super) fn bolts(look: &Glow) -> Option<Coat> {
+    let bolts = look.carved.as_ref()?.bolts?;
+    let [least, most] = bolts.reach;
+    Some(Coat {
+        cards: bolts.cards,
+        air: bolts.light,
+        extra: [least, most, bolts.often, 0.0],
+        ..look.coat?
+    })
 }
 
 /// `steel`, a mesh of `part` a hair larger, each corner knowing how far along

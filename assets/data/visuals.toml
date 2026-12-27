@@ -677,6 +677,9 @@ halo = 0.0
 halo_width = 0.25
 rag = 0.95
 coat = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0 }
+# In a carving `extra` is how far the rime has crept, how bright the frozen
+# cracks are and how cold the steel looks.
+carved = { light = 1.0, extra = [1.0, 1.0, 0.8, 0.0], shed = [{ emit = ["gw-forge-mist"], fog = true, at = 0.12, spread = 0.75 }, { emit = ["gw-rime-dust"], fog = true, at = 0.45, spread = 1.1 }, { emit = ["gw-rime-glints"], at = 0.5, spread = 0.9 }] }
 cover = 0.85
 torn = 0.8
 flow = 0.0
@@ -734,6 +737,9 @@ halo = 0.0
 halo_width = 0.08
 rag = 1.0
 coat = { light = 4.025, edge = 10.0, relief = 0.0, depth = 0.0, fringe = 4.15, reach = 2.03, tall = 1.584, long = 8.36625, cards = 168, air = 7.025, extra = [0.26, 0.64625, 0.72, 2.0] }
+# In a carving `extra` is how far the current runs along the cracks, how fast
+# it changes and how dark the steel is.
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], bolts = { cards = 144, light = 5.0, reach = [0.12, 0.32], often = 0.9 }, shed = [{ emit = ["gw-storm-sparks"], fog = true, at = 0.55, spread = 1.0 }, { emit = ["gw-forge-storm"], fog = true, at = 0.55, spread = 0.7 }] }
 cover = 0.4025
 torn = 0.5575
 pulse = [0.52, 4.46]
@@ -1061,6 +1067,52 @@ hot = "stone-6"
 wash = 0.3
 brightness = [0.9, 0.95, 0.9]
 alpha = [0.0, 0.7, 0.5, 0.0]
+nearer = -0.12
+
+[emitters.gw-forge-mist]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "down"
+cone = 35.0
+rate = 24
+life = [0.65, 0.9]
+speed = [0.08, 0.2]
+gravity = 0.3
+drag = 0.5
+align = "upright"
+size = [0.16, 0.27, 0.36]
+size_jitter = 0.4
+color = ["sky-5", "sky-6", "sky-7"]
+hot = "sky-4"
+wash = 0.45
+brightness = [1.7, 1.4, 1.0]
+alpha = [0.0, 0.7, 0.55, 0.0]
+nearer = -0.12
+
+[emitters.gw-forge-storm]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "random"
+cone = 35.0
+rate = 13
+life = [0.65, 0.9]
+speed = [0.05, 0.16]
+gravity = 0.0
+drag = 0.5
+align = "upright"
+size = [0.2, 0.3, 0.36]
+size_jitter = 0.4
+color = ["sky-3", "arcane-3", "night-3"]
+hot = "sky-4"
+wash = 0.45
+brightness = [1.1, 1.0, 0.8]
+alpha = [0.0, 0.55, 0.42, 0.0]
 nearer = -0.12
 
 [emitters.gw-forge-sparks]

@@ -350,8 +350,23 @@ pub(crate) struct CarvedFile {
     pub depth: f32,
     #[serde(default)]
     pub extra: [f32; 4],
+    /// Lightning round the head, of an infusion whose cards are that.
+    #[serde(default)]
+    pub bolts: Option<Bolts>,
     #[serde(default)]
     pub shed: Vec<CarvedShedFile>,
+}
+
+/// An infusion's bolts on a carved weapon: how many pieces they are made of,
+/// how bright they are, how far they reach at least and at most (m, on a
+/// dagger) and how often each strikes in a second.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bolts {
+    pub cards: u8,
+    pub light: f32,
+    pub reach: [f32; 2],
+    pub often: f32,
 }
 
 /// Emitters born on a line across the head: `at` how far up it (0 its foot, 1
@@ -375,6 +390,7 @@ pub(crate) struct Carved {
     pub relief: f32,
     pub depth: f32,
     pub extra: [f32; 4],
+    pub bolts: Option<Bolts>,
     /// Each list's emitters, how far up and how wide, and whether it is fog.
     pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
 }
@@ -982,6 +998,13 @@ fn check_more(
         for value in carved.extra {
             range(errors, &format!("{at}.extra"), value, -20.0, 20.0);
         }
+        if let Some(bolts) = &carved.bolts {
+            range(errors, &format!("{at}.bolts.light"), bolts.light, 0.0, 20.0);
+            range(errors, &format!("{at}.bolts.often"), bolts.often, 0.1, 5.0);
+            for reach in bolts.reach {
+                range(errors, &format!("{at}.bolts.reach"), reach, 0.0, 2.0);
+            }
+        }
         for shed in &carved.shed {
             range(errors, &format!("{at}.shed.at"), shed.at, -0.5, 1.5);
             range(errors, &format!("{at}.shed.spread"), shed.spread, 0.0, 1.5);
@@ -1231,6 +1254,7 @@ pub(crate) fn resolve(
                     relief: carved.relief,
                     depth: carved.depth,
                     extra: carved.extra,
+                    bolts: carved.bolts,
                     shed: (carved.shed.iter())
                         .map(|shed| (ids(&shed.emit), [shed.at, shed.spread], shed.fog))
                         .collect(),

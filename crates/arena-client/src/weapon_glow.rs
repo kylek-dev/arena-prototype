@@ -344,6 +344,10 @@ pub(crate) struct Glows {
     /// weapon's meshes made ready for them.
     carved: HashMap<(u16, String), (Carved, Handle<blade::Painted>)>,
     carvings: HashMap<AssetId<Mesh>, Handle<Mesh>>,
+    /// The bolts round such a weapon, by glow; laid out by weapon model and
+    /// how many cards they are.
+    bolts: HashMap<u16, (Coat, Handle<air::Air>)>,
+    bolted: HashMap<(String, u16), Handle<Mesh>>,
     unmarked: HashSet<String>,
 }
 
@@ -515,10 +519,39 @@ impl Coats<'_> {
         glows.carved.insert(key, (carved.clone(), handle.clone()));
         Some(handle)
     }
+
+    /// The bolts that `look` has round a carved weapon, as its numbers are
+    /// now: how many cards, and their material.
+    fn bolts(
+        &mut self,
+        glows: &mut Glows,
+        (index, look): (u16, &Glow),
+    ) -> Option<(u16, Handle<air::Air>)> {
+        let coat = carved::bolts(look)?;
+        let kind = coat::kind(&look.id)?;
+        let count = coat::cards(kind, &coat);
+        if count == 0 {
+            return None;
+        }
+        let airs = self.airs.as_mut()?;
+        if let Some((was, handle)) = glows.bolts.get_mut(&index) {
+            if *was != coat
+                && let Some(mut material) = airs.get_mut(&*handle)
+            {
+                material.numbers(kind, &coat);
+                *was = coat;
+            }
+            return Some((count, handle.clone()));
+        }
+        let art = self.paint.as_mut()?.of(kind, &coat, self.server.as_ref()?);
+        let handle = airs.add(air::Air::of(kind, &coat, &art));
+        glows.bolts.insert(index, (coat, handle.clone()));
+        Some((count, handle))
+    }
 }
 
 /// What a coat's meshes depend on.
-type Grown = [u32; 18];
+type Grown = [u32; 19];
 
 fn bits(coat: &Coat) -> Grown {
     let coil = coat.coil.map_or([0.0; 11], |coil| {
@@ -544,13 +577,18 @@ fn bits(coat: &Coat) -> Grown {
         i,
         j,
         k,
+        0.0,
     ]
     .map(f32::to_bits)
 }
 
-/// [`bits`] of a glow with a coat: with others, its weapon is dressed anew.
+/// [`bits`] of a glow with a coat, and how many bolts it has set into a
+/// carving: with others, its weapon is dressed anew.
 fn grown(look: &Glow) -> Option<Grown> {
-    look.coat.as_ref().map(bits)
+    let mut bits = bits(look.coat.as_ref()?);
+    let bolts = look.carved.as_ref().and_then(|carved| carved.bolts);
+    bits[18] = bolts.map_or(0, |bolts| u32::from(bolts.cards));
+    Some(bits)
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
@@ -651,7 +689,12 @@ pub(crate) fn dress(
                 glows.material(glow, look, Draw::Shell, &mut made);
                 glows.material(glow, look, Draw::Aura, &mut made);
                 coats.of(&mut glows, glow, look);
-                coats.carved(&mut glows, (glow, look), weapon.model(), None);
+                if coats
+                    .carved(&mut glows, (glow, look), weapon.model(), None)
+                    .is_some()
+                {
+                    coats.bolts(&mut glows, (glow, look));
+                }
                 continue;
             }
             (Some(glowing), None) => {
@@ -771,7 +814,30 @@ pub(crate) fn dress(
                     NotShadowCaster,
                     ChildOf(node),
                 );
+                let first = glowing.twins.is_empty();
                 glowing.twins.push(commands.spawn(twin).id());
+                if first && let Some((count, bolts)) = coats.bolts(&mut glows, (glowing.glow, look))
+                {
+                    let mesh = glows
+                        .bolted
+                        .entry((model.to_owned(), count))
+                        .or_insert_with(|| meshes.add(air::mesh(&part, count)))
+                        .clone();
+                    let bolts = (
+                        Name::new("Glow twin"),
+                        GlowTwin,
+                        Mesh3d(mesh),
+                        MeshMaterial3d(bolts),
+                        MeshTag::new(glowing.seed & 1023),
+                        Transform::default(),
+                        Visibility::Inherited,
+                        NotShadowCaster,
+                        // Laid out by their shader, past their bounds.
+                        NoFrustumCulling,
+                        ChildOf(entity),
+                    );
+                    glowing.twins.push(commands.spawn(bolts).id());
+                }
                 continue;
             }
             let key = (model.to_owned(), source.id());

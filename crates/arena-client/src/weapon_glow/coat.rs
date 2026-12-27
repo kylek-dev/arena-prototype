@@ -89,7 +89,7 @@ some!(
 some!(
     /// The shaders of those that can be set into a weapon's carving
     /// ([`super::carved`]), by infusion.
-    CARVED, embed_carved, "/carved.wesl": "ember-temper"
+    CARVED, embed_carved, "/carved.wesl": "ember-temper" "hoarfrost-creep" "thunder-vein"
 );
 
 /// The infusion of the glow `id`, among [`KINDS`].
