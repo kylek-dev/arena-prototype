@@ -46,7 +46,7 @@ Decided by the user on 2026-12-27.
 - **A weapon cannot be hidden.** Players will be able to change which one they hold later.
 - **What a class may hold:** Nightblade one-handed; Gladiator and Sunwarden two-handed; the six casters anything, for looks only.
 - **Starting weapons:** Gladiator and Nightblade keep the greatsword and the paired blades they have. Sunwarden a two-handed hammer with a sun on its head, Tidesinger a bell staff, Wildkeeper a grown crook, PlagueDoctor a vial cane, Bloodbinder a great needle, Necromancer a field scythe, Riftcaller a split staff.
-- **Open:** the rules still give the Sunwarden a one-handed swing (`sunwarden.toml`: 1 s, 300 damage, 3 Zeal). Its two-handed numbers are not decided.
+- **The Sunwarden swings like a two-handed weapon** (the user, 2026-12-27): every 3 s for 900 and 9 Zeal, before every 1 s for 300 and 3 Zeal. The same a second, in heavier blows (`sunwarden.toml`, branch `feat/sunwarden-two-handed`).
 
 ## Consequences
 
