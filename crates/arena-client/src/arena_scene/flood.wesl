@@ -457,15 +457,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // One film from the dry stone into the water: soaked and dark first, then
     // the stone below fades within a hand's breadth.
     let wet = smoothstep(-soaked, 0.06, shore) * smoothstep(-0.95, -0.75, level);
-    let film = smoothstep(-0.04, 0.22, shore);
-    let through = (1.0 - exp(-deep / max(eye.y, 0.2) * 30.0)) * film;
+    let film = smoothstep(-0.015, 0.045, shore);
+    let through = (1.0 - exp(-deep / max(eye.y, 0.2) * 17.0)) * film;
     let body = mix(SILT * 0.5, DEEP, through) * under;
     let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.10 * min(stirred, 1.0);
     // A thin film holds the broad pale sky more than any one thing in it.
     let gloss = 0.16 + 0.26 * glancing * glancing;
-    image = mix(mix(SKY_WEST, SKY_EAST, 0.5) * 1.5 * (0.75 + 0.8 * frayed), image, 0.35 + 0.65 * through);
+    image = mix(mix(SKY_WEST, SKY_EAST, 0.5) * 2.1 * (0.75 + 0.8 * frayed), image, 0.35 + 0.65 * through);
     let mirrors = mix(gloss * wet, mirror * (0.6 + 0.4 * through), film);
-    let stain = mix(0.44 * wet, 1.0, through);
+    let stain = mix(0.36 * wet, 1.0, through);
     let cover = stain + (1.0 - stain) * mirrors;
     var colour = mix(vec3(0.010, 0.011, 0.014), body, film) * stain * (1.0 - mirrors)
         + image * mirrors + (sheen + MOON * 0.80 * splash) * film;
