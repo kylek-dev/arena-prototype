@@ -21,8 +21,10 @@ import math
 import random
 from pathlib import Path
 
+import bmesh
 import bpy
 import numpy as np
+from mathutils import Vector
 
 import build_procedural_building as hub
 
@@ -40,8 +42,23 @@ ROOM = (-26.6, 32.0 + UNDER, -15.4, 43.6)
 COLUMNS = [(x, z) for x in (-30.0, -12.0, 12.0, 30.0) for z in (-15.0, 15.0)]
 POOLS = [(x, z, 5.0, 4.0) for x in (-38.0, 38.0) for z in (-26.0, 26.0)]
 
-STONE, SILT = hub.DRESSED, hub.CLOTH
-hub.PALETTES["drowned-floor"] = {**hub.PALETTES["minster"], "dressed": (82, 84, 90), "cloth": (54, 52, 48)}
+STONE, SILT = hub.FLOOR, hub.CLOTH
+hub.PALETTES["drowned-floor"] = {**hub.PALETTES["minster"], "cloth": (44, 42, 39)}
+
+# The slabs painted in the `drowned-floor` picture, in its own pixels with it
+# 1932 across (left, top, right, bottom; some run over its edge, where it
+# carries on). Each modelled slab wears one of them whole, so its painted
+# edges lie on its own and the painted joints between them are never seen.
+PICTURE = 1932.0
+PAINTED = [
+    (495, 10, 960, 385), (490, 400, 958, 782), (978, 10, 1750, 632), (978, 652, 1443, 958), (1460, 645, 1752, 797),
+    (728, 797, 960, 958), (190, 812, 718, 1678), (735, 975, 1445, 1445), (1465, 815, 2097, 1197), (1460, 1213, 1752, 1400),
+    (738, 1462, 1443, 1925), (1458, 1420, 1752, 1920), (1770, 1215, 2097, 1680), (495, 1700, 718, 1925), (1770, 1695, 2402, 2177),
+    (1770, 260, 2402, 797),
+]
+# The slab each stone of the model belongs to: block number -> its rectangle
+# (x0, z0, x1, z1 as built), and a number of its own.
+WORN = {}
 
 
 def half(x, z):
@@ -303,6 +320,22 @@ def heights(slabs):
     return np.round(table * 1000).astype(np.int8), np.round(np.minimum(depth, 0.25) * 1000).astype(np.uint8)
 
 
+def foot(x, z):
+    """Metres to the nearest wall, column or bell: what stands on the floor."""
+    def hexagon(cx, cz, flat):
+        # Corners east and west; `flat` from its middle to a side.
+        dx, dz = abs(x - cx), abs(z - cz)
+        return max(dz, 0.8660254 * dx + 0.5 * dz) - flat
+
+    gate = -26 < math.copysign(1, z) * x < -16
+    if abs(z) > HALF_Z:
+        # In a start room.
+        side = math.copysign(1, z) * x
+        return min(side + 26, -16 - side, 43.0 - abs(z))
+    return min(HALF_X - abs(x), HALF_Z - abs(z) if not gate else 9.0, hexagon(0, 0, 3.3),
+               *(hexagon(cx, cz, 2.165) for cx, cz in COLUMNS))
+
+
 def tone(x, y):
     """How light the floor is at a place (Blender x, y): dark where it is
     wet, under the walls and at the columns' feet."""
@@ -311,11 +344,64 @@ def tone(x, y):
     grain = 0.5 * noise(x * 0.9, z * 0.9, 6) + 0.5 * noise(x * 2.3, z * 2.3, 7)
     damp = max(0.0, min(1.0, (w + 1.7 + 0.8 * grain) / 1.3))
     light = 1.0 - 0.5 * damp + 0.1 * noise(x * 0.12, z * 0.12, 8)
-    foot = min(HALF_X - abs(x), HALF_Z - abs(z) if not (-26 < math.copysign(1, z) * x < -16) else 9.0)
-    for cx, cz in COLUMNS:
-        foot = min(foot, math.hypot(x - cx, z - cz) - 2.4)
-    foot = min(foot, math.hypot(x, z) - 3.6)
-    return light * (0.62 + 0.38 * max(0.0, min(1.0, (foot + 0.1) / 1.1)))
+    # Soft shade in the corner of floor and wall, in sun as in shadow.
+    out = max(0.0, min(1.0, foot(x, z) / 1.7))
+    return 0.92 * light * (0.4 + 0.6 * (1.0 - (1.0 - out) ** 2.2))
+
+
+def shaded_cells(b):
+    """Cuts the slabs near what stands on the floor finer, for the shade in
+    their corners' colours to be soft."""
+    bm = b.bm
+    near = lambda f: f.material_index == STONE and f.normal.z > 0.9 and foot(f.calc_center_median().x, -f.calc_center_median().y) < 2.2
+    for axis, most in ((0, HALF_X), (1, 43.6)):
+        for k in range(round(-most / 0.7), round(most / 0.7) + 1):
+            at = k * 0.7 + 0.013
+            faces = [f for f in bm.faces if near(f) and min(v.co[axis] for v in f.verts) < at - 0.12 and max(v.co[axis] for v in f.verts) > at + 0.12]
+            if not faces:
+                continue
+            point, way = Vector((0, 0, 0)), Vector((0, 0, 0))
+            point[axis], way[axis] = at, 1.0
+            geom = list({e for f in faces for e in f.edges} | {v for f in faces for v in f.verts} | set(faces))
+            bmesh.ops.bisect_plane(bm, geom=geom, dist=1e-4, plane_co=point, plane_no=way)
+    bm.normal_update()
+
+
+def dress(obj, rows):
+    """Each slab wears one painted slab, turned or mirrored, of those nearest
+    its own shape; and is a little lighter or darker than the next."""
+    mesh = obj.data
+    uv, colours = mesh.uv_layers["UVMap"], mesh.color_attributes["Col"]
+    blocks = mesh.attributes["block"].data
+    chosen, inset = {}, 5
+    for poly in mesh.polygons:
+        if poly.material_index != STONE or poly.normal.z < 0.3:
+            continue
+        rect, own = WORN[blocks[poly.index].value]
+        x0, z0, x1, z1 = rect
+        if own not in chosen:
+            rng = random.Random(own * 7919 + 5)
+            w, h = x1 - x0, z1 - z0
+            fits = []
+            for piece in PAINTED:
+                a, c = ((piece[2] - piece[0]) * 5 / PICTURE, (piece[3] - piece[1]) * 5 / PICTURE)
+                for turned in (False, True):
+                    su, sv = (w / c, h / a) if turned else (w / a, h / c)
+                    fits.append((abs(math.log(su / sv)) + 0.6 * abs(math.log(su * sv) / 2), piece, turned))
+            fits.sort(key=lambda f: f[0])
+            fits = [f for f in fits if f[0] < fits[0][0] + 0.3][:7]
+            _, piece, turned = rng.choice(fits)
+            chosen[own] = piece, turned, rng.random() < 0.5, rng.random() < 0.5, rng.uniform(0.78, 1.0)
+        (l, t, r, d), turned, flip_u, flip_v, shade = chosen[own]
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            u, v = (co.x - x0) / (x1 - x0), (-co.y - z0) / (z1 - z0)
+            if turned:
+                u, v = v, u
+            u, v = 1 - u if flip_u else u, 1 - v if flip_v else v
+            uv.data[li].uv = ((l + inset + (r - l - 2 * inset) * u) / PICTURE, 1 - (t + inset + (d - t - 2 * inset) * v) / PICTURE)
+            c = colours.data[li].color
+            colours.data[li].color = (c[0] * shade, c[1] * shade, c[2] * shade, 1.0)
 
 
 def floor():
@@ -323,26 +409,82 @@ def floor():
     planes = heights(slabs)
     HEIGHTS.write_bytes(b"".join(p.tobytes() for p in planes))
     b = hub.Builder()
+    WORN.clear()
     for turned in (False, True):
         rng = random.Random(77)
-        for slab in slabs:
+        for k, slab in enumerate(slabs):
+            x0, z0, x1, z1 = slab.rect
             for ring, lower in outlines(rng, slab):
+                WORN[b.count + 1] = (-x1, -z1, -x0, -z0) if turned else slab.rect, 2 * k + turned
                 stone(b, ring, lambda x, z: slab.height(x, z) - lower, slab.deep, slab.wet, turned)
-    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.13)
+    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.45)
     x0, z0, x1, z1 = ROOM
     silt(b, x0, z0, x1, z1, 4.0)
     silt(b, -x1, -z1, -x0, -z0, 4.0)
+    shaded_cells(b)
     return b, [], 0.0, {}
 
 
+def contact(points):
+    """How open the sky is over places (x, z) of the floor, 0 to 1, with the
+    columns, the bell and the walls standing on it and what is over two
+    metres off let go: the hub's own bake would lay its ground over the
+    sunken floor. Each of 48 ways round is shut from the foot of what it
+    meets up to that thing's top."""
+    x, z = points[..., 0], points[..., 1]
+    shut = np.zeros(x.shape)
+    ways = 48
+    for k in range(ways):
+        a = 2 * math.pi * (k + 0.5) / ways
+        gx, gz = math.cos(a), math.sin(a)
+        room = np.abs(z) > HALF_Z
+        # Out to the walls; a gate's way runs on into its room.
+        side = np.sign(z) * x
+        wide = np.where(gx > 0, HALF_X - x, HALF_X + x) / max(abs(gx), 1e-6)
+        deep = np.where(gz > 0, HALF_Z - z, HALF_Z + z) / max(abs(gz), 1e-6)
+        across = side + np.sign(z) * gx * deep
+        through = (across > -26) & (across < -16) & (np.sign(z) == math.copysign(1, gz))
+        met = np.minimum(np.maximum(wide, 0), np.where(through, 99.0, np.maximum(deep, 0)))
+        way = np.sign(z) * gx
+        jamb = np.where(way > 0, -16 - side, side + 26) / max(abs(gx), 1e-6)
+        back = (43.0 - np.abs(z)) / max(abs(gz), 1e-6)
+        met = np.where(room, np.minimum(np.maximum(jamb, 0), np.where(np.sign(z) == math.copysign(1, gz), np.maximum(back, 0), 99.0)), met)
+        high = np.full(x.shape, 9.0)
+        for cx, cz, flat, top in [(cx, cz, 2.165, 36.0) for cx, cz in COLUMNS] + [(0.0, 0.0, 3.3, 6.0)]:
+            enter, leave = np.full(x.shape, -1e4), np.full(x.shape, 1e4)
+            for nx, nz in ((0.0, 1.0), (0.8660254, 0.5), (0.8660254, -0.5)):
+                rate = gx * nx + gz * nz
+                rate = math.copysign(max(abs(rate), 1e-6), rate)
+                middle = ((cx - x) * nx + (cz - z) * nz) / rate
+                enter, leave = np.maximum(enter, middle - flat / abs(rate)), np.minimum(leave, middle + flat / abs(rate))
+            hit = (enter < leave) & (leave > 0) & (np.maximum(enter, 0) < met)
+            met, high = np.where(hit, np.maximum(enter, 0), met), np.where(hit, top, high)
+        shut += high ** 2 / (high ** 2 + met ** 2) * np.exp(-((met / 1.5) ** 1.3))
+    return np.clip(1.0 - 1.35 * shut / ways, 0.12, 1.0)
+
+
 def finish():
-    """After the bake, which puts its ground over this floor and so blackens
-    it: open sky, its hollows being in `tone`. Worker D's loose weed and
-    slate go here, as (sheet, pieces) for the hub's `decal_layer`."""
+    """After the bake: the floor's occlusion is one picture seen from above,
+    `contact`, in place of the bake's. Worker D's loose weed and slate go
+    here, as (sheet, pieces) for the hub's `decal_layer`."""
+    wide, deep = HALF_X + UNDER, 43.7
     for image in bpy.data.images:
         if image.name.endswith("-occlusion"):
-            image.pixels.foreach_set(np.ones(len(image.pixels), dtype=np.float32))
+            w, h = image.size
+            x = ((np.arange(w) + 0.5) / w * 2 - 1) * wide
+            # Its rows run from the foot, which is south.
+            z = (1 - (np.arange(h) + 0.5) / h * 2) * deep
+            open_sky = contact(np.stack(np.meshgrid(x, z), axis=-1))
+            pixels = np.repeat(open_sky[..., None], 4, axis=2).astype(np.float32)
+            pixels[..., 3] = 1.0
+            image.pixels.foreach_set(pixels.ravel())
             image.pack()
+    for mesh in bpy.data.meshes:
+        if "AO" in mesh.uv_layers and "block" in mesh.attributes:
+            layer = mesh.uv_layers["AO"].data
+            for loop in mesh.loops:
+                co = mesh.vertices[loop.vertex_index].co
+                layer[loop.index].uv = (0.5 + 0.5 * co.x / wide, 0.5 + 0.5 * co.y / deep)
     return []
 
 
@@ -350,9 +492,10 @@ PARTS = {
     "floor": {
         "design": floor,
         "palette": "drowned-floor",
-        "sets": {"dressed": "plain-stone", "cloth": "yard-ground"},
+        "sets": {"floor": {"set": "drowned-floor", "saturation": 0.8}, "cloth": "yard-ground"},
         "wear": tone,
-        "occlusion_size": 256,
+        "after": dress,
+        "occlusion_size": 1024,
         "scatter": finish,
         "drape": None,
     },

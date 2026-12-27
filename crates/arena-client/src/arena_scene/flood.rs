@@ -8,7 +8,7 @@ use std::collections::BTreeMap;
 
 use bevy::{
     asset::RenderAssetUsages,
-    image::ImageSampler,
+    image::{CompressedImageFormats, ImageSampler, ImageType},
     light::NotShadowCaster,
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
     mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
@@ -40,6 +40,10 @@ const KEPT: usize = 64;
 const BODIES: usize = 8;
 const FIRES: usize = 8;
 const COVERS: usize = 12;
+/// Where a fire basket burns, from its foot (`cathedral_church.py`).
+const FLAME: Vec3 = Vec3::new(0.0, 3.75, 0.72);
+/// How bright the window's glass is over its picture (its model's glow).
+const LIT: f32 = 2.0;
 /// Metres a side of the water's quads; those without water are left out.
 const TILE: f32 = 4.0;
 /// A step under a foot this far (m) between two frames was no step.
@@ -227,7 +231,8 @@ fn still(scene: &Scene, map: &arena_map::MapFile) -> FloodUniform {
     let baskets = scene.models.iter().filter(|model| model.file == "basket");
     let mut burning = 0;
     for (fire, basket) in fires.iter_mut().zip(baskets) {
-        *fire = Vec3::from(basket.at).extend(1.0);
+        let flame = Quat::from_rotation_y(basket.turn.to_radians()) * FLAME;
+        *fire = (Vec3::from(basket.at) + flame).extend(1.0);
         burning += 1;
     }
     let window = &scene.window;
@@ -238,7 +243,7 @@ fn still(scene: &Scene, map: &arena_map::MapFile) -> FloodUniform {
         east: map.venue.pit_wall_height,
     });
     FloodUniform {
-        window: Vec4::new(window.x, window.z, window.sill, 1.0),
+        window: Vec4::new(window.x, window.z, window.sill, LIT),
         glass: Vec4::new(window.width, window.height, HALF.x, HALF.y),
         walls: Vec4::new(walls.north, walls.south, walls.west, walls.east),
         now: Vec4::new(1.0, -1.0, 0.0, 0.0),
@@ -307,59 +312,23 @@ fn depth(water: &[u8]) -> Image {
     image
 }
 
-/// A stand-in for the window's painted glass until its texture is in: a
-/// moon over waves, a lantern low down, black round the pointed outline.
+/// The window's painted glass, small (`scripts/arenas/flood_glass.py`): what
+/// is outside its pointed outline is black, and so adds no light.
 fn glass() -> Image {
-    const SIZE: UVec2 = UVec2::new(96, 272);
-    let mut pixels = Vec::with_capacity((SIZE.x * SIZE.y * 4) as usize);
-    let size = SIZE.as_vec2();
-    for y in 0..SIZE.y {
-        for x in 0..SIZE.x {
-            // Metres from the foot's middle.
-            let at = Vec2::new(
-                (x as f32 + 0.5 - size.x / 2.0) / size.x * 8.5,
-                (1.0 - (y as f32 + 0.5) / size.y) * 24.0,
-            );
-            let over = (at.y - 16.6).max(0.0);
-            // Two arcs meeting in a point.
-            let inside = (at.x.abs() + 4.25).hypot(over) < 8.5 && at.x.abs() < 4.1 && at.y > 0.2;
-            let wave = |high: f32, k: f32| high + 0.5 * (at.x * k + high * 7.0).sin();
-            let moon = 1.0 - ((at - Vec2::new(0.0, 16.4)).length() - 1.7).clamp(0.0, 1.0);
-            let sky = Vec3::new(0.10, 0.10, 0.26).lerp(Vec3::new(0.24, 0.20, 0.42), over / 7.4);
-            let mut color = sky.lerp(Vec3::new(0.78, 0.82, 0.90), moon);
-            if at.y < wave(13.6, 1.1) {
-                let shard = (at.x * 9.0 / (18.0 - at.y).max(2.0) * 2.2).sin();
-                let deep = (at.y / 13.6).max(0.0);
-                color = Vec3::new(0.05, 0.08, 0.19).lerp(Vec3::new(0.16, 0.26, 0.42), deep);
-                if shard > 0.55 {
-                    color = color.lerp(Vec3::new(0.62, 0.68, 0.78), 0.8 * deep);
-                }
-            }
-            let lantern = (-(at - Vec2::new(0.9, 3.2)).length_squared() * 0.9).exp();
-            color += Vec3::new(0.95, 0.52, 0.12) * lantern;
-            // Leads.
-            let lead = (at.y * 0.9 + (at.x * 1.7).sin() * 0.3).rem_euclid(1.0) < 0.10
-                || (at.x + (at.y * 0.8).sin() * 0.3).rem_euclid(1.3) < 0.10;
-            if !inside {
-                color = Vec3::ZERO;
-            } else if lead {
-                color *= 0.15;
-            }
-            pixels.extend(color.to_array().map(|c| (c.min(1.0) * 255.0) as u8));
-            pixels.push(255);
-        }
-    }
-    let mut image = Image::new(
-        Extent3d {
-            width: SIZE.x,
-            height: SIZE.y,
-            depth_or_array_layers: 1,
-        },
-        TextureDimension::D2,
-        pixels,
-        TextureFormat::Rgba8UnormSrgb,
-        RenderAssetUsages::RENDER_WORLD,
+    const BYTES: &[u8] = include_bytes!(
+        "../../../../assets/arenas/drowned-cathedral/textures/flood-glass.jpg"
     );
+    let mut image = Image::from_buffer(
+        BYTES,
+        ImageType::Extension("jpg"),
+        CompressedImageFormats::NONE,
+        true,
+        ImageSampler::linear(),
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .expect("the picture in the client is a JPEG");
+    // A reflection far down the nave is of the coarser ones.
+    crate::textures::add_mips(&mut image);
     image.sampler = ImageSampler::linear();
     image
 }
@@ -588,11 +557,24 @@ mod tests {
     }
 
     #[test]
+    fn the_glass_is_its_picture_with_mips_and_dark_outside_its_arch() {
+        let image = glass();
+        assert!(image.texture_descriptor.mip_level_count > 5);
+        let corner = &image.data.as_ref().unwrap()[..3];
+        assert!(corner.iter().all(|&c| c < 24), "{corner:?}");
+    }
+
+    #[test]
     fn the_shader_is_told_of_every_cover_and_agrees_on_the_numbers() {
         let map = &arena_map::built_in("drowned-cathedral").unwrap().map;
         let look = still(Scene::of("drowned-cathedral").unwrap(), map);
         assert_eq!(look.counts.x, 9.0);
         assert_eq!(look.covers[8], Vec4::new(0.0, 0.0, 3.3, 6.0));
+        // The fires burn a little out from the columns' faces.
+        assert_eq!(look.counts.y, 4.0);
+        for fire in &look.fires[..4] {
+            assert!((fire.z.abs() - 12.11).abs() < 0.01, "{fire}");
+        }
         let shader = include_str!("flood.wesl");
         for (name, count) in [
             ("RINGS", RINGS),
