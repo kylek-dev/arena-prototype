@@ -280,16 +280,17 @@ it("dragging the preview turns the character without selecting text", () => {
   const stage = screen.getByText(/Drag to turn/).parentElement as HTMLElement;
   // fireEvent returns false when the handler prevented the default (text selection, native drag).
   expect(fireEvent.pointerDown(stage, { clientX: 100, pointerId: 1 })).toBe(false);
+  // The same way round as the ordinary camera: right is a smaller yaw.
   fireEvent.pointerMove(stage, { clientX: 150, pointerId: 1 });
-  expect(preview.get().yaw).toBeCloseTo(0.5);
+  expect(preview.get().yaw).toBeCloseTo(-0.5);
   fireEvent.pointerUp(stage, { pointerId: 1 });
   fireEvent.pointerMove(stage, { clientX: 300, pointerId: 1 });
-  expect(preview.get().yaw).toBeCloseTo(0.5);
+  expect(preview.get().yaw).toBeCloseTo(-0.5);
   // Dragging down tilts the camera to look down, as the ordinary orbit does;
   // it stops at the same limit.
   fireEvent.pointerDown(stage, { clientX: 300, clientY: 100, pointerId: 2 });
   fireEvent.pointerMove(stage, { clientX: 300, clientY: 200, pointerId: 2 });
-  expect(preview.get().yaw).toBeCloseTo(0.5);
+  expect(preview.get().yaw).toBeCloseTo(-0.5);
   expect(preview.get().pitch).toBeCloseTo(PREVIEW_LEVEL_PITCH + 0.4);
   expect(readPreview()[3]).toBeCloseTo(PREVIEW_LEVEL_PITCH + 0.4);
   fireEvent.pointerMove(stage, { clientX: 300, clientY: 5000, pointerId: 2 });

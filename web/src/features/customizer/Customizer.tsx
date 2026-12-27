@@ -419,7 +419,9 @@ export function Stage() {
         const pitch = drag.current.pitch + ((e.clientY ?? 0) - drag.current.y) * 0.004;
         preview.set({
           ...preview.get(),
-          yaw: drag.current.yaw + (e.clientX - drag.current.x) * 0.01,
+          // The same way round as the ordinary camera: the scene follows the
+          // hand.
+          yaw: drag.current.yaw - (e.clientX - drag.current.x) * 0.01,
           pitch: Math.min(PREVIEW_PITCH_LIMIT, Math.max(-PREVIEW_PITCH_LIMIT, pitch)),
         });
       }}
