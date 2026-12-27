@@ -2,17 +2,18 @@
   "aisles": {
     "size": [
       91.6,
-      17.089,
+      17.926,
       88.04
     ],
-    "triangles": 69088,
+    "triangles": 90446,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 47652,
-        "wall": 19308,
-        "iron": 976,
-        "plaster": 1152
+        "dressed": 51296,
+        "wall": 36602,
+        "iron": 1232,
+        "plaster": 1152,
+        "waterline": 164
       },
       "palette": "minster",
       "texture_sets": {
@@ -47,23 +48,52 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.532
+      "size": 2048,
+      "mean": 0.416
+    },
+    "front": 0.0
+  },
+  "aisles-shadow": {
+    "size": [
+      92.0,
+      17.1,
+      88.0
+    ],
+    "triangles": 272,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 272
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 64,
+      "mean": 0.861
     },
     "front": 0.0
   },
   "arches": {
     "size": [
-      79.407,
-      12.768,
+      79.41,
+      12.722,
       31.86
     ],
-    "triangles": 15724,
+    "triangles": 15976,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "wall": 2408,
-        "dressed": 13316
+        "dressed": 12464,
+        "wall": 3512
       },
       "palette": "minster",
       "texture_sets": {
@@ -84,8 +114,8 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.566
+      "size": 1024,
+      "mean": 0.526
     },
     "front": 0.0
   },
@@ -113,8 +143,8 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.809
+      "size": 64,
+      "mean": 0.988
     },
     "front": 0.0
   },
@@ -150,8 +180,8 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.668
+      "size": 256,
+      "mean": 0.692
     },
     "front": 0.0
   },
@@ -212,16 +242,17 @@
   },
   "column": {
     "size": [
-      4.989,
-      35.956,
-      4.33
+      5.014,
+      36.058,
+      4.346
     ],
-    "triangles": 3940,
+    "triangles": 7308,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 3168,
-        "wall": 772
+        "wall": 1576,
+        "dressed": 5720,
+        "waterline": 12
       },
       "palette": "minster",
       "texture_sets": {
@@ -242,31 +273,32 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.498
+      "size": 1024,
+      "mean": 0.497
     },
     "front": 0.0
   },
   "floor": {
     "size": [
-      89.2,
-      0.183,
+      89.38,
+      0.18,
       87.2
     ],
-    "triangles": 47098,
+    "triangles": 46066,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 37898,
-        "cloth": 9200
+        "floor": 40130,
+        "cloth": 4628,
+        "weed": 1308
       },
       "palette": "drowned-floor",
       "texture_sets": {
-        "dressed": {
-          "set": "plain-stone",
+        "floor": {
+          "set": "drowned-floor",
           "metres": [
-            2.6,
-            2.6
+            5.0,
+            5.0
           ]
         },
         "cloth": {
@@ -279,8 +311,8 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.476
+      "size": 1024,
+      "mean": 0.461
     },
     "front": 0.0,
     "plan": {
@@ -315,24 +347,23 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.993
+      "size": 64,
+      "mean": 1.0
     },
     "front": 0.0
   },
   "ruins": {
     "size": [
-      219.106,
-      49.589,
-      246.692
+      215.0,
+      50.082,
+      191.3
     ],
-    "triangles": 21634,
+    "triangles": 20012,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 13728,
-        "wall": 7682,
-        "slate": 224
+        "wall": 8534,
+        "dressed": 11478
       },
       "palette": "minster",
       "texture_sets": {
@@ -349,35 +380,28 @@
             2.6,
             2.6
           ]
-        },
-        "slate": {
-          "set": "crag-rock",
-          "metres": [
-            6.0,
-            6.0
-          ]
         }
       }
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.774
+      "mean": 0.765
     },
     "front": 0.0
   },
   "west": {
     "size": [
-      13.115,
-      5.873,
+      13.133,
+      5.788,
       66.616
     ],
-    "triangles": 14408,
+    "triangles": 15843,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "slate": 616,
-        "dressed": 10028,
-        "wall": 3764
+        "slate": 1584,
+        "dressed": 10219,
+        "wall": 4040
       },
       "palette": "minster",
       "texture_sets": {
@@ -405,24 +429,25 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.574
+      "size": 1024,
+      "mean": 0.552
     },
     "front": 0.0
   },
   "window-wall": {
     "size": [
       3.02,
-      38.6,
+      37.75,
       69.2
     ],
-    "triangles": 31524,
+    "triangles": 45652,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "glass": 128,
-        "dressed": 24348,
-        "wall": 7048
+        "dressed": 30438,
+        "glass": 151,
+        "wall": 14983,
+        "waterline": 80
       },
       "palette": "minster",
       "texture_sets": {
@@ -441,17 +466,17 @@
           ]
         },
         "glass": {
-          "set": "moonlit-glass",
+          "set": "drowned-window",
           "metres": [
             1.0,
-            1.0
+            2.6933
           ]
         }
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.571
+      "size": 1024,
+      "mean": 0.51
     },
     "front": 0.0
   }

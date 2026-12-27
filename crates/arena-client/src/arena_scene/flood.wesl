@@ -61,11 +61,11 @@ fn vertex(in: Vertex) -> VertexOutput {
 }
 
 // Linear colours. No teal: that is an ally's.
-const DEEP = vec3<f32>(0.0075, 0.0100, 0.0145);
-const SILT = vec3<f32>(0.0120, 0.0130, 0.0140);
-const STONE = vec3<f32>(0.0060, 0.0068, 0.0085);
-const SKY_WEST = vec3<f32>(0.075, 0.090, 0.110);
-const SKY_EAST = vec3<f32>(0.050, 0.062, 0.084);
+const DEEP = vec3<f32>(0.0230, 0.0290, 0.0400);
+const SILT = vec3<f32>(0.0560, 0.0540, 0.0500);
+const STONE = vec3<f32>(0.1150, 0.1280, 0.1600);
+const SKY_WEST = vec3<f32>(0.105, 0.125, 0.155);
+const SKY_EAST = vec3<f32>(0.065, 0.080, 0.110);
 const FIRE = vec3<f32>(1.0, 0.42, 0.13);
 
 // 0 to 1 for a whole-numbered cell, in integers (ADR 0170).
@@ -132,6 +132,22 @@ struct Seen {
     along: f32,
 };
 
+// The fires' light on stone at a place, `y` metres up.
+fn warmth(at: vec2<f32>, y: f32) -> vec3<f32> {
+    var light = 0.0;
+    let fires = u32(flood.counts.y);
+    for (var i = 0u; i < fires; i += 1u) {
+        let to = flood.fires[i].xyz - vec3(at.x, y, at.y);
+        light += 1.0 / (1.0 + 0.3 * dot(to, to));
+    }
+    return FIRE * 0.42 * light;
+}
+
+// The air between: far stone is paler and bluer.
+fn hazed(colour: vec3<f32>, far: f32) -> vec3<f32> {
+    return mix(SKY_EAST * 0.8, colour, exp(-far * 0.012));
+}
+
 // What a ray from the surface at `p` along `way` meets.
 fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
     var seen: Seen;
@@ -148,61 +164,86 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
     let end_wall = far_x < far_z;
     let top = select(select(flood.walls.x, flood.walls.y, south), select(flood.walls.z, flood.walls.w, east), end_wall);
 
-    // The nearest cover the ray is not yet over.
-    var hit = ends;
-    var side = vec2(0.0);
+    // The two nearest covers the ray meets, each with how much of the ray
+    // it stops: the farther it is, the softer the ripples leave its edges.
+    var hit = vec2(ends);
+    var stops = vec2(0.0);
+    var side = array<vec2<f32>, 2>(vec2(0.0), vec2(0.0));
+    let across = vec2(go.y, -go.x);
     let covers = u32(flood.counts.x);
     for (var i = 0u; i < covers; i += 1u) {
         let cover = flood.covers[i];
         let to = cover.xy - p;
         let along = dot(to, go);
-        let off = to.x * go.y - to.y * go.x;
-        // Its corners reach 1.155 of its half across.
-        let reach = cover.z * 1.155;
-        if along < 0.0 || along > hit + reach || abs(off) > reach || (along - reach) * climb > cover.w {
+        let off = abs(dot(to, across));
+        // Half its breadth as seen this way, its corners being east and west.
+        let half = cover.z * max(1.1547 * abs(across.x), 0.57735 * abs(across.x) + abs(across.y));
+        let soft = 0.03 + 0.028 * max(along, 0.0);
+        if along < 0.0 || along > ends + cover.z || off > half + soft {
             continue;
         }
         var enter = -1e4;
-        var leave = 1e4;
         var facing = vec2(0.0);
         for (var k = 0u; k < 3u; k += 1u) {
             let n = select(select(vec2(0.8660254, -0.5), vec2(0.8660254, 0.5), k == 1u), vec2(0.0, 1.0), k == 0u);
             let slant = dot(go, n);
             let rate = select(min(slant, -1e-4), max(slant, 1e-4), slant >= 0.0);
-            let middle = dot(to, n) / rate;
-            let half = cover.z / abs(rate);
-            if middle - half > enter {
-                enter = middle - half;
+            let begins = dot(to, n) / rate - cover.z / abs(rate);
+            if begins > enter {
+                enter = begins;
                 facing = -n * sign(rate);
             }
-            leave = min(leave, middle + half);
         }
-        let begins = max(enter, 0.0);
-        if enter < leave && begins < hit && begins * climb < cover.w {
-            hit = begins;
-            side = facing;
+        // Past its edge the ray is taken to meet it beside its middle.
+        let begins = clamp(enter, 0.0, along);
+        let stop = smoothstep(-soft, soft, half - off)
+            * (1.0 - smoothstep(-soft, soft, begins * climb - cover.w));
+        if stop <= 0.0 {
+            continue;
+        }
+        if begins < hit.x {
+            hit = vec2(begins, hit.x);
+            stops = vec2(stop, stops.x);
+            side[1] = side[0];
+            side[0] = facing;
+        } else if begins < hit.y {
+            hit.y = begins;
+            stops.y = stop;
+            side[1] = facing;
         }
     }
 
-    seen.along = hit;
-    if hit < ends {
-        // Wet stone: its western sides have the paler sky.
-        let y = hit * climb;
-        seen.colour = STONE * (0.7 + 0.9 * max(-side.x, 0.0) + 0.3 * abs(side.y)) * (1.0 + 0.04 * y);
-    } else {
-        let sky = mix(SKY_WEST, SKY_EAST, 0.5 + 0.5 * go.x) * (0.8 + 0.4 * clamp(climb, 0.0, 1.0));
-        let line = 0.15 + spread * ends;
-        seen.colour = mix(STONE, sky, smoothstep(top - line, top + line, high));
-        if end_wall && east {
-            let u = (p.y + go.y * ends - flood.window.y) / flood.glass.x + 0.5;
-            let v = (high - flood.window.z) / flood.glass.y;
-            if u > 0.0 && u < 1.0 && v > 0.0 && v < 1.0 {
-                let texels = f32(textureDimensions(glass_picture).y) / flood.glass.y;
-                let level = log2(max(spread * (ends + 1.0) * texels, 1.0));
-                let glass = textureSampleLevel(glass_picture, glass_sampler, vec2(u, 1.0 - v), level).rgb;
-                seen.colour += glass * flood.window.w;
+    seen.along = select(ends, hit.x, stops.x > 0.5);
+    let sky = mix(SKY_WEST, SKY_EAST, 0.5 + 0.5 * go.x) * (0.8 + 0.4 * clamp(climb, 0.0, 1.0));
+    let line = 0.3 + (spread + 0.012) * ends;
+    let over = smoothstep(top - line, top + line, high);
+    seen.colour = mix(hazed(STONE * 0.55 + warmth(p + go * ends, high), ends), sky, over);
+    if end_wall && east {
+        let u = (p.y + go.y * ends - flood.window.y) / flood.glass.x + 0.5;
+        let sides = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.95, 1.0, u));
+        // Ripples draw a light out toward the eye more than aside: five
+        // looks up and down the glass.
+        let drawn = 0.10 + 0.0055 * ends;
+        let low = (high - 2.5 * drawn - flood.window.z) / flood.glass.y;
+        let rise = drawn / flood.glass.y;
+        if sides > 0.0 && low < 1.0 && low + 5.0 * rise > 0.0 {
+            let texels = f32(textureDimensions(glass_picture).y) / flood.glass.y;
+            let level = log2(max(max(spread * (ends + 1.0), drawn * 0.4) * texels, 1.0));
+            var glass = vec3(0.0);
+            for (var k = 0u; k < 5u; k += 1u) {
+                let v = low + (f32(k) + 0.5) * rise;
+                let here = smoothstep(-0.004, 0.004, v) * smoothstep(-0.004, 0.004, 1.0 - v);
+                glass += textureSampleLevel(glass_picture, glass_sampler, vec2(u, 1.0 - v), level).rgb * here;
             }
+            seen.colour += glass * 0.2 * sides * flood.window.w;
         }
+    }
+    for (var k = 2u; k > 0u; k -= 1u) {
+        let far = hit[k - 1u];
+        let face = side[k - 1u];
+        // Wet stone: its western sides have the paler sky.
+        let lit = STONE * (0.65 + 0.55 * max(-face.x, 0.0) + 0.2 * abs(face.y)) + warmth(p + go * far, far * climb);
+        seen.colour = mix(seen.colour, hazed(lit, far), stops[k - 1u]);
     }
 
     // The fires on the covers, drawn out long by the ripples.
@@ -210,7 +251,7 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
     for (var i = 0u; i < fires; i += 1u) {
         let to = flood.fires[i].xz - p;
         let along = dot(to, go);
-        if along < 0.0 || along > hit + 1.2 {
+        if along < 0.0 || along > seen.along + 1.2 {
             continue;
         }
         let off = to.x * go.y - to.y * go.x;
@@ -238,7 +279,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let near = 1.0 - smoothstep(12.0, 60.0, away);
     let slow = hills(p * 0.9 + vec2(time * 0.11, -time * 0.07)).xy * 0.9;
     let small = hills(p * 3.7 + vec2(-time * 0.28, time * 0.33)).xy * 3.7;
-    var slope = slow * 0.010 + small * 0.0042 * (0.25 + 0.75 * near);
+    var slope = slow * 0.013 + small * 0.0030 * (0.25 + 0.75 * near);
     var stirred = 0.0;
 
     let rings = min(u32(flood.now.z), RINGS);
@@ -258,15 +299,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let close = 1.0 - smoothstep(14.0, 25.0, away);
     if flood.now.x > 0.0 && close > 0.0 {
         let drops = rain(p, time) * close;
-        slope += drops * 0.22;
+        slope += drops * 0.14;
         stirred += length(drops) * 0.5;
     }
     if flood.now.y >= 0.0 {
         // Out from the bell, over every pool at once.
         let since = flood.now.y;
         let made = crest(p, 3.2 + 8.0 * since, 0.35 + 0.05 * since) * exp(-since * 0.42);
-        slope += made * 0.16;
-        stirred += length(made) * 0.6;
+        slope += made * 0.30;
+        stirred += length(made) * 1.6;
     }
     let normal = normalize(vec3(-slope.x, 1.0, -slope.y));
 
@@ -301,7 +342,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     image *= smear;
 
     // The farther a glance runs under the surface, the less it brings back.
-    let through = 1.0 - exp(-deep / max(eye.y, 0.12) * 26.0);
+    let through = 1.0 - exp(-deep / max(eye.y, 0.12) * 15.0);
     let body = mix(SILT, DEEP, through) * under;
     let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.17 * min(stirred, 1.0);
     var colour = mix(body, image, mirror) + sheen;
