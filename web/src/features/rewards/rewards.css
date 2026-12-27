@@ -444,6 +444,16 @@
   margin-right: 4px;
   padding: 0 4px 0 14px;
   overflow-y: auto;
+  /* What has scrolled up fades out under the hands, as the foot does; the
+     scrollbar at the right does not. */
+  mask:
+    linear-gradient(
+      transparent,
+      rgb(0 0 0 / 35%) calc(var(--faded, 0px) * 0.4),
+      #000 var(--faded, 0px)
+    )
+    left / calc(100% - 10px) 100% no-repeat,
+    linear-gradient(#000, #000) right / 10px 100% no-repeat;
 }
 .infusions > .inventory-status:empty {
   display: none;

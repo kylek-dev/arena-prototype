@@ -61,7 +61,12 @@ export function Infusions({ read, query }: { read: Inventory; query: string }) {
       <p className="inventory-status" role="status" aria-live="polite">
         {state.busy === null ? (state.error ?? "") : ""}
       </p>
-      <div className="infusion-list kit-above-divider">
+      <div
+        className="infusion-list kit-above-divider"
+        onScroll={({ currentTarget: list }) =>
+          list.style.setProperty("--faded", `${Math.min(36, Math.max(0, list.scrollTop))}px`)
+        }
+      >
         {all.length === 0 && (
           <p className="search-nothing" role="status">
             No infusion matches “{query.trim()}”.
