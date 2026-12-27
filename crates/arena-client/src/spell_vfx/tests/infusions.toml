@@ -129,7 +129,7 @@ trail = { emit = ["gw-rag"], speed = 9.0 }
 light = { brightness = 0.004, range = 1.5 }
 shed = [{ emit = ["gw-filings"], from = 0.3 }]
 
-# Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
+# Adder's Weep (epic): bile on metal it has eaten into, thick, dark and
 # wet, a sick light where it is thin; it drips, and its fume sinks.
 [glows.glow-adders-weep]
 tint = { core = "leaf-6", glow = "leaf-4", accent = "leaf-1" }
@@ -157,7 +157,7 @@ shed = [
   { emit = ["gw-venom-drip"], from = 0.9 },
 ]
 
-# Ashen Shroud (uncommon): a blade burnt to charcoal, checked and ash
+# Ashen Shroud (rare): a blade burnt to charcoal, checked and ash
 # white on its high places, the fire nearly out and alive only down in the
 # cracks; black smoke and falling ash.
 [glows.glow-ashen-shroud]
@@ -315,7 +315,7 @@ light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
 shed = [{ emit = ["gw-stone-grit", "gw-geode-glints"] }]
 studs = { emit = ["gw-geode-shard"], count = 7, from = 0.12, to = 0.88, lean = 0.45 }
 
-# Wandering Moons (epic): four broken lumps of moon tumble round a blade
+# Wandering Moons (uncommon): four broken lumps of moon tumble round a blade
 # of tarnished, cratered silver that a cold light crosses, the rest of it
 # in shadow; dust falls behind them.
 [glows.glow-wandering-moons]
@@ -340,7 +340,7 @@ trail = { emit = ["gw-rag"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
 orbit = { emit = ["gw-moon", "gw-moon-dust"], count = 4, radius = 0.1, speed = 0.4, from = 0.1, to = 0.72 }
 
-# Pale Procession (epic): dead fire in ragged tongues, torn off a blade
+# Pale Procession (uncommon): dead fire in ragged tongues, torn off a blade
 # gone black, more smoke than flame; scraps of it rise and go out.
 [glows.glow-pale-procession]
 tint = { core = "sky-7", glow = "teal-4", accent = "teal-1" }

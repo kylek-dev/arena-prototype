@@ -121,8 +121,8 @@ The first four keep their names and colours and gain a light, a surge and what t
 |---|---|---|---|
 | `glow-whetstone-gleam` | Whetstone Gleam | common | cold bare steel, a sheen sweeping up now and then, a glint or two |
 | `glow-ember-temper` | Ember Temper | uncommon | forge-hot edge, sparks lifting off, a warm light on the hand |
-| `glow-adders-weep` | Adder's Weep | uncommon | wet green poison, beads running down the edge, drops falling from the blade and tip, a thin fume |
-| `glow-ashen-shroud` | Ashen Shroud | uncommon | a dark blade in slow rolling smoke, ash drifting off, embers winking on the edge |
+| `glow-adders-weep` | Adder's Weep | epic | wet green poison, beads running down the edge, drops falling from the blade and tip, a thin fume |
+| `glow-ashen-shroud` | Ashen Shroud | rare | a dark blade in slow rolling smoke, ash drifting off, embers winking on the edge |
 | `glow-rime-whisper` | Rime Whisper | rare | ice-blue breathing light, white edge, mist sinking, cold glints falling |
 | `glow-scrivened-steel` | Scrivened Steel | rare | gold glyph strokes climbing the middle, flaring in turn, gold motes rising |
 | `glow-hoarfrost-creep` | Hoarfrost Creep | rare | rime growing up from the guard and falling back, cold mist spilling down |
@@ -130,8 +130,8 @@ The first four keep their names and colours and gain a light, a surge and what t
 | `glow-crimson-oath` | Crimson Oath | epic | crimson leaning magenta round a white-hot edge, embers and black wisps, a torn smoke trail |
 | `glow-thunder-vein` | Thunder Vein | epic | arcs crawling and jumping, sparks spitting, now and then an arc from the tip to the ground; its light flickers with them |
 | `glow-geodeheart` | Geodeheart | epic | amethyst crystals standing out of both edges, faceted light between them |
-| `glow-wandering-moons` | Wandering Moons | epic | three small pale moons circling the blade at their own pace, trailing light |
-| `glow-pale-procession` | Pale Procession | epic | a see-through ghost flame racing up, flickering, ghost wisps rising |
+| `glow-wandering-moons` | Wandering Moons | uncommon | three small pale moons circling the blade at their own pace, trailing light |
+| `glow-pale-procession` | Pale Procession | uncommon | a see-through ghost flame racing up, flickering, ghost wisps rising |
 | `glow-hollow-star` | Hollow Star | legendary | violet round a star-white flickering edge, starlight drawn in, a long black trail |
 | `glow-starless-maw` | Starless Maw | legendary | a black blade that eats the light inside a bright torn outline, darkness pooling, motes pulled in |
 | `glow-vigil-dawn` | Vigil Dawn | legendary | warm near-white radiance, rays, a band of light climbing, gold motes; the brightest light |

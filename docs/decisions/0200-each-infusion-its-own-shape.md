@@ -55,8 +55,8 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Whetstone Gleam | common | bare | nowhere | fresh ground steel | a glint runs up the edges every few seconds | filings, steel dust, sparks | short sparks | proposed |
 | Ember Temper | uncommon | flame | one edge, middle to point | forged steel, one edge hot | one low flame licks up off that edge | thin dark smoke, sparks, scale | a faint smear | proposed |
-| Adder's Weep | uncommon | slime | one edge, over both flats | black steel, eaten | bubbles swell and burst; strings stretch and part | heavy fume, drops | a faint smear | proposed |
-| Ashen Shroud | uncommon | flakes | round the whole blade | charcoal under ash | scraps loosen, lift, turn and crumble | ash smoke that climbs, flakes | a faint smear | proposed |
+| Adder's Weep | epic | slime | one edge, over both flats | black steel, eaten | bubbles swell and burst; strings stretch and part | heavy fume, drops | a faint smear | proposed |
+| Ashen Shroud | rare | flakes | round the whole blade | charcoal under ash | scraps loosen, lift, turn and crumble | ash smoke that climbs, flakes | a faint smear | proposed |
 | Rime Whisper | rare | blown snow | one edge, out to the side | black ice over steel | grains blow off in gusts, then calm | driven snow | more specks, no trail | proposed |
 | Scrivened Steel | rare | script | both flats | scorched steel, signs cut in | an unseen pen writes from guard to point; signs cool and die | ink in water, burning signs that rise in it | a faint smear | proposed |
 | Hoarfrost Creep | rare | frost and fog | both edges, uneven | frosted ice, teal depths | thick cold fog sinks | ice dust, rare glints | fog along the path, a breath of powder | **accepted** |
@@ -64,8 +64,8 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 | Crimson Oath | epic | ropes | round the blade, 0.06 to 0.95 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | dark red mist, a few beads of blood | a faint smear | proposed |
 | Thunder Vein | epic | bolts | all along, forking out | silver steel, dark cracks | bolts strike, strike again and break up | a dark storm cloud that flashes, fine sparks | a scrap at the point | proposed |
 | Geodeheart | epic | growth | the hollow, all along | rock broken open on amethyst | a violet light passes from guard to point | violet dust, glittering grains, grit | gray dust, 0.16 s | proposed |
-| Wandering Moons | epic | orbit | close round the steel | cratered old silver | three small moons drift on tilted roads; a band of moonlight wanders | slim pale mist, dust | more dust, no trail | proposed |
-| Pale Procession | epic | ghost mist | round the whole blade | old cracked bone | a dead light passes up its cracks; ghost fire on its edges | mist that rises in tall wisps, motes | a faint smear | proposed |
+| Wandering Moons | uncommon | orbit | close round the steel | cratered old silver | three small moons drift on tilted roads; a band of moonlight wanders | slim pale mist, dust | more dust, no trail | proposed |
+| Pale Procession | uncommon | ghost mist | round the whole blade | old cracked bone | a dead light passes up its cracks; ghost fire on its edges | mist that rises in tall wisps, motes | a faint smear | proposed |
 | Hollow Star | legendary | split | a gap, widest near the middle | dark iron, torn in two | stars drift, flare and die | a dark nebula with gold in it, stars | a scrap at the point | proposed |
 | Starless Maw | legendary | hole | one small hole, 0.4 of the way up | gray steel, drawn in | smoke and dust are drawn in and are gone | black smoke, dust | a scrap at the point | proposed |
 | Vigil Dawn | legendary | light in haze | from the cracks, all along | scorched gold leaf | light swells from guard to point | warm golden haze, specks, burning leaf | next to nothing | proposed |

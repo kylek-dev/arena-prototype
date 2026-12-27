@@ -570,7 +570,7 @@ trail = { emit = ["gw-no-wake"], speed = 8.0 }
 light = { brightness = 0.001, range = 1.2 }
 shed = [{ emit = ["gw-whet-dust-well", "gw-whet-dust-curl", "gw-whet-dust-veil"], fog = true }, { emit = ["gw-whet-flecks"], fog = true }, { emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.04, to = 0.96 }]
 
-# Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
+# Adder's Weep (epic): bile on metal it has eaten into, thick, dark and
 # wet, a sick light where it is thin; it drips, and heavy green fume rolls
 # down off it.
 [glows.glow-adders-weep]
@@ -597,7 +597,7 @@ trail = { emit = ["gw-venom-sheet"], speed = 7.5 }
 light = { brightness = 0.0065, range = 1.9, flicker = 0.25, flicker_rate = 1.5 }
 shed = [{ emit = ["gw-venom-drops"], fog = true, from = 0.15, to = 0.8 }, { emit = ["gw-venom-well", "gw-venom-curl", "gw-venom-veil"], fog = true }]
 
-# Ashen Shroud (uncommon): a blade burnt to charcoal, checked and ash
+# Ashen Shroud (rare): a blade burnt to charcoal, checked and ash
 # white on its high places, the fire nearly out and alive only down in the
 # cracks; thick ash smoke climbs off it with flakes of ash.
 [glows.glow-ashen-shroud]
@@ -759,7 +759,7 @@ trail = { emit = ["gw-geode-wake"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
 shed = [{ emit = ["gw-geode-well", "gw-geode-curl", "gw-geode-veil"], fog = true }, { emit = ["gw-geode-glitter"], fog = true }, { emit = ["gw-stone-grit"] }]
 
-# Wandering Moons (epic): old dark silver in moonlight that wanders over the blade,
+# Wandering Moons (uncommon): old dark silver in moonlight that wanders over the blade,
 # a slim pale mist, and three small moons that drift close round it. `extra`:
 # seconds the light takes, how much of the blade it covers, how wide the
 # moons' roads are, how large the moons.
@@ -786,7 +786,7 @@ trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
 shed = [{ emit = ["gw-moon-well", "gw-moon-curl", "gw-moon-veil"], fog = true }, { emit = ["gw-moon-grains"] }]
 
-# Pale Procession (epic): a blade of old bone, a dead green light that passes
+# Pale Procession (uncommon): a blade of old bone, a dead green light that passes
 # up its cracks, cold ghost fire in ragged tongues on its edges, and ghost mist
 # that rises round it in tall wisps. `extra`: seconds the light takes to pass,
 # how many go up at once; the rest unused.
