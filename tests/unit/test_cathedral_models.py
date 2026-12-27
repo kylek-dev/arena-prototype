@@ -77,6 +77,58 @@ def reach(x, z):
 FLAT = 5 * math.sqrt(3) / 4
 
 
+BELL_FLAT = 3.3
+
+
+@unittest.skipIf(np is None, "NumPy is not installed")
+class CathedralBell(unittest.TestCase):
+    """The bell and the slabs round it stand in the rules' hexagon, 7.6 m
+    across its corners and 6.6 across its flats."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bell = triangles("bell")
+
+    def far(self, y):
+        """At a height, how far out the model comes in each five degrees,
+        as a distance across the hexagon's flats."""
+        edges = [self.bell[:, [a, b]] for a, b in ((0, 1), (1, 2), (2, 0))]
+        through = np.stack([(e[:, 0, 1] - y) * (e[:, 1, 1] - y) < 0 for e in edges], axis=1)
+        crossed = through.sum(axis=1) == 2
+        ends = np.stack([e[:, 0] + (e[:, 1] - e[:, 0]) * ((y - e[:, 0, 1]) / np.where(t, e[:, 1, 1] - e[:, 0, 1], 1))[:, None]
+                         for e, t in zip(edges, through.T)], axis=1)[crossed]
+        ends = ends[through[crossed]].reshape(-1, 2, 3)
+        # Along each face's cut, not only where it ends.
+        points = np.concatenate([ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t for t in np.linspace(0, 1, 25)])
+        out, angle = reach(points[:, 0], points[:, 2]), np.degrees(np.arctan2(points[:, 2], points[:, 0]))
+        return np.array([out[np.abs((angle - a + 180) % 360 - 180) < 4].max(initial=0) for a in range(0, 360, 5)])
+
+    def test_it_never_stands_out_of_the_hexagon(self):
+        for y in np.arange(-0.02, 2.5, 0.07):
+            self.assertLess(self.far(y).max(), BELL_FLAT + 0.1, f"at {y:.2f} m")
+
+    def test_the_slabs_fill_the_hexagon(self):
+        # All the way round to 1.2 m, and at the corners to 2 m.
+        for y in np.arange(0.03, 1.21, 0.07):
+            self.assertGreater(self.far(y).min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
+        for y in np.arange(0.03, 2.01, 0.07):
+            self.assertGreater(self.far(y)[::12].min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
+
+    def test_it_is_about_six_metres_high_and_within_its_budget(self):
+        self.assertAlmostEqual(self.bell[:, :, 1].max(), 6.0, delta=0.25)
+        self.assertLessEqual(len(self.bell), 14_000)
+        self.assertEqual(json.loads((MODELS / "models.json").read_text())["bell"]["triangles"], len(self.bell))
+
+    def test_neither_it_nor_the_floor_under_it_flickers(self):
+        import flush_faces
+
+        floor = triangles("floor")
+        floor = floor[np.abs(floor[:, :, [0, 2]]).min(axis=1).max(axis=1) < 5]
+        both = np.concatenate([self.bell, floor])
+        group = np.r_[np.zeros(len(self.bell)), np.ones(len(floor))]
+        self.assertEqual(sum(p[2] for p in flush_faces.pairs(both, group)), 0)
+
+
 @unittest.skipIf(np is None, "NumPy is not installed")
 class CathedralModels(unittest.TestCase):
     @classmethod

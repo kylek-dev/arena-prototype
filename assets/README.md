@@ -731,6 +731,11 @@ every file from them, and nothing else goes in:
 | `waterline.png` | decal-waterline-1 | six stains taken off their white, darkened for black stone, faded at the ends, a ruled pale line in two of them closed over |
 | `weed.png` | weed-loose-1, weed-loose-3 | forty pieces cut off their magenta, its glow taken out of the colours, darkened, each in a cell of its own |
 
+`arenas/drowned-cathedral/models/bell.glb` is built from code
+(`scripts/arenas/cathedral_bell.py`): the bell in `bell-bronze` and
+`bell-band`, the slabs round it in `drowned-floor`, with `waterline` and `weed`
+on them, and the hub's `plain-stone` (broken edges) and `yard-ground` (rubble).
+
 ## Procedural scenery textures (2026-12-01)
 
 `assets/textures/scenery/*.jpg` (stone, masonry, cobbles, roof tiles, slate,

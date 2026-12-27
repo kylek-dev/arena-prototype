@@ -28,6 +28,7 @@
     { "file": "basket", "at": [12, 0, -12.83], "turn": 0 },
     { "file": "basket", "at": [-12, 0, 12.83], "turn": 180 },
     { "file": "basket", "at": [12, 0, 12.83], "turn": 180 },
+    { "file": "bell", "casts": true, "replaces": ["low-covers"] },
     { "file": "arches" },
     { "file": "arches-shadow", "casts": true, "shadowOnly": true },
     { "file": "aisles", "casts": true, "replaces": ["north-wall", "south-wall", "rooms"] },
