@@ -199,7 +199,7 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
         let off = abs(dot(to, across));
         // Half its breadth as seen this way, its corners being east and west.
         let half = cover.z * max(1.1547 * abs(across.x), 0.57735 * abs(across.x) + abs(across.y));
-        let soft = 0.03 + 0.028 * max(along, 0.0);
+        let soft = 0.05 + 0.05 * max(along, 0.0);
         if along < 0.0 || along > ends + cover.z || off > half + soft {
             continue;
         }
@@ -220,7 +220,7 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
         }
         // Its shafts taken as round, so no edge between two faces shows.
         let round = clamp(dot(to, across) / -half, -1.0, 1.0);
-        let facing = vec3(across * round - go * sqrt(1.0 - round * round), 0.80 + 0.20 * cos(round * 15.0));
+        let facing = vec3(across * round - go * sqrt(1.0 - round * round), 0.86 + 0.14 * cos(round * 11.0) * exp(-0.09 * along));
         if begins < hit.x {
             hit = vec2(begins, hit.x);
             stops = vec2(stop, stops.x);
@@ -239,10 +239,10 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
     let over = smoothstep(top - line, top + line, high);
     // Piers and the arches between them, a dado under a string course.
     let along_wall = select(p.x + go.x * ends, p.y + go.y * ends, end_wall);
-    let bay = abs(fract(along_wall * 0.2) * 2.0 - 1.0);
-    let pier = smoothstep(0.72, 0.86, bay);
+    let bay = 0.5 + 0.5 * cos(along_wall * 0.7);
+    let pier = bay * bay;
     let course = exp(-(high - 3.2) * (high - 3.2) * 5.0);
-    let relief = 0.42 + 0.50 * pier + 0.35 * course + 0.22 * smoothstep(5.0, 12.0, high);
+    let relief = 0.40 + 0.40 * pier + 0.25 * course + 0.22 * smoothstep(5.0, 12.0, high);
     seen.colour = mix(hazed(STONE * relief + warmth(p + go * ends, high), ends), sky, over);
     if east {
         // The window's light runs on toward the eye beyond its likeness, a
@@ -264,9 +264,11 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
             let texels = f32(textureDimensions(glass_picture).y) / flood.glass.y;
             let level = log2(max(max(spread * (ends + 1.0), drawn * 0.4) * texels, 1.0));
             var glass = vec3(0.0);
+            // Its foot is frayed by the ripples, not cut.
+            let fray = 0.16 * (hills(vec2(p.x * 1.3, p.y * 0.8) + globals.time * 0.2).z - 0.5);
             for (var k = 0u; k < 3u; k += 1u) {
                 let v = low + (f32(k) + 0.5) * rise * 1.6667;
-                let here = smoothstep(-0.004, 0.004, v) * smoothstep(-0.004, 0.004, 1.0 - v);
+                let here = smoothstep(-0.02, 0.10, v + fray) * smoothstep(-0.004, 0.004, 1.0 - v);
                 glass += textureSampleLevel(glass_picture, glass_sampler, vec2(u, 1.0 - v), level).rgb * here;
             }
             seen.colour += glass * 0.3333 * sides * flood.window.w;
@@ -307,7 +309,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     }
     let ragged = hills(p * 0.62 + 31.0).z - 0.5;
     let frayed = hills(vec2(p.x + 0.7 * p.y, p.y - 0.7 * p.x) * 2.1).z - 0.5;
-    let shore = level + 0.75 * ragged + 0.30 * frayed;
+    let shore = level + 1.05 * ragged + 0.40 * frayed;
     // Stone soaked beyond the edge, here a hand's breadth, there a step.
     let soaked = 0.26 + 0.22 * (frayed - ragged);
     if shore < -soaked {
@@ -413,24 +415,24 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let lean = -dot(slope, ahead);
     let bright = smoothstep(0.070, 0.15, lean);
     let dull = smoothstep(0.03, 0.20, -lean);
+    // Over dark stone the ripples keep a faint sheen of the window's light.
+    image += MOON * 0.05 * smoothstep(-0.02, 0.10, lean);
     image = image * (1.0 - 0.55 * dull)
         + (MOON * 0.16 + image * 0.8) * bright * (0.25 + 0.75 * near);
 
-    // The stone shows through a hand's breadth from the edge, then no more.
-    let through = 1.0 - exp(-deep / max(eye.y, 0.2) * 30.0);
-    let body = mix(SILT, DEEP, through) * under;
+    // One film from the dry stone into the water: soaked and dark first, then
+    // the stone below fades within a hand's breadth.
+    let wet = smoothstep(-soaked, 0.06, shore) * smoothstep(-0.95, -0.75, level);
+    let film = smoothstep(-0.04, 0.22, shore);
+    let through = (1.0 - exp(-deep / max(eye.y, 0.2) * 30.0)) * film;
+    let body = mix(SILT * 0.5, DEEP, through) * under;
     let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.10 * min(stirred, 1.0);
-    let film = smoothstep(0.0, 0.07, shore);
-    let mirrors = mirror * (0.35 + 0.65 * through) * film;
-    var colour = body * (1.0 - mirrors) + sheen * film + MOON * 0.55 * splash * film;
-    var cover = clamp(0.42 + 0.58 * through, 0.0, 1.0);
-    colour = colour * cover * film + image * mirrors;
-    cover = max(cover * film, mirrors);
-    // Beyond it the soaked stone: darker, with a little of the sky on it.
-    let damp = smoothstep(-soaked, -soaked * 0.45, shore) * (1.0 - film);
     let gloss = 0.05 + 0.10 * glancing * glancing;
-    colour += (vec3(0.006, 0.007, 0.009) + image * gloss) * damp;
-    cover = cover + (1.0 - cover) * 0.52 * damp;
+    let mirrors = mix(gloss * wet, mirror * (0.35 + 0.65 * through), film);
+    let stain = mix(0.56 * wet, 1.0, through);
+    let cover = stain + (1.0 - stain) * mirrors;
+    var colour = mix(vec3(0.010, 0.011, 0.014), body, film) * stain * (1.0 - mirrors)
+        + image * mirrors + (sheen + MOON * 0.55 * splash) * film;
 
     if fog.mode == 1u {
         colour = linear_fog(fog, vec4(colour / max(cover, 0.01), 1.0), away, vec3(0.0)).rgb * cover;
