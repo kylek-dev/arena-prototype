@@ -448,7 +448,7 @@ veil = 0.9
 heart = 1.0
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 8, air = 1.0, extra = [1.0, 5.6, 15.0, 0.95] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 0, air = 1.0, extra = [1.0, 5.6, 15.0, 0.95] }
 halo_width = 0.25
 rag = 0.75
 cover = 0.8
@@ -457,7 +457,7 @@ flow = 0.0
 pulse = [0.3, 0.6]
 trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.004, range = 2.1, flicker = 0.15, flicker_rate = 0.8 }
-shed = [{ emit = ["gw-whisper-grains"], fog = true }, { emit = ["gw-whisper-powder"], fog = true }]
+shed = [{ emit = ["gw-snow-well", "gw-snow-curl", "gw-snow-veil"], fog = true }, { emit = ["gw-snow-grains"], fog = true }]
 
 # Crimson Oath (epic): blood lies on the blade in two heaps, wet and near
 # black, red only where light comes through; between them the steel's own edge
@@ -511,7 +511,7 @@ pulse = [0.55, 2.2]
 dark = 0.35
 trail = { emit = ["gw-star-rag"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.4, flicker = 0.5, flicker_rate = 7.0 }
-shed = [{ emit = ["gw-star-dark", "gw-star-gold", "gw-star-veil"], fog = true }, { emit = ["gw-star-field"], fog = true }, { emit = ["gw-star-motes"], fog = true }]
+shed = [{ emit = ["gw-star-well", "gw-star-curl", "gw-star-veil"], fog = true }, { emit = ["gw-star-field"], fog = true }, { emit = ["gw-star-motes"], fog = true }]
 
 # Whetstone Gleam (common): a working edge fresh off a coarse stone, scored
 # and oiled, bright only where the bevel is bare; a filing falls now and
@@ -528,7 +528,7 @@ veil = 0.92
 heart = 1.0
 grime = 0.6
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 16, air = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 0, air = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
 halo_width = 0.17
 rag = 0.8
 cover = 0.4
@@ -536,7 +536,7 @@ torn = 0.75
 pulse = [0.2, 0.5]
 trail = { emit = ["gw-no-wake"], speed = 8.0 }
 light = { brightness = 0.001, range = 1.2 }
-shed = [{ emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.04, to = 0.96 }]
+shed = [{ emit = ["gw-whet-dust-well", "gw-whet-dust-curl", "gw-whet-dust-veil"], fog = true }, { emit = ["gw-whet-flecks"], fog = true }, { emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.04, to = 0.96 }]
 
 # Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
 # wet, a sick light where it is thin; it drips, and its fume sinks.
@@ -554,7 +554,7 @@ grime = 0.45
 halo = 0.0
 halo_width = 0.22
 rag = 0.85
-coat = { cards = 13, air = 1.0, light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
+coat = { cards = 0, air = 1.0, light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
 cover = 0.9
 torn = 0.8
 flow = 0.04
@@ -562,10 +562,7 @@ pulse = [0.3, 0.7]
 drift = -0.12
 trail = { emit = ["gw-venom-sheet"], speed = 7.5 }
 light = { brightness = 0.0065, range = 1.9, flicker = 0.25, flicker_rate = 1.5 }
-shed = [
-  { emit = ["gw-venom-drops"], fog = true, from = 0.15, to = 0.8 },
-  { emit = ["gw-venom-fume"], fog = true, from = 0.1, to = 0.9 },
-]
+shed = [{ emit = ["gw-venom-drops"], fog = true, from = 0.15, to = 0.8 }, { emit = ["gw-venom-well", "gw-venom-curl", "gw-venom-veil"], fog = true }]
 
 # Ashen Shroud (uncommon): a blade burnt to charcoal, checked and ash
 # white on its high places, the fire nearly out and alive only down in the
@@ -581,7 +578,7 @@ veil = 0.96
 heart = 1.2
 grime = 0.9
 trail = { emit = ["gw-ashen-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.9, reach = 1.0, tall = 0.5, long = 3.2, open = 0.5, from = 0.03, cards = 16, air = 1.5 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.9, reach = 1.0, tall = 0.5, long = 3.2, open = 0.5, from = 0.03, cards = 0, air = 1.5 }
 halo = 0.0
 halo_width = 0.25
 rag = 1.0
@@ -592,7 +589,7 @@ pulse = [0.5, 0.8]
 dark = 0.9
 drift = 0.25
 light = { brightness = 0.0025, range = 1.4, flicker = 0.4, flicker_rate = 0.5 }
-shed = [{ emit = ["gw-ashen-smoke", "gw-ashen-smoke-well"], fog = true }, { emit = ["gw-ashen-dust"] }]
+shed = [{ emit = ["gw-ash-well", "gw-ash-curl", "gw-ash-veil"], fog = true }, { emit = ["gw-ash-flakes"], fog = true }, { emit = ["gw-ashen-dust"] }]
 
 # Scrivened Steel (rare): blackened steel with signs cut deep into it by a bad
 # hand. They light up in turn, as if being written, and die; burnt slivers
@@ -612,13 +609,13 @@ grime = 0.75
 halo = 0.0
 halo_width = 0.17
 rag = 0.6
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
 cover = 0.45
 torn = 0.85
 pulse = [0.35, 1.0]
 trail = { emit = ["gw-script-wake"], speed = 7.5 }
 light = { brightness = 0.01, range = 2.2, flicker = 0.35, flicker_rate = 1.2 }
-shed = [{ emit = ["gw-script-ink"], fog = true }, { emit = ["gw-script-embers"] }]
+shed = [{ emit = ["gw-ink-well", "gw-ink-curl", "gw-ink-veil"], fog = true }, { emit = ["gw-script-signs"], fog = true }, { emit = ["gw-script-embers"] }]
 
 # Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
 # and great crystals have grown out of one edge of it, in a cluster below its
@@ -662,7 +659,7 @@ veil = 0.96
 heart = 1.5
 grime = 0.7
 trail = { emit = ["gw-cinder-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 4.6, open = 0.3, from = 0.02, cards = 16, air = 1.1 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 4.6, open = 0.3, from = 0.02, cards = 0, air = 1.1 }
 halo = 0.0
 halo_width = 0.24
 rag = 0.9
@@ -673,7 +670,7 @@ pulse = [0.4, 1.2]
 dark = 0.3
 drift = 0.15
 light = { brightness = 0.013, range = 2.3, flicker = 0.25, flicker_rate = 0.9 }
-shed = [{ emit = ["gw-cinder-smoke", "gw-cinder-smoke-lit"], fog = true, to = 0.68 }, { emit = ["gw-cinder-embers"] }]
+shed = [{ emit = ["gw-cinder-well", "gw-cinder-curl", "gw-cinder-veil"], fog = true }, { emit = ["gw-cinder-embers"] }]
 
 # Thunder Vein (epic): cold cracked steel that lightning is caught in. Arcs
 # jump from crack to crack; a bolt runs along the blade, others fork far out
@@ -693,14 +690,14 @@ grime = 0.8
 halo = 0.0
 halo_width = 0.27
 rag = 0.95
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 16, air = 1.0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 0, air = 1.0 }
 cover = 0.95
 torn = 0.9
 pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-storm-cloud"], fog = true }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil"], fog = true }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
@@ -717,7 +714,7 @@ veil = 0.94
 heart = 1.2
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0 }
 halo_width = 0.25
 rag = 0.8
 cover = 0.9
@@ -726,7 +723,7 @@ pulse = [0.3, 0.6]
 dark = 0.15
 trail = { emit = ["gw-geode-wake"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
-shed = [{ emit = ["gw-geode-dust"], fog = true }, { emit = ["gw-geode-glitter"], fog = true }, { emit = ["gw-stone-grit"] }]
+shed = [{ emit = ["gw-geode-well", "gw-geode-curl", "gw-geode-veil"], fog = true }, { emit = ["gw-geode-glitter"], fog = true }, { emit = ["gw-stone-grit"] }]
 
 # Wandering Moons (epic): four broken lumps of moon tumble round a blade
 # of tarnished, cratered silver that a cold light crosses, the rest of it
@@ -752,7 +749,7 @@ pulse = [0.25, 0.4]
 dark = 0.15
 trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
-shed = [{ emit = ["gw-moon-mist"], from = 0.1, to = 0.7, fog = true }, { emit = ["gw-moon-grains"] }]
+shed = [{ emit = ["gw-moon-well", "gw-moon-curl", "gw-moon-veil"], fog = true }, { emit = ["gw-moon-grains"] }]
 
 # Pale Procession (epic): a blade of old bone, a dead green light in its
 # cracks, cold ghost fire in ragged tongues on its edges, and a procession of
@@ -773,7 +770,7 @@ grime = 0.3
 halo = 0.0
 halo_width = 0.28
 rag = 1.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 8, air = 1.0, extra = [20.0, 1.0, 4.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 0, air = 1.0, extra = [20.0, 1.0, 4.0, 0.0] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
@@ -782,7 +779,7 @@ dark = 0.15
 drift = 0.5
 trail = { emit = ["gw-pale-wake"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.3, flicker = 0.4, flicker_rate = 3.0 }
-shed = [{ emit = ["gw-pale-mist"], fog = true }, { emit = ["gw-pale-motes"], fog = true }]
+shed = [{ emit = ["gw-pale-well", "gw-pale-curl", "gw-pale-veil"], fog = true }, { emit = ["gw-pale-motes"], fog = true }]
 
 # Starless Maw (legendary): gray steel with one small hole in it, no wider
 # than half the blade. The steel round it is drawn in and goes dark, a thin
@@ -801,14 +798,14 @@ heart = 1.2
 grime = 0.95
 halo = 0.0
 halo_width = 0.3
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0, extra = [0.4, 0.37, 0.56, 0.5] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0, extra = [0.4, 0.37, 0.56, 0.5] }
 cover = 1.0
 torn = 0.9
 flow = 0.05
 pulse = [0.35, 1.2]
 trail = { emit = ["gw-tear"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
-shed = [{ emit = ["gw-maw-smoke"], fog = true }, { emit = ["gw-maw-ash"], from = 0.2, to = 0.62, fog = true }]
+shed = [{ emit = ["gw-maw-well", "gw-maw-curl", "gw-maw-veil"], fog = true }, { emit = ["gw-maw-ash"], fog = true, from = 0.2, to = 0.62 }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting in scraps, and
 # white-gold light breaking out through every crack of it into a body of golden
@@ -829,7 +826,7 @@ grime = 0.35
 halo = 0.0
 halo_width = 0.25
 rag = 0.55
-coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 9, air = 1.0, extra = [5.0, 0.0, 0.0, 1.0] }
+coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 0, air = 1.0, extra = [5.0, 0.0, 0.0, 1.0] }
 cover = 0.4
 torn = 0.75
 flow = 0.05
@@ -837,7 +834,7 @@ pulse = [0.35, 1.2]
 drift = 0.12
 trail = { emit = ["gw-dawn-wake"], speed = 7.5 }
 light = { brightness = 0.022, range = 3.2, flicker = 0.18, flicker_rate = 0.8 }
-shed = [{ emit = ["gw-dawn-haze"], fog = true }, { emit = ["gw-dawn-dust"], fog = true }, { emit = ["gw-dawn-embers"] }]
+shed = [{ emit = ["gw-dawn-well", "gw-dawn-curl", "gw-dawn-veil"], fog = true }, { emit = ["gw-dawn-dust"], fog = true }, { emit = ["gw-dawn-embers"] }]
 
 # --- What infusions trail, shed, hold and strike (ADR 0150, 0196). A trail
 # is short, narrow and in rags, and only a real swing makes one: `speed` is
@@ -864,30 +861,6 @@ alpha = [0.2, 0.0]
 dissolve = [0.4, 0.9]
 noise_scale = 8.0
 tail_dissolve = 0.85
-
-# Ground rock and amethyst off Geodeheart: what lies along a swing.
-[emitters.gw-geode-dust]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-cone = 60.0
-rate = 8
-life = [0.7, 0.9]
-speed = [0.03, 0.1]
-drag = 0.5
-gravity = 0.1
-align = "upright"
-size = [0.15, 0.21, 0.26]
-size_jitter = 0.35
-color = ["arcane-3", "arcane-2", "arcane-1"]
-hot = "arcane-4"
-wash = 0.7
-brightness = [1.0, 0.7, 0.5]
-alpha = [0.0, 0.3, 0.24, 0.0]
-nearer = -0.07
 
 # Ground crystal in it that catches the light, of very unlike size.
 [emitters.gw-geode-glitter]
@@ -1022,30 +995,6 @@ hot = "gold-6"
 brightness = [5.0, 2.5, 0.4]
 nearer = 0.02
 
-# Golden dust that comes off Vigil Dawn: what lies along a swing.
-[emitters.gw-dawn-haze]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-cone = 60.0
-rate = 8
-life = [0.7, 0.9]
-speed = [0.03, 0.1]
-drag = 0.5
-gravity = -0.05
-align = "upright"
-size = [0.16, 0.22, 0.27]
-size_jitter = 0.35
-color = ["gold-4", "gold-3", "sand-5"]
-hot = "gold-5"
-wash = 0.7
-brightness = [1.5, 1.1, 0.6]
-alpha = [0.0, 0.5, 0.42, 0.0]
-nearer = -0.07
-
 # Dust that hangs in the rays and turns.
 [emitters.gw-dawn-dust]
 kind = "particles"
@@ -1088,31 +1037,6 @@ hot = "sand-8"
 brightness = [6.0, 3.0, 0.5]
 nearer = 0.02
 
-# The mist Pale Procession's dead walk in: thin when they walk, and all that
-# is left of them in a swing.
-[emitters.gw-pale-mist]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-cone = 60.0
-rate = 9
-life = [0.7, 0.9]
-speed = [0.03, 0.1]
-drag = 0.5
-gravity = 0.2
-align = "upright"
-size = [0.17, 0.22, 0.26]
-size_jitter = 0.35
-color = ["teal-4", "teal-3", "teal-3"]
-hot = "teal-5"
-wash = 0.85
-brightness = [1.6, 1.2, 0.7]
-alpha = [0.0, 0.5, 0.36, 0.0]
-nearer = -0.07
-
 # Dim motes that rise with Pale Procession's walkers.
 [emitters.gw-pale-motes]
 kind = "particles"
@@ -1134,29 +1058,6 @@ hot = "leaf-7"
 brightness = [0.0, 2.6, 1.0, 1.8]
 alpha = [1.0, 1.0, 0.7, 0.0]
 nearer = 0.02
-
-# The soft dark the ink hangs in, and what a swing leaves of it.
-[emitters.gw-script-ink]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-rate = 10
-life = [0.7, 0.9]
-speed = [0.03, 0.1]
-drag = 0.6
-gravity = -0.12
-align = "upright"
-size = [0.17, 0.22, 0.26]
-size_jitter = 0.35
-color = ["night-3", "night-3"]
-hot = "night-3"
-wash = 0.2
-brightness = [2.0, 1.4, 0.9]
-alpha = [0.0, 1.0, 0.85, 0.0]
-nearer = -0.1
 
 # Scrivened Steel's swing: a faint sheet close behind the blade, no arc.
 [emitters.gw-script-wake]
@@ -1324,50 +1225,6 @@ hot = "white"
 brightness = [0.0, 6.0, 0.0]
 nearer = 0.04
 
-# Powder the wind has let go (ADR 0200): hardly there at rest, for the veils
-# hide it; what a run or a swing leaves along its way.
-[emitters.gw-whisper-powder]
-kind = "particles"
-sprite = "dust-roll"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-rate = 9
-life = [0.25, 0.45]
-speed = [0.1, 0.3]
-drag = 0.6
-gravity = 0.1
-align = "upright"
-size = [0.14, 0.24, 0.32]
-size_jitter = 0.35
-color = ["sky-7", "stone-7"]
-hot = "sky-7"
-wash = 0.5
-brightness = [1.7, 1.4, 1.1]
-alpha = [0.0, 0.26, 0.14, 0.0]
-nearer = -0.08
-
-# Dry snow blown about the blade, dull specks that hurry.
-[emitters.gw-whisper-grains]
-kind = "particles"
-sprite = "ember"
-blend = "alpha"
-shape = "line"
-radius = 0.05
-direction = "random"
-rate = 26
-life = [0.25, 0.6]
-speed = [0.15, 0.5]
-drag = 0.8
-gravity = 0.2
-size = [0.0026, 0.002]
-size_jitter = 0.7
-color = ["stone-7", "stone-6"]
-hot = "sky-7"
-brightness = [1.1]
-alpha = [0.0, 0.8, 0.7, 0.0]
-
 [emitters.gw-blood-wisps]
 kind = "particles"
 sprite = "fog-curl"
@@ -1473,29 +1330,6 @@ noise_scale = 9.0
 edge = 0.0
 tail_dissolve = 0.8
 
-# Loose black smoke round the infall (ADR 0200), drawn in; it is what stays
-# behind a runner and along a swing.
-[emitters.gw-maw-smoke]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.06
-direction = "in"
-rate = 10
-life = [0.3, 0.5]
-speed = [0.06, 0.16]
-drag = 0.4
-align = "upright"
-size = [0.25, 0.2, 0.12]
-size_jitter = 0.4
-color = ["obsidian-3", "obsidian-1"]
-hot = "obsidian-4"
-wash = 0.3
-brightness = [0.8, 0.6, 0.3]
-alpha = [0.0, 0.6, 0.45, 0.0]
-nearer = -0.08
-
 # Gray and black dust drawn to the blade from both sides; on a swing it is
 # sucked back after it (ADR 0200).
 [emitters.gw-maw-ash]
@@ -1515,29 +1349,6 @@ hot = "obsidian-6"
 brightness = [1.0, 0.8, 0.5]
 alpha = [0.0, 0.95, 0.9]
 nearer = 0.0
-
-# Finest moon dust round the rings (ADR 0200), faint; it lies behind a runner
-# and along a swing.
-[emitters.gw-moon-mist]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.07
-direction = "random"
-rate = 6
-life = [0.45, 0.65]
-speed = [0.02, 0.07]
-drag = 0.5
-align = "upright"
-size = [0.16, 0.22, 0.26]
-size_jitter = 0.4
-color = ["stone-7", "night-4"]
-hot = "sky-6"
-wash = 0.5
-brightness = [1.0, 0.8, 0.5]
-alpha = [0.0, 0.3, 0.22, 0.0]
-nearer = -0.08
 
 # Points of its light, drawn in.
 [emitters.gw-star-motes]
@@ -1633,31 +1444,6 @@ color = ["gold-3"]
 hot = "gold-3"
 brightness = [16.0, 11.0, 4.0]
 
-# The fume of the bile (ADR 0200): heavy, dim, it sinks at once and spreads
-# below the blade, thin at its top.
-[emitters.gw-venom-fume]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.02
-direction = "down"
-cone = 30.0
-rate = 10
-life = [0.7, 0.9]
-speed = [0.05, 0.12]
-drag = 0.5
-gravity = 0.45
-align = "upright"
-size = [0.17, 0.22, 0.26]
-size_jitter = 0.35
-color = ["glow"]
-hot = "glow"
-wash = 0.3
-brightness = [0.8, 0.6, 0.4]
-alpha = [0.0, 1.0, 0.85, 0.0]
-nearer = -0.1
-
 # A short thin sheet of bile close behind a swing, gone at once.
 [emitters.gw-venom-sheet]
 kind = "ribbon"
@@ -1699,52 +1485,6 @@ brightness = [1.0]
 alpha = [0.95, 0.95, 0.0]
 
 # Charcoal smoke, thick and slow, behind the blade.
-
-[emitters.gw-ashen-smoke]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.012
-direction = "up"
-cone = 14.0
-rate = 10
-life = [0.5, 0.75]
-speed = [0.08, 0.16]
-drag = 0.5
-gravity = -0.12
-align = "upright"
-size = [0.13, 0.2, 0.26]
-size_jitter = 0.35
-color = ["eye-grey", "eye-grey", "eye-grey"]
-hot = "eye-grey"
-wash = 0.3
-brightness = [1.2, 1.0, 0.8]
-alpha = [0.0, 0.7, 0.4, 0.0]
-nearer = -0.07
-
-[emitters.gw-ashen-smoke-well]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.012
-direction = "up"
-cone = 14.0
-rate = 10
-life = [0.5, 0.75]
-speed = [0.08, 0.16]
-drag = 0.5
-gravity = -0.12
-align = "upright"
-size = [0.13, 0.2, 0.26]
-size_jitter = 0.35
-color = ["eye-grey", "eye-grey", "eye-grey"]
-hot = "eye-grey"
-wash = 0.3
-brightness = [1.2, 1.0, 0.8]
-alpha = [0.0, 0.7, 0.4, 0.0]
-nearer = -0.07
 
 # Ash as fine as dust hanging in it; it gives no light.
 
@@ -1789,55 +1529,7 @@ dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
 
-# Black smoke that stays behind a runner and lies along the way of a swing. (The
-# plume itself is on cards, `cinder-fissure/air.wesl`.)
-[emitters.gw-cinder-smoke]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.035
-direction = "up"
-cone = 14.0
-rate = 8
-life = [0.5, 0.8]
-speed = [0.03, 0.09]
-drag = 0.4
-gravity = -0.06
-align = "upright"
-size = [0.12, 0.2, 0.25]
-size_jitter = 0.4
-color = ["obsidian-5", "obsidian-6", "obsidian-6"]
-hot = "obsidian-6"
-wash = 0.3
-brightness = [1.2, 1.0, 0.8]
-alpha = [0.0, 0.95, 0.75, 0.0]
-nearer = -0.08
-
 # The same smoke where it leaves the cracks, red from below.
-
-[emitters.gw-cinder-smoke-lit]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.015
-direction = "up"
-cone = 20.0
-rate = 5
-life = [0.4, 0.6]
-speed = [0.1, 0.2]
-drag = 0.4
-gravity = -0.2
-align = "upright"
-size = [0.05, 0.08, 0.1]
-size_jitter = 0.4
-color = ["gold-2", "obsidian-6", "obsidian-6"]
-hot = "gold-2"
-wash = 0.3
-brightness = [0.9, 0.6, 0.4]
-alpha = [0.0, 0.4, 0.25, 0.0]
-nearer = -0.05
 
 # Single embers that rise and go out, and crumbs of rock that break off and
 # fall, their last heat dying.
@@ -1900,29 +1592,6 @@ color = ["glow"]
 hot = "core"
 brightness = [9.0, 3.0]
 
-# The thunderhead's own smoke (ADR 0200): what a run or a swing leaves of it,
-# blue-black, behind the blade.
-[emitters.gw-storm-cloud]
-kind = "particles"
-sprite = "smoke-puff"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-rate = 11
-life = [0.5, 0.8]
-speed = [0.02, 0.1]
-drag = 0.5
-align = "upright"
-size = [0.24, 0.33, 0.4]
-size_jitter = 0.35
-color = ["obsidian-6", "obsidian-5", "obsidian-4"]
-hot = "stone-5"
-wash = 0.4
-brightness = [1.0, 0.8, 0.6]
-alpha = [0.0, 0.48, 0.28, 0.0]
-nearer = -0.09
-
 # Grit crumbling off the geode's crust.
 [emitters.gw-stone-grit]
 kind = "particles"
@@ -1981,60 +1650,12 @@ dissolve = [0.42, 0.66, 0.98]
 noise_scale = 5.0
 tail_dissolve = 0.7
 
-# The nebula of Hollow Star (ADR 0200): let go into the world, as Hoarfrost
-# Creep's fog is, so it is whole from every side and stays behind a swing.
-[emitters.gw-star-dark]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.05
-direction = "random"
-cone = 50.0
-rate = 9
-life = [0.7, 0.9]
-speed = [0.04, 0.12]
-drag = 0.5
-gravity = 0.0
-align = "upright"
-size = [0.2, 0.25, 0.29]
-size_jitter = 0.4
-color = ["obsidian-3", "obsidian-2"]
-hot = "gold-2"
-wash = 0.35
-brightness = [0.9, 0.6, 0.4]
-alpha = [0.0, 0.85, 0.8, 0.0]
-nearer = -0.08
-
-[emitters.gw-star-gold]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-cone = 50.0
-rate = 9
-life = [0.7, 0.9]
-speed = [0.04, 0.12]
-drag = 0.5
-gravity = 0.0
-align = "upright"
-size = [0.13, 0.19, 0.23]
-size_jitter = 0.4
-color = ["gold-4", "gold-3", "sand-3"]
-hot = "gold-5"
-wash = 0.5
-brightness = [2.4, 1.7, 0.9]
-alpha = [0.0, 0.85, 0.7, 0.0]
-nearer = -0.05
-
 [emitters.gw-star-veil]
 kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
-radius = 0.03
+radius = 0.04
 direction = "random"
 cone = 50.0
 rate = 4
@@ -2043,13 +1664,13 @@ speed = [0.04, 0.12]
 drag = 0.5
 gravity = 0.0
 align = "upright"
-size = [0.13, 0.18, 0.22]
+size = [0.2, 0.25, 0.29]
 size_jitter = 0.4
-color = ["gold-4", "gold-3"]
-hot = "gold-5"
-wash = 0.5
-brightness = [2.0, 1.4, 0.8]
-alpha = [0.0, 0.28, 0.22, 0.0]
+color = ["sand-3", "sand-2"]
+hot = "gold-3"
+wash = 0.35
+brightness = [1.2, 0.8, 0.5]
+alpha = [0.0, 0.32, 0.27, 0.0]
 nearer = 0.03
 
 # Its stars: they hang in the dust at every depth and flare once.
@@ -2105,8 +1726,8 @@ life = [0.3, 0.5]
 speed = [0.15, 0.4]
 gravity = -1.2
 drag = 0.6
-align = "upright"
-size = [0.12, 0.2, 0.2]
+align = "velocity"
+size = [0.09, 0.15, 0.13]
 size_jitter = 0.45
 color = ["gold-3", "ember-4", "ember-2"]
 hot = "gold-5"
@@ -2128,8 +1749,8 @@ life = [0.3, 0.5]
 speed = [0.15, 0.4]
 gravity = -1.2
 drag = 0.6
-align = "upright"
-size = [0.08, 0.15, 0.18]
+align = "velocity"
+size = [0.07, 0.12, 0.13]
 size_jitter = 0.45
 color = ["gold-3", "ember-4", "ember-2"]
 hot = "gold-5"
@@ -2138,6 +1759,967 @@ cover = 0.7
 dissolve = [0.0, 0.1, 0.5]
 alpha = [0.0, 1.0, 0.8, 0.0]
 nearer = -0.05
+
+# The nebula of Hollow Star (ADR 0200): let go into the world, as Hoarfrost
+# Creep's fog is, so it is whole from every side and stays behind a swing.
+[emitters.gw-star-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.04
+direction = "random"
+cone = 50.0
+rate = 11
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-2"]
+hot = "gold-2"
+wash = 0.3
+brightness = [0.9, 0.7, 0.5]
+alpha = [0.0, 0.95, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-star-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.04
+direction = "random"
+cone = 50.0
+rate = 8
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["sand-3", "sand-2", "obsidian-3"]
+hot = "gold-3"
+wash = 0.35
+brightness = [1.3, 0.9, 0.6]
+alpha = [0.0, 0.8, 0.7, 0.0]
+nearer = -0.07
+
+# Whetstone Gleam's air: fine gray grit off the wheel.
+[emitters.gw-whet-dust-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["stone-5", "stone-4", "obsidian-6"]
+hot = "stone-7"
+wash = 0.35
+brightness = [1.2, 0.9, 0.6]
+alpha = [0.0, 0.8, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-whet-dust-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["stone-5", "stone-4", "obsidian-6"]
+hot = "stone-7"
+wash = 0.35
+brightness = [1.2, 0.9, 0.6]
+alpha = [0.0, 0.8, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-whet-dust-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["stone-5", "stone-4", "obsidian-6"]
+hot = "stone-7"
+wash = 0.35
+brightness = [1.2, 0.9, 0.6]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Steel filings adrift in it, each flashing once.
+[emitters.gw-whet-flecks]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.1
+direction = "random"
+rate = 70
+life = [0.4, 0.9]
+speed = [0.02, 0.12]
+gravity = 0.25
+size = [0.004, 0.0035]
+size_jitter = 0.7
+color = ["stone-7"]
+hot = "white"
+brightness = [0.0, 5.0, 0.6, 0.0]
+
+# Adder's Weep: heavy green fumes that sink and roll.
+[emitters.gw-venom-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.45
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["glow", "accent"]
+hot = "glow"
+wash = 0.45
+brightness = [1.3, 0.95, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-venom-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.45
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["glow", "accent"]
+hot = "glow"
+wash = 0.45
+brightness = [1.3, 0.95, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-venom-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.45
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["glow", "accent"]
+hot = "glow"
+wash = 0.45
+brightness = [1.3, 0.95, 0.6]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Ashen Shroud: thick ash smoke that climbs.
+[emitters.gw-ash-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [1.3, 1.0, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-ash-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [1.3, 1.0, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-ash-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [1.3, 1.0, 0.7]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Flakes of ash, tumbling.
+[emitters.gw-ash-flakes]
+kind = "particles"
+sprite = "fleck"
+shape = "line"
+radius = 0.1
+direction = "up"
+rate = 34
+life = [0.4, 0.9]
+speed = [0.02, 0.12]
+gravity = -0.1
+size = [0.012, 0.01]
+size_jitter = 0.7
+color = ["stone-6", "stone-4"]
+hot = "stone-6"
+brightness = [1.0]
+blend = "alpha"
+alpha = [0.0, 0.95, 0.85, 0.0]
+spin = [-4.0, 4.0]
+
+# Rime Whisper: powder snow torn off by a wind, level over the ground.
+[emitters.gw-snow-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 11
+life = [0.4, 0.6]
+speed = [0.2, 0.42]
+drag = 0.5
+gravity = 0.05
+align = "upright"
+size = [0.15, 0.24, 0.32]
+size_jitter = 0.4
+color = ["stone-7", "sky-7"]
+hot = "white"
+wash = 0.4
+brightness = [1.9, 1.6, 1.2]
+alpha = [0.0, 0.65, 0.5, 0.0]
+nearer = -0.07
+
+[emitters.gw-snow-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 11
+life = [0.4, 0.6]
+speed = [0.2, 0.42]
+drag = 0.5
+gravity = 0.05
+align = "upright"
+size = [0.15, 0.24, 0.32]
+size_jitter = 0.4
+color = ["stone-7", "sky-7"]
+hot = "white"
+wash = 0.4
+brightness = [1.9, 1.6, 1.2]
+alpha = [0.0, 0.65, 0.5, 0.0]
+nearer = -0.07
+
+[emitters.gw-snow-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.4, 0.6]
+speed = [0.2, 0.42]
+drag = 0.5
+gravity = 0.05
+align = "upright"
+size = [0.15, 0.24, 0.32]
+size_jitter = 0.4
+color = ["stone-7", "sky-7"]
+hot = "white"
+wash = 0.4
+brightness = [1.9, 1.6, 1.2]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Its snow, driven.
+[emitters.gw-snow-grains]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.1
+direction = "random"
+rate = 130
+life = [0.2, 0.36]
+speed = [0.3, 0.7]
+gravity = 0.2
+size = [0.005, 0.004]
+size_jitter = 0.7
+color = ["stone-7", "sky-8"]
+hot = "white"
+brightness = [1.6]
+blend = "alpha"
+alpha = [0.0, 0.95, 0.85, 0.0]
+
+# Scrivened Steel: ink let into water.
+[emitters.gw-ink-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-3", "night-2"]
+hot = "night-4"
+wash = 0.35
+brightness = [1.9, 1.4, 0.9]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-ink-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-3", "night-2"]
+hot = "night-4"
+wash = 0.35
+brightness = [1.9, 1.4, 0.9]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-ink-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-3", "night-2"]
+hot = "night-4"
+wash = 0.35
+brightness = [1.9, 1.4, 0.9]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Burning signs that rise in the ink.
+[emitters.gw-script-signs]
+kind = "particles"
+sprite = "word"
+shape = "line"
+radius = 0.08
+direction = "up"
+rate = 5
+life = [0.6, 0.9]
+speed = [0.05, 0.15]
+gravity = 0.0
+size = [0.035, 0.05, 0.04]
+size_jitter = 0.7
+color = ["gold-4", "ember-3"]
+hot = "gold-6"
+brightness = [0.0, 4.0, 2.5, 0.0]
+
+# Cinder Fissure: oily black smoke, lit red from under.
+[emitters.gw-cinder-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 35.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-5", "obsidian-4", "obsidian-3"]
+hot = "ember-2"
+wash = 0.3
+brightness = [1.2, 0.9, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-cinder-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 35.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-2", "obsidian-5", "obsidian-4"]
+hot = "ember-3"
+wash = 0.3
+brightness = [1.5, 0.9, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-cinder-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 35.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-5", "obsidian-4", "obsidian-3"]
+hot = "ember-2"
+wash = 0.3
+brightness = [1.2, 0.9, 0.7]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Thunder Vein: a small thunderhead, blue where the bolts are.
+[emitters.gw-thunder-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-6", "obsidian-5"]
+hot = "stone-6"
+wash = 0.4
+brightness = [1.2, 0.9, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-thunder-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["sky-4", "obsidian-6", "obsidian-5"]
+hot = "sky-6"
+wash = 0.4
+brightness = [1.6, 0.9, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-thunder-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-6", "obsidian-5"]
+hot = "stone-6"
+wash = 0.4
+brightness = [1.2, 0.9, 0.7]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Geodeheart: ground amethyst, violet dust.
+[emitters.gw-geode-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 0.85, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-geode-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 0.85, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-geode-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Wandering Moons: cold night mist under them.
+[emitters.gw-moon-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-4", "night-3", "stone-5"]
+hot = "sky-6"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.85, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-moon-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-4", "night-3", "stone-5"]
+hot = "sky-6"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.85, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-moon-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-4", "night-3", "stone-5"]
+hot = "sky-6"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Pale Procession: ghost mist that rises in tall wisps.
+[emitters.gw-pale-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 25.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.2
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["teal-4", "teal-3"]
+hot = "teal-5"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.9, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-pale-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 25.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.2
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["teal-4", "teal-3"]
+hot = "teal-5"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.9, 0.75, 0.0]
+nearer = -0.07
+
+[emitters.gw-pale-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 25.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.2
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["teal-4", "teal-3"]
+hot = "teal-5"
+wash = 0.45
+brightness = [1.7, 1.3, 0.8]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Starless Maw: black smoke that the hole draws in.
+[emitters.gw-maw-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.12
+direction = "in"
+cone = 50.0
+rate = 9
+life = [0.5, 0.8]
+speed = [0.12, 0.3]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.27, 0.22, 0.12]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-1"]
+hot = "arcane-2"
+wash = 0.35
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.0, 0.95, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-maw-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.12
+direction = "in"
+cone = 50.0
+rate = 9
+life = [0.5, 0.8]
+speed = [0.12, 0.3]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.27, 0.22, 0.12]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-1"]
+hot = "arcane-2"
+wash = 0.35
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.0, 0.95, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-maw-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.12
+direction = "in"
+cone = 50.0
+rate = 4
+life = [0.5, 0.8]
+speed = [0.12, 0.3]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.27, 0.22, 0.12]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-1"]
+hot = "arcane-2"
+wash = 0.35
+brightness = [1.0, 0.8, 0.5]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Vigil Dawn: warm morning haze.
+[emitters.gw-dawn-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 60.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["sand-7", "sand-5", "gold-3"]
+hot = "sand-8"
+wash = 0.5
+brightness = [2.0, 1.5, 0.9]
+alpha = [0.0, 0.75, 0.62, 0.0]
+nearer = -0.07
+
+[emitters.gw-dawn-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 60.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["sand-7", "sand-5", "gold-3"]
+hot = "sand-8"
+wash = 0.5
+brightness = [2.0, 1.5, 0.9]
+alpha = [0.0, 0.75, 0.62, 0.0]
+nearer = -0.07
+
+[emitters.gw-dawn-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 60.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.08
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["sand-7", "sand-5", "gold-3"]
+hot = "sand-8"
+wash = 0.5
+brightness = [2.0, 1.5, 0.9]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
 
 # Powder and cold breath drawn out behind a swing.
 [emitters.gw-frost-wake]
