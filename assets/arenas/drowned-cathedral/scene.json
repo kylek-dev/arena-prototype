@@ -15,9 +15,30 @@
     "exposure": 8.4
   },
   "fog": { "color": [0.17, 0.21, 0.26], "density": 0.006 },
-  "models": [],
+  "models": [
+    { "file": "column", "at": [-30, 0, -15], "turn": 0, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [-12, 0, -15], "turn": 180, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [12, 0, -15], "turn": 0, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [30, 0, -15], "turn": 180, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [-30, 0, 15], "turn": 180, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [-12, 0, 15], "turn": 0, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [12, 0, 15], "turn": 180, "casts": true, "replaces": ["pillars"] },
+    { "file": "column", "at": [30, 0, 15], "turn": 0, "casts": true, "replaces": ["pillars"] },
+    { "file": "basket", "at": [-12, 0, -12.83], "turn": 0 },
+    { "file": "basket", "at": [12, 0, -12.83], "turn": 0 },
+    { "file": "basket", "at": [-12, 0, 12.83], "turn": 180 },
+    { "file": "basket", "at": [12, 0, 12.83], "turn": 180 },
+    { "file": "arches" },
+    { "file": "arches-shadow", "casts": true, "shadowOnly": true },
+    { "file": "aisles", "casts": true, "replaces": ["north-wall", "south-wall", "rooms"] },
+    { "file": "window-wall", "replaces": ["east-wall"] },
+    { "file": "west", "replaces": ["west-wall"] },
+    { "file": "ruins" },
+    { "file": "horizon" },
+    { "file": "floor", "replaces": ["floor", "water", "room-floors"] }
+  ],
   "lamps": [{ "at": [42, 12, 0], "color": [0.55, 0.62, 1], "lumens": 400000, "range": 24 }],
-  "window": { "x": 44.3, "z": 0, "sill": 5.5, "width": 8.5, "height": 24 },
+  "window": { "x": 44.3, "z": 0, "sill": 5.5, "width": 8.91, "height": 24 },
   "water": { "surface": -0.03, "floor": -0.12 },
   "rain": { "streaks": 1200, "near": 4, "opacity": 0.1, "outside": 300 }
 }

@@ -47,6 +47,31 @@ def with_after(spec):
     return mapped
 
 
+hub_materials = hub.make_materials
+
+
+def make_materials(model_id, palette, rows, glows=None):
+    """The hub's materials, with a set's `data` map (green roughness, blue
+    metal) where it has one."""
+    materials = hub_materials(model_id, palette, rows, glows)
+    for row, material in zip(rows, materials):
+        data = hub.LIBRARY_SETS.get(row[7], {}).get("data")
+        if data is None:
+            continue
+        tree = material.node_tree
+        bsdf = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+        packed = tree.nodes.new("ShaderNodeTexImage")
+        packed.image = hub.new_image(f"{material.name}-data", hub.load_pixels(hub.LIBRARY / data), colour=False)
+        split = tree.nodes.new("ShaderNodeSeparateColor")
+        tree.links.new(packed.outputs["Color"], split.inputs["Color"])
+        tree.links.new(split.outputs["Green"], bsdf.inputs["Roughness"])
+        tree.links.new(split.outputs["Blue"], bsdf.inputs["Metallic"])
+    return materials
+
+
+hub.make_materials = make_materials
+
+
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     wanted = [a for a in argv if not a.startswith("--")]
@@ -59,7 +84,7 @@ def main():
         if sets.exists():
             for key, entry in json.loads(sets.read_text()).items():
                 # Joined onto the library's folder, an absolute path stands.
-                paths = {k: str(folder / "textures" / entry[k]) for k in ("colour", "normal", "glow") if k in entry}
+                paths = {k: str(folder / "textures" / entry[k]) for k in ("colour", "normal", "glow", "data") if k in entry}
                 hub.LIBRARY_SETS[key] = {**entry, **paths}
         hub.OUT = share_textures.MODELS = folder / "models"
         hub.INPUTS = hub.OUT / "build-inputs.json"

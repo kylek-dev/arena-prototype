@@ -3978,6 +3978,11 @@ mod platform {
         let at = super::graphics::VALUE_COUNT as u32 + 1;
         arena_graphics().get(at).as_f64()
     }
+    /// The "Weather" setting, after the field of view.
+    pub fn read_weather() -> super::graphics::Weather {
+        let at = super::graphics::Weather::AT as u32;
+        super::graphics::Weather::from_value(arena_graphics().get(at).as_f64())
+    }
     /// The local player's sheath keybind state.
     pub fn read_sheathed() -> bool {
         arena_sheathed()
@@ -7265,6 +7270,11 @@ mod platform {
     pub fn read_field_of_view() -> Option<f64> {
         const AT: usize = super::graphics::VALUE_COUNT + 1;
         overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT]
+    }
+    /// Full unless `ARENA_GRAPHICS` says otherwise (`9=0` for reduced).
+    pub fn read_weather() -> super::graphics::Weather {
+        const AT: usize = super::graphics::Weather::AT;
+        super::graphics::Weather::from_value(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None

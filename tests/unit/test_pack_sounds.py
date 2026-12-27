@@ -104,12 +104,14 @@ class PackSounds(unittest.TestCase):
         ambience = json.loads((self.out / 'ambience/index.json').read_text())
         self.assertEqual(list(ambience['sounds']), ['ambience/wind'])
 
-    def test_the_recipes_make_exactly_the_hubs_sounds(self):
+    def test_the_recipes_make_exactly_the_ambience(self):
         import tomllib
         game = tomllib.loads((ROOT / 'assets/data/ambience.toml').read_text())
         recipes = tomllib.loads((ROOT / 'scripts/audio/ambience-recipes.toml').read_text())
         made = {f'ambience/{name}': round(recipe['seconds'] * 1000 + 2 * game['loop_pad_ms'])
                 for name, recipe in recipes['loops'].items()}
+        made |= {f'ambience/{name}': recipe['seconds'] * 1000
+                 for name, recipe in recipes['shots'].items()}
         for name, recipe in recipes['steps'].items():
             made |= {f'ambience/{name}-{i + 1}': 350 for i in range(recipe['count'])}
         self.assertEqual({name: sound['length_ms'] for name, sound in game['sounds'].items()}, made)

@@ -130,8 +130,34 @@ impl Default for Settings {
     }
 }
 
+/// How much weather an arena map shows. Rain alone follows it: water, light,
+/// fog and sight are the same for everybody. The page sends what the player
+/// chose, or `Reduced` when the system asks for less motion.
+#[derive(Resource, Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Weather {
+    #[default]
+    Full,
+    Reduced,
+}
+
+impl Weather {
+    /// Where the shell's values hold it: after the camera shake and the
+    /// field of view.
+    pub const AT: usize = VALUE_COUNT + 2;
+
+    /// 0 is reduced; anything else, and an older shell's nothing, full.
+    pub fn from_value(value: Option<f64>) -> Self {
+        if value == Some(0.0) {
+            Self::Reduced
+        } else {
+            Self::Full
+        }
+    }
+}
+
 /// Graphics values the browser shell sends, in order; the camera shake's
-/// strength follows them (`camera_shake::strength`). The first four are the shell's
+/// strength (`camera_shake::strength`), the field of view and the weather
+/// ([`Weather`]) follow them. The first four are the shell's
 /// original callback; later ones are appended so an older shell, which sends
 /// only those, still gets defaults for the rest.
 pub const VALUE_COUNT: usize = 7;
@@ -407,6 +433,16 @@ mod tests {
         );
         assert!(Settings::from_values(values(&[])).ambient_occlusion);
         assert!(!Settings::from_values(values(&[(6, 0.0)])).ambient_occlusion);
+    }
+
+    #[test]
+    fn weather_is_full_unless_the_shell_says_reduced() {
+        assert_eq!(Weather::from_value(Some(0.0)), Weather::Reduced);
+        for value in [None, Some(1.0), Some(f64::NAN), Some(-1.0)] {
+            assert_eq!(Weather::from_value(value), Weather::Full);
+        }
+        // After the shake and the field of view (web/src/domain/graphics.ts).
+        assert_eq!(Weather::AT, 9);
     }
 
     #[test]
