@@ -428,7 +428,7 @@ veil = 0.92
 heart = 1.5
 grime = 0.55
 trail = { emit = ["gw-ember-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, cards = 0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, cards = 0, extra = [1.0, 0.94, 0.0, 0.0] }
 halo = 0.0
 halo_width = 0.22
 rag = 0.8
@@ -437,7 +437,7 @@ torn = 0.8
 flow = 0.08
 pulse = [0.45, 1.6]
 light = { brightness = 0.011, range = 2.2, flicker = 0.3, flicker_rate = 5.0, at = 0.7 }
-shed = [{ emit = ["gw-ember-flames", "gw-ember-tongues"], fog = true, from = 0.25 }, { emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
+shed = [{ emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
 
 # Rime Whisper (rare): black ice over the steel, clouded in places and
 # split by old cracks, a cold blue light lying deep in it; fog sinks from
@@ -509,7 +509,7 @@ grime = 0.25
 halo = 0.0
 halo_width = 0.3
 rag = 0.9
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, extra = [0.8, 0.245, 1.0, 1.0] }
 cover = 0.95
 torn = 0.8
 flow = 0.05
@@ -678,10 +678,10 @@ drift = 0.15
 light = { brightness = 0.013, range = 2.3, flicker = 0.25, flicker_rate = 0.9 }
 shed = [{ emit = ["gw-cinder-well", "gw-cinder-curl", "gw-cinder-veil"], fog = true }, { emit = ["gw-cinder-embers"] }]
 
-# Thunder Vein (epic): cold cracked steel that lightning is caught in. Arcs
-# jump from crack to crack; a bolt runs along the blade, others fork far out
-# of it, strike again down the same way and break up. No two alike, never
-# still. A swing leaves next to nothing.
+# Thunder Vein (epic): a dark storm cloud round the steel, lit from inside, and
+# lightning that jumps between it, the blade and the open air. `extra`: how
+# far a bolt reaches at least and at most (m, on a dagger; mostly near the
+# least), how often it strikes.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
 lean = { toward = "arcane-4", by = 0.25 }
@@ -696,14 +696,14 @@ grime = 0.8
 halo = 0.0
 halo_width = 0.27
 rag = 0.95
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 9, air = 1.0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 144, air = 1.0, extra = [0.17, 0.55, 1.0, 0.0] }
 cover = 0.95
 torn = 0.9
 pulse = [0.5, 2.0]
 dark = 0.2
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
-shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil"], fog = true }]
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil", "gw-thunder-flash"], fog = true }]
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
@@ -731,9 +731,10 @@ trail = { emit = ["gw-geode-wake"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
 shed = [{ emit = ["gw-geode-well", "gw-geode-curl", "gw-geode-veil"], fog = true }, { emit = ["gw-geode-glitter"], fog = true }, { emit = ["gw-stone-grit"] }]
 
-# Wandering Moons (epic): four broken lumps of moon tumble round a blade
-# of tarnished, cratered silver that a cold light crosses, the rest of it
-# in shadow; dust falls behind them.
+# Wandering Moons (epic): old dark silver in moonlight that wanders over the blade,
+# a slim pale mist, and three small moons that drift close round it. `extra`:
+# seconds the light takes, how much of the blade it covers, how wide the
+# moons' roads are, how large the moons.
 [glows.glow-wandering-moons]
 tint = { core = "sky-8", glow = "sky-5", accent = "night-4" }
 lean = { toward = "stone-7", by = 0.5 }
@@ -746,7 +747,7 @@ veil = 0.92
 heart = 1.0
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 3.0, long = 2.6, open = 0.35, from = 0.05, cards = 6, air = 1.0, extra = [19.0, 0.3, 1.0, 1.0] }
+coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 3.0, long = 2.6, open = 0.35, from = 0.05, cards = 3, air = 1.0, extra = [19.0, 0.3, 1.0, 1.5] }
 halo_width = 0.26
 rag = 0.85
 cover = 0.8
@@ -1624,9 +1625,9 @@ alpha = [0.95, 0.95, 0.0]
 kind = "particles"
 sprite = "ember"
 shape = "line"
-radius = 0.1
+radius = 0.05
 direction = "random"
-rate = 14
+rate = 22
 life = [0.5, 0.9]
 speed = [0.01, 0.06]
 gravity = 0.1
@@ -1717,54 +1718,6 @@ wash = 0.3
 brightness = [1.5, 1.0, 0.6]
 alpha = [0.0, 0.3, 0.26, 0.0]
 nearer = 0.03
-
-# Ember Temper's fire: simulated flames let go into the world, each played once
-# through in its short life, so it moves with the game's own frame rate.
-[emitters.gw-ember-flames]
-kind = "particles"
-sprite = "fire-lick"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 22.0
-rate = 46
-life = [0.2, 0.36]
-speed = [0.1, 0.35]
-gravity = -0.7
-drag = 0.6
-align = "velocity"
-size = [0.13, 0.21, 0.17]
-size_jitter = 0.45
-color = ["gold-3", "ember-4", "ember-2"]
-hot = "gold-5"
-brightness = [2.6, 2.2, 1.0]
-cover = 0.7
-dissolve = [0.0, 0.1, 0.5]
-alpha = [0.0, 1.0, 0.8, 0.0]
-nearer = -0.04
-
-[emitters.gw-ember-tongues]
-kind = "particles"
-sprite = "fire-burst"
-shape = "line"
-radius = 0.02
-direction = "up"
-cone = 22.0
-rate = 12
-life = [0.22, 0.38]
-speed = [0.1, 0.35]
-gravity = -0.7
-drag = 0.6
-align = "velocity"
-size = [0.12, 0.19, 0.18]
-size_jitter = 0.45
-color = ["gold-3", "ember-4", "ember-2"]
-hot = "gold-5"
-brightness = [2.6, 2.2, 1.0]
-cover = 0.7
-dissolve = [0.0, 0.1, 0.5]
-alpha = [0.0, 1.0, 0.8, 0.0]
-nearer = -0.05
 
 # The nebula of Hollow Star (ADR 0200): let go into the world, as Hoarfrost
 # Creep's fog is, so it is whole from every side and stays behind a swing.
@@ -2314,48 +2267,48 @@ nearer = 0.03
 # Thunder Vein: a small thunderhead, blue where the bolts are.
 [emitters.gw-thunder-well]
 kind = "particles"
-sprite = "thunderhead"
+sprite = "coal-billow"
 blend = "alpha"
 shape = "line"
 radius = 0.03
 direction = "random"
 cone = 50.0
-rate = 9
+rate = 14
 life = [0.7, 0.9]
 speed = [0.04, 0.12]
 drag = 0.5
 gravity = 0.0
 align = "upright"
-size = [0.19, 0.26, 0.3]
+size = [0.21, 0.29, 0.35]
 size_jitter = 0.4
-color = ["obsidian-5", "obsidian-4"]
+color = ["night-3", "obsidian-6", "obsidian-5"]
 hot = "stone-5"
-wash = 0.4
-brightness = [1.2, 0.9, 0.7]
+wash = 0.5
+brightness = [1.1, 0.85, 0.6]
 alpha = [0.0, 1.0, 0.95, 0.0]
 nearer = -0.07
 
 [emitters.gw-thunder-curl]
 kind = "particles"
-sprite = "thunderhead"
+sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
 radius = 0.03
 direction = "random"
 cone = 50.0
-rate = 9
+rate = 11
 life = [0.7, 0.9]
 speed = [0.04, 0.12]
 drag = 0.5
 gravity = 0.0
 align = "upright"
-size = [0.19, 0.26, 0.3]
+size = [0.2, 0.28, 0.34]
 size_jitter = 0.4
-color = ["night-3", "obsidian-5", "obsidian-4"]
-hot = "stone-7"
-wash = 0.4
-brightness = [1.6, 1.0, 0.7]
-alpha = [0.0, 1.0, 0.95, 0.0]
+color = ["night-3", "obsidian-6", "obsidian-5"]
+hot = "stone-5"
+wash = 0.5
+brightness = [1.1, 0.85, 0.6]
+alpha = [0.0, 0.95, 0.88, 0.0]
 nearer = -0.07
 
 [emitters.gw-thunder-veil]
@@ -2380,6 +2333,26 @@ wash = 0.4
 brightness = [1.2, 0.9, 0.7]
 alpha = [0.0, 0.32, 0.27, 0.0]
 nearer = 0.03
+
+# The storm cloud lit from inside, for a blink.
+[emitters.gw-thunder-flash]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.05
+direction = "random"
+rate = 5
+life = [0.1, 0.22]
+speed = [0.0, 0.03]
+align = "upright"
+size = [0.13, 0.17]
+size_jitter = 0.5
+color = ["sky-5", "arcane-4"]
+hot = "sky-7"
+brightness = [3.0, 1.0]
+alpha = [0.0, 0.7, 0.3, 0.0]
+nearer = -0.05
 
 # Geodeheart: ground amethyst, violet dust.
 [emitters.gw-geode-well]
@@ -2457,22 +2430,22 @@ kind = "particles"
 sprite = "fog-well"
 blend = "alpha"
 shape = "line"
-radius = 0.03
+radius = 0.015
 direction = "random"
 cone = 50.0
-rate = 9
+rate = 14
 life = [0.7, 0.9]
-speed = [0.04, 0.12]
+speed = [0.02, 0.07]
 drag = 0.5
 gravity = 0.08
 align = "upright"
-size = [0.2, 0.25, 0.29]
+size = [0.1, 0.15, 0.2]
 size_jitter = 0.4
-color = ["night-4", "night-3", "stone-5"]
-hot = "sky-6"
+color = ["stone-5", "stone-6", "sky-7"]
+hot = "stone-7"
 wash = 0.45
-brightness = [1.7, 1.3, 0.8]
-alpha = [0.0, 0.85, 0.75, 0.0]
+brightness = [1.6, 1.4, 1.0]
+alpha = [0.0, 0.75, 0.6, 0.0]
 nearer = -0.07
 
 [emitters.gw-moon-curl]
@@ -2480,22 +2453,22 @@ kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
-radius = 0.03
+radius = 0.015
 direction = "random"
 cone = 50.0
-rate = 9
+rate = 14
 life = [0.7, 0.9]
-speed = [0.04, 0.12]
+speed = [0.02, 0.07]
 drag = 0.5
 gravity = 0.08
 align = "upright"
-size = [0.2, 0.25, 0.29]
+size = [0.1, 0.15, 0.2]
 size_jitter = 0.4
-color = ["night-4", "night-3", "stone-5"]
-hot = "sky-6"
+color = ["stone-5", "stone-6", "sky-7"]
+hot = "stone-7"
 wash = 0.45
-brightness = [1.7, 1.3, 0.8]
-alpha = [0.0, 0.85, 0.75, 0.0]
+brightness = [1.6, 1.4, 1.0]
+alpha = [0.0, 0.75, 0.6, 0.0]
 nearer = -0.07
 
 [emitters.gw-moon-veil]
@@ -2503,22 +2476,22 @@ kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
 shape = "line"
-radius = 0.03
+radius = 0.015
 direction = "random"
 cone = 50.0
 rate = 4
 life = [0.7, 0.9]
-speed = [0.04, 0.12]
+speed = [0.02, 0.07]
 drag = 0.5
 gravity = 0.08
 align = "upright"
-size = [0.2, 0.25, 0.29]
+size = [0.08, 0.12, 0.15]
 size_jitter = 0.4
-color = ["night-4", "night-3", "stone-5"]
-hot = "sky-6"
+color = ["night-4", "stone-5", "stone-6"]
+hot = "stone-7"
 wash = 0.45
 brightness = [1.7, 1.3, 0.8]
-alpha = [0.0, 0.32, 0.27, 0.0]
+alpha = [0.0, 0.2, 0.16, 0.0]
 nearer = 0.03
 
 # Pale Procession: ghost mist that rises in tall wisps.

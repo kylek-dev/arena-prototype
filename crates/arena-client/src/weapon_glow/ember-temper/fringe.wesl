@@ -7,7 +7,7 @@ import bevy_pbr::render::{forward_io::VertexOutput, mesh_functions::get_tag, mes
 struct Fringe {
     // How bright, how far it reaches.
     look: vec4<f32>,
-    // Which edge burns; pictures a second.
+    // Which edge burns; how often a second the 32 pictures are gone through.
     extra: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> fringe: Fringe;
@@ -102,7 +102,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let at = vec2<f32>(in.uv.x * WIDE - slant * height * stretch, 1.0 - height / tall);
     let gx = vec2<f32>(ux.x * WIDE - slant * hx * stretch, -hx / tall);
     let gy = vec2<f32>(uy.x * WIDE - slant * hy * stretch, -hy / tall);
-    let now = t * fringe.extra.y;
+    let now = t * 32.0 * fringe.extra.y;
     let flame = mix(picture(now, at, gx, gy), picture(now + 1.0, at, gx, gy), fract(now));
 
     // The sheet's own top cuts nothing off: the flames thin out before it.

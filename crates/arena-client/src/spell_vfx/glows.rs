@@ -446,8 +446,8 @@ const fn tenth() -> f32 {
     0.1
 }
 
-/// The most cards a coat has.
-const MAX_CARDS: u8 = 16;
+/// The most cards a coat has (a bolt of lightning is 24, one for each piece).
+const MAX_CARDS: u8 = 144;
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
 /// its own pace about `speed` turns a second, `radius` metres out, drifting

@@ -40,6 +40,26 @@ def over_time(frames, first, last):
     return frames[np.round(np.linspace(first, last, SHOWN)).astype(int)]
 
 
+def between(frames, first, last):
+    """SHOWN pictures at even times from `first` to `last`, where there are
+    fewer: those between two are carried along the way the cloud moves, so that
+    none stands twice and the cloud keeps one speed."""
+    def flow(a, b):
+        a, b = ((np.clip(p[..., 0], 0, 1) * 255).astype(np.uint8) for p in (a, b))
+        return cv2.GaussianBlur(cv2.calcOpticalFlowFarneback(a, b, None, 0.5, 5, 41, 4, 7, 1.5, 0), (0, 0), 6)
+
+    y, x = np.mgrid[:frames.shape[1], :frames.shape[2]].astype(np.float32)
+    out = []
+    for at in np.linspace(first, last, SHOWN):
+        k = min(int(at), last - 1)
+        t, a, b = np.float32(at - k), frames[k], frames[k + 1]
+        there, back = flow(a, b) * t, flow(b, a) * (1 - t)
+        a = cv2.remap(a, x - there[..., 0], y - there[..., 1], cv2.INTER_LINEAR)
+        b = cv2.remap(b, x - back[..., 0], y - back[..., 1], cv2.INTER_LINEAR)
+        out.append(a * (1 - t) + b * t)
+    return np.stack(out)
+
+
 def middle(frames, much, fill):
     """Each frame about its cloud's middle, which drifts smoothly, the largest
     filling `fill` of its cell."""
@@ -78,7 +98,7 @@ def fume():
 
 
 def ink():
-    f = over_time(cells(read("scrivened-steel"), 512, 12), 2, 11)
+    f = between(cells(read("scrivened-steel"), 512, 12), 2, 11)
     f[..., 0] *= soft_cut(f, False)[None, :, None]
     f = middle(f, f[..., 0], 0.88)
     out = fx_channels.smoke(1 - np.exp(-2.6 * f[..., 0]), f[..., 1], rim())
