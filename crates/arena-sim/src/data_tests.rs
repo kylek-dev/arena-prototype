@@ -9181,7 +9181,7 @@ fn the_sunwarden_data_holds_its_kit_file() {
         .map(|a| a.name.as_str())
         .collect();
     assert_eq!(hidden, passives, "each passive's hidden ability");
-    assert_eq!(file.auto_attack.weapon, Weapon::OneHanded);
+    assert_eq!(file.auto_attack.weapon, Weapon::TwoHanded);
     assert!(file.attack.as_ref().is_some_and(|attack| attack.weapon));
     assert!(file.emblem.is_some());
     for passive in &file.passives {

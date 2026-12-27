@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "1b99f92485ff02f9";
+export const DATA_VERSION = "aa2394b070fef322";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -126,7 +126,7 @@ export const CLASSES = [
     passives: [{ id: "sun_tithe_passive", name: "Sun Tithe", icon: "sun-tithe", ability: "sun_tithe" }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", ability: "white_heat", threshold: { resource: "Zeal", atLeast: 60, ability: "white_heat" } }],
     guide: {
       role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
-      resource: "Zeal 0–100: swings +3, Anvil Blow +20, Chainsweep +15 (+25 if snared), Crucible Blow +30, Chainvault +10, Hobbling Chain +5, +1 per 2% health a near ally loses, +3 a hit in Slagskin; Vigil +50%. Decays 10 a second after 5 s with no gain.",
+      resource: "Zeal 0–100: swings +9, Anvil Blow +20, Chainsweep +15 (+25 if snared), Crucible Blow +30, Chainvault +10, Hobbling Chain +5, +1 per 2% health a near ally loses, +3 a hit in Slagskin; Vigil +50%. Decays 10 a second after 5 s with no gain.",
       opener: "Chainvault in (onto an enemy, or an ally near the target), Anvil Blow and Hobbling Chain to reach 35 Zeal, and Slagburn the kill target early. Hold Chain Haul for a caster or healer in cover.",
       burst: "Anvilfall the target, Molten Vigil, Crucible Blow, then Searbrand as often as Zeal allows, above 60 for White Heat. Scour a shield first; Sundown below 30%. Sun Tithe shields the lowest ally nearby.",
       defensive: "On yourself, Slagskin or Tempered Hide. On the team, Hearthring over the target, Rescue Chain to pull them in, Kiln Flash on up to three attackers, Shackle Wrap on a diver, Chainbite on a key cast.",
