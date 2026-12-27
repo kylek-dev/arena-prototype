@@ -559,6 +559,78 @@ mod tests {
         assert!(run(&mut wading, &practice, 1, 1.0) > 0);
     }
 
+    /// Reduced weather gives nobody a clearer view: the same water, light and
+    /// fog in one running scene, before and after the setting changes. Only
+    /// the rain and how many of its rings there are differ.
+    #[test]
+    fn reduced_weather_changes_nothing_but_the_rain() {
+        use crate::arena_scene::rain;
+        use crate::graphics::Weather;
+        use crate::lighting::{self, ArenaLight};
+        use bevy::ecs::system::RunSystemOnce;
+        let map = arena_map::built_in("drowned-cathedral").unwrap();
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<Mesh>()
+            .init_asset::<Image>()
+            .init_asset::<FloodMaterial>()
+            .insert_resource(ClearColor::default())
+            .insert_resource(GlobalAmbientLight::default())
+            .insert_resource(Front(Scene::of("drowned-cathedral")))
+            .insert_resource(cathedral())
+            .insert_resource(ActiveMap::built_in(map))
+            .init_resource::<crate::hub::Hub>()
+            .init_resource::<Practice>()
+            .init_resource::<Orbit>()
+            .init_resource::<Wading>();
+        rain::dry_run(&mut app);
+        app.add_systems(Update, (fill, ripple).chain())
+            .add_systems(Update, crate::haze::breathe);
+        for role in [ArenaLight::Key, ArenaLight::Fill] {
+            let light = DirectionalLight::default();
+            app.world_mut().spawn((role, light, Transform::default()));
+        }
+        app.world_mut().spawn((
+            Camera3d::default(),
+            bevy::camera::Exposure::default(),
+            bevy::render::view::ColorGrading::default(),
+            bevy::core_pipeline::tonemapping::Tonemapping::Reinhard,
+        ));
+        let mut seen = |weather: Weather| {
+            app.insert_resource(weather);
+            for _ in 0..3 {
+                app.update();
+            }
+            let world = app.world_mut();
+            world
+                .run_system_once_with(lighting::apply, lighting::Settings::default())
+                .unwrap();
+            let mut look = world
+                .resource::<Assets<FloodMaterial>>()
+                .iter()
+                .next()
+                .map(|(_, flood)| flood.look.clone())
+                .expect("there is water");
+            let rings = std::mem::take(&mut look.now.x);
+            let mut water = world.query_filtered::<(Entity, &Mesh3d, &Transform), With<Flood>>();
+            let water = format!("{:?} {look:?}", water.single(world).unwrap());
+            let mut lights = world.query::<(&ArenaLight, &DirectionalLight, &Transform)>();
+            let lights: Vec<_> = lights
+                .iter(world)
+                .map(|(_, light, at)| format!("{light:?} {at:?}"))
+                .collect();
+            let light = format!("{:?} {lights:?}", world.resource::<GlobalAmbientLight>());
+            let mut cameras = world.query::<(&DistanceFog, &bevy::camera::Exposure)>();
+            let (fog, exposure) = cameras.single(world).expect("there is fog");
+            let air = format!("{fog:?} {}", exposure.ev100);
+            (rings, [water, light, air])
+        };
+        let (full, before) = seen(Weather::Full);
+        let (fewer, after) = seen(Weather::Reduced);
+        assert_eq!((full, fewer), (1.0, 0.25));
+        assert_eq!(before, after);
+    }
+
     #[test]
     fn the_bell_tolls_with_the_matchs_ticks() {
         assert_eq!(since_toll(0, 0.0), None);

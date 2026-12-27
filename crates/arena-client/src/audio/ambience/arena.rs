@@ -244,10 +244,12 @@ mod tests {
 
     #[test]
     fn it_is_quieter_than_the_quietest_spell() {
-        // Spells are at -44 and louder (ambience.toml).
+        // Measured (ambience.toml): the quietest cue is at -47 for one's own
+        // and -50 for another's, close by. Rain and water swell a little
+        // over their levels, so there is room.
         let data = Data::embedded();
         let arena = &data.arenas[0];
-        let most = factor(-47.0 - data.file.stored_db);
+        let most = factor(-53.0 - data.file.stored_db);
         let beds = arena.beds.iter().map(|bed| bed.1);
         for gain in beds.chain([arena.toll.1, arena.thunder_gain]) {
             assert!(gain < most);

@@ -207,6 +207,15 @@ fn streak_mesh(streaks: u32) -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
+/// The rain without the page's setting or a renderer, for tests.
+#[cfg(test)]
+pub(super) fn dry_run(app: &mut App) {
+    app.init_asset::<RainMaterial>()
+        .init_resource::<Weather>()
+        .init_resource::<RainRings>()
+        .add_systems(Update, fall);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -258,12 +267,9 @@ mod tests {
         let mut app = App::new();
         app.add_plugins((MinimalPlugins, AssetPlugin::default()))
             .init_asset::<Mesh>()
-            .init_asset::<RainMaterial>()
             .init_resource::<Front>()
-            .init_resource::<Weather>()
-            .init_resource::<RainRings>()
-            .insert_resource(ActiveMap::built_in(map))
-            .add_systems(Update, fall);
+            .insert_resource(ActiveMap::built_in(map));
+        dry_run(&mut app);
         let falling = |app: &mut App| {
             app.update();
             let mut rain = app.world_mut().query_filtered::<Entity, With<Rainfall>>();
