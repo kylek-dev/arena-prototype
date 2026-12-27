@@ -903,7 +903,10 @@ mod tests {
                         );
                     }
                 }
-                assert_eq!(own, 13, "{set} on {kit}: seven plates and six strips");
+                // The Gladiator's seven plates and six strips; the Nightblade's
+                // four plates, and the two of them its hood goes along with.
+                let moving = if set == "gladiator" { 13 } else { 6 };
+                assert_eq!(own, moving, "{set} on {kit}");
             }
         }
     }
