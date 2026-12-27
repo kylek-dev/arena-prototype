@@ -11,12 +11,12 @@ Every class gets a starting set of gear. Players should tell classes apart by ou
 | Class | Armor | Look |
 |---|---|---|
 | Gladiator | Plate | scarred plate, the only class in full plate |
-| Sunwarden | Mail | soot-black chain and scale under a smith's apron |
-| Tidesinger | Mail | light, wet-looking scales over flowing cloth |
+| Sunwarden | Mail | soot-dark mail under a burnt orange tabard with a black sun |
+| Tidesinger | Mail | sea-green bronze mail with sailcloth, rope and small bells |
 | Nightblade | Leather | quiet and close-fitting, little armor |
 | Wildkeeper | Leather | hides, bark and moss |
 | PlagueDoctor | Leather | long waxed coat, mask and gloves |
-| Bloodbinder | Cloth | wrapped robes with red cords, bare forearms |
+| Bloodbinder | Cloth | black and red wraps with red cords, bare forearms |
 | Necromancer | Cloth | heavy, ragged grave robes with some bone |
 | Riftcaller | Cloth | a sharp, layered battle robe with metal clasps |
 
@@ -25,6 +25,10 @@ Every class gets a starting set of gear. Players should tell classes apart by ou
 - **Shared materials by type, own colors and shapes by class.** A set is designed as one whole outfit on the game's own body before any piece is built.
 - The Gladiator's starting set is plate over a leather coat, accepted as a humble first set. Later Gladiator sets are fuller plate.
 - **Build order:** plate, leather (Nightblade first, whose animations are finished), mail, cloth.
+
+## Starting sets
+
+Picked by the user on 2026-12-27, each with a head piece: Gladiator "Pitwarden", Sunwarden "Ashen Penitent", Tidesinger "Drowned Bell", Nightblade "Hushed Hide", Wildkeeper "Barkhide", PlagueDoctor "Pestwarden", Bloodbinder "Red Oath", Necromancer "Gravekeeper", Riftcaller "Seamcutter". The names are working names. The pictures were made with Meshy (nano-banana-pro) and are kept outside Git.
 
 ## Consequences
 
