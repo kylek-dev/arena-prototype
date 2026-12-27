@@ -1,0 +1,359 @@
+{
+  "aisles": {
+    "size": [
+      91.6,
+      17.089,
+      88.04
+    ],
+    "triangles": 69176,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 47740,
+        "wall": 19308,
+        "iron": 976,
+        "plaster": 1152
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        },
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "plaster": {
+          "set": "plaster",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.531
+    },
+    "front": 0.0
+  },
+  "arches": {
+    "size": [
+      79.407,
+      12.768,
+      31.86
+    ],
+    "triangles": 15724,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "wall": 2408,
+        "dressed": 13316
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.566
+    },
+    "front": 0.0
+  },
+  "arches-shadow": {
+    "size": [
+      78.81,
+      12.647,
+      31.4
+    ],
+    "triangles": 432,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 432
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.809
+    },
+    "front": 0.0
+  },
+  "basket": {
+    "size": [
+      0.931,
+      1.45,
+      1.526
+    ],
+    "triangles": 1060,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "iron": 720,
+        "fire": 340
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "iron": {
+          "set": "wrought-iron",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        },
+        "fire": {
+          "set": "coal-bed",
+          "metres": [
+            1.1,
+            1.1
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.668
+    },
+    "front": 0.0
+  },
+  "column": {
+    "size": [
+      4.989,
+      35.956,
+      4.33
+    ],
+    "triangles": 3940,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 3168,
+        "wall": 772
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.498
+    },
+    "front": 0.0
+  },
+  "horizon": {
+    "size": [
+      840.0,
+      0.0,
+      840.0
+    ],
+    "triangles": 8,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "glass": 8
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "glass": {
+          "set": "grey-flood",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.993
+    },
+    "front": 0.0
+  },
+  "ruins": {
+    "size": [
+      219.106,
+      49.589,
+      246.692
+    ],
+    "triangles": 21634,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "dressed": 13728,
+        "wall": 7682,
+        "slate": 224
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        },
+        "slate": {
+          "set": "crag-rock",
+          "metres": [
+            6.0,
+            6.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.774
+    },
+    "front": 0.0
+  },
+  "west": {
+    "size": [
+      13.115,
+      5.873,
+      66.616
+    ],
+    "triangles": 14408,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "slate": 616,
+        "dressed": 10028,
+        "wall": 3764
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        },
+        "slate": {
+          "set": "crag-rock",
+          "metres": [
+            6.0,
+            6.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.574
+    },
+    "front": 0.0
+  },
+  "window-wall": {
+    "size": [
+      3.02,
+      38.6,
+      69.2
+    ],
+    "triangles": 31524,
+    "procedural": {
+      "script": "scripts/hub/build_procedural_building.py",
+      "triangles_by_material": {
+        "glass": 128,
+        "dressed": 24348,
+        "wall": 7048
+      },
+      "palette": "minster",
+      "texture_sets": {
+        "wall": {
+          "set": "church-wall-cut",
+          "metres": [
+            3.0,
+            3.0
+          ]
+        },
+        "dressed": {
+          "set": "plain-stone",
+          "metres": [
+            2.6,
+            2.6
+          ]
+        },
+        "glass": {
+          "set": "moonlit-glass",
+          "metres": [
+            1.0,
+            1.0
+          ]
+        }
+      }
+    },
+    "occlusion": {
+      "size": 512,
+      "mean": 0.571
+    },
+    "front": 0.0
+  }
+}
