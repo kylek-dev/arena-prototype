@@ -10,10 +10,11 @@ REACH = {k.STEEL: .0052, k.BRONZE: .0038, k.OXBLOOD: .0060, k.BROWN: .0065, k.IR
 KEYS = ["dish", "nick", "cut", "lip", "hole", "edge", "pull"]
 
 
-def save_low(parts, work, size, line=None, calm=0.0):
+def save_low(parts, work, size, line=None, calm=0.0, open_={}):
     """low.npz: every part of the game mesh in one, its texture sheet laid out. `line`: the main strap's (points,
     outward), for the grain of brown leather. `calm` 0 to 1: how far the
-    steel's clouds are quieted, for large flat plates."""
+    steel's clouds are quieted, for large flat plates. `open_`: {start of a group's name: starts of the groups that do not
+    shade it, because they move away from it}."""
     os.makedirs(work, exist_ok=True)
     density = k.pack(parts, size, margin=max(size // 512, 2))
     print(f"{os.path.basename(work)}: {k.tri_count(parts)} triangles; {density / 100:.1f} px/cm at {size}")
@@ -29,6 +30,8 @@ def save_low(parts, work, size, line=None, calm=0.0):
              group=np.concatenate([np.full(len(p.f), groups.index(p.group)) for p in parts]),
              mat=np.concatenate([np.full(len(p.f), p.mat) for p in parts]), groups=groups, joints=joints,
              carry=np.concatenate(C), density=density, calm=calm,
+             ao_from=np.array([[not any(g.startswith(x) and q != g and any(q.startswith(y) for y in ys) for x, ys in open_.items())
+                                for q in groups] for g in groups]),
              # which other piece hides a face for good (0 none): shown or not by the wearer's other slots
              under=np.concatenate([getattr(p, "under", np.zeros(len(p.f), int)) for p in parts]),
              reach=[.0014 if g == "rivets" else REACH[next(p.mat for p in parts if p.group == g)] for g in groups], size=size,

@@ -3,7 +3,7 @@
 blender -b --factory-startup -P bake.py -- WORK_DIR [--size N] [--ao-samples 96]
 
 Reads low.npz and dense_<group>.npz (`build.py` of a piece); each group is baked against its own dense twin alone, so
-no part prints on its neighbour, and occlusion sees them all. Writes float16 arrays into WORK_DIR/baked.npz:
+no part prints on its neighbour, and occlusion sees them all but those that move away (`ao_from`). Writes float16 arrays into WORK_DIR/baked.npz:
 normal (tangent space), world (dense normal), position, ao, attr (as the dense files name them), mat, cover."""
 import argparse
 import os
@@ -131,7 +131,7 @@ def bake(kind, res, samples, everything=False, blank=(0, 0, 0, 0)):
     sc.cycles.samples = samples
     for g in groups:
         for q, o in dense.items():
-            o.hide_render = not (everything or q == g)
+            o.hide_render = not (q == g or everything and ("ao_from" not in low or bool(low["ao_from"][groups.index(g), groups.index(q)])))
         for q, o in lows.items():
             o.hide_render = q != g
         bpy.ops.object.select_all(action="DESELECT")

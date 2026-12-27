@@ -27,7 +27,7 @@ if __name__ == "__main__":
         t0 = time.time()
         m = importlib.import_module(n)
         work = os.path.join(a.root, n)
-        forge.save_low(m.parts(False, b), work, a.size, getattr(m, "line", lambda b: None)(b), getattr(m, "CALM", 0.0))
+        forge.save_low(m.parts(False, b), work, a.size, getattr(m, "line", lambda b: None)(b), getattr(m, "CALM", 0.0), getattr(m, "OPEN", {}))
         if not a.low_only:
             forge.save_dense(m.parts(True, b), work)
         print(n, round(time.time() - t0, 1), "s", flush=True)
