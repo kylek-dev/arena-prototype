@@ -4,7 +4,8 @@
 //! What a texture holds decides its format: colour is BC7, normal maps BC5
 //! (two channels; the shader finds the third) and occlusion, one channel,
 //! BC4. glTF materials say what each of their images is; an image no model
-//! names is a normal map if its name ends in `-normal` and colour otherwise.
+//! names is a normal map if its name ends in `-normal`, data if it ends in
+//! `-data` and colour otherwise.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -157,10 +158,14 @@ pub fn plan(root: &Path) -> Result<BTreeMap<PathBuf, Role>, String> {
         if !path.strip_prefix(root).is_ok_and(wanted) {
             continue;
         }
-        let named = path
-            .file_stem()
-            .is_some_and(|name| name.to_string_lossy().ends_with("-normal"));
-        let unnamed = if named { Role::Normal } else { Role::Colour };
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let unnamed = if stem.ends_with("-normal") {
+            Role::Normal
+        } else if stem.ends_with("-data") {
+            Role::Data
+        } else {
+            Role::Colour
+        };
         let role = roles.get(&path).copied().unwrap_or(unnamed);
         plan.insert(path, role);
     }

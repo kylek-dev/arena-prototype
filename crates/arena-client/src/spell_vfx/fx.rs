@@ -13,8 +13,12 @@
 //! ADR 0132 adds flipbook sheets (a second texture array), ribbons, marks
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
+//! [`torn`] is a second paint for ribbons and wakes.
+mod tongue;
+mod torn;
 mod wake;
 
+pub(crate) use tongue::{SPINE, Tongue};
 pub(crate) use wake::Edge;
 
 use std::collections::VecDeque;
@@ -36,7 +40,7 @@ use bevy::{
 };
 
 use super::fx_data::{
-    Align, At, Blend, Direction, Emitter, Kind, Orient, Over, ShapeName, Space, Spawn,
+    Align, At, Blend, Direction, Emitter, Kind, Orient, Over, Paint, ShapeName, Space, Spawn,
 };
 use super::registry::{Body, ClipName, Registry};
 use crate::loading::LayerQueue;
@@ -153,7 +157,36 @@ pub(crate) struct Ctx {
     /// What its particle emitters' rates are multiplied by: 1, but more
     /// along a longer glowing blade (ADR 0150).
     pub density: f32,
+    /// Fog off a blade (ADR 0200).
+    pub fog: Option<Fog>,
+    /// The way off its bearer's back, for what a blade there sheds: it
+    /// slides along the back, and none of it sinks in.
+    pub worn: Option<Vec3>,
 }
+
+/// How fog leaves its blade and goes on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Fog {
+    /// Where its bearer stands, whom it is drawn after.
+    pub feet: Vec3,
+    /// Where `path` was a frame ago and how long that is (s), while the
+    /// blade swings: the fog is laid over all the way between.
+    pub swept: Option<((Vec3, Vec3), f32)>,
+}
+
+/// How far toward the eye what comes off a worn blade is drawn at least (m). In a
+/// hand it may lie behind the blade; on a back that is inside the body.
+const ON_BACK: f32 = 0.01;
+
+/// The share of its bearer's way that fog goes with them, and the longest
+/// step (m) in one frame that is a run and not a leap through space.
+const DRAWN_AFTER: f32 = 0.88;
+const RUN_STEP: f32 = 1.0;
+/// How far (radians) a cloud off a still blade is rolled; and for one a swing
+/// tore off, how much larger it is and how far into its life at most.
+const FOG_ROLL: f32 = 0.45;
+const TORN_SIZE: f32 = 1.5;
+const TORN_AGE: f32 = 0.35;
 
 /// How far along its arc a flight is.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -207,6 +240,8 @@ impl Ctx {
             pin: None,
             flight: None,
             density: 1.0,
+            fog: None,
+            worn: None,
         }
     }
 
@@ -384,6 +419,12 @@ pub(crate) struct Particle {
     body: [Vec3; 4],
     hot: Vec3,
     light: f32,
+    /// Where its bearer stood, for fog, which is drawn after them.
+    after: Option<Vec3>,
+    /// Whether it came off a blade on a back ([`ON_BACK`]).
+    worn: bool,
+    /// Whether its picture is turned left for right.
+    mirrored: bool,
 }
 
 impl Particle {
@@ -458,6 +499,7 @@ pub(crate) struct Fx {
     /// What runs now leaves room for the rest ([`Fx::spare`]).
     sparing: bool,
     wakes: wake::Wakes,
+    tongues: tongue::Tongues,
     /// The brightest lights asked for this frame, at most [`LIGHTS`].
     lights: Vec<Glow>,
     /// Whether this renderer can read back what is behind a warp; without
@@ -480,9 +522,10 @@ impl Fx {
             caps: (sprites, meshes),
             sparing: false,
             wakes: wake::Wakes::default(),
+            tongues: tongue::Tongues::default(),
             lights: Vec::with_capacity(LIGHTS),
             bends: !crate::graphics::webgl2(),
-            order: Vec::with_capacity(particles + sprites + meshes),
+            order: Vec::with_capacity(particles + sprites + meshes + tongue::TONGUES),
         }
     }
 
@@ -577,14 +620,14 @@ impl Fx {
     }
 
     /// Forgets everything (a new round or world).
-    /// (The lab's reload, natively, and the tests.)
-    #[cfg(any(test, not(target_arch = "wasm32")))]
+    /// (The labs' reload, and the tests.)
     pub(crate) fn clear(&mut self) {
         self.particles.clear();
         self.sprites.clear();
         self.meshes.clear();
         self.lights.clear();
         self.wakes.clear();
+        self.tongues.clear();
     }
 
     /// Ages and moves every particle by `dt`, before this frame's emitters
@@ -602,6 +645,7 @@ impl Fx {
         self.meshes.clear();
         self.lights.clear();
         self.wakes.clear();
+        self.tongues.clear();
         self.particles.retain_mut(|p| {
             p.age += dt;
             if p.age >= p.life {
@@ -613,6 +657,14 @@ impl Fx {
                     Some(_) => {}
                     None => return false,
                 }
+            }
+            if let Some(was) = p.after
+                && let Some(feet) = anchor(usize::from(p.unit), At::Feet, p.hand, p.palm)
+            {
+                if feet.distance(was) < RUN_STEP {
+                    p.origin += (feet - was) * DRAWN_AFTER;
+                }
+                p.after = Some(feet);
             }
             if p.target != NONE && anchor(usize::from(p.target), At::Feet, p.hand, p.palm).is_none()
             {
@@ -762,7 +814,12 @@ impl Fx {
             Spawn::Disc => (level * radius * rng.unit().sqrt(), level),
             Spawn::Cone => (Vec3::ZERO, forward),
             Spawn::Line => {
-                let along = ctx.path.0.lerp(ctx.path.1, rng.unit());
+                let (mut heel, mut tip) = ctx.path;
+                if let Some(((was_heel, was_tip), dt)) = ctx.fog.and_then(|fog| fog.swept) {
+                    let ago = (age / dt.max(1e-4)).clamp(0.0, 1.0);
+                    (heel, tip) = (heel.lerp(was_heel, ago), tip.lerp(was_tip, ago));
+                }
+                let along = heel.lerp(tip, rng.unit());
                 // Within `radius` of the line, out from it the way it lies
                 // (none: on it, any way out, as before).
                 if radius > 0.0 {
@@ -829,7 +886,7 @@ impl Fx {
             // turned at random.
             rot: {
                 let turn = rng.unit() * std::f32::consts::TAU;
-                if upright(e) { 0.0 } else { turn }
+                if upright(e) { e.tilt } else { turn }
             },
             spin: lerp(e.spin, rng.unit()),
             size: (1.0 + e.size_jitter * rng.signed()) * fit * ctx.scale.sqrt(),
@@ -844,9 +901,30 @@ impl Fx {
             body,
             hot: e.hot.resolve(&ctx.colors),
             light: ctx.intensity,
+            after: ctx.fog.map(|fog| fog.feet),
+            worn: false,
+            mirrored: false,
         };
+        if let Some(out) = ctx.worn {
+            particle.worn = true;
+            for way in [&mut particle.rel, &mut particle.vel] {
+                // `base` is on the blade: what is left of a way in is along it.
+                *way -= out * way.dot(out).min(0.0);
+            }
+        }
+        if let Some(fog) = ctx.fog {
+            // No two clouds alike: rolled a little and every other one
+            // mirrored; torn off by a swing, rolled any way, loose already.
+            particle.mirrored = rng.unit() < 0.5;
+            particle.rot = rng.signed() * FOG_ROLL;
+            if fog.swept.is_some() {
+                particle.rot = rng.signed() * std::f32::consts::PI;
+                particle.size *= TORN_SIZE;
+                particle.age = particle.life * TORN_AGE * rng.unit();
+            }
+        }
         if age > 0.0 {
-            particle.age = age;
+            particle.age += age;
             step(&mut particle, e, age);
         }
         if particle.age >= particle.life {
@@ -966,6 +1044,12 @@ impl Fx {
                 (false, false) => None,
             }
         }));
+        // Flames hide what is behind them, among the rest of what does.
+        order.extend(
+            self.tongues
+                .elements()
+                .map(|(n, at)| (at.distance_squared(view.eye), TONGUES + n)),
+        );
         order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
         for &(_, id) in &order {
             self.element(registry, shapes, view, now, id, out);
@@ -1032,11 +1116,16 @@ impl Fx {
         id: u32,
         out: &mut FxGeometry,
     ) {
+        if id >= TONGUES {
+            self.tongues.draw(id - TONGUES, view, out);
+            return;
+        }
         let first = out.params.len();
         let emitter = |index: u16| &registry.emitters()[usize::from(index)];
         if id >= WAKES {
             let n = id - WAKES;
-            self.wakes.draw(n, emitter(self.wakes.emitter(n)), out);
+            self.wakes
+                .draw(n, emitter(self.wakes.emitter(n)), view.eye, out);
         } else if id >= MESHES {
             let d = &self.meshes[(id - MESHES) as usize];
             let e = emitter(d.emitter);
@@ -1071,6 +1160,7 @@ impl Fx {
 const SPRITES: u32 = 1 << 20;
 const MESHES: u32 = 1 << 21;
 const WAKES: u32 = 1 << 22;
+const TONGUES: u32 = 1 << 23;
 /// Added to the squared distance of what lies on the floor, so it sorts
 /// behind all that stands on it; twice for what covers the floor, so light
 /// on the floor falls over it.
@@ -1200,7 +1290,10 @@ fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), light: f32) ->
                 Blend::Warp => brightness,
             },
         ],
-        sheet: sheet_cells(e, age, t),
+        sheet: match e.paint {
+            Paint::Sprite => sheet_cells(e, age, t),
+            Paint::Torn => [0, torn::MODE, (e.lip * 255.0).round() as u8, 0],
+        },
     }
 }
 
@@ -1279,6 +1372,11 @@ fn noise_origin(seed: u32) -> Vec2 {
     )
 }
 
+/// `at`, brought `by` metres toward the eye.
+fn nearer(by: f32, at: Vec3, view: &View) -> Vec3 {
+    at + (view.eye - at).normalize_or_zero() * by
+}
+
 fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     let t = p.age / p.life;
     let size = e.size.at(t) * p.size;
@@ -1297,16 +1395,27 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     if look.body[3] <= 0.0 {
         return;
     }
-    let mut centre = p.position();
+    let mut centre = nearer(
+        if p.worn {
+            e.nearer.max(ON_BACK)
+        } else {
+            e.nearer
+        },
+        p.position(),
+        view,
+    );
     if e.align == Align::Ground {
         centre.y = centre.y.max(GROUND_LIFT);
     }
-    let axes = axes(e.align, view, size, p.rot, p.vel, e.stretch);
+    let (mut across, high) = axes(e.align, view, size, p.rot, p.vel, e.stretch);
+    if p.mirrored {
+        across = -across;
+    }
     let noise = noise_origin(p.seed) + Vec2::from(e.scroll) * p.age;
     quad(
         out,
         centre,
-        axes,
+        (across, high),
         cell(e.frames, frame_of(e, p.age, t)),
         (noise, e.noise_scale),
         &look,
@@ -1333,7 +1442,7 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
     };
-    let mut centre = d.at;
+    let mut centre = nearer(e.nearer, d.at, view);
     if e.align == Align::Ground {
         // A mark left behind lies on the floor (which is level, at 0) even
         // when its unit was in the air.
@@ -1501,6 +1610,19 @@ fn mesh_effect(out: &mut FxGeometry, e: &Emitter, d: &Draw, shape: &Shape, view:
     for index in 0..shape.positions.len() {
         vertex(out, index, &look);
     }
+    if e.solid {
+        // What is painted keeps no depth: its far side would lie over it.
+        for face in shape.indices.as_chunks::<3>().0 {
+            let [a, b, c] = [0, 1, 2].map(|k| {
+                let local = spin * (shape.positions[face[k] as usize] * scale);
+                origin + basis * local
+            });
+            if (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
+                out.indices.extend(face.iter().map(|index| base + index));
+            }
+        }
+        return;
+    }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
 }
@@ -1608,6 +1730,8 @@ fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
     let base = out.positions.len() as u32;
     let mut side = Vec3::ZERO;
     let mut gone = 0.0;
+    let torn = e.paint == Paint::Torn;
+    let thin = torn::slender(e, long);
     for k in 0..POINTS {
         let back = share(k);
         if k > 0 {
@@ -1632,17 +1756,26 @@ fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
         } else {
             1.0
         };
-        let half = side * e.size.at(back) * d.size * taper * 0.5;
+        let mut half = side * e.size.at(back) * d.size * taper * 0.5;
+        if torn {
+            half *= torn::width(e, 1.0 - back, thin);
+        }
         let colour = e.color_at(&d.colors, back);
         let [r, g, b, alpha] = look.body;
         let mut params = look.params;
         params[1] = 1.0 - (1.0 - params[1]) * (1.0 - e.tail_dissolve * back);
         for (edge, v) in [(half, 0.0), (-half, 1.0)] {
-            let uv = Vec2::new(gone * tiles, v * e.uv_tile[1]);
+            let (uv, streaked) = if torn {
+                torn::uvs(e, 1.0 - back, gone, v)
+            } else {
+                (
+                    Vec2::new(gone * tiles, v * e.uv_tile[1]) + scroll,
+                    Vec2::new(gone * 0.5, v) * e.noise_scale,
+                )
+            };
             out.positions.push((points[k] + edge).to_array());
-            out.uvs.push((uv + scroll).to_array());
-            out.noise_uvs
-                .push((noise + Vec2::new(gone * 0.5, v) * e.noise_scale).to_array());
+            out.uvs.push(uv.to_array());
+            out.noise_uvs.push((noise + streaked).to_array());
             out.bodies
                 .push([r * colour.x, g * colour.y, b * colour.z, alpha]);
             out.hots.push(look.hot);
@@ -2838,6 +2971,79 @@ mod tests {
         fx.update(0.01, registry().emitters(), |_, _, _, _| None);
         assert_eq!(fx.particle_count(), 0);
     }
+    /// The CPU cost of a frame with six fighters who each bear every lasting
+    /// Nightblade look and are struck by every blow of the class once a
+    /// second: `cargo test -p arena-client --lib cost_of_six_fighters --
+    /// --ignored --nocapture`.
+    #[test]
+    #[ignore = "a timing to read, not a check"]
+    fn cost_of_six_fighters() {
+        let file: File = toml::from_str(EMBEDDED).unwrap();
+        let looks = [
+            "hiltfall",
+            "hollow-rend",
+            "twinfang-cut",
+            "quiet-severance",
+            "dusk-verdict",
+            "twilight-reel",
+            "severed-word",
+            "crescent-toss",
+            "pinned-shadows",
+            "gloomscar",
+            "crossed-blades",
+            "moonrun",
+        ];
+        let (mut auras, mut blows) = (Vec::new(), Vec::new());
+        for look in looks.map(|id| &file.fx[id]) {
+            let ids = |names: &[String]| names.iter().map(|n| emitter(n)).collect::<Vec<_>>();
+            auras.extend(look.aura.iter().flat_map(|a| ids(&a.emit)));
+            blows.extend(look.impact.iter().flat_map(|a| ids(&a.emit)));
+        }
+        let limits = registry().limits;
+        let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
+        // The pour's size, the largest of the shapes these draw.
+        let shapes = Shapes {
+            shapes: std::array::from_fn(|_| {
+                Some(Shape {
+                    positions: vec![Vec3::ZERO; 135],
+                    uvs: vec![Vec2::ZERO; 135],
+                    normals: Vec::new(),
+                    indices: (0..672).map(|i| i % 135).collect(),
+                })
+            }),
+            ..Shapes::default()
+        };
+        let mut out = FxGeometry::default();
+        let (dt, frames) = (1.0 / 60.0, 600);
+        let (mut spent, mut longest, mut most) = (0.0_f64, 0.0_f64, 0);
+        for i in 0..180 + frames {
+            let now = i as f32 * dt;
+            let start = std::time::Instant::now();
+            fx.update(dt, registry().emitters(), |_, _, _, _| None);
+            for unit in 0..6 {
+                let window = (now - dt, now);
+                fx.run(registry(), &auras, &ctx(unit), window, Run::Lasting);
+                let age = (now + unit as f32 / 6.0) % 1.0;
+                let window = (age - dt, age);
+                fx.run(registry(), &blows, &ctx(unit), window, Run::Once);
+            }
+            out.clear();
+            fx.write(registry(), &shapes, &view(), now, &mut out);
+            if i >= 180 {
+                let took = start.elapsed().as_secs_f64() * 1000.0;
+                spent += took;
+                longest = longest.max(took);
+                most = most.max(out.indices.len() / 3);
+            }
+        }
+        println!(
+            "six fighters: {} particles, {:?} sprites and meshes, at most {most} triangles: {:.3} ms a frame, {longest:.3} the longest",
+            fx.particle_count(),
+            fx.draws(),
+            spent / f64::from(frames)
+        );
+    }
+
     /// The CPU cost of a frame at every cap: run with `cargo test -p
     /// arena-client --lib cost_at_the_caps -- --ignored --nocapture`.
     /// Ignored by default: a timing, not a check.

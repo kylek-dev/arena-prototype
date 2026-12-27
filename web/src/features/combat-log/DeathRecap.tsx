@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { label } from "../../domain/bindings/model";
 import { RECAP_WINDOW_SECONDS } from "../../domain/combat-log";
@@ -28,7 +28,7 @@ export function DeathRecap() {
   const you = !spectating && recap.fallen === 0;
   return (
     <section
-      className="death-recap"
+      className="death-recap kit-plate"
       role="dialog"
       aria-modal="false"
       aria-labelledby="death-recap-title"
@@ -91,7 +91,7 @@ export function DeathRecap() {
                 <span className="source-amount">
                   {formatAmount(source.amount)} · {source.percent}%
                 </span>
-                <span className="source-bar" aria-hidden="true">
+                <span className="source-bar kit-bar" aria-hidden="true">
                   <span className="source-fill" style={{ width: `${source.percent}%` }} />
                 </span>
               </li>

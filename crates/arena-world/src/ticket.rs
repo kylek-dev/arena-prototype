@@ -34,13 +34,24 @@ pub const DEFAULT_ROUND_SECONDS: u16 = 1200;
 pub enum MapId {
     #[default]
     Colosseum,
+    DrownedCathedral,
 }
 impl MapId {
-    pub const ALL: [MapId; 1] = [MapId::Colosseum];
+    pub const ALL: [MapId; 2] = [MapId::Colosseum, MapId::DrownedCathedral];
     pub fn id(self) -> &'static str {
         match self {
             MapId::Colosseum => "colosseum",
+            MapId::DrownedCathedral => "drowned-cathedral",
         }
+    }
+    /// The map itself, from the table both sides embed (ADR 0201).
+    pub fn built_in(self) -> &'static arena_map::BuiltIn {
+        arena_map::built_in(self.id()).expect("every MapId is a built-in map")
+    }
+    /// Whether players may choose or be given this map
+    /// (`assets/data/maps.json`); the others are only for testing.
+    pub fn is_open(self) -> bool {
+        self.built_in().queue
     }
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|map| map.id() == id)
@@ -466,6 +477,19 @@ pub fn issue_match_with_builds(
     spectators: usize,
     expires: u64,
 ) -> Option<NewMatch> {
+    issue_match_with_settings(key, team_size, None, classes, stats, spectators, expires)
+}
+
+/// [`issue_match_with_builds`] with match settings, such as a map to test.
+pub fn issue_match_with_settings(
+    key: &TicketKey,
+    team_size: usize,
+    settings: Option<MatchSettings>,
+    classes: &[Class],
+    stats: &[StatPoints],
+    spectators: usize,
+    expires: u64,
+) -> Option<NewMatch> {
     if classes.len().max(stats.len()) > 2 * team_size {
         return None;
     }
@@ -479,7 +503,7 @@ pub fn issue_match_with_builds(
     issue_seats(
         key,
         team_size,
-        None,
+        settings,
         &seats,
         &vec![Holder::default(); spectators],
         expires,

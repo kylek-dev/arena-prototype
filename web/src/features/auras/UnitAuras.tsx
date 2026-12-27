@@ -2,6 +2,7 @@ import { type Aura, buffsAndDebuffs } from "../../domain/units/auras";
 import type { Entity } from "../../domain/units/selection";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
+import { FramePart, useIconAlign, useSplitAuras } from "../unit-frames/FramePart";
 import { AuraRow, SAMPLE_AURAS } from "./AuraIcons";
 
 /** Frames that carry buff and debuff rows (the player has its own sections). */
@@ -20,7 +21,8 @@ const NONE: readonly Aura[] = [];
  * control leading), then buffs. Outside the frame's box, so they never
  * change its size or move it: under the cast bar's room on target and focus
  * frames, beside the frame (toward the screen's middle) in the party and
- * enemy lists. Target and focus frames show
+ * enemy lists. Each row is a part the player can place (ADR 0202); until
+ * then the buffs follow the debuffs. Target and focus frames show
  * larger icons with their time; party and enemy frames smaller ones with
  * only the sweep. The layout editor shows samples.
  */
@@ -42,6 +44,9 @@ export function UnitAuras({
     // Practice: everyone but the player is the enemy.
     return !!s && unit.id !== s.player.id;
   });
+  const split = useSplitAuras();
+  const side = role === "opponent" ? "end" : "start";
+  const align = { debuffs: useIconAlign("debuffs", side), buffs: useIconAlign("buffs", side) };
   const large = LARGE.has(role);
   const source = editing
     ? large
@@ -53,28 +58,34 @@ export function UnitAuras({
   const name = unit?.name ?? role;
   const perRow = large ? 10 : 8;
   return (
-    <div className={`unit-auras ${role} ${large ? "large" : "small"}`}>
+    <div className={`unit-auras ${role} ${large ? "large" : "small"}${split ? " split" : ""}`}>
       {debuffs.length > 0 && (
-        <AuraRow
-          auras={debuffs}
-          tickRate={tickRate}
-          perRow={perRow}
-          label={`${name} debuffs`}
-          showTime={large}
-          tooltips={!editing}
-          hostile={hostile}
-        />
+        <FramePart part="debuffs">
+          <AuraRow
+            auras={debuffs}
+            tickRate={tickRate}
+            perRow={perRow}
+            align={align.debuffs}
+            label={`${name} debuffs`}
+            showTime={large}
+            tooltips={!editing}
+            hostile={hostile}
+          />
+        </FramePart>
       )}
       {buffs.length > 0 && (
-        <AuraRow
-          auras={buffs}
-          tickRate={tickRate}
-          perRow={perRow}
-          label={`${name} buffs`}
-          showTime={large}
-          tooltips={!editing}
-          hostile={hostile}
-        />
+        <FramePart part="buffs">
+          <AuraRow
+            auras={buffs}
+            tickRate={tickRate}
+            perRow={perRow}
+            align={align.buffs}
+            label={`${name} buffs`}
+            showTime={large}
+            tooltips={!editing}
+            hostile={hostile}
+          />
+        </FramePart>
       )}
     </div>
   );

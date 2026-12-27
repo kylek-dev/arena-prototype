@@ -361,8 +361,16 @@ plays.
 - **Area:** single target
 - **Effects:** for 8 s: damage taken reduced 25% (the user's decision
   2026-12-14, halved from 50%); each enemy hit taken
-  generates 3 Zeal. The skin turns to cooling grey slag with red cracks
-  (visible buff). School: Radiant.
+  generates 3 Zeal. The skin turns to black, cracked slag (visible buff).
+  School: Radiant.
+- **How it looks** (2026-12-25, pending the user's look): a front of fire
+  climbs the body from the feet in about half a second and leaves black,
+  broken rock with fire drifting in its cracks; flames tear off shoulders,
+  forearms and calves and trail behind a run; coals lie round the feet. It
+  starts hard and burns lower after 1.5 s. Each direct enemy hit flares the
+  cracks on the side it came from (all over, if the attacker is hidden from
+  the viewer). It ends cooling from the feet up, and the crust falls off
+  ([ADR 0171](../decisions/0171-skins-drawn-on-the-body.md) as amended).
 - **Dispel:** Magic (a Radiant buff).
 - **Use:** traded against the enemy's major burst; the Zeal it builds lets
   the Sunwarden answer with Searbrands and their shields.

@@ -1,3 +1,4 @@
+import { barLayout } from "../../web/src/domain/layout/model";
 import { describe, expect, it } from "vitest";
 import {
   ABILITY_IDS,
@@ -163,8 +164,9 @@ describe("offering new spells (ADR 0064)", () => {
     // A bar holds 12: the fixture's crowd control past that (ADR 0111's
     // Test Bowl) stays in the spellbook.
     expect(abilities(config.bars[1])).toEqual(CROWD_CONTROL_TEST_ABILITIES.slice(0, 12));
-    expect(config.bars[1].rows).toBe(2);
-    expect(config.bars[1].layout.x).toBe(1);
+    // A row above the first (ADR 0202).
+    expect(config.bars[1].rows).toBe(1);
+    expect(config.bars[1].layout).toEqual(barLayout(1));
     // A saved profile from before the list gets them once, keys included.
     const saved = initial().profiles[0].config;
     saved.bars = [newBar("bar-1")];
@@ -424,10 +426,12 @@ describe("preferences and profiles", () => {
     expect(saved.frames.chat.background).toBeUndefined();
   });
   it("moves a target frame still at an old default beside the wider player frame", () => {
-    const old = initial().profiles[0].config;
+    const target = initial().profiles[0].config.frames.target;
+    const old = { frames: { target } };
     for (const x of [0.19, 0.55]) {
-      old.frames.target = { ...old.frames.target, x, y: 0.04 };
-      expect(validateConfig(old).frames.target).toEqual(initial().profiles[0].config.frames.target);
+      old.frames.target = { ...target, x, y: 0.04 };
+      // Where it went before ADR 0202: the rest of its layout is as old.
+      expect(validateConfig(old).frames.target).toEqual({ ...target, x: 0.32, y: 0.17 });
     }
     // One the player placed stays.
     old.frames.target = { ...old.frames.target, x: 0.2 };

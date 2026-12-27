@@ -4,6 +4,10 @@ use arena_protocol::{
 };
 use arena_sim::arena::{ActorInput, Arena, ArenaCommand, ArenaEvent, Axes};
 
+fn colosseum_hash() -> u64 {
+    arena_map::built_ins()[0].hash
+}
+
 fn layout() -> Layout {
     arena_map::colosseum().layout
 }
@@ -23,7 +27,7 @@ fn welcome_with_limit(actor: u8, team_size: u8, round_ticks: u64) -> Vec<u8> {
         preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
         data: arena_protocol::data_version(),
-        map: 7,
+        map: colosseum_hash(),
         spectator: false,
         hub: false,
     })
@@ -675,16 +679,8 @@ fn results_and_errors_are_reported_from_this_players_side() {
     assert_eq!(value["phase"], "closed");
     assert_eq!(value["error"], "MatchOver");
     assert_eq!(value["seat"], 0);
-    // The test welcome announced map digest 7, not this build's colosseum.
-    assert_eq!(value["mapDiffers"], true);
-    assert_eq!(
-        fnv1a(arena_map::COLOSSEUM_JSON.as_bytes()),
-        arena_map::COLOSSEUM_JSON
-            .bytes()
-            .fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ u64::from(b))
-                .wrapping_mul(0x100_0000_01b3))
-    );
-    assert_eq!(fnv1a(b"a"), 0xaf63_dc4c_8601_ec8c);
+    // The test welcome announced this build's colosseum.
+    assert_eq!(value["mapDiffers"], false);
     // Garbage from the socket closes the session rather than panicking.
     let mut session = joined(0, 1);
     session.receive(&feed(1, vec![vec![0xff, 0xff]]), 0.0, &layout());
@@ -704,7 +700,7 @@ fn a_server_playing_by_other_combat_data_is_refused() {
         preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
         data: arena_protocol::data_version() ^ 1,
-        map: 7,
+        map: colosseum_hash(),
         spectator: false,
         hub: false,
     })
@@ -1393,7 +1389,7 @@ fn finished_scoreboard_is_renumbered_into_local_order_and_cleared_on_rematch() {
         preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
         data: arena_protocol::data_version(),
-        map: 7,
+        map: colosseum_hash(),
         spectator: false,
         hub: false,
     })
@@ -1488,7 +1484,7 @@ fn spectator_session_keeps_server_order_never_sends_inputs_and_reports_spectator
         preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
         data: arena_protocol::data_version(),
-        map: 7,
+        map: colosseum_hash(),
         spectator: true,
         hub: false,
     })
@@ -1606,7 +1602,7 @@ fn hub_welcome(slot: u8) -> Vec<u8> {
         preparation_ticks: 0,
         rules: arena_protocol::RULES_VERSION,
         data: arena_protocol::data_version(),
-        map: 7,
+        map: colosseum_hash(),
         spectator: false,
         hub: true,
     })
@@ -2729,4 +2725,67 @@ fn a_short_shadeslip_mid_jump_in_the_hub_is_drawn_on_the_ground_at_once() {
     for fraction in [0.0, 1.0] {
         assert!((own.at(fraction) - at).length() < 1e-4, "{own:?} {at:?}");
     }
+}
+
+/// The map a match is on comes from its `Welcome`, before its frames are
+/// read (ADR 0201).
+#[test]
+fn a_welcome_names_the_map_and_an_unknown_one_ends_the_session() {
+    assert_eq!(
+        welcomed_map(&feed(1, vec![welcome(0, 1)])),
+        Some(colosseum_hash())
+    );
+    assert_eq!(welcomed_map(&feed(1, vec![vec![0], vec![9]])), None);
+    let named = |map: u64| {
+        let ServerMessage::Welcome(welcome) = ServerMessage::decode(&welcome(0, 1)).unwrap() else {
+            unreachable!()
+        };
+        ServerMessage::Welcome(Welcome { map, ..welcome }).encode()
+    };
+    let cathedral = arena_map::built_in("drowned-cathedral").unwrap();
+    let mut session = Session::default();
+    session.receive(
+        &feed(1, vec![named(cathedral.hash)]),
+        0.0,
+        &cathedral.map.layout,
+    );
+    assert_eq!(session.map_hash(), Some(cathedral.hash));
+    assert_eq!(session.map_differs(), Some(false));
+    let mut session = Session::default();
+    session.receive(&feed(1, vec![named(7)]), 0.0, &layout());
+    assert_eq!(session.phase, Phase::Closed(ErrorCode::VersionMismatch));
+}
+
+#[test]
+fn loading_is_reported_once_a_connection_and_shown_until_the_countdown() {
+    let mut session = Session::default();
+    assert_eq!(session.report_loaded(true), None, "not welcomed yet");
+    let loading = ServerMessage::Loading {
+        loaded: vec![false, true],
+        ticks: 60,
+    }
+    .encode();
+    session.receive(&feed(1, vec![welcome(1, 1), loading]), 0.0, &layout());
+    // Seat 1 is this player: first in the page's order.
+    let status = |session: &Session| -> serde_json::Value {
+        serde_json::from_str(&session.status_json()).unwrap()
+    };
+    assert_eq!(status(&session)["loading"]["loaded"][0], true);
+    assert_eq!(status(&session)["loading"]["loaded"][1], false);
+    assert!(status(&session)["loading"]["ms"].is_u64());
+    assert_eq!(session.report_loaded(false), None);
+    assert_eq!(
+        session.report_loaded(true),
+        Some(ClientMessage::Loaded.encode())
+    );
+    assert_eq!(session.report_loaded(true), None);
+    session.receive(
+        &feed(1, vec![ServerMessage::Countdown { ticks: 30 }.encode()]),
+        0.1,
+        &layout(),
+    );
+    assert!(status(&session)["loading"].is_null());
+    // A new connection says it again.
+    session.receive(&feed(2, vec![welcome(1, 1)]), 0.2, &layout());
+    assert!(session.report_loaded(true).is_some());
 }

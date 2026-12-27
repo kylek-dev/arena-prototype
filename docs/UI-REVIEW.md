@@ -1113,9 +1113,79 @@ Automated tests and native lab films only: no browser was run.
 - Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
 - a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
 
+2026-12-26: **pending the user's look; Hoarfrost Creep accepted.** All sixteen infusions ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), the air of each made again as particles let go into the world, after the user refused large pictures that turn to the camera. It replaces the two entries of 2026-12-25 on infusions, above and below. To look at:
+- each on a running character in the hub: is its air as full as Hoarfrost Creep's fog, and its own matter;
+- walking round it: nothing flat, nothing that turns with the camera;
+- Thunder Vein's bolts, Wandering Moons without their rings (slim enough?), Ember Temper's one flame;
+- Crimson Oath's thin ropes and dark mist, Scrivened Steel's ink (smooth, not choppy);
+- several infused fighters at once (frame rate).
+
+2026-12-25: **replaced by the entry above.** Was: four of sixteen built, pending the user's look; the other twelve wait for it. Infusions with a shape and movement of their own ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), after "infusions are all a very similar effect and style": Crimson Oath, Thunder Vein, Hoarfrost Creep, Starless Maw. To look at:
+- are the four told apart at once at the game's distance, and is that the difference wanted;
+- is any of them too much on a dagger, or too little;
+- Crimson Oath, Thunder Vein and Hoarfrost Creep were made again on 2026-12-25 from source art of their own, after "not the level of quality the homogenous ones were"; the user approved the blood and lightning art from sheets, not yet the looks. Are they now at least as rich as before, close and from the game's camera;
+- there are two versions of those three: round 9 (branch `pass/infusions-2`: closer to the look in the game, pieces thrown off a swing) and round 10 (branch `pass/infusions-3`: bolder outlines, nothing loose in a swing). Which one, for each of the three; are the ice crystals too large or too much like feathers;
+- blood and mist reach down over the legs: in the way, or right;
+- what a swing leaves, and that a run leaves nothing.
+
 2026-12-25: **pending the user's look.** Short texts everywhere and the custom lobby in the stone kit ([ADR 0198](decisions/0198-interface-text.md), BROWSER.md scenario 143). To look at: whether a text is now missed anywhere, the refused-cast words in a fight, "Damage" for the Ruin stat, and the lobby at 1920×1080 and 800×600 with six players.
 
 2026-12-25: **built, pending the user's look.** Every spell text rewritten and passives with a text ([ADR 0121](decisions/0121-tooltips-from-data.md) as amended; where entries above quote a tooltip or say passives have none, this one replaces them). To look at, in the spellbook and the Character window's class guide:
 - the texts themselves: short, true, still telling a class apart without the story lines;
 - "Instant, off the global cooldown" as the Cast fact;
 - each class's Passives, now with what they do beside the icon.
+
+2026-12-26: **pending the user's look.** The layout editor is a low, wide window with tabs, at the user's request (BROWSER.md scenario 150).
+
+2026-12-25: **pending the user's look.** Combat mark, unit frame parts and the new default layout ([ADR 0202](decisions/0202-unit-frame-parts-and-default-layout.md), BROWSER.md scenario 144). To look at:
+- the mark: seen at a glance, not mistaken for a buff or a control icon;
+- the default in a real 3v3: whether the target and focus frames stand where the eye goes, and whether the bars at 85% and the launcher at 75% are large enough;
+- stacked nameplates in a melee, now the default for new profiles;
+- the editor: whether parts are easy to find and to take.
+
+2026-12-25: **pending the user's look.** The rest of the interface in the stone look ([ADR 0185](decisions/0185-a-stone-kit-for-the-interface.md), "The rest of the interface"; BROWSER.md scenario 145). The agent looked at each part in headless Chrome from the HUD lab (`web/dev/hud.html?show=…`), at 1920×1080 or 1280×720, over a dark and a bright picture; no game session was run. Inventory:
+
+| Part | State |
+| --- | --- |
+| Windows, unit frames, cast bars, nameplates, custom lobby, unit menu, invitations | done before |
+| Action bars: slots, empty slots, keys, cooldown sweep, charges, every state, the bar's ground | done |
+| Spell tooltips, window buttons' tooltips, unit card | done |
+| Chat: box, channels, field, whisper, suggestions, error line | done |
+| Match clock, preparation, countdown, round result, queue bar, match found, match status | done |
+| Summons' frames | done |
+| Reward, rank and party notices, save error, refused casts, loss of control | done |
+| Scoreboard with rewards and death recaps, combat log, death recap | done |
+| Window buttons, FPS display, `?debug` panel, spectator bar and team names, quick binding | done |
+| Launcher page, news, account menu, match history, loading screens, character creator | done |
+| Aura times and an enemy cast's target | darker outline only; the icons keep their dispel and school colours |
+| Map editor, admin panel | left: tools, in the kit's windows, with some plain fields inside |
+| Crowd control icons and nameplate details | left: they belong to the unit frames, accepted as they are |
+
+To look at:
+- the action bars in a fight: whether out of range, unusable, on cooldown and locked out are told apart without thinking;
+- the chat box and the combat log: dark enough to read, or too much black in the corner;
+- the scoreboard without its green or red border;
+- the launcher page, still mostly empty;
+- where parts lie over each other, which this change did not touch: at 1280×720 the preparation, results and refused casts lie on the target and focus frames, and the 3-2-1 lies on the loss of control alert.
+
+2026-12-25: **pending the user's look.** The HUD draws only what changed ([ADR 0204](decisions/0204-hud-updates.md), BROWSER.md scenario 146). Nothing should look different. To look at:
+- the sparks' flicker, now ten steps a second;
+- nameplates while the camera turns slowly: on whole pixels, steady rather than swimming.
+2026-12-25: **built, pending the user's look.** Every Nightblade ability that drew a swipe now shows what it does ([how each is meant to read](classes/nightblade.md#how-it-looks); BROWSER.md item 148). Two fresh agents (not people) were shown unlabelled film stills; the second named the effect of eleven of twelve, some with low confidence. To look at, from the game's camera:
+- **Gloomscar**: not read as less healing by either (a curse, a strap). Is a quiet seam enough, or should it say more?
+- **Moonrun**: speed was the best guess, being snared the second; does it read right while running?
+- **Dusk Verdict**: heavy enough, or a tombstone?
+- **Crescent Toss and Pinned Shadows**: told apart after they land (a slow, a root)?
+- the victim does not flinch or sway: no body animation was added.
+
+2026-12-25: **built as samples, pending the user's look.** Weapon swings toned down, and two Nightblade abilities that show what they do ([planning/ABILITY-EFFECTS.md](../planning/ABILITY-EFFECTS.md) lists the rest, which wait for this). To look at, from the game's camera:
+- **Swings** (daggers, greatsword, the hammer that has no model): a faint short trace behind the blade, in the colours the weapon names (`[weapons.*]` in visuals.toml), its infusion's when it has one, plain steel otherwise. Too faint on the greatsword?
+- **Hiltfall**: a knock, the floor breaks, and stone hangs still round the head for the whole stun, then drops. Does it say "stunned"?
+- **Hollow Rend**: something dark torn out toward the caster, then a hole in the chest that empties until it ends. Gloomscar's scar is not drawn beside it; it shows if the wound is dispelled first.
+
+2026-12-25: **pilot, pending the user's look.** Slagskin as a burning body ([ADR 0171](decisions/0171-skins-drawn-on-the-body.md) as amended, BROWSER.md scenario 149); where the Sunwarden's entry above describes Slagskin's motes, this replaces it. To look at:
+- at the game's camera, standing and running: burning armour of slag at once, with the fighter and the fight still readable;
+- the hard start against the lower burn after it, for 8 s, and several burning at once;
+- the flare as a blow lands, and the end: dark from the feet, then the crust falls;
+- the hair, char like the body with a few strands still glowing, on every style and both bodies, the face clear of it;
+- the coals at the feet, against the team's ring round them.

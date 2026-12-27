@@ -36,7 +36,8 @@
 //! enemy casts it, at the viewer's ally in the same place) and `--back 12`
 //! (metres everyone stands further back, onto the sunlit floor); `--run`
 //! keeps the viewer's own caster running in a ring; `--female` gives it the
-//! female kit, and `--female-struck` the one its spell strikes (to see an
+//! female kit, `--undead` an undead one, `--hair N` its kit's Nth hair
+//! style (0 none), and `--female-struck` the one its spell strikes (to see an
 //! effect on her body); `--ally` aims a spell on a friend or self at the
 //! ally; `--camera front|side|back|face` goes along with it, `--camera blade` frames its hands and weapons close, and `--camera
 //! across` looks at it from before, as far off as the game's camera. `--stances`
@@ -45,7 +46,8 @@
 //! swings at an enemy in reach, standing and then running round it;
 //! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
 //! caster that way through the cast, facing its enemy, and `--jump` has it
-//! jump just before (ADR 0163);
+//! jump just before (ADR 0163); `--hits` has the enemy strike it a few
+//! times while its spell lasts;
 //! `--infusions` every weapon infusion in turn, held and then swung (ADR
 //! 0180), and `--ground pale|dark` lays pale or dark stone under it. The assets
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
@@ -194,8 +196,11 @@ impl Options {
                     }
                 }
                 "--female" => options.staging.female = true,
+                "--undead" => options.staging.undead = true,
+                "--hair" => options.staging.hair = Some(number(&flag, &value()) as usize),
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
+                "--hits" => options.staging.hits = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
                 "--to" => film.to = Some(number(&flag, &value())),

@@ -35,6 +35,27 @@ describe("engine snapshot boundary", () => {
     expect(needsImmediateDelivery(shown(true), shown(true))).toBe(false);
   });
 
+  it("carries who else is in combat, and never an unseen enemy's state (ADR 0202)", () => {
+    const base = { ...teamSnapshot(2), maxHealth: 100 };
+    const shown = (patch: object) =>
+      adaptSnapshot({
+        ...base,
+        roster: base.roster?.map((unit, i) => (i === 3 ? { ...unit, ...patch } : unit)),
+      });
+    const enemy = (patch: object) => shown(patch).roster?.[3];
+    expect(enemy({ inCombat: true })?.inCombat).toBe(true);
+    expect(enemy({ inCombat: false })?.inCombat).toBe(false);
+    // The engine's "not yours to know", and an engine that said it anyway.
+    expect(enemy({ hidden: true, inCombat: null })).not.toHaveProperty("inCombat");
+    expect(enemy({ hidden: true, inCombat: true })).not.toHaveProperty("inCombat");
+    expect(enemy({})).not.toHaveProperty("inCombat");
+    expect(() => enemy({ inCombat: 1 })).toThrow("Invalid unit combat state");
+    // Another unit's change reaches the page at once too.
+    expect(needsImmediateDelivery(shown({ inCombat: false }), shown({ inCombat: true }))).toBe(
+      true,
+    );
+  });
+
   it("carries the combat log's feed, checked, and refuses a corrupt one (ADR 0123)", () => {
     const valid = { ...teamSnapshot(1), maxHealth: 100 };
     const hit = {
@@ -115,7 +136,7 @@ describe("engine snapshot boundary", () => {
     const old = defaultConfig();
     const { team: _team, ...frames } = old.frames;
     const migrated = validateConfig({ ...old, frames });
-    expect(migrated.frames.team.x).toBe(0.03);
+    expect(migrated.frames.team).toEqual(old.frames.team);
     expect(migrated.frames.opponents).toEqual(old.frames.opponents);
     expect(validateConfig(migrated)).toEqual(migrated);
   });

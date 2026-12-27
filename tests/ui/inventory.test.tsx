@@ -8,7 +8,8 @@ import { InventoryWindow } from "../../web/src/features/rewards/InventoryWindow"
 import { LOADING_ACCOUNT, type Account } from "../../web/src/runtime/account";
 import { accountService } from "../../web/src/state/account";
 import { setBagStorage } from "../../web/src/state/bags";
-import { clearInventory, inventory } from "../../web/src/state/inventory";
+import { classChoice } from "../../web/src/state/class-choice";
+import { clearInventory, infusionHands, inventory } from "../../web/src/state/inventory";
 import { createStore } from "../../web/src/state/store";
 import { inventoryTab } from "../../web/src/state/windows";
 import { TooltipProvider } from "../../web/src/ui/Tooltip";
@@ -467,4 +468,56 @@ it("keeps the rows as they are while the door answers, and sends one choice at a
   expect(fetched).toHaveBeenCalledTimes(1);
   await act(async () => answer(new Response(null, { status: 500 })));
   expect(enabled()).toEqual(before);
+});
+
+it("infuses both hands at once or one, and says which hand wears what", async () => {
+  const sent: unknown[] = [];
+  let refuse = false;
+  vi.mocked(globalThis.fetch).mockImplementation(async (_, init) => {
+    if (init?.method !== "POST") return new Response("{}");
+    sent.push(JSON.parse(String(init.body)));
+    return refuse
+      ? new Response(JSON.stringify({ error: "rate_limited" }), { status: 429 })
+      : new Response("{}");
+  });
+  logIn();
+  const id = "nightblade";
+  const before = classChoice.get();
+  classChoice.set(id);
+  infusionHands.set("both");
+  inventoryTab.set("infusions");
+  render(
+    <TooltipProvider>
+      <InventoryPanel />
+    </TooltipProvider>,
+  );
+  const hands = within(screen.getByRole("group", { name: "Weapons to infuse" }));
+  const row = (name: string) => screen.getByRole("button", { name });
+  const press = (button: HTMLElement) => act(async () => void fireEvent.click(button));
+  expect(hands.getByRole("button", { name: "Both hands" }).getAttribute("aria-pressed")).toBe(
+    "true",
+  );
+  // The picker stands outside what scrolls.
+  expect(document.querySelector(".infusion-list .infusion-hands")).toBeNull();
+  await press(row("Ember Temper"));
+  expect(sent).toEqual([
+    { weapon: `${id}.main`, glow: EMBER.id },
+    { weapon: `${id}.off`, glow: EMBER.id },
+  ]);
+  expect(row("Ember Temper").textContent).toContain("Both hands");
+  expect(row("Ember Temper").getAttribute("aria-pressed")).toBe("true");
+  // One hand alone; what the other wears stays.
+  await press(hands.getByRole("button", { name: "Left hand" }));
+  await press(row("None"));
+  expect(sent.slice(2)).toEqual([{ weapon: `${id}.off`, glow: null }]);
+  expect(row("Ember Temper").textContent).toContain("Right hand");
+  // Both again: only the bare hand is asked for, and a refusal is told.
+  await press(hands.getByRole("button", { name: "Both hands" }));
+  expect(row("Ember Temper").getAttribute("aria-pressed")).toBe("false");
+  refuse = true;
+  await press(row("Ember Temper"));
+  expect(sent.slice(3)).toEqual([{ weapon: `${id}.off`, glow: EMBER.id }]);
+  expect(screen.getByText("Too many requests. Try again in a moment.")).toBeTruthy();
+  expect(row("Ember Temper").textContent).toContain("Right hand");
+  classChoice.set(before);
 });

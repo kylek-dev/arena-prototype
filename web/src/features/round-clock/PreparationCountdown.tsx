@@ -31,7 +31,7 @@ export function PreparationCountdown() {
   if (shown === null) return null;
   return (
     <div
-      className={`preparation-countdown${queueVisible ? " below-queue" : ""}`}
+      className={`preparation-countdown kit-plate${queueVisible ? " below-queue" : ""}`}
       role="timer"
       aria-live="off"
       aria-label="The gates open in"

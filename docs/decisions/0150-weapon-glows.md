@@ -2,7 +2,7 @@
 
 The forge left the Inventory window ([ADR 0192](0192-one-home-for-each-thing.md), 2026-12-24).
 
-How the shell, halo, trails and shed particles look is replaced by [ADR 0180](0180-infusions-burn-in-soft-air.md) (2026-12-22): the blade burns in its colour and a soft round light, never a copy of its outline, fills the air round it. The descriptions of the look below are history; the rest stands.
+How the shell, halo, trails and shed particles look is replaced by [ADR 0180](0180-infusions-burn-in-soft-air.md) (2026-12-22): the blade burns in its colour and a soft round light, never a copy of its outline, fills the air round it. The descriptions of the look below are history; the rest stands. How the infusions look and are built today is [ADR 0200](0200-each-infusion-its-own-shape.md).
 
 Date: 2026-12-21. Status: accepted in its design by the user (decisions below); the look awaits their judgement in the game. Built: the look, owning a glow, the forge, and wearing one on your own fighter. Not built: the shop, and other players seeing your glow. Amended 2026-12-21 by the user: every weapon marks the part that glows, and the glow draws exactly that part (below). Amended again 2026-12-21: infusions, a light, particles, twelve new looks and icons (below), pending the user's look.
 
@@ -42,7 +42,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 ### Owning, wearing and the sources
 
 - **A glow is an item** of the economy's catalogue (`crates/arena-world/src/economy/catalogue.json`), of kind `weapon_glow`, under the same id as its look. A client test keeps the two lists equal. It drops like any item at its rarity, and a duplicate is salvaged into Materials as any item is.
-- **Worn per weapon, not per character.** It is worn on `<class id>.main` or `<class id>.off`. One owned glow may be worn on any number of weapons. The world keeps it in `worn_glows (account, weapon, glow)` (migration 2 of the economy's database), and only a glow the account owns can be worn. `POST /api/glows {weapon, glow | null}` wears one or takes it off, and `GET /api/inventory` lists them under `glows`. Deleting an account forgets them.
+- **Worn per weapon, not per character.** It is worn on `<class id>.main` or `<class id>.off`. One owned glow may be worn on any number of weapons. The world keeps it in `worn_glows (account, weapon, glow)` (migration 2 of the economy's database), and only a glow the account owns can be worn. `POST /api/glows {weapon, glow | null}` wears one or takes it off, within a limit of its own per account (60 at once, then two a second), and `GET /api/inventory` lists them under `glows`. Deleting an account forgets them.
 - **The sources, through one door.** `EconomyStore::acquire(id, account, item, source)` gives an item from a source and pays its price from the wallets, in one transaction, with the same idempotent ledger as drops.
 
 | Source | Status |
@@ -79,7 +79,7 @@ In the game the glow did not cover the whole blade: it was cut at a guard height
 The convention:
 
 - The glowing part is one or more mesh nodes named **`Glow`**, or **`Glow.<anything>`** (Blender numbers a second one `Glow.001`; a part renamed from a multi-part export keeps its description, `Glow.Dawn swept blade`). It is a child of the weapon's root node (in a flat export, one of its roots), keeps the weapon's own material and is drawn as ordinary steel: the weapon looks the same without a glow.
-- **Finished weapons** (`assets/weapons/<id>/<id>.glb`) are marked by `scripts/weapons/mark_glow.py` in headless Blender, by a rule per weapon chosen once while preparing the asset: the faces above the guard joined to the tip's, with the blade's steep foot down into the guard. They are split off, not copied: no face is drawn twice, no vertex moves, the root, origin and material are unchanged, and the textures are the same bytes. Normals are rewritten by Blender's glTF round trip to within 0.0015 (under 0.1°). Marked so: the Gladiator greatsword (the blade from the crossguard's top to the tip, 1,369 of 5,000 triangles) and the Moonlit Voidblade (the curved blade from the guard's hub to the tip, its crescent base between the guard's horns included, 690 of 5,000).
+- **Finished weapons** (`assets/weapons/<id>/<id>.glb`) are marked by `scripts/weapons/mark_glow.py` in headless Blender, by a rule per weapon chosen once while preparing the asset: the faces above the guard joined to the tip's, with the blade's steep foot down into the guard. They are split off, not copied: no face is drawn twice, no vertex moves, the root, origin and material are unchanged, and the textures are the same bytes. Normals are rewritten by Blender's glTF round trip to within 0.0015 (under 0.1°). Marked so: the Gladiator greatsword (the blade from the crossguard's top to the tip, 1,460 of 5,000 triangles since 2026-12-26) and the Moonlit Voidblade (the curved blade from the guard's hub to the tip, its crescent base between the guard's horns included, 742 of 5,000 since then).
 - **Weapons built from multi-part exports** rename their glowing nodes in `scripts/prepare_weapon.py` (`GLOW_PARTS`), leaving the sources untouched: Verdant Eclipse's two blades whole, with the jade faces, emerald channels, filaments and sigils laid on them; Aetherthorn's six-sided power crystal. Neither is held in a hand today (both are back-mounted cosmetics), so neither is drawn with a glow yet.
 - **The client measures the marked part, not the weapon.** Its vertices' place along the part (0 at the end nearer the grip, 1 at the tip) comes from the part's own extent along its longest axis, their nearness to the edge from its second longest, and the trail's heel and tip from the same. The shell covers the whole part from the guard; only the halo rises quickly out of the guard.
 - **A weapon without a `Glow` part shows no glow** and logs one warning. `prepare_weapon.py` refuses to ship one, and two tests fail on one: the client's (every finished weapon and every model a class holds) and `tests/unit/test_prepare_weapon.py` (every shipped weapon, the adapters' included).
@@ -121,17 +121,18 @@ The first four keep their names and colours and gain a light, a surge and what t
 |---|---|---|---|
 | `glow-whetstone-gleam` | Whetstone Gleam | common | cold bare steel, a sheen sweeping up now and then, a glint or two |
 | `glow-ember-temper` | Ember Temper | uncommon | forge-hot edge, sparks lifting off, a warm light on the hand |
-| `glow-adders-weep` | Adder's Weep | uncommon | wet green poison, beads running down the edge, drops falling from the blade and tip, a thin fume |
-| `glow-ashen-shroud` | Ashen Shroud | uncommon | a dark blade in slow rolling smoke, ash drifting off, embers winking on the edge |
+| `glow-adders-weep` | Adder's Weep | epic | wet green poison, beads running down the edge, drops falling from the blade and tip, a thin fume |
+| `glow-ashen-shroud` | Ashen Shroud | rare | a dark blade in slow rolling smoke, ash drifting off, embers winking on the edge |
 | `glow-rime-whisper` | Rime Whisper | rare | ice-blue breathing light, white edge, mist sinking, cold glints falling |
 | `glow-scrivened-steel` | Scrivened Steel | rare | gold glyph strokes climbing the middle, flaring in turn, gold motes rising |
 | `glow-hoarfrost-creep` | Hoarfrost Creep | rare | rime growing up from the guard and falling back, cold mist spilling down |
 | `glow-cinder-fissure` | Cinder Fissure | rare | black crust cracked over pulsing molten light, cinders and heat smoke |
 | `glow-crimson-oath` | Crimson Oath | epic | crimson leaning magenta round a white-hot edge, embers and black wisps, a torn smoke trail |
 | `glow-thunder-vein` | Thunder Vein | epic | arcs crawling and jumping, sparks spitting, now and then an arc from the tip to the ground; its light flickers with them |
+| `glow-levin-edge` | Levin Edge | epic | added 2026-12-26: light green plasma over the whole blade, a white-hot middle, short arcs that snap out of it |
 | `glow-geodeheart` | Geodeheart | epic | amethyst crystals standing out of both edges, faceted light between them |
-| `glow-wandering-moons` | Wandering Moons | epic | three small pale moons circling the blade at their own pace, trailing light |
-| `glow-pale-procession` | Pale Procession | epic | a see-through ghost flame racing up, flickering, ghost wisps rising |
+| `glow-wandering-moons` | Wandering Moons | uncommon | three small pale moons circling the blade at their own pace, trailing light |
+| `glow-pale-procession` | Pale Procession | uncommon | a see-through ghost flame racing up, flickering, ghost wisps rising |
 | `glow-hollow-star` | Hollow Star | legendary | violet round a star-white flickering edge, starlight drawn in, a long black trail |
 | `glow-starless-maw` | Starless Maw | legendary | a black blade that eats the light inside a bright torn outline, darkness pooling, motes pulled in |
 | `glow-vigil-dawn` | Vigil Dawn | legendary | warm near-white radiance, rays, a band of light climbing, gold motes; the brightest light |

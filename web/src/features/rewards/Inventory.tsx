@@ -101,7 +101,10 @@ export function Inventory() {
           value={query}
           onChange={(value) => setAsked({ tab, query: value })}
         />
-        <Tabs.Content value={tab} className="play-tab-panel inventory-tab-panel kit-above-divider">
+        <Tabs.Content
+          value={tab}
+          className={`play-tab-panel inventory-tab-panel ${tab === "infusions" ? "list-scrolls" : "kit-above-divider"}`}
+        >
           {tab === "bags" ? (
             <Bags read={read} account={me?.account ?? ""} query={query} />
           ) : tab === "infusions" ? (

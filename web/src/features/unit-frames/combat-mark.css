@@ -1,0 +1,44 @@
+/* The combat mark: crossed swords in a ring of dark stone
+   (assets/ui/combat-mark.webp, scripts/prepare_ui_art.py). It hangs on the
+   outside of the portrait's ring at its lower corner toward the bars: right
+   of the player's portrait, left of a mirrored one, clear of the picture and
+   of the bars. Without the portrait it sits in the free corner beside the
+   name. It stands out of the frame's flow, so entering combat moves nothing. */
+.unit-frame > .part-combat {
+  --mark-size: 34px;
+  /* From the frame's outer side to the mark's middle. */
+  --mark-in: 25.8%;
+  position: absolute;
+  z-index: 7;
+  left: var(--mark-in);
+  top: 86%;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  margin: calc(var(--mark-size) / -2) 0 0 calc(var(--mark-size) / -2);
+  pointer-events: none;
+}
+.unit-frame.mirrored > .part-combat {
+  left: calc(100% - var(--mark-in));
+}
+.unit-frame.bare > .part-combat {
+  --mark-in: 10%;
+  top: 9px;
+}
+.combat-mark {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: url("../../../../assets/ui/combat-mark.webp") center / contain no-repeat;
+  filter: drop-shadow(0 1px 2px var(--pal-night-1));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .combat-mark {
+    animation: combat-mark-in 220ms ease-out;
+  }
+}
+@keyframes combat-mark-in {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}

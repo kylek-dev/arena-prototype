@@ -130,12 +130,32 @@ impl HeldWeapon {
         self.side == side && socket == self.hand
     }
 
+    /// Whether it lies on its bearer's back when it hangs from `socket`.
+    pub fn is_worn(&self, socket: Entity) -> bool {
+        self.back == Some(socket)
+    }
+
     /// The joints that hold it while it hangs from `socket`.
     pub fn closed(&self, socket: Entity) -> &[(Entity, weapon_hold::Joint)] {
         if socket == self.hand {
             &self.joints
         } else {
             &[]
+        }
+    }
+
+    /// One that stands free, hung from `hand`, in nobody's: the infusion
+    /// lab's (ADR 0206).
+    pub(crate) fn free(hand: Entity, model: String) -> Self {
+        Self {
+            actor: 0,
+            side: Hand::Right,
+            paired: false,
+            model,
+            hand,
+            back: None,
+            seat: Transform::IDENTITY,
+            joints: Vec::new(),
         }
     }
 

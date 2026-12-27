@@ -1977,6 +1977,48 @@ async fn a_full_match_counts_down_over_websockets_before_it_starts() {
     assert_eq!(started.tick, 1);
 }
 
+/// The fair start and a map players cannot get yet, over WebSockets (ADR
+/// 0201): `/dev/match` alone names it, both sides find it by its hash.
+#[tokio::test]
+async fn a_test_map_is_played_when_both_have_loaded_it() {
+    let mut waiting = config(true);
+    waiting.limits.load_timeout = 1800;
+    let running = start(waiting).await.unwrap();
+    let addr = running.addr;
+    let (status, _) = http(addr, "POST", "/dev/match?map=nowhere").await;
+    assert_eq!(status, 400);
+    let (status, body) = http(addr, "POST", "/dev/match?map=drowned-cathedral").await;
+    assert_eq!(status, 200, "{body}");
+    let body = &body[body.find('{').unwrap()..=body.rfind('}').unwrap()];
+    let created: NewMatch = serde_json::from_str(body).unwrap();
+    let cathedral = arena_map::built_in("drowned-cathedral").unwrap();
+    let (mut first, welcome) = Client::join(addr, &created.tickets[0]).await;
+    assert_eq!(welcome.map, cathedral.hash);
+    let (mut second, _) = Client::join(addr, &created.tickets[1]).await;
+    let waiting = first.snapshot_until(|_| true).await;
+    assert_eq!(waiting.tick, 0);
+    assert_eq!(
+        waiting.fighters[0].combatant().position,
+        cathedral.map.layout.spawns(0)[0]
+    );
+    first.send(&ClientMessage::Loaded).await;
+    loop {
+        match tokio::time::timeout(WAIT, second.next()).await.unwrap() {
+            Some(ServerMessage::Loading { loaded, ticks }) if loaded[0] => {
+                assert_eq!(loaded, [true, false]);
+                assert!((1..1800).contains(&ticks));
+                break;
+            }
+            Some(ServerMessage::Snapshot(snapshot)) => assert_eq!(snapshot.tick, 0),
+            Some(_) => {}
+            None => panic!("closed"),
+        }
+    }
+    second.send(&ClientMessage::Loaded).await;
+    first.snapshot_until(|snapshot| snapshot.tick > 0).await;
+    running.shut_down(Duration::ZERO).await.unwrap();
+}
+
 /// A class choice sent in a match (ADR 0128) changes nothing there: the
 /// seat plays the class its ticket names, and the connection plays on.
 #[tokio::test]

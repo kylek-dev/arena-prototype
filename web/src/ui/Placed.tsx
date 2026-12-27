@@ -1,5 +1,6 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Layout } from "../domain/layout/model";
+import { nudgePart, selectedPart } from "../state/frame-parts";
 import { interaction, selectedLayout } from "../state/session";
 import { useStore } from "../state/store";
 import { useConfigSelector } from "../state/config";
@@ -9,11 +10,14 @@ export function Placed({
   id,
   value,
   onChange,
+  parts = false,
   children,
 }: {
   id: string;
   value: Layout;
   onChange: (layout: Layout) => void;
+  /** Its parts can be placed too (`FramePart`), so they take the pointer. */
+  parts?: boolean;
   children: ReactNode;
 }) {
   const editing = useStore(interaction, (s) => s.layout);
@@ -52,8 +56,13 @@ export function Placed({
       onPointerDown={(e) => {
         if (!editing || e.button !== 0) return;
         selectedLayout.set(id);
+        selectedPart.set(null);
         e.currentTarget.focus();
         placement.dragProps.onPointerDown(e);
+      }}
+      onKeyDown={(e) => {
+        if (editing && nudgePart(id, e)) return;
+        placement.dragProps.onKeyDown(e);
       }}
       onFocus={() => {
         if (editing) selectedLayout.set(id);
@@ -65,7 +74,7 @@ export function Placed({
         selectedLayout.set(id);
       }}
     >
-      <div inert={editing}>{children}</div>
+      <div inert={editing && !parts}>{children}</div>
     </div>
   );
 }

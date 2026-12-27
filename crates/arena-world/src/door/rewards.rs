@@ -320,7 +320,7 @@ pub(super) async fn craft(
 
 /// `POST /api/glows` with `{"weapon": "<class id>.main" | "<class id>.off",
 /// "glow": id | null}`: wears an owned weapon glow on that weapon, or takes
-/// it off (ADR 0150).
+/// it off (ADR 0150). It has a limit of its own, not the login routes'.
 #[derive(Debug, Deserialize)]
 pub(super) struct WearGlow {
     weapon: String,
@@ -329,13 +329,9 @@ pub(super) struct WearGlow {
 
 pub(super) async fn wear_glow(
     State(door): State<Arc<Door>>,
-    ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
     body: Result<Json<WearGlow>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
-    if limited(&door, peer, &headers) {
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
-    }
     let Some(store) = door.economy.as_ref() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -345,7 +341,7 @@ pub(super) async fn wear_glow(
     let Some(me) = account(&door, &headers, true).await else {
         return refusal(StatusCode::UNAUTHORIZED, "not_logged_in", None);
     };
-    if door.history_reads.take(me.id, Instant::now()).is_err() {
+    if door.glow_changes.take(me.id, Instant::now()).is_err() {
         return refusal(StatusCode::TOO_MANY_REQUESTS, "rate_limited", None);
     }
     let Ok(Json(WearGlow { weapon, glow })) = body else {

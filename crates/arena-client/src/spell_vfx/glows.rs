@@ -8,7 +8,7 @@
 //! ids); nothing here is a rule.
 use std::collections::BTreeMap;
 
-use bevy::math::Vec3;
+use bevy::math::{Vec3, Vec4};
 use serde::Deserialize;
 
 use super::fx_data::{self, EmitterFile, FxTint, Kind, range};
@@ -27,6 +27,11 @@ const MIN_HALO_WIDTH: f32 = 0.08;
 /// far (m), so it stays by the blade and off the legs.
 const MAX_SHED_LIFE: f32 = 0.9;
 const MAX_SHED_FALL: f32 = 0.3;
+/// The room a glow's air may take beside, below or above a dagger (m).
+const MAX_ROOM: f32 = 0.7;
+/// The furthest a skin may stand off a dagger's steel (m): further, and it is
+/// a second blade round the first.
+const MAX_SKIN: f32 = 0.12;
 const MAX_PULSES: f32 = 8.0;
 const MAX_FLOW: f32 = 10.0;
 const MAX_TRAIL_SPEED: f32 = 50.0;
@@ -93,6 +98,69 @@ pub(crate) enum Pattern {
     Lunar,
 }
 
+/// What stands in the air round the blade: its shape and how that moves
+/// (`weapon_glow.wesl`), what an infusion is told by from the game's
+/// camera, before its colour.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum AirForm {
+    /// A soft torn light along the blade.
+    #[default]
+    Haze,
+    /// Clotted blood that covers it and hangs from it in ropes, which neck
+    /// and snap.
+    Clots,
+    /// Arcs that crawl on black steel, and now and then a great forked bolt.
+    Arcs,
+    /// Broken ice grown out of it, lit from inside.
+    Shards,
+    /// A hole that swallows the light, a torn disc of it going in.
+    Maw,
+}
+
+impl AirForm {
+    /// Whether it covers the blade in a skin of its own art.
+    pub(crate) fn wears_skin(self) -> bool {
+        matches!(self, Self::Clots | Self::Arcs | Self::Shards)
+    }
+}
+
+/// The air as written: `form`, and the room it needs about a dagger 0.3 m
+/// long, on the eye's own axes (m): to the sides, below and above. More on
+/// a longer blade, by the square root. One that wears a skin says how far
+/// that stands off the steel at most (`skin`, m, likewise), the one or two
+/// places along the blade where it does (`at`, 0 to 1), and how far from
+/// there it thins (`wide`, 0 to 1).
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct AirFile {
+    pub form: AirForm,
+    #[serde(default)]
+    pub side: f32,
+    #[serde(default)]
+    pub down: f32,
+    #[serde(default)]
+    pub up: f32,
+    #[serde(default)]
+    pub skin: f32,
+    #[serde(default)]
+    pub at: [f32; 2],
+    #[serde(default)]
+    pub wide: f32,
+}
+
+impl AirFile {
+    /// Its form's number in the shader, and its room.
+    pub(crate) fn room(self) -> [f32; 4] {
+        [f32::from(self.form as u8), self.side, self.down, self.up]
+    }
+
+    /// Where its skin is thickest, how wide about there, and how far off.
+    pub(crate) fn place(self) -> [f32; 4] {
+        [self.at[0], self.at[1], self.wide.max(0.01), self.skin]
+    }
+}
+
 impl Pattern {
     /// Its number in the shader.
     pub(crate) fn id(self) -> f32 {
@@ -137,6 +205,9 @@ pub(crate) struct GlowFile {
     /// How far smoke tears that air into rags and soot, 0 (whole) to 1.
     #[serde(default = "burning")]
     pub rag: f32,
+    /// What stands in that air; a haze unless given.
+    #[serde(default)]
+    pub air: AirFile,
     /// How much its light also covers what is behind it where it shines, 0
     /// to 1, so its colour holds over the pale sunlit floor.
     #[serde(default)]
@@ -178,6 +249,9 @@ pub(crate) struct GlowFile {
     /// Pieces standing out from its edges (crystals).
     #[serde(default)]
     pub studs: Option<StudsFile>,
+    /// The blade under a painted coat instead of its shell (ADR 0200).
+    #[serde(default)]
+    pub coat: Option<Coat>,
     /// Orbs circling the blade.
     #[serde(default)]
     pub orbit: Option<OrbitFile>,
@@ -227,6 +301,11 @@ pub(crate) struct LightFile {
 #[serde(deny_unknown_fields)]
 pub(crate) struct ShedFile {
     pub emit: Vec<String>,
+    /// Whether it is fog: written for a dagger and larger on a longer
+    /// blade, laid along the whole way of a swing, and drawn after its
+    /// bearer rather than left where they were.
+    #[serde(default)]
+    pub fog: bool,
     #[serde(default)]
     pub from: f32,
     #[serde(default = "whole")]
@@ -250,6 +329,206 @@ pub(crate) struct StudsFile {
     #[serde(default = "whole")]
     pub to: f32,
 }
+
+/// The blade under a painted coat (`weapon_glow/coat.rs`): how bright the
+/// light in it is, how bright its edges, how high its relief stands and how
+/// deep it looks, each 1 as painted. Then the painted sheets on its edges:
+/// how bright (0: none), how far they reach (1 as made), and in blade widths
+/// how high the painting stands and how long it is, how far the sheets lean
+/// apart (radians), and where they begin along the blade. Then the cards round
+/// it, for bolts and moons only: how many (0: none) and how bright; the air is
+/// `shed`. `extra` is the infusion's own shaders': the blade and the edges read
+/// it as well as the cards, so it stays when `cards` goes.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Coat {
+    pub light: f32,
+    pub edge: f32,
+    pub relief: f32,
+    pub depth: f32,
+    #[serde(default)]
+    pub fringe: f32,
+    #[serde(default = "one")]
+    pub reach: f32,
+    #[serde(default = "tall")]
+    pub tall: f32,
+    #[serde(default = "long")]
+    pub long: f32,
+    #[serde(default = "open")]
+    pub open: f32,
+    #[serde(default = "tenth")]
+    pub from: f32,
+    #[serde(default)]
+    pub cards: u8,
+    #[serde(default = "one")]
+    pub air: f32,
+    #[serde(default)]
+    pub extra: [f32; 4],
+    /// Ropes of liquid round it.
+    #[serde(default)]
+    pub coil: Option<Coil>,
+    /// The charge on it and round it.
+    #[serde(default)]
+    pub plasma: Option<Plasma>,
+}
+
+/// A blade charged with plasma (`levin-edge/{blade,air}.wesl`): white in its
+/// middle, then the mid colour, then the outer one. Colours are linear and may
+/// go past 1; the light of all three is added to what is behind it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Plasma {
+    /// How many times brighter than white the middle of the blade and of each
+    /// arc is: past about 1.5 it blooms.
+    pub core_hdr_intensity: f32,
+    pub core_color: [f32; 3],
+    /// The arcs and the wisps on the steel.
+    pub mid_color: [f32; 3],
+    /// The soft fringe.
+    pub outer_color: [f32; 3],
+    /// How fast the wisps run from heel to tip (1 as made).
+    pub scroll_speed: f32,
+    /// Half an arc's white middle at its root (m).
+    pub arc_thickness: f32,
+    /// How far the plasma stands off the steel (m).
+    pub blade_envelope_radius: f32,
+    /// How many arcs at most at a time.
+    pub arcs: u8,
+    /// How far one reaches from the blade, at least and at most (m, on a
+    /// dagger).
+    pub arc_reach: [f32; 2],
+    /// They come in bursts, a new pattern each time: how many flashes one
+    /// has, how long a flash lasts, the dark between two of them and the dark
+    /// after the last (s), and how uneven that rest is (0: a steady beat, 1:
+    /// from none to twice as long).
+    pub arc_flashes: u8,
+    pub arc_flash_seconds: f32,
+    pub arc_gap_seconds: f32,
+    pub arc_rest_seconds: f32,
+    pub arc_rest_random: f32,
+    /// 1: all arcs flash at once; 0: each on its own clock.
+    pub arc_together: f32,
+    /// How many times a second an arc changes its fine shape while it shows
+    /// (0: it holds), how crooked it is and how long its limbs are (1 as made).
+    pub arc_snap: f32,
+    pub arc_jagged: f32,
+    pub arc_branches: f32,
+    /// The glow round the blade: 0 in thin licks, 1 even and soft; and how
+    /// bright it is (1 as made).
+    pub glow_softness: f32,
+    pub glow_brightness: f32,
+}
+
+impl Plasma {
+    /// As the shaders read it: core and its brightness, mid and the speed,
+    /// outer and the arcs' thickness, then the envelope, the arcs' reach and
+    /// flashes, and the rest in the order of the fields.
+    pub(crate) fn uniform(plasma: Option<Self>) -> [Vec4; 7] {
+        plasma.map_or([Vec4::ZERO; 7], |p| {
+            [
+                Vec3::from(p.core_color).extend(p.core_hdr_intensity),
+                Vec3::from(p.mid_color).extend(p.scroll_speed),
+                Vec3::from(p.outer_color).extend(p.arc_thickness),
+                Vec4::new(
+                    p.blade_envelope_radius,
+                    p.arc_reach[0],
+                    p.arc_reach[1],
+                    f32::from(p.arc_flashes),
+                ),
+                Vec4::new(
+                    p.arc_flash_seconds,
+                    p.arc_gap_seconds,
+                    p.arc_rest_seconds,
+                    p.arc_rest_random,
+                ),
+                Vec4::new(p.arc_together, p.arc_snap, p.arc_jagged, p.arc_branches),
+                Vec4::new(p.glow_softness, p.glow_brightness, 0.0, 0.0),
+            ]
+        })
+    }
+}
+
+/// Ropes of liquid round a blade (`weapon_glow/coil.rs`). Sizes are in parts
+/// of the blade's width.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Coil {
+    /// How many: the first is the heaviest.
+    pub strands: u8,
+    /// How often one goes round a blade six times as long as wide, more on a
+    /// slimmer one; 0: it lies along the blade.
+    pub turns: f32,
+    /// How far it stands off the edges, and how thick it is.
+    pub radius: f32,
+    pub thickness: f32,
+    /// Where it begins and ends along the blade (0 the heel, 1 the tip).
+    pub from: f32,
+    #[serde(default = "whole")]
+    pub to: f32,
+    /// How often it is torn through, how far its threads part, and how many
+    /// tongues and drops it throws.
+    #[serde(default = "one")]
+    pub torn: f32,
+    #[serde(default = "one")]
+    pub braid: f32,
+    #[serde(default = "one")]
+    pub spray: f32,
+    /// Over 0 it is no rope but slime lying this thick on the blade from one
+    /// edge (`weapon_glow/slime.rs`), and how many strings hang from it.
+    #[serde(default)]
+    pub slab: f32,
+    #[serde(default)]
+    pub strings: u8,
+    /// The light in it, how clear it is, how fast it runs, how far it drips.
+    #[serde(default = "one")]
+    pub light: f32,
+    #[serde(default = "one")]
+    pub clear: f32,
+    #[serde(default = "one")]
+    pub flow: f32,
+    #[serde(default = "one")]
+    pub drip: f32,
+}
+
+impl Coil {
+    /// Every number of it, what its mesh depends on first.
+    pub(crate) fn numbers(&self) -> [(&'static str, f32, f32, f32); 15] {
+        [
+            ("strands", f32::from(self.strands), 1.0, 4.0),
+            ("turns", self.turns, 0.0, 5.0),
+            ("radius", self.radius, 0.0, 1.0),
+            ("thickness", self.thickness, 0.04, 0.6),
+            ("from", self.from, 0.0, 0.9),
+            ("to", self.to, 0.1, 1.0),
+            ("torn", self.torn, 0.0, 3.0),
+            ("braid", self.braid, 0.0, 3.0),
+            ("spray", self.spray, 0.0, 3.0),
+            ("slab", self.slab, 0.0, 0.3),
+            ("strings", f32::from(self.strings), 0.0, 6.0),
+            ("light", self.light, 0.0, 4.0),
+            ("clear", self.clear, 0.0, 4.0),
+            ("flow", self.flow, 0.0, 4.0),
+            ("drip", self.drip, 0.0, 4.0),
+        ]
+    }
+}
+
+const fn tall() -> f32 {
+    0.38
+}
+const fn long() -> f32 {
+    4.0
+}
+const fn open() -> f32 {
+    0.42
+}
+const fn tenth() -> f32 {
+    0.1
+}
+
+/// The most cards a coat has: Thunder Vein's six bolts of 24 pieces each.
+const MAX_CARDS: u8 = 240;
+const MAX_ARCS: u8 = 24;
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
 /// its own pace about `speed` turns a second, `radius` metres out, drifting
@@ -288,7 +567,8 @@ pub(crate) struct Lean {
 
 /// A glow's trail: ribbon emitters drawn like a weapon swing's wake (ADR
 /// 0144), their sizes and offsets in blade lengths, while the tip moves at
-/// least `speed` m/s beside its bearer: a swing, not a run (ADR 0196).
+/// least `speed` m/s beside its bearer in a strike of its hand: never at a
+/// run (ADR 0200).
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct TrailFile {
@@ -312,6 +592,7 @@ pub(crate) struct Glow {
     pub rim: f32,
     pub halo: f32,
     pub halo_width: f32,
+    pub air: AirFile,
     pub cover: f32,
     pub torn: f32,
     pub flow: f32,
@@ -325,8 +606,9 @@ pub(crate) struct Glow {
     pub drift: f32,
     pub light: Option<GlowLight>,
     /// Each list's emitters, and from and to along the blade.
-    pub shed: Vec<(Vec<u16>, [f32; 2])>,
+    pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
     pub studs: Option<Studs>,
+    pub coat: Option<Coat>,
     pub orbit: Option<Orbit>,
     pub strike: Option<Strike>,
 }
@@ -492,6 +774,34 @@ pub(crate) fn check(
             -MAX_DRIFT,
             MAX_DRIFT,
         );
+        for (name, metres) in [
+            ("side", glow.air.side),
+            ("down", glow.air.down),
+            ("up", glow.air.up),
+        ] {
+            range(errors, &format!("{at}.air.{name}"), metres, 0.0, MAX_ROOM);
+        }
+        if glow.air.form != AirForm::Haze && glow.air.side <= 0.0 {
+            errors.push(format!(
+                "{PATH}: `{at}.air`: a form other than a haze needs room at its `side`"
+            ));
+        }
+        range(
+            errors,
+            &format!("{at}.air.skin"),
+            glow.air.skin,
+            0.0,
+            MAX_SKIN,
+        );
+        range(errors, &format!("{at}.air.wide"), glow.air.wide, 0.0, 1.0);
+        for place in glow.air.at {
+            range(errors, &format!("{at}.air.at"), place, 0.0, 1.0);
+        }
+        if glow.air.form.wears_skin() != (glow.air.skin > 0.0) {
+            errors.push(format!(
+                "{PATH}: `{at}.air.skin`: `clots`, `arcs` and `shards` wear one, the others none"
+            ));
+        }
         check_more(&at, glow, emitters, errors);
         let Some(trail) = &glow.trail else {
             continue;
@@ -503,7 +813,7 @@ pub(crate) fn check(
             0.0,
             MAX_TRAIL_SPEED,
         );
-        if trail.emit.is_empty() || trail.emit.len() > fx_data::MAX_EMITTERS {
+        if trail.emit.len() > fx_data::MAX_EMITTERS || trail.emit.is_empty() {
             errors.push(format!(
                 "{PATH}: `{at}.trail.emit` names {} emitters; 1 to {}",
                 trail.emit.len(),
@@ -594,6 +904,75 @@ fn check_more(
             }
         }
     }
+    if let Some(coat) = &glow.coat {
+        for (name, value, low, high) in [
+            ("light", coat.light, 0.0, 10.0),
+            ("edge", coat.edge, 0.0, 10.0),
+            ("relief", coat.relief, 0.0, 10.0),
+            ("depth", coat.depth, 0.0, 10.0),
+            ("fringe", coat.fringe, 0.0, 10.0),
+            ("reach", coat.reach, 0.0, 4.0),
+            ("tall", coat.tall, 0.05, 3.0),
+            ("long", coat.long, 0.5, 16.0),
+            ("open", coat.open, 0.0, 1.5),
+            ("from", coat.from, 0.0, 0.9),
+            ("air", coat.air, 0.0, 10.0),
+            ("cards", f32::from(coat.cards), 0.0, f32::from(MAX_CARDS)),
+            ("extra", coat.extra[0], -20.0, 20.0),
+            ("extra", coat.extra[1], -20.0, 20.0),
+            ("extra", coat.extra[2], -20.0, 20.0),
+            ("extra", coat.extra[3], -20.0, 20.0),
+        ] {
+            range(errors, &format!("{at}.coat.{name}"), value, low, high);
+        }
+        if let Some(plasma) = &coat.plasma {
+            let at = format!("{at}.coat.plasma");
+            for (name, value, low, high) in [
+                ("core_hdr_intensity", plasma.core_hdr_intensity, 0.0, 40.0),
+                ("scroll_speed", plasma.scroll_speed, 0.0, 20.0),
+                ("arc_thickness", plasma.arc_thickness, 0.0002, 0.03),
+                ("arcs", f32::from(plasma.arcs), 0.0, f32::from(MAX_ARCS)),
+                ("arc_reach", plasma.arc_reach[0], 0.0, 2.0),
+                ("arc_reach", plasma.arc_reach[1], 0.0, 2.0),
+                ("arc_flashes", f32::from(plasma.arc_flashes), 1.0, 12.0),
+                ("arc_flash_seconds", plasma.arc_flash_seconds, 0.02, 2.0),
+                ("arc_gap_seconds", plasma.arc_gap_seconds, 0.0, 2.0),
+                ("arc_rest_seconds", plasma.arc_rest_seconds, 0.0, 10.0),
+                ("arc_rest_random", plasma.arc_rest_random, 0.0, 1.0),
+                ("arc_together", plasma.arc_together, 0.0, 1.0),
+                ("arc_snap", plasma.arc_snap, 0.0, 60.0),
+                ("arc_jagged", plasma.arc_jagged, 0.0, 4.0),
+                ("arc_branches", plasma.arc_branches, 0.0, 4.0),
+                ("glow_softness", plasma.glow_softness, 0.0, 1.0),
+                ("glow_brightness", plasma.glow_brightness, 0.0, 10.0),
+                (
+                    "blade_envelope_radius",
+                    plasma.blade_envelope_radius,
+                    0.005,
+                    0.3,
+                ),
+            ] {
+                range(errors, &format!("{at}.{name}"), value, low, high);
+            }
+            for (name, color) in [
+                ("core_color", plasma.core_color),
+                ("mid_color", plasma.mid_color),
+                ("outer_color", plasma.outer_color),
+            ] {
+                for value in color {
+                    range(errors, &format!("{at}.{name}"), value, 0.0, 10.0);
+                }
+            }
+        }
+        if let Some(coil) = &coat.coil {
+            for (name, value, low, high) in coil.numbers() {
+                range(errors, &format!("{at}.coat.coil.{name}"), value, low, high);
+            }
+            if coil.from >= coil.to {
+                errors.push(format!("{PATH}: `{at}.coat.coil`: `from` is past `to`"));
+            }
+        }
+    }
     if let Some(studs) = &glow.studs {
         let at = format!("{at}.studs");
         check_list(
@@ -679,7 +1058,7 @@ fn check_more(
 fn lists(glow: &GlowFile) -> impl Iterator<Item = &Vec<String>> {
     glow.trail
         .iter()
-        .map(|trail| &trail.emit)
+        .flat_map(|trail| [&trail.emit])
         .chain(glow.shed.iter().map(|shed| &shed.emit))
         .chain(glow.studs.iter().map(|studs| &studs.emit))
         .chain(glow.orbit.iter().map(|orbit| &orbit.emit))
@@ -731,6 +1110,7 @@ pub(crate) fn resolve(
                 rim: file.rim,
                 halo: file.halo,
                 halo_width: file.halo_width,
+                air: file.air,
                 cover: file.cover,
                 torn: file.torn,
                 flow: file.flow,
@@ -752,8 +1132,9 @@ pub(crate) fn resolve(
                 shed: file
                     .shed
                     .iter()
-                    .map(|shed| (ids(&shed.emit), [shed.from, shed.to]))
+                    .map(|shed| (ids(&shed.emit), [shed.from, shed.to], shed.fog))
                     .collect(),
+                coat: file.coat,
                 studs: file.studs.as_ref().map(|studs| Studs {
                     emit: ids(&studs.emit),
                     count: studs.count as usize,

@@ -681,6 +681,25 @@ impl Controller {
         self.swinging.pose()
     }
 
+    /// Whether it strikes now with the weapon in `side`'s hand: its weapon
+    /// move is at its cut or just past it, the blade still flying, or it
+    /// plays the kit's plain strike.
+    pub(crate) fn strikes(&self, side: held_weapon::Hand) -> bool {
+        match self.swing() {
+            Some(pose) => {
+                let (from, to) = pose.swing.cut;
+                pose.swing.hand == side && (from..=to + 0.12).contains(&pose.time)
+            }
+            None => {
+                let strike = self.nodes.get(Clip::Attack as usize);
+                self.current == Some(Clip::Attack)
+                    || self
+                        .masked()
+                        .any(|(node, weight)| Some(&node) == strike && weight > 0.3)
+            }
+        }
+    }
+
     /// Whether it carries the stances and the pair of cuts as well.
     pub(crate) fn stands(&self) -> bool {
         self.nodes.len() == Clip::ALL.len()
@@ -2127,6 +2146,41 @@ mod tests {
     fn kit(clips: usize) -> Controller {
         let nodes = (0..clips).map(AnimationNodeIndex::new).collect();
         Controller::new_for(1, crate::character::QUATERNIUS_FEMALE.timing, nodes)
+    }
+
+    /// An infusion trails only then (ADR 0200): a run carries a blade as
+    /// fast as some swings.
+    #[test]
+    fn a_body_strikes_with_the_hand_that_cuts_and_never_by_running() {
+        use crate::spell_vfx::Gesture;
+        use held_weapon::Hand::{Left, Right};
+        let at = |x: f32, tick, clip| {
+            let mut sample = sample(Vec3::X * x, tick);
+            sample.gesture = Some(Gesture { tick: 5, clip });
+            sample
+        };
+        let mut body = kit(Clip::ALL.len());
+        for tick in 0..5 {
+            body.step(sample(Vec3::X * 0.2 * tick as f32, tick));
+            assert!(!body.strikes(Right) && !body.strikes(Left), "{tick}");
+        }
+        // The slash: only its own hand, and only about its cut.
+        let mut struck = Vec::new();
+        for tick in 5..60 {
+            body.step(at(0.8, tick, ClipName::DaggerSlash));
+            assert!(!body.strikes(Left), "{tick}");
+            struck.push(body.strikes(Right));
+        }
+        let some = struck.iter().filter(|&&strikes| strikes).count();
+        assert!((1..15).contains(&some), "{some}");
+        // The kit's plain strike has no cut of its own: all of it.
+        let mut body = kit(Clip::ALL.len());
+        for tick in 0..5 {
+            body.step(sample(Vec3::ZERO, tick));
+        }
+        let playback = body.step(at(0.0, 5, ClipName::Attack));
+        body.current = Some(playback.clip);
+        assert!(body.strikes(Right));
     }
 
     #[test]

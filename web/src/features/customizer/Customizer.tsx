@@ -1,5 +1,5 @@
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import {
   chosen,
   chosenVariant,
@@ -71,7 +71,7 @@ function Choices({
             type="button"
             role="radio"
             aria-checked={option.id === value}
-            className="customizer-choice"
+            className="customizer-choice kit-button kit-choice"
             onClick={() => onChange(option.id)}
           >
             {option.label}
@@ -419,7 +419,9 @@ export function Stage() {
         const pitch = drag.current.pitch + ((e.clientY ?? 0) - drag.current.y) * 0.004;
         preview.set({
           ...preview.get(),
-          yaw: drag.current.yaw + (e.clientX - drag.current.x) * 0.01,
+          // The same way round as the ordinary camera: the scene follows the
+          // hand.
+          yaw: drag.current.yaw - (e.clientX - drag.current.x) * 0.01,
           pitch: Math.min(PREVIEW_PITCH_LIMIT, Math.max(-PREVIEW_PITCH_LIMIT, pitch)),
         });
       }}
@@ -442,19 +444,19 @@ export function Stage() {
       }}
     >
       {status === "loading" && (
-        <p className="customizer-badge" role="status">
+        <p className="customizer-badge kit-plate" role="status">
           Updating…
         </p>
       )}
       {status === "failed" && (
-        <p className="customizer-badge" role="alert">
+        <p className="customizer-badge kit-plate" role="alert">
           That option could not be shown.
         </p>
       )}
-      <div className="customizer-view" role="group" aria-label="View">
+      <div className="customizer-view kit-plate" role="group" aria-label="View">
         <button
           type="button"
-          className="customizer-view-button"
+          className="customizer-view-button kit-pick"
           aria-label="Turn left"
           onClick={() => preview.set({ ...view, yaw: view.yaw - Math.PI / 4 })}
         >
@@ -462,7 +464,7 @@ export function Stage() {
         </button>
         <button
           type="button"
-          className="customizer-view-button"
+          className="customizer-view-button kit-pick"
           aria-pressed={view.zoom < 0.5}
           onClick={() => preview.set({ ...view, zoom: 0 })}
         >
@@ -470,7 +472,7 @@ export function Stage() {
         </button>
         <button
           type="button"
-          className="customizer-view-button"
+          className="customizer-view-button kit-pick"
           aria-pressed={view.zoom >= 0.5}
           onClick={() => preview.set({ ...view, zoom: 1 })}
         >
@@ -478,7 +480,7 @@ export function Stage() {
         </button>
         <button
           type="button"
-          className="customizer-view-button"
+          className="customizer-view-button kit-pick"
           aria-label="Turn right"
           onClick={() => preview.set({ ...view, yaw: view.yaw + Math.PI / 4 })}
         >
@@ -512,15 +514,19 @@ export function Customizer() {
   return (
     <div className="customizer">
       <Stage />
-      <aside className="customizer-panel" aria-label="Appearance" data-keyboard-owner="true">
-        <header className="customizer-header">
+      <aside
+        className="customizer-panel kit-panel"
+        aria-label="Appearance"
+        data-keyboard-owner="true"
+      >
+        <header className="customizer-header kit-header">
           <div>
             <h2>Appearance</h2>
             <p className="customizer-summary">{describe(kit, look)}</p>
           </div>
-          <Button variant="ghost" color="gray" aria-label="Close appearance" onClick={close}>
+          <button type="button" className="kit-close" aria-label="Close appearance" onClick={close}>
             ×
-          </Button>
+          </button>
         </header>
         <div className="customizer-tabs" role="tablist" aria-label="Customization">
           {tabs.map(([id, label]) => (

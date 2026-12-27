@@ -15,6 +15,23 @@ use std::collections::HashMap;
 pub(crate) struct PropModels(HashMap<String, Handle<WorldAsset>>);
 
 impl PropModels {
+    /// Lets go of every model, with the map that placed them.
+    pub(crate) fn clear(&mut self) {
+        self.0.clear();
+    }
+    /// How many of the models have loaded (or failed), of how many.
+    pub(crate) fn progress(&self, server: &AssetServer) -> (usize, usize) {
+        let done = |handle: &Handle<WorldAsset>| {
+            server
+                .get_recursive_dependency_load_state(handle.id())
+                .is_some_and(|state| state.is_failed())
+                || server.is_loaded_with_dependencies(handle.id())
+        };
+        (
+            self.0.values().filter(|handle| done(handle)).count(),
+            self.0.len(),
+        )
+    }
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.0.len()

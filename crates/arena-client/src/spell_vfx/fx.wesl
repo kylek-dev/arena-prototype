@@ -50,6 +50,8 @@ struct VertexOutput {
 // grid for UVs that wrap inside its cells.
 const SHEET_TOP: f32 = 5.0;
 const TILED: u32 = 128u;
+// As in `fx/tongue.rs`: a tongue of flame, which reads no sprite.
+const FLAME: u32 = 64u;
 
 @vertex
 fn vertex(v: Vertex) -> VertexOutput {
@@ -87,6 +89,43 @@ fn flipbook(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, layer: i32, sheet: vec4
     return mix(a, b, f32(sheet.w) / 255.0);
 }
 
+// The second byte of `sheet` that asks for `torn`: `fx/torn.rs` too.
+const TORN: u32 = 2u;
+
+// A sheet of streaks torn open where it dissolves (`paint = "torn"`): `uv.x`
+// runs from its tail to its head and `uv.y` in from its outer edge; `a` is
+// the smooth noise there, and `dx` and `dy` its UVs' screen gradients. The
+// inside is dark and frays into shreds, the outer part is lit in streaks,
+// and `hot` lies along the lip near the head and round each tear. The
+// thresholds of the tear, its rim and the hard step across are slashfx's
+// (MIT, Copyright (c) 2026 KanghyuckMoon; fx/slashfx-LICENSE.txt).
+@if(!WARP)
+fn torn(in: VertexOutput, a: f32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let finer = vec2<f32>(1.6, 2.7);
+    let b = textureSampleGrad(layers, layers_sampler, in.noise_uv * finer + vec2<f32>(0.37, 0.61), 0, dx * finer, dy * finer).r;
+    let u = in.uv.x;
+    let v = in.uv.y;
+    // The noise keeps to the middle of its range; spread over all of it.
+    let tear = clamp((0.5 * a + 0.5 * b - 0.2) / 0.52, 0.0, 1.0);
+    let ragged = v + (a - 0.5) * 0.25;
+    // It opens with age, inward from the lip, toward the tail and in a
+    // ragged line at the blade.
+    let open = 0.62 * smoothstep(0.30, 1.0, ragged) + 0.22 * (1.0 - u)
+        + 0.9 * smoothstep(0.95, 1.0, u + (b - 0.5) * 0.14);
+    let gap = tear - mix(-0.02, 1.04, in.params.y) - open;
+    let keep = smoothstep(-0.03, 0.03, gap) * smoothstep(0.0, 0.03, v);
+    let rim = 1.0 - smoothstep(0.0, 0.09, gap);
+    let outer = 1.0 - smoothstep(0.40, 0.46, ragged);
+    let lip = (1.0 - smoothstep(0.12, 0.34, v + (b - 0.5) * 0.4)) * smoothstep(0.35, 0.95, u) * f32(in.sheet.z) / 255.0;
+    // Lit along the streaks, and thinner between them.
+    let streak = smoothstep(0.54, 0.74, b);
+    let light = 0.05 + (0.15 + 0.8 * outer) * streak;
+    let colour = in.body.rgb * light + in.hot.rgb * (lip + rim * in.hot.a);
+    let thick = mix(0.85, 1.0, smoothstep(0.0, 0.3, gap));
+    let coverage = clamp(keep * thick * in.body.a, 0.0, 1.0);
+    return vec4<f32>(colour * coverage, coverage * min(in.params.w, 1.0));
+}
+
 // The farthest a warp bends, as a share of the view's height.
 @if(WARP) const BEND_LIMIT: f32 = 0.12;
 
@@ -101,6 +140,99 @@ fn behind(frag: vec2<f32>, bend: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> vec
     let uv = (frag + away - view.viewport.xy) / view.viewport.zw;
     let inside = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
     return textureSampleLevel(view_transmission_texture, view_transmission_sampler, inside, 0.0).rgb;
+}
+
+// Smooth noise, 0 to 1, and three octaves of it, for the flames.
+fn grain(p: vec2<f32>) -> f32 {
+    let i = floor(p);
+    let f = p - i;
+    let u = f * f * (3.0 - 2.0 * f);
+    let corners = vec4<f32>(
+        scatter(i), scatter(i + vec2<f32>(1.0, 0.0)),
+        scatter(i + vec2<f32>(0.0, 1.0)), scatter(i + vec2<f32>(1.0, 1.0)),
+    );
+    let level = mix(corners.xz, corners.yw, u.x);
+    return mix(level.x, level.y, u.y);
+}
+
+// A corner's own number, 0 to 1, from whole numbers, so that no grid shows
+// however long the fire has climbed.
+fn scatter(p: vec2<f32>) -> f32 {
+    var q = vec2<u32>(vec2<i32>(p)) * vec2<u32>(1664525u, 22695477u) + vec2<u32>(1013904223u);
+    q.x += q.y * 1664525u;
+    q.y += q.x * 1664525u;
+    q ^= q >> vec2<u32>(16u);
+    q.x += q.y * 1664525u;
+    return f32((q.x ^ (q.x >> 16u)) & 0xffffu) / 65535.0;
+}
+
+fn billow(p: vec2<f32>) -> f32 {
+    return grain(p) * 0.55
+        + grain(vec2<f32>(p.x * 2.1 + 3.7 - p.y * 0.3, p.y * 2.1 + 1.3)) * 0.29
+        + grain(vec2<f32>(p.x * 4.3 + 9.1, p.y * 4.3 + 5.2 + p.x * 0.4)) * 0.16;
+}
+
+// A tongue of flame at `at` (-1 to 1 across it, 0 at its root to 1 at its
+// tip), all worked out from numbers: sheets of fire climb it, curl more
+// the higher they are, split along the flow and tear off at the tip. Gaps
+// that climb faster than the fire bite holes and ragged edges in it and
+// leave soot, dark and thin. Dark red where the fire thins out, the body's
+// colour inside, hot only in the heart.
+// No texture and no derivative (it is read inside a branch): `span` is how
+// much of `at` a pixel covers, and fibres finer than that are left out.
+fn flame(at: vec2<f32>, seed: f32, clock: f32, size: vec2<f32>, body: vec4<f32>, hot: vec3<f32>, cover: f32, span: vec2<f32>) -> vec4<f32> {
+    let h = clamp(at.y, 0.0, 1.0);
+    let s = seed * 37.1;
+    let across = at.x * size.y * 0.5;
+    let up = h * size.x;
+    let climb = clock * 1.9;
+    let slow = vec2<f32>(across * 5.5 + s, up * 4.2 - climb * 2.6);
+    let curl = grain(slow) * 0.66 + grain(slow * 2.3 + vec2<f32>(3.7, 1.3)) * 0.34 - 0.5;
+    let axis = at.x + curl * (0.5 + 2.1 * h);
+    // However the rest falls out, nothing burns this far from its axis: a
+    // third of the strip, and its costliest noise. What bites it only takes.
+    let wide = 0.16 + 0.5 * smoothstep(0.0, 0.3, h) - 0.46 * smoothstep(0.4, 1.0, h);
+    let most = 0.62 + 0.12 - 0.62 * pow(h, 1.5) + 0.5 * (1.26 + 1.8 * h);
+    if most - 0.62 * abs(axis) / wide < -0.3 || abs(at.x) >= 1.0 || h >= 1.0 {
+        return vec4<f32>(0.0);
+    }
+    let sway = grain(slow + vec2<f32>(17.0, 9.0)) - 0.5;
+    let pixel = max(span.x * size.y * 0.5, span.y * size.x);
+    let fibres_show = 1.0 - smoothstep(0.35, 0.8, pixel * 95.0);
+    // Small eddies fray what the broad curl leaves smooth.
+    var eddy = 0.0;
+    if fibres_show > 0.0 {
+        eddy = (grain(vec2<f32>(axis * size.y * 24.0 + s * 3.1, up * 15.0 - climb * 9.5)) - 0.5) * fibres_show;
+    }
+    let along = axis * size.y + eddy * (0.012 + 0.05 * h);
+    let strands = billow(vec2<f32>(along * 13.0 + s, up * 4.6 - climb * 4.4 + sway * 1.8));
+    let threads = grain(vec2<f32>(along * 34.0 + s * 1.7, up * 11.0 - climb * 8.0 + curl * 3.0));
+    let fuel = (1.0 - abs(axis) / wide) * 0.62 + 0.12 - 0.62 * pow(h, 1.5)
+        + (strands - 0.5) * (1.1 + 1.5 * h) + (threads - 0.5) * (0.16 + 0.3 * h);
+    let gaps = grain(vec2<f32>(along * 21.0 + s * 2.3 + sway * 2.0, up * 8.5 - climb * 7.2 + curl * 4.0));
+    let crumbs = grain(vec2<f32>(along * 58.0 + s * 0.7 + sway * 3.0, up * 26.0 - climb * 15.0));
+    // Fibres along the flow, between them the dark.
+    var fibres = 0.5;
+    if fibres_show > 0.0 {
+        let lie = along * 0.85 + across * 0.35;
+        let fine = grain(vec2<f32>(lie * 95.0 + s * 0.7, up * 9.0 - climb * 9.0)) * 0.6
+            + grain(vec2<f32>(lie * 170.0 + s, up * 17.0 - climb * 13.0)) * 0.4;
+        fibres = mix(0.5, fine, fibres_show);
+    }
+    // From afar, where they blur together, the fire keeps its body.
+    let torn = fuel + 0.06 + 0.14 * (1.0 - fibres_show) - smoothstep(0.44, 0.76, gaps) * (0.22 + h) - (crumbs - 0.42) * (0.25 + 0.7 * h)
+        - (0.62 - fibres) * (0.45 + 0.5 * h);
+    let inside = smoothstep(0.0, 0.16, h) * (1.0 - smoothstep(0.8, 1.0, h))
+        * (1.0 - smoothstep(0.78, 1.0, abs(at.x))) * body.a;
+    let solid = smoothstep(0.0, 0.07, torn) * inside;
+    let air = smoothstep(-0.3, 0.05, torn) * 0.06 * inside;
+    let soot = smoothstep(-0.12, 0.14, fuel) * inside * (0.8 - 0.35 * h);
+    let heat = clamp(torn * (1.0 - 0.6 * h) + (strands - 0.5) * 0.95 + (fibres - 0.5) * 0.95 + 0.05, 0.0, 1.0);
+    let skin = body.rgb * vec3<f32>(0.09, 0.03, 0.05);
+    let colour = mix(mix(skin, body.rgb, smoothstep(0.04, 0.42, heat)), hot, smoothstep(0.42, 0.98, heat));
+    // Soot is what the gaps left: next to black, and only where no fire is.
+    let dark = soot * (1.0 - solid);
+    return vec4<f32>(colour * solid + body.rgb * (air + dark * 0.006), solid * cover + dark);
 }
 
 @fragment
@@ -134,14 +266,32 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let uv = in.uv + shift;
     let dx = dpdx(uv);
     let dy = dpdy(uv);
+    let span = fwidth(in.uv);
+    @if(!WARP)
+    let along = dpdx(in.noise_uv);
+    @if(!WARP)
+    let down = dpdy(in.noise_uv);
+    // Only after every gradient: browsers refuse one taken past a branch.
+    @if(!WARP)
+    {
+        if in.sheet.x == 0u && in.sheet.y == TORN {
+            return torn(in, noise.r, along, down);
+        }
+    }
     var sprite: vec4<f32>;
     var lit = 1.0;
-    if in.sheet.x == 0u {
+    if in.sheet.x == 0u || in.sheet.x == FLAME {
         sprite = textureSampleGrad(layers, layers_sampler, uv, layer, dx, dy);
     } else {
         sprite = flipbook(uv, dx, dy, layer, in.sheet);
         // Light on paint only: what adds light has none falling on it.
         lit = mix(1.0, sprite.b, painted);
+    }
+
+    // After every read of a texture: Chrome refuses one behind a return that
+    // not all pixels take.
+    if in.sheet.x == FLAME {
+        return flame(in.uv, in.noise_uv.x, in.noise_uv.y, in.params.yz, in.body, in.hot.rgb, in.params.w, span);
     }
 
     // Erosion: the sprite's own erosion map (green) roughened by the

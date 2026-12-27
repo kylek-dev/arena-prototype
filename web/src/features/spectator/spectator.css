@@ -24,20 +24,17 @@
 
 .spectator-team-head {
   padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 700;
+  font-family: var(--font-display);
+  font-size: 13px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border-radius: var(--radius-2);
-  background: color-mix(in srgb, var(--pal-night-2) 88%, transparent);
-  border: 1px solid var(--gray-7);
 }
 
-.spectator-team.team-a .spectator-team-head {
+.overlay-theme .spectator-team.team-a .spectator-team-head {
   color: var(--pal-sky-6);
 }
 
-.spectator-team.team-b .spectator-team-head {
+.overlay-theme .spectator-team.team-b .spectator-team-head {
   color: var(--pal-ember-5);
   text-align: right;
 }
@@ -87,10 +84,6 @@
   justify-items: center;
   max-width: calc(100vw - 32px);
   padding: 10px 14px;
-  background: color-mix(in srgb, var(--pal-night-2) 92%, transparent);
-  border: 1px solid var(--gray-7);
-  border-radius: var(--radius-4);
-  box-shadow: var(--shadow-5);
 }
 
 .spectator-bar-status {
@@ -102,13 +95,9 @@
 }
 
 .spectator-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-2);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  background: var(--pal-sky-1);
   color: var(--pal-sky-6);
-  border: 1px solid var(--pal-sky-3);
 }
 
 .spectator-view-label {
@@ -116,6 +105,13 @@
   color: var(--pal-night-12);
 }
 
+/* The camera in use, lit in a plain rim (gold is its text); the ornate corners need more
+   height than these have. */
+.overlay-theme .spectator-bar-actions .kit-button[aria-pressed="true"] {
+  --kit-face: var(--kit-button-hover);
+  color: var(--pal-gold-5);
+  border-image: var(--kit-face) var(--kit-button-slice) / var(--kit-button-width) round stretch;
+}
 .spectator-bar-actions {
   display: flex;
   flex-wrap: wrap;

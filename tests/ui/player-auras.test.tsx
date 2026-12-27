@@ -72,8 +72,8 @@ it("shows the player's buffs and debuffs in their own sections only while there 
   const [clout] = within(debuffs).getAllByRole("img");
   expect(clout.dataset.control).toBe("stun");
   expect(clout.textContent).toContain("1.4");
-  // 42 of 61 tick windows left: about 31% spent.
-  expect(Number.parseFloat(clout.style.getPropertyValue("--aura-spent"))).toBeCloseTo(31.1, 0);
+  // 42 of 61 tick windows left: about 31% spent, drawn in steps of 2 (ADR 0204).
+  expect(Number.parseFloat(clout.style.getPropertyValue("--aura-spent"))).toBe(32);
   show([quicken]);
   expect(screen.queryByRole("group", { name: "Your debuffs" })).toBeNull();
   // Spectating: none of the player's sections.

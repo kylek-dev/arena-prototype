@@ -64,8 +64,8 @@ import random
 import struct
 import sys
 
+import bpy  # first: the pip build only finds bmesh once it is loaded
 import bmesh
-import bpy
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 
@@ -668,6 +668,58 @@ def broken_dome():
     return Facets(faces, (0.0, 0.0, 0.0))
 
 
+def rock(name):
+    """A stone render_told.py carved and cut down, its baked light in the
+    `rubble` layer; smooth, for that light has its faces in it."""
+    with open("target/vfx-cache/told/rocks.json", encoding="utf-8") as file:
+        faces = json.load(file)[name]
+    corners, uvs = [], []
+    for face in faces:
+        for x, y, z, u, v in face:
+            corners.append((x, y, z))
+            uvs.append((u, 1.0 - v))  # the exporter counts V from the top
+    return Facets([[(p, uv) for p, uv in zip(corners[i:i + 3], uvs[i:i + 3])] for i in range(0, len(corners), 3)])
+
+
+def pour():
+    """What runs out of a chest: out over its front (-Z) and down to the
+    floor 1.3 below, spreading there; two sheets, one bowed the other way,
+    so it has a side from every side. U runs down it, a tile a metre."""
+    faces = []
+    steps, across = 14, 4
+    way = [(0.0, 0.02), (0.02, -0.07), (-0.10, -0.15), (-0.34, -0.185), (-0.70, -0.20), (-1.05, -0.22), (-1.24, -0.28), (-1.285, -0.46), (-1.29, -0.72)]
+    def on(t):
+        t *= len(way) - 1
+        i = min(int(t), len(way) - 2)
+        f = t - i
+        return [a + (b - a) * f for a, b in zip(way[i], way[i + 1])]
+    for bow, wide in ((0.10, 1.0), (-0.05, 0.72)):
+        rows, uvs, gone, last = [], [], 0.0, None
+        for i in range(steps + 1):
+            t = i / steps
+            y, z = on(t)
+            gone += math.dist((y, z), last) if last else 0.0
+            last = (y, z)
+            half = wide * (0.10 + 0.05 * t + 0.20 * max(0.0, t - 0.72) / 0.28)
+            row, uv = [], []
+            for j in range(across + 1):
+                s = 2 * j / across - 1
+                flat = min(1.0, max(0.0, (1 - t) / 0.3))
+                row.append((half * s, y + 0.004 * (bow > 0), z - bow * (1 - s * s) * flat))
+                uv.append((gone + (0.37 if bow < 0 else 0.0), 0.16 + 0.68 * j / across))
+            rows.append(row)
+            uvs.append(uv)
+        faces += lattice(rows, uvs, closed=False)
+    return Facets(faces)
+
+
+def mat():
+    """A sheet on the floor, 1 across, its picture's top forward (-Z)."""
+    rows = [[(x / 4 - 0.5, 0.0, z / 4 - 0.5) for x in range(5)] for z in range(5)]
+    uvs = [[(x / 4, 1.0 - z / 4) for x in range(5)] for z in range(5)]
+    return Facets(lattice(rows, uvs, closed=False))
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -686,6 +738,12 @@ SHAPES = {
     "chunk": chunk,
     "broken_ring": broken_ring,
     "broken_dome": broken_dome,
+    "rock_a": lambda: rock("rock_a"),
+    "rock_b": lambda: rock("rock_b"),
+    "rock_c": lambda: rock("rock_c"),
+    "rock_d": lambda: rock("rock_d"),
+    "pour": pour,
+    "mat": mat,
 }
 
 

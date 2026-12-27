@@ -26,15 +26,20 @@ import {
   type Chord,
 } from "../bindings/model";
 import {
+  BAR_BACKGROUND,
   barLayout,
+  CAST_BAR_LIFT,
   clamp,
   DEFAULT_LAYOUT_GRID,
   GRID_SIZE,
   layout,
+  placeBars,
+  placedAt,
   unitFrameLayout,
   type Layout,
   type LayoutGrid,
 } from "../layout/model";
+import { cleanGap, cleanParts, isList, isPartFrame } from "../layout/frame-parts";
 import { DEFAULT_COOLDOWN_NUMBERS, type CooldownNumbers } from "../abilities/cooldown-presentation";
 import { DEFAULT_BAR_TEXT, type BarTextPreferences } from "../units/bar-text";
 import {
@@ -177,44 +182,40 @@ export type Profile = { id: string; name: string; config: Config };
 export type Preferences = { version: 1; active: string; profiles: Profile[] };
 export const MAX_PROFILES = 8;
 export function defaultConfig(): Config {
-  const bars = offerAbilities([newBar("bar-1")], KIT_ABILITIES);
+  const bars = placeBars(offerAbilities([newBar("bar-1")], KIT_ABILITIES));
   return {
     bars,
     bindings: defaults(bars),
     barsClass: DEFAULT_CLASS,
     classBars: {},
+    // Laid out so that nothing covers anything else, with a full 3v3 on
+    // screen, from 1280×720 up (tests/domain/default-layout.test.ts): the
+    // player's side on the left, the enemies' on the right, the bars at the
+    // bottom. The px keep frames that meet a fixed way apart on any screen.
     frames: {
-      player: unitFrameLayout(0.03, 0.04),
-      // Right of the 272 px player frame down to 1280 px wide, and below the
-      // top-centre queue bar (positions are fractions of the free space;
-      // tests/unit/default-layout.test.mjs checks 1280×720 to 1920×1080).
-      target: unitFrameLayout(0.32, 0.17),
-      // Left of the opponents list down to 1280 px wide.
-      focus: unitFrameLayout(0.68, 0.23),
-      opponents: unitFrameLayout(0.97, 0.24),
-      // Under the player frame (and the room for its second resource's
-      // trough), clear of it down to 1280×720 (tests/unit/default-layout.test.mjs).
-      team: unitFrameLayout(0.03, 0.4),
-      // Bottom right, above the launcher's row in the corner.
-      unitTooltip: layout(1, 0.86),
-      // Centred, just above the default action bar (y 0.92), down to 800×600.
-      castBar: layout(0.5, 0.78),
-      // Bottom-left corner, its own frame.
-      chat: layout(0, 1),
-      // A row of window buttons in the bottom-right corner, below the
-      // action bar's line (y 0.92) and the unit tooltip.
-      launcher: layout(1, 1),
-      // The player's buffs above their debuffs in the top-right corner,
-      // growing from the right (ADR 0064). Debuffs start low enough to clear
-      // two rows of buffs (53 px each with the time under the icon) at 800×600.
-      playerBuffs: layout(0.985, 0.02),
-      playerDebuffs: layout(0.985, 0.23),
-      // Centred, about a third of the way down: in sight while fighting,
-      // below the top-centre messages down to 800×600.
-      controlAlert: layout(0.5, 0.36),
-      // The FPS and latency display: off until the player turns it on;
-      // top, right of centre, clear of the frames and the queue bar.
-      performance: { ...layout(0.78, 0.005), visible: false },
+      player: unitFrameLayout(0, 0),
+      // Between the player and the middle, below the queue bar.
+      target: unitFrameLayout(0.272, 0.16),
+      // Left of the enemy frames' cast bars.
+      focus: placedAt(unitFrameLayout(0.85, 0.16), { x: -287, y: 0 }),
+      opponents: placedAt(unitFrameLayout(1, 0.41), { x: 0, y: 0 }, 0.9),
+      // Below the player's summons and the target's auras.
+      team: placedAt(unitFrameLayout(0, 0.4), { x: 0, y: 132 }, 0.9),
+      // In the bottom right corner, on the launcher.
+      unitTooltip: placedAt(layout(1, 1), { x: 0, y: -40 }, 0.85),
+      castBar: placedAt(layout(0.5, 1), { x: 0, y: -CAST_BAR_LIFT }),
+      chat: { ...layout(0, 1), fit: true },
+      launcher: placedAt(layout(1, 1), { x: 0, y: 0 }, 0.75),
+      // The player's buffs, two rows of them above their debuffs.
+      playerBuffs: placedAt(layout(1, 0), { x: 0, y: 0 }, 0.8),
+      playerDebuffs: placedAt(layout(1, 0), { x: 0, y: 88 }, 0.8),
+      // Above the middle, in sight while fighting.
+      controlAlert: placedAt(layout(0.5, 0.3), { x: 0, y: 138 }),
+      // Off until the player turns it on; beside the player frame.
+      performance: {
+        ...placedAt(layout(0, 0), { x: 284, y: 0 }, 0.8),
+        visible: false,
+      },
     },
     castBarAttached: false,
     arenaCastTarget: true,
@@ -235,12 +236,47 @@ export function defaultConfig(): Config {
     barText: { ...DEFAULT_BAR_TEXT },
     alerts: structuredClone(DEFAULT_ALERTS),
     controlAlert: { ...DEFAULT_CONTROL_ALERT },
-    nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE },
+    nameplateStyle: { ...DEFAULT_NAMEPLATE_STYLE, stacking: "stack" },
     cooldownNumbers: { ...DEFAULT_COOLDOWN_NUMBERS },
     layoutGrid: { ...DEFAULT_LAYOUT_GRID },
     offeredSpells: [...ABILITY_IDS],
     rites: [],
   };
+}
+/** The default places before ADR 0202. A profile saved then keeps to them:
+ * a frame it lacks goes where the rest of its layout expects it, and only
+ * new profiles and a reset take the new ones. */
+function earlierFrames(): Config["frames"] {
+  return {
+    player: unitFrameLayout(0.03, 0.04),
+    target: unitFrameLayout(0.32, 0.17),
+    focus: unitFrameLayout(0.68, 0.23),
+    opponents: unitFrameLayout(0.97, 0.24),
+    team: unitFrameLayout(0.03, 0.4),
+    unitTooltip: layout(1, 0.86),
+    castBar: layout(0.5, 0.78),
+    chat: layout(0, 1),
+    launcher: layout(1, 1),
+    playerBuffs: layout(0.985, 0.02),
+    playerDebuffs: layout(0.985, 0.23),
+    controlAlert: layout(0.5, 0.36),
+    performance: { ...layout(0.78, 0.005), visible: false },
+  };
+}
+const earlierBar = () => layout(0.5, 0.92, BAR_BACKGROUND);
+/** Whether any of a configuration stands at the default places of ADR 0202. */
+const usesDefaultPlaces = (c: Pick<Config, "frames" | "bars">) =>
+  Object.values(c.frames).some((l) => l.px) || c.bars.some((bar) => bar.layout.px);
+/** The default class's first bars, at the places `config`'s layout uses. */
+function firstBars(config: Config): Bar[] {
+  const bars = defaultConfig().bars;
+  return usesDefaultPlaces(config)
+    ? bars
+    : bars.map((bar, index) =>
+        index === 0
+          ? { ...bar, layout: earlierBar() }
+          : { ...bar, rows: 2, layout: { ...earlierBar(), x: 1 } },
+      );
 }
 export function initial(): Preferences {
   return {
@@ -257,11 +293,14 @@ const bool = (v: unknown, fallback: boolean) => (typeof v === "boolean" ? v : fa
 const oneOf = <T extends string>(v: unknown, values: readonly T[], fallback: T): T =>
   values.includes(v as T) ? (v as T) : fallback;
 const id = (v: unknown) => (typeof v === "string" && /^[a-zA-Z0-9_-]{1,64}$/.test(v) ? v : null);
-function cleanNameplateStyle(r: Record<string, unknown>): NameplateStyle {
+function cleanNameplateStyle(
+  r: Record<string, unknown>,
+  fallback: NameplateStyle["stacking"],
+): NameplateStyle {
   const d = DEFAULT_NAMEPLATE_STYLE;
   return {
     scale: num(r.scale, d.scale, NAMEPLATE_SCALE.min, NAMEPLATE_SCALE.max),
-    stacking: oneOf(r.stacking, ["overlap", "stack"], d.stacking),
+    stacking: oneOf(r.stacking, ["overlap", "stack"], fallback),
     enemyColor: oneOf(r.enemyColor, ["red", "orange", "purple"], d.enemyColor),
     friendlyColor: oneOf(r.friendlyColor, ["green", "blue", "teal"], d.friendlyColor),
     target: oneOf(r.target, ["orbit", "glow", "none"], d.target),
@@ -277,7 +316,9 @@ function cleanAlert(v: unknown, d: Alert): Alert {
     threshold: Math.round(t / ALERT_THRESHOLD.step) * ALERT_THRESHOLD.step,
   };
 }
-function cleanLayout(v: unknown, d: Layout): Layout {
+function cleanLayout(v: unknown, d: Layout, frame: FrameRole | null = null): Layout {
+  // A frame the save lacks is at its default, whole.
+  if (v === undefined) return structuredClone(d);
   const r = record(v);
   const l: Layout = {
     x: num(r.x, d.x, 0, 1),
@@ -290,6 +331,16 @@ function cleanLayout(v: unknown, d: Layout): Layout {
   // before the setting take the (more transparent) default.
   if (d.background !== undefined) l.background = num(r.background, d.background, 0, 1);
   if (d.portrait !== undefined) l.portrait = bool(r.portrait, d.portrait);
+  // A saved frame without parts keeps them at their built-in places, as it
+  // looked when it was saved.
+  const parts = isPartFrame(frame) ? cleanParts(r.parts, frame) : undefined;
+  if (parts) l.parts = parts;
+  const gap = isList(frame) ? cleanGap(r.gap) : undefined;
+  if (gap !== undefined) l.gap = gap;
+  const px = record(r.px);
+  if (typeof px.x === "number" && typeof px.y === "number")
+    l.px = { x: num(px.x, 0, -600, 600), y: num(px.y, 0, -600, 600) };
+  if (frame === "chat" && r.fit === true) l.fit = true;
   return l;
 }
 /** A saved rite's id: `rite-` and up to 40 lower case letters, digits
@@ -411,13 +462,14 @@ function ownAbilitiesPlaced(bars: Bar[], classId: string) {
 }
 /** The class a layout saved before per-class bars was set up for (ADR
  * 0128): the class with the most of its own abilities on it, the default
- * class on a tie or with none. The default bars as a new profile has them
+ * class on a tie or with none. The default bars, wherever they stand, as a new profile has them
  * are the default class's, though they carry every class's abilities that
  * fit (ADR 0064's test bars), so a class with more of them on it (the
  * Gladiator once the Sunwarden's crowd control took test bar slots) does
  * not take them. */
 export function barsSetUpFor(bars: Bar[]): string {
-  if (JSON.stringify(bars) === JSON.stringify(defaultConfig().bars)) return DEFAULT_CLASS;
+  const slots = (all: Bar[]) => JSON.stringify(all.map((bar) => bar.slots));
+  if (slots(bars) === slots(defaultConfig().bars)) return DEFAULT_CLASS;
   let best = DEFAULT_CLASS;
   let most = ownAbilitiesPlaced(bars, DEFAULT_CLASS);
   for (const row of CLASSES) {
@@ -568,6 +620,9 @@ export function validateConfig(value: unknown): Config {
       return c;
     }) as Bindings[string];
   const frames = record(r.frames);
+  const saved = Object.values(frames);
+  const places =
+    saved.length && !saved.some((frame) => record(frame).px) ? earlierFrames() : d.frames;
   // Per-class bars (ADR 0128): a layout saved before them belongs to the
   // class it was set up for.
   const barsClass =
@@ -586,31 +641,31 @@ export function validateConfig(value: unknown): Config {
     barsClass,
     classBars,
     frames: {
-      player: cleanLayout(frames.player, d.frames.player),
+      player: cleanLayout(frames.player, places.player, "player"),
       target: movedDefault(
-        cleanLayout(frames.target, d.frames.target),
+        cleanLayout(frames.target, places.target, "target"),
         OLD_TARGET,
-        d.frames.target,
+        places.target,
       ),
-      focus: cleanLayout(frames.focus, d.frames.focus),
-      opponents: cleanLayout(frames.opponents, d.frames.opponents),
-      team: cleanLayout(frames.team, d.frames.team),
+      focus: cleanLayout(frames.focus, places.focus, "focus"),
+      opponents: cleanLayout(frames.opponents, places.opponents, "opponents"),
+      team: cleanLayout(frames.team, places.team, "team"),
       unitTooltip: movedDefault(
-        cleanLayout(frames.unitTooltip, d.frames.unitTooltip),
+        cleanLayout(frames.unitTooltip, places.unitTooltip, "unitTooltip"),
         OLD_UNIT_TOOLTIP,
-        d.frames.unitTooltip,
+        places.unitTooltip,
       ),
-      castBar: cleanLayout(frames.castBar, d.frames.castBar),
-      chat: movedDefault(cleanLayout(frames.chat, d.frames.chat), OLD_CHAT, d.frames.chat),
+      castBar: cleanLayout(frames.castBar, places.castBar, "castBar"),
+      chat: movedDefault(cleanLayout(frames.chat, places.chat, "chat"), OLD_CHAT, places.chat),
       launcher: movedDefault(
-        cleanLayout(frames.launcher, d.frames.launcher),
+        cleanLayout(frames.launcher, places.launcher, "launcher"),
         OLD_LAUNCHER,
-        d.frames.launcher,
+        places.launcher,
       ),
-      playerBuffs: cleanLayout(frames.playerBuffs, d.frames.playerBuffs),
-      playerDebuffs: cleanLayout(frames.playerDebuffs, d.frames.playerDebuffs),
-      controlAlert: cleanLayout(frames.controlAlert, d.frames.controlAlert),
-      performance: cleanLayout(frames.performance, d.frames.performance),
+      playerBuffs: cleanLayout(frames.playerBuffs, places.playerBuffs, "playerBuffs"),
+      playerDebuffs: cleanLayout(frames.playerDebuffs, places.playerDebuffs, "playerDebuffs"),
+      controlAlert: cleanLayout(frames.controlAlert, places.controlAlert, "controlAlert"),
+      performance: cleanLayout(frames.performance, places.performance, "performance"),
     },
     castBarAttached: bool(r.castBarAttached, false),
     arenaCastTarget: bool(r.arenaCastTarget, true),
@@ -665,7 +720,11 @@ export function validateConfig(value: unknown): Config {
       lowHealth: cleanAlert(record(r.alerts).lowHealth, DEFAULT_ALERTS.lowHealth),
       lowResource: cleanAlert(record(r.alerts).lowResource, DEFAULT_ALERTS.lowResource),
     },
-    nameplateStyle: cleanNameplateStyle(record(r.nameplateStyle)),
+    nameplateStyle: cleanNameplateStyle(
+      record(r.nameplateStyle),
+      // Profiles from before the setting overlap, as they did.
+      Object.keys(r).length ? DEFAULT_NAMEPLATE_STYLE.stacking : d.nameplateStyle.stacking,
+    ),
     cooldownNumbers: {
       enabled: bool(record(r.cooldownNumbers).enabled, DEFAULT_COOLDOWN_NUMBERS.enabled),
     },
@@ -786,7 +845,9 @@ export function barsForClass(current: readonly Bar[], classId: string): Bar[] {
     bars.push({
       ...bar,
       slots: bar.slots.map((slot) => ({ ...slot, ability: null })),
-      layout: { ...first, y: clamp(first.y - CLASS_BAR_STEP * above, 0, 1) },
+      layout: first.px
+        ? barLayout(above)
+        : { ...first, y: clamp(first.y - CLASS_BAR_STEP * above, 0, 1) },
     });
     taken.add(bar.id);
     for (const slot of bar.slots) taken.add(slot.id);
@@ -810,10 +871,10 @@ function slotBindings(bindings: Bindings, bars: Bar[]): Bindings {
 
 /** Whether `bars` and their slot keys are still a new profile's: the
  * default class's bars as `defaultConfig` makes them, never changed. */
-function untouchedDefault(bars: Bar[], slots: Bindings) {
+function untouchedDefault(bars: Bar[], slots: Bindings, first: Bar[]) {
   const fresh = defaultConfig();
   return (
-    JSON.stringify(bars) === JSON.stringify(fresh.bars) &&
+    JSON.stringify(bars) === JSON.stringify(first) &&
     JSON.stringify(slots) === JSON.stringify(slotBindings(fresh.bindings, fresh.bars))
   );
 }
@@ -831,10 +892,11 @@ export function switchClassBars(config: Config, classId: string): Config {
   if (classId === config.barsClass || !classById(classId)) return config;
   const kept = { bars: config.bars, slots: slotBindings(config.bindings, config.bars) };
   const fresh = defaultConfig();
+  const first = firstBars(config);
   const saved =
     config.classBars[classId] ??
     (classId === DEFAULT_CLASS
-      ? { bars: fresh.bars, slots: slotBindings(fresh.bindings, fresh.bars) }
+      ? { bars: first, slots: slotBindings(fresh.bindings, first) }
       : undefined);
   const bars = saved?.bars ?? barsForClass(config.bars, classId);
   const slots = saved?.slots ?? slotBindings(config.bindings, bars);
@@ -850,7 +912,7 @@ export function switchClassBars(config: Config, classId: string): Config {
     ) as Bindings[string];
   }
   const classBars = { ...config.classBars };
-  if (config.barsClass === DEFAULT_CLASS && untouchedDefault(kept.bars, kept.slots))
+  if (config.barsClass === DEFAULT_CLASS && untouchedDefault(kept.bars, kept.slots, first))
     delete classBars[config.barsClass];
   else classBars[config.barsClass] = kept;
   delete classBars[classId];

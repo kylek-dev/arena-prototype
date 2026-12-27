@@ -1,4 +1,4 @@
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import { useEffect, useRef } from "react";
 import { IDLE_QUEUE, readyStatus } from "../../domain/matchmaking";
 import type { Queue } from "../../runtime/matchmaking";
@@ -65,7 +65,7 @@ function Window({ queue }: { queue: Queue }) {
       </p>
       {ready.you ? null : (
         <div className="match-ready-actions">
-          <Button size="3" className="match-ready-accept" onClick={() => queue.accept()}>
+          <Button size="3" className="match-ready-accept kit-ornate" onClick={() => queue.accept()}>
             Accept
           </Button>
           <Button

@@ -156,29 +156,35 @@ where it acts: a stun over the head, a fear at the back, a root at the feet,
 a silence at the throat, a blinding over the eyes. The left hand's swing is
 the right's in a mirror.
 
+Since 2026-12-25 an ability shows what it does to the one struck, in matter
+modelled for it ([planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md)),
+and draws no swipe: the blade leaves only its weapon's faint trace. A lasting
+look starts when the blade or the flight is seen to land, and ends with the
+aura. Pending the user's look.
+
 | Ability | Reads as | Matter |
 |---|---|---|
-| Weapon swings | one strand across the target | steel |
-| Twinfang Cut | two short crossing cuts | steel |
-| Quiet Severance | one long level line, then a red seam torn open | steel, ink, ember |
-| Hollow Rend | a rising tear that drips into a pool (and Gloomscar's scar, which it also leaves) | ink |
+| Weapon swings | a faint short trace behind the blade | the weapon's own colours |
+| Twinfang Cut | two punctures, one after the other, and what they let out drawn back to the caster | ink |
+| Quiet Severance | one bright line across the body, a beat, then it opens and bleeds down | steel, blood |
+| Hollow Rend | torn out of the chest toward the caster; a black hole that runs down the leg into a pool while it lasts, and stands for the Gloomscar it leaves | ink |
 | Moonless Hour | a black sun with a torn rim over the head | ink, steel |
 | Umbral Double | the ink leaves the body and stands up beside the foe | ink |
-| Twilight Reel | strands all the way round | steel, ink |
-| Dusk Verdict | one red blade from above | ember, ink |
-| Severed Word | a short cut across the throat, its smoke choked off | steel, ink |
-| Hiltfall | a black weight into the floor, broken steel over the head | ink, steel |
+| Twilight Reel | the shadows on the floor wrenched once round, out to its reach; the feet of each one struck pulled with them | ink |
+| Dusk Verdict | a slab of black iron falls on the one judged and stands in a floor broken red | iron, blood, ink |
+| Severed Word | a ring of signs round the mouth, cut in two; the halves and their bits fall | pale signs, steel, ink |
+| Hiltfall | a knock to the skull, the floor breaks, and stones hang still round the head until the stun ends, its bearer still too; then they fall | stone |
 | Shroud the Eyes | torn cloth wound over the eyes | ink |
 | Nightburst | spikes of dark out along the floor, hands at the back | ink |
-| Crescent Toss | a thin blade out and back on a strand | steel |
+| Crescent Toss | a thin blade out and back on a strand; the shadow dragged at the heels while the slow lasts | steel, ink |
 | Pinned Shadows | a dark stake, and the shadow gripping the feet | ink |
 | Become the Dark | the body sinks into standing ink | ink |
-| Crossed Blades | a worn cross of steel before the chest | steel, ink |
+| Crossed Blades | two dark blades crossed on the body for as long as it guards | steel |
 | Feast of Fear | dark drawn in from all round, sinking into the chest | ink |
 | Shadeslip | ink left standing, ink where it lands | ink |
 | Draw the Veil | the dark closes from all sides, then almost nothing | ink |
-| Moonrun | one cut at the ankles, a long shadow behind | steel, ink |
-| Gloomscar | a shut, cracked black scar across the chest | ink |
+| Moonrun | what held the feet left broken on the floor, dark dragged from the heels | ink |
+| Gloomscar | a black seam stitched slantwise over the chest; what would heal it goes out there | ink |
 | Shade Pact | the shadow leaves one and stands round the other | ink |
 | Pall of Night | a wall of standing night round its circle | ink |
 

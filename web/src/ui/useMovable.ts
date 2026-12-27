@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { clamp, move, position, snapPoint, type Layout } from "../domain/layout/model";
+import { anchorAt, clamp, move, position, snapPoint, type Layout } from "../domain/layout/model";
 
 // Shared viewport-bounded positioning for HUD frames and floating editor windows.
 // Drag drafts stay local; only a completed gesture commits to preferences.
@@ -28,7 +28,7 @@ export function useMovable(
     0.1,
     Math.min(current.scale * zoom, usable.width / size.width, usable.height / size.height),
   );
-  const coordinates = position({ ...current, scale }, usable, size);
+  const coordinates = position({ ...current, scale }, usable, size, zoom);
   const travel = {
     width: usable.width - size.width * scale,
     height: usable.height - size.height * scale,
@@ -78,6 +78,13 @@ export function useMovable(
     };
   }
 
+  /** `value` as fractions alone, where it stands now: what a move starts from. */
+  function settled(): Layout {
+    if (!value.px) return value;
+    const at = position({ ...value, scale }, usable, size, zoom);
+    return { ...anchorAt({ ...value, scale }, at.left, at.top, usable, size), scale: value.scale };
+  }
+
   function cancel() {
     drag.current = null;
     draftRef.current = null;
@@ -92,7 +99,7 @@ export function useMovable(
         if (!enabled || e.button !== 0) return;
         e.preventDefault();
         e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { x: e.clientX, y: e.clientY, layout: value };
+        drag.current = { x: e.clientX, y: e.clientY, layout: settled() };
       },
       onPointerMove(e: React.PointerEvent<HTMLElement>) {
         const start = drag.current;
@@ -122,7 +129,7 @@ export function useMovable(
         const delta = deltas[e.code];
         if (!delta) return;
         e.preventDefault();
-        onChange(snapped(move(value, ...delta, travel.width, travel.height)));
+        onChange(snapped(move(settled(), ...delta, travel.width, travel.height)));
       },
     },
   };

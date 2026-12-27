@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import colosseumText from "../../assets/maps/colosseum.json?raw";
+import cathedralText from "../../assets/maps/drowned-cathedral.json?raw";
 import {
   addPillar,
   addProp,
@@ -47,6 +48,15 @@ describe("map files", () => {
     expect(serializeMap(colosseum())).toBe(colosseumText);
   });
 
+  it("round-trips a map with plain walls, water and a low pillar", () => {
+    const map = parseMap(cathedralText);
+    expect(serializeMap(map)).toBe(cathedralText);
+    expect(map.pillars[8].height).toBe(6);
+    const edited = parseMap(serializeMap(movePillar(map, 8, { x: 2, z: 0 })));
+    expect(edited.pillars[8]).toMatchObject({ x: 2, height: 6 });
+    expect(edited.walls).toEqual(map.walls);
+  });
+
   it("rejects files the editor cannot draw, with plain messages", () => {
     const edit = (change: (v: ReturnType<typeof JSON.parse>) => void) => {
       const value = JSON.parse(colosseumText);
@@ -58,6 +68,9 @@ describe("map files", () => {
     expect(edit((v) => (v.pillars[0].x = "1"))).toThrow("pillar x");
     expect(edit((v) => (v.rooms[0].edge = "up"))).toThrow("north, south, west or east");
     expect(edit((v) => delete v.venue.tiers)).toThrow("venue tiers");
+    expect(edit((v) => (v.pillars[0].height = "6"))).toThrow("pillar height");
+    expect(edit((v) => (v.walls = { north: 9 }))).toThrow("walls south");
+    expect(edit((v) => (v.water = [{ x: 0, z: 0, width: 4 }]))).toThrow("water depth");
   });
 });
 

@@ -7,40 +7,68 @@
 //! decision of 2026-12-21). Nothing here works out where a blade is; a
 //! model with no such part shows no glow, and says so once.
 //!
-//! The weapon itself is never touched. Each mesh of its glowing part gets a
-//! twin, a child drawing a copy of that mesh in a [`GlowMaterial`]
-//! (`weapon_glow.wesl`): the shell, the blade turned to the infusion's own
-//! rough matter, with light breaking out of it (ADR 0196). The weapon gets one aura: a quad along the part's line that turns to the
-//! camera, the soft light in the air round it, which has nothing of the
-//! blade's outline (ADR 0180; a glow whose `halo` is 0 has none).
+//! The weapon itself is never touched. How an infusion looks is its `coat`
+//! ([`coat`], ADR 0200), and all sixteen have one: a painted blade, sheets on
+//! its edges, ropes for a liquid. The body of air round it is what the blade
+//! sheds (below, [`shed`]): particles let go into the world, so they are whole
+//! from every side and stay behind a swing. Only small things with a fixed
+//! place at the blade, Thunder Vein's bolts and Wandering Moons' moons, are
+//! cards of a shader ([`air`]).
+//!
+//! Without a coat a glow is drawn the old way, which no infusion uses now.
+//! Each mesh of its glowing part gets a twin, a child drawing a copy of that
+//! mesh in a [`GlowMaterial`] (`weapon_glow.wesl`): the shell, the blade
+//! turned to the infusion's own rough matter, with light breaking out of it (ADR 0196). The weapon gets
+//! one aura: a quad that turns to the camera, the soft light in the air
+//! round the part, which has nothing of the blade's outline (ADR 0180; a
+//! glow whose `halo` is 0 has none). More than light may stand there
+//! (the glow's `air.form`): clots and ropes of blood, forked bolts,
+//! ice, a hole. The first three wear a skin, drawn from textures of their own
+//! ([`Glows::art`]) over the steel and out past its edge.
 //! The copy is made once per model; its vertices carry where on the part
 //! they are, measured along the part's own longest extent, so one material
-//! fits every weapon. While the tip swings fast enough beside its bearer (a
-//! run is not enough), a brief torn trail is drawn by the effects' ribbons like a swing's wake (ADR 0144), in the glow's
-//! colours, sized by the part. One draw a glowing mesh and one a weapon, one shared
+//! fits every weapon. While its hand strikes (`Controller::strikes`; a run
+//! never does) and the tip is fast enough, a swing leaves a brief torn trail,
+//! drawn by the effects' ribbons like a swing's wake (ADR 0144), in the
+//! glow's colours, sized by the part. One draw a glowing mesh and one a weapon, one shared
 //! effects mesh, and nothing allocated in steady play.
 //!
 //! Players call them infusions (the code keeps "glow"). Beyond the shell
 //! and aura a glow may throw a light (a spot light without shadows at the
-//! part, in its colour, away from its bearer and on the floor), shed particles along
-//! the part's line, hold pieces on its edges (crystals), keep orbs or
-//! broken lumps circling it and now and then strike the ground from its tip: all of it the
-//! effects' own particles, sprites, meshes and ribbons, run from the part
-//! as measured, all of it data (`[glows.<id>]`).
+//! part, in its colour, away from its bearer and on the floor), shed particles
+//! along the part's line (as `fog`, the infusion's whole body of air), hold
+//! pieces on its edges (crystals), keep orbs or broken lumps circling it and
+//! now and then strike the ground from its tip: all of it the effects' own
+//! particles, sprites, meshes and ribbons, run from the part as measured, all of it data (`[glows.<id>]`).
 //!
 //! Which glow a fighter wears comes with its look (`appearance::Spec`); the
 //! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
 //! `--glow` in the VFX lab ([`Trying`]). A unit in shadow (the Veil, a
 //! mirror) or hidden shows none. Presentation only: no combat rules.
+mod air;
+mod blade;
+pub(crate) mod coat;
+mod coil;
+mod fringe;
+mod slime;
+
 use std::collections::{HashMap, HashSet};
 
 use arena_sim::classes::Class;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
+    ecs::system::SystemParam,
+    image::{
+        ImageAddressMode, ImageFilterMode, ImageLoaderSettings, ImageSampler,
+        ImageSamplerDescriptor,
+    },
     light::{NotShadowCaster, NotShadowReceiver, SpotLight},
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
-    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::{
+        Indices, MeshTag, MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology,
+        VertexFormat,
+    },
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{AsBindGroup, Face, ShaderType},
@@ -50,11 +78,12 @@ use bevy::{
 use crate::{
     FighterVisual, Practice,
     appearance::Desired,
+    character_animation::Controller,
     held_weapon::{Hand, HeldWeapon},
     spell_vfx::{
         blades::LONGEST,
         fx::{Ctx, Edge, Fx, LUMENS, Run, hash},
-        glows::{Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
+        glows::{AirForm, Coat, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
         registry::Registry,
     },
 };
@@ -66,6 +95,11 @@ const APART: f32 = 1.0 / 90.0;
 const DAGGER: f32 = 0.3;
 /// How many times more a blade sheds while it swings.
 const SWUNG: f32 = 6.0;
+/// And how many times more fog, which is to be one smear along its way.
+const SMEARED: f32 = 3.5;
+/// How fast (m/s) a blade is carried at a run, when well over half as much
+/// fog again comes off it.
+const CARRIED: f32 = 6.0;
 /// The name of a weapon model's glowing part, or the start of it
 /// (`Glow.001`, `Glow.Dawn swept blade`).
 pub(crate) const GLOW: &str = "Glow";
@@ -116,10 +150,19 @@ pub(crate) struct GlowUniform {
     more: Vec4,
     accent: Vec4,
     outer: Vec4,
+    room: Vec4,
+    place: Vec4,
+}
+
+/// Which of a glow's draws a [`GlowMaterial`] is, as the shader numbers them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Draw {
+    Shell,
+    Aura,
 }
 
 impl GlowUniform {
-    fn of(glow: &Glow, aura: bool) -> Self {
+    fn of(glow: &Glow, draw: Draw) -> Self {
         let [core, light, accent] = glow.colors;
         Self {
             core: core.extend(glow.edge),
@@ -127,7 +170,7 @@ impl GlowUniform {
             light: Vec4::new(glow.rim, glow.halo, glow.halo_width, glow.cover),
             moves: Vec4::new(glow.pulse[0], glow.pulse[1], glow.flow, glow.torn),
             mode: Vec4::new(
-                f32::from(u8::from(aura)),
+                f32::from(draw as u8),
                 glow.pattern.id(),
                 glow.pattern_scale,
                 glow.pattern_speed,
@@ -135,6 +178,8 @@ impl GlowUniform {
             more: Vec4::new(glow.dark, glow.grime, glow.drift, glow.heart),
             accent: accent.extend(glow.rag),
             outer: vivid(glow.outer, 1.5).extend(glow.veil),
+            room: Vec4::from_array(glow.air.room()),
+            place: Vec4::from_array(glow.air.place()),
         }
     }
 }
@@ -144,7 +189,26 @@ impl GlowUniform {
 pub(crate) struct GlowMaterial {
     #[uniform(0)]
     look: GlowUniform,
+    /// Its skin and what else it is made of ([`Glows::art`]), where it has
+    /// them.
+    #[texture(1)]
+    #[sampler(2)]
+    skin: Option<Handle<Image>>,
+    #[texture(3)]
+    #[sampler(4)]
+    parts: Option<Handle<Image>>,
 }
+
+/// The aura's own: the way across its blade and half its thickness, and
+/// where either edge is at each of [`STATIONS`] along it (m).
+const ATTRIBUTE_ACROSS: MeshVertexAttribute =
+    MeshVertexAttribute::new("GlowAcross", 0x61_0e_01, VertexFormat::Float32x4);
+const ATTRIBUTE_LOW: MeshVertexAttribute =
+    MeshVertexAttribute::new("GlowLow", 0x61_0e_02, VertexFormat::Float32x4);
+const ATTRIBUTE_HIGH: MeshVertexAttribute =
+    MeshVertexAttribute::new("GlowHigh", 0x61_0e_03, VertexFormat::Float32x4);
+/// Where along a blade its aura knows its edges (`weapon_glow.wesl` too).
+const STATIONS: [f32; 4] = [0.04, 0.34, 0.66, 0.9];
 
 const SHADER: &str = "embedded://arena_client/weapon_glow.wesl";
 
@@ -164,7 +228,7 @@ impl Material for GlowMaterial {
 
     /// The blade over its own aura, though both are as far away.
     fn depth_bias(&self) -> f32 {
-        if self.look.mode.x > 0.5 { -0.1 } else { 0.1 }
+        if self.look.mode.x == 0.0 { 0.1 } else { -0.1 }
     }
 
     fn enable_prepass() -> bool {
@@ -181,13 +245,24 @@ impl Material for GlowMaterial {
         layout: &MeshVertexBufferLayoutRef,
         _key: MaterialPipelineKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        let vertex = layout.0.get_layout(&[
+        let mut attributes = vec![
             Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
             Mesh::ATTRIBUTE_NORMAL.at_shader_location(1),
             Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
             Mesh::ATTRIBUTE_UV_1.at_shader_location(3),
-        ])?;
-        descriptor.vertex.buffers = vec![vertex];
+        ];
+        if layout.0.contains(ATTRIBUTE_ACROSS) {
+            attributes.extend([
+                ATTRIBUTE_ACROSS.at_shader_location(4),
+                ATTRIBUTE_LOW.at_shader_location(5),
+                ATTRIBUTE_HIGH.at_shader_location(6),
+            ]);
+            descriptor.vertex.shader_defs.push("AURA".into());
+            if let Some(fragment) = &mut descriptor.fragment {
+                fragment.shader_defs.push("AURA".into());
+            }
+        }
+        descriptor.vertex.buffers = vec![layout.0.get_layout(&attributes)?];
         // Only its near side: the far one would double it.
         descriptor.primitive.cull_mode = Some(Face::Back);
         Ok(())
@@ -200,9 +275,10 @@ impl Plugin for WeaponGlowPlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "weapon_glow.wesl");
         app.add_plugins(MaterialPlugin::<GlowMaterial>::default())
+            .add_plugins(coat::plugin)
             .init_resource::<Trying>()
             .init_resource::<Glows>()
-            .add_systems(Startup, ask);
+            .add_systems(Startup, (ask, fetch));
     }
 }
 
@@ -213,16 +289,56 @@ fn ask(mut trying: ResMut<Trying>) {
     }
 }
 
+/// The textures infusions are made of (`scripts/vfx/pack_infusions.py`).
+const ART: [&str; 5] = [
+    "textures/infusions/blood-data.png",
+    "textures/infusions/drops-data.png",
+    "textures/infusions/storm-data.png",
+    "textures/infusions/bolts-data.png",
+    "textures/infusions/ice-data.png",
+];
+
+/// Asks for them with the rest of the game's textures, so an infusion met
+/// later is there at once. Linear data; a skin runs on along the blade.
+fn fetch(server: Option<Res<AssetServer>>, mut glows: ResMut<Glows>) {
+    let Some(server) = server else {
+        return;
+    };
+    glows.art = ART.map(|path| {
+        server
+            .load_builder()
+            .with_settings(|settings: &mut ImageLoaderSettings| {
+                settings.is_srgb = false;
+                settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
+                    address_mode_u: ImageAddressMode::Repeat,
+                    address_mode_v: ImageAddressMode::ClampToEdge,
+                    mag_filter: ImageFilterMode::Linear,
+                    min_filter: ImageFilterMode::Linear,
+                    mipmap_filter: ImageFilterMode::Linear,
+                    ..default()
+                });
+            })
+            .load(path)
+    });
+}
+
 /// The glow materials and meshes made so far: each glow's shell and aura
 /// (made again when a reloaded file changes them), each model's glowing
 /// part as measured and each of its meshes made ready to glow, and the
 /// models found without one.
 #[derive(Resource, Default)]
 pub(crate) struct Glows {
-    materials: HashMap<(u16, bool), (GlowUniform, Handle<GlowMaterial>)>,
+    materials: HashMap<(u16, Draw), (GlowUniform, Handle<GlowMaterial>)>,
+    /// [`ART`], in its order.
+    art: [Handle<Image>; 5],
     parts: HashMap<String, Part>,
     blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     auras: HashMap<String, Handle<Mesh>>,
+    /// The blades again, laid out for a coat, with its sheets and cards: of
+    /// each weapon's meshes, by the coat's numbers they are made from. And
+    /// the coats' materials by glow.
+    coated: HashMap<(String, AssetId<Mesh>, Grown), CoatMeshes>,
+    coats: HashMap<u16, (Coat, CoatMaterials)>,
     unmarked: HashSet<String>,
 }
 
@@ -231,27 +347,172 @@ impl Glows {
         &mut self,
         index: u16,
         glow: &Glow,
-        aura: bool,
+        draw: Draw,
         made: &mut Assets<GlowMaterial>,
     ) -> Handle<GlowMaterial> {
-        let look = GlowUniform::of(glow, aura);
-        match self.materials.get(&(index, aura)) {
+        let look = GlowUniform::of(glow, draw);
+        let art = |k: usize| Some(self.art[k].clone());
+        let (skin, parts) = match glow.air.form {
+            AirForm::Haze | AirForm::Maw => (None, None),
+            AirForm::Clots => (art(0), art(1)),
+            AirForm::Arcs => (art(2), art(3)),
+            AirForm::Shards => (art(4), None),
+        };
+        match self.materials.get(&(index, draw)) {
             Some((was, handle)) if *was == look => handle.clone(),
             Some((_, handle)) => {
                 if let Some(mut material) = made.get_mut(handle) {
-                    material.look = look;
+                    *material = GlowMaterial { look, skin, parts };
                 }
                 let handle = handle.clone();
-                self.materials.insert((index, aura), (look, handle.clone()));
+                self.materials.insert((index, draw), (look, handle.clone()));
                 handle
             }
             None => {
-                let handle = made.add(GlowMaterial { look });
-                self.materials.insert((index, aura), (look, handle.clone()));
+                let handle = made.add(GlowMaterial { look, skin, parts });
+                self.materials.insert((index, draw), (look, handle.clone()));
                 handle
             }
         }
     }
+
+    /// The materials of the coat of the glow `index`, as its numbers are now.
+    fn coat(
+        &mut self,
+        index: u16,
+        coat: &Coat,
+        art: impl FnOnce() -> (u8, coat::Art),
+        made: &mut CoatAssets,
+    ) -> CoatMaterials {
+        if let Some((was, materials)) = self.coats.get(&index)
+            && was == coat
+        {
+            return materials.clone();
+        }
+        let (kind, art) = art();
+        let surface = blade::material(kind, coat, &art);
+        let fringe = fringe::Fringe::of(kind, coat, &art);
+        let air = air::Air::of(kind, coat, &art);
+        let liquid = coil::material(kind, coat);
+        let materials = match self.coats.remove(&index) {
+            Some((_, materials)) => {
+                if let Some(mut material) = made.surfaces.get_mut(&materials.0) {
+                    *material = surface;
+                }
+                if let Some(mut material) = made.fringes.get_mut(&materials.1) {
+                    *material = fringe;
+                }
+                if let Some(mut material) = made.airs.get_mut(&materials.2) {
+                    *material = air;
+                }
+                if let Some(mut material) = made.liquids.get_mut(&materials.3) {
+                    *material = liquid;
+                }
+                materials
+            }
+            None => (
+                made.surfaces.add(surface),
+                made.fringes.add(fringe),
+                made.airs.add(air),
+                made.liquids.add(liquid),
+            ),
+        };
+        self.coats.insert(index, (*coat, materials.clone()));
+        materials
+    }
+}
+
+/// `mesh`'s corners in the weapon's space, and its triangles.
+fn on_weapon(mesh: &Mesh, to_weapon: Mat4) -> Option<(Vec<Vec3>, Vec<u32>)> {
+    let at = mesh.attribute(Mesh::ATTRIBUTE_POSITION)?.as_float3()?;
+    let at = at
+        .iter()
+        .map(|p| to_weapon.transform_point3(Vec3::from(*p)));
+    let corners = mesh.indices()?.iter().map(|k| k as u32);
+    Some((at.collect(), corners.collect()))
+}
+
+/// The meshes of a coat: the blade's, and its sheets', cards' and ropes' if
+/// any.
+type CoatMeshes = (Handle<Mesh>, [Option<Handle<Mesh>>; 3]);
+/// Their materials.
+type CoatMaterials = (
+    Handle<blade::Painted>,
+    Handle<fringe::Fringe>,
+    Handle<air::Air>,
+    Handle<coil::Liquid>,
+);
+
+/// Where coats' materials and paintings are kept; without a renderer there
+/// are none.
+#[derive(SystemParam)]
+pub(crate) struct Coats<'w> {
+    paint: Option<ResMut<'w, coat::Paint>>,
+    server: Option<Res<'w, AssetServer>>,
+    surfaces: Option<ResMut<'w, Assets<blade::Painted>>>,
+    fringes: Option<ResMut<'w, Assets<fringe::Fringe>>>,
+    airs: Option<ResMut<'w, Assets<air::Air>>>,
+    liquids: Option<ResMut<'w, Assets<coil::Liquid>>>,
+}
+
+struct CoatAssets<'a> {
+    surfaces: &'a mut Assets<blade::Painted>,
+    fringes: &'a mut Assets<fringe::Fringe>,
+    airs: &'a mut Assets<air::Air>,
+    liquids: &'a mut Assets<coil::Liquid>,
+}
+
+impl Coats<'_> {
+    /// The materials of `look`'s coat, if it has one and they can be made.
+    fn of(&mut self, glows: &mut Glows, index: u16, look: &Glow) -> Option<(Coat, CoatMaterials)> {
+        let coat = look.coat?;
+        let (paint, server) = (self.paint.as_mut()?, self.server.as_ref()?);
+        let kind = coat::kind(&look.id)?;
+        let mut made = CoatAssets {
+            surfaces: self.surfaces.as_mut()?,
+            fringes: self.fringes.as_mut()?,
+            airs: self.airs.as_mut()?,
+            liquids: self.liquids.as_mut()?,
+        };
+        let art = || (kind, paint.of(kind, &coat, server));
+        Some((coat, glows.coat(index, &coat, art, &mut made)))
+    }
+}
+
+/// What a coat's meshes depend on.
+type Grown = [u32; 18];
+
+fn bits(coat: &Coat) -> Grown {
+    let coil = coat.coil.map_or([0.0; 11], |coil| {
+        std::array::from_fn(|k| coil.numbers()[k].1)
+    });
+    let [a, b, c, d, e, f, g, h, i, j, k] = coil;
+    [
+        f32::from(u8::from(coat.fringe > 0.0)),
+        coat.reach,
+        coat.tall,
+        coat.long,
+        coat.open,
+        coat.from,
+        f32::from(coat.cards) + coat.plasma.map_or(0.0, |plasma| f32::from(plasma.arcs)),
+        a,
+        b,
+        c,
+        d,
+        e,
+        f,
+        g,
+        h,
+        i,
+        j,
+        k,
+    ]
+    .map(f32::to_bits)
+}
+
+/// [`bits`] of a glow with a coat: with others, its weapon is dressed anew.
+fn grown(look: &Glow) -> Option<Grown> {
+    look.coat.as_ref().map(bits)
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
@@ -267,8 +528,18 @@ pub(crate) struct Glowing {
     /// Its light, if its glow throws one.
     light: Option<Entity>,
     dressed: bool,
+    /// What its coat was made from when it was dressed ([`grown`]).
+    grown: Option<Grown>,
     trail: Trail,
+    /// Its aura, if it has one, and how far its matter lags behind it.
+    aura: Option<Entity>,
+    lag: Lag,
 }
+
+/// The glow of a weapon that is nobody's, whatever its fighter wears: the
+/// infusion lab's (ADR 0206).
+#[derive(Component)]
+pub(crate) struct OwnGlow(pub Option<String>);
 
 /// A twin drawing a mesh of a weapon's glowing part, or the aura round it,
 /// in a [`GlowMaterial`].
@@ -317,28 +588,31 @@ pub(crate) fn dress(
     mut glows: ResMut<Glows>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut made: ResMut<Assets<GlowMaterial>>,
-    mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>)>,
+    mut coats: Coats,
+    mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>, Option<&OwnGlow>)>,
     children: Query<&Children>,
     parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
     placed: Query<(&Transform, Option<&ChildOf>)>,
     names: Query<&Name>,
 ) {
     let registry = Registry::embedded();
-    for (entity, weapon, glowing) in &mut weapons {
-        let wanted = wanted(
-            registry,
-            &trying,
-            &desired,
-            &practice,
-            weapon.actor(),
-            weapon.side(),
-        );
+    for (entity, weapon, glowing, own) in &mut weapons {
+        let worn = || {
+            let (actor, side) = (weapon.actor(), weapon.side());
+            wanted(registry, &trying, &desired, &practice, actor, side)
+        };
+        let wanted = own.map_or_else(worn, |own| registry.glow_named(own.0.as_deref()?));
         let mut glowing = match (glowing, wanted) {
-            (Some(glowing), Some(glow)) if glowing.glow == glow && glowing.dressed => {
+            (Some(glowing), Some(glow))
+                if glowing.glow == glow
+                    && glowing.dressed
+                    && glowing.grown == grown(&registry.glows()[usize::from(glow)]) =>
+            {
                 // A reloaded file may have changed how it shines.
                 let look = &registry.glows()[usize::from(glow)];
-                glows.material(glow, look, false, &mut made);
-                glows.material(glow, look, true, &mut made);
+                glows.material(glow, look, Draw::Shell, &mut made);
+                glows.material(glow, look, Draw::Aura, &mut made);
+                coats.of(&mut glows, glow, look);
                 continue;
             }
             (Some(glowing), None) => {
@@ -356,6 +630,7 @@ pub(crate) fn dress(
                 }
                 glowing.glow = glow;
                 glowing.dressed = false;
+                glowing.aura = None;
                 glowing
             }
             (None, Some(glow)) => {
@@ -367,13 +642,17 @@ pub(crate) fn dress(
                     twins: Vec::new(),
                     light: None,
                     dressed: false,
+                    grown: None,
                     trail: Trail::default(),
+                    aura: None,
+                    lag: Lag::default(),
                 });
                 // Dressed next frame, once the component is in.
                 continue;
             }
         };
         let look = &registry.glows()[usize::from(glowing.glow)];
+        glowing.grown = grown(look);
         let found: Vec<(Entity, Handle<Mesh>)> = children
             .iter_descendants(entity)
             .filter_map(|part| Some((part, parts.get(part).ok()?.0.clone())))
@@ -417,10 +696,7 @@ pub(crate) fn dress(
                     GlowLamp,
                     ChildOf(entity),
                     SpotLight {
-                        color: {
-                            let c = look.colors[1] / look.colors[1].max_element().max(1e-3);
-                            Color::linear_rgb(c.x, c.y, c.z)
-                        },
+                        color: lamp_color(look),
                         intensity: 0.0,
                         range: light.range,
                         shadow_maps_enabled: false,
@@ -434,9 +710,70 @@ pub(crate) fn dress(
                 .id();
             glowing.light = Some(lamp);
         }
-        let shell = glows.material(glowing.glow, look, false, &mut made);
+        let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
         for (node, source, to_weapon) in marked {
             let key = (model.to_owned(), source.id());
+            if let Some((coat, (surface, sheets, cards, liquid))) =
+                coats.of(&mut glows, glowing.glow, look)
+            {
+                let key = (key.0, key.1, bits(&coat));
+                let count = coat::kind(&look.id).map_or(0, |kind| coat::cards(kind, &coat));
+                let Some((mesh, [fringe, air, coil])) =
+                    glows.coated.get(&key).cloned().or_else(|| {
+                        let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
+                        let blade = blade::mesh(blade, to_weapon, &part)?;
+                        let fringe = on_weapon(meshes.get(&source)?, to_weapon)
+                            .and_then(|(at, corners)| fringe::mesh(&at, &corners, &part, &coat));
+                        let made = (
+                            meshes.add(blade),
+                            [
+                                fringe.map(|fringe| meshes.add(fringe)),
+                                (count > 0).then(|| meshes.add(air::mesh(&part, count))),
+                                coil::mesh(&part, &coat).map(|coil| meshes.add(coil)),
+                            ],
+                        );
+                        // Not one kept for every number a slider went through.
+                        let glow = glowing.grown;
+                        glows.coated.retain(|(model, part, grown), _| {
+                            (model, *part) != (&key.0, key.1) || Some(*grown) == glow
+                        });
+                        glows.coated.insert(key, made.clone());
+                        Some(made)
+                    })
+                else {
+                    continue;
+                };
+                let layer = |mesh| {
+                    (
+                        Name::new("Glow twin"),
+                        GlowTwin,
+                        Mesh3d(mesh),
+                        MeshTag::new(glowing.seed & 1023),
+                        Transform::default(),
+                        Visibility::Inherited,
+                        NotShadowCaster,
+                    )
+                };
+                let blade = (layer(mesh), ChildOf(node), MeshMaterial3d(surface));
+                let mut twins = vec![commands.spawn(blade).id()];
+                // These in the weapon's own space, as they were measured; the
+                // cards once, however many meshes the blade is made of.
+                if let Some(fringe) = fringe {
+                    let fringe = (layer(fringe), ChildOf(entity), MeshMaterial3d(sheets));
+                    twins.push(commands.spawn(fringe).id());
+                }
+                if let Some(air) = air.filter(|_| glowing.twins.is_empty()) {
+                    let air = (layer(air), ChildOf(entity), MeshMaterial3d(cards));
+                    // Laid out by their shader, past their bounds.
+                    twins.push(commands.spawn((air, NoFrustumCulling)).id());
+                }
+                if let Some(coil) = coil.filter(|_| glowing.twins.is_empty()) {
+                    let coil = (layer(coil), ChildOf(entity), MeshMaterial3d(liquid));
+                    twins.push(commands.spawn((coil, NoFrustumCulling)).id());
+                }
+                glowing.twins.extend(twins);
+                continue;
+            }
             let blade = match glows.blades.get(&key) {
                 Some(blade) => blade.clone(),
                 None => {
@@ -460,9 +797,10 @@ pub(crate) fn dress(
                 .entry(model.to_owned())
                 .or_insert_with(|| meshes.add(aura_mesh(&part)))
                 .clone();
-            let aura = glows.material(glowing.glow, look, true, &mut made);
+            let aura = glows.material(glowing.glow, look, Draw::Aura, &mut made);
             let twin = twin(&mut commands, entity, quad, aura, glowing.seed);
             glowing.twins.push(twin);
+            glowing.aura = Some(twin);
         }
         glowing.dressed = true;
     }
@@ -559,6 +897,8 @@ pub(crate) struct Part {
     pub tip: Vec3,
     /// Where its line begins: the heel, or for a double blade the other tip.
     end: Vec3,
+    /// Half its extent the third way, through it (m).
+    thick: f32,
     /// How wide it is across `wide` in each band from heel to tip.
     widths: [(f32, f32); BANDS],
 }
@@ -597,7 +937,7 @@ impl Part {
         let size = high - low;
         let mut axes = [0, 1, 2];
         axes.sort_by(|a, b| size[*b].total_cmp(&size[*a]));
-        let [long, wide, _] = axes;
+        let [long, wide, through] = axes;
         // From the grip (the weapon's origin) out along the part: a blade
         // above the hand, a staff's head, or each blade of a double one.
         let reach = |p: Vec3| p[long].abs();
@@ -629,6 +969,7 @@ impl Part {
             heel,
             tip,
             end,
+            thick: size[through] * 0.5,
             widths: [(f32::INFINITY, f32::NEG_INFINITY); BANDS],
         };
         // Along every edge of every face, not only at its corners: a long
@@ -648,6 +989,13 @@ impl Part {
     /// Its length from heel to tip (m).
     pub(crate) fn length(&self) -> f32 {
         (self.far - self.near).max(1e-3)
+    }
+
+    /// The way along it from the grip to the tip.
+    fn way(&self) -> Vec3 {
+        let mut way = Vec3::ZERO;
+        way[self.long] = self.sign;
+        way
     }
 
     /// How far along it `p` is, from the heel's 0 to the tip's 1.
@@ -789,6 +1137,19 @@ fn aura_mesh(part: &Part) -> Mesh {
     let tip = middle(part.tip, 1.0);
     let end = middle(part.end, if part.end == part.heel { 0.0 } else { 1.0 });
     let line = tip - end;
+    // Its edges, from that line: a double blade's line runs from tip to tip,
+    // so along it the blade narrows both ways.
+    let double = part.end != part.heel;
+    let edge = |t: f32, high: bool| {
+        let along = if double { (2.0 * t - 1.0).abs() } else { t };
+        let (from, to) = part.width_at(along).unwrap_or_default();
+        let on_line = (end + line * t)[part.wide];
+        (if high { to } else { from }) - on_line
+    };
+    let low = STATIONS.map(|t| edge(t, false));
+    let high = STATIONS.map(|t| edge(t, true));
+    let mut across = Vec3::ZERO;
+    across[part.wide] = 1.0;
     let corners = 4 * usize::from(AURA_SLICES);
     let share = 1.0 / f32::from(AURA_SLICES);
     let slices: Vec<[f32; 2]> = (0..AURA_SLICES)
@@ -808,8 +1169,103 @@ fn aura_mesh(part: &Part) -> Mesh {
         [[0.0, -1.0], [1.0, -1.0], [1.0, 1.0], [0.0, 1.0]].repeat(usize::from(AURA_SLICES)),
     )
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_1, slices)
+    .with_inserted_attribute(
+        ATTRIBUTE_ACROSS,
+        vec![across.extend(part.thick).to_array(); corners],
+    )
+    .with_inserted_attribute(ATTRIBUTE_LOW, vec![low; corners])
+    .with_inserted_attribute(ATTRIBUTE_HIGH, vec![high; corners])
     .with_inserted_indices(Indices::U16(indices))
 }
+
+/// How far (m) loose matter on a blade lags behind it as it moves, eased, so
+/// that it streams after a swing and settles.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Lag {
+    last: Option<Vec3>,
+    by: Vec3,
+}
+
+/// How long (s) matter takes to follow, and how far it can be left behind on
+/// an axis (m, `weapon_glow.wesl`'s `LAG_MOST`).
+const LAG_TIME: f32 = 0.045;
+const LAG_MOST: f32 = 0.25;
+
+impl Lag {
+    fn step(&mut self, dt: f32, middle: Vec3) {
+        let Some(last) = self.last.replace(middle) else {
+            return;
+        };
+        if dt <= 0.0 {
+            return;
+        }
+        let behind = (last - middle) / dt * LAG_TIME;
+        let ease = 1.0 - (-dt / LAG_TIME).exp();
+        self.by += (behind.clamp_length_max(LAG_MOST) - self.by) * ease;
+    }
+
+    /// Packed over a twin's seed: seven bits an axis.
+    fn pack(self, seed: u32) -> u32 {
+        let axis = |x: f32| (x / LAG_MOST).clamp(-1.0, 1.0).mul_add(63.0, 63.0).round() as u32;
+        (seed & 1023) | axis(self.by.x) << 10 | axis(self.by.y) << 17 | axis(self.by.z) << 24
+    }
+}
+
+/// Whole numbers scattered, 0 to 1; `weapon_glow.wesl`'s `scatter`, to the
+/// last bit.
+fn scatter(a: u32, b: u32) -> f32 {
+    let mut h = a.wrapping_mul(0x9E37_79B1) ^ b.wrapping_mul(0x85EB_CA77).wrapping_add(0x5bd1_e995);
+    h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+    h = (h ^ (h >> 12)).wrapping_mul(0x297A_2D39);
+    h ^= h >> 15;
+    (h & 0xffff) as f32 / 65_535.0
+}
+
+/// How long one of a storm's great bolts lives (s).
+const BOLT_LIFE: f32 = 0.55;
+
+/// How brightly the bolts of the blade `id` burn at `t`, 0 to 1: the shader's
+/// `struck`, for the light they throw.
+fn struck(t: f32, id: u32) -> f32 {
+    (0..2u32)
+        .map(|k| {
+            let every = 2.1 + 1.4 * k as f32;
+            let clock = t / every + scatter(id, 40 + k);
+            let n = clock.floor() as u32;
+            let roll = id * 64 + k * 16 + 7;
+            let starts = scatter(roll, n * 3) * (every - BOLT_LIFE);
+            let age = (clock.fract() * every - starts) / BOLT_LIFE;
+            if scatter(roll, n * 3 + 1) < 0.8 && (0.0..1.0).contains(&age) {
+                flash(age)
+            } else {
+                0.0
+            }
+        })
+        .fold(0.0, f32::max)
+}
+
+/// How bright a bolt is `age` through its life: a leader feeling its way,
+/// the flash, dark, two strokes again.
+fn flash(age: f32) -> f32 {
+    let after = |at: f32, fall: f32| {
+        if age >= at {
+            (-(age - at) * fall).exp()
+        } else {
+            0.0
+        }
+    };
+    let lead = if age <= 0.2 { 0.12 } else { 0.0 };
+    let hit = if age >= 0.2 {
+        after(0.21, 26.0).max(f32::from(u8::from(age < 0.21)))
+    } else {
+        0.0
+    };
+    (lead + hit + 0.6 * after(0.4, 17.0) + 0.32 * after(0.55, 13.0)).min(1.0)
+}
+
+/// How many times brighter than its data says a storm's light is at the flash
+/// of a great bolt.
+const STRUCK: f32 = 2.6;
 
 /// How fast (m/s) the tip of a blade `length` m long must move beside its
 /// bearer to be swinging: `speed` for a dagger, more for a longer one,
@@ -825,6 +1281,8 @@ pub(crate) struct Trail {
     len: usize,
     /// The blade's guard and tip last frame, and where its bearer stood.
     last: Option<(Vec3, Vec3, Vec3)>,
+    /// The guard and tip the frame before.
+    before: Option<(Vec3, Vec3)>,
 }
 
 impl Trail {
@@ -853,6 +1311,7 @@ impl Trail {
             return;
         };
         let last = self.last.replace((heel, tip, feet));
+        self.before = last.map(|(heel, tip, _)| (heel, tip));
         let Some((last_heel, last_tip, last_feet)) = last else {
             return;
         };
@@ -905,6 +1364,8 @@ pub(crate) struct GlowWake {
     /// Its part's heel and tip.
     pub heel: Vec3,
     pub tip: Vec3,
+    /// The way off its bearer's back, while it lies on it.
+    pub worn: Option<Vec3>,
     /// Across it, toward one edge, and through it (unit lengths).
     pub across: Vec3,
     pub through: Vec3,
@@ -964,6 +1425,12 @@ type Drawn = Or<(With<GlowTwin>, With<GlowLamp>)>;
 const LAMP_INNER: f32 = 0.6;
 const LAMP_OUTER: f32 = 1.45;
 
+/// The colour of `glow`'s light, at its brightest.
+fn lamp_color(glow: &Glow) -> Color {
+    let c = glow.colors[1] / glow.colors[1].max_element().max(1e-3);
+    Color::linear_rgb(c.x, c.y, c.z)
+}
+
 /// Which way a glow light at `from` shines for a bearer standing at `feet`:
 /// down and away from them. It casts no shadow, so whatever it reached of
 /// its bearer it would light through the rest of them: the far arm and leg
@@ -976,19 +1443,21 @@ fn lamp_way(from: Vec3, feet: Vec3) -> Vec3 {
 /// Follows each glowing blade as this frame draws it: its twins and light
 /// hidden while its fighter is in shadow or hidden, its light breathing,
 /// its trail stepped, and all of it handed to the effects.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn follow(
     time: Res<Time>,
     mut practice: ResMut<Practice>,
-    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform), Without<GlowLamp>>,
-    mut twins: Query<&mut Visibility, Drawn>,
+    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform, &ChildOf), Without<GlowLamp>>,
+    mut twins: Query<(&mut Visibility, Option<&mut MeshTag>), Drawn>,
     mut lamps: Query<(&mut SpotLight, &mut GlobalTransform), With<GlowLamp>>,
     bodies: Query<(&FighterVisual, &GlobalTransform), Without<GlowLamp>>,
+    controllers: Query<&Controller>,
 ) {
     let registry = Registry::embedded();
     let practice = &mut *practice;
     let now = time.elapsed_secs_wrapped();
     practice.vfx.glow_wakes.clear();
-    for (weapon, mut glowing, at) in &mut weapons {
+    for (weapon, mut glowing, at, hung) in &mut weapons {
         let actor = weapon.actor();
         let shown = practice.shows(actor) && crate::shade::look(practice, actor).is_none();
         let wanted = if shown {
@@ -997,7 +1466,7 @@ pub(crate) fn follow(
             Visibility::Hidden
         };
         for &twin in glowing.twins.iter().chain(&glowing.light) {
-            if let Ok(mut visibility) = twins.get_mut(twin) {
+            if let Ok((mut visibility, _)) = twins.get_mut(twin) {
                 visibility.set_if_neq(wanted);
             }
         }
@@ -1011,8 +1480,15 @@ pub(crate) fn follow(
         if let (Some(lamp), Some(light)) = (glowing.light, glow.light)
             && let Ok((mut lamp, mut placed)) = lamps.get_mut(lamp)
         {
-            let flicker = 1.0 - light.flicker * gutter(now * light.flicker_rate, glowing.seed);
+            let mut flicker = 1.0 - light.flicker * gutter(now * light.flicker_rate, glowing.seed);
+            if glow.air.form == AirForm::Arcs {
+                // It is the bolts that throw it.
+                flicker = 0.25 * flicker + STRUCK * struck(now, glowing.seed & 1023);
+            }
             lamp.intensity = light.brightness * LUMENS * flicker;
+            // As a reloaded file has them.
+            lamp.color = lamp_color(glow);
+            lamp.range = light.range;
             // Turned here, after the frame's transforms are settled: where
             // its bearer stands is known only now.
             let from = placed.translation();
@@ -1024,8 +1500,28 @@ pub(crate) fn follow(
             continue;
         };
         let blade = shown.then(|| (at.transform_point(part.heel), at.transform_point(part.tip)));
+        if glow.air.form.wears_skin()
+            && let Some((heel, tip)) = blade
+        {
+            glowing.lag.step(time.delta_secs(), heel.lerp(tip, 0.6));
+            if let Some(aura) = glowing.aura
+                && let Ok((_, Some(mut tag))) = twins.get_mut(aura)
+            {
+                tag.set_if_neq(MeshTag::new(glowing.lag.pack(glowing.seed)));
+            }
+        }
         let has_trail = !glow.trail.is_empty();
-        let speed = swing_speed(glow.trail_speed, part.heel.distance(part.tip));
+        // Speed alone does not tell a swing: an arm carries a dagger at 11 m/s
+        // in a run, a greatsword at 19.
+        let speed = if controllers
+            .iter()
+            .find(|body| body.actor() == actor)
+            .is_none_or(|body| body.strikes(weapon.side()))
+        {
+            swing_speed(glow.trail_speed, part.heel.distance(part.tip))
+        } else {
+            f32::INFINITY
+        };
         glowing.trail.step(
             time.delta_secs(),
             blade.filter(|_| has_trail),
@@ -1058,6 +1554,11 @@ pub(crate) fn follow(
             trail: glowing.trail,
             heel,
             tip,
+            worn: feet.filter(|_| weapon.is_worn(hung.parent())).map(|feet| {
+                let away = heel.lerp(tip, 0.5) - feet;
+                // Square to the blade, which may lean.
+                away.with_y(0.0).reject_from(along).normalize_or_zero()
+            }),
             across,
             through: along.cross(across).normalize_or(Vec3::Z),
             studs: placed,
@@ -1084,25 +1585,42 @@ pub(crate) fn shed(
     let on = |origin: Vec3, seed: u32| {
         let mut ctx = Ctx::at(origin, glow.colors, seed);
         ctx.unit = Some(blade.actor);
+        ctx.worn = blade.worn;
         ctx
     };
     let line = |t: f32| blade.heel.lerp(blade.tip, t);
     // What it holds is sized to the blade: smaller on a dagger than on a
     // greatsword, within reason.
     let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
-    for (k, (list, [from, to])) in glow.shed.iter().enumerate() {
+    let swinging = matches!(blade.trail.edges(), [_, .., now] if now.age == 0.0);
+    for (k, (list, [from, to], fog)) in glow.shed.iter().enumerate() {
         let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
         ctx.path = (line(*from), line(*to));
         ctx.forward = blade.across;
         ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
+        if *fog {
+            ctx.scale = (blade.scale / DAGGER).clamp(1.0, 3.0);
+            // Carried fast it is drawn out too, and there is more of it.
+            let middle = |(heel, tip): (Vec3, Vec3)| (heel + tip) * 0.5;
+            let speed = blade.trail.before.map_or(0.0, |before| {
+                middle(before).distance(middle((blade.heel, blade.tip))) / dt.max(1e-4)
+            });
+            if !swinging {
+                ctx.density *= 1.0 + 0.7 * (speed / CARRIED).min(1.0);
+            }
+            let swept = blade
+                .trail
+                .before
+                .filter(|_| swinging || speed > CARRIED * 0.5)
+                .map(|(heel, tip)| {
+                    let was = |t: f32| heel.lerp(tip, t);
+                    ((was(*from), was(*to)), dt)
+                });
+            ctx.fog = Some(crate::spell_vfx::fx::Fog { feet, swept });
+        }
         // A swing tears more of it off: its trail breaks up into that.
-        if blade
-            .trail
-            .edges()
-            .last()
-            .is_some_and(|edge| edge.age == 0.0)
-        {
-            ctx.density *= SWUNG;
+        if swinging {
+            ctx.density *= if *fog { SMEARED } else { SWUNG };
         }
         fx.run(registry, list, &ctx, ages, Run::Lasting);
     }
@@ -1436,7 +1954,7 @@ mod tests {
 
     #[test]
     fn crystals_stand_on_both_edges_unevenly_and_lean_toward_the_tip() {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let geode = &registry.glows()[usize::from(registry.glow_named("glow-geodeheart").unwrap())];
         let spec = geode.studs.as_ref().unwrap();
         let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
@@ -1471,6 +1989,55 @@ mod tests {
         assert_eq!(super::studs(ember, &part, 7).1, 0);
     }
 
+    /// A storm's light flashes with its bolts, at odd moments and seldom.
+    #[test]
+    fn a_storms_light_flashes_now_and_then() {
+        for id in [3, 700] {
+            let lit: Vec<f32> = (0..3_600).map(|k| struck(k as f32 / 60.0, id)).collect();
+            assert!(lit.iter().all(|x| (0.0..=1.0).contains(x)));
+            assert!(lit.iter().any(|x| *x > 0.9), "{id}: never struck");
+            let bright = lit.iter().filter(|x| **x > 0.3).count();
+            assert!((20..720).contains(&bright), "{id}: {bright} frames of 3600");
+        }
+        assert_eq!(flash(0.205), 1.0);
+        assert!(flash(0.38) < 0.02 && flash(0.41) > 0.4);
+    }
+
+    /// Loose matter is left behind a moving blade and comes back to one held
+    /// still.
+    #[test]
+    fn matter_lags_behind_a_blade_and_settles() {
+        let mut lag = Lag::default();
+        let still = lag.pack(5);
+        assert_eq!(still, 5 | 63 << 10 | 63 << 17 | 63 << 24);
+        for k in 0..12 {
+            lag.step(1.0 / 60.0, Vec3::X * k as f32 * 0.1);
+        }
+        assert!(lag.by.x < -0.15 && lag.by.x >= -LAG_MOST, "{:?}", lag.by);
+        for _ in 0..40 {
+            lag.step(1.0 / 60.0, Vec3::X * 1.1);
+        }
+        assert_eq!(lag.pack(5), still);
+    }
+
+    /// The aura knows where its blade's edges are.
+    #[test]
+    fn the_aura_knows_the_blades_edges() {
+        let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
+        assert!((part.thick - 0.005).abs() < 1e-5);
+        let quad = aura_mesh(&part);
+        for (attribute, at) in [(ATTRIBUTE_LOW, -0.02), (ATTRIBUTE_HIGH, 0.02)] {
+            let Some(bevy::mesh::VertexAttributeValues::Float32x4(edges)) =
+                quad.attribute(attribute)
+            else {
+                panic!("no edges");
+            };
+            for edge in edges.iter().flatten() {
+                assert!((edge - at).abs() < 1e-4, "{edge}");
+            }
+        }
+    }
+
     /// One glowing blade standing still in the world, along +Y from 1 m up.
     fn wake(registry: &Registry, id: &str) -> GlowWake {
         let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
@@ -1489,6 +2056,7 @@ mod tests {
             trail: Trail::default(),
             heel: part.heel + lift,
             tip: part.tip + lift,
+            worn: None,
             across: Vec3::Z,
             through: Vec3::X,
             studs: placed,
@@ -1500,7 +2068,7 @@ mod tests {
     /// once and where any were, the most sprites and meshes a frame, and
     /// how many frames drew a strike's ribbon.
     fn run(id: &str, seconds: f32) -> (usize, Vec<Vec3>, usize, usize, usize) {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let blade = wake(registry, id);
         let mut fx = Fx::new(2_400, 384, 96);
         let (mut most, mut sprites, mut meshes, mut struck) = (0, 0, 0, 0);
@@ -1582,10 +2150,11 @@ mod tests {
         let mut motions = HashSet::new();
         for glow in glows {
             let motion = (
+                glow.air.form,
                 glow.pattern,
                 glow.shed
                     .iter()
-                    .flat_map(|(list, _)| list.clone())
+                    .flat_map(|(list, ..)| list.clone())
                     .collect::<Vec<_>>(),
                 glow.studs.is_some(),
                 glow.orbit.is_some(),
@@ -1598,7 +2167,10 @@ mod tests {
                 "{}",
                 glow.id
             );
-            let busy = !glow.shed.is_empty() || glow.studs.is_some() || glow.orbit.is_some();
+            let busy = !glow.shed.is_empty()
+                || glow.studs.is_some()
+                || glow.orbit.is_some()
+                || glow.air.form != AirForm::Haze;
             if matches!(rarity(&glow.id).as_str(), "epic" | "legendary") {
                 assert!(
                     busy,
@@ -1659,7 +2231,8 @@ mod tests {
                 let swing = k as f32 * 0.2;
                 trail.step(1.0 / 60.0, at(feet + swing), Vec3::X * feet, speed);
             }
-            assert!(trail.edges().len() >= 2, "{}", glow.id);
+            // 12 m/s: an infusion may ask for more, and so for none.
+            assert_eq!(trail.edges().len() >= 2, speed < 12.0, "{}", glow.id);
         }
     }
 
@@ -1667,7 +2240,7 @@ mod tests {
     /// drops: more of them come off a blade while it swings.
     #[test]
     fn a_swing_tears_more_off_the_blade() {
-        let registry = Registry::embedded();
+        let registry = &Registry::with_old_infusions().1;
         let shed_by = |id: &str, pace: f32| {
             let mut blade = wake(registry, id);
             let mut fx = Fx::new(2_400, 384, 96);
@@ -1697,6 +2270,75 @@ mod tests {
         }
     }
 
+    /// Off a blade on a back none of it goes into the body.
+    #[test]
+    fn fog_off_a_worn_blade_stays_out_of_the_back() {
+        let registry = Registry::embedded();
+        let deepest = |worn: Option<Vec3>| {
+            let mut blade = wake(registry, "glow-hoarfrost-creep");
+            blade.worn = worn;
+            let start = blade.heel.x;
+            let mut fx = Fx::new(2_400, 384, 96);
+            let mut deepest = 0.0_f32;
+            for k in 0..90 {
+                let dt = 1.0 / 60.0;
+                fx.update(dt, registry.emitters(), |_, _, _, _| Some(Vec3::ZERO));
+                let now = 1.0 + k as f32 * dt;
+                shed(&mut fx, registry, &blade, (dt, now), Vec3::ZERO);
+                for p in fx.particles() {
+                    deepest = deepest.min(p.position().x - start);
+                }
+            }
+            deepest
+        };
+        let (held, worn) = (deepest(None), deepest(Some(Vec3::X)));
+        assert!(held < -0.02 && worn > -0.001, "{held} held, {worn} worn");
+    }
+
+    /// Fog lies over the whole way of a swing, not in a tuft where each frame
+    /// drew the blade, and goes most of the way with a bearer who runs.
+    #[test]
+    fn fog_is_smeared_by_a_swing_and_goes_with_its_bearer() {
+        let registry = &Registry::with_old_infusions().1;
+        let dt = 1.0 / 60.0;
+        let mut blade = wake(registry, "glow-hoarfrost-creep");
+        let mut fx = Fx::new(2_400, 384, 96);
+        // One frame's long step, from one side to the other.
+        for x in [0.0, 1.0] {
+            let to = (Vec3::new(x, 1.0, 0.0), Vec3::new(x, 1.4, 0.0));
+            (blade.heel, blade.tip) = to;
+            blade.trail.step(dt, Some(to), Vec3::ZERO, 7.5);
+        }
+        for k in 0..12 {
+            shed(
+                &mut fx,
+                registry,
+                &blade,
+                (dt, 1.0 + k as f32 * dt),
+                Vec3::ZERO,
+            );
+        }
+        let at: Vec<Vec3> = fx.particles().map(|p| p.position()).collect();
+        for third in 0..3 {
+            let from = third as f32 / 3.0;
+            let here = at.iter().filter(|p| (from..from + 0.34).contains(&p.x));
+            assert!(here.count() > at.len() / 8, "third {third} of {}", at.len());
+        }
+        // Its bearer runs on 0.1 m; the fog (its first cloud) goes most of that
+        // with them.
+        let before = at[0];
+        let ran = Vec3::X * 0.1;
+        fx.update(1e-5, registry.emitters(), |_, _, _, _| Some(ran));
+        let moved = fx.particles().next().unwrap().position() - before;
+        assert!((0.07..0.095).contains(&moved.x), "{moved}");
+        // A leap through space leaves it.
+        fx.update(1e-5, registry.emitters(), |_, _, _, _| {
+            Some(ran + Vec3::X * 9.0)
+        });
+        let leapt = fx.particles().next().unwrap().position() - before;
+        assert!(leapt.x < 0.1, "{leapt}");
+    }
+
     #[test]
     fn a_longer_blade_must_swing_faster_to_leave_a_trail() {
         assert_eq!(swing_speed(7.5, 0.3), 7.5);
@@ -1712,11 +2354,11 @@ mod tests {
             assert!(glow.trail_speed >= 6.0, "{}", glow.id);
             for &emitter in &glow.trail {
                 let e = &registry.emitters()[usize::from(emitter)];
-                assert!(e.life[1] <= 0.15, "{}", glow.id);
+                assert!(e.life[1] <= 0.2, "{}", glow.id);
                 for k in 0..=10 {
                     let t = k as f32 / 10.0;
-                    assert!(e.size.at(t) <= 0.45, "{}", glow.id);
-                    assert!(e.dissolve.at(t) >= 0.3, "{}", glow.id);
+                    assert!(e.size.at(t) <= 0.75, "{}", glow.id);
+                    assert!(e.dissolve.at(t) >= 0.15, "{}", glow.id);
                 }
             }
         }

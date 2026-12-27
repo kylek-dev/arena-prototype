@@ -18,6 +18,7 @@ Headless, no rendering:
 (all of RULES when no id is named), through scripts/with-lock.sh.
 """
 
+import math
 import sys
 from pathlib import Path
 
@@ -27,6 +28,8 @@ import bpy
 ROOT = Path(__file__).resolve().parents[2]
 WEAPONS = ROOT / 'assets' / 'weapons'
 GLOW = 'Glow'
+# Where the blade's foot meets the guard the surface folds inwards by at least this (degrees).
+CREASE = 35.0
 # A face whose normal leans less than this towards the blade's axis is a steep side of it.
 STEEP = 0.7
 
@@ -40,9 +43,12 @@ STEEP = 0.7
 # - moonlit-voidblade: the guard's thick hub spans 0.043-0.105 m; above it the curved blade flares
 #   to 0.16 m across its edge axis at 0.11-0.135 m (the blade's own crescent base, as thin as the
 #   blade, between the guard's two horns) and runs to the tip at 0.433 m.
+# `foot`, where the blade's foot shows below that: from the chosen faces on over the surface to the
+# crease where it meets the guard (CREASE), over faces no further from the blade's middle plane than
+# `thick` and no lower than `down_to` (m).
 RULES = {
-    'gladiator-greatsword': {'above': 0.110},
-    'moonlit-voidblade': {'above': 0.105},
+    'gladiator-greatsword': {'above': 0.110, 'foot': {'thick': 0.030, 'down_to': 0.100}},
+    'moonlit-voidblade': {'above': 0.105, 'foot': {'thick': 0.0109, 'down_to': 0.080}},
 }
 
 
@@ -103,6 +109,25 @@ def mark(identifier):
                 if face not in blade:
                     blade.add(face)
                     todo.append(face)
+    if foot := rule.get('foot'):
+        around = {}
+        for face in bm.faces:
+            for edge in face.edges:
+                around.setdefault(place(edge), []).append(face)
+        todo = list(blade)
+        while todo:
+            face = todo.pop()
+            for edge in face.edges:
+                for other in around[place(edge)]:
+                    corners = [socket(v.co) for v in other.verts]
+                    if (other in blade or max(abs(c[0]) for c in corners) > foot['thick']
+                            or min(c[1] for c in corners) < foot['down_to']):
+                        continue
+                    way = other.calc_center_median() - face.calc_center_median()
+                    if way.dot(face.normal) > 0 and face.normal.angle(other.normal) > math.radians(CREASE):
+                        continue
+                    blade.add(other)
+                    todo.append(other)
     for element in (*bm.verts, *bm.edges, *bm.faces):
         element.select = False
     for face in blade:

@@ -34,6 +34,9 @@ cropped to itself. Then:
   (``web/src/styles/window-art.css``); windows and dialogs wear it. Its
   master has its own transparency and smooth edges, which are evened in
   brightness and stretched, so no window shows a repeat.
+- The combat mark (ADR 0202) is drawn some 34 px wide, where the master's
+  swords would be a dark smudge: the inside of its rim is drawn
+  larger, its steel and glow brighter, the stone round it narrower (``combat-mark.webp``).
 
 Name one or more parts to prepare only those, e.g.
 ``prepare_ui_art.py window_frame``.
@@ -441,9 +444,50 @@ def cursor():
     print(f"click point {x} {y}: TIP in build_cursors.py, which makes its states; run it next")
 
 
+COMBAT_MARK = {
+    "master": "combat-mark.png",
+    # In the master's pixels: the middle, the inside of the inner rim, and
+    # how far out that is drawn. The stone from there to `ring` is drawn
+    # narrower by as much, so the swords grow and stay whole.
+    "middle": (516, 516),
+    "radius": 306,
+    "drawn": 360,
+    "ring": 440,
+    # Brighter steel and glow on a ground left as dark: 1 is as painted.
+    "gamma": 1.12,
+    "gain": 1.95,
+    # Three times its size on a frame, for sharp screens and larger parts.
+    "width": 104,
+}
+
+
+def sample(field, x, y):
+    """`field` (h, w, channels) between its pixels, at x and y."""
+    x0 = np.clip(np.floor(x).astype(int), 0, field.shape[1] - 2)
+    y0 = np.clip(np.floor(y).astype(int), 0, field.shape[0] - 2)
+    u, v = (x - x0)[..., None], (y - y0)[..., None]
+    top = field[y0, x0] * (1 - u) + field[y0, x0 + 1] * u
+    low = field[y0 + 1, x0] * (1 - u) + field[y0 + 1, x0 + 1] * u
+    return top * (1 - v) + low * v
+
+
+def combat_mark():
+    spec = COMBAT_MARK
+    color, _, alpha = cut_out(spec["master"])
+    (mx, my), radius, drawn, ring = (spec[k] for k in ("middle", "radius", "drawn", "ring"))
+    y, x = np.mgrid[0 : color.shape[0], 0 : color.shape[1]].astype(np.float64)
+    far = np.maximum(np.hypot(x - mx, y - my), 1e-6)
+    back = np.interp(far, (0, drawn, ring, 2000), (0, radius, ring, 2000)) / far
+    color = sample(color, mx + (x - mx) * back, my + (y - my) * back)
+    lit = 255 * np.clip((color / 255) ** spec["gamma"] * spec["gain"], 0, 1)
+    inside = np.clip((drawn - far) / 6, 0, 1)[..., None]
+    color = color * (1 - inside) + lit * inside
+    save(color, alpha, bbox(alpha > 0), spec["width"], OUT / "combat-mark.webp", sharpen=True)
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    parts = {f.__name__: f for f in (unit_frame, cast_bar, window_frame, cursor)}
+    parts = {f.__name__: f for f in (unit_frame, cast_bar, window_frame, cursor, combat_mark)}
     for name in sys.argv[1:] or parts:
         parts[name]()
 

@@ -1,11 +1,11 @@
-import { type CSSProperties, useMemo } from "react";
+import { type CSSProperties, memo, useMemo } from "react";
 import { SPELLS } from "../../domain/abilities/catalog";
 import { ownKit } from "../../domain/classes";
 import {
   type Aura,
-  auraFraction,
   auraKey,
   auraSeconds,
+  auraSpent,
   controlLabel,
   type DispelView,
   dispelView,
@@ -53,6 +53,43 @@ function timeLeft(seconds: number) {
   return text.endsWith("m") ? text : `${text} s`;
 }
 
+type AuraIconProps = {
+  aura: Aura;
+  tickRate: number;
+  showTime?: boolean;
+  /** Off for layout samples: the editor shows no tooltips. */
+  tooltip?: boolean;
+  /** What it shows of its dispel type (`dispelView`). */
+  dispel?: DispelView;
+  /** A right-click cancels it (the player's own buffs, ADR 0146). */
+  onCancel?: (aura: Aura) => void;
+};
+
+/** Whether an icon would look, read and act the same for both (ADR 0204):
+ * a state arrives many times a second, and an aura with 15 s left shows
+ * another number once a second. */
+export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
+  const { aura: was, dispel: before = {} } = a;
+  const { aura: is, dispel: after = {} } = b;
+  return (
+    was.spell === is.spell &&
+    was.kind === is.kind &&
+    was.control === is.control &&
+    was.debuff === is.debuff &&
+    was.caster === is.caster &&
+    was.amount === is.amount &&
+    was.untimed === is.untimed &&
+    auraSpent(was) === auraSpent(is) &&
+    formatAuraTime(auraSeconds(was, a.tickRate)) === formatAuraTime(auraSeconds(is, b.tickRate)) &&
+    before.label === after.label &&
+    before.edge === after.edge &&
+    before.type === after.type &&
+    a.showTime === b.showTime &&
+    a.tooltip === b.tooltip &&
+    a.onCancel === b.onCancel
+  );
+}
+
 /**
  * One buff or debuff (ADR 0064): the spell's icon (or symbol) in a square
  * stone edge lined jade for a buff, ember for a debuff and arcane for crowd
@@ -63,32 +100,21 @@ function timeLeft(seconds: number) {
  * in the type's colour) and the time left; it never takes the keyboard from
  * the game.
  */
-export function AuraIcon({
+export const AuraIcon = memo(function AuraIcon({
   aura,
   tickRate,
   showTime = true,
   tooltip = true,
   dispel = {},
   onCancel,
-}: {
-  aura: Aura;
-  tickRate: number;
-  showTime?: boolean;
-  /** Off for layout samples: the editor shows no tooltips. */
-  tooltip?: boolean;
-  /** What it shows of its dispel type (`dispelView`). */
-  dispel?: DispelView;
-  /** A right-click cancels it (the player's own buffs, ADR 0146). */
-  onCancel?: (aura: Aura) => void;
-}) {
+}: AuraIconProps) {
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
   const effect = auraEffectLabel(aura);
   // A link lasting until broken (ADR 0113) shows no clock and no sweep.
   const untimed = aura.untimed === true;
   const left = untimed ? "Until broken" : timeLeft(seconds);
-  const spent = untimed ? 0 : (1 - auraFraction(aura)) * 100;
-  const style = { "--aura-spent": `${spent}%` } as CSSProperties;
+  const style = { "--aura-spent": `${auraSpent(aura)}%` } as CSSProperties;
   const icon = (
     <span
       className="aura-icon"
@@ -148,7 +174,7 @@ export function AuraIcon({
       {icon}
     </Hint>
   );
-}
+}, sameIcon);
 
 /** A row of buffs or debuffs, wrapping after `perRow` icons; `align` end
  * grows them from the right. `hostile`: the unit is an enemy, so its buffs

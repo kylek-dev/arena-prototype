@@ -11,6 +11,7 @@ const LIMITS: Limits = Limits {
     spectator_delay: DEFAULT_SPECTATOR_DELAY,
     max_spectators: DEFAULT_MAX_SPECTATORS,
     countdown: 0,
+    load_timeout: 0,
 };
 
 fn arena(team_size: usize) -> Arena {
@@ -3256,4 +3257,145 @@ fn a_rejoining_seat_hears_which_free_casts_it_already_spent() {
     // The ally it was spent at hears nothing of it.
     let messages = told(&session.attach(2, 902), 902);
     assert_eq!(messages.len(), 2, "{messages:?}");
+}
+
+/// The last `Loading` each connection was sent: who has loaded, ticks left.
+fn loadings(out: &[Out]) -> Vec<(ConnId, Vec<bool>, u16)> {
+    out.iter()
+        .filter_map(|out| match out {
+            Out::Send {
+                conn,
+                message: ServerMessage::Loading { loaded, ticks },
+            } => Some((*conn, loaded.clone(), *ticks)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn loading_session(limits: Limits) -> Session {
+    let limits = Limits {
+        load_timeout: 8,
+        ..limits
+    };
+    Session::new(arena(1), 42, limits, Arc::default())
+}
+
+/// The fair start (ADR 0201): everyone joined is not enough.
+#[test]
+fn a_match_starts_when_everyone_has_loaded_the_map() {
+    let mut session = loading_session(LIMITS);
+    let out = session.attach(0, conn(0));
+    assert_eq!(loadings(&out), [(conn(0), vec![false, false], 8)]);
+    session.attach(1, conn(1));
+    session.loaded(0, conn(0));
+    let out = session.tick();
+    assert_eq!(
+        loadings(&out),
+        [
+            (conn(0), vec![true, false], 7),
+            (conn(1), vec![true, false], 7)
+        ]
+    );
+    assert_eq!(session.phase(), Phase::Waiting);
+    // Told once, not every tick; saying it again changes nothing.
+    session.loaded(0, conn(0));
+    assert!(loadings(&session.tick()).is_empty());
+    // Only the connection that holds the seat speaks for it.
+    session.loaded(1, conn(0));
+    session.loaded(9, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Waiting);
+    session.loaded(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+    // Late or repeated: nothing happens in a running match.
+    session.loaded(1, conn(1));
+    assert!(loadings(&session.tick()).is_empty());
+}
+
+#[test]
+fn a_slow_loader_is_waited_for_only_so_long_and_a_missing_player_ends_it() {
+    let mut session = loading_session(LIMITS);
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    session.loaded(0, conn(0));
+    for _ in 0..7 {
+        session.tick();
+        assert_eq!(session.phase(), Phase::Waiting);
+    }
+    session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+    // Someone who never came: the match does not start without them at the
+    // loading limit, and closes at the joining limit as before.
+    let mut session = loading_session(LIMITS);
+    session.attach(0, conn(0));
+    session.loaded(0, conn(0));
+    for _ in 0..9 {
+        session.tick();
+        assert_eq!(session.phase(), Phase::Waiting);
+    }
+    assert_eq!(
+        session.tick(),
+        [Out::Close {
+            conn: conn(0),
+            error: Some(ErrorCode::MatchOver)
+        }]
+    );
+    assert!(session.is_ended());
+    // Joined past the loading limit: it starts at once.
+    let mut session = loading_session(LIMITS);
+    session.attach(0, conn(0));
+    for _ in 0..9 {
+        session.tick();
+    }
+    session.attach(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+}
+
+/// A reloaded page loads again, so its seat is not loaded until it says so;
+/// spectators are told but never waited for.
+#[test]
+fn a_rejoining_player_loads_again_and_spectators_are_not_waited_for() {
+    let mut session = loading_session(LIMITS);
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    session.loaded(0, conn(0));
+    session.loaded(1, conn(1));
+    session.detach(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Waiting, "gone while loading");
+    session.attach(1, conn(7));
+    session.loaded(1, conn(1));
+    session.tick();
+    assert_eq!(session.phase(), Phase::Waiting, "the old page's word");
+    let out = session.attach_spectator(77, 900);
+    assert_eq!(loadings(&out).len(), 1);
+    session.loaded(1, conn(7));
+    let out = session.tick();
+    assert_eq!(session.phase(), Phase::Running);
+    assert_eq!(loadings(&out).len(), 0, "nobody is loading any more");
+}
+
+/// With no preparation phase the countdown still follows the loading.
+#[test]
+fn the_countdown_follows_the_loading() {
+    let mut session = loading_session(Limits {
+        countdown: 4,
+        ..LIMITS
+    });
+    session.attach(0, conn(0));
+    session.attach(1, conn(1));
+    assert!(countdowns(&session.tick()).is_empty());
+    session.loaded(0, conn(0));
+    session.loaded(1, conn(1));
+    let out = session.tick();
+    assert_eq!(countdowns(&out).len(), 2);
+    assert!(loadings(&out).is_empty());
+    // A page reloaded during it does not stop it.
+    session.attach(1, conn(7));
+    for _ in 0..3 {
+        session.tick();
+    }
+    assert_eq!(session.phase(), Phase::Running);
 }

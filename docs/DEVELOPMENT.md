@@ -121,6 +121,7 @@ The authoritative world server ([ADR 0044](decisions/0044-authoritative-match-se
 ```sh
 cargo run -p arena-world -- --dev            # ws://127.0.0.1:8080/play
 curl -X POST 'http://127.0.0.1:8080/dev/match?team_size=1'   # match id and one hex ticket per seat (the match starts when the first one connects)
+curl -X POST 'http://127.0.0.1:8080/dev/match?team_size=1&map=drowned-cathedral'   # on a map players cannot get yet (assets/data/maps.json)
 curl http://127.0.0.1:8080/metrics            # Prometheus text counters
 ```
 

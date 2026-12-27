@@ -96,7 +96,7 @@ export function CombatLogPanel() {
   });
   if (!open) return null;
   return (
-    <section className={`combat-log-panel ${panel.height}`} aria-label="Combat log">
+    <section className={`combat-log-panel kit-plate ${panel.height}`} aria-label="Combat log">
       <header className="combat-log-header">
         <h2 className="combat-log-title">Combat log</h2>
         <div className="combat-log-filters" role="group" aria-label="Show">

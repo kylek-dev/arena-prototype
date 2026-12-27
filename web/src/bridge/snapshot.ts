@@ -97,10 +97,9 @@ export type Snapshot = {
   tick: number;
   frames: number;
   /** `buffered`: the spell the cast buffer holds until the GCD or the
-   * current cast ends (ADR 0058); `null` when none. `inCombat`: whether
-   * the rules hold the player in combat (ADR 0112), for rites' `combat`
-   * conditions; absent from older engines. */
-  player: Entity & { x: number; z: number; buffered?: SpellKey | null; inCombat?: boolean };
+   * current cast ends (ADR 0058); `null` when none. Its `inCombat` also
+   * answers rites' `combat` conditions. */
+  player: Entity & { x: number; z: number; buffered?: SpellKey | null };
   target: Entity & { x: number; z: number };
   selected: boolean;
   selectedPlayer?: boolean;
@@ -298,6 +297,17 @@ export type StartupState = {
    * its sweep has got, and whether it is done (true outside a hub world).
    * Absent from older clients. */
   hub?: { ready: boolean; loaded: number; total: number; warm?: number };
+  /** The arena map in front (ADR 0201): whether one is wanted, and stands
+   * loaded and warmed; its name, its files loaded of all and how far its
+   * sweep has got. Absent from older clients. */
+  map?: {
+    wanted: boolean;
+    ready: boolean;
+    name: string | null;
+    loaded: number;
+    total: number;
+    warm?: number;
+  };
   /** What loading sent to the GPU while a loading screen was up: the most
    * bytes of textures and meshes in one frame, all of them, and the most
    * render pipelines created in one frame (the user's audio crackled while
@@ -458,6 +468,13 @@ function validStartup(value: unknown): value is StartupState {
         typeof s.hub.ready === "boolean" &&
         isCount(s.hub.loaded, s.hub.total) &&
         isWarm(s.hub.warm))) &&
+    (s.map === undefined ||
+      (!!s.map &&
+        typeof s.map.wanted === "boolean" &&
+        typeof s.map.ready === "boolean" &&
+        (s.map.name === null || typeof s.map.name === "string") &&
+        isCount(s.map.loaded, s.map.total) &&
+        isWarm(s.map.warm))) &&
     (s.gpu === undefined || isGpuLoad(s.gpu))
   );
 }
@@ -529,6 +546,7 @@ function validateCombatFields(
     lockoutSchool?: unknown;
     cast?: unknown;
     auras?: unknown;
+    inCombat?: unknown;
   },
   maxResource: number | undefined,
   kinds: ResourceKind[] | undefined,
@@ -541,6 +559,7 @@ function validateCombatFields(
   lockoutSchool?: string | null;
   cast?: ActiveCast | null;
   auras?: Aura[];
+  inCombat?: boolean;
 } {
   const out: {
     resource?: number;
@@ -551,7 +570,14 @@ function validateCombatFields(
     lockoutSchool?: string | null;
     cast?: ActiveCast | null;
     auras?: Aura[];
+    inCombat?: boolean;
   } = {};
+  // In combat or not (ADR 0202): `null` where the player may not know it,
+  // absent from older engines.
+  if (unit.inCombat !== undefined && unit.inCombat !== null) {
+    if (typeof unit.inCombat !== "boolean") throw new Error("Invalid unit combat state");
+    out.inCombat = unit.inCombat;
+  }
   // Buffs and debuffs (ADR 0064); absent from older engines.
   if (unit.auras !== undefined) out.auras = validateAuras(unit.auras);
   if (unit.resource !== undefined) {
@@ -685,6 +711,7 @@ type CombatEdges = {
   lockoutRemaining?: number;
   lockoutSchool?: string | null;
   auras?: Aura[];
+  inCombat?: boolean;
 };
 
 function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges | undefined) {
@@ -693,6 +720,9 @@ function combatEdgesDiffer(previous: CombatEdges | undefined, next: CombatEdges 
     next?.cast?.spell !== previous?.cast?.spell ||
     (next?.lockoutRemaining ?? 0) > 0 !== (previous?.lockoutRemaining ?? 0) > 0 ||
     (next?.lockoutSchool ?? null) !== (previous?.lockoutSchool ?? null) ||
+    // Entering or leaving combat: the frames' mark, and for the player
+    // which rite line a press takes.
+    next?.inCombat !== previous?.inCombat ||
     // A buff or debuff landing or ending shows at once (ADR 0064).
     aurasDiffer(previous?.auras, next?.auras)
   );
@@ -731,6 +761,10 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     next.startup?.hub?.ready !== previous.startup?.hub?.ready ||
     next.startup?.hub?.loaded !== previous.startup?.hub?.loaded ||
     next.startup?.hub?.warm !== previous.startup?.hub?.warm ||
+    next.startup?.map?.wanted !== previous.startup?.map?.wanted ||
+    next.startup?.map?.ready !== previous.startup?.map?.ready ||
+    next.startup?.map?.loaded !== previous.startup?.map?.loaded ||
+    next.startup?.map?.warm !== previous.startup?.map?.warm ||
     next.startup?.phase !== previous.startup?.phase ||
     next.startup?.loaded !== previous.startup?.loaded ||
     next.startup?.warm !== previous.startup?.warm ||
@@ -741,8 +775,6 @@ export function needsImmediateDelivery(previous: Snapshot | null, next: Snapshot
     (next.cooldown === 0) !== (previous.cooldown === 0) ||
     spellCooldownEdgesDiffer(previous.spells, next.spells) ||
     combatEdgesDiffer(previous.player, next.player) ||
-    // Entering or leaving combat changes which rite line a press takes.
-    next.player.inCombat !== previous.player.inCombat ||
     combatEdgesDiffer(previous.target, next.target)
   ) {
     return true;
@@ -1070,6 +1102,8 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
         throw new Error("Invalid practice unit");
       const conn = (unit as { connected?: boolean }).connected;
       const combat = validateCombatFields(unit, limits.maxResource, limits.kinds);
+      // Whether an unseen enemy fights is not the player's to know.
+      if (hidden === true) delete combat.inCombat;
       roster[actor] = {
         actor,
         tag: tag as UnitTag,
@@ -1159,13 +1193,13 @@ export function adaptSnapshot(raw: unknown, classes: readonly ClassRow[] = CLASS
       }
     }
   }
+  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
+  if (inCombat !== undefined && typeof inCombat !== "boolean")
+    throw new Error("Invalid player combat state");
   const playerCombat = validateCombatFields(r.player, playerLimits.maxResource, playerLimits.kinds);
   const buffered: unknown = (r.player as { buffered?: unknown }).buffered;
   if (buffered !== undefined && buffered !== null && !isValidSpellKey(buffered))
     throw new Error("Invalid buffered spell");
-  const inCombat: unknown = (r.player as { inCombat?: unknown }).inCombat;
-  if (inCombat !== undefined && typeof inCombat !== "boolean")
-    throw new Error("Invalid player combat state");
   const targetCombat = validateCombatFields(r.target, targetLimits.maxResource, targetLimits.kinds);
   const spells = r.spells !== undefined ? validateSpells(r.spells) : undefined;
   const opponent = roster?.find((unit) => unit.actor === 1);
@@ -1218,6 +1252,8 @@ declare global {
       readSheathed?: () => boolean;
       readLighting?: () => number[];
       readMap?: () => unknown[];
+      /** Whether the page shows an arena without a match (ADR 0201). */
+      wantsArena?: () => boolean;
       readAppearance?: () => unknown[];
       readPreview?: () => number[];
       /** What the admin panel asks of the engine (ADR 0194): a JSON list of

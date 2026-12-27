@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Button } from "@radix-ui/themes";
+import { Button } from "../../ui/Button";
 import type { RoundResult } from "../../bridge/snapshot";
 import { matchMessage } from "../../domain/network";
 import type { Link } from "../../runtime/network";
@@ -51,7 +51,7 @@ function LinkStatus({ link }: { link: Link }) {
   }
   return (
     <div
-      className={`match-status ${message.tone}${queueVisible ? " below-queue" : ""}`}
+      className={`match-status kit-plate ${message.tone}${queueVisible ? " below-queue" : ""}`}
       role="status"
       aria-live="polite"
     >
