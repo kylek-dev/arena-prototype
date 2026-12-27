@@ -3,6 +3,7 @@ inside whose ends lie under the plate. Made left, mirrored. Rides the forearm wh
 from common import *
 
 CALM = .35
+HIDES = {"body": ["Body_Forearms with:shirt,hands"]}      # sleeve, bracer and glove together leave none of it bare
 from helmet import loop_bar, oval
 
 OUT = 1.45                                            # the way the plate looks: her left, a little back

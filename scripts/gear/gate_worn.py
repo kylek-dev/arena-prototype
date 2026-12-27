@@ -3,7 +3,7 @@
 gate.py hands over to `main` for a shoulder and to `whole_set` for a folder with a set. It reads the very files the game wears (scripts/gear/export.py), one a
 body, and moves body and piece as the game does (`kitpose.py`: every clip library, the shoulders' helper joints, the
 piece's followers). Crossings are counted as pairs of triangles, and as how far skin stands past the piece."""
-import collections, json, os, sys
+import collections, json, math, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
@@ -139,7 +139,25 @@ def surface(check, name, g, a, r):
 SET = ["head", "shoulders", "chest", "shirt", "wrists", "hands", "waist", "legs", "feet"]
 STEP, DEEP = .0010, .0060                            # what stands past a layer by less is not seen; the most a set may show
 ASIDE = .015                                         # what slid this far along a layer came out from under it, not through
-FLUSH = .00005
+FLUSH = .0002                                        # two faces nearer than this, both seen, flicker
+PLACE = .040                                         # what shows through within this of a place at rest belongs to it
+
+
+def places(found, reviewed):
+    """What shows through, gathered by place: the deepest first, with all within PLACE of it at rest between the same two
+    layers. A place is let past DEEP only by an exception somebody has looked at: the same two layers, within PLACE of its
+    point, no deeper than it says. A new place, or an old one gone deeper, has none."""
+    out = []
+    for pair, marks in found.items():
+        left = sorted(marks.values(), key=lambda o: -o["deepest_mm"])
+        while left:
+            o = left[0]
+            near = [math.dist(q["where"], o["where"]) < PLACE for q in left]
+            clips = sorted({c for q, n in zip(left, near) if n for c in q["clips"]})
+            left = [q for q, n in zip(left, near) if not n]
+            why = [e["why"] for e in reviewed if e["what"] == pair and math.dist(e["where"], o["where"]) < PLACE and o["deepest_mm"] <= e["mm"]]
+            out.append({"what": pair, **o, "clips": clips, **({"reviewed": why[0]} if why else {})})
+    return sorted(out, key=lambda o: -o["deepest_mm"])
 
 
 def whole_set(a, budget):
@@ -150,6 +168,8 @@ def whole_set(a, budget):
     def check(name, ok, detail):
         checks.append({"check": name, "pass": bool(ok), "detail": detail})
         print("  ok  " if ok else "  FAIL", name, "-", detail, flush=True)
+    home = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(os.path.dirname(a.piece.rstrip("/"))), "reviewed.json")
+    reviewed = json.load(open(home)) if os.path.exists(home) else {}
     for body in a.bodies.split(","):
         kit = Kit(body)
         worn = {s: Worn(os.path.join(a.piece.replace("{kit}", KIT_ID[body]), s + ".glb")) for s in SET}
@@ -158,7 +178,7 @@ def whole_set(a, budget):
             surface(check, f"{body} {s}", g, a, r.setdefault(s, {}))
         drawn = sum(len(g.shown(SET)) for g in worn.values())
         check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
-        hides = {h for g in worn.values() for h in g.hides}
+        hides = {h.partition(" with:")[0] for g in worn.values() for h in g.hides}     # every slot is seen here
         skin = [n for n in kitpose.REGIONS if n not in hides]
         follow = [f for g in worn.values() for f in g.followers]
 
@@ -214,20 +234,19 @@ def whole_set(a, budget):
                         if any(h[0] is not None and (h[3] < .06 or h[1].dot(Vector(nn[k_])) > 0) for h in hits):
                             continue                     # still inside, or under another layer
                         z, _, _, d = tree_of(cache, now, faces, s).find_nearest(p.tolist())
-                        o = found.setdefault(f"{n} through {s}", dict(deepest_mm=0, frames=set()))
-                        o["frames"].add((c, round(float(at), 2)))
+                        o = found.setdefault(f"{n} through {s}", {}).setdefault(int(i[k_]), dict(deepest_mm=0, clips=set()))
+                        o["clips"].add(c)
                         if d * 1000 > o["deepest_mm"]:
                             o.update(deepest_mm=round(d * 1000, 1), clip=c, at=round(float(at), 2), where=np.round(rest[n][i[k_]], 3).tolist(),
                                      then=np.round(p, 3).tolist(), out=np.round(nn[k_], 2).tolist())
-        for o in found.values():
-            o["clips"] = sorted({c for c, _ in o["frames"]})
-            o["frames"] = len(o["frames"])
-        r["through"] = found
-        worst = max((o["deepest_mm"] for o in found.values()), default=0)
-        check(f"{body}: nothing shows through over the clips", worst <= DEEP * 1000,
-              f"{tested} moments of {len(kit.clips)} clips; {len(found)} places, deepest {worst} mm (at most {DEEP * 1000:.0f})")
-        for k_, o in sorted(found.items(), key=lambda q: -q[1]["deepest_mm"]):
-            print("       ", k_, {x: y for x, y in o.items() if x not in ("clips", "then", "out")}, len(o["clips"]), "clips", flush=True)
+        r["through"] = seen = places({k: {i: o for i, o in m.items() if o["deepest_mm"]} for k, m in found.items()}, reviewed.get(body, []))
+        deep = [o for o in seen if o["deepest_mm"] > DEEP * 1000]
+        new = [o for o in deep if "reviewed" not in o]
+        check(f"{body}: nothing shows through over the clips", not new,
+              f"{tested} moments of {len(kit.clips)} clips; {len(seen)} places, {len(deep)} deeper than {DEEP * 1000:.0f} mm, "
+              f"{len(deep) - len(new)} of them reviewed exceptions")
+        for o in deep:
+            print("       ", "reviewed" if "reviewed" in o else "NEW     ", o["what"], {x: o[x] for x in ("deepest_mm", "where", "clip", "at")}, len(o["clips"]), "clips", flush=True)
     finish(a, report, checks)
 
 

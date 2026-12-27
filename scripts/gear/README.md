@@ -51,7 +51,8 @@ $BL -b --factory-startup -P gate.py -- "../../assets/gear/gladiator/{kit}" --slo
 
 Heavy steps go through the machine's lock (`scripts/with-lock.sh`). A new weight needs only
 `build.py --low-only` and `ship.py --no-textures`. The gate calls a layer that slides out from under another a failure too:
-look at each place it names.
+look at each place it names (`NEW` in its output). Mend what a player can see; what is right as it is goes into
+`gladiator/reviewed.json` with its reason, one entry a place, never by raising the limit.
 
 ## Bodies
 

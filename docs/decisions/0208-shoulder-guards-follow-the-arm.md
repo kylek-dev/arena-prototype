@@ -35,16 +35,19 @@ on the upper arm drives its ridge into the neck and spins with every roll.
   textures in `assets/gear/<set>/textures`. The slots are head, shoulders, chest, shirt, wrists, hands, waist, legs, feet;
   both shoulder guards are one item.
 - **A file says what it covers.** `hides` names the parts of the body that are wholly under the piece; they are not drawn
-  while it is seen. Meshes named `Gear unless:<slot>` and `Gear when:<slot>` are drawn only without, or only with,
+  while it is seen; `Body_Forearms with:shirt,hands` counts only beside those pieces. Meshes named `Gear unless:<slot>` and `Gear when:<slot>` are drawn only without, or only with,
   another slot: cloth that lies under a plate, and the guard's two straps, one for the bare shirt and one over a chest.
 - **Every slot can be hidden**, for looks only; weapons cannot. A fighter's look carries `hidden_gear`, a list of slots.
   A hidden piece gives back all it covered, so no choice leaves a hole. Settings, the account and sending it to other
   players are not built.
 - **Another body** gets the set from `gladiator/carry_over.py`. The bodies share their skin vertices one for one, so the
   skin near a point says how that point moves. A guard, a rivet and the helmet move as one and keep their form; cloth
-  follows the skin.
+  follows the skin. The breastplate is laid anew on the other trunk's own form (`breast`): broad and straight on the
+  man, with the same parts, rims and textures. The man's pants are less loose, since his thighs fill them.
 - **The gate knows sets** (`gate_worn.py`, `--slot set`): it reads the shipped files and moves body and pieces as the game
-  does, over every clip library.
+  does, over every clip library. What shows more than 6 mm through the layer over it fails, unless somebody has looked at
+  that place: `scripts/gear/gladiator/reviewed.json` lists each one by layers, point, depth and reason, and a new place
+  or a deeper one still fails.
 - **In the game only behind a switch:** `?gear=gladiator`, natively `ARENA_GEAR=gladiator`. No class wears it by itself,
   and it is not in the inventory.
 
@@ -53,7 +56,7 @@ on the upper arm drives its ridge into the neck and spins with every roll.
 - No joint is added to the kits and no clip changes; a body without the piece pays nothing.
 - A plate's or strip's motion is plain arithmetic, the same in the client, the gate and the picture tools. The formula is
   written twice (in `worn_gear.rs` and in `kitpose.py`) and must stay the same. The pendulum is in the client only.
-- The full set draws 46,314 triangles and hides all of the body but 9,784: 56,098 in all, against 39,010 for the same
+- The full set draws 46,314 triangles and hides all of the body but 8,824: 55,138 in all, against 39,010 for the same
   woman without armor and with long hair. On an M3 Pro at 1080p six of them cost at most 0.33 ms more a frame. There is
   no lighter version for a distance; these numbers do not ask for one. No weaker computer was measured.
 - The helmet hides every hairstyle. Long hair coming out below it would need hair made for that.
