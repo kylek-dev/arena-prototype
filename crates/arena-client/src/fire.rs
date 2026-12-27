@@ -216,7 +216,7 @@ fn light(
 
 /// Redraws every fire near the camera and flickers its light. Runs after
 /// transform propagation, so the flames face this frame's camera.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     time: Res<Time>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
