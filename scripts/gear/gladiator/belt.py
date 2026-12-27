@@ -10,7 +10,7 @@ ring = lambda t: 2 * np.pi * (np.asarray(t) - .5) * .9999
 
 CALM = .8
 # {part: what hangs before it and swings away}: that must not leave its shade painted there
-OPEN = {"skirt": ["strip", "hip", "hanger", "rivets"], "belt": ["strip", "hip", "hanger"], "strip": ["strip", "hip", "hanger", "rivets"]}
+OPEN = {"skirt": ["belt", "strip", "hip", "hanger", "rivets"], "belt": ["strip", "hip", "hanger"], "strip": ["strip", "hip", "hanger", "rivets"]}
 HIDES = {"shirt": [":2"], "pants": [":2"]}
 
 

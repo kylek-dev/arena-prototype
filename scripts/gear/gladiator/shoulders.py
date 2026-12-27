@@ -19,8 +19,8 @@ pit = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(pit)
 
 CLEAR = {"strap_bare": .0135, "strap_over": .028}
-# the strap's end slips out from under the dome: no shade of the dome's painted on it
-OPEN = {"strap": ["dome", "plate", "rivets"]}
+# what comes out from under the dome as the arm rises (the strap's end, the first plate, the lining): no shade of it painted on
+OPEN = {"strap": ["dome", "plate", "rivets"], "plate_1": ["dome"], "plate_l_1": ["dome"], "backing": ["dome", "plate"]}
 # "alone": hidden while no chest is worn; chest.py hides "strap_bare" itself
 HIDES = {"alone": ["strap_over"]}
 _lines = {}

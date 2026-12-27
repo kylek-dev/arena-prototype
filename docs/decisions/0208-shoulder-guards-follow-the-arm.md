@@ -45,7 +45,9 @@ on the upper arm drives its ridge into the neck and spins with every roll.
   follows the skin. The breastplate is laid anew on the other trunk's own form (`breast`): broad and straight on the
   man, with the same parts, rims and textures. The man's pants are less loose, since his thighs fill them.
 - **The gate knows sets** (`gate_worn.py`, `--slot set`): it reads the shipped files and moves body and pieces as the game
-  does, over every clip library.
+  does, over every clip library. What shows more than 6 mm through the layer over it fails, unless somebody has looked at
+  that place: `scripts/gear/gladiator/reviewed.json` lists each one by layers, point, depth and reason, and a new place
+  or a deeper one still fails.
 - **In the game only behind a switch:** `?gear=gladiator`, natively `ARENA_GEAR=gladiator`. No class wears it by itself,
   and it is not in the inventory.
 
