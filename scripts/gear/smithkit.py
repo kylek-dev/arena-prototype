@@ -17,7 +17,7 @@ LEATHER = 0.0036
 STRAP = (0.030, 0.0036)  # width, thickness
 STITCH_STEP = 0.0145     # from one whip stitch to the next
 THREAD = 0.0014          # thread's half thickness
-STEEL, BRONZE, OXBLOOD, BROWN, IRON, THREADS = range(6)
+STEEL, BRONZE, OXBLOOD, BROWN, IRON, THREADS, CLOTH = range(7)
 
 
 # ---- noise, in metres of real space, the same scale on every piece ----

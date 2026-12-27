@@ -70,10 +70,11 @@ def main():
     ap.add_argument("work")
     ap.add_argument("--size", type=int, default=4096)
     ap.add_argument("--low-only", action="store_true")
+    ap.add_argument("--clear", type=float, default=.0115, help="the strap's middle off the skin: .028 lies over the chest plate")
     a = ap.parse_args()
     os.makedirs(a.work, exist_ok=True)
     t0 = time.time()
-    line = d.strap_line(torso(SOURCE))
+    line = d.strap_line(torso(SOURCE), a.clear)
     low = [mirrored(p) for p in d.guard(False) + ride_the_body(d.strap_parts(line, False), line, SOURCE)]
     density = k.pack(low, a.size, margin=a.size // 512)
     print(f"game mesh {k.tri_count(low)} triangles; {density / 100:.1f} px/cm at {a.size}")

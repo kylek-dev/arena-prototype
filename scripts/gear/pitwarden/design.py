@@ -12,84 +12,89 @@ from scipy.spatial import ConvexHull, cKDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import smithkit as k
-from smithkit import dents, dishes, fbm, noise, smooth
+from marks import Seam, bronze_relief, buckled, iron_relief, rivet_relief, steel_relief
+from smithkit import smooth
 
 import form
 
 BOWS, SHARED, CAMERA = form.load()
-_rows = PchipInterpolator(np.arange(1, 8), np.vstack([BOWS[1:], 2 * BOWS[6] - BOWS[5]]), axis=0)
-_behind = PchipInterpolator(np.arange(1, 8), np.r_[form.BEHIND[1:], 2 * form.BEHIND[6] - form.BEHIND[5]])
-DOME, PLATES = "guard_dome", ["guard_plate_1", "guard_plate_2", "guard_plate_3"]
 GAP = .0062                   # from a plate's face down to the face of the plate it covers
 TUCK = .0024                  # and its hidden top lies this much deeper, to stay under when the plates slide
-
-
-def rows(sig):
-    """The bow at a place down the guard: 0 ridge top, 1 valley, 3 dome's rim, 4 to 6 the plates' rims."""
-    sig = np.asarray(sig, float)
-    ridge = BOWS[0] + sig[..., None] * (BOWS[1] - BOWS[0])
-    # a hollow flare up to the ridge
-    ridge = ridge + (np.array([0, 0, 0, -.006, 0, 0, 0]) * (4 * sig * (1 - sig))[..., None])
-    return np.where((sig < 1)[..., None], ridge, _rows(np.maximum(sig, 1)))
-
-
-def surface(sig, t, pad=0.0):
-    """The guard's own face. `t` -1 back end to 1 front end; `pad` metres more beyond both ends."""
-    sig, t = np.broadcast_arrays(np.asarray(sig, float), np.asarray(t, float))
-    soft = .16 * smooth(sig, .0, .5) * (1 - smooth(sig, 1.6, 2.2))         # the valley is a hollow, not a crease
-    out = 0
-    for off, w in ((-1, .25), (0, .5), (1, .25)):
-        r = rows(sig + off * soft)
-        turn = pad / r[..., 4]
-        a = np.where(t >= 0, t * (r[..., 5] + turn), t * (r[..., 6] + turn))
-        cy, p, yaw, droop = SHARED
-        e = np.stack([np.sin(r[..., 2]), 0 * a, np.cos(r[..., 2])], -1)
-        f = np.array([yaw, -1.0, droop]) / np.linalg.norm([yaw, -1.0, droop])
-        q = lambda v: np.sign(v) * np.maximum(np.abs(v), 1e-9) ** p
-        c = np.stack([r[..., 0], cy + _behind(np.maximum(sig + off * soft, 1)), r[..., 1]], -1)
-        out = out + w * (c + (r[..., 3] * q(np.cos(a)))[..., None] * e + (r[..., 4] * q(np.sin(a)))[..., None] * f)
-    return out
-
-
-def sunk(sig, t, depth, pad=0.0):
-    e = 2e-3
-    n = np.cross(surface(sig, t + e, pad) - surface(sig, t - e, pad), surface(sig + e, t, pad) - surface(sig - e, t, pad))
-    n /= np.linalg.norm(n, axis=-1)[..., None]
-    return surface(sig, t, pad) - n * np.asarray(depth)[..., None]
-
-
 # the concept's lines run down the middle of the bronze: the plates reach half a rim further
 HALF = k.RIM_WIDTH / 2
 # and the dome's front and back edges run straight from the ridge to the corner, not hollow
 STRAIGHT = .013
 
 
-def _dome(s, t):
-    """The ridge runs down to nothing at both its ends, so its rim meets the one of the front (and back) edge there."""
-    s, t = np.broadcast_arrays(np.asarray(s, float), np.asarray(t, float))
-    u = 2 * t - 1
-    s0 = .31 * np.clip((np.abs(u) - .70) / .30, 0, 1.1) ** 2.4
-    sig = 3 * (s0 + (1 - s0) * s)
-    return surface(sig, u, STRAIGHT * np.sin(np.pi * np.clip((sig - 1) / 2, 0, 1) ** 1.7))
+class Form:
+    """A shoulder guard's faces from its bows: rows 0 ridge top, 1 valley, 2 crown, 3 dome's rim, then one a plate."""
+
+    def __init__(self, bows, behind=form.BEHIND, straight=STRAIGHT, wane=(.60, .40, 1.9)):
+        self.bows, n = np.asarray(bows, float), len(bows)
+        more = lambda x: np.concatenate([x[1:n], [2 * x[n - 1] - x[n - 2]]])
+        self._rows = PchipInterpolator(np.arange(1, n + 1), more(self.bows), axis=0)
+        self._behind = PchipInterpolator(np.arange(1, n + 1), more(np.asarray(behind[:n], float)))
+        self.straight, self.wane = straight, wane
+        self.dome = k.grown(k.Sheet(self._dome), HALF)
+        self.plates = [self._plate(i) for i in range(1, n - 3)]
+
+    def rows(self, sig):
+        sig = np.asarray(sig, float)
+        ridge = self.bows[0] + sig[..., None] * (self.bows[1] - self.bows[0])
+        # a hollow flare up to the ridge
+        ridge = ridge + (np.array([0, 0, 0, -.006, 0, 0, 0]) * (4 * sig * (1 - sig))[..., None])
+        return np.where((sig < 1)[..., None], ridge, self._rows(np.maximum(sig, 1)))
+
+    def surface(self, sig, t, pad=0.0):
+        """The guard's own face. `t` -1 back end to 1 front end; `pad` metres more beyond both ends."""
+        sig, t = np.broadcast_arrays(np.asarray(sig, float), np.asarray(t, float))
+        soft = .16 * smooth(sig, .0, .5) * (1 - smooth(sig, 1.6, 2.2))         # the valley is a hollow, not a crease
+        out = 0
+        for off, w in ((-1, .25), (0, .5), (1, .25)):
+            r = self.rows(sig + off * soft)
+            turn = pad / r[..., 4]
+            a = np.where(t >= 0, t * (r[..., 5] + turn), t * (r[..., 6] + turn))
+            cy, p, yaw, droop = SHARED
+            e = np.stack([np.sin(r[..., 2]), 0 * a, np.cos(r[..., 2])], -1)
+            f = np.array([yaw, -1.0, droop]) / np.linalg.norm([yaw, -1.0, droop])
+            q = lambda v: np.sign(v) * np.maximum(np.abs(v), 1e-9) ** p
+            c = np.stack([r[..., 0], cy + self._behind(np.maximum(sig + off * soft, 1)), r[..., 1]], -1)
+            out = out + w * (c + (r[..., 3] * q(np.cos(a)))[..., None] * e + (r[..., 4] * q(np.sin(a)))[..., None] * f)
+        return out
+
+    def sunk(self, sig, t, depth, pad=0.0):
+        e = 2e-3
+        n = np.cross(self.surface(sig, t + e, pad) - self.surface(sig, t - e, pad), self.surface(sig + e, t, pad) - self.surface(sig - e, t, pad))
+        n /= np.linalg.norm(n, axis=-1)[..., None]
+        return self.surface(sig, t, pad) - n * np.asarray(depth)[..., None]
+
+    def _dome(self, s, t):
+        """The ridge runs down to nothing at both its ends, so its rim meets the one of the front (and back) edge there."""
+        s, t = np.broadcast_arrays(np.asarray(s, float), np.asarray(t, float))
+        u = 2 * t - 1
+        a, b, p = self.wane
+        s0 = .31 * np.clip((np.abs(u) - a) / b, 0, 1.1) ** p
+        sig = 3 * (s0 + (1 - s0) * s)
+        return self.surface(sig, u, self.straight * np.sin(np.pi * np.clip((sig - 1) / 2, 0, 1) ** 1.7))
+
+    def _plate(self, i):
+        top, end = 1.70 + i, 3.0 + i
+        lap = (2.0 + i - top) / (end - top)
+
+        def at(s, t):
+            sig = top + s * (end - top)
+            wide = .95 + .05 * smooth(s, lap, 1)
+            return self.sunk(sig, (2 * t - 1) * wide, GAP * (1 - np.clip((s - lap) / (1 - lap), 0, None)) + TUCK * np.clip(1 - s / lap, 0, 1))
+        sh = k.grown(k.Sheet(at), HALF, top=False)
+        sh.lap = lap
+        return sh
 
 
-dome = k.grown(k.Sheet(_dome), HALF)
+RIGHT = Form(BOWS)
+surface, sunk, dome, plates = RIGHT.surface, RIGHT.sunk, RIGHT.dome, RIGHT.plates
+DOME, PLATES = "guard_dome", ["guard_plate_1", "guard_plate_2", "guard_plate_3"]
 
 
-def _plate(i):
-    top, end = 1.70 + i, 3.0 + i
-    lap = (2.0 + i - top) / (end - top)
-
-    def at(s, t):
-        sig = top + s * (end - top)
-        wide = .95 + .05 * smooth(s, lap, 1)
-        return sunk(sig, (2 * t - 1) * wide, GAP * (1 - np.clip((s - lap) / (1 - lap), 0, None)) + TUCK * np.clip(1 - s / lap, 0, 1))
-    sh = k.grown(k.Sheet(at), HALF, top=False)
-    sh.lap = lap
-    return sh
-
-
-plates = [_plate(i) for i in (1, 2, 3)]
 LEATHER_FROM, LEATHER_TO = 1.95, 6.62
 _leather_depth = lambda sig: np.interp(sig, [1.95, 2.6, 2.8, 5.6, 6.0, 6.6], [.0066, .0124, .0128, .0128, .0098, .0080])
 
@@ -101,6 +106,7 @@ def _backing(s, t):
 
 
 backing = k.Sheet(_backing)
+seam = Seam(backing, gaps=dict(back=(.013, .010), front=(.010, .013)))
 
 
 def carried(sig):
@@ -168,143 +174,6 @@ def lines():
         _cache["cut"] = _line(CUT)
         _cache["cracks"] = [_line(c) for c in CRACKS]
     return _cache
-
-
-def gouges(p, n, seed, count, long=(.003, .011), wide=.0004, deep=.0003):
-    """Short sharp strokes left by blades: metres of depth, and how fresh the metal in them is."""
-    rng = np.random.default_rng(seed)
-    q = p.reshape(-1, 3)
-    m = n.reshape(-1, 3)
-    h, a = np.zeros(len(q)), np.zeros(len(q))
-    tree = cKDTree(q)
-    for _ in range(count):
-        i = rng.integers(len(q))
-        d = rng.normal(size=3) * [1, 1, .6]
-        d -= m[i] * (d @ m[i])
-        d /= np.linalg.norm(d)
-        l, w = rng.uniform(*long), wide * rng.uniform(.6, 1.5)
-        j = np.array(tree.query_ball_point(q[i], l), int)
-        r = q[j] - q[i]
-        x = r @ d / l
-        y = np.linalg.norm(r - (r @ d)[:, None] * d - (r @ m[i])[:, None] * m[i], axis=1)
-        ww = w * np.sqrt(np.clip(1 - x * x, 0, 1)) + 1e-9
-        g = np.clip(1 - (y / ww) ** 2, 0, 1) * (np.abs(x) < 1)
-        lip = np.exp(-((y - ww * 1.5) / (ww * .7)) ** 2) * (np.abs(x) < 1) * .35
-        h[j] += -deep * g + deep * lip
-        a[j] = np.maximum(a[j], np.maximum(g, lip))
-    return h.reshape(p.shape[:-1]), a.reshape(p.shape[:-1])
-
-
-def steel_relief(seed, marks, cut=False):
-    def relief(p, n, s, t):
-        big = fbm(p, .055, 3, 3)
-        e = .65 * dents(p, .024, 5) + .35 * dents(p, .011, 6)
-        h = .0011 * big + .0015 * (e - .6) + .00016 * (dents(p, .0068, 8) - .6) + .00016 * fbm(p, .009, 7, 3)
-        nick, fresh = gouges(p, n, seed, marks)
-        h = h + nick
-        a = dict(nick=fresh, dish=e, cut=np.zeros(h.shape), lip=np.zeros(h.shape))
-        if cut:
-            q = p.reshape(-1, 3)
-            for i, (line, u, _) in enumerate([lines()["cut"]] + lines()["cracks"]):
-                d, j = cKDTree(line).query(q, distance_upper_bound=.03)
-                ok = np.isfinite(d)
-                uu = u[np.minimum(j, len(u) - 1)]
-                w = (.0021 if i == 0 else .0007) * np.sin(np.pi * np.clip(uu, .015, .985)) ** (.55 if i == 0 else .8)
-                w = w * (1 + .55 * noise(q, .006, 21) + .3 * noise(q, .0022, 22))
-                d = np.where(ok, d, 1)
-                open_ = 1 - smooth(d, w * .72, w * 1.12)
-                lip = np.exp(-((d - w * 1.45) / (.0009 if i == 0 else .0004)) ** 2) * np.clip(.65 + .8 * noise(q, .0045, 23), .1, 1.6)
-                dent = np.exp(-(d / .013) ** 2) * (.0011 if i == 0 else 0) * np.sin(np.pi * uu)
-                b = (-.0023 if i == 0 else -.0009) * open_ + (.0010 if i == 0 else .00045) * lip * (1 - open_) - dent
-                h = h + np.where(ok, b, 0).reshape(h.shape)
-                a["cut"] = np.maximum(a["cut"], np.where(ok, open_ * (1 if i == 0 else .7), 0).reshape(h.shape))
-                a["lip"] = np.maximum(a["lip"], np.where(ok, lip * (1 - open_), 0).reshape(h.shape))
-        return h, a
-    return relief
-
-
-def bronze_relief(P, nn, along, q):
-    e, _ = dishes(P, .0078, 11)
-    f, _ = dishes(P, .0046, 12)
-    h = .00062 * (e - .45) + .00016 * (f - .45) + .00035 * noise(P, .02, 13)
-    return h, dict(dish=e)
-
-
-def rivet_relief(P, d, q):
-    e, _ = dishes(P, .0052, 14)
-    return .00034 * (e - .5) * (1 - .3 * np.asarray(q)) + .0001 * noise(P, .003, 15), dict(dish=e)
-
-
-def iron_relief(P, d, a, b):
-    e, _ = dishes(P, .0062, 16)
-    return .0003 * (e - .5) + .00022 * fbm(P, .004, 17, 3), dict(dish=e)
-
-
-# ---- the leather's stitching ----
-def stitch_places():
-    """Along the leather's free edge, back end down, round the bottom, up the front: (side, along)."""
-    out = []
-    for side in ("back", "bottom", "front"):
-        u = np.linspace(0, 1, 400)
-        s, t = {"back": (u, 0 * u), "bottom": (0 * u + 1, u), "front": (1 - u, 0 * u + 1)}[side]
-        a = np.r_[0, np.cumsum(np.linalg.norm(np.diff(backing.at(s, t), axis=0), axis=1))]
-        ends = (.013, .010) if side == "back" else (.010, .013) if side == "front" else (.010, .010)
-        n = max(int(round((a[-1] - sum(ends)) / k.STITCH_STEP)), 2)
-        out += [(side, np.interp(x, a, u)) for x in np.linspace(ends[0], a[-1] - ends[1], n)]
-    return out
-
-
-def edge_point(side, u, d, h, slide=0.0):
-    """A point `d` in from the leather's edge and `h` off its face, `slide` metres further along."""
-    s, t = {"back": (u, 0.), "bottom": (1., u), "front": (1 - u, 1.)}[side]
-    _, _, ls, lt = backing.frame(s, t)
-    ds, dt = {"back": (slide / ls, d / lt), "bottom": (-d / ls, slide / lt), "front": (-slide / ls, -d / lt)}[side]
-    p, n, *_ = backing.frame(np.clip(s + ds, -.02, 1.02), t + dt)
-    return p + n * h, n, s
-
-
-def stitches(dense):
-    out = []
-    rng = np.random.default_rng(4)
-    for i, (side, u) in enumerate(stitch_places()):
-        lean = .0075 * rng.uniform(.75, 1.3)
-        run = [(.0078, -.0006, 0), (.0058, .0012, .25), (.0002, .0012, .85), (-.0010, -.0018, 1.), (.0012, -.0046, 1.1)]
-        if not dense:
-            run = [run[0], run[1], run[2], run[4]]
-            run[2] = (-.0004, .0009, .9)
-        pts = [edge_point(side, u, d, h, lean * (x - .5)) for d, h, x in run]
-        path, up = np.array([p[0] for p in pts]), np.array([p[1] for p in pts])
-        edge_out = path[-2 if dense else 2] - path[0]
-        up = up + edge_out / np.linalg.norm(edge_out) * np.array([0, 0, .3, 3, 1] if dense else [0, 0, .8, 1])[:, None]
-        thick = k.THREAD * rng.uniform(.9, 1.2)
-        if dense:
-            x = np.linspace(0, 1, len(path))
-            y = np.linspace(0, 1, 42)
-            path = gaussian_filter1d(interp1d(x, path, axis=0)(y), 1.6, axis=0, mode="nearest")
-            up = interp1d(x, up, axis=0)(y)
-        sig = LEATHER_FROM + pts[1][2] * (LEATHER_TO - LEATHER_FROM)
-        carry = {n: np.repeat(w, 1) for n, w in carried(np.array([sig])).items()}
-
-        def twist(P, d, a, b):
-            ply = np.abs(np.sin(b * 1.0 + a / .0052 * np.pi))                 # two plies laid round each other
-            return .00034 * (ply - .6), dict(dish=ply)
-        part = k.tube(f"stitch_{i}", path, up, (thick * 1.15, thick), k.THREADS, sides=14 if dense else 3,
-                      relief=twist if dense else None, group="stitches", turn=np.pi / 2)
-        part.carry = {n: np.full(len(part.v), w[0]) for n, w in carry.items() if w[0] > 0}
-        out.append(part)
-    return out
-
-
-def leather_relief(p, n, s, t):
-    holes = np.array([edge_point(side, u, .0070, 0, -.0075 * .45)[0] for side, u in stitch_places()])
-    d, _ = cKDTree(holes).query(p.reshape(-1, 3))
-    d = d.reshape(p.shape[:-1])
-    pull = np.exp(-(d / .0034) ** 2)
-    h = .0007 * fbm(p, .02, 31, 3) - .0011 * pull - .0014 * np.exp(-(d / .0011) ** 2)
-    _, _, ls, lt = backing.frame(s, t)
-    edge = np.minimum(np.minimum(t, 1 - t) * lt, np.where(s > .5, (1 - s) * ls, 1))
-    h = h - .0011 * np.exp(-(edge / .0014) ** 2)
-    return h, dict(hole=np.exp(-(d / .0012) ** 2), pull=pull, edge=np.exp(-(edge / .003) ** 2))
 
 
 # ---- the strap over the body ----
@@ -400,49 +269,7 @@ BUCKLE_AT = .124              # metres along the strap from its hidden front end
 
 
 def strap_parts(line, dense):
-    """The strap, its loose end through the buckle, the frame and the pin."""
-    path, out = line
-    al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
-    P, O = interp1d(al, path, axis=0), interp1d(al, out, axis=0)
-    w, th = k.STRAP
-    n = 700 if dense else 46
-
-    def worn(holes):
-        def relief(p, o, a, x):
-            h = .0005 * fbm(p, .025, 41, 3) - .0011 * np.exp(-((1 - np.abs(x)) * w / 2 / .0016) ** 2)
-            hole = np.zeros(p.shape[:2])
-            for c in holes:
-                hole = np.maximum(hole, 1 - smooth(np.hypot(a - c, x * w / 2), .0014, .0022))
-            return h - .0022 * hole, dict(hole=hole, edge=np.exp(-((1 - np.abs(x)) * w / 2 / .003) ** 2))
-        return relief
-    u = np.linspace(0, al[-1], n)
-    parts = [k.belt("strap", P(u), O(u), w, th, relief=worn([BUCKLE_AT - .034]) if dense else None,
-                    across=36 if dense else 1, pieces=1 if dense else 5)]
-    s0, s1 = BUCKLE_AT - .017, BUCKLE_AT + .072
-    u = np.linspace(s0, s1, 200 if dense else 9)
-    lift = th * 1.02 + .0004
-    parts.append(k.belt("strap_end", P(u) + O(u) * lift, O(u), w * .97, th,
-                        relief=worn([.0155, .039]) if dense else None, across=36 if dense else 2, tip=True))
-    # the frame: a squared loop lying over both
-    m = 160 if dense else 20
-    a = np.linspace(0, 2 * np.pi, m, endpoint=False) + np.pi / m
-    c, s = np.cos(a), np.sin(a)
-    r = (np.abs(c) ** 4.5 + np.abs(s) ** 4.5) ** (-1 / 4.5)
-    x, y = .0218 * r * c, .0232 * r * s
-    at = BUCKLE_AT + y
-    tan = np.gradient(path, axis=0)
-    tan /= np.linalg.norm(tan, axis=1)[:, None]
-    T = interp1d(al, tan, axis=0)
-    lift = th * 1.5 + .0032
-    ring = P(at) + np.cross(T(at), O(at)) * x[:, None] + O(at) * lift
-    parts.append(k.ring_bar("buckle", ring, O(at), (.0030, .0026), k.IRON, sides=24 if dense else 5,
-                            relief=iron_relief if dense else None))
-    v = np.linspace(-.0245, -.0030, 40 if dense else 4)
-    h = lift + np.interp(v, [-.0245, -.021, -.012, -.003], [.0030, .0033, -.0002, -.0042])
-    parts.append(k.tube("pin", P(BUCKLE_AT + v) + O(BUCKLE_AT + v) * h[:, None], O(BUCKLE_AT + v), (.0022, .0019), k.IRON,
-                        sides=16 if dense else 5, relief=iron_relief if dense else None,
-                        taper=np.interp(v, [-.0245, -.008, -.003], [1.15, .95, .6])))
-    return parts
+    return buckled(line, dense, BUCKLE_AT)
 
 
 # ---- all of it ----
@@ -457,7 +284,7 @@ def guard(dense):
         rows_, cols = lin(560), lin(640)
     else:
         rows_, cols = np.array([0, .14, .26, .33, .40, .49, .58, .67, .76, .85, .93, 1.]), np.r_[0, .012, .035, lin(31)[2:-2], .965, .988, 1]
-    out.append(k.plate("dome", dome, rows_, cols, relief=steel_relief(1, 26, True) if dense else None,
+    out.append(k.plate("dome", dome, rows_, cols, relief=steel_relief(1, 26, [c[:2] for c in [lines()["cut"]] + lines()["cracks"]]) if dense else None,
                        inner_rows=lin(80) if dense else np.array([0, .14, .26, .33, .40, .55, .76, 1.])))
     out.append(k.rim("dome_rim", dome, ("back", "bottom", "front", "top"), lin(380) if dense else rows_[[0, 2, 3, 4, 6, 8, 9, 10, 11]],
                      lin(440) if dense else cols, CORNER_DENSE if dense else CORNER_LOW, around=56 if dense else None,
@@ -509,9 +336,10 @@ def guard(dense):
     c = lin(640) if dense else np.r_[0, .045, np.linspace(.11, .89, 17), .955, 1]
     inner = lin(90) if dense else r[[0, 1, 2, 4, 6, 7, 9]]
     b = k.plate("backing", backing, r, c, thick=k.LEATHER, mat=k.OXBLOOD, inner_rows=inner,
-                relief=leather_relief if dense else None, shown=(.88, 1), shown_t=.15, inner_scale=.42)
+                relief=seam.relief if dense else None, shown=(.88, 1), shown_t=.15, inner_scale=.42)
     sig = np.r_[np.repeat(LEATHER_FROM + r * (LEATHER_TO - LEATHER_FROM), len(c)),
                 np.repeat(LEATHER_FROM + inner * (LEATHER_TO - LEATHER_FROM), len(c))]
     b.carry = carried(sig)
     out.append(b)
-    return out + stitches(dense)
+    return out + seam.parts(dense, lambda s: {n: w[0] for n, w in
+                                               carried(np.array([LEATHER_FROM + s * (LEATHER_TO - LEATHER_FROM)])).items()})
