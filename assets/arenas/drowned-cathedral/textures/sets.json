@@ -1,0 +1,278 @@
+{
+  "drowned-floor": {
+    "colour": "drowned-floor.jpg",
+    "normal": "drowned-floor-normal.jpg",
+    "data": "drowned-floor-data.jpg",
+    "kind": "ground",
+    "metres": [
+      5.0,
+      5.0
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "note": "worn, broken slabs under old water, silt in the joints; the cathedral's floor",
+    "roughness": 0.55,
+    "metallic": 0.0
+  },
+  "drowned-window": {
+    "colour": "drowned-window.jpg",
+    "normal": "drowned-window-normal.jpg",
+    "kind": "glass",
+    "metres": [
+      1.0,
+      2.6933
+    ],
+    "size": [
+      900,
+      2424
+    ],
+    "note": "the moon over drowned light, one picture, lit from behind by its own colours; not a tiling set",
+    "roughness": 0.3,
+    "metallic": 0.0,
+    "glass": {
+      "outline": [
+        [
+          0.0,
+          0.00083
+        ],
+        [
+          1.0,
+          0.00083
+        ],
+        [
+          1.0,
+          0.68771
+        ],
+        [
+          0.99904,
+          0.70358
+        ],
+        [
+          0.99618,
+          0.71941
+        ],
+        [
+          0.9914,
+          0.73519
+        ],
+        [
+          0.98474,
+          0.75087
+        ],
+        [
+          0.97619,
+          0.76642
+        ],
+        [
+          0.96577,
+          0.78181
+        ],
+        [
+          0.95351,
+          0.79702
+        ],
+        [
+          0.93943,
+          0.81201
+        ],
+        [
+          0.92356,
+          0.82675
+        ],
+        [
+          0.90593,
+          0.84121
+        ],
+        [
+          0.88658,
+          0.85536
+        ],
+        [
+          0.86554,
+          0.86918
+        ],
+        [
+          0.84286,
+          0.88263
+        ],
+        [
+          0.81857,
+          0.8957
+        ],
+        [
+          0.79274,
+          0.90834
+        ],
+        [
+          0.76541,
+          0.92055
+        ],
+        [
+          0.73664,
+          0.93229
+        ],
+        [
+          0.70648,
+          0.94354
+        ],
+        [
+          0.675,
+          0.95428
+        ],
+        [
+          0.64226,
+          0.96449
+        ],
+        [
+          0.60831,
+          0.97414
+        ],
+        [
+          0.57324,
+          0.98321
+        ],
+        [
+          0.53712,
+          0.9917
+        ],
+        [
+          0.5,
+          0.99958
+        ],
+        [
+          0.46288,
+          0.9917
+        ],
+        [
+          0.42676,
+          0.98321
+        ],
+        [
+          0.39169,
+          0.97414
+        ],
+        [
+          0.35774,
+          0.96449
+        ],
+        [
+          0.325,
+          0.95428
+        ],
+        [
+          0.29352,
+          0.94354
+        ],
+        [
+          0.26336,
+          0.93229
+        ],
+        [
+          0.23459,
+          0.92055
+        ],
+        [
+          0.20726,
+          0.90834
+        ],
+        [
+          0.18143,
+          0.8957
+        ],
+        [
+          0.15714,
+          0.88263
+        ],
+        [
+          0.13446,
+          0.86918
+        ],
+        [
+          0.11342,
+          0.85536
+        ],
+        [
+          0.09407,
+          0.84121
+        ],
+        [
+          0.07644,
+          0.82675
+        ],
+        [
+          0.06057,
+          0.81201
+        ],
+        [
+          0.04649,
+          0.79702
+        ],
+        [
+          0.03423,
+          0.78181
+        ],
+        [
+          0.02381,
+          0.76642
+        ],
+        [
+          0.01526,
+          0.75087
+        ],
+        [
+          0.0086,
+          0.73519
+        ],
+        [
+          0.00382,
+          0.71941
+        ],
+        [
+          0.00096,
+          0.70358
+        ],
+        [
+          0.0,
+          0.68771
+        ]
+      ],
+      "aspect": 0.37129
+    }
+  },
+  "bell-bronze": {
+    "colour": "bell-bronze.jpg",
+    "normal": "bell-bronze-normal.jpg",
+    "data": "bell-bronze-data.jpg",
+    "kind": "metal",
+    "metres": [
+      3.4,
+      3.4
+    ],
+    "size": [
+      1536,
+      1536
+    ],
+    "note": "cast bronze under green-black patina, pitted and streaked; the fallen bell",
+    "roughness": 0.6,
+    "metallic": 0.35
+  },
+  "bell-band": {
+    "colour": "bell-band.jpg",
+    "normal": "bell-band-normal.jpg",
+    "data": "bell-band-data.jpg",
+    "kind": "band",
+    "metres": [
+      2.0,
+      0.7344
+    ],
+    "size": [
+      2048,
+      752
+    ],
+    "note": "cast waves and stars between the bell's rims; repeats left to right only",
+    "roughness": 0.55,
+    "metallic": 0.45
+  }
+}
