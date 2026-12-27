@@ -341,7 +341,7 @@ glow = { broad = true, vent = [[0.0, 0.16, 0.0], [0.0, 0.29, 0.0]] }
 [weapons.necromancer-scythe]
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.698 }
 back = { tilt = 215.3, lean = -1.9, roll = 166.3, grip = [0.210, 0.287, -0.048] }
-glow = { low_edge = true }
+glow = { low_edge = true, clear = 0.25 }
 
 [weapons.bloodbinder-needle]
 carry = { rise = 45.0, out = -10.0, wrist = 45.0, foot = 0.376 }

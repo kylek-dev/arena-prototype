@@ -1351,6 +1351,13 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 2.0,
             );
         }
+        range(
+            errors,
+            &format!("weapons.{name}.glow.clear"),
+            look.glow.clear,
+            0.0,
+            0.5,
+        );
         if let Some(tint) = &look.swing {
             weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);
         }

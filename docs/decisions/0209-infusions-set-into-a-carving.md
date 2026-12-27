@@ -22,6 +22,7 @@ Bell staff, crook and vial cane are carved; scythe, needle and split staff are t
 - `prongs`: two blades side by side, each with edges of its own.
 - `broad`: the carved place is a wide surface (a bell's mouth, a glass). Filled evenly it looked like a lamp or flat paint, so eight infusions put bright currents and dark depths in it (`currents` in `carving.wesl`). The hammer's emblem is drawn as before.
 - `vent`: the line that fire and smoke are born on, for a head that is hollow or bent; it takes the place of a shed list's `at`.
+- `clear`: how much farther fog is drawn before and behind a wide blade. A flat cloud otherwise cuts through the scythe in a hard line.
 
 Not yet seen by the user, nor measured in a fight.
 

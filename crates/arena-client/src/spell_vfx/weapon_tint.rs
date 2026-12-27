@@ -54,6 +54,9 @@ pub(crate) struct GlowShape {
     /// The line that what a carved head sheds is born on (m), for a head that
     /// is hollow or bent; across its middle when absent.
     pub vent: Option<[[f32; 3]; 2]>,
+    /// How much farther than on a sword its fog is drawn from it (m), behind
+    /// and before: a flat cloud cuts a wide blade in a hard line.
+    pub clear: f32,
 }
 
 /// Every weapon's swing colours, linear: core, glow and accent.
@@ -191,6 +194,7 @@ mod tests {
             worn: None,
             carved: None,
             vent: None,
+            clear: 0.0,
             across: Vec3::X,
             through: Vec3::Z,
             studs: [(Vec3::ZERO, Vec3::ZERO); MAX_STUDS],

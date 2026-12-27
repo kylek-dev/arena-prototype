@@ -1574,6 +1574,8 @@ pub(crate) struct GlowWake {
     pub carved: Option<f32>,
     /// [`Part::vent`].
     pub vent: Option<[Vec3; 2]>,
+    /// [`GlowShape::clear`].
+    pub clear: f32,
     /// Across it, toward one edge, and through it (unit lengths).
     pub across: Vec3,
     pub through: Vec3,
@@ -1770,6 +1772,7 @@ pub(crate) fn follow(
             carved: (glow.carved.is_some() && registry.is_carved(weapon.model()))
                 .then(|| part.half_width()),
             vent: part.vent(),
+            clear: part.shape.clear,
             across,
             through: along.cross(across).normalize_or(Vec3::Z),
             studs: placed,
@@ -1846,7 +1849,11 @@ pub(crate) fn shed(
                 .before
                 .filter(|_| swinging || speed > CARRIED * 0.5)
                 .map(|(heel, tip)| (ends(&|t: f32| heel.lerp(tip, t)), dt));
-            ctx.fog = Some(crate::spell_vfx::fx::Fog { feet, swept });
+            ctx.fog = Some(crate::spell_vfx::fx::Fog {
+                feet,
+                swept,
+                clear: blade.clear,
+            });
         }
         // A swing tears more of it off: its trail breaks up into that.
         if swinging {
@@ -2344,6 +2351,7 @@ mod tests {
             worn: None,
             carved: None,
             vent: None,
+            clear: 0.0,
             across: Vec3::Z,
             through: Vec3::X,
             studs: placed,
