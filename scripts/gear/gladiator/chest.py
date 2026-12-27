@@ -1,6 +1,7 @@
 """The chest: a steel front and back plate over an oxblood leather vest, joined by brown straps."""
 from scipy.interpolate import PchipInterpolator
 from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
 
 from common import *
 
@@ -9,6 +10,8 @@ WIDE = PchipInterpolator([-.2, 0, .22, .40, .58, .72, 1, 1.2], [1.12, 1.12, .98,
 
 
 CALM = .5
+# the skin both plates go with: high on the breast, so the throat never comes through their top edge
+UPPER = lambda p: (p[:, 2] > 1.33) & (p[:, 2] < 1.47) & (np.abs(p[:, 0]) < .10)
 HIDES = {"shirt": [":1"], "shoulders": ["strap_bare"]}
 
 
@@ -52,9 +55,9 @@ class Pressed:
         d = np.minimum.reduce([np.abs(t - x) * self.lt for x in (0, .5 - .080 / self.lt, .5, .5 + .080 / self.lt, 1)])
         g, lip = np.exp(-(d / .0018) ** 2), np.exp(-((d - .0062) / .0032) ** 2)
         q = p * [.55, .55, 2.0] + .010 * k.noise(p, .05, 821)[..., None]
-        c = np.clip(1 - np.abs(k.noise(q, .034, 822)) * 2.6, 0, 1) ** 2 * smooth(k.noise(p, .07, 823), -.4, .3)
-        return (.0007 * k.fbm(p, .02, 31, 3) - .0016 * g + .0007 * lip - .0014 * c,
-                dict(pull=np.clip(g + .55 * c, 0, 1), edge=.6 * lip, hole=0 * g))
+        c = np.clip(1 - np.abs(k.noise(q, .050, 822)) * 1.6, 0, 1) ** 2 * smooth(k.noise(p, .07, 823), -.4, .3)
+        return (.0007 * k.fbm(p, .02, 31, 3) - .0016 * g + .0007 * lip - .0009 * c,
+                dict(pull=np.clip(g + .18 * c, 0, 1), edge=.6 * lip, hole=0 * g))
 
 
 def trunk(b):
@@ -80,7 +83,7 @@ def half(w, front):
 def plate_ride(b):
     """What both plates ride: the breast's skin on the average."""
     q = k.Part("", 0, np.zeros((1, 3)), np.zeros((0, 4), int))
-    region_ride(q, b, lambda p: (p[:, 2] > 1.22) & (p[:, 2] < 1.44) & (np.abs(p[:, 0]) < .13), ["Body_Chest", "Body_Abdomen"])
+    region_ride(q, b, UPPER, ["Body_Chest", "Body_Abdomen", "Body_Neck"])
     return {n: float(x[0]) for n, x in q.carry.items()}
 
 
@@ -115,14 +118,19 @@ def parts(dense, b):
     v = leather("vest", vest, 9, 41, dense, seam=Pressed(vest), thick=.0030)
     out += laces(vest, b, dense)
     out.append(skinned(v, b, ["Body_Chest", "Body_Abdomen", "Trunks"]))
+    soft = list(out)
     front, back = half(w, True), half(w, False)
     f = armor("front", front, 13, 27, dense, 11, 22, fine=(420, 460)) + studs("front_stud", front, [(.07, .10), (.07, .90), (.93, .05), (.93, .95)], dense)
     r = armor("rear", back, 9, 19, dense, 12, 16, fine=(420, 460)) + studs("rear_stud", back, [(.07, .10), (.07, .90), (.93, .05), (.93, .95)], dense)
-    R = ["Body_Chest", "Body_Abdomen"]
+    R = ["Body_Chest", "Body_Abdomen", "Body_Neck"]
     for q in f + r:
-        region_ride(q, b, lambda p: (p[:, 2] > 1.22) & (p[:, 2] < 1.44) & (np.abs(p[:, 0]) < .13), R)
+        region_ride(q, b, UPPER, R)
     ride = f[0].carry
     out += f + r
+    g = np.stack(np.meshgrid(lin(40), lin(60)), -1).reshape(-1, 2)
+    near = cKDTree(np.concatenate([x.at(g[:, 0], g[:, 1]) for x in (front, back)]))
+    for q in soft:                                                            # the vest's top stays under the plates
+        held(q, plate_ride(b), lambda p: smooth(near.query(p)[0], .050, .014))
     # over the shoulders, front plate to back plate
     for m, n in ((1, "l"), (-1, "r")):
         p, o = shoulder_line(b, (front, back), .104 * m)

@@ -13,7 +13,9 @@ AT = {"shirt": ([0, .05, 1.27], 1.0, (-.5, -1)), "pants": ([0, .05, .74], .75, (
       "chest": ([0, .04, 1.33], .62, (-.6, -1)), "belt": ([0, .03, .88], .72, (.6, -1)), "bracers": ([.37, .08, 1.08], .42, (.9, -.7)),
       "gloves": ([.45, .02, .90], .36, (.9, -.6)), "helmet": ([0, .01, 1.63], .42, (-.7, -1)), "shoulders": ([0, .04, 1.40], .86, (.7, -1))}
 at, wide, near = AT[piece]
-one = lambda n: dict(mesh=f"{root}/{n}/low.npz", follow=FOLLOW, **(dict(maps=f"{root}/{n}/maps", tag="_1024") if os.path.exists(f"{root}/{n}/maps/color_1024.png") else {}))
+# the size a piece ships at: 1024, or what keeps it over 10.24 px a cm
+TEX = {"shirt": 1280, "pants": 1280, "belt": 1280, "boots": 1280}
+one = lambda n: dict(mesh=f"{root}/{n}/low.npz", follow=FOLLOW, **(dict(maps=f"{root}/{n}/maps", tag=f"_{TEX.get(n, 1024)}") if os.path.exists(f"{root}/{n}/maps/color_{TEX.get(n, 1024)}.png") else {}))
 sys.path.insert(0, HERE)
 # what a piece covers: HIDES = {"body": [kit nodes], "<piece>": [names its parts start with]} in the piece's file
 hides = {n: getattr(importlib.import_module(n), "HIDES", {}) for n in SET if os.path.exists(f"{HERE}/{n}.py")}

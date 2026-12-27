@@ -13,8 +13,8 @@ from common import *
 # the shaft and the sole cover these whole
 HIDES = {"body": ["Body_Feet", "Body_Shins"], "pants": [":1"]}
 # height, the boot's front (y), its width against the footprint's
-TOE = np.array([(0, -.160, 1), (.013, -.164, 1), (.029, -.166, 1), (.044, -.158, .98), (.057, -.138, .94), (.067, -.111, .88), (.078, -.081, .80),
-                (.089, -.053, .72), (.102, -.026, .64), (.116, -.006, .56), (.130, .005, .5), (.150, .012, .45), (.17, .02, .4)])
+TOE = np.array([(0, -.160, 1), (.012, -.164, 1), (.024, -.165, .98), (.036, -.157, .97), (.047, -.138, .93), (.057, -.111, .88), (.069, -.081, .81),
+                (.082, -.053, .73), (.098, -.026, .64), (.116, -.006, .56), (.130, .005, .5), (.150, .012, .45), (.17, .02, .4)])
 TOP = .432                                      # the shaft's top
 CALM = .85                                      # the greaves' large steel: quiet, long scratches
 KNEE = .6                                       # the thigh's share of the cup, the rest the calf's
@@ -52,7 +52,7 @@ class Last:
         mid = (low.min(0) + low.max(0)) / 2
         F = mid + D * (gaussian_filter(outline(low, mid), 5, mode="wrap") + .007)[:, None]
         # a narrower toe than her bare foot's: it is hidden inside
-        slim = 1 - .21 * smooth(-F[:, 1], .02, .12)
+        slim = 1 - .24 * smooth(-F[:, 1], -.05, .03) - .06 * smooth(-F[:, 1], .05, .13)
         F[:, 0] = mid[0] + .006 * smooth(-F[:, 1], .02, .14) + (F[:, 0] - mid[0]) * slim * .97
         lo, hi = F.min(0), F.max(0)
         front, wide = PchipInterpolator(TOE[:, 0], TOE[:, 1]), PchipInterpolator(TOE[:, 0], TOE[:, 2])
@@ -69,7 +69,7 @@ class Last:
                 C[i, 0] = xm
                 k_ = smooth(z, .17, .11)
                 R[i] = outline(q, C[i]) * k_
-                keep = s[s[:, 1] > yf + .008] if z < .15 else s           # the toes: not followed
+                keep = s[s[:, 1] > max(yf + .008, np.interp(z, [.055, .12], [.015, -.09]))] if z < .15 else s           # the toes: not followed
                 if len(keep) > 9:
                     try:
                         R[i] = np.maximum(R[i], np.where(np.ptp(keep, 0).min() > .01, outline(np.r_[keep, C[i:i + 1]], C[i]) + .007, 0))
@@ -236,6 +236,19 @@ def sole(w, dense):
     return k.outward(m.part("sole", k.BROWN, {1: .35, 2: .1}))
 
 
+def welded(p, cols):
+    """A plate whose sheet runs all round: its two side edges made one, the walls between them gone."""
+    v = p.v
+    i = np.arange(len(v))
+    last = np.flatnonzero(i % cols == cols - 1)
+    first = last - (cols - 1)
+    same = np.linalg.norm(v[last] - v[first], axis=1) < 2e-4                 # face and inside rows, not the walls'
+    i[last[same]] = first[same]
+    keep = ~np.isin(p.chart, (4, 5))
+    p.f, p.uv, p.chart = i[p.f[keep]], p.uv[keep], p.chart[keep]
+    return p
+
+
 def cup(w, greave):
     """The knee cup's face: a dome on an oval that bends round the knee, clear of the pants and of the greave's top."""
     z, u = CUP["z"], CUP["u"]
@@ -262,7 +275,7 @@ def cup(w, greave):
 
 
     def at(s, t):
-        a, r = 2 * np.pi * once(t), .015 + .985 * np.asarray(s, float)
+        a, r = 2 * np.pi * once(t) + np.pi, .015 + .985 * np.asarray(s, float)
         x, y = CUP["x"] * r * np.sin(a), CUP["y"] * r * np.cos(a)
         return c + x[..., None] * left + y[..., None] * up + (A(x, y) @ f + dome(x, y))[..., None] * n
     sh = k.Sheet(at)
@@ -308,6 +321,7 @@ def parts(dense, b):
     # the knee
     kn = cup(w, greave)
     kp = steel("knee", kn, [0, .27, .54, .8, 1], 19, dense, 52, 6, ("bottom",), 2)
+    kp[0] = welded(kp[0], 320 if dense else 19)
     kp += strap("knee_band", w.line(.540, .655, 1.375, .0095), dense, low=12, pieces=1)
     out += carried(kp, {"calf_l": 1 - KNEE, "thigh_l": KNEE})
     return out + mirrored(out)

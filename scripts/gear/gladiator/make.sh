@@ -9,7 +9,7 @@ PY="systemd-run --user --scope -q -p MemoryMax=6G $HOME/dev/bodyfit-venv/bin/pyt
 cd $G; date +%T
 [ -n "$NOBUILD" ] || $PY gladiator/build.py $ROOT $P --size $SIZE
 $HOME/.local/bin/pitborn-lock --gpu --mem 10G --timeout 600 -- $BL $G/bake.py -- $W --ao-samples $AO 2>&1 | grep -E "missed|Error|error|Trace" | grep -v HIP || true
-$PY paint.py $W $W/maps --sizes 1024 | tail -1
+$PY paint.py $W $W/maps --sizes 1280,1024 | tail -1
 $HOME/dev/bodyfit-venv/bin/python $G/gladiator/views.py $ROOT $P $MODE $TAG
 $HOME/.local/bin/pitborn-lock --gpu --mem 10G --timeout 600 -- $BL $G/shoot.py -- $W/shots-$TAG.json 2>&1 | grep -E "Error|Trace" | grep -v HIP || true
 $HOME/dev/bodyfit-venv/bin/python $G/gladiator/views.py $ROOT $P $MODE $TAG --tile; date +%T
