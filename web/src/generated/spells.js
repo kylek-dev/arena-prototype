@@ -122,7 +122,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 346],
     attack: { weapon: true, icon: "forge-hammer" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "sun_tithe_passive", name: "Sun Tithe", icon: "sun-tithe", ability: "sun_tithe" }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", ability: "white_heat", threshold: { resource: "Zeal", atLeast: 60, ability: "white_heat" } }],
     guide: {
       role: "Melee radiant zealot with hammer and chain: guards a healer or caster partner against dives and keeps steady single-target pressure with healing reduction and a purge.",
