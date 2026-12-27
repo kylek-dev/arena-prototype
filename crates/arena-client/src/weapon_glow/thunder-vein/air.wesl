@@ -75,7 +75,7 @@ struct Path {
 fn on(p: Path, s: f32) -> vec3<f32> {
     let long = length(p.to - p.from_);
     let held = smoothstep(0.0, 0.12, s) * mix(smoothstep(1.0, 0.88, s), 1.0, p.free);
-    let off = jag(s, 2.6, p.key) * 0.15 + jag(s, 6.0, p.key) * 0.075 + jag(s, 14.0, p.key) * 0.03;
+    let off = jag(s, 2.6, p.key) * 0.14 + jag(s, 6.0, p.key) * 0.08 + jag(s, 14.0, p.key) * 0.045;
     return mix(p.from_, p.to, s) + off * long * held;
 }
 
@@ -146,8 +146,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     let over = cross(next - last, to_eye);
     // From afar it stays at least about a pixel thick.
     let pixel = length(to_eye) * 0.0009;
-    let taper = 1.0 - 0.6 * s * path.free;
-    let core = max(0.0017 * grown * thick * taper, pixel * 0.7);
+    // Uneven along the way, and drawn out to a point where it ends in the air.
+    let taper = (1.0 - 0.55 * s * path.free) * (0.75 + 0.5 * rand(first + v.corner.x * 0.5 + 0.5, key + 27.0)) * mix(1.0, smoothstep(1.0, 0.75, s) * 0.9 + 0.1, path.free);
+    let core = max(0.0012 * grown * thick * taper, pixel * 0.7);
     let wide = max(0.016 * grown * mix(thick, 1.0, 0.4) * taper, core * 4.0);
     var world = here + over / max(length(over), 1e-7) * v.corner.y * wide;
     if (age < 0.0 || age > 1.0) { world = here; }
@@ -157,7 +158,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     out.across = vec2<f32>(v.corner.y, core / wide);
     out.far = begin + s * select(1.0 - begin, 1.0, thick > 0.9);
     // Thinner than a pixel, it is dimmer instead.
-    let dim = clamp(0.0017 * grown * thick * taper / core, 0.35, 1.0);
+    let dim = clamp(0.0012 * grown * thick * taper / core, 0.35, 1.0);
     out.now = vec4<f32>(age, rand(n, key + 7.0), thick * dim, key);
     return out;
 }
@@ -181,6 +182,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let halo = pow(1.0 - off, 3.0);
     let hue = mix(BLUE, VIOLET, clamp(in.now.y * 1.3 - 0.4 + 0.4 * in.far, 0.0, 0.9));
     let light = (mix(hue, vec3<f32>(0.86, 0.93, 1.0), 0.85) * core * 6.5 + hue * halo * 1.5) * power;
-    // It hides a little of a pale floor, or its color is lost there.
-    return vec4<f32>(light * air.look.x, clamp((core * 0.6 + halo * 0.3) * power, 0.0, 0.7));
+    // Only the white core hides what is behind it: a glow that did would stand
+    // as a dark outline round the bolt.
+    return vec4<f32>(light * air.look.x, clamp(core * core * 0.4 * power, 0.0, 0.4));
 }

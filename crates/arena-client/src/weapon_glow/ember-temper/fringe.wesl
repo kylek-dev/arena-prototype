@@ -92,9 +92,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // The hot edge looks down when the blade is carried in a run: the wind lays
     // its flames back along it, toward the hand, long and whole.
     let carried = smoothstep(0.2, 0.65, -out_way.y);
-    let tall = TALL * mix(1.0, 1.15, carried)
+    // A dagger is slim: its flames stand twice as high for their blade.
+    let tall = TALL * mix(2.1, 1.0, broad) * mix(1.0, 1.15, carried)
         * mix(0.35, 1.0, smoothstep(0.0, 1.0, in.uv_b.x))
-        * max(mix(tongue(far, t), blaze(far, t), broad), mix(0.12, 0.42, carried));
+        * max(mix(max(tongue(far, t), 0.5), blaze(far, t), broad), mix(0.12, 0.42, carried));
     let stretch = WIDE / (max(tall, 0.2) * 8.0);
     let upright = clamp(lean, -1.6, 1.6) * 0.62 + broad * (uneven_line(far * 0.7 + 5.0) - 0.5 + 0.25 * sin(t * 1.3 + far)) * 1.1;
     let slant = mix(upright, -1.7 - 0.25 * sin(t * 7.0 + far * 2.0), carried);
@@ -106,8 +107,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let flame = mix(picture(now, at, gx, gy), picture(now + 1.0, at, gx, gy), fract(now));
 
     // The sheet's own top cuts nothing off: the flames thin out before it.
-    // (Above a dagger's edge the sheet counts half as high as it is.)
-    let top = height / max(1.0 - in.uv.y, 0.001) * mix(0.5, 1.0, broad);
+    let top = height / max(1.0 - in.uv.y, 0.001);
     let much = flame.y * smoothstep(0.0, 0.4, 1.0 - height / max(top, 0.001)) * in.uv_b.x * step(0.0, in.uv_b.y * fringe.extra.x)
         * step(height, tall);
     let h = clamp(flame.x * 1.05, 0.0, 1.1) * (0.8 + 0.2 * clamp(at.y, 0.0, 1.0));
