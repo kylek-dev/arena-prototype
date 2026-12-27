@@ -3,9 +3,10 @@ the floor it broke, with the floor's slabs heaved up round it.
 
 A part of `build_arena.py`. Blender axes: x east, y north, z up, metres; the
 origin is the middle of the arena. The rules' shape is a hexagon 7.6 m across
-its corners (on the x axis) and 6.6 across its flats: the outer slabs stand
-in it, their faces within 10 cm of it, to 1.25 m and more all the way round
-and to over 2 m at its corners. The bell leans inside them.
+its corners (on the x axis) and 6.6 across its flats, and stops sight at any
+height: so pieces of the floor stand heaved in it like ice, leaning out and
+in, to over a fighter's eyes all the way round, with a column's drums and an
+arch's stones among them. The bell leans inside them.
 
 The bell is turned from `OUTER`, (up its axis, out from it) from the lip:
 bow, waist with its fillets, the band of cast waves, shoulder and crown.
@@ -17,7 +18,10 @@ from mathutils import noise as mnoise
 
 BRONZE, BAND, RUBBLE = hub.COPPER, hub.PLASTER, hub.CLOTH
 hub.PALETTES["fallen-bell"] = {**{k: v for k, v in hub.PALETTES["minster"].items() if k != "plaster"},
-                               "dressed": (62, 62, 65), "cloth": (50, 48, 45)}
+                               # The floor's own tints, so that both load the same pictures.
+                               "dressed": (82, 84, 90), "cloth": (54, 52, 48)}
+# How much darker than the floor the wet slabs are.
+WET = 0.62
 
 CORNER, FLAT = 3.8, 3.3
 LEAN, TOWARD, SUNK = math.radians(14), math.radians(205), 0.8
@@ -38,6 +42,8 @@ for (s0, r0), (s1, r1) in zip(OUTER, OUTER[1:]):
 
 # Block -> what it is, for `dress`, which lays the pictures.
 BELL, STONES = 1, {}
+# The outer slabs, in order, for `overlay`.
+OUTERS = []
 
 
 def out_at(s):
@@ -172,105 +178,182 @@ def crown(b):
 
 # --------------------------------------------------------------- the slabs
 
-# Whole slabs in the floor's picture, in shares of it (left, top, right, foot).
-PICTURES = [tuple(v / 1400 for v in r) for r in ((148, 602, 508, 1200), (720, 22, 1110, 440), (545, 715, 1035, 1035), (550, 1080, 1030, 1385),
-                                                 (368, 20, 685, 268), (364, 298, 686, 560), (10, 208, 328, 568), (1066, 1042, 1262, 1388))]
+def clip(outline, a, b, c):
+    """The part of an outline where a * u + b * v <= c."""
+    kept = []
+    for p, q in zip(outline, outline[1:] + outline[:1]):
+        dp, dq = a * p[0] + b * p[1] - c, a * q[0] + b * q[1] - c
+        if dp <= 0:
+            kept.append(p)
+        if dp * dq < 0:
+            t = dp / (dp - dq)
+            kept.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+    # No edges too short to bevel.
+    return [p for k, p in enumerate(kept) if math.dist(p, kept[k - 1]) > 0.03]
 
 
-def slab(b, origin, right, up, thick, outline, rng):
-    """A floor slab on edge: an outline (across, up) on its worn face, which
-    looks along right x up. Its broken edges are plain stone."""
-    face = right.cross(up)
-    b.solid([origin + right * u + up * v for u, v in outline], face * -thick, FLOOR, bevel=0.028)
-    STONES[b.count] = (origin.copy(), right.copy(), up.copy(), outline, rng.randrange(1 << 20))
-    for f in b.bm.faces:
-        if f[b.block] == b.count:
-            f.normal_update()
-            if abs(f.normal.dot(face)) < 0.95:
-                f.material_index = DRESSED
+def broken(w, h, rng):
+    """A piece of floor `w` wide, standing `h` over its frame's middle and
+    sunk under the water: rough sides, and a top broken off nearly flat."""
+    n = max(2, round(w / 0.6))
+    top, z = [], h + rng.uniform(-0.05, 0.05)
+    for k in range(n + 1):
+        u = -w / 2 + w * (k + (rng.uniform(-0.25, 0.25) if 0 < k < n else 0)) / n
+        top.append((u, z + rng.uniform(-0.03, 0.03)))
+        if 0 < k < n and rng.random() < 0.45:
+            # A step, where a corner of the stone came away.
+            z = h + rng.uniform(-0.12, 0.08)
+            top.append((u + 0.05, z))
+    sides = [(e * w / 2 + rng.uniform(-0.09, 0.05) * e, h * rng.uniform(0.35, 0.65)) for e in (1, -1)]
+    return [(-w / 2, -0.75), (w / 2, -0.75), sides[0], *top[::-1], sides[1]]
 
 
-def broken_top(foot, left, right, low, high, rng):
-    """A slab's outline: its feet `left` and `right` at `foot`, each edge
-    running to where it stands a metre up (left, right are (at the foot, out
-    a metre)), and a broken upper edge from `low` on its left to `high`."""
-    side = lambda e, z: e[0] + e[1] * z
-    n = rng.choice((2, 3, 3, 4))
-    cuts = sorted(rng.uniform(0.15, 0.85) for _ in range(n - 1))
-    at = lambda c, z: (side(left, z) + (side(right, z) - side(left, z)) * c, z)
-    top, before = [at(0, low)], 0.0
-    for c in cuts:
-        if c < before + 0.1:
-            continue
-        z = low + (high - low) * c + rng.uniform(-0.2, 0.06)
-        top.append(at(c, z))
-        if rng.random() < 0.45:
-            # A step where a piece came away.
-            c = min(c + 0.05, 0.93)
-            top.append(at(c, z - math.copysign(rng.uniform(0.06, 0.2), low - high)))
-        before = c
-    top.append(at(1, high))
-    return [(side(left, foot), foot), (side(right, foot), foot)] + top[::-1]
+def floe(b, middle, flat, piece, rng, own=None):
+    """A piece of the floor as it was laid, heaved up on edge: flags with
+    open joints on a bed of mortar on a rougher course. `piece` is (width,
+    height, lean, roll, yaw, thickness), in degrees: it leans in toward the
+    bell, out if less than nothing. With `own` it stands in that side of the
+    hexagon, moved so that its face just touches it below two metres."""
+    w, h, lean, roll, yaw, thick = piece
+    turn = lambda degrees, axis: Matrix.Rotation(math.radians(degrees), 3, axis)
+    level = turn(yaw, "Z") @ Z.cross(flat)
+    # It leans no further than the bronze lets it.
+    while own is not None and lean > 3:
+        up = turn(-lean, level) @ Z
+        if not any(in_bell(middle + level * u * w + up * v * h - level.cross(up) * thick * 0.6) for u in (-0.4, -0.2, 0, 0.2, 0.4) for v in (0.4, 0.6, 0.8, 1)):
+            break
+        lean -= 1
+    up = turn(-lean, level) @ Z
+    face = level.cross(up)
+    right, up = turn(roll, face) @ level, turn(roll, face) @ up
+    outline = broken(w, h, rng)
+    if own is not None:
+        # In front of this it would stand in a fighter's way.
+        for k in range(6):
+            if k != own:
+                a = math.pi / 3 * k + math.pi / 6
+                n = Vector((math.cos(a), math.sin(a), 0))
+                outline = clip(outline, n.dot(right), n.dot(up), FLAT + 0.05 - n.dot(middle))
+        body = clip(clip(outline, -right.z, -up.z, middle.z), right.z, up.z, 2.0 - middle.z)
+        middle = middle + flat * (FLAT + 0.07 - max((middle + right * u + up * v).dot(flat) for u, v in body))
+    lay = lambda shape, deep, t, material, bevel: b.solid([middle - face * deep + right * u + up * v for u, v in shape], face * -t, material, bevel=bevel)
+    course = 0.42 * thick
+    # The joints of its flags, nowhere near its ends.
+    lines = [rng.uniform(-0.2, 0.2) * w] if w > 1.3 else []
+    across = [rng.uniform(0.85, 1.35)] if h > 1.5 else []
+    flags = [outline]
+    for u in lines:
+        flags = [clip(f, e, 0, e * u - 0.011) for f in flags for e in (1, -1)]
+    for k, v in enumerate(across):
+        # Broken bond: the joint steps from one flag to the next.
+        flags = [clip(f, 0, e, e * (v + 0.3 * (m % 2)) - 0.011) for m, f in enumerate(flags) for e in (1, -1)]
+    for f in flags:
+        if len(f) > 2:
+            lay(f, rng.uniform(0.0, 0.009), course, DRESSED, 0.018)
+            STONES[b.count] = (middle.copy(), right.copy(), up.copy(), rng.randrange(1 << 20))
+    inset = lambda by: [(u * (1 - 2 * by / w), v - by * (v > 0)) for u, v in outline]
+    lay(inset(0.035), course - 0.02, 0.09, RUBBLE, 0)
+    lay(inset(rng.uniform(0.015, 0.05)), course + 0.045, thick - course - 0.045, DRESSED, 0)
+    STONES[b.count] = (middle.copy(), right.copy(), up.copy(), rng.randrange(1 << 20))
+    return middle, level, turn(-lean, level) @ Z, w
 
 
-# A side of the hexagon a row, going round: each slab's width and the height
-# of its top at either end. A corner has a tall one on one hand of it.
-RING = [
-    [(1.3, 2.3, 1.75), (1.55, 1.38, 1.7), (0.95, 1.5, 1.28)],
-    [(1.05, 1.9, 2.28), (1.9, 1.95, 1.27), (0.85, 1.42, 2.1)],
-    [(1.75, 1.3, 1.62), (0.9, 1.95, 1.45), (1.15, 1.7, 2.45)],
-    [(1.45, 1.75, 1.28), (0.8, 1.45, 1.95), (1.55, 1.62, 1.3)],
-    [(1.0, 2.4, 1.95), (1.35, 1.7, 1.27), (1.45, 1.36, 1.85)],
-    [(0.9, 2.12, 1.5), (1.8, 1.28, 1.72), (1.1, 1.55, 2.2)],
+# The heaved floor, a side of the hexagon a row: (along the side from its
+# middle, (width, height, lean, roll, yaw, thickness)). Few and large, no two
+# alike in width or lean. All stop sight to over a fighter's eyes.
+FLOES = [
+    [(-0.75, (2.6, 2.5, 13, 9, 3, 0.38)), (1.1, (1.5, 2.6, -7, -13, -5, 0.32)), (1.65, (0.9, 2.15, -3, 4, 3, 0.4))],
+    [(0.45, (2.8, 2.45, -8, -8, 2, 0.4)), (-1.3, (1.4, 2.75, 15, 14, -4, 0.3)), (-1.65, (0.8, 2.2, -4, -5, 0, 0.36))],
+    [(-1.05, (1.8, 2.4, 9, -12, 4, 0.33)), (1.2, (1.8, 2.5, -13, 11, -3, 0.38))],
+    [(0.1, (2.6, 2.4, 17, -10, -3, 0.4)), (1.6, (1.0, 2.2, -6, 5, 4, 0.36)), (-1.6, (1.0, 2.45, -5, -8, -4, 0.3))],
+    [(-0.85, (2.2, 2.55, -12, 11, 3, 0.36)), (0.85, (2.0, 2.4, 13, -14, -3, 0.34)), (1.6, (0.9, 2.2, -4, 5, 0, 0.4))],
+    [(-1.3, (1.4, 2.7, 13, -11, 4, 0.32)), (1.0, (2.4, 2.4, -7, 9, -2, 0.4))],
 ]
+# Lower pieces, fallen against those: the same, but nothing hides behind them.
+FALLEN = [(0, 0.35, (1.5, 1.15, 24, -19, 5, 0.3)), (1, -0.55, (1.2, 0.95, 27, 16, -6, 0.27)), (3, -0.75, (1.7, 1.3, 25, 15, 6, 0.32)), (4, 0.5, (1.4, 1.0, 28, -12, -4, 0.28))]
+# (side, along it, what stands there).
+OTHERS = [(2, 0.05, "drums"), (5, -0.4, "stones")]
+
+
+def drums(b, foot, right, flat, rng):
+    """Two drums of a broken column on end, the upper one slipped."""
+    for low, high, lean in ((-0.5, 1.08, 2.0), (0.98, 2.3, 6.0)):
+        up = Matrix.Rotation(math.radians(lean), 3, right) @ Matrix.Rotation(math.radians(rng.uniform(-lean, lean)), 3, flat) @ Z
+        across = up.cross(-flat).normalized()
+        out = across.cross(up)
+        middle = foot - flat * 0.52 + Z * low
+        turn = math.radians(9)
+        b.solid([middle + (across * math.cos(a) + out * math.sin(a)) * 0.5 for a in (turn + 2 * math.pi * k / 16 for k in range(16))], up * (high - low), DRESSED, bevel=0.035)
+
+
+def arch_stones(b, foot, right, flat, rng):
+    """Two wedges of a fallen arch on end, a moulding on their faces."""
+    for low, high, roll in ((-0.5, 1.12, 3.0), (1.02, 2.3, -9.0)):
+        spin = Matrix.Rotation(math.radians(roll), 3, flat)
+        for inset, proud, deep in ((0.0, 0.0, 0.5), (0.13, 0.04, 0.2)):
+            shape = [(-0.36 + inset, low + inset), (0.36 - inset, low + inset), (0.47 - inset, high - inset), (-0.47 + inset, high - inset)]
+            b.solid([foot + flat * proud + Z * low + spin @ (right * u + Z * (v - low)) for u, v in shape], flat * -deep, DRESSED, bevel=0.03)
+
+
+def block(b, at, size, rng):
+    """A lump of broken stone, kept inside the hexagon."""
+    turn = lambda most, axis: Matrix.Rotation(rng.uniform(-most, most), 3, axis)
+    spin = turn(3.1, "Z") @ turn(0.5, "X") @ turn(0.5, "Y")
+    x, y, z = size / 2, size * rng.uniform(0.32, 0.46), size * rng.uniform(0.24, 0.4)
+    # Five sides, none square to another.
+    ring = [spin @ Vector((x * math.cos(t) * rng.uniform(0.75, 1.1), y * 1.3 * math.sin(t) * rng.uniform(0.75, 1.1), -z)) for t in (2 * math.pi * j / 5 for j in range(5))]
+    tall = spin @ Vector((rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), 2 * z))
+    ends = [at + p + up for p in ring for up in (Vector((0, 0, 0)), tall)]
+    over = max(hexagon(p) for p in ends) - (FLAT + 0.06)
+    if over > 0:
+        at = at - Vector((at.x, at.y, 0)).normalized() * over * 1.16
+    b.solid([at + p for p in ring], tall, DRESSED, bevel=0.03 * min(1, size / 0.35))
 
 
 def heaved(b):
     rng = random.Random(1907)
     corner = lambda k: Vector((CORNER * math.cos(math.pi / 3 * k), CORNER * math.sin(math.pi / 3 * k), 0))
-    for side, row in enumerate(RING):
+    for side, row in enumerate(FLOES):
         p, q = corner(side), corner(side + 1)
         right = (q - p).normalized()
         # Counter-clockwise, seen from outside: `right` runs to the right.
         flat = right.cross(Z)
-        scale, u = (q - p).length / sum(w for w, *_ in row), 0.0
-        # The seams between them lean; those at the corners stand upright.
-        slants = [0.0, *(rng.choice((-1, 1)) * rng.uniform(0.07, 0.19) for _ in row[1:]), 0.0]
-        for (w, low, high), a, c in zip(row, slants, slants[1:]):
-            w *= scale
-            yaw, lean = math.radians(rng.uniform(-1.4, 1.4)), math.radians(rng.uniform(-2.0, 2.2))
-            across = Matrix.Rotation(yaw, 3, "Z") @ right
-            up = Matrix.Rotation(lean, 3, across) @ Z
-            # It pivots about a point 0.9 m up, so neither end strays far.
-            pivot = p + right * (u + w / 2) + flat * rng.uniform(-0.025, 0.006) + Z * 0.9
-            ring = broken_top(-0.5, (-w / 2 - 0.003 - 0.6 * a, a), (w / 2 + 0.003 - 0.6 * c, c), low, high, rng)
-            slab(b, pivot - up * 0.9, across, up, rng.choice((0.2, 0.28, 0.36, 0.46)), ring, rng)
-            u += w
+        for u, piece in row:
+            OUTERS.append(floe(b, (p + q) / 2 + right * u, flat, piece, rng, own=side))
+        for at, u, piece in FALLEN:
+            if at == side:
+                floe(b, (p + q) / 2 + right * u, flat, piece, rng, own=side)
+        for at, u, what in OTHERS:
+            if at == side:
+                {"drums": drums, "stones": arch_stones}[what](b, (p + q) / 2 + right * u, right, flat, rng)
     # Behind them others lean on the bell.
-    count = 11
+    count = 8
     for k in range(count):
-        a = 2 * math.pi * (k + rng.uniform(-0.2, 0.2)) / count + 0.2
+        a = 2 * math.pi * (k + rng.uniform(-0.2, 0.2)) / count + 0.5
         out = Vector((math.cos(a), math.sin(a), 0))
-        w, tall, thick = rng.uniform(0.95, 1.45), rng.uniform(1.7, 2.35), rng.uniform(0.2, 0.32)
-        yaw, roll = math.radians(rng.uniform(-12, 12)), math.radians(rng.choice((-1, 1)) * rng.uniform(6, 27))
-        level = Matrix.Rotation(yaw, 3, "Z") @ Z.cross(out)
-        foot = out * 2.72 + Z * 0.35
-        lean = 0.0
-        while lean < 0.95:
-            up = Matrix.Rotation(-lean, 3, level) @ Z
-            if in_bell(foot + up * tall - level.cross(up) * thick, 0.03) or in_bell(foot + up * tall * 0.6 - level.cross(up) * thick, 0.03):
+        w, tall, thick = rng.uniform(1.1, 1.9), rng.uniform(1.8, 2.25), rng.uniform(0.26, 0.36)
+        foot, lean = out * 2.68 + Z * 0.35, 0.0
+        while lean < 50:
+            up = Matrix.Rotation(-math.radians(lean), 3, Z.cross(out)) @ Z
+            back = foot - Z.cross(out).cross(up) * thick
+            if in_bell(back + up * tall, 0.03) or in_bell(back + up * tall * 0.6, 0.03):
                 break
-            lean += 0.02
-        face = level.cross(up)
-        spin = Matrix.Rotation(roll, 3, face)
-        low = tall + rng.uniform(-0.3, 0.1)
-        slab(b, foot, spin @ level, spin @ up, thick, broken_top(-0.3, (-w / 2, rng.uniform(-0.1, 0.1)), (w / 2, rng.uniform(-0.1, 0.1)), low, low + rng.uniform(-0.5, 0.5), rng), rng)
+            lean += 1
+        floe(b, foot, out, (w, tall, lean, rng.choice((-1, 1)) * rng.uniform(8, 24), rng.uniform(-10, 10), thick), rng)
+    # Lumps at their feet, and jammed between them.
+    for k in range(18):
+        a = 2 * math.pi * (k + rng.uniform(-0.35, 0.35)) / 18
+        size = rng.choice((0.45, 0.6, 0.75, 0.95)) * rng.uniform(0.9, 1.1)
+        r = (FLAT - 0.12) / hexagon((math.cos(a), math.sin(a)))
+        block(b, Vector((r * math.cos(a), r * math.sin(a), rng.uniform(-0.05, 0.22))), size, rng)
 
 
 def mound(a, r):
     """The rubble's height between the slabs and the bell."""
     x, y = r * math.cos(a), r * math.sin(a)
-    return 1.32 - 0.2 * max(0.0, r - 1.6) + 0.12 * mnoise.noise(Vector((x * 1.3, y * 1.3, 3))) + 0.05 * mnoise.noise(Vector((x * 3.7, y * 3.7, 8)))
+    top = 1.35 + 0.12 * mnoise.noise(Vector((x * 1.3, y * 1.3, 3))) + 0.05 * mnoise.noise(Vector((x * 3.7, y * 3.7, 8)))
+    # It falls away before the slabs, which lean in over it.
+    return top - 2.2 * max(0.0, hexagon((x, y)) - 2.5)
 
 
 def rubble(b):
@@ -281,7 +364,7 @@ def rubble(b):
         row = []
         for k in range(n):
             a = 2 * math.pi * k / n
-            most = 3.1 / hexagon((math.cos(a), math.sin(a)))
+            most = 2.9 / hexagon((math.cos(a), math.sin(a)))
             r = 1.5 + (most - 1.5) * t
             row.append(bm.verts.new((r * math.cos(a), r * math.sin(a), mound(a, r))))
         rows.append(row)
@@ -293,29 +376,27 @@ def rubble(b):
         face.smooth = True
     b.tag(faces, RUBBLE)
     rng = random.Random(44)
-    for k in range(26):
-        a = 2 * math.pi * (k + rng.uniform(-0.4, 0.4)) / 26
-        size = rng.choice((0.2, 0.28, 0.36, 0.5)) * rng.uniform(0.85, 1.2)
-        inner, outer = bell_reach(a, 1.4), 3.05 / hexagon((math.cos(a), math.sin(a)))
+    for k in range(14):
+        a = 2 * math.pi * (k + rng.uniform(-0.4, 0.4)) / 14
+        size = rng.choice((0.3, 0.42, 0.6)) * rng.uniform(0.85, 1.2)
+        inner, outer = bell_reach(a, 1.8), 2.6 / hexagon((math.cos(a), math.sin(a)))
         r = inner + (outer - inner) * rng.uniform(0.25, 0.8)
-        spin = Matrix.Rotation(rng.uniform(0, 6.3), 3, "Z") @ Matrix.Rotation(rng.uniform(-0.5, 0.5), 3, "X") @ Matrix.Rotation(rng.uniform(-0.5, 0.5), 3, "Y")
-        at = Vector((r * math.cos(a), r * math.sin(a), mound(a, r) + size * 0.12))
-        x, y, z = size / 2, size * rng.uniform(0.3, 0.5), size * rng.uniform(0.2, 0.36)
-        # A broken lump: five sides, none square to another.
-        ring = [Vector((x * math.cos(t) * rng.uniform(0.75, 1.1), y * 1.4 * math.sin(t) * rng.uniform(0.75, 1.1), -z)) for t in (2 * math.pi * j / 5 for j in range(5))]
-        b.solid([at + spin @ p for p in ring], spin @ Vector((rng.uniform(-0.04, 0.04), rng.uniform(-0.04, 0.04), 2 * z)), DRESSED, bevel=0.03 * min(1, size / 0.35))
+        block(b, Vector((r * math.cos(a), r * math.sin(a), mound(a, r) + size * 0.12)), size, rng)
 
 
 def bell():
     STONES.clear()
+    OUTERS.clear()
     b = Builder(1000)
     heaved(b)
-    # Corners at the heights where the wet stone dries, for `damp`.
-    outer = 1000 + sum(len(r) for r in RING)
-    for z in (0.08, 0.55):
-        faces = [f for f in b.bm.faces if f[b.block] <= outer]
+    # Nothing of them is seen under the floor. Corners at the heights where
+    # the wet stone dries, for `damp`.
+    faces = list(b.bm.faces)
+    for z in (-0.25, 0.09, 0.93):
+        if z > 0:
+            faces = [f for f in b.bm.faces if f[b.block] in STONES and abs(f.normal.z) < 0.6]
         geometry = list(dict.fromkeys([*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)]))
-        bmesh.ops.bisect_plane(b.bm, geom=geometry, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-4)
+        bmesh.ops.bisect_plane(b.bm, geom=geometry, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-4, clear_inner=z < 0)
     rubble(b)
     # Inside, so that no daylight shows through both cracks at once.
     b.solid([SEAT @ Vector((0.85 * math.cos(a), 0.85 * math.sin(a), 0.4)) for a in (math.pi / 4 * k for k in range(8))],
@@ -327,15 +408,15 @@ def bell():
 # -------------------------------------------------------- pictures and tone
 
 def damp(p):
-    """Black and wet at the water, dry from half a metre up; and darker in
+    """Black and wet at the water, dry from a metre up; and darker in
     the hollow between the slabs and the bell. What stands inside the bell
     is black, so the cracks look into the dark."""
     own = SEAT.inverted() @ Vector(p)
     if math.hypot(own.x, own.y) < 0.9 and own.z < 5.1:
         return 0.01
     ragged = 0.12 * mnoise.noise(Vector((p[0] * 1.7, p[1] * 1.7, 5)))
-    t = max(0.0, min(1.0, (p[2] + ragged - 0.02) / 0.5))
-    light = 0.4 + 0.6 * t * t * (3 - 2 * t)
+    t = max(0.0, min(1.0, (p[2] + ragged - 0.05) / 0.95))
+    light = 0.3 + 0.7 * t * t * (3 - 2 * t)
     if hexagon(p) < 3.0 and p[2] < 2.2:
         light *= 0.68 + 0.32 * max(0.0, min(1.0, (p[2] - 1.0) / 1.2))
     return light
@@ -348,36 +429,26 @@ def turns(s):
 
 def dress(obj, rows):
     """The bronze unrolled round the bell, the band a whole number of times,
-    and one whole slab of the floor's picture on every heaved slab."""
+    and the stone's picture along each heaved slab, elsewhere on each."""
     mesh, blocks = obj.data, obj.data.attributes["block"].data
     uv, colours = mesh.uv_layers["UVMap"], mesh.color_attributes["Col"]
     fits = {}
-    for block, (_, _, _, outline, seed) in STONES.items():
+    for block, (*_, seed) in STONES.items():
         rng = random.Random(seed)
-        us, vs = [u for u, _ in outline], [max(v, -0.12) for _, v in outline]
-        w, h = max(us) - min(us), max(vs) - min(vs)
-        best = []
-        for x0, y0, x1, y1 in PICTURES:
-            for turned in (False, True):
-                a, c = (y1 - y0, x1 - x0) if turned else (x1 - x0, y1 - y0)
-                # Metres the whole picture spans: 5 as laid.
-                best.append((max(w / a, h / c, 3.6), rng.random(), (x0, y0, x1, y1), turned))
-        best.sort()
-        metres, _, rect, turned = rng.choice(best[:5])
-        fits[block] = (min(us), min(vs), metres, rect, turned, rng.random() < 0.5, rng.uniform(0.82, 1.08))
+        fits[block] = (rng.random(), rng.random(), rng.choice((-1, 1)), rng.random() < 0.5, WET * rng.uniform(0.8, 1.12))
     for poly in mesh.polygons:
         block, m = blocks[poly.index].value, poly.material_index
-        if block in STONES and m == FLOOR:
-            origin, right, up, *_ = STONES[block]
-            u0, v0, metres, (x0, y0, x1, y1), turned, flipped, shade = fits[block]
+        if m == DRESSED:
+            du, dv, way, turned, shade = fits.get(block, (0, 0, 1, False, WET))
             for li in poly.loop_indices:
-                d = mesh.vertices[mesh.loops[li].vertex_index].co - origin
-                u, v = (d.dot(right) - u0) / metres, (d.dot(up) - v0) / metres
-                if turned:
-                    u, v = v, u
-                uv.data[li].uv = (x1 - u if flipped else x0 + u, 1 - y1 + v)
                 c = colours.data[li].color
                 colours.data[li].color = (c[0] * shade, c[1] * shade, c[2] * shade, 1)
+            if block in STONES and abs(poly.normal.dot(STONES[block][1].cross(STONES[block][2]))) > 0.95:
+                origin, right, up, *_ = STONES[block]
+                for li in poly.loop_indices:
+                    d = mesh.vertices[mesh.loops[li].vertex_index].co - origin
+                    u, v = d.dot(right) * way / rows[DRESSED][3][0], d.dot(up) / rows[DRESSED][3][1]
+                    uv.data[li].uv = (v + du, u + dv) if turned else (u + du, v + dv)
         elif block == BELL and m in (BRONZE, BAND):
             centre = UNSEAT @ poly.center
             times = REPEATS if m == BAND else turns(centre.z)
@@ -405,12 +476,9 @@ def overlay():
     rng = random.Random(12)
     stains, weed = [], []
     names = list(hub.LIBRARY_SETS["weed"]["pieces"])
-    for block in sorted(STONES)[:sum(len(r) for r in RING)]:
-        origin, right, up, outline, _ = STONES[block]
+    for origin, right, up, w in OUTERS:
         face = right.cross(up)
-        w = outline[1][0] - outline[0][0]
-        origin = origin + right * (outline[1][0] + outline[0][0]) / 2
-        wide = w * 1.12
+        wide = w * 0.86
         high = wide * 335 / 506
         name = rng.choice(("tide", "algae", "algae", "crust", "drips", "damp", "mud"))
         stains.append((name, origin + up * (rng.uniform(0.1, 0.2) - 0.1 * high) + face * 0.012, face, right, up, wide, high))
@@ -419,7 +487,7 @@ def overlay():
             x0, y0, x1, y1 = hub.LIBRARY_SETS["weed"]["pieces"][piece]["rect"]
             width = hub.LIBRARY_SETS["weed"]["pieces"][piece]["width"] * rng.uniform(1.0, 1.4)
             spin = Matrix.Rotation(rng.uniform(0, 6.3), 3, face)
-            half = max(0.0, w / 2 - 0.25)
+            half = max(0.0, w / 2 - 0.4)
             weed.append((piece, origin + right * rng.uniform(-half, half) + up * rng.uniform(0.02, 0.16) + face * (0.02 + 0.008 * layer), face, spin @ right, spin @ up,
                          width, width * (y1 - y0) / (x1 - x0)))
     return [("waterline", stains), ("weed", weed)]
@@ -429,7 +497,7 @@ PARTS = {
     "bell": {
         "design": bell,
         "palette": "fallen-bell",
-        "sets": {"dressed": "plain-stone", "copper": "bell-bronze", "plaster": "bell-band", "floor": "drowned-floor", "cloth": "yard-ground"},
+        "sets": {"dressed": "plain-stone", "copper": "bell-bronze", "plaster": "bell-band", "cloth": "yard-ground"},
         "soot": damp,
         "after": dress,
         "occlusion_size": 1024,
