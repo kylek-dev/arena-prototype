@@ -75,7 +75,7 @@ const STONE = vec3<f32>(0.1150, 0.1280, 0.1600);
 const SKY_WEST = vec3<f32>(0.105, 0.125, 0.155);
 const SKY_EAST = vec3<f32>(0.065, 0.080, 0.110);
 const CLOUD = vec3<f32>(0.040, 0.050, 0.070);
-const BREAK: f32 = 3.4;
+const BREAK: f32 = 2.4;
 // The window's light where it is only a gleam.
 const MOON = vec3<f32>(0.46, 0.58, 0.88);
 const FIRE = vec3<f32>(1.0, 0.42, 0.13);
