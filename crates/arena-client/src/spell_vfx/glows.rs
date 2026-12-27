@@ -392,18 +392,31 @@ pub(crate) struct Plasma {
     pub arc_thickness: f32,
     /// How far the plasma stands off the steel (m).
     pub blade_envelope_radius: f32,
+    /// How many arcs at most at a time.
+    pub arcs: u8,
+    /// How far one reaches from the blade, at least and at most (m, on a
+    /// dagger).
+    pub arc_reach: [f32; 2],
+    /// How many times a second each strikes.
+    pub arc_rate: f32,
 }
 
 impl Plasma {
     /// As the shaders read it: core and its brightness, mid and the speed,
-    /// outer and the arcs' thickness, then the envelope.
+    /// outer and the arcs' thickness, then the envelope, the arcs' reach and
+    /// their rate.
     pub(crate) fn uniform(plasma: Option<Self>) -> [Vec4; 4] {
         plasma.map_or([Vec4::ZERO; 4], |p| {
             [
                 Vec3::from(p.core_color).extend(p.core_hdr_intensity),
                 Vec3::from(p.mid_color).extend(p.scroll_speed),
                 Vec3::from(p.outer_color).extend(p.arc_thickness),
-                Vec4::new(p.blade_envelope_radius, 0.0, 0.0, 0.0),
+                Vec4::new(
+                    p.blade_envelope_radius,
+                    p.arc_reach[0],
+                    p.arc_reach[1],
+                    p.arc_rate,
+                ),
             ]
         })
     }
@@ -488,7 +501,8 @@ const fn tenth() -> f32 {
 }
 
 /// The most cards a coat has: Thunder Vein's six bolts of 24 pieces each.
-const MAX_CARDS: u8 = 144;
+const MAX_CARDS: u8 = 240;
+const MAX_ARCS: u8 = 24;
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at
 /// its own pace about `speed` turns a second, `radius` metres out, drifting
@@ -866,17 +880,17 @@ fn check_more(
     }
     if let Some(coat) = &glow.coat {
         for (name, value, low, high) in [
-            ("light", coat.light, 0.0, 4.0),
-            ("edge", coat.edge, 0.0, 4.0),
-            ("relief", coat.relief, 0.0, 4.0),
-            ("depth", coat.depth, 0.0, 4.0),
-            ("fringe", coat.fringe, 0.0, 4.0),
+            ("light", coat.light, 0.0, 10.0),
+            ("edge", coat.edge, 0.0, 10.0),
+            ("relief", coat.relief, 0.0, 10.0),
+            ("depth", coat.depth, 0.0, 10.0),
+            ("fringe", coat.fringe, 0.0, 10.0),
             ("reach", coat.reach, 0.0, 4.0),
             ("tall", coat.tall, 0.05, 3.0),
             ("long", coat.long, 0.5, 16.0),
             ("open", coat.open, 0.0, 1.5),
             ("from", coat.from, 0.0, 0.9),
-            ("air", coat.air, 0.0, 4.0),
+            ("air", coat.air, 0.0, 10.0),
             ("cards", f32::from(coat.cards), 0.0, f32::from(MAX_CARDS)),
             ("extra", coat.extra[0], -20.0, 20.0),
             ("extra", coat.extra[1], -20.0, 20.0),
@@ -888,14 +902,18 @@ fn check_more(
         if let Some(plasma) = &coat.plasma {
             let at = format!("{at}.coat.plasma");
             for (name, value, low, high) in [
-                ("core_hdr_intensity", plasma.core_hdr_intensity, 0.0, 12.0),
-                ("scroll_speed", plasma.scroll_speed, 0.0, 8.0),
-                ("arc_thickness", plasma.arc_thickness, 0.0002, 0.01),
+                ("core_hdr_intensity", plasma.core_hdr_intensity, 0.0, 40.0),
+                ("scroll_speed", plasma.scroll_speed, 0.0, 20.0),
+                ("arc_thickness", plasma.arc_thickness, 0.0002, 0.03),
+                ("arcs", f32::from(plasma.arcs), 0.0, f32::from(MAX_ARCS)),
+                ("arc_reach", plasma.arc_reach[0], 0.0, 2.0),
+                ("arc_reach", plasma.arc_reach[1], 0.0, 2.0),
+                ("arc_rate", plasma.arc_rate, 0.1, 20.0),
                 (
                     "blade_envelope_radius",
                     plasma.blade_envelope_radius,
                     0.005,
-                    0.08,
+                    0.3,
                 ),
             ] {
                 range(errors, &format!("{at}.{name}"), value, low, high);
@@ -906,7 +924,7 @@ fn check_more(
                 ("outer_color", plasma.outer_color),
             ] {
                 for value in color {
-                    range(errors, &format!("{at}.{name}"), value, 0.0, 4.0);
+                    range(errors, &format!("{at}.{name}"), value, 0.0, 10.0);
                 }
             }
         }

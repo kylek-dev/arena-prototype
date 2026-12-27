@@ -69,7 +69,7 @@ impl Air {
     pub(super) fn of(kind: u8, coat: &Coat, art: &coat::Art) -> Self {
         Self {
             look: AirUniform {
-                look: Vec4::new(coat.air, f32::from(coat.cards), 0.0, 0.0),
+                look: Vec4::new(coat.air, f32::from(coat::cards(kind, coat)), 0.0, 0.0),
                 extra: Vec4::from(coat.extra),
                 plasma: Plasma::uniform(coat.plasma),
             },
@@ -124,7 +124,7 @@ impl Material for Air {
 /// heel to tip (m), which corner it is (-1 to 1), which card and of how many,
 /// and the way across to the blade's edge (half its width, m) with half its
 /// thickness, and the blade's outline.
-pub(super) fn mesh(part: &Part, cards: u8) -> Mesh {
+pub(super) fn mesh(part: &Part, cards: u16) -> Mesh {
     let mut across = Vec3::ZERO;
     let wide = part.widths.iter().map(|(low, high)| high - low);
     across[part.wide] = wide.fold(0.0_f32, f32::max) * 0.5;

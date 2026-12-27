@@ -12,15 +12,14 @@ import bevy_pbr::render::mesh_view_bindings::{view, globals};
 struct Air {
     // How bright, how many cards.
     look: vec4<f32>,
-    // How far an arc reaches from the blade, at least and at most (m, on a
-    // dagger); how many times a second each strikes.
     extra: vec4<f32>,
     // w: the core's brightness; the wisps' speed; half an arc's core at its
     // root (m).
     core: vec4<f32>,
     mid: vec4<f32>,
     outer: vec4<f32>,
-    // x: how far the plasma stands off the steel (m).
+    // How far the plasma stands off the steel; how far an arc reaches, at least
+    // and at most (m, on a dagger); how many times a second each strikes.
     envelope: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
@@ -136,7 +135,7 @@ fn vertex(v: Vertex) -> VertexOutput {
 
     let k = floor((v.card.x - SIDES) / PIECES);
     let piece = v.card.x - SIDES - k * PIECES;
-    let every = (1.0 + 0.17 * k) / max(air.extra.z, 0.1);
+    let every = (1.0 + 0.17 * k) / max(air.envelope.w, 0.1);
     let lives = min(0.2, every * 0.8);
     let clock = globals.time + seed * 7.0 + k * 0.37;
     let n = floor(clock / every) % 997.0;
@@ -152,7 +151,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     let hand = select(-1.0, 1.0, rand(n, key + 12.0) > 0.5);
     let out_way = normalize(edge * hand + face * turn);
     let chance = rand(n, key + 3.0);
-    let reach = mix(air.extra.x, air.extra.y, chance * chance) * grown;
+    let reach = mix(air.envelope.y, air.envelope.z, chance * chance) * grown;
     let steel = v.heel + v.blade * place + edge * (cut.x + hand * cut.y * 0.45) + face * sign(turn) * v.across.w * 0.7;
     // Toward the point more than back: the charge runs that way.
     let slant = 0.2 + rand(n, key + 4.0) * 1.3;
@@ -177,7 +176,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         begin = 0.2 + 0.28 * limb + 0.16 * rand(n, key + 11.0 + limb);
         let root = on(trunk, begin);
         let way = normalize(normalize(root - steel + out_way * 0.01) + rand3(n, key + 13.0 + limb) * 0.9);
-        let far_ = max(length(trunk.to - trunk.from_) * 0.45, air.extra.x * grown * 0.5) * (0.5 + 0.6 * rand(n, key + 15.0 + limb));
+        let far_ = max(length(trunk.to - trunk.from_) * 0.45, air.envelope.y * grown * 0.5) * (0.5 + 0.6 * rand(n, key + 15.0 + limb));
         path = Path(root, root + way * far_, vec3<f32>(0.0), key + 20.0 + limb, snap + 20.0 + limb, 1.0);
         thick = 0.5;
     }

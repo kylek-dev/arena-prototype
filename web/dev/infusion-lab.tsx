@@ -16,6 +16,7 @@ import {
   fit,
   isLocal,
   lines,
+  label,
   numbers,
   range,
   turned,
@@ -421,21 +422,28 @@ function Lab({ setup }: { setup: Setup }) {
             )}
             {now.map(({ key, value }, k) => {
               const before = was[k]?.value ?? value;
-              const [min, max] = range(key, before);
+              const [min, max, step] = range(id, key, before);
+              const set = (value: number) => tune(withNumber(view.text, id, key, value));
               return (
                 <label key={key} className={value === before ? "number" : "number changed"}>
-                  <span>{key}</span>
+                  <span title={key}>{label(key)}</span>
                   <input
                     type="range"
                     min={min}
                     max={max}
-                    step={(max - min) / 200}
+                    step={step}
+                    value={value}
+                    onChange={(event) => set(Number(event.target.value))}
+                  />
+                  <input
+                    type="number"
+                    aria-label={`${key}, exact`}
+                    step="any"
                     value={value}
                     onChange={(event) =>
-                      tune(withNumber(view.text, id, key, Number(event.target.value)))
+                      event.target.value !== "" && set(Number(event.target.value))
                     }
                   />
-                  <output>{value}</output>
                 </label>
               );
             })}

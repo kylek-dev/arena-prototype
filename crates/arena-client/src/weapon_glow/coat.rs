@@ -106,10 +106,13 @@ pub(super) enum Of {
 
 /// How many cards `coat` has of the infusion `kind`: none without a shader to
 /// set them out.
-pub(super) fn cards(kind: u8, coat: &Coat) -> u8 {
+pub(super) fn cards(kind: u8, coat: &Coat) -> u16 {
     let id = KINDS[usize::from(kind)].id;
     if AIRS.iter().any(|(each, _)| *each == id) {
-        coat.cards
+        // A plasma's box has six sides, and an arc 23 pieces (its `air.wesl`).
+        coat.plasma.map_or(u16::from(coat.cards), |plasma| {
+            6 + 23 * u16::from(plasma.arcs)
+        })
     } else {
         0
     }
@@ -249,12 +252,15 @@ mod tests {
             let kind = &KINDS[usize::from(kind(&glow.id).unwrap())];
             let Some(coat) = &glow.coat else { continue };
             assert!(coat.coil.is_none() || COILS.iter().any(|(id, _)| *id == kind.id));
-            assert!(coat.cards == 0 || AIRS.iter().any(|(id, _)| *id == kind.id));
+            assert!(
+                (coat.cards == 0 && coat.plasma.is_none())
+                    || AIRS.iter().any(|(id, _)| *id == kind.id)
+            );
             for (part, wanted) in [
                 ("color", true),
                 ("data", true),
                 ("fringe", coat.fringe > 0.0),
-                ("air", coat.cards > 0),
+                ("air", coat.cards > 0 || coat.plasma.is_some()),
             ] {
                 let path = assets.join(format!("textures/infusions/{}-{part}.png", kind.id));
                 assert!(!wanted || path.is_file(), "{}", path.display());

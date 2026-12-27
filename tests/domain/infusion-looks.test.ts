@@ -30,6 +30,13 @@ shed = [
 body = 2.0
 `;
 
+const nested = `[glows.glow-three]
+coat = { light = 1.0, cards = 144, extra = [0.1, -2.0], plasma = {
+    mid_color = [0.2, 1.0, 0.4], # green
+    arcs = 6,
+} }
+`;
+
 describe("an infusion's numbers", () => {
   it("are found in their own section, tables and lists too", () => {
     expect(numbers(text, "glow-one").map(({ key, value }) => [key, value])).toEqual([
@@ -44,11 +51,30 @@ describe("an infusion's numbers", () => {
     expect(numbers(text, "glow-on")).toEqual([]);
   });
 
+  it("are found in tables within tables, over more than one line", () => {
+    expect(numbers(nested, "glow-three").map(({ key, value }) => [key, value])).toEqual([
+      ["coat.light", 1],
+      ["coat.cards", 144],
+      ["coat.extra.0", 0.1],
+      ["coat.extra.1", -2],
+      ["coat.plasma.mid_color.0", 0.2],
+      ["coat.plasma.mid_color.1", 1],
+      ["coat.plasma.mid_color.2", 0.4],
+      ["coat.plasma.arcs", 6],
+    ]);
+  });
+
+  it("stay whole where something is counted: the engine takes no part of a card", () => {
+    expect(withNumber(nested, "glow-three", "coat.plasma.arcs", 11.7)).toContain("arcs = 12,");
+    expect(withNumber(nested, "glow-three", "coat.cards", 168)).toContain("cards = 168,");
+    expect(range("glow-thunder-vein", "coat.cards", 144)).toEqual([0, 240, 24]);
+  });
+
   it("change alone, the rest of the file as it was", () => {
     const edited = withNumber(text, "glow-one", "pulse.1", 2);
     expect(edited).toBe(text.replace("[0.45, 1.6]", "[0.45, 2.0]"));
     expect(withNumber(text, "glow-two", "body", 1.23456)).toBe(
-      text.replace("body = 2.0", "body = 1.2346"),
+      text.replace("body = 2.0", "body = 1.23456"),
     );
     expect(withNumber(text, "glow-one", "nothing", 1)).toBe(text);
   });
@@ -62,12 +88,12 @@ describe("an infusion's numbers", () => {
 
   it("are all in reach of their sliders in the shipped file", () => {
     const ids = [...shipped.matchAll(/^\[glows\.([a-z-]+)\]$/gm)].map((match) => match[1]);
-    expect(ids).toHaveLength(16);
+    expect(ids).toHaveLength(17);
     for (const id of ids) {
       const found = numbers(shipped, id);
       expect(found.length).toBeGreaterThan(5);
       for (const { key, value } of found) {
-        const [min, max] = range(key, value);
+        const [min, max] = range(id, key, value);
         expect(value, `${id} ${key}`).toBeGreaterThanOrEqual(min);
         expect(value, `${id} ${key}`).toBeLessThanOrEqual(max);
       }

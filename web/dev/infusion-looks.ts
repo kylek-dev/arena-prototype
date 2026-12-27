@@ -48,8 +48,6 @@ export interface Num {
   to: number;
 }
 
-const NUMBER = /-?\d+(?:\.\d+)?/y;
-
 /** Where `[glows.<id>]` begins and ends in `text`. */
 function section(text: string, id: string): [number, number] | undefined {
   const head = `[glows.${id}]`;
@@ -65,43 +63,58 @@ export function numbers(text: string, id: string): Num[] {
   const at = section(text, id);
   if (!at) return [];
   const found: Num[] = [];
-  let line = at[0];
-  for (const row of text.slice(...at).split("\n")) {
-    const head = row.match(/^([a-z_]+)\s*=\s*/);
-    if (head) {
-      const [start, key] = [head[0].length, head[1]];
-      const read = (name: string, offset: number) => {
-        NUMBER.lastIndex = offset;
-        const match = NUMBER.exec(row);
-        if (match)
-          found.push({
-            key: name,
-            value: Number(match[0]),
-            from: line + offset,
-            to: line + offset + match[0].length,
-          });
-      };
-      if (row[start] === "{") {
-        for (const field of row.slice(start).matchAll(/([a-z_]+)\s*=\s*(?=-?\d)/g))
-          read(`${key}.${field[1]}`, start + field.index + field[0].length);
-      } else if (/^\[\s*-?\d/.test(row.slice(start))) {
-        const list = row.slice(start, row.indexOf("]"));
-        [...list.matchAll(/-?\d+(?:\.\d+)?/g)].forEach((item, k) => {
-          read(`${key}.${k}`, start + item.index);
-        });
-      } else read(key, start);
+  // One token at a time: a comment, a string, a name with its `=`, a number or
+  // a bracket. `path` holds what is open: a table's name, or a list and how far
+  // along it is.
+  const token = /#.*|"[^"]*"|([a-z_]+)\s*=\s*|-?\d+(?:\.\d+)?|[{}[\],]/g;
+  token.lastIndex = text.indexOf("\n", at[0]);
+  const path: { name: string; at?: number }[] = [];
+  let name = "";
+  for (let match = token.exec(text); match && match.index < at[1]; match = token.exec(text)) {
+    const word = match[0];
+    const list = path.at(-1);
+    if (match[1]) name = match[1];
+    else if (word === "{" || word === "[") {
+      path.push({ name, at: word === "[" ? 0 : undefined });
+      name = "";
+    } else if (word === "}" || word === "]") path.pop();
+    else if (word === ",") {
+      if (list?.at !== undefined) list.at += 1;
+    } else if (/^-?\d/.test(word)) {
+      // In a list of tables: left to the file.
+      if (path.some((open, k) => open.at !== undefined && k < path.length - 1)) continue;
+      const names = path.map((open) => open.name);
+      found.push({
+        key: [...names, list?.at ?? name].join("."),
+        value: Number(word),
+        from: match.index,
+        to: match.index + word.length,
+      });
     }
-    line += row.length + 1;
   }
   return found;
 }
+
+/** A number's name as the page shows it: the last table it is in, and words
+ * for the places of a color or a reach. */
+export function label(key: string): string {
+  const color = ["red", "green", "blue"];
+  return key
+    .replace(/^coat\.(?:plasma\.)?/, "")
+    .replace(/_color\.(\d)$/, (_, k) => ` ${color[Number(k)]}`)
+    .replace(/_reach\.(\d)$/, (_, k) => ` reach ${k === "0" ? "least" : "most"}`)
+    .replace(/[_.]/g, " ");
+}
+
+/** What is counted: a fraction of one is refused by the engine. */
+const COUNTED = /(?:^|\.)(?:cards|arcs|count|strands)$/;
 
 /** `text` with the number `key` of the infusion `id` set to `value`; the rest,
  * comments too, is as it was. */
 export function withNumber(text: string, id: string, key: string, value: number): string {
   const number = numbers(text, id).find((each) => each.key === key);
   if (!number) return text;
-  const written = String(Number(value.toFixed(4)));
+  const written = String(Number(value.toFixed(COUNTED.test(key) ? 0 : 5)));
   // The file writes its numbers as decimals.
   const decimal = /\./.test(written) ? written : `${written}.0`;
   const whole = !text.slice(number.from, number.to).includes(".");
@@ -123,9 +136,18 @@ export function lines(text: string, id: string): string {
     .trimEnd()}\n`;
 }
 
-/** How far a slider of a number goes; `was` is the file's own value. The file
- * check in the engine has the last word. */
-export function range(key: string, was: number): [min: number, max: number] {
+/** How far a slider of a number goes, and in what steps; `was` is the file's
+ * own value. The file check in the engine (`glows.rs`) has the last word. */
+export function range(id: string, key: string, was: number): [min: number, max: number, step: number] {
+  // A bolt of Thunder Vein is 24 cards, a moon one: never a part of one.
+  if (key === "coat.cards") return id === "glow-thunder-vein" ? [0, 240, 24] : [0, Math.max(was, 3), 1];
+  const [min, max] = reach(key, was);
+  return [min, max, COUNTED.test(key) ? 1 : (max - min) / 400];
+}
+
+function reach(key: string, was: number): [min: number, max: number] {
+  if (/^coat\.plasma\.[a-z]+_color\.\d$/.test(key)) return [0, 3];
+  if (/^coat\.extra\.\d$/.test(key)) return [Math.min(0, was * 10), Math.min(20, Math.max(2, was * 10))];
   const known: Record<string, [number, number]> = {
     halo_width: [0.08, 0.3],
     drift: [-4, 4],
@@ -135,6 +157,26 @@ export function range(key: string, was: number): [min: number, max: number] {
     "light.brightness": [0, 0.05],
     "light.flicker_rate": [0, 30],
     "pulse.1": [0, 8],
+    "coat.light": [0, 10],
+    "coat.edge": [0, 10],
+    "coat.relief": [0, 10],
+    "coat.depth": [0, 10],
+    "coat.fringe": [0, 10],
+    "coat.air": [0, 10],
+    "coat.reach": [0, 4],
+    "coat.tall": [0.05, 3],
+    "coat.long": [0.5, 16],
+    "coat.open": [0, 1.5],
+    "coat.from": [0, 0.9],
+    "coat.plasma.core_hdr_intensity": [0, 40],
+    "coat.plasma.scroll_speed": [0, 20],
+    "coat.plasma.arc_thickness": [0.0002, 0.03],
+    "coat.plasma.blade_envelope_radius": [0.005, 0.3],
+    "coat.coil.strands": [1, 4],
+    "coat.plasma.arcs": [0, 24],
+    "coat.plasma.arc_reach.0": [0, 2],
+    "coat.plasma.arc_reach.1": [0, 2],
+    "coat.plasma.arc_rate": [0.1, 20],
   };
   const share =
     /^(?:veil|grime|rag|cover|torn|dark|pulse\.0|light\.flicker|light\.at|(?:studs|orbit)\.(?:from|to|lean)|lean\.by|strike\.chance)$/;

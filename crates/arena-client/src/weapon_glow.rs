@@ -494,7 +494,7 @@ fn bits(coat: &Coat) -> Grown {
         coat.long,
         coat.open,
         coat.from,
-        f32::from(coat.cards),
+        f32::from(coat.cards) + coat.plasma.map_or(0.0, |plasma| f32::from(plasma.arcs)),
         a,
         b,
         c,

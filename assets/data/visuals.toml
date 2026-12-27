@@ -735,10 +735,9 @@ shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well",
 
 # Levin Edge (epic): a sheath of light green plasma over the whole blade,
 # white-hot down its middle, deep green at its fringe, and short arcs that snap
-# out of it. `depth` is how much of the steel it covers. One light, all of it added, no smoke. Its colors (linear, may pass
-# 1), brightness, speed and sizes (m) are `coat.plasma`: change and save them
-# with the infusion lab open. `extra`: how far an arc reaches, least and most
-# (m, on a dagger), and how often a second each of the six strikes.
+# out of it. One light, all of it added, no smoke. `depth` is how much of the
+# steel it covers. `plasma` has its colors (linear, may pass 1), brightness,
+# speed, sizes (m) and arcs; the infusion lab has a slider for each.
 [glows.glow-levin-edge]
 tint = { core = "leaf-7", glow = "leaf-5", accent = "obsidian-3" }
 outer = "leaf-3"
@@ -752,7 +751,7 @@ pulse = [0.4, 3.0]
 trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.014, range = 2.4, flicker = 0.35, flicker_rate = 9.0 }
 shed = [{ emit = ["gw-levin-sparks"], fog = true }]
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 144, air = 1.0, extra = [0.06, 0.2, 3.2, 0.0], plasma = {
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, air = 1.0, plasma = {
     core_hdr_intensity = 3.0,
     core_color = [0.88, 1.0, 0.92],
     mid_color = [0.24, 1.0, 0.42],
@@ -760,6 +759,9 @@ coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 144, air = 
     scroll_speed = 1.0,
     arc_thickness = 0.0026,
     blade_envelope_radius = 0.04,
+    arcs = 6,
+    arc_reach = [0.06, 0.2],
+    arc_rate = 3.2,
 } }
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
