@@ -46,7 +46,7 @@ const FLAME: Vec3 = Vec3::new(0.0, 3.75, 0.72);
 /// model's own glow, for it is what the water is there to show.
 const LIT: f32 = 4.5;
 /// Metres a side of the water's quads; those without water are left out.
-const TILE: f32 = 4.0;
+const TILE: f32 = 2.0;
 /// A step under a foot this far (m) between two frames was no step.
 const JUMPED: f32 = 1.0;
 
@@ -547,7 +547,9 @@ mod tests {
             .chunks(4)
             .map(|quad| (quad[0], quad[2]))
             .collect();
-        assert!(quads.len() < 250, "{}", quads.len());
+        // Little of the dry floor is under them.
+        let share = quads.len() as f32 * TILE * TILE / (4.0 * HALF.x * HALF.y);
+        assert!(share < 0.62, "{share}");
         for (k, _) in table.water.iter().enumerate().filter(|(_, d)| **d > 0) {
             let at = Vec2::new((k % ACROSS) as f32, (k / ACROSS) as f32) * STEP - HALF;
             assert!(quads.iter().any(|(low, high)| {

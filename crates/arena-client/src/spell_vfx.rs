@@ -1780,7 +1780,7 @@ impl View {
 
     /// `at` on the drawn floor, or on the water over it: where what rises
     /// from a place begins.
-    fn from_floor(&self, at: Vec3) -> Vec3 {
+    fn rising(&self, at: Vec3) -> Vec3 {
         at + Vec3::Y * self.ground.mark(at, 0.3)
     }
 
@@ -2840,7 +2840,7 @@ fn build_rest(
                 fx,
                 registry,
                 look,
-                (view.from_floor(centre), radius_mm as f32 / 1000.0),
+                (view.rising(centre), radius_mm as f32 / 1000.0),
                 phase,
                 (dt, now),
                 place_seed(centre),
@@ -2897,7 +2897,7 @@ fn build_rest(
             fx,
             registry,
             look,
-            (view.from_floor(centre), radius_mm as f32 / 1000.0),
+            (view.rising(centre), radius_mm as f32 / 1000.0),
             part.phases[0],
             (dt, now),
             place_seed(centre),
@@ -2935,7 +2935,7 @@ fn build_rest(
                     registry,
                     look,
                     None,
-                    view.from_floor(at),
+                    view.rising(at),
                     (dt, now),
                     place_seed(at),
                 ) {
@@ -2957,7 +2957,7 @@ fn build_rest(
                 fx,
                 registry,
                 look,
-                (view.from_floor(at), radius_mm as f32 / 1000.0),
+                (view.rising(at), radius_mm as f32 / 1000.0),
                 part.phases[1],
                 (dt, now),
                 place_seed(at),
@@ -2994,7 +2994,7 @@ fn build_rest(
             return false;
         }
         let mut ctx = Ctx::at(
-            view.from_floor(burst.at),
+            view.rising(burst.at),
             moments.colors,
             hash(place_seed(burst.at), 0x7ea2),
         );

@@ -25,4 +25,5 @@ border = Image.new("L", picture.size, 90)
 u0, v0 = 0.052, 0.012
 ImageDraw.Draw(border).polygon([((0.5 + (u - 0.5) * (1 - 2 * u0)) * w, (1 - (v0 + v * (1 - 3.2 * v0))) * h) for u, v in entry["glass"]["outline"]], fill=255)
 glass = Image.composite(glass, Image.new("RGB", picture.size), border)
-glass.resize((WIDE, round(WIDE * h / w)), Image.LANCZOS).save(TEXTURES / "flood-glass.jpg", quality=88, optimize=True)
+# Compressed textures come in blocks of four.
+glass.resize((WIDE, round(WIDE * h / w / 4) * 4), Image.LANCZOS).save(TEXTURES / "flood-glass.jpg", quality=88, optimize=True)
