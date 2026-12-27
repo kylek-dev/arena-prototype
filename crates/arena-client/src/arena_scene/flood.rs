@@ -33,7 +33,7 @@ use crate::{
 /// Rings drawn at once, and how long one lasts (s); `flood.wesl` has the
 /// same numbers.
 const RINGS: usize = 24;
-const RING_SECS: f32 = 0.9;
+const RING_SECS: f32 = 1.2;
 /// Rings remembered, so the nearest can be chosen.
 const KEPT: usize = 64;
 /// Bodies smeared in the water at once: the nearest.
@@ -261,14 +261,17 @@ fn still(scene: &Scene, map: &arena_map::MapFile) -> FloodUniform {
     }
 }
 
-/// Level quads over the places with water, a little under the walls.
+/// Level quads over the places with water and the soaked stone about them, a
+/// little under the walls.
 fn surface(water: &[u8], height: f32) -> Mesh {
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut indices = Vec::new();
     let points = (TILE / STEP) as usize;
+    let shore = shore(water);
     for j in (0..DOWN - 1).step_by(points) {
         for i in (0..ACROSS - 1).step_by(points) {
-            let wet = (j..=j + points).any(|j| (i..=i + points).any(|i| water[j * ACROSS + i] > 0));
+            let wet =
+                (j..=j + points).any(|j| (i..=i + points).any(|i| shore[j * ACROSS + i] > -0.95));
             if !wet {
                 continue;
             }
@@ -296,8 +299,49 @@ fn surface(water: &[u8], height: f32) -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
-/// How deep the water is, a millimetre a step.
+/// Metres into the water from its shore at each point of the table, less
+/// than 0 on dry stone, from -1 to 2.
+fn shore(water: &[u8]) -> Vec<f32> {
+    let near = |wet: bool| {
+        // The way to the nearest point that is (or is not) wet, found by one
+        // pass down the table and one back up.
+        let far = 9.0f32;
+        let mut away: Vec<f32> = water
+            .iter()
+            .map(|&deep| if (deep > 0) == wet { 0.0 } else { far })
+            .collect();
+        let slant = STEP * std::f32::consts::SQRT_2;
+        for down in [true, false] {
+            for k in 0..water.len() {
+                let k = if down { k } else { water.len() - 1 - k };
+                let (i, j) = ((k % ACROSS) as isize, (k / ACROSS) as isize);
+                let s = if down { -1 } else { 1 };
+                for (di, dj, step) in [(s, 0, STEP), (0, s, STEP), (1, s, slant), (-1, s, slant)] {
+                    let (i, j) = (i + di, j + dj);
+                    if (0..ACROSS as isize).contains(&i) && (0..DOWN as isize).contains(&j) {
+                        let by = away[j as usize * ACROSS + i as usize] + step;
+                        away[k] = away[k].min(by);
+                    }
+                }
+            }
+        }
+        away
+    };
+    let (to_wet, to_dry) = (near(true), near(false));
+    // The table's water reaches a step under the slabs that hold it in.
+    to_dry
+        .iter()
+        .zip(&to_wet)
+        .map(|(inside, outside)| (inside - outside - STEP).clamp(-1.0, 2.0))
+        .collect()
+}
+
+/// [`shore`] as the shader reads it.
 fn depth(water: &[u8]) -> Image {
+    let steps = shore(water)
+        .iter()
+        .map(|at| ((at + 1.0) / 3.0 * 255.0).round() as u8)
+        .collect();
     let mut image = Image::new(
         Extent3d {
             width: ACROSS as u32,
@@ -305,7 +349,7 @@ fn depth(water: &[u8]) -> Image {
             depth_or_array_layers: 1,
         },
         TextureDimension::D2,
-        water.to_vec(),
+        steps,
         TextureFormat::R8Unorm,
         RenderAssetUsages::RENDER_WORLD,
     );
@@ -621,12 +665,27 @@ mod tests {
             .collect();
         // Little of the dry floor is under them.
         let share = quads.len() as f32 * TILE * TILE / (4.0 * HALF.x * HALF.y);
-        assert!(share < 0.62, "{share}");
+        assert!(share < 0.8, "{share}");
         for (k, _) in table.water.iter().enumerate().filter(|(_, d)| **d > 0) {
             let at = Vec2::new((k % ACROSS) as f32, (k / ACROSS) as f32) * STEP - HALF;
             assert!(quads.iter().any(|(low, high)| {
                 (low[0]..=high[0]).contains(&at.x) && (low[2]..=high[2]).contains(&at.y)
             }));
+        }
+    }
+
+    #[test]
+    fn the_shore_is_told_in_metres_in_and_out() {
+        let table = cathedral().table().unwrap();
+        let shore = shore(table.water);
+        let at = |x: f32, z: f32| {
+            let at = (Vec2::new(x, z) + HALF) / STEP;
+            shore[at.y as usize * ACROSS + at.x as usize]
+        };
+        assert!(at(20.0, 1.0) > 1.5, "the middle of the nave");
+        assert_eq!(at(-21.0, 28.0), -1.0, "the way in from the south gate");
+        for (k, &here) in shore.iter().enumerate() {
+            assert!((here - shore[shore.len() - 1 - k]).abs() < 1e-3);
         }
     }
 
