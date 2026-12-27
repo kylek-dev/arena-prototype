@@ -42,7 +42,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 ### Owning, wearing and the sources
 
 - **A glow is an item** of the economy's catalogue (`crates/arena-world/src/economy/catalogue.json`), of kind `weapon_glow`, under the same id as its look. A client test keeps the two lists equal. It drops like any item at its rarity, and a duplicate is salvaged into Materials as any item is.
-- **Worn per weapon, not per character.** It is worn on `<class id>.main` or `<class id>.off`. One owned glow may be worn on any number of weapons. The world keeps it in `worn_glows (account, weapon, glow)` (migration 2 of the economy's database), and only a glow the account owns can be worn. `POST /api/glows {weapon, glow | null}` wears one or takes it off, and `GET /api/inventory` lists them under `glows`. Deleting an account forgets them.
+- **Worn per weapon, not per character.** It is worn on `<class id>.main` or `<class id>.off`. One owned glow may be worn on any number of weapons. The world keeps it in `worn_glows (account, weapon, glow)` (migration 2 of the economy's database), and only a glow the account owns can be worn. `POST /api/glows {weapon, glow | null}` wears one or takes it off, within a limit of its own per account (60 at once, then two a second), and `GET /api/inventory` lists them under `glows`. Deleting an account forgets them.
 - **The sources, through one door.** `EconomyStore::acquire(id, account, item, source)` gives an item from a source and pays its price from the wallets, in one transaction, with the same idempotent ledger as drops.
 
 | Source | Status |

@@ -72,6 +72,8 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; json: u
   } catch {
     json = null;
   }
+  // The limit by address answers without a body.
+  if (answer.status === 429) json = { error: "rate_limited" };
   return { ok: answer.ok, json };
 }
 

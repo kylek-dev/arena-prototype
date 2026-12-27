@@ -218,6 +218,9 @@ struct Door {
     friend_reads: RatePerAccount,
     /// Match history reads, per account (ADR 0087).
     history_reads: RatePerAccount,
+    /// Infusions put on and taken off, per account (ADR 0150): trying them on
+    /// is quick clicking, two requests a click for both hands.
+    glow_changes: RatePerAccount,
     /// Settings profiles, read and saved, per account (ADR 0205).
     preferences: RatePerAccount,
     /// Admin-saved maps (social-identity step 5).
@@ -700,6 +703,7 @@ async fn build(config: DoorConfig) -> io::Result<(Router, Arc<Door>)> {
         friend_actions: RatePerAccount::new(30, Duration::from_secs(2)),
         friend_reads: RatePerAccount::new(10, Duration::from_secs(3)),
         history_reads: RatePerAccount::new(10, Duration::from_secs(3)),
+        glow_changes: RatePerAccount::new(60, Duration::from_millis(500)),
         preferences: RatePerAccount::new(20, Duration::from_secs(2)),
         words: config
             .identity

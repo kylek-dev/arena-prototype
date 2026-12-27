@@ -201,6 +201,17 @@ it("lists every infusion once, owned first and then by rarity, and wears one on 
   expect(picker.textContent).not.toMatch(/weapon glow/i);
 });
 
+it("says so when infusions are changed too quickly", async () => {
+  // The limit by address answers without a body.
+  door(() => [429, null]);
+  inventoryTab.set("infusions");
+  render(<InfusionsView />);
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Ember Temper" }));
+  });
+  expect(document.body.textContent).toContain("Too many requests. Try again in a moment.");
+});
+
 it("offers one weapon for a class with one, and none for a caster", () => {
   inventoryTab.set("infusions");
   classChoice.set("gladiator");

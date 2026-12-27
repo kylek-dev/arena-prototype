@@ -2435,6 +2435,13 @@ async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unma
     )
     .await;
     assert_eq!(status, 200);
+    // Trying on many in both hands, quickly, uses up no login limit.
+    for _ in 0..40 {
+        assert_eq!(
+            wear(r#"{"weapon":"nightblade.off","glow":"glow-ember-temper"}"#).await,
+            (403, "not_owned".into())
+        );
+    }
     door.stop().await.unwrap();
 }
 
