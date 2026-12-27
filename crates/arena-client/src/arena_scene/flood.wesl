@@ -373,7 +373,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         + vec2(0.4 * small.x + 0.917 * small.y, 0.4 * small.y - 0.917 * small.x) * 0.0095 * near;
 
     // Water thins to nothing at its edge, and lies still there.
-    let deep = clamp(shore * 0.16, 0.0, 0.09);
     slope *= smoothstep(-0.05, 0.35, shore);
     var stirred = 0.0;
     var splash = 0.0;
@@ -455,10 +454,11 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         + (MOON * 0.16 + image * 0.8) * bright * (0.25 + 0.75 * near);
 
     // One film from the dry stone into the water: soaked and dark first, then
-    // the stone below fades within a hand's breadth.
+    // the stone below fades within a long step, from however low it is seen.
     let wet = smoothstep(-soaked, 0.06, shore) * smoothstep(-0.95, -0.75, level);
     let film = smoothstep(-0.015, 0.045, shore);
-    let through = (1.0 - exp(-deep / max(eye.y, 0.2) * 17.0)) * film;
+    let shallow = max(shore, 0.0);
+    let through = (1.0 - exp(-shallow * shallow * 4.2)) * film;
     let body = mix(SILT * 0.5, DEEP, through) * under;
     let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.10 * min(stirred, 1.0);
     // A thin film holds the broad pale sky more than any one thing in it.
