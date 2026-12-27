@@ -408,15 +408,42 @@
   box-shadow: 0 0 0 1px var(--pal-obsidian-1);
 }
 
-/* The Infusions tab: which weapon, then one list to choose from. */
-.infusion-weapon {
+/* The Infusions tab: which hands, always in sight, then one list to choose
+   from, which scrolls under them. */
+.inventory-tab-panel.list-scrolls {
+  display: flex;
+  margin-right: 0;
+  padding: 4px 0 0;
+  overflow: hidden;
+}
+.inventory-tab-panel > .infusions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.infusion-hands {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 12px;
-  color: var(--pal-gold-4);
-  font-size: 14px;
+  flex: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0 14px;
+}
+.infusion-hands > button:where(button) {
+  padding: 8px 6px;
+  font-size: 13px;
   font-weight: 600;
+}
+.infusions > :is(p) {
+  margin: 0 14px;
+}
+.infusion-list {
+  flex: 1 1 0;
+  min-height: 0;
+  --kit-panel-right: 4px;
+  margin-right: 4px;
+  padding: 0 4px 0 14px;
+  overflow-y: auto;
 }
 .infusions > .inventory-status:empty {
   display: none;

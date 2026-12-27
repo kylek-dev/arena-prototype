@@ -152,12 +152,15 @@ it("lists every infusion once, owned first and then by rarity, and wears one on 
   inventoryTab.set("infusions");
   render(<InfusionsView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
-  const weapon = within(picker).getByRole("combobox", { name: "Nightblade" });
-  expect([...weapon.querySelectorAll("option")].map((o) => o.textContent)).toEqual([
+  const hands = within(within(picker).getByRole("group", { name: "Weapons to infuse" }));
+  expect(hands.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    "Both hands",
     "Right hand",
     "Left hand",
   ]);
-  const rows = within(picker).getAllByRole("button");
+  const choose = (name: string) => fireEvent.click(hands.getByRole("button", { name }));
+  const list = within(picker).getByRole("list", { name: "All infusions" });
+  const rows = within(list).getAllByRole("button");
   expect(rows.slice(0, 2).map((b) => b.getAttribute("aria-label"))).toEqual([
     "None",
     "Ember Temper",
@@ -174,22 +177,22 @@ it("lists every infusion once, owned first and then by rarity, and wears one on 
   expect(order).toEqual([...order].sort((a, b) => a - b));
   const before = readAppearance() as [number, string];
   expect(JSON.parse(before[1]).glows).toBeUndefined();
-  fireEvent.change(weapon, { target: { value: "off" } });
+  choose("Left hand");
   const ember = within(picker).getByRole("button", { name: "Ember Temper" });
   await act(async () => {
     fireEvent.click(ember);
   });
   expect(posted).toEqual([["/api/glows", { weapon: "nightblade.off", glow: EMBER.id }]]);
   expect(ember.getAttribute("aria-pressed")).toBe("true");
-  expect(ember.textContent).toContain("Worn");
+  expect(ember.textContent).toContain("Left hand");
   const after = readAppearance() as [number, string];
   expect(after[0]).toBeGreaterThan(before[0]);
   expect(JSON.parse(after[1]).glows).toEqual({ "nightblade.off": EMBER.id });
   expect(JSON.parse(after[1]).specs[0].glows).toEqual({ "nightblade.off": EMBER.id });
   // The other hand still wears none.
-  fireEvent.change(weapon, { target: { value: "main" } });
+  choose("Right hand");
   expect(ember.getAttribute("aria-pressed")).toBe("false");
-  fireEvent.change(weapon, { target: { value: "off" } });
+  choose("Left hand");
   await act(async () => {
     fireEvent.click(within(picker).getByRole("button", { name: "None" }));
   });
@@ -203,11 +206,9 @@ it("offers one weapon for a class with one, and none for a caster", () => {
   classChoice.set("gladiator");
   const { unmount } = render(<InfusionsView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
-  expect(
-    within(picker)
-      .getAllByRole("option")
-      .map((o) => o.textContent),
-  ).toEqual(["Weapon"]);
+  // Nothing to choose between.
+  expect(within(picker).queryByRole("group")).toBeNull();
+  expect(within(picker).getByRole("button", { name: "None" })).toHaveProperty("disabled", false);
   unmount();
   classChoice.set("riftcaller");
   render(<InfusionsView />);

@@ -8,6 +8,7 @@ import {
   parseInventory,
   parseTitleAnswer,
   refusalText,
+  type Hand,
   type Inventory,
   type Item,
 } from "../domain/rewards";
@@ -107,15 +108,27 @@ export async function craft(id: string) {
   }
 }
 
-/** Wears `glow` on `weapon` (`<class id>.main` or `.off`), or none. */
-export async function wearGlow(weapon: string, glow: string | null) {
-  if (forgeState.get().busy) return;
-  forgeState.set({ busy: weapon, made: null, error: null });
+/** The hands the Infusions tab dresses, kept while the page is open. */
+export const infusionHands = createStore<Hand | "both">("both");
+
+/** Wears `glow` on each of `weapons` (`<class id>.main` or `.off`), or none.
+ * One the door refuses ends it; those before it keep what they got. */
+export async function wearGlow(weapons: readonly string[], glow: string | null) {
+  const worn = inventory.get().inventory?.glows ?? {};
+  const [first, ...others] = weapons.filter((weapon) => (worn[weapon] ?? null) !== glow);
+  if (!first || forgeState.get().busy) return;
+  forgeState.set({ busy: first, made: null, error: null });
+  for (const weapon of [first, ...others]) if (!(await wearOn(weapon, glow))) return;
+  forgeState.set({ busy: null, made: null, error: null });
+}
+
+/** One weapon of `wearGlow`: whether the door took it, else says why not. */
+async function wearOn(weapon: string, glow: string | null): Promise<boolean> {
   try {
     const { ok, json } = await post("/api/glows", { weapon, glow });
     if (!ok) {
       forgeState.set({ busy: null, made: null, error: refusalText(errorCode(json)) });
-      return;
+      return false;
     }
     const read = inventory.get().inventory;
     if (read) {
@@ -124,9 +137,10 @@ export async function wearGlow(weapon: string, glow: string | null) {
       else delete glows[weapon];
       inventory.set({ status: "ready", inventory: { ...read, glows } });
     }
-    forgeState.set({ busy: null, made: null, error: null });
+    return true;
   } catch {
     forgeState.set({ busy: null, made: null, error: refusalText("offline") });
+    return false;
   }
 }
 
