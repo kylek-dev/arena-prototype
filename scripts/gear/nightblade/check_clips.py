@@ -22,7 +22,7 @@ ORDER = [("mask", 9), ("hood", 8), ("mantle:guard_top", 7), ("mantle:guard_low",
          ("jacket:tails", 3.5), ("jacket:flap", 3.4), ("jacket:hood", 8), ("jacket:jacket", 2), ("jacket:", 3), ("vambraces:cuff", 3), ("vambraces:", 4),
          ("trousers:trousers", 1), ("trousers:thigh_strap", 2), ("trousers:knee_strap", 2), ("trousers:", 3), ("footwear:foot", 1.5), ("footwear:sole", 3), ("footwear:shaft", 2), ("footwear:", 3), ("wraps:", 2.5), ("undershirt:", 1)]
 HIDES = {"undershirt": ["Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms"], "trousers": ["Trunks", "Body_Knees"], "footwear": ["Body_Feet", "Body_Shins"]}
-UNDER = {"jacket": ("undershirt", 1), "footwear": ("trousers", 1), "sash": ("trousers", 2)}
+UNDER = [("jacket", ("undershirt", 1)), ("jacket", ("trousers", 3)), ("footwear", ("trousers", 1)), ("sash", ("trousers", 2))]
 
 
 def main():
@@ -33,9 +33,8 @@ def main():
     kit = Kit("human-female")
     worn = [p for p in "undershirt trousers footwear jacket sash vambraces wraps mask mantle".split() if p not in a.without.split(",")]
     gone = {r for p in worn for r in HIDES.get(p, [])}
-    under = {t: n for p, (t, n) in UNDER.items() if p in worn}
     under = collections.defaultdict(set)
-    for p, (t, n) in UNDER.items():
+    for p, (t, n) in UNDER:
         if p in worn:
             under[t].add(n)
     follow = json.load(open(os.path.join(HERE, "follow.json")))["joints"]

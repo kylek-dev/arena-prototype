@@ -80,7 +80,7 @@ def parts(dense, b):
     if dense:
         out = [s.dense("trousers", TROUSER, relief, 4)]
     else:
-        out = [covered(s.part("trousers", TROUSER), {1: lambda p: p[:, 2] < .425, 2: lambda p: p[:, 2] > 1.035})]
+        out = [covered(s.part("trousers", TROUSER), {1: lambda p: p[:, 2] < .425, 2: lambda p: p[:, 2] > 1.035, 3: lambda p: (p[:, 2] > .960) & (p[:, 1] > .045)})]
     side, g = [], cloth()
     thigh = {"thigh_l": 1.}
     q = guard_outline()

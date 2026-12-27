@@ -1,6 +1,6 @@
 """Writes shoot.py's job for the set and tiles what it took.
 
-    python nightblade/pictures.py WORK_ROOT job NAME VIEW[,VIEW...] [--clay] [--only P,P] [--without P,P] [--hair Hair_Waves|none] [--px 900] [--samples 24] [--tag 1024]
+    python nightblade/pictures.py WORK_ROOT job NAME VIEW[,VIEW...] [--clay] [--only P,P] [--without P,P] [--hair Hair_Waves|none] [--px 900] [--samples 24] [--tag 1024] [--daggers hand|back]
     python nightblade/pictures.py WORK_ROOT tile NAME [--cols 4]
 
 A VIEW is front, side, back, left, close:x,y,z,width,dx,dy(,up) or CLIP@TIME@VIEW (runs/Dagger_Run_Forward@.3@front)."""
@@ -41,7 +41,7 @@ def main():
     ap.add_argument("root"); ap.add_argument("what"); ap.add_argument("name"); ap.add_argument("views", nargs="?")
     ap.add_argument("--clay", action="store_true"); ap.add_argument("--only"); ap.add_argument("--without", default="")
     ap.add_argument("--hair", default="Hair_Waves"); ap.add_argument("--px", type=int, default=900); ap.add_argument("--samples", type=int, default=24)
-    ap.add_argument("--cols", type=int, default=4); ap.add_argument("--tag", default="1024")
+    ap.add_argument("--cols", type=int, default=4); ap.add_argument("--tag", default="1024"); ap.add_argument("--daggers", choices=["hand", "back"])
     a = ap.parse_args()
     job = f"{a.root}/{a.name}.json"
     if a.what == "tile":
@@ -67,12 +67,15 @@ def main():
             t = next((t for t in (f"_{x}" for x in a.tag.split(",")) if os.path.exists(f"{a.root}/{p}/maps/color{t}.png")), "")
             q.update(maps=f"{a.root}/{p}/maps", tag=t)
         piece.append(q)
+    knives = lambda w: dict(mesh=f"{a.root}/dagger_{w}/low.npz", **({} if a.clay else {"maps": f"{a.root}/dagger_{w}/maps"}))
     shots = []
     for i, v in enumerate(a.views.split(";")):
         clip = v.split("@")
         s = dict(name=f"{a.name}-{i}", size=[a.px, a.px], body="human-female", piece=piece[0], extra=piece[1:], hide_body=off("body"), view=view(clip[-1], len(clip) > 1))
         if len(clip) > 1:
             s.update(clip=clip[0], time=float(clip[1]))
+        if a.daggers:
+            s["extra"] = s["extra"] + [knives(a.daggers)]
         if a.hair != "none":
             s["hair"] = a.hair
         shots.append(s)

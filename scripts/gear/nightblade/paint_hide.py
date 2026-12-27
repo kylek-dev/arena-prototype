@@ -28,15 +28,15 @@ def leatherlike(c, name, seed, pale, scuff, dust, rough):
     p, n = c["p"], len(c["p"])
     broad, mid, fine = fbm(p, .055, seed, 3), fbm(p, .015, seed + 1, 4), fbm(p, .0034, seed + 2, 3)
     g, crack = skin(p, seed + 5)
-    col = base(name, n) * (1 + .36 * broad + .30 * mid + .12 * fine)[:, None]
+    col = base(name, n) * (1 + .22 * broad + .13 * mid + .12 * fine)[:, None]
     col = col * (1 - .34 * g - .30 * crack)[:, None]
     # worn: on edges and swells the dye is gone, in patches rather than lines
     patch = smooth(mid + .55 * broad + .25 * fine, -.10, .50)
-    worn = np.clip(1.05 * c["edge"] * (.25 + .95 * patch) + .34 * smooth(mid + .7 * broad, .24, .66), 0, 1)
+    worn = np.clip(1.05 * c["edge"] * (.25 + .95 * patch) + .16 * smooth(mid + .9 * broad, .20, .85), 0, 1)
     col = mix(col, base(pale, n) * (1 + .30 * fine + .25 * mid)[:, None], scuff * worn)
     s = strokes(p, seed + 20, 9, .014, .00028) * smooth(fbm(p, .05, seed + 21, 2), -.15, .3)
     col = mix(col, base(pale, n), .34 * s)
-    deep = np.clip(1.5 * (1 - c["ao"]) + .85 * c["pull"] + .45 * np.exp(-c["near_bronze"] / .0035) + .30 * smooth(-broad - .4 * mid, .1, .6) - .12, 0, 1)
+    deep = np.clip(1.5 * (1 - c["ao"]) + .90 * c["pull"] + .45 * np.exp(-c["near_bronze"] / .0035) + .14 * smooth(-broad - .3 * mid, .1, .7) - .10, 0, 1)
     col = mix(col, base("dirt", n), .72 * deep)
     # dry dust settled in some hollows
     d = smooth(fbm(p, .028, seed + 30, 4) + .35 * c["pull"], .22, .62) * (1 - .5 * deep)
@@ -46,8 +46,8 @@ def leatherlike(c, name, seed, pale, scuff, dust, rough):
     return col, r, np.zeros(n), -.00012 * g - .00016 * crack + .00003 * fine - .00003 * s
 
 
-charcoal = lambda c: leatherlike(c, "charcoal", 1301, "charcoal_worn", .62, .16, .60)
-plum = lambda c: leatherlike(c, "plum", 1401, "plum_worn", .50, .10, .56)
+charcoal = lambda c: leatherlike(c, "charcoal", 1301, "charcoal_worn", .60, .05, .54)
+plum = lambda c: leatherlike(c, "plum", 1401, "plum_worn", .46, .04, .50)
 
 
 def edging(c):
@@ -56,7 +56,7 @@ def edging(c):
     broad, mid, fine = fbm(p, .04, 1501, 3), fbm(p, .010, 1502, 4), fbm(p, .0026, 1503, 3)
     g, crack = skin(p, 1505, .0017)
     col = base("binding", n) * (1 + .26 * broad + .34 * mid + .16 * fine)[:, None] * (1 - .28 * g - .40 * crack)[:, None]
-    worn = np.clip(c["edge"] * (.35 + .9 * smooth(mid + .3 * fine, -.2, .4)), 0, 1)
+    worn = np.clip(c["edge"] * (.15 + 1.1 * smooth(mid + .6 * broad + .3 * fine, -.1, .5)), 0, 1)
     col = mix(col, base("binding_worn", n), .55 * worn)
     dark = np.clip(1.4 * (1 - c["ao"]) + .8 * c["pull"] + .4 * smooth(-mid - .5 * broad, .05, .5) - .08, 0, 1)
     col = mix(col, base("dirt", n), .62 * dark)
@@ -74,7 +74,7 @@ def sash(c):
     p, n = c["p"], len(c["p"])
     broad, mid, fine = fbm(p, .06, 1601, 3), fbm(p, .014, 1602, 4), fbm(p, .0026, 1603, 3)
     w = weave(p, .0011, 1604)
-    col = base("sash", n) * (1 + .22 * broad + .20 * mid + .14 * w + .10 * fine)[:, None]
+    col = base("sash", n) * (1 + .16 * broad + .10 * mid + .14 * w + .08 * fine)[:, None]
     col = mix(col, base("sash_worn", n), np.clip(.55 * c["edge"] * (.6 + .6 * mid) + .18 * smooth(mid + broad, .1, .6), 0, 1))
     deep = np.clip(1.4 * (1 - c["ao"]) + .62 * c["pull"] + .25 * smooth(-broad, .1, .5) - .08, 0, 1)
     return mix(col, base("dirt", n), .66 * deep), .88 + .04 * mid, np.zeros(n), .00008 * w + .00003 * fine

@@ -30,6 +30,7 @@ layout differs.
 | `smithkit.py` | The parts every piece of the set is made of (plate, rim, rivet, leather, stitch, strap, buckle, staple), each as a game mesh and as a dense twin, and the set's fixed sizes. |
 | `pitwarden/` | The Gladiator's large shoulder guard: `form.py` and `fit_concept.py` (its shape, fitted to lines traced from the concept), `design.py` (all its parts), `build.py` (meshes and texture layout), `fit_follow.py` (how far each plate turns with the arm), `follow.json` (what every moving joint of the set follows). |
 | `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `ship.py` (the game's files), `views.py` and `make.sh` (pictures). |
+| `nightblade/` | The Nightblade's starting set, Hushed Hide, sewn with the same tools: `leather.py` (panels, flat bindings, straps on any surface), a script a piece, `make_set.py` (meshes), `paint_hide.py` and `tone.json` (its own materials), `pictures.py` and `daggers.py` (pictures, with her daggers), `check_clips.py` (what shows through what over whole clips). |
 | `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |

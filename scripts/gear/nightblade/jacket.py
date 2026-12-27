@@ -4,7 +4,7 @@ from scipy.interpolate import PchipInterpolator
 
 from forms import *
 
-HIDES = {"shirt": [":1"]}
+HIDES = {"shirt": [":1"], "trousers": [":3"]}
 # the closure: the over flap's edge, down her right side (centimetres, as read off the concept)
 CLOSE = [(-11.9, 145.5), (-10.6, 137), (-9.6, 131), (-7.7, 123.5), (-5.2, 115.5), (-4.0, 110.5)]
 # where the wrapped panels end over one another: front (x, height), then behind
@@ -60,7 +60,8 @@ def steps(b):
     t = trunk()
     lines = [t.trace(np.c_[curve(l, 160)], False) for l in FOLDS] + [t.trace(np.c_[curve(l, 160)], True) for l in BEHIND]
     period = 2 * np.pi * t.R
-    seams = [t.trace(np.c_[curve([(8.2, 128), (8.6, 120), (8.4, 112)], 60)]), t.trace(np.c_[curve([(9.5, 122), (9.2, 112)], 60)], True)]
+    seams = [t.trace(np.c_[curve([(8.2, 128), (8.6, 120), (8.4, 112)], 60)]), t.trace(np.c_[curve([(9.5, 122), (9.2, 112)], 60)], True),
+             t.trace(curve([(-12.4, 138), (-10.9, 129), (-9.4, 120), (-8.9, 112)], 90), True)]
     trees = [cKDTree(l) for l in lines]
     close = t.trace(curve(CLOSE, 200))
 
@@ -69,7 +70,7 @@ def steps(b):
         q = np.c_[a * t.R, p[:, 2]]
         h, edge, pull = np.zeros(len(p)), np.zeros(len(p)), np.zeros(len(p))
         for i, (l, tr) in enumerate(zip(lines, trees)):
-            best = np.full(len(p), .05)
+            best, end = np.full(len(p), .05), np.zeros(len(p))
             side = np.zeros(len(p))
             for s in (0, period, -period):
                 d, j = tr.query(q + [s, 0], distance_upper_bound=.05)
@@ -79,14 +80,16 @@ def steps(b):
                 r = q + [s, 0] - l[j]
                 up = (tan[:, 0] * r[:, 1] - tan[:, 1] * r[:, 0]) * np.sign(tan[:, 0])      # above the line is the overlapping panel
                 best, side = np.where(ok, d, best), np.where(ok, np.sign(up), side)
+                end = np.where(ok, smooth(np.minimum(j, len(l) - 1 - j), 1, 9), end)      # it dies out at both ends
             x = best * side
             lie = smooth(x, -.0006, .0010)
-            fade = np.exp(-(np.clip(x, 0, 1) / .030) ** 2)
-            h += .0040 * lie * fade * (best < .049) - .0016 * np.exp(-((x + .0012) / .0014) ** 2)
-            row = np.exp(-((x - .0065) / .0008) ** 2)
+            fade = np.exp(-(np.clip(x, 0, 1) / .030) ** 2) * smooth(best, .046, .030)
+            h += end * (.0054 * lie * fade - .0026 * np.exp(-((x + .0012) / .0016) ** 2))
+            row = np.exp(-((x - .0075) / .0009) ** 2) + .8 * np.exp(-((x - .0135) / .0009) ** 2)
+            row = row * end
             h -= .0009 * row
-            edge = np.maximum(edge, np.exp(-((x - .0020) / .0026) ** 2))
-            pull = np.maximum(pull, np.clip(.9 * np.exp(-((x + .0018) / .0030) ** 2) + .5 * row, 0, 1))
+            edge = np.maximum(edge, 1.5 * end * np.exp(-((x - .0022) / .0030) ** 2))
+            pull = np.maximum(pull, np.clip(1.0 * end * np.exp(-((x + .0022) / .0036) ** 2) + .6 * row, 0, 1))
         for l in seams:
             d = cKDTree(l).query(q, distance_upper_bound=.03)[0]
             d = np.minimum(d, .03)
@@ -149,10 +152,10 @@ def hood_folds(p, a, s):
     and a crease where its two halves are sewn."""
     back = smooth(np.cos(a), .45, -.55) * smooth(s, .53, .66) * (1 - smooth(s, .93, 1.0))
     x = p[..., 0]
-    z = p[..., 2] - .62 * (np.sqrt(x ** 2 + .022 ** 2) - .022) + .010 * noise(p, .10, 91) + .05 * x * smooth(p[..., 2], 1.36, 1.46)
-    y = z / .057
-    w = np.sin(2 * np.pi * y)
-    w = np.sign(w) * np.abs(w) ** .8 * (.75 + .5 * noise(p, .07, 92))
+    z = p[..., 2] - .80 * (np.sqrt(x ** 2 + .035 ** 2) - .035) + .010 * noise(p, .10, 91) + .05 * x * smooth(p[..., 2], 1.36, 1.46)
+    y = z + .016 * noise(p * [.5, .5, 1], .085, 93)
+    w = .75 * np.sin(2 * np.pi * y / .083 + .6) + .35 * np.sin(2 * np.pi * y / .047 + 2.0) * noise(p, .09, 94)
+    w = w * np.clip(.62 + .8 * noise(p, .10, 92), .12, 1.2) * (.35 + .65 * smooth(p[..., 2], 1.49, 1.42))
     return back * w, back * np.exp(-(x / .011) ** 2)
 
 
@@ -169,7 +172,7 @@ def hood(dense):
     outer = SS > .5
     if (N[-ns // 4, na // 2] @ [0, 1, 0]) < 0:
         N = -N
-    P = P + N * (.0088 * w - .0035 * crease)[..., None]
+    P = P + N * (.0125 * w - .0035 * crease)[..., None]
     m = k.Mesh()
     attr = {}
     if dense:
@@ -179,8 +182,8 @@ def hood(dense):
         seam = np.exp(-(np.abs(np.angle(np.exp(1j * (AA - np.pi)))) * .2 / .0014) ** 2) * outer
         P = P + N * (h - .0016 * seam)[..., None]
         attr = {x: y.reshape(SS.shape) for x, y in attr.items()}
-        attr["pull"] = np.clip(attr["pull"] + .7 * seam + .55 * np.clip(-w, 0, 1), 0, 1)
-        attr["edge"] = np.clip(attr["edge"] + .4 * np.clip(w, 0, 1), 0, 1)
+        attr["pull"] = np.clip(attr["pull"] + .7 * seam + .22 * outer + .50 * np.clip(-w, 0, 1), 0, 1)
+        attr["edge"] = np.clip(attr["edge"] + .40 * np.clip(w, 0, 1), 0, 1)
     i = m.add(P, **{x: np.ravel(y) for x, y in attr.items()}).reshape(SS.shape)
     ls = k.lengths(P, 0)
     la = k.lengths(np.concatenate([P, P[:, :1]], 1), 1)
@@ -282,7 +285,7 @@ def parts(dense, b):
     for r in s.rims():
         c = s.v[r].mean(0)
         if c[2] > 1.45:
-            out.append(skinned(bind_edge("collar", s, r, dense, .0066), b, ["Body_Neck", "Body_Chest", "Body_Shoulders"]))
+            out.append(skinned(bind_edge("collar", s, r, dense, .0070, .0014, off=.0018), b, ["Body_Neck", "Body_Chest", "Body_Shoulders"]))
         elif abs(c[0]) > .12:
             out.append(skinned(bind_edge("armhole" + ("_l" if c[0] > 0 else "_r"), s, r, dense, .008, .0006, pieces=1), b, TRUNK))
             out[-1].mat = CHARCOAL
@@ -295,7 +298,7 @@ def parts(dense, b):
         u, z = float(t.by_x(x / 100, z / 100)), z / 100
         # level at her side, rising to the buckle
         run = lambda a, u=u, z=z, slope=slope: np.c_[u + a, z + slope * (.045 * (1 - np.exp(-np.clip(-a, 0, 1) / .045)) * -1 + np.clip(a, 0, 1))]
-        end = -(2.23 + .12 * i) * t.R - u
+        end = float(t.by_x(-(.126, .101, .091)[i], z - .004, True)) - 2 * np.pi * t.R - u      # to the seam behind
         q = [ribbon(f"strap_{i}", t, lambda s_, run=run, end=end: run(end + (.010 - end) * np.asarray(s_, float)), .031, dense, PLUM, .0058, thick=.0052, low=15, pieces=1),
              ribbon(f"strap_end_{i}", t, lambda s_, run=run: run(-.012 + .072 * np.asarray(s_, float)), .027, dense, PLUM, lambda s_, y: .0088 - .0032 * smooth(s_, .35, 1.), thick=.0036, low=7, across=2, pieces=1,
                     taper=lambda s_: np.maximum(np.sqrt(np.clip(1 - np.clip((s_ - .80) / .20, 0, 1) ** 2, 0, 1)), .30))]
@@ -304,7 +307,7 @@ def parts(dense, b):
             p = run(np.asarray(y, float))
             c = 1 / np.hypot(1, slope)
             return t.frame(p[:, 0] - a * slope * c, p[:, 1] + a * c, .0106)
-        q += frame_buckle(f"buckle_{i}", at, dense, (.0225, .0210), (.0027, .0023))
+        q += frame_buckle(f"buckle_{i}", at, dense, (.0205, .0180), (.0025, .0021))
         c = run(np.array([.047]))[0]
         q.append(stud(f"strap_stud_{i}", *t.frame(np.array(c[0]), np.array(c[1]), .0056), dense))
         p = t.frame(*run(np.array([.01])).T)[0]
@@ -318,10 +321,11 @@ def parts(dense, b):
     _belt_hang = lambda p: swing(__import__("belt").hang(p, b))
     out.append(_belt_hang(panel("tails", f, q, dense, CHARCOAL, flare, thick=.0034, step=.044, relief=hide_relief(91, 1., .055, extra=tail_seams), r=.004, fine=.0013)))
     out.append(_belt_hang(binding("tails_bind", f, q, dense, flare, thick=.0034, r=.004, width=.0090, step=.044, span=(0, len(q) - 1), pieces=5)))
-    under = f.trace([(-6.4, 105), (-6.9, 93.6), (8.8, 98.4), (8.8, 105)], off=.009)
-    low = lambda u, v: .0038 + .0045 * smooth(v, 1.025, 1.0) + .012 * smooth(v, 1.0, .93)
-    out.append(_belt_hang(panel("flap", f, under, dense, CHARCOAL, low, thick=.0030, relief=hide_relief(93, .8), r=.003, step=.04)))
-    out.append(_belt_hang(binding("flap_bind", f, under, dense, low, thick=.0030, r=.003, width=.0082, step=.04, span=(0, 2), pieces=1)))
+    under = f.trace([(-6.4, 105), (-6.9, 93.6), (11.6, 99.2), (11.6, 105)], off=.009)
+    in_ = f.by_x(.082, .99, off=.009)
+    low = lambda u, v: .0038 + .0045 * smooth(v, 1.025, 1.0) + .012 * smooth(v, 1.0, .93) - .0055 * smooth(u, in_, in_ + .016)              # its end lies under the left tail
+    out.append(_belt_hang(panel("flap", f, under, dense, CHARCOAL, low, thick=.0030, relief=hide_relief(93, .8), r=.007, step=.04)))
+    out.append(_belt_hang(binding("flap_bind", f, under, dense, low, thick=.0030, r=.007, width=.0082, step=.04, span=(0, 2), pieces=1)))
     return out
 
 

@@ -26,11 +26,18 @@ def sash(w, dense):
 
 
 def wound(p, n, d):
-    q = p * [.35, .35, 1.] + .006 * noise(p, .06, 551)[..., None]
-    m = noise(q, .015, 552) + .5 * noise(q, .008, 553)
-    r = np.clip(1 - np.abs(m) * 1.7, 0, 1) ** 2
-    h = .0024 * r + .0010 * noise(q, .03, 554) - .0012 * np.exp(-(d / .0022) ** 2)
-    return h, dict(edge=np.clip(.8 * r + .7 * np.exp(-(d / .003) ** 2), 0, 1), pull=np.clip(.9 * (1 - r) ** 3, 0, 1), hole=0 * h)
+    """Long folds that run round her a little aslant, sharp above and soft below, some dying out; a rolled edge."""
+    a = np.arctan2(p[..., 0], .05 - p[..., 1])
+    z = p[..., 2] + .013 * np.sin(a + .7) + .006 * np.sin(2 * a + 2) + .004 * noise(p * [.3, .3, 1.], .05, 551)
+    h, up, deep = 0 * z, 0 * z, 0 * z
+    for i, (l, w, o) in enumerate(((.027, 1., .0), (.0165, .6, .4))):
+        s = (z / l + o + .12 * noise(p, .10, 555 + i)) % 1
+        f = np.where(s < .72, s / .72, (1 - s) / .28)                       # climbs slowly, drops fast
+        f = f * f * (3 - 2 * f)
+        k_ = w * smooth(noise(p * [.55, .55, 1.6], .07, 560 + i), -.55, .25)
+        h, up, deep = h + .0036 * k_ * (f - .5), up + k_ * np.clip(f - .55, 0, 1) * 1.2, deep + k_ * np.clip(.35 - f, 0, 1) * 1.8
+    h = h + .0004 * noise(p, .012, 554) - .0012 * np.exp(-(d / .0022) ** 2)
+    return h, dict(edge=np.clip(.85 * up + .6 * np.exp(-(d / .003) ** 2), 0, 1), pull=np.clip(deep, 0, 1), hole=0 * h)
 
 
 def holes(at):
@@ -51,7 +58,7 @@ def height(m, a):
 
 def lift(m, a):
     """The belts change places: the buckled one lies on top in front, the other behind."""
-    return OUT(1.08) + .0052 + .0046 * smooth(m * np.cos(a), .15, .62)
+    return OUT(1.08) + .0066 + .0046 * smooth(m * np.cos(a), .15, .62)
 
 
 # ---- the pouch: a box whose section (depth, height) runs along its width ----

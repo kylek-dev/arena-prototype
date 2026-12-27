@@ -228,14 +228,8 @@ def panel(name, surf, outline, dense, mat=PLUM, off=.004, thick=k.LEATHER, step=
     st = p if uv is None else uv(p)
     m.tris(a[t], st[t], 0)
     B = surf.at(p[:, 0], p[:, 1], o(p[:, 0], p[:, 1]) - thick)
-    if dense:
-        b = m.add(B[ring]); wall = b
-        c = m.add(B[ring].mean(0))[0]
-        j = np.arange(len(ring))
-        m.tris(np.c_[np.full(len(ring), c), b[j], b[(j + 1) % len(ring)]], np.zeros((len(ring), 3, 2)), 1, flip=True)
-    else:
-        b = m.add(B); wall = b[ring]
-        m.tris(b[t], st[t], 1, flip=True)
+    b = m.add(B); wall = b[ring]                     # the inside follows the face, or a hollow one shows it in front
+    m.tris(b[t], st[t], 1, flip=True)
     L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[np.r_[ring, ring[:1]]], axis=0), axis=1))]
     m.quads(np.stack([a[ring], wall]), np.stack(np.meshgrid(L, [0, thick]), -1), 2, close=(False, True), flip=True)
     return k.outward(m.part(name, mat, {1: inner, 2: .5}, group=group))
@@ -367,7 +361,8 @@ def ribbon(name, surf, line, width, dense, mat=PLUM, off=.006, thick=.0034, low=
         F = F + N * h[..., None]
     m = k.Mesh()
     a = m.add(F, **{q: np.ravel(z) for q, z in attr.items()}).reshape(X.shape)
-    b = m.add(B[:, [0, -1]] if dense else B).reshape(n, -1)
+    in_ = np.unique(np.r_[np.arange(0, c + 1, 6), c]) if dense else np.arange(c + 1)          # the inside follows the face, coarser
+    b = m.add(B[:, in_]).reshape(n, -1)
     G = np.r_[F, F[:1]] if closed else F
     al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(G, axis=0), axis=-1).mean(1))]
     st = np.stack(np.meshgrid(y * width / 2, al), -1)
@@ -376,7 +371,7 @@ def ribbon(name, surf, line, width, dense, mat=PLUM, off=.006, thick=.0034, low=
     cut = np.unique(np.linspace(0, len(a) - 1, (1 if dense else pieces) + 1).astype(int))
     for i, (p, q) in enumerate(zip(cut[:-1], cut[1:])):
         m.quads(a[p:q + 1], st[p:q + 1], 10 + i)
-    m.quads(b, st if not dense else st[:, [0, -1]], 1, flip=True)
+    m.quads(b, st[:, in_], 1, flip=True)
     e = np.stack(np.meshgrid([0, thick], al), -1)
     m.quads(np.c_[b[:, 0], a[:, 0]], e, 2)
     m.quads(np.c_[a[:, -1], b[:, -1]], e, 3)

@@ -15,6 +15,9 @@ def cap():
         w.f, w.R = -w.f, np.roll(w.R[:, ::-1], 1, 1)
     i = np.linspace(0, w.len, w.nz).searchsorted(.200)                      # below, the arm leaves this axis: it runs on straight
     w.R[i:] = w.R[i]
+    from scipy.ndimage import gaussian_filter
+    n = max(int(.012 / (w.len / w.nz)), 2)
+    w.R = gaussian_filter(w.R, (n, 2), mode=("nearest", "wrap"))              # no kink: a plate stands well off it
     return Round(w, R)
 
 
@@ -41,7 +44,7 @@ def top(u, v):
 
 
 def low(u, v):
-    return .0175 + .0020 * np.cos(u / R) + .0235 * smooth(v, .150, .220)
+    return .0175 + .0020 * np.cos(u / R) + .0245 * smooth(v, .125, .238)
 
 
 def parts(dense, b):
@@ -51,7 +54,7 @@ def parts(dense, b):
         s = droop() if off is low else cap()
         q = np.array(e) * [R, 1]
         p = [panel(name, s, q, dense, PLUM, off, relief=hide_relief(len(e) + len(name), .8, .05, extra=scars), r=r, step=.015),
-             binding(name + "_bind", s, q, dense, off, r=r, step=.015, width=.0076, proud=.0010, span=(0, 8), pieces=2)]
+             binding(name + "_bind", s, q, dense, off, r=r, step=.015, width=.0076, proud=.0010 if name == "guard_top" else .0027, span=(0, 8), pieces=2)]
         if name == "guard_top":
             p += studs("guard_stud", s, [(a * R, v) for a, v in st], dense, off)
         out += ride(p, {name + "_l": 1.})

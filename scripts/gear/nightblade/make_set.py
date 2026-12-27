@@ -5,7 +5,6 @@
 Writes WORK_ROOT/<piece>/low.npz, and without --low-only the dense twins, for bake.py and paint_hide.py."""
 import argparse
 import importlib
-import json
 import os
 import time
 
@@ -25,7 +24,6 @@ if __name__ == "__main__":
     ap.add_argument("--size", type=int, default=2048)
     ap.add_argument("--low-only", action="store_true")
     a = ap.parse_args()
-    spent = os.path.join(a.root, "minutes.json")
     for n in PIECES if a.pieces == "all" else a.pieces.split(","):
         t0 = time.time()
         m = importlib.import_module(n)

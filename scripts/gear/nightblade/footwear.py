@@ -38,9 +38,9 @@ def worn(p, n):
     s = np.abs(q[:, 0] - np.interp(q[:, 2], [0, .17], [.150, .148]))
     g = np.exp(-(s / .0014) ** 2) * (q[:, 1] > .08)                # the seam at the heel
     # creases where the toes bend
-    t = np.exp(-((q[:, 1] + .072) / .020) ** 2) * smooth(q[:, 2], .030, .045)
-    c = np.clip(np.sin((q[:, 1] + .010 * noise(q, .03, 65)) / .0095 * 2 * np.pi), -1, 1) * t
-    h = h - .0014 * g + .0009 * c
+    t = np.exp(-((q[:, 1] + .062) / .022) ** 2) * smooth(q[:, 2], .030, .045)
+    c = np.clip(np.sin((q[:, 1] + .35 * np.abs(q[:, 0] - .15) + .014 * noise(q, .04, 65)) / .0155 * 2 * np.pi), -1, 1) * t * np.clip(.5 + noise(q, .03, 66), 0, 1)
+    h = h - .0014 * g + .0005 * c
     return h.reshape(p.shape[:-1]), {x: np.clip(y, 0, 1).reshape(p.shape[:-1]) for x, y in dict(edge=a["edge"] + .3 * np.clip(c, 0, 1), pull=a["pull"] + g + .5 * np.clip(-c, 0, 1), hole=a["hole"]).items()}
 
 
