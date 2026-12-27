@@ -5,8 +5,8 @@
         --extra-index-url https://pypi.org/simple python -I \
         scripts/vfx/pale_procession_shrouds.py WORK_DIR [FIGURE ...]
 
-Each is one thin veil hung over nobody: a bowed top, long folds, and nothing in
-it. The veil gives off cold mist all the time, which a stirred flow (`fluid.py`)
+Each is one shroud hung over nobody: a bowed hood, a fold at the neck, shoulders
+and a long hem trailing behind, with dark hollows in it and nothing else. It gives off cold mist all the time, which a stirred flow (`fluid.py`)
 draws down and back in strands that tear by themselves. It is dense only where
 the eye looks along a fold. Always on the processor, about three minutes a
 figure (0 and 1; none: only pack).
@@ -32,50 +32,76 @@ OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions/pale-proc
 NX, NY, NZ = 128, 448, 56
 FRAMES, LAP, STEPS, SPIN = 8, 4, 7, 50
 RANGE = 0.25
-# Where its top is (of the cell, across and down), how broad it is at the
-# shoulder (cells), how deep it bows, the folds' turn, the wind (cells a step).
-FIGURES = [(0.36, 0.07, 25, 0.30, 0.6, 0.12, 0.9), (0.40, 0.09, 21, 0.44, 2.9, 0.16, 0.8)]
+# The middle of the hood (cells), its half breadth and height, how far it leans,
+# half the breadth of neck, shoulders and hem, how far the hem trails, the folds'
+# turn, the wind (cells a step), and the hollows: across, down, half breadth,
+# half height, lean, how dark.
+FIGURES = [
+    ((42, 60), (17, 28), 0.3, (15, 31, 40), 26, 0.6, (0.12, 0.7),
+     [(34, 67, 7.5, 16, 0.2, 0.97), (50, 178, 5, 48, -0.12, 0.8), (72, 262, 6, 62, -0.16, 0.75)]),
+    ((38, 72), (18, 27), 0.55, (15, 29, 37), 34, 2.9, (0.16, 0.6),
+     [(27, 86, 6, 13, 0.5, 0.92), (61, 170, 5.5, 44, -0.2, 0.8), (56, 290, 5, 54, -0.14, 0.7)]),
+]
 
 
 def veil(sim, build):
-    """How much mist each place of the veil gives off, 0 to 1."""
-    middle, top, broad, bow, turn, *_ = build
-    h = (sim.y / NY - top) / 0.86
-    # It bows into its walk, to the left, and trails out to the right.
-    g = h.clamp_min(0)
-    x = sim.x - NX * (middle + 0.24 * g ** 1.3 + 0.07 * torch.sin(5.2 * g + turn) * smoothstep(0.05, 0.4, h) - 0.4 * bow * torch.exp(-((h / 0.11) ** 2)))
-    z = (sim.z - NZ * 0.5) * 1.25
-    angle = torch.atan2(z, x)
+    """How much mist each place of the shroud gives off, 0 to 1."""
+    (hx, hy), (rx, ry), lean, (neck, shoulder, hem), trail, turn, _, _ = build
+    z = (sim.z - NZ * 0.5) * 1.5
+    # The hood: an egg, its crown leaning into the walk (left).
+    down = sim.y - hy
+    across = sim.x - hx - lean * down * 0.45
+    crown = (torch.sqrt((across / rx) ** 2 + (down / ry) ** 2 + (z / rx) ** 2) - 1) * rx
+    # The rest: from the neck over the shoulders to the hem, in long folds.
+    start = hy + ry * 0.72
+    g = (sim.y - start) / (NY - start)
     at = np.arange(-0.2, 1.4, 0.002)
-    line = np.interp(at, [-0.02, 0.0, 0.03, 0.08, 0.14, 0.2, 0.3, 0.5, 1.2], [0, 0.2, 0.46, 0.66, 0.78, 0.88, 0.9, 0.8, 1.1])
-    line = gaussian_filter1d(line, 9)
-    wide = torch.from_numpy(np.interp(h.flatten().numpy(), at, line).astype(np.float32)).view(h.shape) * broad
-    deep = smoothstep(0.08, 0.4, h)
-    folds = 1 + deep * (0.36 * torch.cos(3 * angle + turn + 2.2 * h) + 0.26 * torch.cos(5 * angle - 2 * turn - 3.1 * h) + 0.12 * torch.cos(9 * angle + 3 * turn + 2 * h))
-    off = torch.sqrt(x * x + z * z) - wide * folds
-    shell = torch.exp(-((off / 2.0) ** 2)) + 0.03 * smoothstep(0.0, -6.0, off)
-    return shell * smoothstep(-0.02, 0.17, h)
+    line = gaussian_filter1d(np.interp(at, [-0.03, 0.0, 0.035, 0.075, 0.13, 0.3, 0.6, 1.0], [neck * 0.8, neck, neck * 1.25, shoulder * 0.8, shoulder, shoulder * 0.98, hem * 0.95, hem]), 7)
+    wide = torch.from_numpy(np.interp(g.flatten().numpy(), at, line).astype(np.float32)).view(g.shape)
+    h = g.clamp_min(0)
+    x = sim.x - hx - lean * ry * 0.33 - 6 * smoothstep(0.0, 0.12, g) - trail * h ** 1.4 - 4 * torch.sin(5 * h + turn) * smoothstep(0.1, 0.5, h)
+    angle = torch.atan2(z, x)
+    deep = smoothstep(0.03, 0.3, g)
+    folds = 1 + deep * (0.13 * torch.cos(4 * angle + turn + 2.2 * h) + 0.12 * torch.cos(7 * angle - 2 * turn - 3.1 * h) + 0.07 * torch.cos(12 * angle + 3 * turn + 2 * h))
+    cloak = torch.sqrt(x * x + z * z) - wide * folds
+    cloak = cloak + 90 * smoothstep(0.02, -0.1, g)
+    # The one runs into the other, most at the nape.
+    crown = crown.expand(cloak.shape)
+    near = (0.5 + 0.5 * (cloak - crown) / 15).clamp(0, 1)
+    off = cloak + (crown - cloak) * near - 15 * near * (1 - near)
+    return torch.exp(-((off / 1.8) ** 2)) + 0.05 * smoothstep(0.0, -5.0, off)
+
+
+def hollows(build):
+    """Where it is dark inside, across and down, 0 to 1."""
+    y, x = np.mgrid[0:NY, 0:NX].astype(np.float32)
+    dark = np.ones((NY, NX), np.float32)
+    for hx, hy, rx, ry, lean, much in build[-1]:
+        far = np.hypot((x - hx + lean * (y - hy)) / rx, (y - hy) / ry)
+        dark *= 1 - much * np.clip(1.35 - far, 0, 1) ** 0.8
+    return gaussian_filter(dark, 1.5)
 
 
 def simulate(k, work):
     sim = Fluid(NX, NY, NZ, torch.device("cpu"), seed=60 + k)
     source = veil(sim, FIGURES[k]).expand(sim.n).contiguous()
-    h = (sim.y / NY - FIGURES[k][1]) / 0.86
+    h = (sim.y - 40) / (NY - 60)
     # Worn through in long streaks, more and more toward its hem.
     streaks = F.interpolate(sim.noise(15, 3, 0.5)[None, None, :, : NY // 5], size=sim.n, mode="trilinear", align_corners=False)[0, 0]
     low = smoothstep(0.15, 0.75, h)
-    source = source * smoothstep(-0.5, 0.9, streaks + 1.5 - 2.3 * low)
-    wx, wy = FIGURES[k][5:]
+    source = source * smoothstep(-0.5, 0.9, streaks + 1.7 - 2.3 * low)
+    wx, wy = FIGURES[k][6]
+    dark = torch.from_numpy(hollows(FIGURES[k]))
     fall = smoothstep(0.02, 0.5, h)
     wind = [(wx * fall).expand(sim.n), (0.12 + wy * fall).expand(sim.n), torch.zeros(sim.n)]
     wall = sim.sponge(12, "xz") * sim.sponge(8, "y")
     sim.fields["d"] = source.clone()
     fades = (0.994 - 0.03 * smoothstep(0.45, 1.0, h)) * wall
-    hold = 0.3 * smoothstep(0.62, 0.1, h) + 0.02
+    hold = 0.35 * smoothstep(0.8, 0.2, h) + 0.03
     kept = []
     for step in range(SPIN + (FRAMES + LAP) * STEPS):
-        sim.stir(70, 0.06, 0.25 + h.clamp(0, 1))
-        sim.stir(34, 0.022, 0.1 + h.clamp(0, 1))
+        sim.stir(70, 0.05, 0.05 + h.clamp(0, 1))
+        sim.stir(34, 0.02, 0.05 + h.clamp(0, 1))
         sim.v = [v * 0.97 for v in sim.v]
         sim.project()
         sim.advect(1.0, wind)
@@ -86,6 +112,7 @@ def simulate(k, work):
             seen = light(d, (-0.55, -0.75, -0.35), 0.09)
             alpha = 1 - torch.exp(-d * 0.085)
             cover, lit = composite(alpha, seen)
+            lit = lit * dark
             flow = [composite(alpha, v + w)[1] * STEPS for v, w in zip(sim.v[:2], wind[:2])]
             kept.append(torch.stack([cover, lit, flow[0] / NX, flow[1] / NY]).numpy())
             print(k, step, float(cover.max()), float(cover.mean()), flush=True)
@@ -107,7 +134,7 @@ def pack(work):
             big = [np.asarray(Image.fromarray(p).resize((256, 1024), Image.BICUBIC)) for p in (cover / top, lit)]
             slow = [np.asarray(Image.fromarray(gaussian_filter(p, 6)).resize((256, 1024), Image.BICUBIC)) for p in (right, down)]
             x, y = np.arange(256)[None], np.arange(1024)[:, None]
-            edge = np.clip(np.minimum(x, 255 - x) / 36 - 0.15, 0, 1) * np.clip(np.minimum(y / 20, (1023 - y) / 260) - 0.1, 0, 1)
+            edge = np.clip(np.minimum(x, 255 - x) / 24 - 0.1, 0, 1) * np.clip(np.minimum(y / 20, (1023 - y) / 260) - 0.1, 0, 1)
             cell = np.dstack([np.clip(big[0], 0, 1) * edge, big[1], 0.5 + slow[0] / RANGE, 0.5 + slow[1] / RANGE])
             page[k * 1024 : (k + 1) * 1024, f * 256 : (f + 1) * 256] = cell
     page = page.clip(0, 1)

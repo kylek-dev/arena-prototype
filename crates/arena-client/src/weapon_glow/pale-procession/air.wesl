@@ -1,10 +1,10 @@
-// Pale Procession: a crowd of the dead. A few great veils of ghost mist, each
-// more than half as long as the blade, drift past it and round it at their own
-// depth and pace, lean back along their walk and come apart as they leave; low
-// mist from the same flow joins them (ADR 0200, `air.rs`). A runner's stream
-// back from him; a swing scatters them.
+// Pale Procession: the dead walk by. Four bowed shrouds of ghost mist, none
+// like another in size, height and depth, go round the blade one way: three
+// behind it, one before it and beside it, their hems trailing; low mist joins
+// them (ADR 0200, `air.rs`). A runner's stream back from him; a swing scatters
+// them.
 // Its painting (scripts/vfx/pale_procession_shrouds.py): 8 x 2 cells, a row a
-// veil, eight pictures that go round. R how thick, G the light on it, B and
+// shroud, eight pictures that go round. R how thick, G the light on it, B and
 // alpha how far the mist goes until the next picture.
 import bevy_pbr::render::mesh_functions::{get_world_from_local, get_previous_world_from_local, get_tag};
 import bevy_pbr::render::mesh_view_bindings::{view, globals};
@@ -64,7 +64,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     let heel_goes = (heel - (before * vec4<f32>(v.heel, 1.0)).xyz) * pace;
     let tip_goes = (heel + blade - (before * vec4<f32>(v.heel + v.blade, 1.0)).xyz) * pace;
     let swung = distance(heel_goes, tip_goes);
-    let calm = 1.0 - smoothstep(1.5, 5.0, swung);
+    // A runner's arm swings the blade too: only a real blow is as fast as this.
+    let calm = 1.0 - smoothstep(9.0, 18.0, swung);
     let run = (heel_goes + tip_goes) * 0.5;
     let fast = length(run);
     let back = -run / max(fast, 1e-3) * smoothstep(0.3, 5.0, fast);
@@ -89,41 +90,47 @@ fn vertex(v: Vertex) -> VertexOutput {
     let right = normalize(cross(stand, eye));
     let size = clamp(long, 0.35, 1.1) * 0.9 + 0.06;
 
-    // By turns to the left and to the right, across behind the blade.
-    let heads = select(-1.0, 1.0, (k + floor(turn)) % 2.0 > 0.5);
+    // One way round the blade: behind it to the left, before it to the right.
     let front = k > veils - 1.5 && !low;
-    let depth = select(fract(k * 0.618 + 0.2), 0.5, low);
-    let away = select(-(0.02 + 0.055 * depth), 0.045, front);
-    var tall = size * air.extra.y * mix(0.86, 1.12, chance(own + 1.0));
-    var broad = tall * 0.225 * mix(0.88, 1.2, chance(own + 2.0));
-    let ease = way * way * (3.0 - 2.0 * way);
-    var off = heads * size * (ease - 0.5) * mix(0.17, 0.25, chance(own + 3.0)) + size * 0.05 * sin(t * 0.21 + own);
-    var at = mix(0.31, 0.5, way) + 0.3 * (fract(k * 0.4 + 0.1) - 0.45) + 0.08 * (chance(own + 4.0) - 0.5) + 0.012 * sin(way * 30.0 + own);
+    let heads = select(1.0, -1.0, front);
+    // Each of its own size, height and depth: far and high, near, far and low.
+    let kind = i32(k + 0.5);
+    let tall_by = select(select(select(0.98, 0.7, kind == 2), 1.0, kind == 1), 0.72, kind == 0);
+    let high_by = select(select(select(0.4, 0.2, kind == 2), 0.5, kind == 1), 0.74, kind == 0);
+    let depth = select(select(select(0.0, 0.7, kind == 2), 0.25, kind == 1), 1.0, kind == 0);
+    let away = select(-(0.01 + 0.035 * select(depth, 0.5, low)), 0.045, front);
+    var tall = size * air.extra.y * tall_by * mix(0.95, 1.06, chance(own + 1.0));
+    var broad = tall * 0.185;
+    // The one before the blade is seen beside it, and hardly while it passes.
+    var off = -heads * size * (way - 0.5) * select(0.62, 0.52, front) + size * 0.012 * sin(t * 0.21 + own);
+    var at = high_by + 0.05 * (chance(own + 4.0) - 0.5) + 0.008 * sin(way * 25.0 + own);
     if low {
         // Mist, broad and low, from the veils' hems.
         tall = size * 0.52;
         broad = size * 0.24;
-        at = -0.02 + 0.3 * (k - veils) + 0.08 * way;
+        at = -0.02 + 0.2 * (k - veils) + 0.08 * way;
         off = size * 0.05 * sin(t * 0.17 + own * 3.0);
     }
     // What hangs lower stays further behind.
     let high = v.corner.y * 0.5 + 0.5;
-    let wind = back * tall * (1.0 - high) * (1.0 - high) * 0.6;
-    let sway = right * sin(t * 0.6 + own + high * 2.0) * 0.02 * tall;
+    let wind = back * tall * (1.0 - high) * (1.0 - high) * 0.6
+        + side * heads * tall * (1.0 - high) * (1.0 - high) * select(0.06, 0.0, low);
+    let sway = right * sin(t * 0.35 + own + high * 2.0) * 0.012 * tall;
     let world = heel + blade * at + side * off + eye * away + stand * tall * (high - 0.5)
         + right * broad * v.corner.x + wind + sway;
 
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
-    out.at = vec2<f32>(v.corner.x * -heads * 0.5 + 0.5, 0.5 - v.corner.y * 0.5);
+    out.at = vec2<f32>(v.corner.x * heads * 0.5 + 0.5, 0.5 - v.corner.y * 0.5);
     if low { out.at.y = 0.56 + out.at.y * 0.4; }
-    out.row = f32(chance(own + 5.0) > 0.5);
-    out.when = fract(t * 0.3 + chance(own + 6.0)) * 8.0;
-    let there = smoothstep(0.0, 0.12, way) * smoothstep(1.0, 0.84, way);
-    out.much = there * calm * mix(1.0, 0.8, depth) * select(1.0, 0.3, front);
-    out.far = depth;
+    out.row = f32(kind % 2);
+    out.when = fract(t * 0.13 + chance(own + 6.0)) * 8.0;
+    let there = smoothstep(0.0, 0.16, way) * smoothstep(1.0, 0.82, way);
+    let passing = smoothstep(0.02, 0.13, abs(off) / size);
+    out.much = there * calm * mix(1.0, 0.8, depth) * select(1.0, mix(0.22, 0.9, passing), front);
+    out.far = select(depth, 0.5, low);
     // It comes together out of the mist, and comes apart again.
-    out.torn = 0.5 * smoothstep(0.7, 1.0, way) + 0.45 * smoothstep(0.2, 0.0, way);
+    out.torn = 0.5 * smoothstep(0.76, 1.0, way) + 0.45 * smoothstep(0.18, 0.0, way);
     if low { out.torn = -1.0; }
     return out;
 }
@@ -148,11 +155,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // Its hem goes first when it comes apart, then its thin places.
     let torn = select(in.torn * (0.45 + 0.75 * in.at.y), 0.0, is_low);
     var thick = clamp((seen.x - torn) / (1.0 - torn * 0.8), 0.0, 1.0);
+    var soft = 1.0;
     if is_low {
         let up = (in.at.y - 0.56) / 0.4;
-        thick *= smoothstep(0.0, 0.35, up) * smoothstep(1.0, 0.65, up) * 1.5;
+        soft = smoothstep(0.0, 0.5, up) * smoothstep(1.0, 0.6, up);
+        thick *= soft * 1.5;
     }
-    let cover = (1.0 - exp(-thick * 3.6)) * in.much;
+    let cover = (1.0 - exp(-thick * 4.3)) * in.much * soft;
     let bright = smoothstep(0.22, 0.9, seen.y);
     let fold = smoothstep(0.25, 0.9, thick);
     // The marrow's cold blue-green: nearly black in its own shade, pale only
