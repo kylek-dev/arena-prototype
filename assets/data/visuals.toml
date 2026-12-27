@@ -751,28 +751,7 @@ pulse = [0.4, 3.0]
 trail = { emit = ["gw-levin-haze", "gw-levin-sheet", "gw-levin-rim"], speed = 7.5 }
 light = { brightness = 0.013, range = 2.4, flicker = 0.35, flicker_rate = 9.0 }
 shed = [{ emit = ["gw-levin-sparks"], fog = true }]
-coat = { light = 0.775, edge = 5.0, relief = 0.0, depth = 0.775, air = 0.9, plasma = {
-    core_hdr_intensity = 5.2,
-    core_color = [0.3525, 1.4, 0.4],
-    mid_color = [0.0, 1.5, 0.4],
-    outer_color = [0.0, 0.51, 0.15],
-    scroll_speed = 0.2,
-    arc_thickness = 0.004,
-    blade_envelope_radius = 0.07,
-    arcs = 24,
-    arc_reach = [0.003, 0.05],
-    arc_flashes = 4,
-    arc_flash_seconds = 0.1,
-    arc_gap_seconds = 0.2,
-    arc_rest_seconds = 1.0,
-    arc_rest_random = 0.5,
-    arc_together = 1.0,
-    arc_snap = 25.0,
-    arc_jagged = 3.0,
-    arc_branches = 2.0,
-    glow_softness = 0.78,
-    glow_brightness = 10.0,
-} }
+coat = { light = 0.775, edge = 5.0, relief = 0.0, depth = 0.775, air = 0.9, plasma = { core_hdr_intensity = 5.2, core_color = [0.3525, 1.4, 0.4], mid_color = [0.0, 1.5, 0.4], outer_color = [0.0, 0.51, 0.15], scroll_speed = 0.2, arc_thickness = 0.004, blade_envelope_radius = 0.07, arcs = 24, arc_reach = [0.003, 0.05], arc_flashes = 4, arc_flash_seconds = 0.1, arc_gap_seconds = 0.2, arc_rest_seconds = 1.0, arc_rest_random = 0.5, arc_together = 1.0, arc_snap = 25.0, arc_jagged = 3.0, arc_branches = 2.0, glow_softness = 0.78, glow_brightness = 10.0 } }
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
