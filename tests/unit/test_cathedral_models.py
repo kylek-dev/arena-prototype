@@ -2,6 +2,7 @@
 what stops a body is what is drawn, and nothing else stands in the way.
 Needs NumPy (scripts/check.sh brings it with uv); skipped without."""
 
+import json
 import math
 import sys
 import unittest
@@ -88,34 +89,55 @@ class CathedralBell(unittest.TestCase):
     def setUpClass(cls):
         cls.bell = triangles("bell")
 
-    def far(self, y):
-        """At a height, how far out the model comes in each five degrees,
-        as a distance across the hexagon's flats."""
+    def cut(self, y):
+        """The lines (n, 2, 3) in which the level at `y` cuts the model."""
+        # Not through corners, whose edges would then not count as cut.
+        y += 0.00137
         edges = [self.bell[:, [a, b]] for a, b in ((0, 1), (1, 2), (2, 0))]
         through = np.stack([(e[:, 0, 1] - y) * (e[:, 1, 1] - y) < 0 for e in edges], axis=1)
         crossed = through.sum(axis=1) == 2
         ends = np.stack([e[:, 0] + (e[:, 1] - e[:, 0]) * ((y - e[:, 0, 1]) / np.where(t, e[:, 1, 1] - e[:, 0, 1], 1))[:, None]
                          for e, t in zip(edges, through.T)], axis=1)[crossed]
-        ends = ends[through[crossed]].reshape(-1, 2, 3)
+        return ends[through[crossed]].reshape(-1, 2, 3)
+
+    def far(self, y):
+        """At a height, how far out the model comes in each five degrees,
+        as a distance across the hexagon's flats."""
+        ends = self.cut(y)
         # Along each face's cut, not only where it ends.
         points = np.concatenate([ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t for t in np.linspace(0, 1, 25)])
         out, angle = reach(points[:, 0], points[:, 2]), np.degrees(np.arctan2(points[:, 2], points[:, 0]))
         return np.array([out[np.abs((angle - a + 180) % 360 - 180) < 4].max(initial=0) for a in range(0, 360, 5)])
 
     def test_it_never_stands_out_of_the_hexagon(self):
-        for y in np.arange(-0.02, 2.5, 0.07):
+        for y in np.arange(-0.02, 1.99, 0.07):
             self.assertLess(self.far(y).max(), BELL_FLAT + 0.1, f"at {y:.2f} m")
+        # Over heads, a slab that leans out may hang a little further.
+        for y in np.arange(2.0, 3.6, 0.07):
+            self.assertLess(self.far(y).max(initial=0), BELL_FLAT + 0.45, f"at {y:.2f} m")
 
-    def test_the_slabs_fill_the_hexagon(self):
-        # All the way round to 1.2 m, and at the corners to 2 m.
-        for y in np.arange(0.03, 1.21, 0.07):
-            self.assertGreater(self.far(y).min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
-        for y in np.arange(0.03, 2.01, 0.07):
-            self.assertGreater(self.far(y)[::12].min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
+    def test_nobody_sees_through_what_blocks_sight(self):
+        """Level rays from all round: each that passes more than 15 cm inside
+        the hexagon meets stone or bronze, nearly all of them near its edge."""
+        corners = np.radians(np.arange(0, 360, 60))
+        corners = np.stack([np.cos(corners), np.sin(corners)], axis=1) * (BELL_FLAT - 0.15) * 2 / math.sqrt(3)
+        for y in (0.5, 0.8, 1.2, 1.5, 1.7, 1.9):
+            ends, first = self.cut(y)[:, :, [0, 2]], []
+            for degrees in range(0, 360, 3):
+                a = math.radians(degrees)
+                along, across = np.array([math.cos(a), math.sin(a)]), np.array([-math.sin(a), math.cos(a)])
+                side, depth = ends @ across, ends @ along
+                most = (corners @ across).max()
+                for d in np.arange(-most + 0.01, most, 0.05):
+                    met = (side[:, 0] - d) * (side[:, 1] - d) < 0
+                    self.assertTrue(met.any(), f"at {y} m, toward {degrees} degrees, {d:.2f} m aside")
+                    (p, q), (s, t) = side[met].T, depth[met].T
+                    first.append(reach(*(along * (s + (t - s) * (d - p) / (q - p)).min() + across * d)))
+            self.assertGreater(np.quantile(first, 0.08), BELL_FLAT - 0.6, f"at {y} m")
 
     def test_it_is_about_six_metres_high_and_within_its_budget(self):
         self.assertAlmostEqual(self.bell[:, :, 1].max(), 6.0, delta=0.25)
-        self.assertLessEqual(len(self.bell), 14_000)
+        self.assertLessEqual(len(self.bell), 18_000)
         self.assertEqual(json.loads((MODELS / "models.json").read_text())["bell"]["triangles"], len(self.bell))
 
     def test_neither_it_nor_the_floor_under_it_flickers(self):

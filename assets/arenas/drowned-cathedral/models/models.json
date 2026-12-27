@@ -187,31 +187,23 @@
   },
   "bell": {
     "size": [
-      7.672,
+      7.792,
       7.764,
-      6.76
+      6.998
     ],
-    "triangles": 12414,
+    "triangles": 17971,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 3716,
-        "floor": 416,
-        "cloth": 480,
+        "cloth": 1268,
+        "floor": 8911,
         "copper": 7600,
         "plaster": 134,
-        "waterline": 36,
-        "weed": 32
+        "waterline": 32,
+        "weed": 26
       },
       "palette": "fallen-bell",
       "texture_sets": {
-        "dressed": {
-          "set": "plain-stone",
-          "metres": [
-            2.6,
-            2.6
-          ]
-        },
         "copper": {
           "set": "bell-bronze",
           "metres": [
@@ -244,7 +236,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.419
+      "mean": 0.367
     },
     "front": 0.0
   },
