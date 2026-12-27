@@ -1147,7 +1147,15 @@ def lay_flood(obj, rows):
     tree = fading.node_tree
     tone = tree.nodes.new("ShaderNodeVertexColor")
     tone.layer_name = "Col"
-    tree.links.new(tone.outputs["Alpha"], next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+    # The exporter drops a tone's alpha unless its colour is used as well.
+    shader = next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED")
+    mix = tree.nodes.new("ShaderNodeMix")
+    mix.data_type, mix.blend_type = "RGBA", "MULTIPLY"
+    mix.inputs[0].default_value = 1.0
+    tree.links.new(shader.inputs["Base Color"].links[0].from_socket, mix.inputs[6])
+    tree.links.new(tone.outputs["Color"], mix.inputs[7])
+    tree.links.new(mix.outputs[2], shader.inputs["Base Color"])
+    tree.links.new(tone.outputs["Alpha"], shader.inputs["Alpha"])
     fading.surface_render_method = "BLENDED"
     sheets = [obj.data]
     angles = flood_angles()
