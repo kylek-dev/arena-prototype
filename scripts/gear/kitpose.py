@@ -1,0 +1,241 @@
+"""A finished kit body in any frame of any clip, in numpy (ADR 0129).
+
+Reads the kit and the clip libraries the game loads (`assets/animations/*/<kit>.glb`), and gives the skinned
+vertices the game would draw: joints by name, the shoulders' helper joints at half of their arm's turn
+(arena-client's `shoulders.rs`), and the follower joints a piece of armour brings (`Kit.skinning`).
+Needs only numpy, so it runs inside Blender (the gate) and outside it (measurements).
+
+Space: Blender's, Z up, metres, the character facing -Y, as every other gear tool."""
+import json
+import os
+import struct
+
+import numpy as np
+
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+KITS = os.path.join(REPO, "assets/characters/kits")
+CLIPS = os.path.join(REPO, "assets/animations")
+REGIONS = ["Body_Head", "Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms",
+           "Body_Forearms", "Body_Hands", "Body_Knees", "Body_Calves", "Body_Shins", "Body_Feet", "Trunks"]
+KIT_ID = {"human-female": "meshy-human-female", "human-male": "meshy-human-male"}
+# glTF (Y up, facing +Z) to Blender (Z up, facing -Y)
+G2B = np.array([[1, 0, 0, 0], [0, 0, -1, 0], [0, 1, 0, 0], [0, 0, 0, 1]], float)
+B2G = G2B.T
+TYPES = {5126: "<f4", 5125: "<u4", 5123: "<u2", 5122: "<i2", 5121: "u1", 5120: "i1"}
+WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+
+def read_glb(path):
+    data = open(path, "rb").read()
+    n = struct.unpack("<I", data[12:16])[0]
+    return json.loads(data[20:20 + n]), data[28 + n:]
+
+
+def accessor(doc, blob, i):
+    a = doc["accessors"][i]
+    dt, n = np.dtype(TYPES[a["componentType"]]), WIDTH[a["type"]]
+
+    def view(v, offset, count, dt, n):
+        bv = doc["bufferViews"][v]
+        start = bv.get("byteOffset", 0) + offset
+        stride = bv.get("byteStride") or dt.itemsize * n
+        raw = np.frombuffer(blob, "u1", stride * (count - 1) + dt.itemsize * n, start)
+        rows = np.lib.stride_tricks.as_strided(raw, (count, dt.itemsize * n), (stride, 1))
+        return np.ascontiguousarray(rows).view(dt).reshape(count, n)
+    if "bufferView" in a:
+        out = view(a["bufferView"], a.get("byteOffset", 0), a["count"], dt, n).copy()
+    else:
+        out = np.zeros((a["count"], n), dt)
+    if "sparse" in a:
+        s = a["sparse"]
+        at = view(s["indices"]["bufferView"], s["indices"].get("byteOffset", 0), s["count"],
+                  np.dtype(TYPES[s["indices"]["componentType"]]), 1)[:, 0]
+        out[at] = view(s["values"]["bufferView"], s["values"].get("byteOffset", 0), s["count"], dt, n)
+    return out / float(np.iinfo(dt).max) if a.get("normalized") else out
+
+
+def quat_mat(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def quat_mul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return np.array([aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+                     aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz])
+
+
+def slerp(a, b, t):
+    d = float(np.dot(a, b))
+    if d < 0:
+        b, d = -b, -d
+    if d > 0.9995:
+        q = a + t * (b - a)
+        return q / np.linalg.norm(q)
+    h = np.arccos(d)
+    return (np.sin((1 - t) * h) * a + np.sin(t * h) * b) / np.sin(h)
+
+
+def swing(rest, now, axis):
+    """How far a bone has swung from rest, without its turn about its own length (`axis`, in the bone's space): a
+    rotation vector in its parent's space. Plates round a limb follow this: they do not roll with it."""
+    turn = quat_mul(now, rest * np.array([-1, -1, -1, 1]))
+    a = quat_mat(rest) @ axis
+    t = np.array([*(a * np.dot(turn[:3], a)), turn[3]])
+    n = np.linalg.norm(t)
+    t = t / n if n > 1e-9 else np.array([0, 0, 0, 1.0])
+    s = quat_mul(turn, t * np.array([-1, -1, -1, 1]))
+    s = -s if s[3] < 0 else s
+    h = np.linalg.norm(s[:3])
+    return s[:3] * (2 * np.arctan2(h, s[3]) / h) if h > 1e-9 else np.zeros(3)
+
+
+def turned(v):
+    """The rotation matrix of a rotation vector."""
+    h = np.linalg.norm(v)
+    return quat_mat(np.r_[v * (np.sin(h / 2) / h), np.cos(h / 2)]) if h > 1e-9 else np.eye(3)
+
+
+class Kit:
+    """One body: its rest shape, its skin and its clips."""
+
+    def __init__(self, name):
+        self.name, self.id = name, KIT_ID[name]
+        self.doc, self.blob = read_glb(os.path.join(KITS, self.id, self.id + ".glb"))
+        self.nodes = self.doc["nodes"]
+        self.at = {n["name"]: i for i, n in enumerate(self.nodes) if "name" in n}
+        self.above = {c: i for i, n in enumerate(self.nodes) for c in n.get("children", [])}
+        skin = self.doc["skins"][0]
+        self.joints = [self.nodes[j]["name"] for j in skin["joints"]]
+        self.bind = {n: m.reshape(4, 4).T for n, m in zip(self.joints, accessor(self.doc, self.blob,
+                                                                              skin["inverseBindMatrices"]))}
+        self.rest = {n: self._trs(i) for n, i in self.at.items()}
+        self.meshes = {}
+        self.clips = {}
+        self._library(self.doc, self.blob, "kit")
+        for folder in sorted(os.listdir(CLIPS)):
+            path = os.path.join(CLIPS, folder, self.id + ".glb")
+            if os.path.exists(path):
+                self._library(*read_glb(path), folder)
+
+    def _trs(self, i):
+        n = self.nodes[i]
+        return (np.array(n.get("translation", [0, 0, 0]), float), np.array(n.get("rotation", [0, 0, 0, 1]), float),
+                np.array(n.get("scale", [1, 1, 1]), float))
+
+    def _library(self, doc, blob, folder):
+        for a in doc.get("animations", []):
+            tracks = {}
+            for c in a["channels"]:
+                s = a["samplers"][c["sampler"]]
+                node = doc["nodes"][c["target"]["node"]].get("name")
+                assert s.get("interpolation", "LINEAR") in ("LINEAR", "STEP"), s
+                if node in self.at:
+                    tracks[node, c["target"]["path"]] = (accessor(doc, blob, s["input"])[:, 0].astype(float),
+                                                         accessor(doc, blob, s["output"]).astype(float),
+                                                         s.get("interpolation") == "STEP")
+            length = max(t[0][-1] for t in tracks.values())
+            self.clips[f"{folder}/{a['name']}"] = (tracks, length)
+
+    def mesh(self, name):
+        """Rest vertices (glTF space), triangles, joints and weights of one node's mesh."""
+        if name not in self.meshes:
+            V, T, J, W, N = [], [], [], [], []
+            base = 0
+            for p in self.doc["meshes"][self.nodes[self.at[name]]["mesh"]]["primitives"]:
+                get = lambda k: accessor(self.doc, self.blob, p["attributes"][k])
+                v = get("POSITION").astype(float)
+                V.append(v); J.append(get("JOINTS_0").astype(int)); W.append(get("WEIGHTS_0").astype(float))
+                N.append(get("NORMAL").astype(float))
+                T.append(accessor(self.doc, self.blob, p["indices"])[:, 0].astype(int).reshape(-1, 3) + base)
+                base += len(v)
+            w = np.concatenate(W)
+            self.meshes[name] = (np.concatenate(V), np.concatenate(T), np.concatenate(J),
+                                 w / w.sum(1, keepdims=True), np.concatenate(N))
+        return self.meshes[name]
+
+    def local(self, clip=None, time=0.0):
+        """Every node's translation, rotation and scale in that moment (rest without a clip)."""
+        L = {n: list(v) for n, v in self.rest.items()}
+        if clip:
+            for (node, path), (t, v, step) in self.clips[clip][0].items():
+                if path == "weights":
+                    continue
+                i = int(np.clip(np.searchsorted(t, time, "right") - 1, 0, len(t) - 1))
+                k = min(i + 1, len(t) - 1)
+                u = 0.0 if step or k == i else (time - t[i]) / (t[k] - t[i])
+                u = min(max(u, 0.0), 1.0)
+                slot = {"translation": 0, "rotation": 1, "scale": 2}[path]
+                L[node][slot] = slerp(v[i], v[k], u) if slot == 1 else v[i] + u * (v[k] - v[i])
+            for s in "lr":
+                if f"shoulder_{s}" in L:
+                    L[f"shoulder_{s}"][1] = slerp(self.rest[f"shoulder_{s}"][1], L[f"upperarm_{s}"][1], 0.5)
+        return L
+
+    def world(self, L):
+        """World matrix (glTF space) of every node."""
+        W = {}
+
+        def w(i):
+            if i not in W:
+                t, r, s = L[self.nodes[i]["name"]] if "name" in self.nodes[i] else self._trs(i)
+                m = np.eye(4)
+                m[:3, :3], m[:3, 3] = quat_mat(r) * s, t
+                W[i] = w(self.above[i]) @ m if i in self.above else m
+            return W[i]
+        return {n: w(i) for n, i in self.at.items()}
+
+    def rest_world(self):
+        if not hasattr(self, "_rest_world"):
+            self._rest_world = self.world(self.local())
+        return self._rest_world
+
+    def axis(self, bone):
+        """A bone's own length in its own space: to its first jointed child."""
+        c = next(self.nodes[c] for c in self.nodes[self.at[bone]]["children"] if self.nodes[c].get("name") in self.bind)
+        v = np.array(c["translation"], float)
+        return v / np.linalg.norm(v)
+
+    def swung(self, L, bone):
+        """`swing` of a bone, in the model's axes at rest."""
+        up = self.nodes[self.above[self.at[bone]]]["name"]
+        r = self.rest_world()[up][:3, :3]
+        return r / np.linalg.norm(r, axis=0) @ swing(self.rest[bone][1], L[bone][1], self.axis(bone))
+
+    def skinning(self, L, followers=()):
+        """Rest-to-now matrix of every joint by name (glTF space). `followers` are the joints a piece brings: each
+        {name, bone, pivot, gains} hangs on its bone's parent at `pivot` (rest, model space) and turns by its bone's
+        swing times `gains`, one for each of the model's axes."""
+        world, rest = self.world(L), self.rest_world()
+        M = {n: world[n] @ b for n, b in self.bind.items()}
+        for f in followers:
+            up = self.nodes[self.above[self.at[f["bone"]]]]["name"]
+            p = np.array(f["pivot"], float)
+            T = np.eye(4)
+            T[:3, :3] = turned(self.swung(L, f["bone"]) * f["gains"])
+            T[:3, 3] = p - T[:3, :3] @ p
+            M[f["name"]] = world[up] @ np.linalg.inv(rest[up]) @ T
+        return M
+
+    def posed(self, name, M):
+        """A mesh's vertices now, in Blender's space, and its triangles."""
+        v, t, j, w, _ = self.mesh(name)
+        A = np.stack([M[n] for n in self.joints])[:, :3]
+        h = np.c_[v, np.ones(len(v))]
+        p = np.einsum("vk,vkij,vj->vi", w, A[j], h)
+        return p @ G2B[:3, :3].T, t
+
+    def body(self, M, regions=REGIONS):
+        V, T, R, base = [], [], [], 0
+        for r in regions:
+            v, t = self.posed(r, M)
+            V.append(v); T.append(t + base); R += [r] * len(t)
+            base += len(v)
+        return np.concatenate(V), np.concatenate(T), R
+
+    def frames(self, clip, fps=30, least=2):
+        length = self.clips[clip][1]
+        return np.linspace(0, length, max(int(round(length * fps)) + 1, least))

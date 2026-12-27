@@ -1,0 +1,8 @@
+{
+ "joints": [
+  {"name": "guard_dome", "bone": "upperarm_r", "pivot": [-0.1919, 1.441, -0.0247], "gains": [0.63, 0.137, 0.303]},
+  {"name": "guard_plate_1", "bone": "upperarm_r", "pivot": [-0.1919, 1.441, -0.0247], "gains": [0.821, 0.357, 0.523]},
+  {"name": "guard_plate_2", "bone": "upperarm_r", "pivot": [-0.1919, 1.441, -0.0247], "gains": [0.853, 0.586, 1.084]},
+  {"name": "guard_plate_3", "bone": "upperarm_r", "pivot": [-0.1919, 1.441, -0.0247], "gains": [0.828, 0.785, 1.398]}
+ ]
+}
