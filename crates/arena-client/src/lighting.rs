@@ -100,11 +100,19 @@ impl Settings {
     /// The most a character's shade is lifted: past it, a point facing up
     /// with more light could be drawn darker than one with less.
     pub(crate) const MAX_LIFT: f32 = 1.2;
+    /// What the ACES curve takes from the darkest tones besides: it shows
+    /// 0.02 as 0.003. With `characterBlacks` of it given back, the darkest
+    /// skin in a dark map's shade is as clear as in the hub's (ADR 0186),
+    /// and black cloth no lighter than there.
+    const ACES_TOE: f32 = 0.018;
     /// The light characters get in shade (`character_light`).
     pub(crate) fn character(self) -> CharacterLight {
         // Contrast turns about 0.5 in linear light, so over 1 it takes this
         // much from every tone before it is shown (0.0146 at 1.03).
-        let cut = (0.5 * (self.contrast - 1.0) / self.contrast).max(0.0);
+        let mut cut = (0.5 * (self.contrast - 1.0) / self.contrast).max(0.0);
+        if tonemapping(self.tonemapping) == Tonemapping::AcesFitted {
+            cut += Self::ACES_TOE;
+        }
         CharacterLight {
             blacks: self.character.blacks * cut,
             ..self.character
@@ -167,6 +175,21 @@ impl Settings {
             exposure: light.exposure,
             contrast: light.contrast,
             fill_around: light.fill_around,
+            tonemapping: light.tonemapping.unwrap_or(self.tonemapping),
+            gamma: light.gamma.unwrap_or(self.gamma),
+            saturation: light.saturation.unwrap_or(self.saturation),
+            bloom_intensity: light.bloom_intensity.unwrap_or(self.bloom_intensity),
+            bloom_threshold: light.bloom_threshold.unwrap_or(self.bloom_threshold),
+            bloom_spread: light.bloom_spread.unwrap_or(self.bloom_spread),
+            character: CharacterLight {
+                rim: light.character_rim.unwrap_or(self.character.rim),
+                lift: light
+                    .character_lift
+                    .unwrap_or(self.character.lift)
+                    .min(Self::MAX_LIFT),
+                until: light.character_lift_until.unwrap_or(self.character.until),
+                ..self.character
+            },
             ..self
         }
     }
@@ -386,11 +409,13 @@ mod tests {
         for role in [ArenaLight::Key, ArenaLight::Fill] {
             world.spawn((role, DirectionalLight::default(), Transform::default()));
         }
+        world.insert_resource(CharacterLight::default());
         world.spawn((
             Camera3d::default(),
             Exposure::default(),
             ColorGrading::default(),
             Tonemapping::Reinhard,
+            super::super::graphics::weapon_bloom(),
         ));
         let mut lit = |scene: Option<&'static Scene>, hub: bool| {
             world.insert_resource(Front(scene));
@@ -408,10 +433,16 @@ mod tests {
                 .iter(&world)
                 .map(|(light, at)| (light.illuminance, light.color, at.rotation))
                 .collect();
-            let mut cameras = world.query::<(&Exposure, &ColorGrading)>();
-            let (exposure, grading) = cameras.single(&world).unwrap();
+            let character = *world.resource::<CharacterLight>();
+            let mut cameras = world.query::<(&Exposure, &ColorGrading, &Tonemapping, &Bloom)>();
+            let (exposure, grading, curve, bloom) = cameras.single(&world).unwrap();
+            let glow = (
+                bloom.intensity,
+                bloom.prefilter.threshold,
+                bloom.low_frequency_boost,
+            );
             format!(
-                "{} {:?} {lights:?} {} {grading:?}",
+                "{} {:?} {lights:?} {} {grading:?} {curve:?} {glow:?} {character:?}",
                 ambient.brightness, ambient.color, exposure.ev100
             )
         };
@@ -421,6 +452,23 @@ mod tests {
         assert!(own != plain && own != hub);
         assert_eq!(lit(scene, true), hub, "the hub is in front of it");
         assert_eq!(lit(None, false), plain);
+        assert!(own.contains("AcesFitted") && own.contains("(0.3, 1.0, 0.55)"));
+        for other in [&plain, &hub] {
+            assert!(other.contains("Reinhard") && other.contains("(0.22, 0.8, 0.4)"));
+        }
+        // A scene that says nothing of the picture keeps the preset's.
+        let mut quiet = scene.unwrap().clone();
+        quiet.light.tonemapping = None;
+        quiet.light.gamma = None;
+        quiet.light.character_rim = None;
+        quiet.light.character_lift_until = None;
+        quiet.light.bloom_spread = None;
+        let (preset, quiet) = (Settings::default(), Settings::default().in_scene(&quiet));
+        assert_eq!(quiet.tonemapping, preset.tonemapping);
+        assert_eq!(quiet.gamma, preset.gamma);
+        assert_eq!(quiet.bloom_spread, preset.bloom_spread);
+        assert_eq!(quiet.character.rim, preset.character.rim);
+        assert_eq!(quiet.character.until, preset.character.until);
         // WebGL2 has no fill light: part of it comes from all round.
         let settings = Settings::default().in_scene(scene.unwrap());
         assert_eq!(settings.exposure, scene.unwrap().light.exposure);

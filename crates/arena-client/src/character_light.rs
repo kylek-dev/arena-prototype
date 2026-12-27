@@ -216,6 +216,43 @@ mod tests {
         assert!(shown[0] < skin.x, "still in shade");
     }
 
+    /// The ACES curve as Bevy fits it (`tonemapping.wesl`), of one grey tone,
+    /// in the screen's 0 to 255.
+    fn filmed(tone: f32) -> f32 {
+        let shown = (tone * (tone + 0.024_578_6) - 0.000_090_537)
+            / (tone * (0.983_729 * tone + 0.432_951) + 0.238_081);
+        Color::linear_rgb(shown.max(0.0), 0.0, 0.0).to_srgba().red * 255.0
+    }
+
+    /// A dark map's curve takes far more from the darkest tones than the
+    /// preset's; what characters get back makes up for it (the hub's shade
+    /// shows Ebony as 33, 20, 14 and black cloth as 4, ADR 0186).
+    #[test]
+    fn the_darkest_skin_is_clear_in_a_dark_maps_shade() {
+        let scene = crate::arena_scene::Scene::of("drowned-cathedral").unwrap();
+        let light = Settings::default().in_scene(scene).character();
+        let skin = crate::palette::color(crate::palette::SKIN_EBONY)
+            .to_linear()
+            .to_vec3();
+        // The church's shade on an upright white surface, exposed, and its
+        // sheen: worked out from its ambient light and its sky's mean, by
+        // what ADR 0186 measured of the Colosseum's.
+        let (at, sheen) = (0.39, 0.004);
+        let shown = |with: CharacterLight| {
+            (skin * drawn(at, with) + sheen + with.blacks * shade(at, with))
+                .to_array()
+                .map(filmed)
+        };
+        let (with, without) = (shown(light), shown(CharacterLight::default()));
+        assert!(with[0] > with[1] && with[1] > with[2], "{with:?}");
+        assert!(with[0] > 28.0 && with[2] > 12.0, "{with:?}");
+        assert!(without[0] < 16.0, "{without:?}");
+        assert!(filmed(light.blacks) < 6.0, "black is lifted to grey");
+        // Nor does more light look darker with this lift.
+        let tones: Vec<f32> = (0..300).map(|i| drawn(i as f32 / 100.0, light)).collect();
+        assert!(tones.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
     #[test]
     fn bevys_shader_gets_one_branch_and_an_unknown_one_is_left_alone() {
         let bevys =

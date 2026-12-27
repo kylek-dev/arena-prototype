@@ -11,8 +11,17 @@
     "ambient": 140,
     "skyLight": 1100,
     "skyBrightness": 300,
-    "contrast": 1.02,
-    "exposure": 8.4
+    "contrast": 1.0,
+    "exposure": 8.4,
+    "tonemapping": 2,
+    "gamma": 1.0,
+    "saturation": 1.0,
+    "characterRim": 2.0,
+    "characterLift": 1.2,
+    "characterLiftUntil": 1.6,
+    "bloomIntensity": 0.3,
+    "bloomThreshold": 1.0,
+    "bloomSpread": 0.55
   },
   "fog": { "color": [0.17, 0.21, 0.26], "density": 0.006 },
   "models": [
@@ -39,6 +48,6 @@
   ],
   "lamps": [{ "at": [42, 12, 0], "color": [0.55, 0.62, 1], "lumens": 400000, "range": 24 }],
   "window": { "x": 44.3, "z": 0, "sill": 5.5, "width": 8.91, "height": 24 },
-  "water": { "surface": -0.03, "floor": -0.12 },
+  "water": { "surface": -0.03 },
   "rain": { "streaks": 1200, "near": 4, "opacity": 0.1, "outside": 300 }
 }

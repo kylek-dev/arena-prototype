@@ -46,6 +46,17 @@ pub(crate) struct Light {
     pub sky_brightness: f32,
     pub contrast: f32,
     pub exposure: f32,
+    /// How the picture is made of the light: the numbers of the same names
+    /// in `assets/lighting.json`, which hold where a scene gives none.
+    pub tonemapping: Option<u8>,
+    pub gamma: Option<f32>,
+    pub saturation: Option<f32>,
+    pub character_rim: Option<f32>,
+    pub character_lift: Option<f32>,
+    pub character_lift_until: Option<f32>,
+    pub bloom_intensity: Option<f32>,
+    pub bloom_threshold: Option<f32>,
+    pub bloom_spread: Option<f32>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -120,12 +131,11 @@ pub(crate) struct Window {
     pub height: f32,
 }
 
-/// Heights over the rules' flat floor (metres).
+/// How high the water stands over the rules' flat floor (metres).
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Water {
     pub surface: f32,
-    pub floor: f32,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
