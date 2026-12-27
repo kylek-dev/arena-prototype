@@ -421,7 +421,7 @@ impl Edges {
                 Edge::GroundEnd { laid, .. } | Edge::GroundOpen { laid, .. } => {
                     let centre = crate::world(laid.centre);
                     let seed = super::ground_seed(super::place_seed(centre));
-                    let mut ctx = Ctx::at(view.from_floor(centre), colors, seed);
+                    let mut ctx = Ctx::at(view.rising(centre), colors, seed);
                     ctx.radius = radius(laid.spell).unwrap_or(1.0);
                     ctx.intensity = look
                         .parts

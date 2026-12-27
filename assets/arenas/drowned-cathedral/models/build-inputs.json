@@ -233,17 +233,19 @@
     "inputs": "39be39a0719ba9f04d3598fc64b38b6737af3825fca1195e3b7551c051ec5a4d"
   },
   "floor": {
+    "inputs": "265876c8525432235ee7bcaff2855a74789690ac5db89e197436075412d13a04",
+    "glb": "20cf126844ff8c4fe63e044d05551bf6285ee1d8a71bbd58e8b79213864a0e07",
     "files": {
+      "assets/arenas/drowned-cathedral/textures/drowned-floor-data.jpg": "7022912fcb48df1f3e57fe606d98590cf9391e9bb25c81fc64ca88a31bf1670e",
+      "assets/arenas/drowned-cathedral/textures/drowned-floor-normal.jpg": "da9d89b85dc5ab5be076143f8e2bb2d5daad6c760dc3d5ec58e3fc5b7fd49dac",
+      "assets/arenas/drowned-cathedral/textures/drowned-floor.jpg": "31d4b5147cd901d1fadda0857a7cee3dd1a1b5f05bb0d250d0c2d7726ab1b142",
+      "assets/arenas/drowned-cathedral/textures/weed.png": "9649f42331e7aba72da90c4a4a4f98a7d3726d82aea86fe8b8e826714dba175f",
       "assets/hub/textures/black-stone-normal.jpg": "fda8c050b9c50346551e3d9ab3e2de226ea8f32939ff4c900af83ad847c97e07",
       "assets/hub/textures/black-stone.jpg": "bb18faa12fd92092e65f0935f9f80b8451cbabb9e91ff754817eb8cfb7b305a9",
       "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
       "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
       "assets/hub/textures/buildings/gold-filigree-normal.jpg": "d0255ec31ff99a559b17d7a5bb58344062ecefa29ccc62f4c3e286c1433e9aaa",
       "assets/hub/textures/buildings/gold-filigree.jpg": "db9c795dc15cf3601f0783d1d5448a02ac7932482fcd31a382f79df691898c13",
-      "assets/hub/textures/buildings/oak-planks-normal.jpg": "fa1040b8a803cc06502397c6f254c75e9a208e3f233dfb8bc32be233bae30240",
-      "assets/hub/textures/buildings/oak-planks.jpg": "b358397992e0d1eec87924defd0f8038b72a48133027a56765186964a921dfcc",
-      "assets/hub/textures/buildings/plain-stone-normal.jpg": "0b5e82d751301ab022a1c796f972ab72531dbc8d4c97e1a7ae12ea6f76e0812e",
-      "assets/hub/textures/buildings/plain-stone.jpg": "992298eba26ba9c34c2c839d4d9ac070aa6e25e17ce935b5930b733edc96dc22",
       "assets/hub/textures/buildings/plaster-normal.jpg": "62b0401e1d86ead33249015adb5e18922db122d71ca1de8a363d44cefea5c631",
       "assets/hub/textures/buildings/plaster.jpg": "26a985f90183d66e5f11432de198babb3e4babce36d322cbfea685d292889c76",
       "assets/hub/textures/buildings/trim-stone-normal.jpg": "d735c5af2c7d937a8d956f0d495e4d53b64877f7f103ef374811104d26204ce5",
@@ -253,10 +255,10 @@
       "assets/textures/scenery/iron-normal.jpg": "7c765e7d66ae489dbb35e3ca02c79439d3e5350a00f3465e955ebf7bdbf7e379",
       "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
       "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
-      "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
-    },
-    "glb": "bf7013e5a6238fc21e58d48b388ad40e845e608198f2ee666d243bf09715063f",
-    "inputs": "accf7a34f7bc436fa8e72e14fb16f1782cf6dc19a20ede775877c296130b6efb"
+      "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e",
+      "assets/textures/scenery/stone-normal.jpg": "7dfa28e5a7caa9c2e7963d15481039bf7ff497ec59882b09e9ddd9dc3adb968f",
+      "assets/textures/scenery/stone.jpg": "ad9bb3420db042269727ffbb55e586059442932cff6c44bf9cf0ed0a78fc5d55"
+    }
   },
   "horizon": {
     "files": {

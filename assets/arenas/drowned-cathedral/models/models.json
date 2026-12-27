@@ -288,24 +288,25 @@
   },
   "floor": {
     "size": [
-      89.2,
-      0.183,
+      89.38,
+      0.18,
       87.2
     ],
-    "triangles": 47098,
+    "triangles": 46066,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 37898,
-        "cloth": 9200
+        "floor": 40130,
+        "cloth": 4628,
+        "weed": 1308
       },
       "palette": "drowned-floor",
       "texture_sets": {
-        "dressed": {
-          "set": "plain-stone",
+        "floor": {
+          "set": "drowned-floor",
           "metres": [
-            2.6,
-            2.6
+            5.0,
+            5.0
           ]
         },
         "cloth": {
@@ -318,8 +319,8 @@
       }
     },
     "occlusion": {
-      "size": 512,
-      "mean": 0.476
+      "size": 1024,
+      "mean": 0.461
     },
     "front": 0.0,
     "plan": {

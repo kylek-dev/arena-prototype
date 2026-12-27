@@ -111,6 +111,28 @@ def bed(x, z):
     return -0.052 + (BED - 0.004 + 0.052 + 0.004 * noise(x * 0.6, z * 0.6, 5)) * share
 
 
+# The silt's net (m): between its knots it runs straight.
+CELL = 1.6
+
+
+def net(x, z):
+    """The silt as it is modelled, at a place on the floor."""
+    if abs(z) > HALF_Z + UNDER:
+        return -0.052
+    knots = []
+    for at, far in ((x, HALF_X + UNDER), (z, HALF_Z + UNDER)):
+        n = math.ceil(2 * far / CELL)
+        t = max(0.0, min(n - 1e-6, (at + far) / (2 * far) * n))
+        knots.append((int(t), t - int(t), 2 * far / n, far))
+    (i, u, dx, fx), (j, v, dz, fz) = knots
+    corner = lambda a, c: bed((i + a) * dx - fx, (j + c) * dz - fz)
+    # The higher of its two ways to be cut in triangles.
+    a, b, c, d = corner(0, 0), corner(1, 0), corner(0, 1), corner(1, 1)
+    one = a + (b - a) * u + (d - b) * v if u > v else a + (c - a) * v + (d - c) * u
+    two = a + (b - a) * u + (c - a) * v if u + v < 1 else d + (c - d) * (1 - u) + (b - d) * (1 - v)
+    return max(one, two)
+
+
 class Slab:
     """A slab: its rectangle, the height of its middle and how it leans."""
 
@@ -168,7 +190,7 @@ def laid():
                 end = z_to
             x = x_from
             while x < x_to - 0.01:
-                far = x + rng.uniform(1.2, 2.9) * (0.7 if x == x_from else 1.0)
+                far = x + rng.uniform(1.35, 3.0) * (0.7 if x == x_from else 1.0)
                 if x_to - far < 0.9:
                     far = x_to
                 if rng.random() < 0.2 and end - z > 1.5:
@@ -211,7 +233,7 @@ def outlines(rng, slab):
         a, e = toward(before, c), toward(after, d)
         middle = tuple((s + t) / 2 + 0.25 * (o - (s + t) / 2) * rng.uniform(-1, 1) for s, t, o in zip(a, e, p))
         ring[k:k + 1] = [a, middle, e]
-    elif slab.fate < 0.5:
+    elif slab.fate < 0.42:
         # A bite out of an edge or two.
         cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
         for k in sorted(rng.sample(range(4), rng.randrange(1, 3)), reverse=True):
@@ -331,7 +353,7 @@ def shards(rng, slab):
         return [(p, slab.top - rng.choice((0.0, 0.004, 0.012, 0.03)), rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), False) for p in pieces]
     pieces = [ring]
     size = max(x1 - x0, z1 - z0)
-    for _ in range(rng.choice((1, 2, 2, 3)) if size > 1.4 else rng.choice((1, 1, 2))):
+    for _ in range(rng.choice((1, 1, 2, 2)) if size > 1.4 else rng.choice((1, 1, 2))):
         k = max(range(len(pieces)), key=lambda k: abs(area_of(pieces[k])))
         big = pieces.pop(k)
         mx, mz = (sum(p[a] for p in big) / len(big) for a in (0, 1))
@@ -386,10 +408,11 @@ def stones(slabs):
         for ring, top, a, c, wet in shards(rng, slab):
             middle = tuple(sum(p[k] for p in ring) / len(ring) for k in (0, 1))
             most = max(abs(a * (p[0] - middle[0]) + c * (p[1] - middle[1])) for p in ring)
-            if not wet:
-                # Clear of the silt all over: level with it, the two would flicker.
-                top = max(top, max(bed(*p) for p in [*ring, middle]) + most + 0.009)
             laid.append(Stone(slab, own, ring, min(top, HIGHEST - 0.001 - most), (a, c), middle, wet))
+    for piece in laid:
+        # Clear of the silt all over: level with it, the two would flicker.
+        clear = max(net(*p) - piece.height(*p) for p in [*piece.ring, piece.middle, *(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2) for p, q in zip(piece.ring, piece.ring[1:] + piece.ring[:1]))])
+        piece.top += max(0.0, clear + 0.008)
     return laid
 
 
@@ -533,7 +556,7 @@ def shaded_cells(b):
     """Cuts the slabs near what stands on the floor finer, for the shade in
     their corners' colours to be soft."""
     bm = b.bm
-    near = lambda f: f.material_index == STONE and f.normal.z > 0.9 and foot(f.calc_center_median().x, -f.calc_center_median().y) < 1.7
+    near = lambda f: f.material_index == STONE and f.normal.z > 0.9 and foot(f.calc_center_median().x, -f.calc_center_median().y) < 1.4
     for axis, most in ((0, HALF_X), (1, 43.6)):
         for k in range(-round(most), round(most) + 1):
             at = k + 0.013
@@ -595,7 +618,7 @@ def floor():
             x0, z0, x1, z1 = piece.slab.rect
             WORN[b.count + 1] = (-x1, -z1, -x0, -z0) if turned else piece.slab.rect, 2 * piece.own + turned
             stone(b, piece.ring, piece.height, piece.deep, piece.wet, turned)
-    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.6)
+    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, CELL)
     x0, z0, x1, z1 = ROOM
     silt(b, x0, z0, x1, z1, 4.0)
     silt(b, -x1, -z1, -x0, -z0, 4.0)
