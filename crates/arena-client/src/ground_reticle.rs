@@ -14,7 +14,11 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{Practice, palette, world};
+use crate::{
+    Practice,
+    arena_scene::ground::{self, Ground},
+    palette, world,
+};
 
 /// The ring's width (m): the same at any radius.
 const BAND: f32 = 0.12;
@@ -134,6 +138,7 @@ pub(crate) fn annulus(inner: f32, outer: f32) -> Mesh {
 #[allow(clippy::type_complexity)]
 pub(crate) fn place(
     practice: Res<Practice>,
+    ground: Option<Res<Ground>>,
     assets: Option<ResMut<ReticleAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut parts: Query<(
@@ -164,7 +169,8 @@ pub(crate) fn place(
         .or_insert_with(|| meshes.add(annulus((metres - BAND).max(0.0), metres)))
         .clone();
     let colour = usize::from(!placeable);
-    let at = world(point) + Vec3::Y * LIFT;
+    let at = world(point);
+    let at = at + Vec3::Y * (ground::under(ground).mark(at, metres) + LIFT);
     for (part, mut transform, mut visibility, mut mesh, mut material) in &mut parts {
         match part {
             ReticlePart::Ring => {

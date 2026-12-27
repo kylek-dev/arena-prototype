@@ -14,7 +14,7 @@ use serde::Deserialize;
 
 use super::mixer::heard;
 use crate::character::CharacterModel;
-use crate::character_animation::{Clip, Controller};
+use crate::character_animation::{Clip, Controller, Legs};
 use crate::{FighterVisual, Orbit, Practice, hub::Hub, startup};
 
 const EMBEDDED: &str = include_str!("../../../../assets/data/ambience.toml");
@@ -668,6 +668,18 @@ impl Ambience {
         self.last_step = Some(choices[pick]);
         choices[pick]
     }
+}
+
+/// Whether a foot came down between two frames of a body's legs, for what
+/// else a step stirs (the rings in an arena's water).
+pub(crate) fn footfall(last: &Legs, now: &Legs) -> bool {
+    let walk = |legs: &Legs| Walk {
+        at: Vec3::ZERO,
+        airborne: legs.airborne,
+        gait: legs.gait,
+    };
+    let steps = &Data::embedded().file.steps;
+    !now.airborne && (last.airborne || contact(steps, walk(last), walk(now)))
 }
 
 /// Whether a foot came down between two frames of one gait.

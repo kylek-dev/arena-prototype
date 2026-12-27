@@ -28,7 +28,12 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{Practice, ground_reticle::annulus, palette, world};
+use crate::{
+    Practice,
+    arena_scene::ground::{self, Ground},
+    ground_reticle::annulus,
+    palette, world,
+};
 
 /// Ring widths (m): a telegraph's thin, a zone's wider.
 const TELEGRAPH_BAND: f32 = 0.08;
@@ -53,6 +58,23 @@ pub(crate) struct Decal {
     pub(crate) phase: Phase,
     /// Its spell's look asks for the outline alone (`decal = "outline"`).
     pub(crate) outline: bool,
+}
+
+impl Decal {
+    /// Its middle, and how far it reaches from there (m).
+    fn reach(&self) -> (Vec3, f32) {
+        match self.footprint {
+            Footprint::Circle { radius_mm } => (self.at, radius_mm as f32 / 1000.0),
+            Footprint::Strip {
+                length_mm,
+                width_mm,
+                along,
+            } => {
+                let half = Vec2::new(length_mm as f32, width_mm as f32) / 2000.0;
+                (self.at + along * half.x, half.length())
+            }
+        }
+    }
 }
 
 /// A decal's outline on the floor.
@@ -319,6 +341,7 @@ pub(crate) fn spawn(
 #[allow(clippy::type_complexity)]
 pub(crate) fn place(
     practice: Res<Practice>,
+    ground: Option<Res<Ground>>,
     assets: Option<ResMut<DecalAssets>>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut commands: Commands,
@@ -333,6 +356,7 @@ pub(crate) fn place(
     let Some(mut assets) = assets else {
         return;
     };
+    let ground = ground::under(ground);
     let mut decals = decals(&practice.arena);
     decals.extend(flaring(&practice.arena));
     decals.extend(casting(&practice.arena, |actor| practice.shows(actor)));
@@ -354,7 +378,9 @@ pub(crate) fn place(
             (true, false) => ZONE_BAND,
             (false, _) => TELEGRAPH_BAND,
         };
-        let at = decal.at + Vec3::Y * (LIFT + STACK * (part.index % STACK_LEVELS) as f32);
+        let (middle, reach) = decal.reach();
+        let floor = ground.mark(middle, reach);
+        let at = decal.at + Vec3::Y * (floor + LIFT + STACK * (part.index % STACK_LEVELS) as f32);
         let side = usize::from(decal.hostile);
         let phase = phase_index(decal.phase);
         let (wanted_material, rotation) = (
