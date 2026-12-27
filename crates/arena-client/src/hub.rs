@@ -364,6 +364,11 @@ impl ModelQueue {
         }
     }
 
+    /// One more model, after those waiting.
+    pub(crate) fn push(&mut self, model: usize) {
+        self.waiting.push_back(model);
+    }
+
     /// Forgets the loads that have `finished` and returns the models to
     /// start now, in order, so no more than `limit` are loading.
     pub(crate) fn next(&mut self, finished: impl Fn(usize) -> bool) -> Vec<usize> {
@@ -461,7 +466,7 @@ impl HubAssets {
 }
 
 /// Whether a model has loaded with everything it uses, or failed to.
-fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
+pub(crate) fn model_finished(server: &AssetServer, handle: &Handle<WorldAsset>) -> bool {
     let Some(state) = server.get_load_state(handle.id()) else {
         return false;
     };

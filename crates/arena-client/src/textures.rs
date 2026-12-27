@@ -164,9 +164,10 @@ fn is_character_asset(path: &bevy::asset::AssetPath) -> bool {
             .is_some_and(|path| crate::spell_vfx::registry::Registry::embedded().holds(path))
 }
 
-/// Whether an asset path belongs to a hub model (`hub/models/*.glb`).
-fn is_hub_model(path: &bevy::asset::AssetPath) -> bool {
-    path.path().starts_with("hub/models")
+/// Whether an asset path belongs to a hub model (`hub/models/*.glb`) or to
+/// an arena map's own art (`arenas/<map>/`), made and seen in the same way.
+fn is_scenery_model(path: &bevy::asset::AssetPath) -> bool {
+    path.path().starts_with("hub/models") || path.path().starts_with("arenas")
 }
 
 /// Give textures of character and hub glTFs the same mip chain as arena
@@ -287,7 +288,7 @@ pub(crate) type HeldImages = std::collections::HashMap<AssetId<Image>, RenderAss
 /// Whether a model's texture gets mips, and for linear data too: `None`
 /// for images that are not a character's, the hub's or an infusion's.
 fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
-    if is_hub_model(path) || path.path().starts_with("textures/infusions") {
+    if is_scenery_model(path) || path.path().starts_with("textures/infusions") {
         Some(true)
     } else if is_character_asset(path) {
         Some(false)
@@ -1022,10 +1023,10 @@ mod tests {
     #[test]
     fn hub_normal_maps_get_linear_mips() {
         use bevy::asset::AssetPath;
-        assert!(is_hub_model(&AssetPath::parse(
+        assert!(is_scenery_model(&AssetPath::parse(
             "hub/models/fountain.glb#Texture1"
         )));
-        assert!(!is_hub_model(&AssetPath::parse(
+        assert!(!is_scenery_model(&AssetPath::parse(
             "hub/textures/flagstone.jpg"
         )));
         let mut image = Image::new(

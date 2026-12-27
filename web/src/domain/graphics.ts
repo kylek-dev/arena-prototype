@@ -6,6 +6,7 @@ import type { Renderer } from "./renderer";
 
 export type Antialiasing = "off" | "fxaa" | "smaa" | "msaa4" | "taa";
 export type ShadowQuality = "off" | "low" | "medium" | "high" | "ultra";
+export type Weather = "full" | "reduced";
 export type GraphicsPreset = "low" | "medium" | "high" | "ultra";
 
 export interface GraphicsPreferences {
@@ -20,6 +21,9 @@ export interface GraphicsPreferences {
   /** The camera's field of view: degrees across a 16:9 screen; absent
    * until the player chooses (`fieldOfViewDegrees`). No preset sets it. */
   fieldOfView?: number | undefined;
+  /** How much rain an arena shows; absent until the player chooses
+   * (`weatherOf`). No preset sets it. */
+  weather?: Weather | undefined;
 }
 
 /** The camera shake setting's range. */
@@ -38,6 +42,12 @@ export function fieldOfViewDegrees(value: GraphicsPreferences) {
  * the system asks for reduced motion. */
 export function cameraShakePercent(value: GraphicsPreferences, reducedMotion: boolean) {
   return value.cameraShake ?? (reducedMotion ? CAMERA_SHAKE.min : CAMERA_SHAKE.initial);
+}
+
+/** The weather in effect: the player's choice, else full, or reduced when
+ * the system asks for reduced motion. */
+export function weatherOf(value: GraphicsPreferences, reducedMotion: boolean): Weather {
+  return value.weather ?? (reducedMotion ? "reduced" : "full");
 }
 
 export const antialiasingModes: readonly Antialiasing[] = ["off", "fxaa", "smaa", "msaa4", "taa"];
@@ -137,6 +147,7 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     typeof fov === "number" && fov >= FIELD_OF_VIEW.min && fov <= FIELD_OF_VIEW.max
       ? Math.round(fov)
       : undefined;
+  const weather = v.weather === "full" || v.weather === "reduced" ? v.weather : undefined;
   return {
     version: 1,
     antialiasing: v.antialiasing as Antialiasing,
@@ -152,6 +163,7 @@ export function parseGraphics(value: unknown): GraphicsPreferences | null {
     ambientOcclusion: v.ambientOcclusion !== false,
     ...(cameraShake !== undefined && { cameraShake }),
     ...(fieldOfView !== undefined && { fieldOfView }),
+    ...(weather !== undefined && { weather }),
   };
 }
 
@@ -169,5 +181,6 @@ export function graphicsValues(value: GraphicsPreferences, reducedMotion = false
     value.ambientOcclusion ? 1 : 0,
     cameraShakePercent(value, reducedMotion),
     fieldOfViewDegrees(value),
+    weatherOf(value, reducedMotion) === "full" ? 1 : 0,
   ];
 }

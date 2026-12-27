@@ -39,6 +39,7 @@ fn view() -> View {
         eye: Vec3::new(0.0, 5.0, 10.0),
         right: Vec3::X,
         up: Vec3::Y,
+        ground: Default::default(),
     }
 }
 

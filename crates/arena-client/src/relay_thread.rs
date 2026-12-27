@@ -10,7 +10,11 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{Practice, palette, world};
+use crate::{
+    Practice,
+    arena_scene::ground::{self, Ground},
+    palette, world,
+};
 
 /// The beam's thickness (m) and its height above the floor (about chest
 /// height of a hound and a fighter) at each end, on a body of the visuals
@@ -88,6 +92,7 @@ pub(crate) fn spawn(
 /// and hiding those not in use.
 pub(crate) fn place(
     (practice, statures): (Res<Practice>, Res<crate::stature::Statures>),
+    ground: Option<Res<Ground>>,
     assets: Option<ResMut<ThreadAssets>>,
     mut commands: Commands,
     mut parts: Query<(
@@ -100,16 +105,19 @@ pub(crate) fn place(
     let Some(mut assets) = assets else {
         return;
     };
+    let ground = ground::under(ground);
     let threads = threads(&practice.arena);
     for (part, mut transform, mut visibility, mut material) in &mut parts {
         let Some(thread) = threads.get(part.0) else {
             *visibility = Visibility::Hidden;
             continue;
         };
-        let lift = |unit: usize| Vec3::Y * HEIGHT * statures.factor(unit);
+        let lift = |unit: usize, at: Vec3| {
+            Vec3::Y * (ground.height(at.x, at.z) + HEIGHT * statures.factor(unit))
+        };
         let (from, to) = (
-            thread.from + lift(thread.ends.0),
-            thread.to + lift(thread.ends.1),
+            thread.from + lift(thread.ends.0, thread.from),
+            thread.to + lift(thread.ends.1, thread.to),
         );
         let length = from.distance(to);
         if length < 0.01 {

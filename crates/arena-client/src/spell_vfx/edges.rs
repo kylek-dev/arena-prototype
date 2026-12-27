@@ -379,7 +379,14 @@ impl Edges {
     }
 
     /// Plays `dt` seconds of every moment under way.
-    pub(super) fn play(&mut self, registry: &Registry, drawn: &Drawn, fx: &mut Fx, dt: f32) {
+    pub(super) fn play(
+        &mut self,
+        registry: &Registry,
+        drawn: &Drawn,
+        view: &super::View,
+        fx: &mut Fx,
+        dt: f32,
+    ) {
         self.bursts.retain_mut(|burst| {
             let Some((look, moment)) = moment(registry, burst.edge) else {
                 return false;
@@ -414,7 +421,7 @@ impl Edges {
                 Edge::GroundEnd { laid, .. } | Edge::GroundOpen { laid, .. } => {
                     let centre = crate::world(laid.centre);
                     let seed = super::ground_seed(super::place_seed(centre));
-                    let mut ctx = Ctx::at(centre, colors, seed);
+                    let mut ctx = Ctx::at(view.rising(centre), colors, seed);
                     ctx.radius = radius(laid.spell).unwrap_or(1.0);
                     ctx.intensity = look
                         .parts

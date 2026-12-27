@@ -284,6 +284,69 @@ pub fn paint_dusk(dir: V3) -> V3 {
     )
 }
 
+/// The Drowned Cathedral's sky along unit `dir`, sRGB 0..1: heavy cloud from
+/// edge to edge, blue-grey, torn in long banks and paler low in the west,
+/// where the light over the map comes from. No sun, no lightning. Under the
+/// horizon lies the grey flood, lost in rain.
+pub fn paint_storm(dir: V3) -> V3 {
+    let up = dir.1;
+    let climb = up.max(0.0);
+    let across = (dir.0 * dir.0 + dir.2 * dir.2).sqrt().max(1e-4);
+    // 1 in the west, 0 in the east; straight up it is neither.
+    let west = smoothstep(-0.8, 1.0, -dir.0 / across * across.min(1.0).sqrt());
+    let low =
+        V3::of(palette::NIGHT_9).lerp(V3::of(palette::STONE_6), smoothstep(0.35, 1.0, west) * 0.75);
+    let high = V3::of(palette::NIGHT_7).lerp(V3::of(palette::NIGHT_9), 0.2 + 0.4 * west);
+    let mut color = low.lerp(high, smoothstep(0.0, 0.45, climb));
+    if up > -0.02 {
+        // Two decks: a broad one that never opens, and lower torn rags under
+        // it that run with the wind, out of the west.
+        let k = 2.0 / (climb + 0.17);
+        let (flat_x, flat_y) = (dir.0 * k, dir.2 * k);
+        let wx = fbm(flat_x * 0.5 + 3.0, flat_y * 0.5, 3, 131) - 0.5;
+        let wy = fbm(flat_x * 0.5, flat_y * 0.5 + 19.0, 3, 137) - 0.5;
+        // Bent only a little, the rags less: more folds the noise over
+        // itself, which shows as rings one inside the other.
+        let (x, y) = (flat_x + wx * 0.6, flat_y + wy * 0.6);
+        let fade = smoothstep(0.0, 0.14, up);
+        let deck = fbm(x * 0.55, y * 0.75, 6, 141);
+        let belly = smoothstep(0.40, 0.68, deck);
+        let dark = V3::of(palette::NIGHT_4).lerp(V3::of(palette::NIGHT_6), 0.2 + 0.6 * west);
+        color = color.lerp(dark, belly * (0.45 + 0.4 * fade));
+        // The edges that face the pale west are a little lighter.
+        let edge = deck - fbm(x * 0.55 + 0.16, y * 0.75, 6, 141);
+        let pale = V3::of(palette::NIGHT_10).lerp(V3::of(palette::STONE_6), 0.5 * west);
+        color = color.lerp(
+            pale,
+            smoothstep(0.01, 0.09, edge) * (0.12 + 0.38 * west) * fade,
+        );
+        let (x, y) = (flat_x + wx * 0.3, flat_y + wy * 0.3);
+        let rags = fbm(x * 0.9 + 40.0, y * 1.5, 6, 151);
+        let torn = smoothstep(0.52, 0.70, rags) * smoothstep(0.03, 0.2, up);
+        let rag = V3::of(palette::NIGHT_4).lerp(V3::of(palette::NIGHT_8), 0.2 + 0.5 * west);
+        color = color.lerp(rag, torn * 0.6);
+    }
+    // Rain hangs over the horizon and takes the feet of the clouds.
+    let veil =
+        V3::of(palette::NIGHT_9).lerp(V3::of(palette::STONE_6), smoothstep(0.4, 1.0, west) * 0.6);
+    let curtain = fbm(dir.0 / across * 5.0, dir.2 / across * 5.0 + 7.0, 3, 161);
+    let reach = 0.10 + 0.14 * curtain;
+    color = color.lerp(veil, (1.0 - smoothstep(-0.01, reach, up)) * 0.85);
+    if up < 0.0 {
+        let k = 1.0 / (0.06 - up);
+        let swell = fbm(dir.0 * k * 0.8 + 5.0, dir.2 * k * 0.8, 5, 171);
+        let flood = V3::of(palette::NIGHT_5)
+            .lerp(V3::of(palette::NIGHT_8), 0.25 * swell + 0.4 * west)
+            .lerp(V3::of(palette::NIGHT_3), smoothstep(0.2, 0.9, -up) * 0.6);
+        color = color.lerp(flood, smoothstep(0.0, 0.16, -up));
+    }
+    V3(
+        color.0.clamp(0.0, 1.0),
+        color.1.clamp(0.0, 1.0),
+        color.2.clamp(0.0, 1.0),
+    )
+}
+
 /// RGB8 pixels for six `size`² faces stacked vertically, painted by `sky`.
 pub fn render(size: u32, sky: fn(V3) -> V3) -> Vec<u8> {
     let mut data = Vec::with_capacity((size * size * 6 * 3) as usize);
@@ -347,10 +410,33 @@ mod tests {
 
     #[test]
     fn render_is_deterministic_and_sized() {
-        for sky in [paint_day as fn(V3) -> V3, paint_dusk] {
+        for sky in [paint_day as fn(V3) -> V3, paint_dusk, paint_storm] {
             let a = render(16, sky);
             assert_eq!(a.len(), 16 * 16 * 6 * 3);
             assert_eq!(a, render(16, sky));
+        }
+    }
+
+    #[test]
+    fn the_storm_is_grey_paler_in_the_west_and_has_no_sun() {
+        let light = |c: V3| 0.3 * c.0 + 0.6 * c.1 + 0.1 * c.2;
+        let mean = |west: f32, up: f32| {
+            let r = (1.0 - up * up).sqrt();
+            let sum: f32 = (0..64)
+                .map(|i| {
+                    let a = (i as f32 / 63.0 - 0.5) * 1.2;
+                    light(paint_storm(V3(-west * a.cos() * r, up, a.sin() * r)))
+                })
+                .sum();
+            sum / 64.0
+        };
+        assert!(mean(1.0, 0.15) > mean(-1.0, 0.15) + 0.06);
+        for i in 0..4000 {
+            let up = i as f32 / 2000.0 - 1.0;
+            let (a, r) = (i as f32 * 2.399, (1.0 - up * up).sqrt());
+            let c = paint_storm(V3(a.cos() * r, up, a.sin() * r));
+            assert!(light(c) < 0.75, "nothing glares: {c:?}");
+            assert!(c.2 >= c.0 && c.2 - c.0 < 0.2, "blue-grey: {c:?}");
         }
     }
 

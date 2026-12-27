@@ -51,7 +51,11 @@ function fake() {
 }
 
 const SETUP = {
-  sounds: ["ambience/step", "ambience/wind", "ambience/fire"],
+  sounds: ["ambience/step", "ambience/wind", "ambience/fire", "ambience/rain", "ambience/toll"],
+  places: [
+    [0, 1, 2],
+    [3, 4],
+  ],
   loopPadMs: 50,
   loading: { settleMs: 1000, pauseMs: 100 },
 };
@@ -59,7 +63,12 @@ const INDEX = {
   version: 1,
   bundle: "sounds-ab.bin",
   bytes: 30,
-  sounds: { "ambience/step": [0, 10], "ambience/wind": [10, 20] },
+  sounds: {
+    "ambience/step": [0, 10],
+    "ambience/wind": [10, 20],
+    "ambience/rain": [0, 5],
+    "ambience/toll": [0, 6],
+  },
 };
 const command = (...n: number[]) =>
   new Float32Array([...n, ...Array(AMBIENCE_SIZE - n.length).fill(0)]);
@@ -140,6 +149,23 @@ it("stops with the hub and starts again without another download", async () => {
   expect(fetched).toHaveLength(2);
 });
 
+it("readies an arena's sounds only there, and a toll ends with the map", async () => {
+  ambience.onCommands(WIND);
+  await pass(3000);
+  expect(made.decoded).toEqual([20, 10]);
+  ambience.onCommands(command(AMBIENCE.silence, 0, 0, 0, 0, 0, 0.6));
+  ambience.onCommands(command(AMBIENCE.loop, 2, 3, 0.05, 0, 0.5, 2.4));
+  await pass(3000);
+  expect(made.decoded).toEqual([20, 10, 5, 6]);
+  expect(fetched).toHaveLength(2);
+  ambience.onCommands(command(AMBIENCE.step, 0, 4, 0.1, 0, 1));
+  const toll = made.sources[2];
+  expect(toll.start).toHaveBeenCalled();
+  expect(toll.stop).not.toHaveBeenCalled();
+  ambience.onCommands(command(AMBIENCE.silence, 0, 0, 0, 0, 0, 0.6));
+  expect(toll.stop.mock.lastCall![0]).toBeCloseTo(5.9);
+});
+
 it("is not heard under a loading screen, before a match or in a hidden tab", async () => {
   ambience.onCommands(WIND);
   await pass(3000);
@@ -181,6 +207,15 @@ it("is silent without the files", async () => {
 
 it("refuses a setup of another shape", () => {
   expect(parseAmbienceSetup(SETUP)).toEqual(SETUP);
-  for (const bad of [null, {}, { ...SETUP, sounds: [1] }, { ...SETUP, loopPadMs: "x" }])
+  // An engine from before arenas had sounds.
+  const old = parseAmbienceSetup({ ...SETUP, places: undefined });
+  expect(old?.places).toEqual([[0, 1, 2, 3, 4]]);
+  for (const bad of [
+    null,
+    {},
+    { ...SETUP, sounds: [1] },
+    { ...SETUP, loopPadMs: "x" },
+    { ...SETUP, places: [[9]] },
+  ])
     expect(parseAmbienceSetup(bad)).toBeNull();
 });

@@ -1,18 +1,19 @@
 #!/usr/bin/env python3
-"""Make the hub's ambience and steps (ADR 0199) from private recordings.
+"""Make the hub's ambience and steps, and an arena's weather and bell (ADR 0199),
+from private recordings.
 
     R="uv run --no-project --with numpy==2.2.6 --with soundfile==0.14.0 python"
     $R scripts/audio/ambience_sounds.py measure
-    $R scripts/audio/ambience_sounds.py apply
+    $R scripts/audio/ambience_sounds.py apply [NAME...]
     $R scripts/audio/ambience_sounds.py page listen.html
 
 The recipes are in ambience-recipes.toml. The recordings are in
 `~/dev/pitborn-gen/audio/ambience` (or $PITBORN_AMBIENCE): `lib/` copies from
 the licensed Sonniss library, with the name each has there in `sources.json`,
 and `gen/` ElevenLabs takes, with their prompts in `credits.jsonl`. Library
-recordings are never given to a generator. `apply` writes the ones in use to
-the private assets' `audio/ambience/`, all equally loud, with a record of what
-each was made from. Nothing it reads or writes belongs in this repository.
+recordings are never given to a generator. `apply` writes the ones in use (or
+only those named) to the private assets' `audio/ambience/`, all equally loud,
+with a record of what each was made from. Nothing it reads or writes belongs in this repository.
 """
 import base64
 import html
@@ -41,6 +42,8 @@ COMPRESSION = 0.7
 
 
 def source(part):
+    if 'partials' in part:
+        return HERE / 'ambience-recipes.toml'
     if 'library' in part:
         return FOLDER / f"lib/{part['library']}.wav"
     return FOLDER / f"gen/{part['take']}.mp3"
@@ -194,12 +197,58 @@ def steps(name, number):
     return out[:recipe['count']]
 
 
+def toll(part, n):
+    """A bell struck once, from numbers alone: each partial is two lines a
+    little apart, which beat as a real bell's do."""
+    t = np.arange(n) / RATE
+    random = np.random.default_rng(199)
+    x = np.zeros(n)
+    for ratio, loud, seconds in part['partials']:
+        f = part['hum'] * ratio
+        split = random.uniform(0.15, 0.45)
+        fall = 10 ** (-3 * t / seconds)
+        for line, share in ((f - split / 2, 0.6), (f + split / 2, 0.4)):
+            x += share * loud * fall * np.sin(2 * np.pi * line * t + random.uniform(0, 2 * np.pi))
+    # The clapper, wrapped in weed: no click, a dull knock.
+    knock = cut(random.standard_normal((n, 1)), 60, 380)[:, 0]
+    x += part['knock'] * knock / np.abs(knock).max() * np.exp(-t / 0.05)
+    x *= 1 - np.exp(-t / part['attack'])
+    # What stands of the walls gives a little back.
+    m = int(1.6 * RATE)
+    walls = cut(random.standard_normal((m, 1)), 80, 900)[:, 0] * np.exp(-np.arange(m) / RATE / 0.4)
+    walls[:int(0.03 * RATE)] = 0
+    size = n + m
+    back = np.fft.irfft(np.fft.rfft(x, size) * np.fft.rfft(walls, size), size)[:n]
+    x += part['walls'] * back * np.sqrt((x ** 2).mean() / (back ** 2).mean())
+    return x[:, None]
+
+
+def shot(name, number):
+    """A sound heard once, as long as its recipe says."""
+    recipe = RECIPES['shots'][name]
+    part = recipe['alternatives'][number - 1]
+    n = round(recipe['seconds'] * RATE)
+    if 'partials' in part:
+        x = toll(part, n)
+    else:
+        x = read(part, part['from'], recipe['seconds'] + 0.1).mean(axis=1, keepdims=True)
+        x = cut(x, part['low'], part['high'])[:n]
+        assert len(x) == n, f'{name} {number}: the recording is too short'
+        rise = int(part['rise'] * RATE)
+        x[:rise] *= np.linspace(0, 1, rise)[:, None] ** 2
+    fall = int(recipe['fall'] * RATE)
+    x[-fall:] *= np.linspace(1, 0, fall)[:, None] ** 2
+    return tamed(x * 10 ** ((STORED - levels(x).max()) / 20))
+
+
 def made(kind, name, number):
-    return [loop(name, number)] if kind == 'loops' else steps(name, number)
+    if kind == 'steps':
+        return steps(name, number)
+    return [loop(name, number) if kind == 'loops' else shot(name, number)]
 
 
 def rows():
-    for kind in ('loops', 'steps'):
+    for kind in ('loops', 'shots', 'steps'):
         for name, recipe in RECIPES[kind].items():
             for number, part in enumerate(recipe['alternatives'], 1):
                 yield kind, name, number, part, number == recipe['use']
@@ -225,18 +274,22 @@ def ogg(x):
     return out.getvalue()
 
 
-def apply():
+def apply(only):
     out = private_folder() / 'audio/ambience'
     out.mkdir(parents=True, exist_ok=True)
-    record, total = {}, 0
+    notes = out / 'provenance.json'
+    record = json.loads(notes.read_text()) if only and notes.is_file() else {}
+    total = 0
+    if unknown := set(only) - {name for _, name, *_ in rows()}:
+        raise SystemExit(f'no recipe for {", ".join(sorted(unknown))}')
     for kind, name, number, part, used in rows():
-        if not used:
+        if not used or (only and name not in only):
             continue
         sounds = made(kind, name, number)
         if kind == 'steps' and len(sounds) < RECIPES[kind][name]['count']:
             raise SystemExit(f'{name} {number}: only {len(sounds)} steps found')
         for i, x in enumerate(sounds, 1):
-            stem = name if kind == 'loops' else f'{name}-{i}'
+            stem = f'{name}-{i}' if kind == 'steps' else name
             wanted = DATA['sounds'][f'ambience/{stem}']['length_ms']
             if abs(len(x) / RATE * 1000 - wanted) > 1:
                 raise SystemExit(f'{stem}: {len(x) / RATE * 1000:.0f} ms, but the data says {wanted}')
@@ -245,11 +298,13 @@ def apply():
             total += path.stat().st_size
             record[stem] = {'from': source(part).name, 'from_sha256': digest(source(part)),
                             'sha256': digest(path)}
-    (out / 'provenance.json').write_text(json.dumps(record, indent=1) + '\n')
+    notes.write_text(json.dumps(record, indent=1) + '\n')
     print(f'{len(record)} sounds in {out}, {total:,} bytes')
 
 
 def origin(part):
+    if 'partials' in part:
+        return 'Made from numbers: ambience_sounds.toll'
     if 'library' in part:
         name = json.loads((FOLDER / 'lib/sources.json').read_text())[part['library']]
         return f'Sonniss library: {name}'
@@ -266,7 +321,7 @@ def sample(things):
     """`SECONDS` of the game's own balance: standing at the arrival, then
     running to the forge. `things` are (sound, x, z)."""
     used = {(kind, name): made(kind, name, number)
-            for kind, name, number, _, chosen in rows() if chosen}
+            for kind, name, number, _, chosen in rows() if chosen and kind != 'shots'}
     n = SECONDS * RATE
     t = np.arange(n) / RATE
     way = FORGE - ARRIVAL
@@ -331,9 +386,10 @@ def page(out, things):
         number += 1
         sounds = made(kind, name, take)
         gap = np.zeros((int(0.25 * RATE), 1))
-        x = sounds[0] if kind == 'loops' else np.concatenate([y for s in sounds for y in (s, gap)])
+        x = sounds[0] if kind != 'steps' else np.concatenate([y for s in sounds for y in (s, gap)])
         x = x * min(3.5, 0.9 / np.abs(x).max())
-        length = f'{len(x) / RATE:.0f} s loop' if kind == 'loops' else f'{len(sounds)} steps'
+        length = {'loops': f'{len(x) / RATE:.0f} s loop', 'shots': f'{len(x) / RATE:.0f} s'}.get(
+            kind, f'{len(sounds)} steps')
         parts.append(button(ogg(x), f'<b>{number}</b> {"In the game" if used else "Alternative"} '
                             f'<small>{length} · {name}={take}</small>', origin(part), used))
     Path(out).write_text(PAGE.replace('@', ''.join(parts) + '</ul>'))
@@ -344,7 +400,9 @@ TITLES = {
     'wind': 'Wind, always there', 'gust': 'Gusts over the wind', 'leaves': 'Maple leaves',
     'fire': 'Braziers and fires', 'fountain': 'Fountain', 'waterfall': 'Waterfall, from the overlook',
     'forge': 'Forge', 'church': 'Inside the church', 'stone': 'Footsteps on stone',
-    'dirt': 'Footsteps on dirt',
+    'dirt': 'Footsteps on dirt', 'rain': 'Drowned Cathedral: rain',
+    'lapping': 'Drowned Cathedral: water', 'toll': 'Drowned Cathedral: the bell',
+    'thunder-1': 'Far thunder 1', 'thunder-2': 'Far thunder 2', 'thunder-3': 'Far thunder 3',
 }
 PAGE = '''<!doctype html><html lang="en"><meta charset="utf-8"><title>Hub ambience</title>
 <style>
@@ -374,8 +432,8 @@ def main():
     what = sys.argv[1:]
     if what == ['measure']:
         measure()
-    elif what == ['apply']:
-        apply()
+    elif what[:1] == ['apply']:
+        apply(what[1:])
     elif len(what) == 2 and what[0] == 'page':
         things = json.loads((FOLDER / 'things.json').read_text())
         page(what[1], things)

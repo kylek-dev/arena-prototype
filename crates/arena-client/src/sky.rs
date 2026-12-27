@@ -1,6 +1,7 @@
 //! The painted skies: original cubemaps rendered offline by `arena-textures`
 //! (see `crates/arena-textures/src/sky.rs`) and shipped as vertically
-//! stacked PNGs, the arena's day and the hub's dusk (ADR 0195). Loading them
+//! stacked PNGs: the arena's day, or the sky of the map's own scene
+//! (`arena_scene`), and the hub's dusk (ADR 0195). Loading them
 //! is presentation only; if one fails, the lighting panel's background
 //! colour shows instead.
 use bevy::image::{
@@ -129,8 +130,9 @@ impl Sky {
         if map { self.day.done } else { self.dusk.done }
     }
     /// The day comes and goes with the arena map under it (`map_package`).
-    pub(crate) fn load_day(&mut self, server: &AssetServer) {
-        self.day = Look::load(server, PATH);
+    /// `path` is the Colosseum's ([`PATH`]) or that of the map's scene.
+    pub(crate) fn load_day(&mut self, server: &AssetServer, path: &'static str) {
+        self.day = Look::load(server, path);
     }
     pub(crate) fn drop_day(&mut self) {
         self.day = Look::default();
@@ -188,7 +190,10 @@ pub(crate) fn attach(
     mut commands: Commands,
     server: Res<AssetServer>,
     package: Res<crate::map_package::Package>,
-    hub: Option<Res<crate::hub::Hub>>,
+    (hub, front): (
+        Option<Res<crate::hub::Hub>>,
+        Option<Res<crate::arena_scene::Front>>,
+    ),
     mut sky: ResMut<Sky>,
     mut images: ResMut<Assets<Image>>,
     mut held: ResMut<crate::textures::MipQueue>,
@@ -203,11 +208,14 @@ pub(crate) fn attach(
     // horizon in place of the painted sky's underside.
     let sand = sand();
     let flags = bounce(crate::palette::NIGHT_8, DUSK_BOUNCE);
-    let mut changed = false;
+    let scene = front.as_ref().and_then(|front| front.0);
+    let ground = if scene.is_some() { flags } else { sand };
+    // Another scene, or the same tried in another light (`still`).
+    let mut changed = front.as_ref().is_some_and(|front| front.is_changed());
     // Looked at untouched first, so a settled sky is not marked changed.
     if (sky.day.image.is_some() && !sky.day.done) || (sky.dusk.image.is_some() && !sky.dusk.done) {
         let sky = &mut *sky;
-        changed |= sky.day.settle(&server, &mut images, &mut held, sand);
+        changed |= sky.day.settle(&server, &mut images, &mut held, ground);
         changed |= sky.dusk.settle(&server, &mut images, &mut held, flags);
     }
     let usable = |look: &Look| look.done && !look.failed;
@@ -225,6 +233,9 @@ pub(crate) fn attach(
     let (look, brightness, intensity) = if show == Shown::Dusk {
         let look = crate::hub::Look::get();
         (&sky.dusk, look.sky_brightness, look.sky_light)
+    } else if let Some(scene) = scene {
+        let light = scene.light;
+        (&sky.day, light.sky_brightness, light.sky_light)
     } else {
         (
             &sky.day,
