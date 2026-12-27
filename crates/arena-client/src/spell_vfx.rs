@@ -75,7 +75,12 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{FighterVisual, Practice, character_animation::Controller, lightning, world};
+use crate::{
+    FighterVisual, Practice,
+    arena_scene::ground::{self, Ground},
+    character_animation::Controller,
+    lightning, world,
+};
 use fx::{Ctx, Fx, Run};
 use fx_data::At;
 use geometry::Geometry;
@@ -1763,9 +1768,16 @@ pub(crate) struct View {
     pub eye: Vec3,
     pub right: Vec3,
     pub up: Vec3,
+    /// The floor as drawn: what lies on it goes by this.
+    pub ground: Ground,
 }
 
 impl View {
+    /// Where a level glyph `reach` metres about `at` lies.
+    fn on_floor(&self, at: Vec3, reach: f32) -> Vec3 {
+        at + Vec3::Y * (self.ground.mark(at, reach) + GLYPH_LIFT)
+    }
+
     fn axes(&self) -> (Vec3, Vec3) {
         (self.right, self.up)
     }
@@ -1781,7 +1793,7 @@ pub(crate) fn draw(
         Res<crate::stature::Statures>,
         Res<palms::Palms>,
     ),
-    (time, real): (Res<Time>, Res<Time<Real>>),
+    (time, real, ground): (Res<Time>, Res<Time<Real>>, Option<Res<Ground>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
     mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
@@ -1805,6 +1817,7 @@ pub(crate) fn draw(
         eye: camera.translation(),
         right: camera.right().into(),
         up: camera.up().into(),
+        ground: ground::under(ground),
     };
     drawn.0.clear();
     for (visual, transform) in &fighters {
@@ -1883,6 +1896,7 @@ pub(crate) fn draw(
             eye: view.eye,
             right: view.right,
             up: view.up,
+            ground: view.ground,
         };
         let (registry, now) = (Registry::embedded(), time.elapsed_secs());
         let fx = &mut practice.vfx.fx;
@@ -2171,6 +2185,7 @@ pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) 
         eye: Vec3::new(0.0, 5.0, 10.0),
         right: Vec3::X,
         up: Vec3::Y,
+        ground: Ground::default(),
     };
     let mut out = Geometry::default();
     build(
@@ -2825,7 +2840,7 @@ fn build_rest(
                 continue;
             }
             out.glyph(
-                world(area.centre) + Vec3::Y * GLYPH_LIFT,
+                view.on_floor(centre, radius_mm as f32 / 1000.0),
                 radius_mm as f32 / 1000.0 * part.size,
                 part.points,
                 part.width,
@@ -2882,7 +2897,7 @@ fn build_rest(
             continue;
         }
         out.glyph(
-            world(point) + Vec3::Y * GLYPH_LIFT,
+            view.on_floor(centre, radius_mm as f32 / 1000.0),
             radius_mm as f32 / 1000.0 * part.size,
             part.points,
             part.width,
@@ -2934,7 +2949,7 @@ fn build_rest(
                 continue;
             }
             out.glyph(
-                at + Vec3::Y * GLYPH_LIFT,
+                view.on_floor(at, radius_mm as f32 / 1000.0),
                 radius_mm as f32 / 1000.0 * part.size,
                 part.points,
                 part.width,

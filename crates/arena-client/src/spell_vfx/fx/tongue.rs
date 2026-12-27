@@ -140,6 +140,7 @@ mod tests {
             eye: Vec3::new(0.0, 0.4, 5.0),
             right: Vec3::X,
             up: Vec3::Y,
+            ground: Default::default(),
         };
         fx.tongues.draw(0, &view, &mut out);
         assert_eq!(out.positions.len(), 2 * SPINE);

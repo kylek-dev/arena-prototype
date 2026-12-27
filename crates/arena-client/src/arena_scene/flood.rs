@@ -1,8 +1,611 @@
-//! The flood on a map's floor: flat water with a reflection worked out, notn//! rendered, and rings where feet come down.
-use bevy::prelude::*;
+//! The flood on a map's floor: level water with a reflection worked out for
+//! each pixel, not rendered (the lit window, the covers, the walls, the
+//! fires, else the sky), rings where feet come down in it, rain rings and
+//! the bell's one wide ring. Drawn by `flood.wesl` from a few quads, two
+//! small pictures and one uniform: no storage buffer and no copy of the
+//! scene, so WebGPU and WebGL2 show the same. Presentation only.
+use std::collections::BTreeMap;
+
+use bevy::{
+    asset::RenderAssetUsages,
+    image::ImageSampler,
+    light::NotShadowCaster,
+    material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
+    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
+    prelude::*,
+    render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat},
+    shader::ShaderRef,
+};
+
+use super::{
+    Front, Scene,
+    ground::{ACROSS, DOWN, Ground, HALF, STEP},
+};
+use crate::{
+    ActiveMap, FighterVisual, Orbit, Practice,
+    audio::footfall,
+    character::CharacterModel,
+    character_animation::{Controller, Legs},
+    venue::VenueEntity,
+};
+
+/// Rings drawn at once, and how long one lasts (s); `flood.wesl` has the
+/// same numbers.
+const RINGS: usize = 24;
+const RING_SECS: f32 = 0.9;
+/// Rings remembered, so the nearest can be chosen.
+const KEPT: usize = 64;
+/// Bodies smeared in the water at once: the nearest.
+const BODIES: usize = 8;
+const FIRES: usize = 8;
+const COVERS: usize = 12;
+/// Metres a side of the water's quads; those without water are left out.
+const TILE: f32 = 4.0;
+/// A step under a foot this far (m) between two frames was no step.
+const JUMPED: f32 = 1.0;
+
+/// How often the bell tolls (ticks of the match), and how long its ring
+/// runs before it is gone (s).
+pub(crate) const TOLL_EVERY: u64 = 90 * arena_sim::TICKS_PER_SECOND;
+const TOLL_SECS: f32 = 9.0;
+
+/// Seconds since the bell last tolled, by the match's own ticks so that
+/// everyone's tolls together; none before the first.
+pub(crate) fn since_toll(tick: u64, overstep: f32) -> Option<f32> {
+    (tick >= TOLL_EVERY)
+        .then(|| ((tick % TOLL_EVERY) as f32 + overstep) / arena_sim::TICKS_PER_SECOND as f32)
+}
+
+/// How much of the rain's rings are drawn, 0 to 1.
+#[derive(Resource, Clone, Copy, Debug, PartialEq)]
+pub(crate) struct RainRings(pub f32);
+
+impl Default for RainRings {
+    fn default() -> Self {
+        Self(1.0)
+    }
+}
+
+/// `flood.wesl`'s numbers, all in fours for WebGL2.
+#[derive(Clone, Debug, PartialEq, ShaderType)]
+struct FloodUniform {
+    /// The window: x, z, its sill and how bright its glass is mirrored.
+    window: Vec4,
+    /// The glass's width and height; half the floor along x and z.
+    glass: Vec4,
+    /// How high the walls stand: north, south, west, east.
+    walls: Vec4,
+    /// The rain's rings, seconds since the toll (less than 0: none), and
+    /// how many rings and bodies there are.
+    now: Vec4,
+    /// How many covers and fires; the points of the depth picture.
+    counts: Vec4,
+    /// Hexagons with corners east and west: x, z, half across from side to
+    /// side, height.
+    covers: [Vec4; COVERS],
+    fires: [Vec4; FIRES],
+    /// x, z, the soles' height, the body's.
+    bodies: [Vec4; BODIES],
+    /// x, z, age, strength.
+    rings: [Vec4; RINGS],
+}
+
+#[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
+struct FloodMaterial {
+    #[uniform(0)]
+    look: FloodUniform,
+    #[texture(1)]
+    #[sampler(2)]
+    glass: Handle<Image>,
+    #[texture(3)]
+    #[sampler(4)]
+    depth: Handle<Image>,
+}
+
+const SHADER: &str = "embedded://arena_client/arena_scene/flood.wesl";
+
+impl Material for FloodMaterial {
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Premultiplied
+    }
+
+    /// Before every other see-through thing, so marks and spells show over
+    /// it whichever way the camera looks.
+    fn depth_bias(&self) -> f32 {
+        -2.0e4
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let vertex = layout
+            .0
+            .get_layout(&[Mesh::ATTRIBUTE_POSITION.at_shader_location(0)])?;
+        descriptor.vertex.buffers = vec![vertex];
+        Ok(())
+    }
+}
+
+/// The water in front of the player.
+#[derive(Component)]
+struct Flood;
 
 pub(crate) struct FloodPlugin;
 
 impl Plugin for FloodPlugin {
-    fn build(&self, _app: &mut App) {}
+    fn build(&self, app: &mut App) {
+        material(app);
+        app.init_resource::<RainRings>()
+            .init_resource::<Wading>()
+            .add_systems(
+                Update,
+                (fill, wade, ripple)
+                    .chain()
+                    .after(crate::lightning::tag_hands),
+            );
+    }
+}
+
+fn material(app: &mut App) {
+    bevy::asset::embedded_asset!(app, "flood.wesl");
+    app.add_plugins(MaterialPlugin::<FloodMaterial>::default());
+}
+
+/// Puts the water in while a scene is in front, and takes it away after.
+/// (A rebuilt venue takes it along, so this looks, not waits for a change.)
+#[allow(clippy::too_many_arguments)]
+fn fill(
+    mut commands: Commands,
+    front: Res<Front>,
+    ground: Res<Ground>,
+    map: Res<ActiveMap>,
+    old: Query<Entity, With<Flood>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut images: ResMut<Assets<Image>>,
+    mut materials: ResMut<Assets<FloodMaterial>>,
+) {
+    let (Some(scene), Some(table)) = (front.0, ground.table()) else {
+        for entity in &old {
+            commands.entity(entity).despawn();
+        }
+        return;
+    };
+    if !old.is_empty() {
+        return;
+    }
+    let look = FloodMaterial {
+        look: still(scene, &map.0),
+        glass: images.add(glass()),
+        depth: images.add(depth(table.water)),
+    };
+    commands.spawn((
+        Name::new("Flood"),
+        Flood,
+        VenueEntity,
+        Mesh3d(meshes.add(surface(table.water, scene.water.surface))),
+        MeshMaterial3d(materials.add(look)),
+        Transform::default(),
+        NotShadowCaster,
+    ));
+}
+
+/// What does not change from frame to frame.
+fn still(scene: &Scene, map: &arena_map::MapFile) -> FloodUniform {
+    let metres = |mm: i32| mm as f32 / 1000.0;
+    let mut covers = [Vec4::ZERO; COVERS];
+    let pillars = &map.layout.pillars;
+    debug_assert!(pillars.len() <= COVERS);
+    for (at, (pillar, look)) in covers.iter_mut().zip(pillars.iter().zip(&map.pillars)) {
+        *at = Vec4::new(
+            metres(pillar.center.x),
+            metres(pillar.center.z),
+            metres(pillar.half_z),
+            look.height.unwrap_or(map.venue.pillar_height),
+        );
+    }
+    let mut fires = [Vec4::ZERO; FIRES];
+    let baskets = scene.models.iter().filter(|model| model.file == "basket");
+    let mut burning = 0;
+    for (fire, basket) in fires.iter_mut().zip(baskets) {
+        *fire = Vec3::from(basket.at).extend(1.0);
+        burning += 1;
+    }
+    let window = &scene.window;
+    let walls = map.walls.unwrap_or(arena_map::Walls {
+        north: map.venue.pit_wall_height,
+        south: map.venue.pit_wall_height,
+        west: map.venue.pit_wall_height,
+        east: map.venue.pit_wall_height,
+    });
+    FloodUniform {
+        window: Vec4::new(window.x, window.z, window.sill, 1.0),
+        glass: Vec4::new(window.width, window.height, HALF.x, HALF.y),
+        walls: Vec4::new(walls.north, walls.south, walls.west, walls.east),
+        now: Vec4::new(1.0, -1.0, 0.0, 0.0),
+        counts: Vec4::new(
+            pillars.len().min(COVERS) as f32,
+            burning as f32,
+            ACROSS as f32,
+            DOWN as f32,
+        ),
+        covers,
+        fires,
+        bodies: [Vec4::ZERO; BODIES],
+        rings: [Vec4::ZERO; RINGS],
+    }
+}
+
+/// Level quads over the places with water, a little under the walls.
+fn surface(water: &[u8], height: f32) -> Mesh {
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut indices = Vec::new();
+    let points = (TILE / STEP) as usize;
+    for j in (0..DOWN - 1).step_by(points) {
+        for i in (0..ACROSS - 1).step_by(points) {
+            let wet = (j..=j + points).any(|j| (i..=i + points).any(|i| water[j * ACROSS + i] > 0));
+            if !wet {
+                continue;
+            }
+            let edge = |k: usize, half: f32| {
+                let at = k as f32 * STEP - half;
+                if at.abs() == half { at * 1.01 } else { at }
+            };
+            let (x0, x1) = (edge(i, HALF.x), edge(i + points, HALF.x));
+            let (z0, z1) = (edge(j, HALF.y), edge(j + points, HALF.y));
+            let first = positions.len() as u32;
+            positions.extend([
+                [x0, height, z0],
+                [x0, height, z1],
+                [x1, height, z1],
+                [x1, height, z0],
+            ]);
+            indices.extend([0, 1, 2, 0, 2, 3].map(|k| first + k));
+        }
+    }
+    Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, positions)
+    .with_inserted_indices(Indices::U32(indices))
+}
+
+/// How deep the water is, a millimetre a step.
+fn depth(water: &[u8]) -> Image {
+    let mut image = Image::new(
+        Extent3d {
+            width: ACROSS as u32,
+            height: DOWN as u32,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        water.to_vec(),
+        TextureFormat::R8Unorm,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    image
+}
+
+/// A stand-in for the window's painted glass until its texture is in: a
+/// moon over waves, a lantern low down, black round the pointed outline.
+fn glass() -> Image {
+    const SIZE: UVec2 = UVec2::new(96, 272);
+    let mut pixels = Vec::with_capacity((SIZE.x * SIZE.y * 4) as usize);
+    let size = SIZE.as_vec2();
+    for y in 0..SIZE.y {
+        for x in 0..SIZE.x {
+            // Metres from the foot's middle.
+            let at = Vec2::new(
+                (x as f32 + 0.5 - size.x / 2.0) / size.x * 8.5,
+                (1.0 - (y as f32 + 0.5) / size.y) * 24.0,
+            );
+            let over = (at.y - 16.6).max(0.0);
+            // Two arcs meeting in a point.
+            let inside = (at.x.abs() + 4.25).hypot(over) < 8.5 && at.x.abs() < 4.1 && at.y > 0.2;
+            let wave = |high: f32, k: f32| high + 0.5 * (at.x * k + high * 7.0).sin();
+            let moon = 1.0 - ((at - Vec2::new(0.0, 16.4)).length() - 1.7).clamp(0.0, 1.0);
+            let sky = Vec3::new(0.10, 0.10, 0.26).lerp(Vec3::new(0.24, 0.20, 0.42), over / 7.4);
+            let mut color = sky.lerp(Vec3::new(0.78, 0.82, 0.90), moon);
+            if at.y < wave(13.6, 1.1) {
+                let shard = (at.x * 9.0 / (18.0 - at.y).max(2.0) * 2.2).sin();
+                let deep = (at.y / 13.6).max(0.0);
+                color = Vec3::new(0.05, 0.08, 0.19).lerp(Vec3::new(0.16, 0.26, 0.42), deep);
+                if shard > 0.55 {
+                    color = color.lerp(Vec3::new(0.62, 0.68, 0.78), 0.8 * deep);
+                }
+            }
+            let lantern = (-(at - Vec2::new(0.9, 3.2)).length_squared() * 0.9).exp();
+            color += Vec3::new(0.95, 0.52, 0.12) * lantern;
+            // Leads.
+            let lead = (at.y * 0.9 + (at.x * 1.7).sin() * 0.3).rem_euclid(1.0) < 0.10
+                || (at.x + (at.y * 0.8).sin() * 0.3).rem_euclid(1.3) < 0.10;
+            if !inside {
+                color = Vec3::ZERO;
+            } else if lead {
+                color *= 0.15;
+            }
+            pixels.extend(color.to_array().map(|c| (c.min(1.0) * 255.0) as u8));
+            pixels.push(255);
+        }
+    }
+    let mut image = Image::new(
+        Extent3d {
+            width: SIZE.x,
+            height: SIZE.y,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        pixels,
+        TextureFormat::Rgba8UnormSrgb,
+        RenderAssetUsages::RENDER_WORLD,
+    );
+    image.sampler = ImageSampler::linear();
+    image
+}
+
+/// A ring a foot made.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Ring {
+    at: Vec2,
+    age: f32,
+}
+
+/// The bodies in the water and the rings of their steps.
+#[derive(Resource, Default)]
+struct Wading {
+    rings: Vec<Ring>,
+    /// Where each shown body was last frame, and how its legs went.
+    last: BTreeMap<usize, (Vec3, Legs)>,
+    /// Those standing in water now: the soles.
+    bodies: Vec<Vec3>,
+}
+
+impl Wading {
+    /// One frame of every body's legs. Only bodies this player is shown
+    /// leave anything in the water: what hides in stealth, or is gone, has
+    /// no ring and no smear, and is forgotten at once.
+    fn advance(
+        &mut self,
+        practice: &Practice,
+        ground: Ground,
+        feet: impl Iterator<Item = (Vec3, Legs)>,
+        dt: f32,
+    ) {
+        for ring in &mut self.rings {
+            ring.age += dt;
+        }
+        self.rings.retain(|ring| ring.age < RING_SECS);
+        self.bodies.clear();
+        let last = std::mem::take(&mut self.last);
+        let Some(table) = ground.table() else {
+            self.rings.clear();
+            return;
+        };
+        let here = practice.arena.fighters().len();
+        let shown = |actor: usize| actor < here && practice.shows(actor);
+        for (at, legs) in feet.filter(|(_, legs)| shown(legs.actor)) {
+            let wet = ground.height(at.x, at.z) < table.surface() - 0.005;
+            if wet {
+                self.bodies.push(at);
+            }
+            if wet
+                && let Some((was, before)) = last.get(&legs.actor)
+                && was.xz().distance(at.xz()) < JUMPED
+                && footfall(before, &legs)
+            {
+                if self.rings.len() >= KEPT {
+                    self.rings.remove(0);
+                }
+                // Under one foot or the other, a hand's breadth ahead.
+                let way = (at.xz() - was.xz()).normalize_or_zero();
+                let side = if legs.gait.is_some_and(|(_, through)| through < 0.5) {
+                    0.11
+                } else {
+                    -0.11
+                };
+                self.rings.push(Ring {
+                    at: at.xz() + way * 0.12 + way.perp() * side,
+                    age: 0.0,
+                });
+            }
+            self.last.insert(legs.actor, (at, legs));
+        }
+    }
+}
+
+fn wade(
+    practice: Res<Practice>,
+    ground: Res<Ground>,
+    time: Res<Time>,
+    model: Option<Res<CharacterModel>>,
+    visuals: Query<(&FighterVisual, &Transform)>,
+    legs: Query<(&Controller, &AnimationPlayer)>,
+    mut wading: ResMut<Wading>,
+) {
+    let Some(model) = model.filter(|_| ground.table().is_some()) else {
+        *wading = Wading::default();
+        return;
+    };
+    let feet = legs.iter().filter_map(|(controller, player)| {
+        let legs = controller.legs(&model.nodes, player);
+        let (_, body) = visuals.iter().find(|(visual, _)| visual.0 == legs.actor)?;
+        Some((body.translation, legs))
+    });
+    wading.advance(&practice, *ground, feet, time.delta_secs());
+}
+
+/// Hands the shader this frame's rings and bodies: the nearest to where the
+/// camera looks.
+fn ripple(
+    wading: Res<Wading>,
+    rain: Res<RainRings>,
+    practice: Res<Practice>,
+    fixed: Res<Time<Fixed>>,
+    orbit: Res<Orbit>,
+    floods: Query<&MeshMaterial3d<FloodMaterial>, With<Flood>>,
+    mut materials: ResMut<Assets<FloodMaterial>>,
+) {
+    let Ok(flood) = floods.single() else {
+        return;
+    };
+    let Some(mut material) = materials.get_mut(&flood.0) else {
+        return;
+    };
+    let focus = orbit.focus.xz();
+    let look = &mut material.look;
+    let rings = nearest(&wading.rings, focus, |ring| ring.at);
+    let bodies = nearest(&wading.bodies, focus, |body| body.xz());
+    let toll = since_toll(practice.arena.tick(), fixed.overstep_fraction())
+        .filter(|since| *since < TOLL_SECS);
+    look.now = Vec4::new(
+        rain.0.clamp(0.0, 1.0),
+        toll.unwrap_or(-1.0),
+        rings.len().min(RINGS) as f32,
+        bodies.len().min(BODIES) as f32,
+    );
+    for (slot, ring) in look.rings.iter_mut().zip(&rings) {
+        *slot = Vec4::new(ring.at.x, ring.at.y, ring.age, 1.0);
+    }
+    for (slot, body) in look.bodies.iter_mut().zip(&bodies) {
+        *slot = Vec4::new(body.x, body.z, body.y, 1.8);
+    }
+}
+
+fn nearest<T: Copy>(all: &[T], focus: Vec2, at: impl Fn(&T) -> Vec2) -> Vec<T> {
+    let mut all = all.to_vec();
+    all.sort_by(|a, b| {
+        let away = |one: &T| at(one).distance_squared(focus);
+        away(a).total_cmp(&away(b))
+    });
+    all
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::ground::tests::cathedral;
+    use super::*;
+    use crate::character_animation::Clip;
+
+    const DT: f32 = 1.0 / 60.0;
+
+    /// Two seconds of `actor` running down the nave.
+    fn run(wading: &mut Wading, practice: &Practice, actor: usize, z: f32) -> usize {
+        let mut made = 0;
+        for frame in 0..120 {
+            let seconds = frame as f32 * DT;
+            let at = Vec3::new(14.0 + 7.2 * seconds, 0.0, z);
+            let legs = Legs {
+                actor,
+                airborne: false,
+                gait: Some((Clip::Forward, (seconds / 0.7).fract())),
+            };
+            wading.advance(practice, cathedral(), [(at, legs)].into_iter(), DT);
+            made += wading.rings.iter().filter(|ring| ring.age == 0.0).count();
+        }
+        made
+    }
+
+    #[test]
+    fn every_step_in_water_leaves_one_ring_and_none_on_dry_stone() {
+        let practice = Practice::default();
+        let mut wading = Wading::default();
+        // Two steps a cycle of 0.7 s.
+        let made = run(&mut wading, &practice, 1, 1.0);
+        assert!((5..=6).contains(&made), "{made}");
+        assert_eq!(wading.bodies.len(), 1);
+        assert!(wading.rings.iter().all(|ring| ring.age < RING_SECS));
+        let mut wading = Wading::default();
+        assert_eq!(run(&mut wading, &practice, 1, 20.0), 0);
+        assert!(wading.bodies.is_empty());
+    }
+
+    /// An enemy in stealth, as this player's client has it: nothing in the
+    /// water tells where it walks.
+    #[test]
+    fn a_hidden_enemy_leaves_no_ring_and_no_smear() {
+        let mut practice = Practice::default();
+        assert_ne!(practice.arena.team(1), practice.arena.team(0));
+        assert!(practice.shows(1));
+        practice.hidden = vec![false, true];
+        let mut wading = Wading::default();
+        assert_eq!(run(&mut wading, &practice, 1, 1.0), 0);
+        assert!(wading.rings.is_empty() && wading.bodies.is_empty());
+        assert!(wading.last.is_empty(), "nothing of it is remembered");
+        // Nor does an actor that is not there (gone, or never was).
+        assert_eq!(run(&mut wading, &practice, 9, 1.0), 0);
+        // Out of hiding, it does.
+        practice.hidden = Vec::new();
+        assert!(run(&mut wading, &practice, 1, 1.0) > 0);
+    }
+
+    #[test]
+    fn the_bell_tolls_with_the_matchs_ticks() {
+        assert_eq!(since_toll(0, 0.0), None);
+        assert_eq!(since_toll(TOLL_EVERY - 1, 0.9), None);
+        assert_eq!(since_toll(TOLL_EVERY, 0.0), Some(0.0));
+        assert_eq!(since_toll(TOLL_EVERY * 3 + 45, 0.0), Some(1.5));
+    }
+
+    #[test]
+    fn the_water_is_a_few_quads_that_hold_all_of_it() {
+        let table = cathedral().table().unwrap();
+        let mesh = surface(table.water, -0.03);
+        let quads: Vec<_> = mesh
+            .attribute(Mesh::ATTRIBUTE_POSITION)
+            .and_then(|values| values.as_float3())
+            .unwrap()
+            .chunks(4)
+            .map(|quad| (quad[0], quad[2]))
+            .collect();
+        assert!(quads.len() < 250, "{}", quads.len());
+        for (k, _) in table.water.iter().enumerate().filter(|(_, d)| **d > 0) {
+            let at = Vec2::new((k % ACROSS) as f32, (k / ACROSS) as f32) * STEP - HALF;
+            assert!(quads.iter().any(|(low, high)| {
+                (low[0]..=high[0]).contains(&at.x) && (low[2]..=high[2]).contains(&at.y)
+            }));
+        }
+    }
+
+    #[test]
+    fn the_shader_is_told_of_every_cover_and_agrees_on_the_numbers() {
+        let map = &arena_map::built_in("drowned-cathedral").unwrap().map;
+        let look = still(Scene::of("drowned-cathedral").unwrap(), map);
+        assert_eq!(look.counts.x, 9.0);
+        assert_eq!(look.covers[8], Vec4::new(0.0, 0.0, 3.3, 6.0));
+        let shader = include_str!("flood.wesl");
+        for (name, count) in [
+            ("RINGS", RINGS),
+            ("BODIES", BODIES),
+            ("FIRES", FIRES),
+            ("COVERS", COVERS),
+        ] {
+            assert!(shader.contains(&format!("const {name}: u32 = {count}u;")));
+        }
+        assert!(shader.contains(&format!("const RING_SECS: f32 = {RING_SECS:.1};")));
+        // Its noise is made of integers (ADR 0170).
+        let hash = shader.split("fn hash").nth(1).unwrap();
+        let hash = &hash[..hash.find("\n}").unwrap()];
+        assert!(hash.contains("vec2<i32>") && !hash.contains("fract"));
+    }
 }

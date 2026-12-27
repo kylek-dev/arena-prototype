@@ -43,7 +43,7 @@ use super::fx_data::{
     Align, At, Blend, Direction, Emitter, Kind, Orient, Over, Paint, ShapeName, Space, Spawn,
 };
 use super::registry::{Body, ClipName, Registry};
-use crate::loading::LayerQueue;
+use crate::{arena_scene::ground::Ground, loading::LayerQueue};
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
 const NONE: u16 = u16::MAX;
@@ -1201,6 +1201,14 @@ pub(crate) struct View {
     pub eye: Vec3,
     pub right: Vec3,
     pub up: Vec3,
+    pub ground: Ground,
+}
+
+impl View {
+    /// How high a level quad `size` metres across lies at `at`.
+    fn floor(&self, at: Vec3, size: f32) -> f32 {
+        self.ground.mark(at, size * 0.5) + GROUND_LIFT
+    }
 }
 
 /// The flipbook cell `frame` of `frames`, as a UV offset and scale.
@@ -1405,7 +1413,7 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
         view,
     );
     if e.align == Align::Ground {
-        centre.y = centre.y.max(GROUND_LIFT);
+        centre.y = centre.y.max(view.floor(centre, size));
     }
     let (mut across, high) = axes(e.align, view, size, p.rot, p.vel, e.stretch);
     if p.mirrored {
@@ -1433,7 +1441,7 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
         return;
     }
     if e.align == Align::Path {
-        scar(out, e, d, size, look);
+        scar(out, e, d, size, look, view);
         return;
     }
     let rot = if upright(e) {
@@ -1444,13 +1452,10 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     };
     let mut centre = nearer(e.nearer, d.at, view);
     if e.align == Align::Ground {
-        // A mark left behind lies on the floor (which is level, at 0) even
+        // A mark left behind lies on the floor even
         // when its unit was in the air.
-        centre.y = if e.pin {
-            GROUND_LIFT
-        } else {
-            centre.y.max(GROUND_LIFT)
-        };
+        let floor = view.floor(centre, size);
+        centre.y = if e.pin { floor } else { centre.y.max(floor) };
     }
     let axes = axes(e.align, view, size, rot, d.forward, e.stretch.max(0.0));
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
@@ -1466,8 +1471,10 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
 
 /// A scar: a quad on the floor along its moment's line, `width` wide, the
 /// sprite's U from the line's start to its end.
-fn scar(out: &mut FxGeometry, e: &Emitter, d: &Draw, width: f32, mut look: Look) {
-    let floor = |p: Vec3| Vec3::new(p.x, GROUND_LIFT, p.z);
+fn scar(out: &mut FxGeometry, e: &Emitter, d: &Draw, width: f32, mut look: Look, view: &View) {
+    let long = d.path.0.xz().distance(d.path.1.xz());
+    let level = view.floor(d.path.0.midpoint(d.path.1), long.max(width));
+    let floor = |p: Vec3| Vec3::new(p.x, level, p.z);
     let (from, to) = (floor(d.path.0), floor(d.path.1));
     let along = (to - from) * 0.5;
     let Some(heading) = along.try_normalize() else {
@@ -2701,6 +2708,7 @@ mod tests {
 
     fn view() -> View {
         View {
+            ground: Default::default(),
             eye: Vec3::new(0.0, 5.0, 10.0),
             right: Vec3::X,
             up: Vec3::Y,
