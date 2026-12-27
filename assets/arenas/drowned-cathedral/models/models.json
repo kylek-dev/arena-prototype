@@ -5,11 +5,11 @@
       17.089,
       88.04
     ],
-    "triangles": 69176,
+    "triangles": 69088,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 47740,
+        "dressed": 47652,
         "wall": 19308,
         "iron": 976,
         "plaster": 1152
@@ -48,7 +48,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.531
+      "mean": 0.532
     },
     "front": 0.0
   },

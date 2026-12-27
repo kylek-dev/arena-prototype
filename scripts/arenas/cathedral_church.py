@@ -414,13 +414,13 @@ def chapel(b, solids, f, u, block):
     light(face, b, cut, 0, 2.6, 1.7, 4.2, 2.6, 1.0, lights=2, glazed=False, blind=True)
     back.profile(b, [(-0.2, FOOT), (-0.02, FOOT), (-0.02, 0.42), (-0.06, 0.49), (-0.2, 0.49)], -4.95, 4.95, DRESSED, bevel=0.015)
     solids.append((end, cut))
-    # The vault: cells between flat ribs; nothing of it under 7 m.
+    # The vault: cells between flat ribs; nothing of it under 7 m. No ridge
+    # rib: it would cross the others.
     shell = lambda d0, d1: [(u + p, z) for p, z in flat_arch(5.14, top, 1.3, d0)] + [(u + p, z) for p, z in flat_arch(5.14, top, 1.3, d1)[::-1]]
     f.prism(b, shell(0.2, 0.55), deep - 0.1, BACK + 0.05, WALL, bevel=0)
     for k in range(5):
         t = BACK - 0.2 - 2.02 * k
         f.prism(b, shell(0.02, 0.24), t - 0.17, t + 0.17, DRESSED, bevel=0.03)
-    f.prism(b, rect(u - 0.16, 8.28, u + 0.16, 8.52), deep - 0.05, BACK + 0.02, DRESSED, bevel=0.03)
     # Candles on an iron rack, against the back wall on either side.
     for s in (-1, 1):
         for tier, (z, t) in enumerate(((0.95, 0.3), (1.35, 0.12))):
