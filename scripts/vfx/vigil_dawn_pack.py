@@ -12,9 +12,6 @@ vigil-dawn-data.png    linear: R how high the leaf stands, G the light in the
                        cracks, B how near a crack is (what lies there is lit)
 vigil-dawn-fringe.png  torn leaf standing off an edge, on black; bottom row the
                        edge; its lit rim is the brightest in it
-vigil-dawn-air.png     over: 4 x 2 loose scraps of leaf on black; under: 4 rays,
-                       from their root (left) out: R the ray, G the dust in it
-It prints where the light is strongest, for the rays in air.wesl to start at.
 """
 import sys
 from pathlib import Path
@@ -185,14 +182,7 @@ def main():
     save(halves(leaf), "color")
     save(halves(np.dstack([height, glow, around])), "data")
     fringe(laid * 1.1, glow * 0)
-    air(laid, glow * 0)
     print("light", float(glow.mean()), "near", float(around.mean()), "dark", float((grey(leaf) < 0.2).mean()))
-    # The strongest light, no two places close together.
-    broad = gaussian_filter(glow, 20, mode=WRAP)
-    for _ in range(9):
-        y, x = np.unravel_index(broad.argmax(), broad.shape)
-        print(f"    vec3<f32>({y / SIZE[1]:.3f}, {x / SIZE[0] * 2 - 1:.2f}, {broad[y, x]:.2f}),")
-        broad[(np.arange(-250, 250) + y) % len(broad)] = 0
 
 
 def cloth(leaf, glow, shape, seed):
@@ -260,53 +250,6 @@ def fringe(leaf, glow):
     c = gold * (folds((h, w), 20, 7) * shade.clip(0.15, 2))[..., None] * 0.95 * (1 - 0.75 * soot)[..., None] + 0.03
     c = c * (1 - ember.clip(0, 1))[..., None] + ember[..., None] * np.array([1.0, 0.8, 0.42])
     save(c * shape[..., None], "fringe")
-
-
-def air(leaf, glow):
-    page = np.zeros((1024, 1024, 3), np.float32)
-    n = 256
-    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    for k in range(8):
-        rng = np.random.default_rng(300 + k)
-        turn = rng.uniform(0, np.pi)
-        u = (x - 128) * np.cos(turn) + (y - 128) * np.sin(turn)
-        v = -(x - 128) * np.sin(turn) + (y - 128) * np.cos(turn)
-        long, wide = rng.uniform(80, 104), rng.uniform(13, 30)
-        v = v + rng.choice([-1, 1]) * rng.uniform(6, 44) * ((u / 90) ** 2 - 0.35)
-        # A thin torn strip, curled: it narrows to one end.
-        d = np.maximum(np.abs(u) - long, np.abs(v) - wide * (1 - 0.55 * u / 100))
-        # Rolled along its length: a bright back, a dark hollow.
-        across = np.clip(v / wide, -1, 1)
-        roll = np.clip(0.75 + 0.75 * np.sin(across * 2.4 + 1.6 * np.sin(u / 34 + k)), 0.12, 1.7)
-        d = d + 5 * np.abs(noise((n, n), 14, 310 + k)) + 3 * np.abs(noise((n, n), 5, 320 + k)) + 1.2 * noise((n, n), 1.6, 330 + k)
-        shape = np.clip(0.5 - d / 1.6, 0, 1)
-        ember, soot = burnt(shape, 340 + k)
-        c = cloth(leaf, glow, (n, n), 350 + k) * folds((n, n), 24, 360 + 2 * k)[..., None] * 1.05 * roll[..., None]
-        c = c * (1 - 0.8 * soot)[..., None] + 0.03
-        c = c * (1 - ember.clip(0, 1))[..., None] + ember[..., None] * np.array([1.0, 0.72, 0.3])
-        a, b = (k // 4) * n, (k % 4) * n
-        page[a : a + n, b : b + n] = c * shape[..., None]
-    # Rays, 1024 long and 128 high each: shafts within a shaft, no two as
-    # bright, that wear out unevenly.
-    for k in range(4):
-        rng = np.random.default_rng(400 + k)
-        t = np.linspace(0, 1, 1024)[None]
-        s = np.linspace(-1, 1, 128)[:, None]
-        spread = 0.45 + 0.55 * t
-        across = s / spread
-        base = 512 + across.repeat(1024, 1) if across.shape[1] == 1 else 512 + across * 470
-        line = gaussian_filter(rng.standard_normal(1024), 20)
-        thin = gaussian_filter(rng.standard_normal(1024), 7)
-        line = line / line.std() + 0.35 * thin / thin.std()
-        shafts = np.interp(base.ravel(), np.arange(1024), line).reshape(base.shape)
-        ray = np.clip(0.3 + 0.42 * shafts, 0, 1.5) * np.clip(1 - np.abs(across), 0, 1) ** 0.8
-        mist = np.clip(0.72 + 0.26 * noise((128, 1024), (13, 34), 410 + k), 0.1, 1.4)
-        ray = gaussian_filter(ray, (1.2, 3)) * mist * (1 - t) ** 1.25 * np.clip(t / 0.3, 0, 1) ** 1.3
-        ray *= np.clip((1 - np.abs(s)) / 0.12, 0, 1)
-        specks = np.clip(noise((128, 1024), 1.0, 420 + k) - 2.9, 0, 1) * 2
-        top = 512 + 128 * k
-        page[top : top + 128] = np.dstack([ray * 0.9, gaussian_filter(specks, 0.6) * 1.5 * np.clip(ray * 3, 0, 1), ray * 0])
-    save(page, "air")
 
 
 main()

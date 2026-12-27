@@ -1,10 +1,9 @@
-"""Make Pale Procession's paintings (ADR 0200): old bone, dead fire, walkers.
+"""Make Pale Procession's paintings (ADR 0200): old bone, dead fire.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
-        scripts/vfx/pale_procession_pack.py BONE.png TARGET.png
+        scripts/vfx/pale_procession_pack.py BONE.png
 
-BONE.png is a flat slab of weathered bone on pale gray; TARGET.png is the
-infusion's own target picture, from which the hooded shapes of mist are.
+BONE.png is a flat slab of weathered bone on pale gray.
 
 The first two hold two strips side by side, one going on where the other ends:
 pale-procession-color.png   the bone, sRGB, darker and grayer than painted;
@@ -14,27 +13,18 @@ pale-procession-data.png    linear: R height, G the dead light in the marrow
                             line up its middle, B how near that is
 pale-procession-fringe.png  noise that goes round both ways, for the fire's
                             shader: R large, G small (sRGB, as all fringes)
-pale-procession-air.png     R four walkers side by side, their heads on top;
-                            G noise that goes round both ways
 """
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scrivened_steel_pack import OUT, SIZE, join, noise  # noqa: E402
 
 WRAP = ("wrap", "nearest")
-# The two walkers in TARGET.png that nothing stands before: left, top, right,
-# bottom, and whether turned about; then each one's own build: how wide and how
-# tall (of its cell), how far it leans, how it sways, where it begins to tear.
-WALKERS = [
-    (140, 322, 252, 838, 0, 0.98, 0.8, 0.06, 5, 300), (640, 296, 756, 830, 0, 0.7, 1.0, -0.05, 9, 520),
-    (640, 296, 756, 830, 1, 0.84, 0.9, 0.12, 7, 390), (140, 322, 252, 838, 1, 0.62, 0.72, -0.1, 12, 240),
-]
 
 
 def save(page, part):
@@ -155,43 +145,6 @@ def main():
     save(halves(np.dstack([height, deep, near])), "data")
     save(np.dstack([around((256, 2048), [(22, 1), (10, 0.35)], 5), around((256, 2048), [(10, 1), (5, 0.4)], 6), np.zeros((256, 2048))]), "fringe")
 
-    art = np.asarray(Image.open(sys.argv[2]).convert("RGB"), np.float32) / 255
-    page = np.zeros((1024, 1024, 3), np.float32)
-    y, x = np.mgrid[0:1024, 0:256].astype(np.float32)
-    for k, (a, b, c_, d, turned, broad, high, lean, sway, tears) in enumerate(WALKERS):
-        cut = art[b:d, a:c_, 1]
-        cut = cut[:, ::-1] if turned else cut
-        cut = cut - np.percentile(cut, 12, axis=1, keepdims=True).clip(0, 0.25)
-        cut = np.asarray(Image.fromarray(np.clip(cut * 255 * 1.4, 0, 255).astype(np.uint8)).resize((int(224 * broad), int(940 * high)), Image.BICUBIC), np.float32) / 255
-        body = np.zeros((1024, 256), np.float32)
-        left = 128 - cut.shape[1] // 2
-        body[40 : 40 + cut.shape[0], left : left + cut.shape[1]] = cut
-        # Filled: a veil densest in its middle, its folds in it, dark only
-        # under the hood, and threads for a foot.
-        wide = gaussian_filter(body, (9, 7))
-        on = wide > 0.3 * wide.max()
-        rows = np.where(on.any(1))[0]
-        whole = np.zeros_like(body)
-        for row in rows:
-            left, right = np.where(on[row])[0][[0, -1]]
-            t = (x[row] - (left + right) / 2) / max((right - left) / 2, 1)
-            whole[row] = np.clip(1.08 - t * t, 0, 1) ** 0.8
-        whole = gaussian_filter(whole, (12, 7))
-        folds = noise((1024, 256), (70, 5), 20 + k) * 0.6 + noise((1024, 256), (26, 9), 24 + k) * 0.5
-        veil = whole * np.clip(0.76 + 0.12 * folds, 0.35, 1.1) + 0.25 * gaussian_filter(body, 4)
-        top = rows[0]
-        head = np.where(on[top + 110])[0].mean()
-        veil *= 1 - 0.62 * np.exp(-(((x - head) / 21) ** 2) - ((y - top - 120) / 46) ** 2)
-        threads = np.clip(0.5 + 0.75 * noise((1024, 256), (90, 3.6), 28 + k), 0, 1)
-        low = np.clip((y - top - tears) / (380 * high), 0, 1)
-        body = gaussian_filter(veil * (1 - low + low * threads) * (1 - 0.55 * low), 2)
-        # Each bends its own way, and not as a stiff board.
-        shift = lean * (y - 500) * 0.5 + sway * np.sin(y / 120 + k * 1.9)
-        body = map_coordinates(body, [y, x + shift], order=1, mode="constant")
-        body *= np.clip((np.minimum(x, 255 - x)) / 30, 0, 1) * np.clip(y / 30, 0, 1) * np.clip((1010 - y) / 160, 0, 1)
-        page[:, k * 256 : (k + 1) * 256, 0] = body / max(np.percentile(body, 99.5), 0.05)
-    page[..., 1] = around((1024, 1024), [(34, 1), (13, 0.6), (5, 0.25)], 30)
-    save(page, "air")
     print("light", float(deep.mean()), "near", float(near.mean()))
 
 

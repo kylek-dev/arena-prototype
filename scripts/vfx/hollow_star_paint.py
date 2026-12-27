@@ -11,8 +11,6 @@ hollow-star-color.png  sRGB, the iron; black in the gap
 hollow-star-data.png   linear: R height; G how far from the gap's wall, 0.5 on
                        it, 1 deep in the gap, 0 far out on the iron; B
                        nothing
-hollow-star-air.png    1024 x 512, sRGB and cover: eight splinters of the same
-                       iron, the side to the light (left) edged in gold
 """
 import sys
 from pathlib import Path
@@ -22,7 +20,7 @@ from PIL import Image
 from scipy.ndimage import binary_fill_holes, distance_transform_edt, gaussian_filter, label, map_coordinates
 
 sys.path.insert(0, str(Path(__file__).parent))
-from thunder_vein_strip import OUT, WRAP, save, strip  # noqa: E402
+from thunder_vein_strip import WRAP, save, strip  # noqa: E402
 
 # How far from the wall G still tells, in texels.
 FAR = 200.0
@@ -53,40 +51,6 @@ def straightened(piece, gap):
     rows = np.broadcast_to(y[:, None], from_x.shape)
     take = lambda p, order: map_coordinates(p, [rows, from_x], order=order, mode="nearest")
     return np.dstack([take(piece[..., k], 1) for k in range(3)]), take(gap.astype(np.float32), 1) > 0.5
-
-
-def splinters(rng, iron):
-    atlas = np.zeros((512, 1024, 4), np.float32)
-    y, x = np.mgrid[0:256, 0:256]
-    for k in range(8):
-        # A chip: a few straight breaks round a middle, long and pointed.
-        n = rng.integers(5, 8)
-        turn = np.sort(rng.uniform(0, 2 * np.pi, n) * 0.35 + np.arange(n) / n * 2 * np.pi * 0.65)
-        lean = rng.uniform(-0.6, 0.6)
-        px, py = (x - 128) / 92, (y - 128) / 92
-        px, py = px + lean * py, py
-        deep = np.full((256, 256), 9.0)
-        far = rng.uniform(0.34, 0.85, n) * (0.55 + 0.45 * np.abs(np.sin(turn)))
-        ragged = gaussian_filter(rng.normal(size=(256, 256)), 5) * 0.35 + gaussian_filter(rng.normal(size=(256, 256)), 1.5) * 0.05
-        first = np.zeros((256, 256), int)
-        for j in range(n):
-            d = far[j] - (px * np.cos(turn[j]) + py * np.sin(turn[j])) + ragged
-            first = np.where(d < deep, j, first)
-            deep = np.minimum(deep, d)
-        cover = smooth(-0.004, 0.012, deep)
-        oy, ox = rng.integers(0, iron.shape[0] - 256), rng.integers(56, 74)
-        skin = iron[oy : oy + 256, ox : ox + 256].mean(2)
-        # Each break slopes its own way.
-        slope = np.array([0.5 - 0.5 * np.cos(a - 2.3) for a in turn])[first]
-        shade = np.where(deep < 0.16, 0.5 + 1.1 * slope, 1.0)
-        grey = np.clip(skin * shade * 1.3, 0, 1)[..., None] * np.array([1.0, 0.97, 0.93])
-        toward = np.clip(np.cos(np.pi - turn), 0, 1)[first] ** 0.7
-        lit = toward * np.exp(-np.maximum(deep, 0) / 0.06) * (0.6 + 0.4 * smooth(-1, 1, ragged * 9))
-        gold = lit[..., None] * np.array([1.0, 0.62, 0.12])
-        cell = np.dstack([np.maximum(grey * (1 - lit[..., None]), gold), cover])
-        a, b = divmod(k, 4)
-        atlas[a * 256 : (a + 1) * 256, b * 256 : (b + 1) * 256] = cell
-    return atlas
 
 
 def main():
@@ -123,10 +87,8 @@ def main():
     iron = np.clip(color, 0, 0.8) ** 1.25 * np.array([1.0, 0.97, 0.94])
     fine = light - gaussian_filter(np.where(gap, 0.15, light), 14, mode=WRAP)
     height = np.where(away > -3, 0.1, 0.45 + 1.1 * np.clip(fine, -0.3, 0.3) - 0.2 * np.exp(np.minimum(away, 0) / 45))
-    rng = np.random.default_rng(11)
     save("hollow-star", "color", iron * outside)
     save("hollow-star", "data", np.dstack([gaussian_filter(height, 0.8, mode=WRAP), 0.5 + 0.5 * away / FAR, np.zeros(gap.shape)]))
-    save("hollow-star", "air", splinters(rng, iron))
     print("gap", gap.mean())
 
 

@@ -16,9 +16,9 @@
 //! cards of a shader ([`air`]).
 //!
 //! Without a coat a glow is drawn the old way, which no infusion uses now.
-//! Each mesh of its glowing part gets a twin, a child drawing a copy of that mesh in a [`GlowMaterial`]
-//! (`weapon_glow.wesl`): the shell, the blade turned to the infusion's own
-//! rough matter, with light breaking out of it (ADR 0196). The weapon gets
+//! Each mesh of its glowing part gets a twin, a child drawing a copy of that
+//! mesh in a [`GlowMaterial`] (`weapon_glow.wesl`): the shell, the blade
+//! turned to the infusion's own rough matter, with light breaking out of it (ADR 0196). The weapon gets
 //! one aura: a quad that turns to the camera, the soft light in the air
 //! round the part, which has nothing of the blade's outline (ADR 0180; a
 //! glow whose `halo` is 0 has none). More than light may stand there
@@ -37,9 +37,9 @@
 //! and aura a glow may throw a light (a spot light without shadows at the
 //! part, in its colour, away from its bearer and on the floor), shed particles
 //! along the part's line (as `fog`, the infusion's whole body of air), hold
-//! pieces on its edges (crystals), keep orbs or broken lumps circling it and now and then strike the ground from its tip: all of it the
-//! effects' own particles, sprites, meshes and ribbons, run from the part
-//! as measured, all of it data (`[glows.<id>]`).
+//! pieces on its edges (crystals), keep orbs or broken lumps circling it and
+//! now and then strike the ground from its tip: all of it the effects' own
+//! particles, sprites, meshes and ribbons, run from the part as measured, all of it data (`[glows.<id>]`).
 //!
 //! Which glow a fighter wears comes with its look (`appearance::Spec`); the
 //! player's own may be tried on with `?glow=<id>[,<id>]` on the page or
@@ -717,6 +717,7 @@ pub(crate) fn dress(
                 coats.of(&mut glows, glowing.glow, look)
             {
                 let key = (key.0, key.1, bits(&coat));
+                let count = coat::kind(&look.id).map_or(0, |kind| coat::cards(kind, &coat));
                 let Some((mesh, [fringe, air, coil])) =
                     glows.coated.get(&key).cloned().or_else(|| {
                         let blade = blade_mesh(meshes.get(&source)?, to_weapon, &part)?;
@@ -727,7 +728,7 @@ pub(crate) fn dress(
                             meshes.add(blade),
                             [
                                 fringe.map(|fringe| meshes.add(fringe)),
-                                (coat.cards > 0).then(|| meshes.add(air::mesh(&part, coat.cards))),
+                                (count > 0).then(|| meshes.add(air::mesh(&part, count))),
                                 coil::mesh(&part, &coat).map(|coil| meshes.add(coil)),
                             ],
                         );

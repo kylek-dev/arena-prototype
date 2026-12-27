@@ -61,7 +61,7 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 | Scrivened Steel | rare | script | both flats | scorched steel, signs cut in | an unseen pen writes from guard to point; signs cool and die | ink in water, burning signs that rise in it | a faint smear | proposed |
 | Hoarfrost Creep | rare | frost and fog | both edges, uneven | frosted ice, teal depths | thick cold fog sinks | ice dust, rare glints | fog along the path, a breath of powder | **accepted** |
 | Cinder Fissure | rare | crust | the river down the middle | basalt over melt | melt creeps, its skin tears and closes | oily black smoke, red near the melt, embers | a faint smear | proposed |
-| Crimson Oath | epic | ropes | round the blade, 0.13 to 0.9 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | dark red mist, a few beads of blood | a faint smear | proposed |
+| Crimson Oath | epic | ropes | round the blade, 0.06 to 0.95 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | dark red mist, a few beads of blood | a faint smear | proposed |
 | Thunder Vein | epic | bolts | all along, forking out | silver steel, dark cracks | bolts strike, strike again and break up | a dark storm cloud that flashes, fine sparks | a scrap at the point | proposed |
 | Geodeheart | epic | growth | the hollow, all along | rock broken open on amethyst | a violet light passes from guard to point | violet dust, glittering grains, grit | gray dust, 0.16 s | proposed |
 | Wandering Moons | epic | orbit | close round the steel | cratered old silver | three small moons drift on tilted roads; a band of moonlight wanders | slim pale mist, dust | more dust, no trail | proposed |
@@ -89,7 +89,7 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 
 ## Cost
 
-**Since the air is particles** (not measured in the game yet, neither frame time nor size): the five new sheets add about 6 MB to the download and some 110 MB to the graphics memory (22 MB each, uncompressed, ADR 0176), for every player and from the start, for all effects share the sheets. An infusion's own files are smaller, for the pictures of its cards are no longer loaded, except Thunder Vein's and Wandering Moons'. The figures below are from **before** that change.
+**Since the air is particles** (frame time not measured yet; the sizes are worked out, not measured): the five new sheets add about 6 MB to the download and some 110 MB to the graphics memory (22 MB each, uncompressed, ADR 0176), for every player and from the start, for all effects share the sheets. An infusion's own files are smaller, for the pictures of its cards are no longer loaded, except Thunder Vein's and Wandering Moons'. The figures below are from **before** that change.
 
 **Download and graphics memory** (2026-12-26, the built files, first bodies of air included): an infusion was 4.2 to 11.2 MB packed and 5.6 to 16.8 MB on the card, loaded when somebody in view first wears it; Vigil Dawn, Pale Procession and Ember Temper are the largest. All sixteen together: about 107 MB and 172 MB.
 
@@ -129,7 +129,7 @@ Scores compare within a round, not across rounds. They are agents' opinions, not
 - **One haze for all.** Three new blades in the same round haze looked like the old ones from the game's camera: the haze was the outline. Air must have the shape of its own matter, or be absent.
 - **Loose pieces thrown by a swing.** Sheets of blood, broken bolts and snapped crystals flew on alone and read as scraps.
 - **Ice as geometry.** Large crystals were too big and not convincing; small needles came out "solid white" and "like hair". Frost is a painting with soft, see-through edges.
-- **Air as large pictures that face the camera.** Refused by the user: they turn with the camera and look like paper from the front. So did flat things with a shape of their own, shrouds and splinters.
+- **Air as large pictures that face the camera.** Refused by the user: they turn with the camera and look like paper from the front. Flat things with a shape of their own, shrouds and splinters, went with them.
 - **Rings round the moons, a second fire on Ember Temper, large sheets of blood.** Bulky, vertical strips, too much.
 - **All layers at once.** Ten rounds changed everything together, so no round said which layer was weak.
 - **A likeness test by shape alone.** Agents named blood, lightning and ice rightly in every version, good or bad, so it could not choose between them.

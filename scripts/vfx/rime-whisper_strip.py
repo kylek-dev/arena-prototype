@@ -1,4 +1,4 @@
-"""Make Rime Whisper's blade (ADR 0200). Its blown snow is rime_whisper_wind.py's.
+"""Make Rime Whisper's blade (ADR 0200).
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
         scripts/vfx/rime-whisper_strip.py PAINTING.png
