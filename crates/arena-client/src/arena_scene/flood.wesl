@@ -13,6 +13,7 @@ const BODIES: u32 = 8u;
 const FIRES: u32 = 8u;
 const COVERS: u32 = 12u;
 const RING_SECS: f32 = 1.2;
+const THROWN: f32 = 0.48;
 // The water is drawn over whatever stands up to this much above it (m), so
 // that its edge runs across the slabs and not along them.
 const OVER: f32 = 0.066;
@@ -138,6 +139,38 @@ fn rain(p: vec2<f32>, time: f32) -> vec2<f32> {
     return slope;
 }
 
+// The drops a foot throws up from the water: a handful, each its own size,
+// way and time, all down again within `THROWN` seconds.
+fn drops(ring: vec4<f32>, off: vec2<f32>, to_eye: vec3<f32>, away: f32) -> f32 {
+    var seen = 0.0;
+    let seed = floor(ring.xy * 41.0);
+    // Something in the air is seen against the water beyond it.
+    let beyond = -to_eye.xz / max(to_eye.y, 0.3);
+    let some = 9u + u32(13.0 * flood.now.x);
+    for (var i = 0u; i < some; i += 1u) {
+        let own = hash(seed + vec2(f32(i) * 17.0, f32(i) * 5.0));
+        let one = fract(own * 37.0);
+        let two = fract(own * 911.0);
+        let three = fract(own * 5413.0);
+        let flown = (ring.z - 0.11 * three) / (0.17 + 0.20 * one);
+        if flown <= 0.0 || flown >= 1.0 {
+            continue;
+        }
+        let turn = 6.2831853 * own;
+        let aim = vec2(cos(turn), sin(turn));
+        let rise = (0.10 + 0.34 * one * two) * 4.0 * flown * (1.0 - flown);
+        let at = aim * (0.02 + 0.13 * three + (0.08 + 0.40 * two * two) * flown) + beyond * rise;
+        // Drawn out the way it flies, and never finer than the screen shows.
+        let from_it = off - at;
+        let size = max(0.005 + 0.013 * three * three, away * 0.0011);
+        let long = dot(from_it, aim) / (1.0 + 0.6 * one);
+        let broad = from_it.x * aim.y - from_it.y * aim.x;
+        let far = length(vec2(long, broad));
+        seen += smoothstep(size * 1.25, size * 0.5, far) * (0.45 + 0.75 * two) * (1.0 - flown * flown * flown);
+    }
+    return seen;
+}
+
 struct Seen {
     colour: vec3<f32>,
     // Metres along the ground to what it is.
@@ -234,9 +267,12 @@ fn mirrored(p: vec2<f32>, way: vec3<f32>, spread: f32) -> Seen {
     }
 
     seen.along = select(ends, hit.x, stops.x > 0.5);
-    let sky = sky_of(p, way);
     let line = 0.3 + (spread + 0.012) * ends;
     let over = smoothstep(top - line, top + line, high);
+    var sky = vec3(0.0);
+    if over > 0.0 && stops.x < 1.0 {
+        sky = sky_of(p, way);
+    }
     // Piers and the arches between them, a dado under a string course.
     let along_wall = select(p.x + go.x * ends, p.y + go.y * ends, end_wall);
     let bay = 0.5 + 0.5 * cos(along_wall * 0.7);
@@ -307,9 +343,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     if level < -0.95 {
         discard;
     }
-    let ragged = hills(p * 0.62 + 31.0).z - 0.5;
-    let frayed = hills(vec2(p.x + 0.7 * p.y, p.y - 0.7 * p.x) * 2.1).z - 0.5;
-    let shore = level + 1.05 * ragged + 0.40 * frayed;
+    // Farther in than it reaches there is nothing for it to change.
+    var ragged = 0.0;
+    var frayed = 0.0;
+    if level < 1.35 {
+        ragged = hills(p * 0.62 + 31.0).z - 0.5;
+        frayed = hills(vec2(p.x + 0.7 * p.y, p.y - 0.7 * p.x) * 2.1).z - 0.5;
+    }
+    // Less of it on the dry side, where it would leave spots by themselves.
+    let shore = level + (1.05 * ragged + 0.40 * frayed) * smoothstep(-0.85, 0.05, level);
     // Stone soaked beyond the edge, here a hand's breadth, there a step.
     let soaked = 0.26 + 0.22 * (frayed - ragged);
     if shore < -soaked {
@@ -350,23 +392,15 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let made = (crest(off, radius, 0.060) + 0.7 * crest(off, radius * 0.58, 0.045)) * fade;
         slope += made * 0.95;
         stirred += length(made);
-        if ring.z < 0.38 {
-            // Drops thrown out from the foot, and the crown they leave.
-            let flown = ring.z / 0.38;
-            let turn = atan2(off.y, off.x) * 1.4323945;
-            let one = floor(turn);
-            let own = hash(vec2(one + 5.0, floor(ring.x * 37.0) + floor(ring.y * 53.0)));
-            let aim = (one + 0.25 + 0.5 * own) / 1.4323945;
-            let drop = vec2(cos(aim), sin(aim)) * (0.10 + (0.16 + 0.34 * own) * sqrt(flown));
-            splash += smoothstep(0.034, 0.012, length(off - drop)) * (1.0 - flown);
-            splash += 0.5 * smoothstep(0.03, 0.0, abs(apart - 0.10 - 0.12 * flown)) * (1.0 - flown) * (0.4 + 0.6 * own);
+        if ring.z < THROWN {
+            splash += drops(ring, off, to_eye, away);
         }
     }
     let close = 1.0 - smoothstep(14.0, 25.0, away);
     if flood.now.x > 0.0 && close > 0.0 && shore > 0.05 {
-        let drops = rain(p, time) * close;
-        slope += drops * 0.42;
-        stirred += length(drops) * 0.5;
+        let fallen = rain(p, time) * close;
+        slope += fallen * 0.42;
+        stirred += length(fallen) * 0.5;
     }
     if flood.now.y >= 0.0 {
         // Out from the bell, over every pool at once.
@@ -427,12 +461,14 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let through = (1.0 - exp(-deep / max(eye.y, 0.2) * 30.0)) * film;
     let body = mix(SILT * 0.5, DEEP, through) * under;
     let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.10 * min(stirred, 1.0);
-    let gloss = 0.05 + 0.10 * glancing * glancing;
-    let mirrors = mix(gloss * wet, mirror * (0.35 + 0.65 * through), film);
-    let stain = mix(0.56 * wet, 1.0, through);
+    // A thin film holds the broad pale sky more than any one thing in it.
+    let gloss = 0.16 + 0.26 * glancing * glancing;
+    image = mix(mix(SKY_WEST, SKY_EAST, 0.5) * 1.5 * (0.75 + 0.8 * frayed), image, 0.35 + 0.65 * through);
+    let mirrors = mix(gloss * wet, mirror * (0.6 + 0.4 * through), film);
+    let stain = mix(0.44 * wet, 1.0, through);
     let cover = stain + (1.0 - stain) * mirrors;
     var colour = mix(vec3(0.010, 0.011, 0.014), body, film) * stain * (1.0 - mirrors)
-        + image * mirrors + (sheen + MOON * 0.55 * splash) * film;
+        + image * mirrors + (sheen + MOON * 0.80 * splash) * film;
 
     if fog.mode == 1u {
         colour = linear_fog(fog, vec4(colour / max(cover, 0.01), 1.0), away, vec3(0.0)).rgb * cover;

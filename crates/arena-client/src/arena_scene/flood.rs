@@ -299,9 +299,61 @@ fn surface(water: &[u8], height: f32) -> Mesh {
     .with_inserted_indices(Indices::U32(indices))
 }
 
+/// The smallest puddle drawn (square metres).
+const LEAST: f32 = 4.5;
+
+/// The water without its spots: a puddle under `LEAST` has no room to mirror
+/// anything and reads as a stray shadow, so none is drawn. Nor is what only a
+/// wet joint, less than three points wide, ties to a pool.
+fn pools(water: &[u8]) -> Vec<u8> {
+    let about = |k: usize| {
+        let (i, j) = (k % ACROSS, k / ACROSS);
+        (j.saturating_sub(1)..=(j + 1).min(DOWN - 1)).flat_map(move |j| {
+            (i.saturating_sub(1)..=(i + 1).min(ACROSS - 1)).map(move |i| j * ACROSS + i)
+        })
+    };
+    let open: Vec<bool> = (0..water.len())
+        .map(|k| about(k).all(|k| water[k] > 0))
+        .collect();
+    let mut kept: Vec<u8> = (0..water.len())
+        .map(|k| {
+            if about(k).any(|k| open[k]) {
+                water[k]
+            } else {
+                0
+            }
+        })
+        .collect();
+    let mut met = vec![false; water.len()];
+    for start in 0..water.len() {
+        if kept[start] == 0 || met[start] {
+            continue;
+        }
+        met[start] = true;
+        let mut pool = vec![start];
+        let mut next = 0;
+        while let Some(&k) = pool.get(next) {
+            next += 1;
+            for k in about(k) {
+                if kept[k] > 0 && !met[k] {
+                    met[k] = true;
+                    pool.push(k);
+                }
+            }
+        }
+        if (pool.len() as f32) * STEP * STEP < LEAST {
+            for k in pool {
+                kept[k] = 0;
+            }
+        }
+    }
+    kept
+}
+
 /// Metres into the water from its shore at each point of the table, less
 /// than 0 on dry stone, from -1 to 2.
 fn shore(water: &[u8]) -> Vec<f32> {
+    let water = pools(water);
     let near = |wet: bool| {
         // The way to the nearest point that is (or is not) wet, found by one
         // pass down the table and one back up.
@@ -486,13 +538,18 @@ fn ripple(
         return;
     };
     let focus = orbit.focus.xz();
-    let look = &mut material.look;
-    let rings = nearest(&wading.rings, focus, |ring| ring.at);
-    let bodies = nearest(&wading.bodies, focus, |body| body.xz());
     let toll = since_toll(practice.arena.tick(), fixed.overstep_fraction())
         .filter(|since| *since < TOLL_SECS);
+    show(&mut material.look, &wading, focus, rain.0, toll);
+}
+
+/// All the shader is told of who is in the water. The drops a foot throws up
+/// are made of its ring there, so what leaves no ring throws none.
+fn show(look: &mut FloodUniform, wading: &Wading, focus: Vec2, rain: f32, toll: Option<f32>) {
+    let rings = nearest(&wading.rings, focus, |ring| ring.at);
+    let bodies = nearest(&wading.bodies, focus, |body| body.xz());
     look.now = Vec4::new(
-        rain.0.clamp(0.0, 1.0),
+        rain.clamp(0.0, 1.0),
         toll.unwrap_or(-1.0),
         rings.len().min(RINGS) as f32,
         bodies.len().min(BODIES) as f32,
@@ -556,7 +613,9 @@ mod tests {
     /// An enemy in stealth, as this player's client has it: nothing in the
     /// water tells where it walks.
     #[test]
-    fn a_hidden_enemy_leaves_no_ring_and_no_smear() {
+    fn a_hidden_enemy_leaves_no_ring_no_drops_and_no_smear() {
+        let map = &arena_map::built_in("drowned-cathedral").unwrap().map;
+        let mut look = still(Scene::of("drowned-cathedral").unwrap(), map);
         let mut practice = Practice::default();
         assert_ne!(practice.arena.team(1), practice.arena.team(0));
         assert!(practice.shows(1));
@@ -565,11 +624,36 @@ mod tests {
         assert_eq!(run(&mut wading, &practice, 1, 1.0), 0);
         assert!(wading.rings.is_empty() && wading.bodies.is_empty());
         assert!(wading.last.is_empty(), "nothing of it is remembered");
+        show(&mut look, &wading, Vec2::ZERO, 1.0, None);
+        assert_eq!((look.now.z, look.now.w), (0.0, 0.0));
+        // The shader throws drops for the rings it is told of and nothing else.
+        let shader = include_str!("flood.wesl");
+        assert_eq!(shader.matches("splash +=").count(), 1);
+        assert_eq!(shader.matches("drops(").count(), 2);
+        assert!(shader.contains("i < rings; i += 1u"));
+        assert!(shader.contains("splash += drops(ring, off, to_eye, away);"));
         // Nor does an actor that is not there (gone, or never was).
         assert_eq!(run(&mut wading, &practice, 9, 1.0), 0);
         // Out of hiding, it does.
         practice.hidden = Vec::new();
         assert!(run(&mut wading, &practice, 1, 1.0) > 0);
+        show(&mut look, &wading, Vec2::ZERO, 1.0, None);
+        assert!(look.now.z > 0.0 && look.now.w == 1.0);
+    }
+
+    #[test]
+    fn only_puddles_with_room_for_a_reflection_are_drawn() {
+        let water = cathedral().table().unwrap().water;
+        let kept = pools(water);
+        let wet = |all: &[u8]| all.iter().filter(|&&deep| deep > 0).count() as f32;
+        assert!(wet(&kept) > 0.9 * wet(water), "{}", wet(&kept));
+        assert_eq!(pools(&kept), kept);
+        let at = |x: f32, z: f32| {
+            let at = (Vec2::new(x, z) + HALF) / STEP;
+            at.y as usize * ACROSS + at.x as usize
+        };
+        assert!(kept[at(20.0, 1.0)] > 0 && kept[at(-6.3, 16.8)] > 0);
+        assert!(water[at(16.75, 28.5)] > 0 && kept[at(16.75, 28.5)] == 0);
     }
 
     /// Reduced weather gives nobody a clearer view: the same water, light and
@@ -666,7 +750,11 @@ mod tests {
         // Little of the dry floor is under them.
         let share = quads.len() as f32 * TILE * TILE / (4.0 * HALF.x * HALF.y);
         assert!(share < 0.8, "{share}");
-        for (k, _) in table.water.iter().enumerate().filter(|(_, d)| **d > 0) {
+        for (k, _) in pools(table.water)
+            .iter()
+            .enumerate()
+            .filter(|(_, d)| **d > 0)
+        {
             let at = Vec2::new((k % ACROSS) as f32, (k / ACROSS) as f32) * STEP - HALF;
             assert!(quads.iter().any(|(low, high)| {
                 (low[0]..=high[0]).contains(&at.x) && (low[2]..=high[2]).contains(&at.y)
