@@ -19,8 +19,16 @@ struct Air {
     mid: vec4<f32>,
     outer: vec4<f32>,
     // How far the plasma stands off the steel; how far an arc reaches, at least
-    // and at most (m, on a dagger); how many times a second each strikes.
+    // and at most (m, on a dagger); how many flashes a burst has.
     envelope: vec4<f32>,
+    // How long a flash is, the dark between two, the rest after the last (s),
+    // and how uneven that is.
+    burst: vec4<f32>,
+    // How much all arcs flash as one; how often a second one changes while it
+    // shows; how crooked it is; how long its limbs are.
+    arcs: vec4<f32>,
+    // How soft the glow is and how bright.
+    glow: vec4<f32>,
 };
 @group(3) @binding(0) var<uniform> air: Air;
 @group(3) @binding(1) var art: texture_2d<f32>;
@@ -117,7 +125,7 @@ fn on(p: Path, s: f32) -> vec3<f32> {
     let long = length(p.to - p.from_);
     let held = smoothstep(0.0, 0.1, s) * mix(smoothstep(1.0, 0.9, s), 1.0, p.free);
     let off = jag(s, 2.7, p.key) * 0.13 + jag(s, 6.0, p.snap) * 0.085 + jag(s, 13.0, p.snap + 3.0) * 0.05;
-    return mix(p.from_, p.to, s) + p.bow * (4.0 * s * (1.0 - s)) + off * long * held;
+    return mix(p.from_, p.to, s) + p.bow * (4.0 * s * (1.0 - s)) + off * long * held * air.arcs.z;
 }
 
 @vertex
@@ -135,16 +143,24 @@ fn vertex(v: Vertex) -> VertexOutput {
 
     let k = floor((v.card.x - SIDES) / PIECES);
     let piece = v.card.x - SIDES - k * PIECES;
-    let every = (1.0 + 0.17 * k) / max(air.envelope.w, 0.1);
-    let lives = min(0.2, every * 0.8);
-    let clock = globals.time + seed * 7.0 + k * 0.37;
+    // A burst: some flashes, then a rest, longer or shorter by chance. As one,
+    // all arcs of a blade read the same clock; else each has its own.
+    let beat = air.burst.x + air.burst.y;
+    let burst = air.envelope.w * beat - air.burst.y;
+    let every = burst + air.burst.z + 0.001;
+    let clock = globals.time + seed * 7.0 + k * 0.37 * every * (1.0 - air.arcs.x);
     let n = floor(clock / every) % 997.0;
     let key = k * 31.0 + seed + n * 3.17;
-    let age = (fract(clock / every) * every - rand(n, key + 9.0) * (every - lives)) / lives;
-    let tick = floor(clock * 24.0) % 997.0;
+    let late = mix(rand(n, key + 9.0), rand(n, seed + 9.0), step(0.5, air.arcs.x));
+    let since = fract(clock / every) * every - late * air.burst.w * air.burst.z;
+    // How far through a flash it is: under 0 or over 1 it is dark.
+    var age = -1.0;
+    if (since >= 0.0 && since < burst) { age = (since - floor(since / beat) * beat) / air.burst.x; }
+    let tick = floor(max(since, 0.0) * air.arcs.y) % 997.0;
     let snap = key + 5.0 + tick * 1.37;
 
-    let place = 0.05 + 0.88 * fract(k * 0.382 + rand(n, key + 1.0) * 0.6);
+    // Spread over the whole blade in every burst.
+    let place = 0.05 + 0.88 * fract(k * 0.618 + rand(n, seed + 1.0) + rand(n, key + 1.0) * 0.12);
     let cut = outline(place, v.middle_a, v.middle_b, v.half_a, v.half_b);
     // Mostly off an edge, a little toward the one eye or the other.
     let turn = (rand(n, key + 2.0) - 0.5) * 2.0;
@@ -161,7 +177,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         let there = clamp(place + select(0.3, -0.3, place > 0.6) * (0.6 + 0.8 * rand(n, key + 6.0)), 0.04, 0.96);
         let cut2 = outline(there, v.middle_a, v.middle_b, v.half_a, v.half_b);
         let down = v.heel + v.blade * there + edge * (cut2.x + hand * cut2.y * 0.5);
-        trunk = Path(steel, down, out_way * (cut.y + air.envelope.x * (0.25 + 0.6 * chance)) * grown * 0.8, key, snap, 0.0);
+        trunk = Path(steel, down, out_way * (cut.y * 0.8 + reach * 0.4), key, snap, 0.0);
     }
 
     var path = trunk;
@@ -176,7 +192,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         begin = 0.2 + 0.28 * limb + 0.16 * rand(n, key + 11.0 + limb);
         let root = on(trunk, begin);
         let way = normalize(normalize(root - steel + out_way * 0.01) + rand3(n, key + 13.0 + limb) * 0.9);
-        let far_ = max(length(trunk.to - trunk.from_) * 0.45, air.envelope.y * grown * 0.5) * (0.5 + 0.6 * rand(n, key + 15.0 + limb));
+        let far_ = max(length(trunk.to - trunk.from_) * 0.45, air.envelope.y * grown * 0.5) * (0.5 + 0.6 * rand(n, key + 15.0 + limb)) * air.arcs.w;
         path = Path(root, root + way * far_, vec3<f32>(0.0), key + 20.0 + limb, snap + 20.0 + limb, 1.0);
         thick = 0.5;
     }
@@ -215,8 +231,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
     out.at = vec4<f32>(at, begin + (s + step_ * u) * (1.0 - begin), 0.0);
-    // It gutters from beat to beat.
-    let power = mix(1.0, thick, 0.5) * clamp(max(ends.x, ends.y) / max(cores.x, cores.y), 0.3, 1.0) * (0.45 + 0.75 * rand(tick, key + 8.0));
+    let power = mix(1.0, thick, 0.5) * clamp(max(ends.x, ends.y) / max(cores.x, cores.y), 0.3, 1.0) * mix(0.55 + 0.6 * rand(tick, key + 8.0), 1.0, air.arcs.x);
     out.now = vec4<f32>(age, power, key, 0.0);
     out.parts = parts;
     out.size = vec4<f32>(run, cores, wide);
@@ -303,6 +318,7 @@ fn plasma(in: VertexOutput) -> vec3<f32> {
     let start = fract(52.9829189 * fract(dot(in.clip.xy, vec2<f32>(0.06711056, 0.00583715))));
     let t = globals.time * air.mid.w;
     let grown = stands / air.envelope.x;
+    let close = min(1.0, 0.04 / air.envelope.x);
     var outer = 0.0;
     var inner = 0.0;
     for (var k = 0; k < STEPS; k++) {
@@ -318,31 +334,32 @@ fn plasma(in: VertexOutput) -> vec3<f32> {
         let bent = (textureSampleLevel(art, art_sampler, on_it * 0.6 - vec2<f32>(t * 0.05, t * 0.22), 0.0).b - 0.5) * 0.22;
         let far = textureSampleLevel(art, art_sampler, on_it + vec2<f32>(bent, bent - t * 0.42), 0.0);
         let near = textureSampleLevel(art, art_sampler, on_it * 1.3 + vec2<f32>(bent + 0.37, bent - t * 1.15), 0.0);
-        let foot = smoothstep(-0.02, 0.05, s);
+        let foot = smoothstep(-0.28, 0.35, p.y / stands);
         let lick = smoothstep(0.3, 0.95, far.r * 0.75 + far.g * 0.35);
         let reach = 0.16 + 0.84 * lick;
         let o = max(1.0 - off / reach, 0.0);
-        outer += o * (0.12 + lick) * foot;
-        let reach2 = 0.10 + 0.45 * near.r;
+        // Even and soft, or in licks.
+        let even = (1.0 - off) * (1.0 - off) * (0.62 + 0.45 * far.b);
+        outer += mix(o * (0.12 + lick), even, air.glow.x) * foot;
+        // The inner keeps close to the steel however wide the glow is.
+        let reach2 = (0.10 + 0.45 * mix(near.r, 0.5 + 0.3 * near.b, air.glow.x * 0.7)) * close;
         let i = max(1.0 - off / reach2, 0.0);
-        inner += i * i * (0.15 + near.r * 0.8 + near.g * 0.9) * foot;
+        inner += i * i * mix(0.15 + near.r * 0.8 + near.g * 0.9, 0.75, air.glow.x * 0.7) * foot / close;
     }
     let much = hop / stands;
     outer *= much;
     inner *= much;
     // Where the inner is thickest it is white.
     let hot = inner * inner / (inner * inner + 0.35);
-    return air.outer.rgb * outer * 1.5 + air.mid.rgb * inner * 1.9 + air.core.rgb * air.core.w * hot * 0.13;
+    return air.outer.rgb * outer * 1.5 * air.glow.y + air.mid.rgb * inner * 1.9 + air.core.rgb * air.core.w * hot * 0.13;
 }
 
 fn arc(in: VertexOutput) -> vec3<f32> {
     let age = in.now.x;
     let far = in.at.z;
-    // It is there at once, strikes again, and breaks up from its far end.
-    let flash = exp(-age * 3.0);
-    let again = step(0.4, age) * exp(-(age - 0.4) * 6.0) * 0.8;
-    let left = 1.4 * (1.0 - smoothstep(0.55, 1.0, age));
-    let power = (flash + again + 0.1) * smoothstep(left, left - 0.3, far) * in.now.y * step(0.0, age) * step(age, 1.0);
+    // There at once, then it dies down, its fine ends first.
+    let left = 1.4 * (1.0 - smoothstep(0.6, 1.0, age));
+    let power = 1.15 * exp(-age * 1.3) * smoothstep(left, left - 0.3, far) * in.now.y * step(0.0, age) * step(age, 1.0);
     let along = clamp(in.at.x, 0.0, in.size.x);
     let away = length(in.at.xy - vec2<f32>(along, 0.0));
     let off = min(away / in.size.w, 1.0);

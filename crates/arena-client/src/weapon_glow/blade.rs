@@ -43,7 +43,7 @@ pub(crate) struct SurfaceUniform {
     /// The infusion's own numbers.
     extra: Vec4,
     /// [`Plasma::uniform`].
-    plasma: [Vec4; 4],
+    plasma: [Vec4; 7],
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]

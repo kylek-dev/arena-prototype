@@ -107,7 +107,7 @@ export function label(key: string): string {
 }
 
 /** What is counted: a fraction of one is refused by the engine. */
-const COUNTED = /(?:^|\.)(?:cards|arcs|count|strands)$/;
+const COUNTED = /(?:^|\.)(?:cards|arcs|arc_flashes|count|strands)$/;
 
 /** `text` with the number `key` of the infusion `id` set to `value`; the rest,
  * comments too, is as it was. */
@@ -176,7 +176,17 @@ function reach(key: string, was: number): [min: number, max: number] {
     "coat.plasma.arcs": [0, 24],
     "coat.plasma.arc_reach.0": [0, 2],
     "coat.plasma.arc_reach.1": [0, 2],
-    "coat.plasma.arc_rate": [0.1, 20],
+    "coat.plasma.arc_flashes": [1, 12],
+    "coat.plasma.arc_flash_seconds": [0.02, 2],
+    "coat.plasma.arc_gap_seconds": [0, 2],
+    "coat.plasma.arc_rest_seconds": [0, 10],
+    "coat.plasma.arc_rest_random": [0, 1],
+    "coat.plasma.arc_together": [0, 1],
+    "coat.plasma.arc_snap": [0, 60],
+    "coat.plasma.arc_jagged": [0, 4],
+    "coat.plasma.arc_branches": [0, 4],
+    "coat.plasma.glow_softness": [0, 1],
+    "coat.plasma.glow_brightness": [0, 10],
   };
   const share =
     /^(?:veil|grime|rag|cover|torn|dark|pulse\.0|light\.flicker|light\.at|(?:studs|orbit)\.(?:from|to|lean)|lean\.by|strike\.chance)$/;

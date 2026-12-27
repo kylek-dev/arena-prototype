@@ -397,16 +397,34 @@ pub(crate) struct Plasma {
     /// How far one reaches from the blade, at least and at most (m, on a
     /// dagger).
     pub arc_reach: [f32; 2],
-    /// How many times a second each strikes.
-    pub arc_rate: f32,
+    /// They come in bursts, a new pattern each time: how many flashes one
+    /// has, how long a flash lasts, the dark between two of them and the dark
+    /// after the last (s), and how uneven that rest is (0: a steady beat, 1:
+    /// from none to twice as long).
+    pub arc_flashes: u8,
+    pub arc_flash_seconds: f32,
+    pub arc_gap_seconds: f32,
+    pub arc_rest_seconds: f32,
+    pub arc_rest_random: f32,
+    /// 1: all arcs flash at once; 0: each on its own clock.
+    pub arc_together: f32,
+    /// How many times a second an arc changes its fine shape while it shows
+    /// (0: it holds), how crooked it is and how long its limbs are (1 as made).
+    pub arc_snap: f32,
+    pub arc_jagged: f32,
+    pub arc_branches: f32,
+    /// The glow round the blade: 0 in thin licks, 1 even and soft; and how
+    /// bright it is (1 as made).
+    pub glow_softness: f32,
+    pub glow_brightness: f32,
 }
 
 impl Plasma {
     /// As the shaders read it: core and its brightness, mid and the speed,
     /// outer and the arcs' thickness, then the envelope, the arcs' reach and
-    /// their rate.
-    pub(crate) fn uniform(plasma: Option<Self>) -> [Vec4; 4] {
-        plasma.map_or([Vec4::ZERO; 4], |p| {
+    /// flashes, and the rest in the order of the fields.
+    pub(crate) fn uniform(plasma: Option<Self>) -> [Vec4; 7] {
+        plasma.map_or([Vec4::ZERO; 7], |p| {
             [
                 Vec3::from(p.core_color).extend(p.core_hdr_intensity),
                 Vec3::from(p.mid_color).extend(p.scroll_speed),
@@ -415,8 +433,16 @@ impl Plasma {
                     p.blade_envelope_radius,
                     p.arc_reach[0],
                     p.arc_reach[1],
-                    p.arc_rate,
+                    f32::from(p.arc_flashes),
                 ),
+                Vec4::new(
+                    p.arc_flash_seconds,
+                    p.arc_gap_seconds,
+                    p.arc_rest_seconds,
+                    p.arc_rest_random,
+                ),
+                Vec4::new(p.arc_together, p.arc_snap, p.arc_jagged, p.arc_branches),
+                Vec4::new(p.glow_softness, p.glow_brightness, 0.0, 0.0),
             ]
         })
     }
@@ -908,7 +934,17 @@ fn check_more(
                 ("arcs", f32::from(plasma.arcs), 0.0, f32::from(MAX_ARCS)),
                 ("arc_reach", plasma.arc_reach[0], 0.0, 2.0),
                 ("arc_reach", plasma.arc_reach[1], 0.0, 2.0),
-                ("arc_rate", plasma.arc_rate, 0.1, 20.0),
+                ("arc_flashes", f32::from(plasma.arc_flashes), 1.0, 12.0),
+                ("arc_flash_seconds", plasma.arc_flash_seconds, 0.02, 2.0),
+                ("arc_gap_seconds", plasma.arc_gap_seconds, 0.0, 2.0),
+                ("arc_rest_seconds", plasma.arc_rest_seconds, 0.0, 10.0),
+                ("arc_rest_random", plasma.arc_rest_random, 0.0, 1.0),
+                ("arc_together", plasma.arc_together, 0.0, 1.0),
+                ("arc_snap", plasma.arc_snap, 0.0, 60.0),
+                ("arc_jagged", plasma.arc_jagged, 0.0, 4.0),
+                ("arc_branches", plasma.arc_branches, 0.0, 4.0),
+                ("glow_softness", plasma.glow_softness, 0.0, 1.0),
+                ("glow_brightness", plasma.glow_brightness, 0.0, 10.0),
                 (
                     "blade_envelope_radius",
                     plasma.blade_envelope_radius,

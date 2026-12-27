@@ -81,3 +81,4 @@ From reviewing the other fifteen in their first form. Some of what it names (ray
 - **Thunder Vein:** "is good". Accepted: leave it alone.
 - **Levin Edge**, dark steel with a white middle and a blue charge: "I liked it better with … covering the whole blade like a lightsaber … more green. And less blue … a light green." Made so; verdict awaited.
 - Say "ready to test, reload" first, as soon as something is on 8443.
+- **Levin Edge**, 2026-12-27: the edge of the glow "seem like they're thin lines": they want a soft glow round the whole blade. Lightning all at once, "flickering twice, and then nothing, no lightning for a few beats", a new pattern each time, and sliders for it.
