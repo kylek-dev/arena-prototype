@@ -1,6 +1,6 @@
 # ADR 0203: The Drowned Cathedral
 
-Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); sizes, the eight columns and the low bell accepted by the user 2026-12-27 after walking the grey map; the look (below) pending the user's review. Not in the queue until they accept it. Rules, protocol and combat numbers unchanged by this record.
+Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); sizes, the eight columns and the low bell accepted by the user 2026-12-27 after walking the grey map; the look (below) played by the user 2026-12-27 ("the drowned cathedral looks amazing"), who asked for a bell that can be heard. Not in the queue until they say so. Rules, protocol and combat numbers unchanged by this record.
 
 ## Context
 
@@ -70,4 +70,4 @@ Films of six places in both builds, the camera still: nothing solid flickers; on
 
 ## Open
 
-The user's review of the look in the game. The plan also asks for the sides to be drawn at random once the window's light makes them differ.
+Whether it enters the queue: the user's word. The plan also asks for the sides to be drawn at random once the window's light makes them differ.

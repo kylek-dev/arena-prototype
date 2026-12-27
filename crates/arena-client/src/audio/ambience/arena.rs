@@ -191,7 +191,7 @@ mod tests {
             heard.extend_from_slice(ambience.storm(cathedral(), DT, frame / 2));
         }
         assert_eq!(count(&heard, LOOP, None), arena.beds.len());
-        assert_eq!(count(&heard, STEP, Some(arena.toll.0)), 6);
+        assert_eq!(count(&heard, STEP, Some(arena.toll.0)), (17_999 / TOLL_EVERY) as usize);
         let thunder: usize = arena
             .thunder
             .iter()
@@ -251,9 +251,12 @@ mod tests {
         let arena = &data.arenas[0];
         let most = factor(-53.0 - data.file.stored_db);
         let beds = arena.beds.iter().map(|bed| bed.1);
-        for gain in beds.chain([arena.toll.1, arena.thunder_gain]) {
+        for gain in beds.chain([arena.thunder_gain]) {
             assert!(gain < most);
         }
+        // The bell is to be heard (the user, 2026-12-27), but over no cue of
+        // one's own.
+        assert!(arena.toll.1 <= factor(-47.0 - data.file.stored_db) * 1.001);
     }
 
     #[test]

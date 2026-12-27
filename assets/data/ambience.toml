@@ -178,7 +178,8 @@ areas = { yard = "dirt", craft-yard = "dirt", tourney-field = "dirt" }
 # floor and for everyone, so nothing here tells a player anything; and all of
 # it is quieter than any spell: the quietest cue measures -47 for one's own and
 # -50 for another player's, close by (loudest 400 ms, at the end of the chain),
-# the loudest moment here about -54.
+# the loudest moment here about -54, but for the bell: seldom and low, it may be
+# as loud as the quietest cue.
 [arenas.drowned-cathedral]
 # Loops that never stop: a sound and its level.
 beds = [
@@ -200,4 +201,4 @@ softer_db = 5.0
 # also sends its ring over the water), so all hear it at once.
 [arenas.drowned-cathedral.toll]
 sound = "ambience/toll"
-level_db = -54.0
+level_db = -47.0

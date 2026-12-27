@@ -52,7 +52,7 @@ const JUMPED: f32 = 1.0;
 
 /// How often the bell tolls (ticks of the match), and how long its ring
 /// runs before it is gone (s).
-pub(crate) const TOLL_EVERY: u64 = 90 * arena_sim::TICKS_PER_SECOND;
+pub(crate) const TOLL_EVERY: u64 = 60 * arena_sim::TICKS_PER_SECOND;
 const TOLL_SECS: f32 = 9.0;
 
 /// Seconds since the bell last tolled, by the match's own ticks so that
