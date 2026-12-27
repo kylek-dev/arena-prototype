@@ -728,6 +728,8 @@ every file from them, and nothing else goes in:
 | `drowned-window.jpg`, `-normal` | drowned-window-1 | cropped to the glass, light evened, the wall outside replaced by plain lead; normals from the lead lines |
 | `bell-bronze.jpg`, `-normal`, `-data` | bell-bronze-3 | edges evened, reduced to three quarters; normals, roughness and metal from the colours |
 | `bell-band.jpg`, `-normal`, `-data` | bell-band-1 | cropped between the two rims, edges evened left to right, one cut-off star tip painted out from the bronze beside it; normals, roughness and metal from the colours |
+| `waterline.png` | decal-waterline-1 | six stains taken off their white, darkened for black stone, faded at the ends, a ruled pale line in two of them closed over |
+| `weed.png` | weed-loose-1, weed-loose-3 | forty pieces cut off their magenta, its glow taken out of the colours, darkened, each in a cell of its own |
 
 ## Procedural scenery textures (2026-12-01)
 
