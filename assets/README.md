@@ -695,6 +695,21 @@ both) and nothing of it is used: concepts
 
 **Status:** in use for review; not yet accepted in the browser.
 
+## The Drowned Cathedral (2026-12-27)
+
+Texture sets of the arena map, in `arenas/drowned-cathedral/textures/`. The
+pictures were made by the user with Google Gemini, on their own subscription,
+on 2026-12-27, from written prompts without reference pictures; they are kept
+outside the repository. `scripts/arenas/convert_cathedral_textures.py` derives
+every file from them, and nothing else goes in:
+
+| Files | From | What was done |
+| --- | --- | --- |
+| `drowned-floor.jpg`, `-normal`, `-data` | drowned-floor-1 | edges evened so it tiles, broad tone and mineral lines calmed; normals and roughness worked out from the colours, with drawn noise for the wet film |
+| `drowned-window.jpg`, `-normal` | drowned-window-1 | cropped to the glass, light evened, the wall outside replaced by plain lead; normals from the lead lines |
+| `bell-bronze.jpg`, `-normal`, `-data` | bell-bronze-3 | edges evened, reduced to three quarters; normals, roughness and metal from the colours |
+| `bell-band.jpg`, `-normal`, `-data` | bell-band-1 | cropped between the two rims, edges evened left to right, one cut-off star tip painted out from the bronze beside it; normals, roughness and metal from the colours |
+
 ## Procedural scenery textures (2026-12-01)
 
 `assets/textures/scenery/*.jpg` (stone, masonry, cobbles, roof tiles, slate,
