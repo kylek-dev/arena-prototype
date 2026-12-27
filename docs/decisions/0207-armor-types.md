@@ -30,6 +30,15 @@ Every class gets a starting set of gear. Players should tell classes apart by ou
 
 Picked by the user on 2026-12-27, each with a head piece: Gladiator "Pitwarden", Sunwarden "Ashen Penitent", Tidesinger "Drowned Bell", Nightblade "Hushed Hide", Wildkeeper "Barkhide", PlagueDoctor "Pestwarden", Bloodbinder "Red Oath", Necromancer "Gravekeeper", Riftcaller "Seamcutter". The names are working names. The pictures were made with Meshy (nano-banana-pro) and are kept outside Git.
 
+## Every slot can be hidden
+
+Decided by the user on 2026-12-27: a player can set each armor slot to "hidden", not only the head. The item stays worn; only its look is gone. So:
+
+- Hidden is a setting per slot, kept apart from what is worn, saved with the character's look and seen by everyone.
+- Every piece must look right with any other piece hidden: it closes its own edges and never relies on a neighbor to cover a hole. The body's base clothing shows underneath.
+- A piece hides only the body parts it covers itself, so hiding it brings them back (hair and ears under a helmet too).
+- A set is checked with each slot hidden in turn.
+
 ## Consequences
 
 Cloth comes last because long robes must move with the legs, which the character kits cannot do yet. Which types a class may wear in a later wardrobe is not decided here.
