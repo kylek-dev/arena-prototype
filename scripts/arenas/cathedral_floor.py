@@ -1,0 +1,359 @@
+"""The Drowned Cathedral's floor, and the table of its heights.
+
+A part of `build_arena.py`. The floor is worn slabs of differing sizes over
+a bed of silt: dry along the aisles and round the columns, sunk where the
+water stands. Half of it is laid out and turned half round for the other,
+so both teams fight over the same ground.
+
+The same run writes `assets/arenas/drowned-cathedral/floor-heights.bin`,
+which the client draws bodies and ground marks by (`arena_scene/ground.rs`)
+and floods the floor by (`flood.rs`): two planes of 353 x 257 bytes, one a
+25 cm step, x running first from the west, z from the north.
+ 1. How high a sole stands, in millimetres, signed: -120 to 30, no steeper
+    than 1 in 5, taken from the slabs below.
+ 2. How deep the water is over the stone, in millimetres, reaching a step
+    under the slabs that hold it in, whose own edges draw the shore.
+
+Game metres here (x east, z south); Blender's y is -z.
+"""
+
+import math
+import random
+from pathlib import Path
+
+import bpy
+import numpy as np
+
+import build_procedural_building as hub
+
+ROOT = Path(__file__).resolve().parents[2]
+HEIGHTS = ROOT / "assets/arenas/drowned-cathedral/floor-heights.bin"
+
+HALF_X, HALF_Z, STEP = 44.0, 32.0, 0.25
+# The floor runs this far under the walls.
+UNDER = 0.6
+SURFACE, BED = -0.03, -0.12
+LOWEST, HIGHEST = -0.12, 0.03
+STEEPEST = 0.19
+# The start rooms' floors: the south one, the north one its half turn.
+ROOM = (-26.6, 32.0 + UNDER, -15.4, 43.6)
+COLUMNS = [(x, z) for x in (-30.0, -12.0, 12.0, 30.0) for z in (-15.0, 15.0)]
+POOLS = [(x, z, 5.0, 4.0) for x in (-38.0, 38.0) for z in (-26.0, 26.0)]
+
+STONE, SILT = hub.DRESSED, hub.CLOTH
+hub.PALETTES["drowned-floor"] = {**hub.PALETTES["minster"], "dressed": (82, 84, 90), "cloth": (54, 52, 48)}
+
+
+def half(x, z):
+    """The same place on the half that is laid out."""
+    return (-x, -z) if z < 0 else (x, z)
+
+
+def lattice(i, j, seed):
+    n = (i * 374761393 + j * 668265263 + seed * 2147483647) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1274126177) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFFFF) / 0x7FFFFF - 1.0
+
+
+def noise(x, z, seed):
+    """Smooth, -1 to 1, about one hill a metre."""
+    i, j = math.floor(x), math.floor(z)
+    u, v = x - i, z - j
+    u, v = u * u * (3 - 2 * u), v * v * (3 - 2 * v)
+    a = lattice(i, j, seed) * (1 - u) + lattice(i + 1, j, seed) * u
+    c = lattice(i, j + 1, seed) * (1 - u) + lattice(i + 1, j + 1, seed) * u
+    return a * (1 - v) + c * v
+
+
+def flooded(x, z):
+    """Metres into the water from its shore, less than 0 on dry ground."""
+    x, z = half(x, z)
+    ragged = 1.1 * noise(x * 0.13, z * 0.13, 1) + 0.8 * noise(x * 0.42, z * 0.42, 2)
+    most = 7.2 + ragged - z
+    for px, pz, hx, hz in POOLS:
+        dx, dz = abs(x - px) - hx + 1.6, abs(z - pz) - hz + 1.6
+        out = math.hypot(max(dx, 0), max(dz, 0)) + min(max(dx, dz), 0)
+        most = max(most, 1.6 - out + 0.8 * ragged)
+    # The ways out of the gates and the columns' feet stay dry.
+    for cx, cz in COLUMNS:
+        most = min(most, math.hypot(x - cx, z - cz) - 3.4)
+    return min(most, math.hypot(max(-26.5 - x, x + 15.5, 0), max(25.0 - z, 0)))
+
+
+def dry_top(x, z):
+    return max(-0.009, min(0.021, 0.006 + 0.012 * noise(x * 0.11, z * 0.11, 3) + 0.006 * noise(x * 0.35, z * 0.35, 4)))
+
+
+def bed(x, z):
+    """The silt the slabs lie in: it shows in their joints, and is the
+    floor of the pools."""
+    w = flooded(x, z)
+    x, z = half(x, z)
+    share = max(0.0, min(1.0, (w + 1.1) / 0.9))
+    return -0.052 + (BED - 0.004 + 0.052 + 0.004 * noise(x * 0.6, z * 0.6, 5)) * share
+
+
+class Slab:
+    """A slab: its rectangle, the height of its middle and how it leans."""
+
+    def __init__(self, rect, top, lean, fate, deep, wet):
+        self.rect, self.top, self.lean, self.fate, self.deep, self.wet = rect, top, lean, fate, deep, wet
+
+    def height(self, x, z):
+        x0, z0, x1, z1 = self.rect
+        return self.top + self.lean[0] * (x - (x0 + x1) / 2) + self.lean[1] * (z - (z0 + z1) / 2)
+
+
+def laid():
+    """The slabs of the southern half; a missing one is left out."""
+    rng = random.Random(1931)
+    slabs = []
+
+    def lay(x0, z0, x1, z1):
+        x, z = (x0 + x1) / 2, (z0 + z1) / 2
+        w = flooded(x, z)
+        near = max(flooded(*p) for p in ((x0, z0), (x1, z0), (x1, z1), (x0, z1), (x, z)))
+        draw, fate = rng.random(), rng.random()
+        lean = [rng.uniform(-1, 1), rng.uniform(-1, 1)]
+        reach = max(x1 - x0, z1 - z0)
+        doorway = z > 29.5 and -28 < x < -14
+        if doorway:
+            top, most = -0.004 + rng.uniform(-0.002, 0.002), 0.001
+        elif w > 0:
+            if draw < 0.3:
+                return
+            if draw > 0.93 and w < 2.6:
+                top, most = rng.uniform(-0.045, -0.012), 0.012
+            else:
+                top, most = rng.uniform(-0.108, -0.096), 0.005
+        elif near > -0.9 and draw < 0.4:
+            top, most = rng.uniform(-0.044, -0.022), 0.01
+        elif draw > 0.98:
+            return
+        else:
+            top, most = dry_top(x, z) + rng.uniform(-0.004, 0.004), 0.004 if draw > 0.12 else 0.011
+        lean = [2 * most * g / reach for g in lean]
+        spare = HIGHEST - 0.001 - top - abs(lean[0]) * (x1 - x0) / 2 - abs(lean[1]) * (z1 - z0) / 2
+        slabs.append(Slab((x0, z0, x1, z1), top + min(0.0, spare), lean, fate, near > -1.6, w > 0))
+
+    def courses(x_from, z_from, x_to, z_to):
+        z = z_from
+        while z < z_to - 0.01:
+            end = z + rng.uniform(1.15, 2.15)
+            if z_to - end < 1.0:
+                end = z_to
+            x = x_from
+            while x < x_to - 0.01:
+                far = x + rng.uniform(1.2, 2.9) * (0.7 if x == x_from else 1.0)
+                if x_to - far < 0.9:
+                    far = x_to
+                if rng.random() < 0.2 and end - z > 1.5:
+                    cut = z + (end - z) * rng.uniform(0.38, 0.62)
+                    lay(x, z, far, cut)
+                    lay(x, cut, far, end)
+                else:
+                    lay(x, z, far, end)
+                x = far
+            z = end
+
+    courses(-HALF_X - UNDER, 0.0, HALF_X + UNDER, HALF_Z + UNDER)
+    courses(*ROOM)
+    return slabs
+
+
+def outlines(rng, slab):
+    """The pieces a slab is in, each a ring of (x, z), and how much lower
+    each lies: whole, cracked across, a corner gone, its edges chipped."""
+    gap = 0.008
+    x0, z0, x1, z1 = slab.rect
+    x0, z0, x1, z1 = x0 + gap, z0 + gap, x1 - gap, z1 - gap
+    if slab.fate < 0.15:
+        a, c, kink, g = rng.uniform(0.28, 0.72), rng.uniform(0.28, 0.72), rng.uniform(-0.12, 0.12), 0.006
+        # Across its length.
+        turn = z1 - z0 > x1 - x0
+        if turn:
+            x0, z0, x1, z1 = z0, x0, z1, x1
+        u, v = x0 + (x1 - x0) * a, x0 + (x1 - x0) * c
+        m = ((u + v) / 2 + kink, (z0 + z1) / 2 + rng.uniform(-0.15, 0.15))
+        pieces = [[(x0, z0), (u - g, z0), (m[0] - g, m[1]), (v - g, z1), (x0, z1)], [(u + g, z0), (x1, z0), (x1, z1), (v + g, z1), (m[0] + g, m[1])]]
+        if turn:
+            pieces = [[(z, x) for x, z in p] for p in pieces]
+        return [(pieces[0], 0.0), (pieces[1], rng.uniform(0.002, 0.007))]
+    ring = [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
+    if slab.fate < 0.3:
+        k, c, d = rng.randrange(4), rng.uniform(0.12, 0.4), rng.uniform(0.12, 0.4)
+        p, before, after = ring[k], ring[k - 1], ring[(k + 1) % 4]
+        toward = lambda q, by: tuple(a + (b - a) * by / math.dist(p, q) for a, b in zip(p, q))
+        a, e = toward(before, c), toward(after, d)
+        middle = tuple((s + t) / 2 + 0.25 * (o - (s + t) / 2) * rng.uniform(-1, 1) for s, t, o in zip(a, e, p))
+        ring[k:k + 1] = [a, middle, e]
+    elif slab.fate < 0.62:
+        # A bite out of an edge or two.
+        cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
+        for k in sorted(rng.sample(range(4), rng.randrange(1, 3)), reverse=True):
+            p, q = ring[k], ring[(k + 1) % 4]
+            s, wide, bite = rng.uniform(0.25, 0.75), rng.uniform(0.06, 0.16), rng.uniform(0.02, 0.07)
+            on = lambda t, b: tuple(a + (e - a) * t + (c - (a + e) / 2) * b / math.dist(((p[0] + q[0]) / 2, (p[1] + q[1]) / 2), (cx, cz))
+                                    for a, e, c in zip(p, q, (cx, cz)))
+            ring[k + 1:k + 1] = [on(s - wide, 0), on(s + wide * rng.uniform(-0.6, 0.6), bite), on(s + wide, 0)]
+    return [(ring, 0.0)]
+
+
+def stone(b, ring, height, deep, wet, turned):
+    """A slab's piece: its top, the worn slope round it, and where it holds
+    water in, its side down to the bed."""
+    n = len(ring)
+    area = sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(n))
+    if area < 0:
+        ring = ring[::-1]
+    edge = 0.02
+    inner = []
+    for i, p in enumerate(ring):
+        a, d = ring[i - 1], ring[(i + 1) % n]
+        e = ((p[0] - a[0]), (p[1] - a[1]))
+        f = ((d[0] - p[0]), (d[1] - p[1]))
+        le, lf = math.hypot(*e), math.hypot(*f)
+        # Inward of each side, the ring going round with its middle on the left.
+        ne, nf = (-e[1] / le, e[0] / le), (-f[1] / lf, f[0] / lf)
+        s = edge / max(0.4, 1 + ne[0] * nf[0] + ne[1] * nf[1])
+        inner.append((p[0] + (ne[0] + nf[0]) * s, p[1] + (ne[1] + nf[1]) * s))
+    s = -1 if turned else 1
+    bm = b.bm
+    b.count += 1
+    at = lambda p, y: bm.verts.new((s * p[0], -s * p[1], y))
+    rings = [[at(p, height(*p)) for p in inner]]
+    if deep and not wet:
+        rings.append([at(p, height(*p) - 0.013) for p in ring])
+        rings.append([at(p, BED - 0.03) for p in ring])
+    else:
+        rings.append([at(p, height(*p) - (0.035 if wet else 0.065)) for p in ring])
+    faces = [bm.faces.new(rings[0])]
+    for upper, lower in zip(rings, rings[1:]):
+        faces += [bm.faces.new((upper[i], upper[(i + 1) % n], lower[(i + 1) % n], lower[i])) for i in range(n)]
+    middle = [sum(p[k] for p in ring) / n * (s if k == 0 else -s) for k in (0, 1)]
+    for k, face in enumerate(faces):
+        face.normal_update()
+        c = face.calc_center_median()
+        out = face.normal.z if k == 0 or abs(face.normal.z) > 0.05 else face.normal.x * (c.x - middle[0]) + face.normal.y * (c.y - middle[1])
+        if out < 0:
+            face.normal_flip()
+    b.tag(faces, STONE)
+
+
+def silt(b, x0, z0, x1, z1, cell):
+    nx, nz = math.ceil((x1 - x0) / cell), math.ceil((z1 - z0) / cell)
+    b.count += 1
+    points = [[b.bm.verts.new((x, -z, bed(x, z) if abs(z) < HALF_Z + UNDER else -0.052))
+               for x in np.linspace(x0, x1, nx + 1)] for z in np.linspace(z0, z1, nz + 1)]
+    faces = [b.bm.faces.new((points[j][i], points[j + 1][i], points[j + 1][i + 1], points[j][i + 1])) for j in range(nz) for i in range(nx)]
+    for face in faces:
+        face.normal_update()
+        if face.normal.z < 0:
+            face.normal_flip()
+        face.smooth = True
+    b.tag(faces, SILT)
+
+
+# ------------------------------------------------------------- the table
+
+
+def heights(slabs):
+    """The two planes of the table, from the slabs as they are laid."""
+    fine = 0.125
+    xs = np.arange(-HALF_X, HALF_X + fine / 2, fine)
+    zs = np.arange(-HALF_Z, HALF_Z + fine / 2, fine)
+    raw = np.array([[bed(x, z) for x in xs] for z in zs])
+    on_stone = np.zeros(raw.shape, dtype=bool)
+    for slab in slabs:
+        x0, z0, x1, z1 = slab.rect
+        for s in (1, -1):
+            i = np.flatnonzero((s * xs >= x0) & (s * xs <= x1))
+            j = np.flatnonzero((s * zs >= z0) & (s * zs <= z1))
+            if len(i) and len(j):
+                here = slab.height(s * xs[i][None, :], s * zs[j][:, None])
+                raw[np.ix_(j, i)] = np.maximum(raw[np.ix_(j, i)], here)
+                on_stone[np.ix_(j, i)] |= not slab.wet
+    # Half a turn leaves it as it is, to the last bit.
+    raw = np.maximum(raw, raw[::-1, ::-1])
+
+    def spread(values, reach, how):
+        padded = np.pad(values, reach, mode="edge")
+        views = [padded[reach + dj:reach + dj + values.shape[0], reach + di:reach + di + values.shape[1]]
+                 for dj in range(-reach, reach + 1) for di in range(-reach, reach + 1)]
+        return how(np.stack(views), axis=0)
+
+    # A sole meets the slabs about it, not one point of them.
+    dry = raw > SURFACE - 0.004
+    share = spread(dry.astype(float), 2, np.mean)
+    level = np.where(dry, spread(np.where(dry, raw, 0.0), 2, np.mean) / np.maximum(share, 1e-6), raw)
+    level = level[::2, ::2]
+    table = level.copy()
+    reach = 4
+    padded = np.pad(level, reach, mode="constant", constant_values=-1.0)
+    for dj in range(-reach, reach + 1):
+        for di in range(-reach, reach + 1):
+            moved = padded[reach + dj:reach + dj + level.shape[0], reach + di:reach + di + level.shape[1]]
+            table = np.maximum(table, moved - STEEPEST * STEP * math.hypot(di, dj))
+    table = np.clip(table, LOWEST, HIGHEST)
+    depth = spread(np.maximum(SURFACE - raw, 0.0), 2, np.max)[::2, ::2]
+    wet = raw < SURFACE
+    off = (np.repeat(np.repeat(table, 2, 0), 2, 1)[:raw.shape[0], :raw.shape[1]] - raw)[on_stone & dry]
+    print(f"FLOOR water covers {100 * wet.mean():.1f} % of it; a sole on dry stone is off by"
+          f" {1000 * np.percentile(off, 1):.0f} to {1000 * np.percentile(off, 99):.0f} mm (98 in 100)")
+    return np.round(table * 1000).astype(np.int8), np.round(np.minimum(depth, 0.25) * 1000).astype(np.uint8)
+
+
+def tone(x, y):
+    """How light the floor is at a place (Blender x, y): dark where it is
+    wet, under the walls and at the columns' feet."""
+    z = -y
+    w = flooded(x, z) if abs(z) < HALF_Z + UNDER else -9.0
+    grain = 0.5 * noise(x * 0.9, z * 0.9, 6) + 0.5 * noise(x * 2.3, z * 2.3, 7)
+    damp = max(0.0, min(1.0, (w + 1.7 + 0.8 * grain) / 1.3))
+    light = 1.0 - 0.5 * damp + 0.1 * noise(x * 0.12, z * 0.12, 8)
+    foot = min(HALF_X - abs(x), HALF_Z - abs(z) if not (-26 < math.copysign(1, z) * x < -16) else 9.0)
+    for cx, cz in COLUMNS:
+        foot = min(foot, math.hypot(x - cx, z - cz) - 2.4)
+    foot = min(foot, math.hypot(x, z) - 3.6)
+    return light * (0.62 + 0.38 * max(0.0, min(1.0, (foot + 0.1) / 1.1)))
+
+
+def floor():
+    slabs = laid()
+    planes = heights(slabs)
+    HEIGHTS.write_bytes(b"".join(p.tobytes() for p in planes))
+    b = hub.Builder()
+    for turned in (False, True):
+        rng = random.Random(77)
+        for slab in slabs:
+            for ring, lower in outlines(rng, slab):
+                stone(b, ring, lambda x, z: slab.height(x, z) - lower, slab.deep, slab.wet, turned)
+    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.13)
+    x0, z0, x1, z1 = ROOM
+    silt(b, x0, z0, x1, z1, 4.0)
+    silt(b, -x1, -z1, -x0, -z0, 4.0)
+    return b, [], 0.0, {}
+
+
+def finish():
+    """After the bake, which puts its ground over this floor and so blackens
+    it: open sky, its hollows being in `tone`. Worker D's loose weed and
+    slate go here, as (sheet, pieces) for the hub's `decal_layer`."""
+    for image in bpy.data.images:
+        if image.name.endswith("-occlusion"):
+            image.pixels.foreach_set(np.ones(len(image.pixels), dtype=np.float32))
+            image.pack()
+    return []
+
+
+PARTS = {
+    "floor": {
+        "design": floor,
+        "palette": "drowned-floor",
+        "sets": {"dressed": "plain-stone", "cloth": "yard-ground"},
+        "wear": tone,
+        "occlusion_size": 256,
+        "scatter": finish,
+        "drape": None,
+    },
+}

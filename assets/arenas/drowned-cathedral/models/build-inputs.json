@@ -1,0 +1,28 @@
+{
+ "floor": {
+  "inputs": "accf7a34f7bc436fa8e72e14fb16f1782cf6dc19a20ede775877c296130b6efb",
+  "glb": "bf7013e5a6238fc21e58d48b388ad40e845e608198f2ee666d243bf09715063f",
+  "files": {
+   "assets/hub/textures/black-stone-normal.jpg": "fda8c050b9c50346551e3d9ab3e2de226ea8f32939ff4c900af83ad847c97e07",
+   "assets/hub/textures/black-stone.jpg": "bb18faa12fd92092e65f0935f9f80b8451cbabb9e91ff754817eb8cfb7b305a9",
+   "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
+   "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
+   "assets/hub/textures/buildings/gold-filigree-normal.jpg": "d0255ec31ff99a559b17d7a5bb58344062ecefa29ccc62f4c3e286c1433e9aaa",
+   "assets/hub/textures/buildings/gold-filigree.jpg": "db9c795dc15cf3601f0783d1d5448a02ac7932482fcd31a382f79df691898c13",
+   "assets/hub/textures/buildings/oak-planks-normal.jpg": "fa1040b8a803cc06502397c6f254c75e9a208e3f233dfb8bc32be233bae30240",
+   "assets/hub/textures/buildings/oak-planks.jpg": "b358397992e0d1eec87924defd0f8038b72a48133027a56765186964a921dfcc",
+   "assets/hub/textures/buildings/plain-stone-normal.jpg": "0b5e82d751301ab022a1c796f972ab72531dbc8d4c97e1a7ae12ea6f76e0812e",
+   "assets/hub/textures/buildings/plain-stone.jpg": "992298eba26ba9c34c2c839d4d9ac070aa6e25e17ce935b5930b733edc96dc22",
+   "assets/hub/textures/buildings/plaster-normal.jpg": "62b0401e1d86ead33249015adb5e18922db122d71ca1de8a363d44cefea5c631",
+   "assets/hub/textures/buildings/plaster.jpg": "26a985f90183d66e5f11432de198babb3e4babce36d322cbfea685d292889c76",
+   "assets/hub/textures/buildings/trim-stone-normal.jpg": "d735c5af2c7d937a8d956f0d495e4d53b64877f7f103ef374811104d26204ce5",
+   "assets/hub/textures/buildings/trim-stone.jpg": "2b0c46b49cbac0f1b979bff31a1a297132566cfd89f293d651e09bd6d4def239",
+   "assets/hub/textures/buildings/yard-ground-normal.jpg": "53bc5cfe65f1b0ac99b0a5088695071388ae88120cdb93351aea56848ad212e3",
+   "assets/hub/textures/buildings/yard-ground.jpg": "4da6e0bd90d945277b52ebb8865bc394603be14f3f56632e5393e5fa13454554",
+   "assets/textures/scenery/iron-normal.jpg": "7c765e7d66ae489dbb35e3ca02c79439d3e5350a00f3465e955ebf7bdbf7e379",
+   "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
+   "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
+   "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
+  }
+ }
+}
