@@ -131,9 +131,11 @@ def lay_stone(obj, rows):
     shade_feet(obj)
 
 
-def base_and_cap(b, x, y, r, z0, z1, n=10, rings=()):
-    """A shaft with a moulded foot and a bell capital."""
-    tube(b, x, y, r * 1.5, r * 1.42, z0, z0 + r * 0.6, n=n, ends="t")
+def base_and_cap(b, x, y, r, z0, z1, n=10, rings=(), sink=0.0, under=False):
+    """A shaft with a moulded foot and a bell capital. The foot goes on down
+    by `sink`, into stone that slopes away under it; `under` closes one that
+    hangs free."""
+    tube(b, x, y, r * 1.5, r * 1.42, z0 - sink, z0 + r * 0.6, n=n, ends="tb" if under else "t")
     tube(b, x, y, r * 1.3, r * 1.05, z0 + r * 0.55, z0 + r * 1.1, n=n, ends="t")
     tube(b, x, y, r, r, z0 + r, z1 - r * 2.0, n=n, ends="")
     for z in rings:
@@ -173,8 +175,9 @@ def broken(u0, u1, height, rng, rough=1.0, course=COURSE, coarse=1.0):
     return points
 
 
-def crest(b, f, points, t0, t1, rng, share=0.45, material=WALL):
-    """Single stones still lying on a broken top, no two alike."""
+def crest(b, f, points, t0, t1, rng, share=0.45, material=WALL, gaps=()):
+    """Single stones still lying on a broken top, no two alike; none over the
+    `gaps` (from, to), where an opening has taken the wall away."""
     for (a, p), (c, q) in zip(points, points[1:]):
         if c - a < 0.34 or abs(p - q) > 0.12 or rng.random() > share:
             continue
@@ -183,8 +186,11 @@ def crest(b, f, points, t0, t1, rng, share=0.45, material=WALL):
         at = lambda x, y: (u + x - lean * y, z + y + lean * x)
         bite = rng.uniform(0.0, 0.16)
         front = t1 - rng.uniform(0.02, 0.35)
-        f.prism(b, [at(-wide, 0), at(wide, 0), at(wide * rng.uniform(0.8, 1.0), high - bite), at(wide * 0.3, high), at(-wide * rng.uniform(0.75, 1.0), high * rng.uniform(0.8, 1.0))],
-                max(t0 + 0.05, front - rng.uniform(0.5, 1.1)), front, material, bevel=0.03)
+        outline = [at(-wide, 0), at(wide, 0), at(wide * rng.uniform(0.8, 1.0), high - bite), at(wide * 0.3, high), at(-wide * rng.uniform(0.75, 1.0), high * rng.uniform(0.8, 1.0))]
+        back = max(t0 + 0.05, front - rng.uniform(0.5, 1.1))
+        # Only now, so that a gap leaves the other stones as they were.
+        if not any(u + wide > low and u - wide < end for low, end in gaps):
+            f.prism(b, outline, back, front, material, bevel=0.03)
 
 
 def lerp(points):
@@ -314,19 +320,19 @@ def column():
     for k in range(6):
         a = math.pi / 3 * k
         x, y = 1.62 * math.cos(a), 1.62 * math.sin(a)
-        base_and_cap(b, x, y, 0.42, 2.55, 24.7, n=14, rings=rings)
+        base_and_cap(b, x, y, 0.42, 2.55, 24.7, n=14, rings=rings, sink=0.2)
         leaves(b, x, y, 0.43, 23.8, 6, 0.42, a)
         leaves(b, x, y, 0.5, 24.06, 6, 0.4, a + math.pi / 6)
         a += math.pi / 6
         x, y = 1.55 * math.cos(a), 1.55 * math.sin(a)
         if k == 4:
             # One slender shaft has lost its middle length, ring to ring.
-            tube(b, x, y, 0.4, 0.38, 2.55, 2.71, n=10, ends="t")
+            tube(b, x, y, 0.4, 0.38, 2.35, 2.71, n=10, ends="t")
             tube(b, x, y, 0.27, 0.27, 2.7, 9.74, n=10, ends="t")
             tube(b, x, y, 0.27, 0.2, 9.7, 10.3, n=10, ends="t")
-            base_and_cap(b, x, y, 0.27, 17.2, 24.68, n=10)
+            base_and_cap(b, x, y, 0.27, 17.2, 24.68, n=10, under=True)
         else:
-            base_and_cap(b, x, y, 0.27, 2.55, 24.68, n=10, rings=rings)
+            base_and_cap(b, x, y, 0.27, 2.55, 24.68, n=10, rings=rings, sink=0.2)
         leaves(b, x, y, 0.28, 24.13, 5, 0.38, a)
     b.solid(hexagon(2.42, 24.66), Z * 0.16, DRESSED, bevel=0.03)
     b.solid(hexagon(2.36, 24.8), Z * 0.17, DRESSED, bevel=0.05)
@@ -349,7 +355,7 @@ def basket():
     middle of a column's flat face (y = 0 that face, -y out of it)."""
     b = Builder()
     out = -0.72
-    b.box((-0.13, 0.2, 2.75), (0.13, 0.34, 4.2), IRON, bevel=0.012)
+    b.box((-0.13, 0.2, 2.75), (0.13, 0.46, 4.2), IRON, bevel=0.012)
     for z in (2.9, 4.05):
         b.box((-0.34, 0.16, z - 0.05), (0.34, 0.3, z + 0.05), IRON, bevel=0.01)
     # The arm springs from the plate, dips under the basket and curls up.
@@ -676,9 +682,7 @@ def lay_aisles(obj, rows):
     def hidden(at, normal):
         side = 1 if at.y > 0 else -1
         u, out = abs(at.x * side - 21), abs(at.y)
-        if out > 34.2 and normal.y * side > 0.9:
-            return u > 5.3 or out > 43.5
-        return out > 34.6 and u > 5.9 and abs(normal.x) > 0.9
+        return out > 34.2 and normal.y * side > 0.9 and (u > 5.3 or out > 43.5)
     unseen(obj, hidden)
 
 
@@ -818,7 +822,7 @@ def window_wall():
     for solid, t0, t1, drop in ((face, middle, PLANE, 1.1), (core, -2.4, middle, 0.0)):
         top = [(u, min(z, 38.0)) for u, z in broken(-34.6, 34.6, lambda u: height(u) - drop, rng, 0.75)]
         f.prism(solid, [(-34.6, FOOT), (34.6, FOOT)] + top[::-1], t0, t1, WALL, bevel=0)
-        crest(b, f, top, t0, t1, rng, 0.5)
+        crest(b, f, top, t0, t1, rng, 0.5, gaps=((-25.5, -21.5), (21.5, 25.5)))
     solids += [(face, cut), (core, through)]
     grow = lambda d: [(p.x + n.x * d, p.y + n.y * d) for p, n in along(shape, 0.8)]
     left, right = min(p[0] for p in shape), max(p[0] for p in shape)
@@ -844,9 +848,9 @@ def window_wall():
         f.prism(cut, shifted(arch_outline(w, z, spring, R, 0.0, steps=8), u), -deep, 0.5, WALL, bevel=0)
         moulding(f, b, u, w, spring, R, -0.02, 0.11 * w, -deep - 0.02, -0.03, steps=7)
 
-    def shafted(u, r, z0, z1):
+    def shafted(u, r, z0, z1, **foot):
         q = f.at(u, 0, -0.14)
-        base_and_cap(b, q.x, q.y, r, z0, z1, n=8)
+        base_and_cap(b, q.x, q.y, r, z0, z1, n=8, **foot)
 
     for s in (-1, 1):
         # Two storeys of tall blind lights, each of two under one arch.
@@ -855,7 +859,7 @@ def window_wall():
                 lancet(s * u, 2.3, z, spring, 2.6, 0.5)
                 for e in (-1, 1):
                     moulding(f, b, s * u + e * 0.58, 1.12, spring - 0.6, 1.12, -0.03, 0.07, -0.55, -0.3, steps=6)
-                    shafted(s * u + e * 1.28, 0.11, z, spring + 0.03)
+                    shafted(s * u + e * 1.28, 0.11, z, spring + 0.03, sink=0.15)
                 f.prism(b, rect(s * u - 0.05, z, s * u + 0.05, spring - 0.45), -0.55, -0.31, DRESSED, bevel=0)
                 trefoil(f, b, s * u, spring + 0.95, 0.5, -0.55, -0.32)
                 f.profile(b, [(-0.6, z - 0.3), (0.0, z - 0.3), (0.0, z - 0.12), (-0.2, z + 0.03), (-0.6, z + 0.03)], s * u - 1.5, s * u + 1.5, DRESSED, bevel=0.02)
@@ -869,7 +873,7 @@ def window_wall():
             u = s * (7.15 + 1.2 * k)
             lancet(u, 0.88, 24.9, 27.1, 0.95, 0.65)
             if k:
-                shafted(u - s * 0.6, 0.085, 24.86, 27.14)
+                shafted(u - s * 0.6, 0.085, 24.86, 27.14, sink=0.15)
         # The strip the row's arches met, and the aisle's broken window
         # between two blind ones.
         f.prism(b, rect(s * 15 - 0.95, 5.0, s * 15 + 0.95, 26.0), PLANE - 0.1, 0.12, WALL, bevel=0.03)
@@ -881,7 +885,7 @@ def window_wall():
         for u in (18.7, 28.3):
             lancet(s * u, 1.6, 6.0, 8.2, 1.7, 0.5)
             for e in (-1, 1):
-                shafted(s * u + e * 0.9, 0.09, 5.98, 8.23)
+                shafted(s * u + e * 0.9, 0.09, 5.98, 8.23, under=True)
     f.prism(cut, disc(0, 33.2, 1.0), -0.8, 0.5, WALL, bevel=0)
     trefoil(f, b, 0, 33.2, 1.06, -0.7, 0.02)
     return b, solids, 0.0

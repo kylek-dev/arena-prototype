@@ -5,12 +5,12 @@
       17.926,
       88.04
     ],
-    "triangles": 89984,
+    "triangles": 90080,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 51296,
-        "wall": 36140,
+        "wall": 36236,
         "iron": 1232,
         "plaster": 1152,
         "waterline": 164
@@ -49,7 +49,7 @@
     },
     "occlusion": {
       "size": 2048,
-      "mean": 0.416
+      "mean": 0.412
     },
     "front": 0.0
   },
@@ -152,7 +152,7 @@
     "size": [
       0.931,
       1.45,
-      1.526
+      1.646
     ],
     "triangles": 1060,
     "procedural": {
@@ -181,7 +181,7 @@
     },
     "occlusion": {
       "size": 256,
-      "mean": 0.692
+      "mean": 0.701
     },
     "front": 0.0
   },
@@ -246,12 +246,12 @@
       36.058,
       4.346
     ],
-    "triangles": 7286,
+    "triangles": 7294,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "wall": 1562,
-        "dressed": 5712,
+        "dressed": 5720,
         "waterline": 12
       },
       "palette": "minster",
@@ -274,7 +274,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.497
+      "mean": 0.483
     },
     "front": 0.0
   },
@@ -440,13 +440,13 @@
       37.75,
       69.2
     ],
-    "triangles": 45316,
+    "triangles": 44834,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "glass": 151,
-        "dressed": 30102,
-        "wall": 14983,
+        "dressed": 30150,
+        "wall": 14453,
         "waterline": 80
       },
       "palette": "minster",
@@ -476,7 +476,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.507
+      "mean": 0.505
     },
     "front": 0.0
   }
