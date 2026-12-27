@@ -68,12 +68,62 @@ def lay_round(obj, rows):
             uv.data[li].uv = (angle / (2 * math.pi) * turn + slide, co.z / tile[1] + slide)
 
 
-def moulding(f, b, u, w, spring, R, d0, d1, t0, t1, steps=6):
-    """A small arch's band, both halves, its edges left sharp."""
+def moulding(f, b, u, w, spring, R, d0, d1, t0, t1, steps=6, sides=(-1, 1)):
+    """A small arch's band, both halves or one, its edges left sharp."""
     c = R - w / 2
-    for side in (-1, 1):
+    for side in sides:
         arc = lambda r: [(u + side * (c + r * math.cos(a)), spring + r * math.sin(a)) for a in linspace(math.pi, apex_angle(w, R, r), steps)]
         f.prism(b, arc(R + d0) + arc(R + d1)[::-1], t0, t1, DRESSED, bevel=0)
+
+
+def toned(mesh, loops, shade):
+    """Multiplies the baked tone of some corners."""
+    colours = mesh.color_attributes["Col"].data
+    for li in loops:
+        tone = colours[li].color[0] * shade(mesh.vertices[mesh.loops[li].vertex_index].co)
+        colours[li].color = (tone, tone, tone, 1.0)
+
+
+FOOT_SHADE = (0.3, 1.0)  # heights at which upright stone is cut for it
+
+
+def shade_feet(obj):
+    """Stone darkens toward the wet floor: 0.45 at it, all its light from
+    2 m up. The faces are cut where the shade bends, but not a shaft's."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    block = bm.faces.layers.int["block"]
+    for z in FOOT_SHADE:
+        faces = [f for f in bm.faces if f[block] not in ROUND and abs(f.normal.z) < 0.5 and min(v.co.z for v in f.verts) < z - 0.02 and max(v.co.z for v in f.verts) > z + 0.02]
+        geometry = list(dict.fromkeys([*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)]))
+        if faces:
+            bmesh.ops.bisect_plane(bm, geom=geometry, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-4)
+    bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
+    bm.to_mesh(obj.data)
+    bm.free()
+    fall = lerp([(-1, 0.42), (0, 0.45), (0.3, 0.66), (1.0, 0.88), (2.0, 1.0)])
+    toned(obj.data, range(len(obj.data.loops)), lambda co: fall(co.z))
+
+
+# Where an eye can be: over the floor and in the chapels.
+EYES = [Vector((x, y, z)) for x in (-44, 44) for y in (-43, 43) for z in (0, 25)]
+
+
+def unseen(obj, hidden=lambda at, normal: False):
+    """Takes away the faces that look away from every eye, and the
+    `hidden`: they would only take their share of the baked shading."""
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    # A flat face looks away as a whole, so one corner answers for it.
+    away = lambda f: all((eye - f.verts[0].co).dot(f.normal) < -0.05 for eye in EYES)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if away(f) or hidden(f.calc_center_median(), f.normal)], context="FACES")
+    bm.to_mesh(obj.data)
+    bm.free()
+
+
+def lay_stone(obj, rows):
+    lay_round(obj, rows)
+    shade_feet(obj)
 
 
 def base_and_cap(b, x, y, r, z0, z1, n=10, rings=()):
@@ -87,27 +137,49 @@ def base_and_cap(b, x, y, r, z0, z1, n=10, rings=()):
     tube(b, x, y, r * 1.6, r * 1.6, z1 - r * 0.6, z1, n=n)
 
 
-def broken(u0, u1, height, rng, rough=1.0, course=COURSE):
-    """A ruined wall's top from u0 to u1: steps of whole blocks about
-    `height`(u), broken `rough` metres either way."""
-    points, u, drift = [], u0, 0.0
+def broken(u0, u1, height, rng, rough=1.0, course=COURSE, coarse=1.0):
+    """A ruined wall's top from u0 to u1, about `height`(u): stretches that
+    held at one course, worn block by block, and between them the slanting
+    faces where a length of wall came away, `rough` metres either way.
+    `coarse` makes the blocks larger, for a wall far off."""
+    points, u, last = [], u0, None
+    most = max(1.0, (u1 - u0) / 3)
     while u < u1 - 1e-6:
-        wide = rng.choice((rng.uniform(0.25, 0.6), rng.uniform(0.6, 1.2), rng.uniform(1.2, 2.4)))
-        end = u1 if u + wide > u1 - 0.3 else u + wide
-        # The break wanders, holding a block or two and then giving way.
-        drift = 0.55 * drift + rng.uniform(-rough, rough)
-        z = round((height((u + end) / 2) + drift) / course) * course
-        a, c = z - rng.uniform(0, 0.16), z - rng.uniform(0, 0.16)
-        # A broken stone leans; a sound one stands upright.
-        lean = min(0.4 * (end - u), 0.3) * rng.choice((0.12, 0.4, 1.0))
-        points.append((u + (lean if points and a > points[-1][1] else 0.01), a))
-        if end - u > 1.0 and rng.random() < 0.6:
-            bite = u + (end - u) * rng.uniform(0.35, 0.65)
-            points += [(bite, (a + c) / 2 - rng.uniform(0.0, 0.1)), (bite + 0.1, (a + c) / 2 - rng.uniform(0.15, 0.4))]
-        points.append((end - lean * rng.uniform(0.2, 1.0) - 0.01, c))
-        u = end
+        hold = min(most, rng.choice((rng.uniform(0.5, 1.1), rng.uniform(1.1, 2.4), rng.uniform(2.4, 4.4))))
+        end = u1 if u + hold > u1 - 0.5 else u + hold
+        z = round((height((u + end) / 2) + rng.uniform(-1.3, 1.3) * rough) / course) * course
+        s = u
+        if last is not None and abs(z - last) > 0.6:
+            # The break runs up through joints and across blocks by turns.
+            wide = min(0.75, 0.3 * abs(z - last), (end - u) * 0.5)
+            steps = max(2, round(abs(z - last) / (0.7 * coarse)))
+            shares = sorted(rng.random() for _ in range(steps - 1)) + [1.0]
+            for k, share in enumerate(shares):
+                points.append((u + wide * share, last + (z - last) * (k + rng.uniform(0.3, 0.95)) / steps))
+            s = u + wide + 0.02
+        while s < end - 1e-6:
+            wide = rng.uniform(0.35, 1.2) * coarse
+            e = end if s + wide > end - 0.3 else s + wide
+            low = z - rng.choice((0.0, 0.0, 0.0, 0.14, 0.27, 0.5, 0.5, 0.95))
+            points += [(s + 0.005, low - rng.uniform(0, 0.09)), (e - 0.005, low - rng.uniform(0, 0.09))]
+            s = e
+        u, last = end, z
     points[0], points[-1] = (u0, points[0][1]), (u1, points[-1][1])
     return points
+
+
+def crest(b, f, points, t0, t1, rng, share=0.45, material=WALL):
+    """Single stones still lying on a broken top, no two alike."""
+    for (a, p), (c, q) in zip(points, points[1:]):
+        if c - a < 0.34 or abs(p - q) > 0.12 or rng.random() > share:
+            continue
+        wide, high = min(c - a, rng.uniform(0.4, 1.0)) / 2, rng.uniform(0.24, 0.5)
+        u, z, lean = (a + c) / 2, min(p, q) - 0.07, rng.uniform(-0.12, 0.12)
+        at = lambda x, y: (u + x - lean * y, z + y + lean * x)
+        bite = rng.uniform(0.0, 0.16)
+        front = t1 - rng.uniform(0.02, 0.35)
+        f.prism(b, [at(-wide, 0), at(wide, 0), at(wide * rng.uniform(0.8, 1.0), high - bite), at(wide * 0.3, high), at(-wide * rng.uniform(0.75, 1.0), high * rng.uniform(0.8, 1.0))],
+                max(t0 + 0.05, front - rng.uniform(0.5, 1.1)), front, material, bevel=0.03)
 
 
 def lerp(points):
@@ -120,10 +192,14 @@ def lerp(points):
     return at
 
 
-def wall(f, block, u0, u1, height, t0, t1, seed, rough=1.0, foot=FOOT):
-    """A wall solid with a broken top."""
-    solid = Builder(block)
-    f.prism(solid, [(u0, foot), (u1, foot)] + broken(u0, u1, height, random.Random(seed), rough)[::-1], t0, t1, WALL, bevel=0)
+def wall(f, block, u0, u1, height, t0, t1, seed, rough=1.0, foot=FOOT, b=None, least=0.0, share=0.45, coarse=1.0):
+    """A wall solid with a broken top nowhere under `least`, and with `b`
+    stones lying on it."""
+    solid, rng = Builder(block), random.Random(seed)
+    top = [(u, max(z, least)) for u, z in broken(u0, u1, height, rng, rough, coarse=coarse)]
+    f.prism(solid, [(u0, foot), (u1, foot)] + top[::-1], t0, t1, WALL, bevel=0)
+    if b:
+        crest(b, f, top, t0, t1, rng, share)
     return solid
 
 
@@ -135,11 +211,28 @@ def stone(b, at, size, turn, material=DRESSED, bevel=0.035):
             spin @ Vector((0, 0, 2 * z)), material, bevel)
 
 
+def hoop(f, b, u, z, r0, r1, t0, t1, n):
+    """A ring of one stone in a wall's plane, its hidden back left open."""
+    b.count += 1
+    loops = [[b.bm.verts.new(f.at(u + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n), t)) for k in range(n)]
+             for r, t in ((r0, t0), (r0, t1), (r1, t1), (r1, t0))]
+    faces = []
+    for a, (low, high) in enumerate(zip(loops, loops[1:])):
+        for k in range(n):
+            face = b.bm.faces.new((low[k], low[(k + 1) % n], high[(k + 1) % n], high[k]))
+            face.normal_update()
+            out = f.normal if a == 1 else (face.calc_center_median() - f.at(u, z, (t0 + t1) / 2)) * (1 if a == 2 else -1)
+            if face.normal.dot(out) < 0:
+                face.normal_flip()
+            faces.append(face)
+    b.tag(faces, DRESSED)
+
+
 def trefoil(f, b, u, z, r, t0, t1):
-    ring_stone(f, b, u, z, r * 0.86, r, t0, t1, n=16)
+    hoop(f, b, u, z, r * 0.86, r, t0, t1, 18)
     for q in range(3):
         a = q * 2 * math.pi / 3 + math.pi / 2
-        ring_stone(f, b, u + 0.42 * r * math.cos(a), z + 0.42 * r * math.sin(a), r * 0.32, r * 0.42, t0 + 0.02, t1 - 0.02 - 0.004 * q, n=10)
+        hoop(f, b, u + 0.42 * r * math.cos(a), z + 0.42 * r * math.sin(a), r * 0.32, r * 0.42, t0 + 0.02, t1 - 0.02 - 0.004 * q, 10)
 
 
 def disc(u, z, r, n=20):
@@ -168,36 +261,78 @@ def curve(p0, p1, p2, p3, n=10):
 
 # ------------------------------------------------------------------ column
 
+def worn_hexagon(r, rng):
+    """The rules' hexagon with its corners knocked off and bites out of its
+    edges, none deeper than 8 cm."""
+    out = []
+    corners = [(p.x, p.y) for p in ngon((0, 0), r, 0, 6, 0.0)]
+    for k in range(6):
+        p, q = Vector(corners[k]), Vector(corners[(k + 1) % 6])
+        d = (q - p).normalized()
+        inward = Vector((-d.y, d.x))
+        before, after = rng.uniform(0.02, 0.13), rng.uniform(0.02, 0.13)
+        out.append(p + d * before)
+        if rng.random() < 0.55:
+            at, wide, deep = rng.uniform(0.35, 1.9), rng.uniform(0.12, 0.35), rng.uniform(0.03, 0.075)
+            out += [p + d * at, p + d * (at + wide * 0.3) + inward * deep, p + d * (at + wide * 0.8) + inward * deep * 0.7, p + d * (at + wide)]
+        out.append(q - d * after)
+    return out
+
+
+def leaves(b, x, y, r, z, count, high, turn=0.0):
+    """A ring of plain pointed leaves standing round a capital's bell and
+    leaning out with it."""
+    for k in range(count):
+        a = 2 * math.pi * k / count + turn
+        d = Vector((math.cos(a), math.sin(a), 0))
+        side, up = Vector((-d.y, d.x, 0)), (Z + d * 0.42).normalized()
+        half = 0.8 * math.pi * r / count
+        foot = Vector((x, y, z)) + d * (r - 0.03)
+        b.solid([foot + side * u * half + up * v * high for u, v in ((-0.8, 0), (0.8, 0), (1.0, 0.5), (0, 1.0), (-1.0, 0.5))], d * 0.075, DRESSED, bevel=0)
+
+
 def column():
     """Eight of these. To 2.6 m the rules' hexagon; then twelve shafts
     round a core, inside it; at 25 m the capitals; above them what is left of
     the wall the arches carried."""
     ROUND.clear()
     b = Builder()
+    rng = random.Random(4)
     hexagon = lambda r, z: ngon((0, 0), r, z, 6, 0.0)
-    for k, (z0, z1, r) in enumerate(((FOOT, 0.52, 2.5), (0.52, 1.06, 2.465), (1.06, 1.6, 2.48), (1.6, 2.12, 2.46))):
-        b.solid(hexagon(r, z0), Z * (z1 - z0), WALL if k else DRESSED, bevel=0.035)
-    path = [(p.x, p.y) for p in hexagon(2.46 * math.cos(math.pi / 6) / math.cos(math.pi / 6), 0)]
-    b.ring(path, [(-0.3, 2.1), (0.03, 2.1), (0.03, 2.26), (-0.1, 2.36), (-0.14, 2.5), (-0.28, 2.6), (-0.6, 2.6)], DRESSED)
+    for k, (z0, z1, r) in enumerate(((FOOT, 0.27, 2.5), (0.27, 0.53, 2.495), (0.53, 1.06, 2.455), (1.06, 1.6, 2.475), (1.6, 2.12, 2.45))):
+        b.solid([Vector((p.x, p.y, z0)) for p in worn_hexagon(r, rng)], Z * (z1 - z0), WALL if k > 1 else DRESSED, bevel=0.03)
+    path = [(p.x, p.y) for p in hexagon(2.46, 0)]
+    b.ring(path, [(-0.3, 2.1), (0.03, 2.1), (0.03, 2.2), (-0.02, 2.28), (-0.1, 2.3), (-0.12, 2.42), (-0.17, 2.5), (-0.28, 2.6), (-0.6, 2.6)], DRESSED)
     b.solid(hexagon(2.1, 2.3), Z * 0.29, DRESSED, bevel=0)
-    tube(b, 0, 0, 1.55, 1.55, 2.5, 24.6, WALL, n=18)
+    tube(b, 0, 0, 1.55, 1.55, 2.5, 24.6, WALL, n=18, ends="")
     rings = (9.6, 17.4)
     for k in range(6):
         a = math.pi / 3 * k
-        base_and_cap(b, 1.62 * math.cos(a), 1.62 * math.sin(a), 0.42, 2.55, 24.7, n=12, rings=rings)
+        x, y = 1.62 * math.cos(a), 1.62 * math.sin(a)
+        base_and_cap(b, x, y, 0.42, 2.55, 24.7, n=14, rings=rings)
+        leaves(b, x, y, 0.43, 23.8, 6, 0.42, a)
+        leaves(b, x, y, 0.5, 24.06, 6, 0.4, a + math.pi / 6)
         a += math.pi / 6
-        base_and_cap(b, 1.55 * math.cos(a), 1.55 * math.sin(a), 0.27, 2.55, 24.68, n=10, rings=rings)
-    b.solid(hexagon(2.42, 24.66), Z * 0.3, DRESSED, bevel=0.05)
+        x, y = 1.55 * math.cos(a), 1.55 * math.sin(a)
+        if k == 4:
+            # One slender shaft has lost its middle length, ring to ring.
+            tube(b, x, y, 0.4, 0.38, 2.55, 2.71, n=10, ends="t")
+            tube(b, x, y, 0.27, 0.27, 2.7, 9.74, n=10, ends="t")
+            tube(b, x, y, 0.27, 0.2, 9.7, 10.3, n=10, ends="t")
+            base_and_cap(b, x, y, 0.27, 17.2, 24.68, n=10)
+        else:
+            base_and_cap(b, x, y, 0.27, 2.55, 24.68, n=10, rings=rings)
+        leaves(b, x, y, 0.28, 24.13, 5, 0.38, a)
+    b.solid(hexagon(2.42, 24.66), Z * 0.16, DRESSED, bevel=0.03)
+    b.solid(hexagon(2.36, 24.8), Z * 0.17, DRESSED, bevel=0.05)
     f = Facade((0, 0, 0), X, -Y)
-    rng = random.Random(4)
-    top = broken(-1.9, 1.9, lerp([(-1.9, 32.5), (-0.5, 35.6), (0.4, 35.8), (1.9, 30.5)]), rng, 0.6)
-    top = [(u, min(z, 36.0)) for u, z in top]
-    f.prism(b, [(-1.9, 24.9), (1.9, 24.9)] + top[::-1], -1.1, 1.1, WALL, bevel=0.03)
+    for t0, t1, line in ((-1.1, 0.12, [(-1.9, 33.2), (-0.5, 35.9), (0.4, 35.6), (1.9, 31.0)]), (0.12, 1.1, [(-1.9, 31.5), (-0.7, 33.8), (0.6, 34.6), (1.9, 30.0)])):
+        top = [(u, min(z, 36.0)) for u, z in broken(-1.9, 1.9, lerp(line), rng, 0.45)]
+        f.prism(b, [(-1.9, 24.9), (1.9, 24.9)] + top[::-1], t0, t1, WALL, bevel=0)
     for s in (-1, 1):
-        y = s * 1.2
-        tube(b, 0, y, 0.36, 0.36, 24.9, 31.0 + s, n=10)
+        tube(b, 0, s * 1.2, 0.36, 0.36, 24.9, 29.6 + 0.8 * s, n=10, ends="t")
         for x in (-0.62, 0.62):
-            tube(b, x, s * 1.12, 0.2, 0.2, 24.9, 29.0 + s * 1.7 + x, n=8)
+            tube(b, x, s * 1.12, 0.2, 0.2, 24.9, 28.3 + s * 0.9 + x, n=8, ends="t")
     b.box((-1.94, -1.32, 25.0), (1.94, 1.32, 25.5), DRESSED, bevel=0.05)
     return b, [], 0.0
 
@@ -234,7 +369,7 @@ def basket():
 
 # ------------------------------------------------------------------ arches
 
-ORDERS = ((0.0, 0.55, 0.42, 1.15), (0.5, 1.05, 0.75, 1.4), (1.0, 1.3, 0.93, 2.3))
+ORDERS = ((0.0, 0.55, 0.42, 1.15), (0.5, 1.05, 0.75, 1.25), (1.0, 1.3, 0.93, 1.1))
 # (from, to, share standing on the west and on the east side) of a row's
 # arches, between the faces of what they spring from; whole is (1, 1).
 ARCHES = {
@@ -273,11 +408,11 @@ def arches():
                     ragged = 0.0 if whole or j < n - 1 else rng.uniform(-0.03, 0.05)
                     # `at` is for the west half; the sign turns it over.
                     f.prism(b, [(-sign * u, z) for u, z in (at(r0, a0, p), at(r0, a0, q), at(r1, a1, q + ragged), at(r1, a1, p))],
-                            -half, half, DRESSED, bevel=0.03)
+                            -half, half, DRESSED, bevel=0.03 if d0 < 1 else 0)
             # The wall over it.
-            r, top = R + 1.2, apex_angle(w, R, R + 1.2)
+            r, top = R + 1.1, apex_angle(w, R, R + 1.1)
             reach = share * 0.93
-            arc = [(c + r * math.cos(math.pi - (math.pi - top) * reach * k / 9), SPRING + 0.4 + r * math.sin(math.pi - (math.pi - top) * reach * k / 9)) for k in range(10)]
+            arc = [(c + r * math.cos(math.pi - (math.pi - top) * reach * k / 9), SPRING + 0.03 + r * math.sin(math.pi - (math.pi - top) * reach * k / 9)) for k in range(10)]
             u0, u1 = arc[0][0], arc[-1][0]
             under = lerp(arc)
             start = 30.5 + rng.uniform(0, 3)
@@ -285,6 +420,7 @@ def arches():
             # Off the courses of the columns and the window wall it runs into.
             ragged = [(u, max(z - 0.13, under(u) + 0.4)) for u, z in broken(u0, u1, line, rng, 0.45)]
             f.prism(b, [(-sign * u, z) for u, z in arc + ragged[::-1]], -0.62, 0.62, WALL, bevel=0)
+            crest(b, Facade(f.origin, f.right * -sign, f.normal), ragged, -0.6, 0.6, rng, 0.3)
     return b, [], 0.0
 
 
@@ -328,10 +464,27 @@ def bay(b, cut, f, u0, seed):
     step = wide / n
     w = step - 0.26
     spring = 5.0 - 0.2 - w * 0.9
+    gone = rng.randrange(n) if rng.random() < 0.4 else None
     for k in range(n):
         u = u0 + step * (k + 0.5)
-        f.prism(cut, shifted(arch_outline(w, 0.52, spring, w, 0.0, steps=7), u), -0.62, 0.2, WALL, bevel=0)
-        moulding(f, b, u, w, spring, w, -0.02, 0.1, PLANE - 0.12, -0.05)
+        arch = arch_outline(w, 0.52, spring, w, 0.0, steps=7)
+        if k == gone:
+            # A shoulder of this one has fallen in: its stones lie in the
+            # recess, behind the floor's edge.
+            side = rng.choice((-1, 1))
+            crown = [p for p in arch[:8] if p[0] < -0.02]
+            out, up = w / 2 + 0.09, spring + 0.9 * w
+            torn = [(0.02, up - 0.02), (0.1 * w, up + 0.14), (0.27 * w, up + 0.02), (0.33 * w, up + 0.1), (0.42 * w, up - 0.24), (out, up - 0.3),
+                    (out - 0.05, spring + 0.32 * w), (out + 0.02, spring + 0.1), (w / 2, spring - 0.12), (w / 2, 0.52)]
+            f.prism(cut, [(u + side * p, z) for p, z in crown + torn], -0.62, 0.2, WALL, bevel=0)
+            moulding(f, b, u, w, spring, w, -0.02, 0.1, -0.64, -0.05, sides=(-side,))
+            for _ in range(rng.randint(4, 7)):
+                size = (rng.uniform(0.2, 0.42), rng.uniform(0.16, 0.3), rng.uniform(0.14, 0.24))
+                at = f.at(u + side * rng.uniform(-0.1, 0.36) * w, 0.5 + size[2] * rng.uniform(0.3, 1.1), -0.37)
+                stone(b, at, size, (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-3, 3)), rng.choice((WALL, DRESSED)), 0.02)
+            continue
+        f.prism(cut, shifted(arch, u), -0.62, 0.2, WALL, bevel=0)
+        moulding(f, b, u, w, spring, w, -0.02, 0.1, -0.64, -0.05)
     for k in range(1, n):
         p = f.at(u0 + step * k, 0, -0.15)
         if rng.random() > 0.2:
@@ -349,7 +502,7 @@ def bay(b, cut, f, u0, seed):
         for k in range(5):
             u = mid + (k - 2) * 0.96
             f.prism(cut, shifted(arch_outline(0.6, 5.9, 7.2, 0.6, 0.0, steps=5), u), -0.5, 0.2, WALL, bevel=0)
-            moulding(f, b, u, 0.6, 7.2, 0.6, -0.02, 0.09, PLANE - 0.1, -0.12)
+            moulding(f, b, u, 0.6, 7.2, 0.6, -0.02, 0.09, -0.52, -0.12)
     # The coping, gone in places.
     if rng.random() > 0.3:
         a, c = (0, wide) if rng.random() > 0.4 else (0, wide * rng.uniform(0.35, 0.7))
@@ -403,7 +556,13 @@ def chapel(b, solids, f, u, block):
         for k in range(3):
             t = -4.2 - 2.75 * k
             g.prism(cut, shifted(arch_outline(1.9, 0.6, 3.4, 1.9, 0.0, steps=7), along(t)), -0.4, 0.3, WALL, bevel=0)
-            moulding(g, b, along(t), 1.9, 3.4, 1.9, -0.02, 0.13, -0.2, -0.03)
+            moulding(g, b, along(t), 1.9, 3.4, 1.9, -0.03, 0.13, -0.42, -0.03, steps=8)
+            for e in (-1, 1):
+                # Its feet: a dressed jamb and a shaft on the bench.
+                a, c = sorted((along(t) + e * 0.92, along(t) + e * 1.06))
+                g.prism(b, rect(a, 0.45, c, 3.42), -0.415, -0.1, DRESSED, bevel=0.012)
+                q = g.at(along(t) + e * 1.02, 0, -0.135)
+                base_and_cap(b, q.x, q.y, 0.08, 0.46, 3.44, n=8)
         g.profile(b, [(-0.2, FOOT), (-0.012, FOOT), (-0.012, 0.42), (-0.05, 0.5), (-0.2, 0.5)], *sorted((along(BACK - 0.05), along(deep))), DRESSED, bevel=0.015)
         g.profile(b, [(-0.2, 5.55), (-0.02, 5.68), (-0.02, 5.78), (-0.2, 5.9)], *sorted((along(BACK - 0.05), along(deep))), DRESSED, bevel=0.012)
         solids.append((side, cut))
@@ -411,7 +570,12 @@ def chapel(b, solids, f, u, block):
     end, cut = Builder(block + 20000), Builder(block + 21000)
     back.prism(end, rect(-6.02, FOOT, 6.02, 8.92), -1.02, -in_, WALL, bevel=0)
     face = Facade(back.at(0, 0, -in_), f.right, f.normal)
-    light(face, b, cut, 0, 2.6, 1.7, 4.2, 2.6, 1.0, lights=2, glazed=False, blind=True)
+    light(face, b, cut, 0, 2.6, 1.7, 4.2, 2.6, 1.0, glazed=False, blind=True)
+    # Two lights under a ring of three: nothing in it to make a cross.
+    for s in (-1, 1):
+        band(face, b, s * 0.675, 1.25, 3.8, 1.25, -0.02, 0.07, -0.5, -0.2)
+    face.prism(b, rect(-0.05, 1.67, 0.05, 4.05), -0.496, -0.18, DRESSED, bevel=0.01)
+    trefoil(face, b, 0, 5.58, 0.56, -0.49, -0.19)
     back.profile(b, [(-0.2, FOOT), (-0.02, FOOT), (-0.02, 0.42), (-0.06, 0.49), (-0.2, 0.49)], -4.95, 4.95, DRESSED, bevel=0.015)
     solids.append((end, cut))
     # The vault: cells between flat ribs; nothing of it under 7 m. No ridge
@@ -429,7 +593,7 @@ def chapel(b, solids, f, u, block):
                 p = back.at(s * 3.3 - 0.66 + 0.264 * k, 0, t)
                 h = 0.09 + 0.2 * random.Random(block + 100 * s + 10 * tier + k).random()
                 tube(b, p.x, p.y, 0.034, 0.03, z + 0.03, z + 0.035 + h, PLASTER, n=7)
-                if (k + tier) % 2 == 0:
+                if tier == 1 and k in (1, 4):
                     effect("candle", (p.x, p.y, z + 0.035 + h), 0.08)
         for e in (-0.78, 0.78):
             p, q, r = (back.at(s * 3.3 + e, *at) for at in ((0.0, 0.37), (0.97, 0.3), (1.37, 0.1)))
@@ -460,7 +624,7 @@ def aisles():
             else:
                 lo += 0.3
             level = lambda u: WALL_TOP - 0.15 if abs(u) < 44 else 6.0
-            solid, cut = wall(f, block + part * 100000, lo, hi, level, BACK, PLANE, 60 + side * 7 + part, 0.3), Builder(block + part * 100000 + 50000)
+            solid, cut = wall(f, block + part * 100000, lo, hi, level, BACK, PLANE, 60 + side * 7 + part, 0.3, b=b, least=8.5 if abs(lo) < 45 and abs(hi) < 45 else 0.0), Builder(block + part * 100000 + 50000)
             for u in [x for x in BAYS_AT if u0 <= x < u1]:
                 bay(b, cut, f, u, int(rng.random() * 1e6))
             for u in {x + d for x in BAYS_AT for d in (0, 6) if u0 <= x < u1 and u0 < x + d < u1}:
@@ -478,22 +642,51 @@ def aisles():
             if side:
                 a, c = a + 1.5 * (k % 3 - 1) * (0 < k < 6), c + 1.2 * ((k + 1) % 3 - 1) * (0 < k < 6)
             slope = lerp([(a, 9.8), (a + (c - a) * rng.uniform(0.25, 0.7), peak), (c, 10.2)])
-            solids.append((wall(f, block + 500000 + 1000 * k, a, c, slope, -2.3, -1.5 - 0.01 * k, 400 + k + 50 * side, 0.7, foot=8.0), None))
+            solids.append((wall(f, block + 500000 + 1000 * k, a, c, slope, -2.3, -1.75, 400 + k + 50 * side, 0.7, foot=7.9, b=b, coarse=1.4), None))
+            # Its face has come off lower down.
+            lower = lambda u: 8.6 + (slope(u) - 8.6) * 0.62
+            solids.append((wall(f, block + 600000 + 1000 * k, a + 0.3, c - 0.4, lower, -1.75, -1.38 - 0.01 * k, 500 + k + 50 * side, 0.6, foot=7.9, b=b, coarse=1.4), None))
     return b, solids, 0.0
+
+
+def aisles_shadow():
+    """The aisles for the shadow map: walls, stumps and chapels as slabs."""
+    b = Builder()
+    for side, f in enumerate((Facade((0, -32, 0), -X, Y), Facade((0, 32, 0), X, -Y))):
+        for lo, hi in ((-46, 15.7), (26.3, 46)):
+            f.prism(b, rect(lo, FOOT, hi, 8.6), BACK, PLANE - 0.1, DRESSED, bevel=0)
+        f.prism(b, [(15.7, 7.7), (18, 8.3), (21, 8.6), (24, 8.3), (26.3, 7.7), (26.3, 8.8), (15.7, 8.8)], BACK, PLANE - 0.1, DRESSED, bevel=0)
+        for u in (15.4, 26.6):
+            f.prism(b, rect(u - 0.35, FOOT, u + 0.35, 8.8), -12.0, BACK, DRESSED, bevel=0)
+        f.prism(b, rect(15, FOOT, 27, 8.8), -12.0, -11.3, DRESSED, bevel=0)
+        f.prism(b, rect(15, 8.6, 27, 8.9), -12.0, BACK, DRESSED, bevel=0)
+        for a, m, c, peak in ((-43, -38, -34, 14.5), (-21, -15, -10, 12.5), (-5, -2, 1.5, 16.5), (14, 21, 29, 12.0), (34, 38, 43, 14.0 if side else 11.5)):
+            f.prism(b, [(a, 8.5), (c, 8.5), (m, peak)], -2.2, -1.6, DRESSED, bevel=0)
+    return b, [], 0.0
+
+
+def lay_aisles(obj, rows):
+    lay_stone(obj, rows)
+
+    def hidden(at, normal):
+        side = 1 if at.y > 0 else -1
+        u, out = abs(at.x * side - 21), abs(at.y)
+        if out > 34.2 and normal.y * side > 0.9:
+            return u > 5.3 or out > 43.5
+        return out > 34.6 and u > 5.9 and abs(normal.x) > 0.9
+    unseen(obj, hidden)
 
 
 # -------------------------------------------------------------- window wall
 
-SILL, GLASS_HIGH, GLASS_WIDE = 5.5, 24.0, 8.5
+SILL, GLASS_HIGH = 5.5, 24.0
 PICTURE = "drowned-window"
 
 
 def glass_shape():
     """The glass's outline in the wall (u, z), up its left side, over and
     down, and its box in the picture (u0, v0, u1, v1)."""
-    known = hub.LIBRARY_SETS.get(PICTURE, {}).get("glass")
-    if known is None:
-        return arch_outline(GLASS_WIDE, SILL, SILL + GLASS_HIGH - 0.866 * GLASS_WIDE, GLASS_WIDE, steps=16), (0.0, 0.0, 1.0, 1.0)
+    known = hub.LIBRARY_SETS[PICTURE]["glass"]
     points = known["outline"]
     u0, v0, u1, v1 = (pick(p[k] for p in points) for pick in (min, max) for k in (0, 1))
     wide = GLASS_HIGH * known["aspect"]
@@ -516,42 +709,8 @@ def lay_picture(obj, rows):
         if poly.material_index == GLASS:
             for li in poly.loop_indices:
                 co = mesh.vertices[mesh.loops[li].vertex_index].co
+                # The wall looks west, so the picture's left is north.
                 uv.data[li].uv = (u0 + (u1 - u0) * (-co.y - left) / (right - left), v0 + (v1 - v0) * (co.z - SILL) / GLASS_HIGH)
-
-
-def moonlit_glass(target=None, wide=512, high=1440, seed=3):
-    """A stand-in for the painted window: a moon over deep water, leaded."""
-    rng = np.random.default_rng(seed)
-    v, u = (np.mgrid[0:high, 0:wide] + 0.5) / wide
-    v /= high / wide
-    x, y = (u - 0.5) * GLASS_WIDE, v * GLASS_HIGH
-    seeds = np.stack([rng.uniform(-4.3, 4.3, 620), rng.uniform(0, GLASS_HIGH, 620)], axis=1)
-    near, second, which = np.full(x.shape, 1e9), np.full(x.shape, 1e9), np.zeros(x.shape, int)
-    for k, (sx, sy) in enumerate(seeds):
-        d = np.hypot((x - sx) * 1.35, y - sy)
-        closer = d < near
-        second = np.where(closer, near, np.minimum(second, d))
-        which, near = np.where(closer, k, which), np.where(closer, d, near)
-    lead = np.clip((second - near) / 0.05, 0, 1)
-    # Each piece of glass is one colour.
-    px, py = seeds[which, 0], seeds[which, 1]
-    deep = np.array([0.02, 0.035, 0.11])[None, None] * (1 + 1.2 * (py / GLASS_HIGH))[..., None]
-    violet = np.array([0.07, 0.045, 0.16])
-    colour = np.where((rng.random(620) > 0.72)[which][..., None], violet, deep)
-    moon = np.hypot(px, py - MOON[1]) < MOON[2] - 0.15
-    shard = (np.abs(px + 0.5 * np.sin(py * 1.7)) < 0.25 + py * 0.055) & (py < 13.2)
-    colour = np.where(shard[..., None], np.array([0.2, 0.27, 0.42]) * (0.25 + 0.75 * py / 13)[..., None], colour)
-    colour = np.where(moon[..., None], np.array([0.62, 0.7, 0.82]), colour)
-    colour = np.where((np.hypot(px - 0.7, py - 2.6) < 0.5)[..., None], np.array([0.75, 0.33, 0.06]), colour)
-    colour = colour * rng.uniform(0.75, 1.2, 620)[which][..., None] * (0.03 + 0.97 * lead)[..., None]
-    pixels, normals = np.ones((high, wide, 4)), np.ones((high, wide, 4))
-    pixels[..., :3] = hub.linear_to_srgb(colour)
-    normals[..., :3] = (0.5, 0.5, 1.0)
-    return pixels, normals
-
-
-MOON = (0.0, 18.2 - SILL + 2.0, 2.0)
-hub.GENERATED["moonlit-glass"] = moonlit_glass
 
 
 def along(path, step):
@@ -593,32 +752,49 @@ def surround(f, b, shape, d0, d1, t0, t1, step):
 
 
 def tracery_bars(f, b):
-    """The window's stone: stems that rise from the sill and part like
-    branches round an eye over the moon. No bar crosses another and none
-    lies level, so none makes a cross."""
-    back, front = -0.29, 0.0
-    zc, r = SILL + MOON[1], 2.28
-    ring_stone(f, b, 0, zc, r, r + 0.24, back, front + 0.03, n=28, bevel=0.02)
-    ring_stone(f, b, 0, zc, r + 0.2, r + 0.36, back, front - 0.06, n=28)
+    """The window's stone, drawn to its picture. The painted glass has three
+    level leads; no stone bar passes over one, so no two make a cross: an eye
+    round the moon stands on the horizon and branches up to the arch, low
+    lights part the foot of the glass, and thorns grow in from the jambs."""
+    back, front = -0.29, 0.02
+    left_half = GLASS_HIGH * hub.LIBRARY_SETS[PICTURE]["glass"]["aspect"] / 2
+    zc, r, horizon_at = MOON_AT
+    low = math.asin((horizon_at - zc) / (r + 0.14))
+    ring_stone(f, b, 0, zc, r, r + 0.26, back, front, n=26, a0=low, a1=math.pi - low, bevel=0.02)
+    ring_stone(f, b, 0, zc, r + 0.24, r + 0.4, back, front - 0.09, n=26, a0=low, a1=math.pi - low)
     head = SILL + GLASS_HIGH
+    on = lambda degrees, d=0.2: ((r + d) * math.cos(math.radians(degrees)), zc + (r + d) * math.sin(math.radians(degrees)))
     for s in (-1, 1):
-        m = lambda path: [(s * u, z) for u, z in path]
-        go = lambda path, half, k=0: strip(f, b, m(path), half, back + 0.004 * k, front - 0.012 * k - (0.006 if s > 0 else 0))
-        stem = [(1.42, SILL - 0.05), (1.42, 12.6)]
-        # The great stems lean out and round the eye, to the head.
-        go(stem + curve((1.42, 12.6), (1.42, 15.2), (2.75, 16.4), (2.78, 19.6), 10)[1:] + curve((2.78, 19.6), (2.8, 23.2), (1.3, 25.4), (0.02, head - 0.1), 10)[1:], (0.17, 0.11))
-        # A branch each way: under the eye, and out to the jamb.
-        go(curve((1.4, 12.9), (1.35, 14.6), (1.1, 15.6), (0.62, 16.0), 7), (0.12, 0.09), 1)
-        go(curve((1.9, 15.7), (2.6, 16.6), (3.7, 17.8), (4.3, 20.4), 8), (0.12, 0.09), 2)
-        go(curve((2.76, 20.6), (3.3, 21.6), (3.6, 22.6), (3.55, 24.4), 7), (0.1, 0.08), 3)
-        go(curve((2.2, 23.6), (1.4, 24.0), (0.7, 24.6), (0.0, 25.6), 7), (0.09, 0.07), 4)
-        # Slender stems part each side light, forking under its head.
-        go([(2.86, SILL - 0.05), (2.86, 9.4)], (0.085, 0.085), 5)
-        go(curve((2.84, 9.3), (2.8, 10.6), (2.2, 11.6), (1.5, 12.9), 7), (0.08, 0.07), 6)
-        go(curve((2.88, 9.3), (2.92, 10.7), (3.5, 11.8), (4.3, 13.4), 7), (0.08, 0.07), 7)
-    strip(f, b, [(0.02, SILL - 0.05), (-0.02, 8.4)], 0.085, back, front - 0.05)
-    for s in (-1, 1):
-        strip(f, b, [(s * u, z) for u, z in curve((0.0, 8.3), (0.05, 9.7), (0.7, 10.6), (1.36, 12.0), 7)], (0.08, 0.07), back + 0.02, front - 0.07 - 0.01 * s)
+        k = [0]
+
+        def go(path, half):
+            k[0] += 1
+            strip(f, b, [(s * u, z) for u, z in path], half, back + 0.004 * k[0], front - 0.03 - 0.012 * k[0] - (0.006 if s > 0 else 0))
+        # From the eye: to the head, to the arch's shoulder, to its foot.
+        go(curve(on(72), (1.1, 25.9), (0.75, 27.4), (0.02, head - 0.2), 9), (0.15, 0.1))
+        go(curve(on(38), (2.3, 24.6), (2.6, 25.4), (2.95, 26.9), 8), (0.14, 0.09))
+        go(curve(on(6), (2.7, 23.0), (3.6, 23.4), (4.2, 24.6), 8), (0.13, 0.09))
+        go(curve((0.78, 26.7), (1.1, 27.1), (1.5, 27.3), (2.0, 28.0), 6), (0.09, 0.06))
+        # The low lights: two stems a side, their heads below the first lead.
+        for stem, half in ((1.65, 0.12), (3.05, 0.09)):
+            go([(stem, SILL - 0.05), (stem, 8.3)], (half, half))
+        go(curve((1.65, 8.2), (1.62, 9.2), (0.9, 9.9), (0.0, 10.45), 8), (0.11, 0.07))
+        go(curve((1.65, 8.2), (1.68, 8.9), (1.9, 9.4), (2.35, 9.9), 6), (0.1, 0.06))
+        go(curve((3.05, 8.2), (3.02, 8.9), (2.8, 9.4), (2.35, 9.9), 6), (0.085, 0.06))
+        go(curve((3.05, 8.2), (3.08, 8.9), (3.35, 9.5), (3.8, 9.9), 6), (0.085, 0.06))
+        go(curve((left_half, 8.4), (left_half - 0.03, 9.0), (4.2, 9.5), (3.8, 9.9), 6), (0.085, 0.06))
+        # Thorns from the jambs, between the leads.
+        for z0, z1 in ((11.2, 16.7), (17.7, 20.6)):
+            z = (z0 + z1) / 2
+            reach = 0.17 * (z1 - z0) + 0.15
+            tip = (left_half - reach, z)
+            go(curve((left_half + 0.05, z0), (left_half - 0.05, z0 + (z - z0) * 0.6), (tip[0] + 0.25, z - 0.1), tip, 7), (0.12, 0.05))
+            go(curve((left_half + 0.05, z1), (left_half - 0.05, z1 - (z1 - z) * 0.6), (tip[0] + 0.25, z + 0.1), tip, 7), (0.12, 0.05))
+
+
+# The painted moon in the wall: its height, the eye's inner radius and the
+# height of the horizon's lead.
+MOON_AT = (22.64, 1.92, 21.05)
 
 
 def window_wall():
@@ -627,18 +803,24 @@ def window_wall():
     b, solids = Builder(), []
     f = Facade((44, 0, 0), -Y, -X)
     shape, _ = glass_shape()
-    height = lerp([(-35, 11), (-31, 12.5), (-24, 10.5), (-18.4, 15), (-17.6, 27), (-13, 31.5), (-6, 36.4), (-2, 37.7), (3, 37.6),
-                   (7, 34.8), (12, 33.5), (17.2, 29), (18.2, 17), (24, 14.5), (30, 9.5), (35, 10.5)])
-    top = [(u, min(z, 38.0)) for u, z in broken(-34.6, 34.6, height, random.Random(12), 0.7)]
-    body, cut = Builder(1_000_000), Builder(1_500_000)
-    f.prism(body, [(-34.6, FOOT), (34.6, FOOT)] + top[::-1], -2.4, PLANE, WALL, bevel=0)
-    solids.append((body, cut))
+    line = [(-35, 12), (-31, 13), (-24, 12.5), (-18.4, 16), (-17.4, 28), (-13, 32.0), (-6, 36.0), (-2, 37.2), (3, 37.0),
+            (7, 34.6), (12, 33.2), (17.2, 29.5), (18.2, 17.5), (24, 14.5), (30, 12), (35, 12.5)]
+    height = lerp(line)
+    rng = random.Random(12)
+    middle = -1.3
+    face, cut = Builder(1_000_000), Builder(1_500_000)
+    core, through = Builder(2_000_000), Builder(2_500_000)
+    for solid, t0, t1, drop in ((face, middle, PLANE, 1.1), (core, -2.4, middle, 0.0)):
+        top = [(u, min(z, 38.0)) for u, z in broken(-34.6, 34.6, lambda u: height(u) - drop, rng, 0.75)]
+        f.prism(solid, [(-34.6, FOOT), (34.6, FOOT)] + top[::-1], t0, t1, WALL, bevel=0)
+        crest(b, f, top, t0, t1, rng, 0.5)
+    solids += [(face, cut), (core, through)]
     grow = lambda d: [(p.x + n.x * d, p.y + n.y * d) for p, n in along(shape, 0.8)]
     left, right = min(p[0] for p in shape), max(p[0] for p in shape)
-    hole = [(u, z) for u, z in grow(0.5)]
-    f.prism(cut, [(left - 0.5, SILL - 0.6)] + hole + [(right + 0.5, SILL - 0.6)], -3.0, 0.5, WALL, bevel=0)
+    for hole in (cut, through):
+        f.prism(hole, [(left - 0.5, SILL - 0.6)] + grow(0.5) + [(right + 0.5, SILL - 0.6)], -3.0, 0.5, WALL, bevel=0)
     # Three orders stepping out of the wall, and a hood.
-    for d0, d1, front, step in ((-0.06, 0.42, 0.1, 1.1), (0.38, 0.86, 0.26, 1.0), (0.82, 1.34, 0.4, 1.25), (1.42, 1.66, 0.55, 1.7)):
+    for d0, d1, front, step in ((-0.06, 0.42, 0.12, 1.1), (0.38, 0.86, 0.28, 1.0), (0.82, 1.34, 0.42, 1.25), (1.42, 1.66, 0.56, 1.7)):
         surround(f, b, shape, d0, d1, -0.34 if d0 < 1.4 else PLANE - 0.05, front, step)
     f.prism(b, shape, -0.36, -0.3, GLASS, bevel=0)
     f.profile(b, [(-0.5, SILL - 0.75), (0.1, SILL - 0.75), (0.62, SILL - 0.3), (0.62, SILL - 0.16), (-0.1, SILL + 0.02), (-0.5, SILL + 0.02)],
@@ -646,27 +828,68 @@ def window_wall():
     tracery_bars(f, b)
     # Under it and to the sides, as the aisles are.
     for k in range(11):
-        u = -33 + 6 * k
-        bay_low(b, cut, f, u, 900 + k)
+        bay_low(b, cut, f, -33 + 6 * k, 900 + k)
     for u in range(-27, 30, 6):
         q = f.at(u, 0, -0.15)
         f.prism(b, rect(u - 0.42, FOOT, u + 0.42, 4.6), PLANE - 0.1, -0.13, WALL, bevel=0.02)
         base_and_cap(b, q.x, q.y, 0.085, 0.4, 4.58, n=8)
-    # Tall blind lights in two storeys beside the window.
+    course = lambda u0, u1, z: f.profile(b, [(PLANE - 0.1, z - 0.16), (-0.12, z - 0.16), (0.03, z), (0.03, z + 0.1), (PLANE - 0.1, z + 0.26)], u0, u1, DRESSED, bevel=0.02)
+
+    def lancet(u, w, z, spring, R, deep):
+        f.prism(cut, shifted(arch_outline(w, z, spring, R, 0.0, steps=8), u), -deep, 0.5, WALL, bevel=0)
+        moulding(f, b, u, w, spring, R, -0.02, 0.11 * w, -deep - 0.02, -0.03, steps=7)
+
+    def shafted(u, r, z0, z1):
+        q = f.at(u, 0, -0.14)
+        base_and_cap(b, q.x, q.y, r, z0, z1, n=8)
+
     for s in (-1, 1):
+        # Two storeys of tall blind lights, each of two under one arch.
         for u in (8.4, 12.2):
             for z, spring in ((6.4, 12.0), (16.0, 21.4)):
-                f.prism(cut, shifted(arch_outline(2.3, z, spring, 2.6, 0.0, steps=8), s * u), -0.75, 0.5, WALL, bevel=0)
-                moulding(f, b, s * u, 2.3, spring, 2.6, -0.02, 0.26, PLANE - 0.1, -0.04)
+                lancet(s * u, 2.3, z, spring, 2.6, 0.5)
                 for e in (-1, 1):
-                    q = f.at(s * u + e * 1.26, 0, -0.14)
-                    base_and_cap(b, q.x, q.y, 0.11, z, spring + 0.03, n=8)
-                f.profile(b, [(-0.7, z - 0.3), (0.0, z - 0.3), (0.0, z - 0.12), (-0.2, z + 0.03), (-0.7, z + 0.03)], s * u - 1.5, s * u + 1.5, DRESSED, bevel=0.02)
-        # The strip the row's arches met, and the aisle's broken window.
+                    moulding(f, b, s * u + e * 0.58, 1.12, spring - 0.6, 1.12, -0.03, 0.07, -0.55, -0.3, steps=6)
+                    shafted(s * u + e * 1.28, 0.11, z, spring + 0.03)
+                f.prism(b, rect(s * u - 0.05, z, s * u + 0.05, spring - 0.45), -0.55, -0.31, DRESSED, bevel=0)
+                trefoil(f, b, s * u, spring + 0.95, 0.5, -0.55, -0.32)
+                f.profile(b, [(-0.6, z - 0.3), (0.0, z - 0.3), (0.0, z - 0.12), (-0.2, z + 0.03), (-0.6, z + 0.03)], s * u - 1.5, s * u + 1.5, DRESSED, bevel=0.02)
+        inner, outer = sorted((s * 6.75, s * 13.98))
+        for z in (5.05, 14.75):
+            course(inner, outer, z)
+        # The gallery over them: a row of small arches on shafts.
+        inner, outer = sorted((s * 6.45, s * 13.98))
+        course(inner, outer, 24.6)
+        for k in range(6):
+            u = s * (7.15 + 1.2 * k)
+            lancet(u, 0.88, 24.9, 27.1, 0.95, 0.65)
+            if k:
+                shafted(u - s * 0.6, 0.085, 24.86, 27.14)
+        # The strip the row's arches met, and the aisle's broken window
+        # between two blind ones.
         f.prism(b, rect(s * 15 - 0.95, 5.0, s * 15 + 0.95, 26.0), PLANE - 0.1, 0.12, WALL, bevel=0.03)
-        f.prism(cut, shifted(arch_outline(3.0, 6.0, 9.2, 3.0, 0.3, steps=8), s * 23.5), -3.0, 0.5, WALL, bevel=0)
+        inner, outer = sorted((s * 16.05, s * 31.9))
+        course(inner, outer, 5.05)
+        for hole in (cut, through):
+            f.prism(hole, shifted(arch_outline(3.0, 6.0, 9.2, 3.0, 0.3, steps=8), s * 23.5), -3.0, 0.5, WALL, bevel=0)
         lining(f, b, s * 23.5, 3.0, 5.97, 9.2, 3.0, 0.0, 0.32, -1.4, -0.05, course=0.6)
+        for u in (18.7, 28.3):
+            lancet(s * u, 1.6, 6.0, 8.2, 1.7, 0.5)
+            for e in (-1, 1):
+                shafted(s * u + e * 0.9, 0.09, 5.98, 8.23)
+    f.prism(cut, disc(0, 33.2, 1.0), -0.8, 0.5, WALL, bevel=0)
+    trefoil(f, b, 0, 33.2, 1.06, -0.7, 0.02)
     return b, solids, 0.0
+
+
+def lay_window_wall(obj, rows):
+    lay_picture(obj, rows)
+    shade_feet(obj)
+    # Lit from behind only: no lamp shines back from it.
+    bsdf = next(n for n in obj.data.materials[GLASS].node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = 1.0
+    bsdf.inputs["Specular IOR Level"].default_value = 0.0
+    unseen(obj)
 
 
 def bay_low(b, cut, f, u0, seed):
@@ -676,7 +899,7 @@ def bay_low(b, cut, f, u0, seed):
     for k in range(4):
         u = u0 + 1.05 + 1.3 * k
         f.prism(cut, shifted(arch_outline(1.02, 0.42, 3.1, 1.02, 0.0, steps=6), u), -0.6, 0.2, WALL, bevel=0)
-        moulding(f, b, u, 1.02, 3.1, 1.02, -0.02, 0.1, PLANE - 0.12, -0.05)
+        moulding(f, b, u, 1.02, 3.1, 1.02, -0.02, 0.1, -0.62, -0.05)
         if k:
             q = f.at(u - 0.65, 0, -0.15)
             if rng.random() > 0.25:
@@ -691,15 +914,15 @@ def west():
     ROUND.clear()
     b = Builder()
     rng = random.Random(8)
-    section = [(0.35, -0.3), (0.7, 1.5), (1.4, 2.5), (2.8, 3.1), (4.6, 2.9), (7.0, 1.8), (10.5, 0.2), (13.0, -0.4)]
+    section = [(0.35, -0.3), (0.5, 0.7), (0.75, 1.5), (1.4, 2.5), (2.0, 2.8), (2.8, 3.1), (4.6, 2.9), (7.0, 1.8), (10.5, 0.2), (13.0, -0.4)]
     swell = lambda y: 0.95 + 0.22 * mnoise.noise(Vector((y * 0.13, 3.1, 0))) + 0.25 * (abs(y) / 32) ** 3
     bm = b.bm
     b.count += 1
     grid = []
-    for i in range(45):
-        y = -33.0 + 1.5 * i
+    for i in range(89):
+        y = -33.0 + 0.75 * i
         grid.append([bm.verts.new((-44 - d - 0.35 * abs(mnoise.noise(Vector((y * 0.6, d, 1)))), y + 0.4 * mnoise.noise(Vector((y, d, 5))),
-                                   z * swell(y) + (0.35 * mnoise.noise(Vector((y * 0.8, d * 0.8, 9))) if z > 0 else 0))) for d, z in section])
+                                   z * swell(y) + (0.35 * mnoise.noise(Vector((y * 0.8, d * 0.8, 9))) + 0.3 * mnoise.noise(Vector((y * 2.3, d * 2.3, 4))) if z > 0 else 0))) for d, z in section])
     faces = [bm.faces.new((p[j], p[j + 1], q[j + 1], q[j])) for p, q in zip(grid, grid[1:]) for j in range(len(section) - 1)]
     for face in faces:
         face.normal_update()
@@ -727,12 +950,17 @@ def west():
         y += size[1] / 2
         settle(lambda: stone(b, (-44.7, y, size[2] * 0.36), size, (rng.uniform(-0.2, 0.2), rng.uniform(-0.25, 0.1), rng.uniform(-0.3, 0.3)), rng.choice((WALL, DRESSED, DRESSED))))
         y += size[1] / 2 - 0.12
-    for _ in range(180):
+    for _ in range(158):
         d = 0.5 + 6.5 * rng.random() ** 1.5
         y = rng.uniform(-32.5, 32.5)
         s = rng.uniform(0.35, 1.0) if rng.random() < 0.75 else rng.uniform(1.0, 1.5)
         size = (s * rng.uniform(0.9, 2.0), s * rng.uniform(0.8, 1.3), s * rng.uniform(0.6, 1.0))
         settle(lambda: stone(b, (-44 - d, y, ground(d) * swell(y) + size[2] * 0.2), size, tilt(0.55), rng.choice((WALL, DRESSED, DRESSED)), 0.03))
+    # Small stuff in the gaps.
+    for _ in range(130):
+        d, y = 0.5 + 6.0 * rng.random() ** 1.3, rng.uniform(-32.6, 32.6)
+        s = rng.uniform(0.14, 0.42)
+        settle(lambda: stone(b, (-44 - d, y, ground(d) * swell(y) + s * 0.12), (s * rng.uniform(1, 1.9), s, s * rng.uniform(0.6, 1)), tilt(0.7), rng.choice((WALL, DRESSED)), 0))
     # Drums and lengths of the shafts.
     for k in range(16):
         d, y = rng.uniform(1.0, 5.0), -30 + 4.0 * k + rng.uniform(-1.2, 1.2)
@@ -753,7 +981,23 @@ def west():
     return b, [], 0.0
 
 
+def lay_west(obj, rows):
+    """The rubble between the blocks is wet and dark; nearly every block is
+    a little its own shade."""
+    lay_round(obj, rows)
+    unseen(obj)
+    mesh, blocks = obj.data, obj.data.attributes["block"].data
+    for poly in mesh.polygons:
+        shade = 0.3 if poly.material_index == SLATE else 0.7 + 0.3 * random.Random(blocks[poly.index].value).random()
+        toned(mesh, poly.loop_indices, lambda _: shade)
+
+
 # ------------------------------------------------------------------- ruins
+
+def lay_ruins(obj, rows):
+    lay_round(obj, rows)
+    unseen(obj)
+
 
 def ruins():
     """What stands outside: the west front's stumps, a broken tower, the
@@ -763,7 +1007,7 @@ def ruins():
     stump = lambda k, f, u0, u1, line, thick, lights=(): solids.append(ruined(k, f, u0, u1, line, thick, lights))
 
     def ruined(k, f, u0, u1, line, thick, lights):
-        solid = wall(f, 1_000_000 + 10000 * k, u0, u1, lerp(line), -thick, 0, 70 + k, 1.0)
+        solid = wall(f, 1_000_000 + 10000 * k, u0, u1, lerp(line), -thick, 0, 70 + k, 1.0, b=b, share=0.2, coarse=1.7)
         if not lights:
             return solid, None
         cut = Builder(2_000_000 + 10000 * k)
@@ -790,12 +1034,12 @@ def ruins():
     for z in (12.0, 23.0):
         b.ring([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)],
                [(-0.05, z - 0.2), (0.1, z - 0.2), (0.3, z), (0.3, z + 0.15), (0.0, z + 0.4), (-0.05, z + 0.4)], DRESSED)
-    # Roofs and spires of the drowned town, for the fog to take.
-    rng = random.Random(21)
-    for k, (x, y, r, z) in enumerate(((-128, -34, 3.4, 27), (-150, 40, 4.4, 34), (-118, 74, 2.8, 17), (-96, -84, 3.2, 21), (-20, 118, 4.0, 33), (44, 104, 3.0, 24), (-40, -112, 3.6, 27), (60, -120, 4.4, 36))):
-        body = z * rng.uniform(0.4, 0.55)
-        frustum(b, (x, y), r, r * 0.96, FOOT, body, WALL, 8)
-        frustum(b, (x, y), r * 1.12, r * 0.12 if k % 3 else r * 0.55, body, z if k % 3 else z * 0.75, SLATE, 8)
+    # Two more towers far out, for the fog to take.
+    for k, (x, y, half, peaks) in enumerate(((-150, -46, 5.0, (33, 24, 30, 37)), (-30, 128, 5.5, (27, 38, 34, 22)))):
+        faces = (Facade((x, y - half, 0), X, -Y), Facade((x + half, y, 0), Y, X), Facade((x, y + half, 0), -X, Y), Facade((x - half, y, 0), -Y, -X))
+        for n, f in enumerate(faces):
+            reach = half if n % 2 == 0 else half - 1.62
+            stump(20 + 4 * k + n, f, -reach, reach, [(-reach, peaks[n]), (reach, peaks[(n + 1) % 4])], 1.6)
     return b, solids, 0.0
 
 
@@ -845,22 +1089,72 @@ def grey_flood(target=None, size=512, seed=6):
 hub.GENERATED["grey-flood"] = grey_flood
 
 
-def glass_set():
-    return PICTURE if PICTURE in hub.LIBRARY_SETS else "moonlit-glass"
+# ------------------------------------------------------------- waterlines
+
+STAINS = "waterline"
+KINDS = ("tide", "algae", "crust", "drips", "damp", "mud")
+# A plinth is lower than a stain: it wears the part between these shares of
+# the picture's height, from its top.
+LOW = (0.31, 0.7)
+if STAINS in hub.LIBRARY_SETS:
+    _pieces = hub.LIBRARY_SETS[STAINS]["pieces"]
+    for _kind in KINDS:
+        _x0, _y0, _x1, _y1 = _pieces[_kind]["rect"]
+        _pieces[f"{_kind}-low"] = {**_pieces[_kind], "rect": [_x0, _y0 + (_y1 - _y0) * LOW[0], _x1, _y0 + (_y1 - _y0) * LOW[1]]}
+
+
+def stains(f, u0, u1, top, t, rng, wide=2.3):
+    """A run of low stains along a plinth, `top` its height; neighbours
+    overlap by a fifth and lie 4 mm apart."""
+    x0, y0, x1, y1 = hub.LIBRARY_SETS[STAINS]["pieces"]["tide-low"]["rect"]
+    count = max(1, round((u1 - u0 - 0.2 * wide) / (0.8 * wide)))
+    wide = (u1 - u0) / (0.8 * count + 0.2)
+    high, out, last = wide * (y1 - y0) / (x1 - x0), [], None
+    for k in range(count):
+        last = rng.choice([kind for kind in KINDS if kind != last])
+        side = rng.choice((-1, 1))  # half of them turned over
+        out.append((f"{last}-low", f.at(u0 + wide * (0.5 + 0.8 * k), top - high / 2, t + 0.004 * (k % 2)), f.normal, f.right * side, Z, wide, high))
+    return out
+
+
+def column_stains():
+    rng, out = random.Random(2), []
+    for k in range(6):
+        a = math.pi / 3 * (k + 0.5)
+        normal = Vector((math.cos(a), math.sin(a), 0))
+        right = Vector((-math.sin(a), math.cos(a), 0))
+        wide = 2.5
+        high = wide * 335 / 506
+        out.append((KINDS[(k * 5 + 1) % 6], normal * (HEX * math.sqrt(3) / 2 + 0.008) + Z * 0.24, normal, right * rng.choice((-1, 1)), Z, wide, high))
+    return [(STAINS, out)]
+
+
+def aisle_stains():
+    rng, out = random.Random(3), []
+    for f in (Facade((0, -32, 0), -X, Y), Facade((0, 32, 0), X, -Y)):
+        for u0, u1 in ((-44, GATE[0] - 0.9), (GATE[1] + 0.9, 44)):
+            out += stains(f, u0, u1, 0.45, -0.0085, rng)
+    return [(STAINS, out)]
+
+
+def window_stains():
+    f = Facade((44, 0, 0), -Y, -X)
+    return [(STAINS, stains(f, -31.9, 31.9, 0.35, -0.012, random.Random(5), 2.0))]
 
 
 def part(design, size, sets=(), **more):
-    return {"design": design, "palette": "minster", "sets": {**SETS, **dict(sets)}, "occlusion_size": size, "after": lay_round, **more}
+    return {"design": design, "palette": "minster", "sets": {**SETS, **dict(sets)}, "occlusion_size": size, "after": lay_stone, "drape": None, **more}
 
 
 PARTS = {
-    "column": part(column, 1024),
-    "basket": part(basket, 256, glow={"fire": 7.0}),
+    "column": part(column, 1024, scatter=column_stains),
+    "basket": part(basket, 256, glow={"fire": 7.0}, after=lay_round),
     "arches": part(arches, 1024),
-    "arches-shadow": part(arches_shadow, 64),
-    "aisles": part(aisles, 2048),
-    "window-wall": part(window_wall, 2048, {"glass": glass_set()}, glow={"glass": 2.0}, after=lay_picture),
-    "west": part(west, 1024),
-    "ruins": part(ruins, 1024),
+    "arches-shadow": part(arches_shadow, 64, after=lay_round),
+    "aisles": part(aisles, 2048, after=lay_aisles, scatter=aisle_stains),
+    "aisles-shadow": part(aisles_shadow, 64, after=lay_round),
+    "window-wall": part(window_wall, 1024, {"glass": PICTURE}, glow={"glass": 2.0}, after=lay_window_wall, scatter=window_stains),
+    "west": part(west, 1024, after=lay_west),
+    "ruins": part(ruins, 512, after=lay_ruins),
     "horizon": part(horizon, 64, {"glass": "grey-flood"}, after=lay_flood),
 }

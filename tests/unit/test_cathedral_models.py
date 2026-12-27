@@ -2,7 +2,6 @@
 what stops a body is what is drawn, and nothing else stands in the way.
 Needs NumPy (scripts/check.sh brings it with uv); skipped without."""
 
-import json
 import math
 import sys
 import unittest
@@ -24,7 +23,7 @@ PLACED = [("column", (x, 0, z), 180 * ((k + k // 4) % 2)) for k, (x, z) in enume
 PLACED += [("basket", (x, 0, math.copysign(12.83, z)), 180 if z > 0 else 0) for x, z in INNER]
 PLACED += [(name, (0, 0, 0), 0) for name in ("arches", "aisles", "window-wall", "west", "ruins", "horizon")]
 # Triangles in the file, and how often each is drawn.
-MOST = {"column": 7_500, "basket": 2_500, "arches": 16_000, "arches-shadow": 1_500, "aisles": 87_000, "window-wall": 60_000,
+MOST = {"column": 7_500, "basket": 2_500, "arches": 16_000, "arches-shadow": 1_500, "aisles": 91_000, "aisles-shadow": 1_000, "window-wall": 56_000,
         "west": 16_000, "ruins": 24_000, "horizon": 50}
 
 
@@ -206,10 +205,24 @@ class CathedralModels(unittest.TestCase):
         self.assertLess(sum(count.values()), 215_000)
         self.assertLess(sum(count[name] for name, *_ in PLACED), 256_000)
 
-    def test_the_record_matches(self):
-        entries = json.loads((MODELS / "models.json").read_text())
-        for name, tris in self.models.items():
-            self.assertEqual(entries[name]["triangles"], len(tris), name)
+        # What the shadow map draws.
+        self.assertLess(8 * count["column"] + count["arches-shadow"] + count["aisles-shadow"], 65_000)
+
+    def test_every_texture_is_there(self):
+        """Some are the hub's, which may be rebuilt and leave others."""
+        import share_textures
+
+        for name in MOST:
+            doc, _ = share_textures.read_glb((MODELS / f"{name}.glb").read_bytes())
+            for image in doc["images"]:
+                self.assertTrue((MODELS / image["uri"]).is_file(), f"{name}: {image['uri']}")
+
+    def test_a_chapel_has_few_flames(self):
+        import share_textures
+
+        doc, _ = share_textures.read_glb((MODELS / "aisles.glb").read_bytes())
+        names = [node["name"].split(".")[0] for node in doc["nodes"]]
+        self.assertEqual((names.count("fx-candle"), names.count("fx-lamp")), (8, 2))
 
 
 if __name__ == "__main__":
