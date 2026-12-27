@@ -235,20 +235,15 @@ impl Default for Looks {
 
 impl Looks {
     /// The registry `text` makes of the one in use, or everything wrong
-    /// with it; `None` when nothing changed. Where a single infusion did,
-    /// only that is read: the whole file takes about a second in a browser.
+    /// with it; `None` when nothing changed. Where only infusions and what
+    /// they shed did, only those are read: the whole file takes about a
+    /// second in a browser.
     fn read(&mut self, text: &str) -> Result<Option<Registry>, Vec<String>> {
         if text == self.text {
             return Ok(None);
         }
-        let registry = if let Some((id, section)) = one_glow(&self.text, text) {
-            let glow: GlowFile = toml::from_str(section)
-                .map_err(|error| vec![format!("{PATH}, in `glows.{id}`: {error}")])?;
-            let emitters = match &mut self.emitters {
-                Some(emitters) => emitters,
-                none => none.insert(emitters(&self.text)?),
-            };
-            Registry::embedded().with_glow(id, glow, emitters)?
+        let registry = if let Some(edits) = edited(&self.text, text) {
+            self.apply(&edits)?
         } else {
             let registry = Registry::parse(text, CombatData::embedded())?;
             self.emitters = None;
@@ -256,6 +251,47 @@ impl Looks {
         };
         text.clone_into(&mut self.text);
         Ok(Some(registry))
+    }
+
+    /// The registry in use with `edits` made; the emitters are as they were
+    /// if anything is wrong.
+    fn apply(&mut self, edits: &[Edit]) -> Result<Registry, Vec<String>> {
+        fn read<T: serde::de::DeserializeOwned>(edit: &Edit) -> Result<T, Vec<String>> {
+            toml::from_str(edit.body)
+                .map_err(|error| vec![format!("{PATH}, in `{}.{}`: {error}", edit.table, edit.id)])
+        }
+        let emitters = match &mut self.emitters {
+            Some(emitters) => emitters,
+            none => none.insert(emitters(&self.text)?),
+        };
+        let mut glows: Vec<(&str, GlowFile)> = Vec::new();
+        let mut shed: Vec<(&str, EmitterFile)> = Vec::new();
+        for edit in edits {
+            if edit.table == "glows" {
+                glows.push((edit.id, read(edit)?));
+            } else {
+                shed.push((edit.id, read(edit)?));
+            }
+        }
+        let ids: Vec<&str> = shed.iter().map(|(id, _)| *id).collect();
+        let mut before = Vec::new();
+        for (id, emitter) in shed {
+            before.extend(emitters.insert(id.to_owned(), emitter).map(|was| (id, was)));
+        }
+        let mut made = if ids.is_empty() {
+            Ok(Registry::embedded().clone())
+        } else {
+            Registry::embedded().with_emitters(&ids, emitters)
+        };
+        for (id, glow) in glows {
+            made = made.and_then(|registry| registry.with_glow(id, glow, emitters));
+        }
+        if made.is_err() {
+            for (id, was) in before {
+                emitters.insert(id.to_owned(), was);
+            }
+        }
+        made
     }
 }
 
@@ -271,28 +307,42 @@ fn emitters(text: &str) -> Result<BTreeMap<String, EmitterFile>, Vec<String>> {
         .map_err(|error| vec![format!("{PATH}: {error}")])
 }
 
-/// The one infusion whose section holds all that differs between two visuals
-/// files, and what stands under its heading in the `new` one.
-fn one_glow<'a>(old: &str, new: &'a str) -> Option<(&'a str, &'a str)> {
-    let same = |a: &mut dyn Iterator<Item = (u8, u8)>| a.take_while(|(a, b)| a == b).count();
-    let before = same(&mut old.bytes().zip(new.bytes()));
-    let most = old.len().min(new.len()) - before;
-    let after = same(&mut old.bytes().rev().zip(new.bytes().rev())).min(most);
-    let bytes = new.as_bytes();
-    let start = (0..before)
-        .rev()
-        .find(|&k| bytes[k] == b'[' && (k == 0 || bytes[k - 1] == b'\n'))?;
-    let head = new[start..].find('\n')? + start;
-    let id = new[start..head].trim_end().strip_prefix("[glows.")?;
-    let id = id.strip_suffix(']')?;
-    // The heading itself is the same, and so is the next.
-    let end = |text: &str| {
-        text[head..]
-            .find("\n[")
-            .map_or(text.len(), |k| head + k + 1)
-    };
-    let whole = head < before && end(old) >= old.len() - after && end(new) >= new.len() - after;
-    whole.then(|| (id, &new[head..end(new)]))
+/// A section of a visuals file that differs from the one before.
+#[derive(Debug, PartialEq)]
+struct Edit<'a> {
+    /// `glows` or `emitters`.
+    table: &'a str,
+    id: &'a str,
+    /// What stands under its heading.
+    body: &'a str,
+}
+
+/// The sections that hold all that differs between two visuals files, where
+/// those are infusions and what they shed (`gw-`) and nothing else.
+fn edited<'a>(old: &str, new: &'a str) -> Option<Vec<Edit<'a>>> {
+    let (mut old, mut new) = (old.split("\n["), new.split("\n["));
+    let mut edits = Vec::new();
+    loop {
+        let (was, is) = match (old.next(), new.next()) {
+            (None, None) => return Some(edits),
+            (Some(was), Some(is)) => (was, is),
+            _ => return None,
+        };
+        if was == is {
+            continue;
+        }
+        let (heading, body) = is.split_once('\n')?;
+        if was.split_once('\n')?.0 != heading {
+            return None;
+        }
+        let (table, id) = heading.trim_end().strip_suffix(']')?.split_once('.')?;
+        let ours = table == "glows" || table == "emitters" && id.starts_with("gw-");
+        // A table within one is read with the whole file.
+        if !ours || id.contains('.') {
+            return None;
+        }
+        edits.push(Edit { table, id, body });
+    }
 }
 
 /// Takes in what changed.
@@ -325,8 +375,11 @@ fn take(
                     if differs(Registry::embedded(), &registry) {
                         stage.built = None;
                     }
-                    // What flies names its emitter by number.
-                    if registry.emitters() != Registry::embedded().emitters() {
+                    // What flies names its emitter by number, and only a
+                    // whole file read anew can number them otherwise.
+                    if looks.emitters.is_none()
+                        && registry.emitters() != Registry::embedded().emitters()
+                    {
                         practice.vfx.fx.clear();
                     }
                     Registry::replace(registry);
@@ -519,23 +572,28 @@ mod tests {
 
     #[test]
     fn one_infusion_read_alone_is_as_the_whole_file_has_it() {
-        let body = "[a]\nx = 1\n[glows.glow-b]\nbody = 2.0\n\n# c\n[glows.glow-c]\nbody = 3.0\n";
+        let body = "[a]\nx = 1\n[glows.glow-b]\nbody = 2.0\n\n# c\n[emitters.sc-a]\ny = 1\n[emitters.gw-c]\nrate = 3.0\n";
         let edit = |from: &str, to: &str| body.replacen(from, to, 1);
         let new = edit("2.0", "2.5\nrim = 1.0");
+        let one = |table, id, body| Edit { table, id, body };
         assert_eq!(
-            one_glow(body, &new),
-            Some(("glow-b", "\nbody = 2.5\nrim = 1.0\n\n# c\n"))
+            edited(body, &new),
+            Some(vec![one("glows", "glow-b", "body = 2.5\nrim = 1.0\n\n# c")])
         );
-        assert_eq!(one_glow(body, &edit("3.0", "4.0")).unwrap().0, "glow-c");
+        let both = new.replace("rate = 3.0", "rate = 4.0");
+        let both = edited(body, &both).unwrap();
+        assert_eq!(both.len(), 2);
+        assert_eq!(both[1], one("emitters", "gw-c", "rate = 4.0\n"));
         for other in [
             edit("x = 1", "x = 2"),
             edit("glow-b", "glow-d"),
             edit("body = 2.0", "body = 1.0\n[glows.new]\nbody = 1.0"),
-            edit("[glows.glow-c]\n", ""),
+            edit("[emitters.gw-c]\n", ""),
             edit("x = 1", "x = 2").replace("3.0", "4.0"),
+            edit("y = 1", "y = 2"),
             String::new(),
         ] {
-            assert_eq!(one_glow(body, &other), None, "{other}");
+            assert_eq!(edited(body, &other), None, "{other}");
         }
         // Every infusion of the shipped file, its first number edited.
         for id in Registry::embedded().glows().iter().map(|glow| &glow.id) {
@@ -550,6 +608,23 @@ mod tests {
             glows[glow].body = Registry::embedded().glows()[glow].body;
             assert_eq!(glows, Registry::embedded().glows());
         }
+    }
+
+    #[test]
+    fn edited_smoke_read_alone_is_as_the_whole_file_has_it() {
+        let head = EMBEDDED.find("[emitters.gw-thunder-well]").unwrap();
+        let at = head + EMBEDDED[head..].find("\nrate = ").unwrap() + 8;
+        let end = at + EMBEDDED[at..].find('\n').unwrap();
+        let with = |rate: &str| format!("{}{rate}{}", &EMBEDDED[..at], &EMBEDDED[end..]);
+        let mut looks = Looks::default();
+        let alone = looks.read(&with("3.25")).unwrap().unwrap();
+        let whole = Registry::parse(&with("3.25"), CombatData::embedded()).unwrap();
+        assert!(alone.emitters() == whole.emitters());
+        assert!(alone.emitters() != Registry::embedded().emitters());
+        assert_eq!(alone.glows(), whole.glows());
+        // A bad one is refused, and the last good one stays.
+        assert!(looks.read(&with("-1.0")).is_err());
+        assert_eq!(looks.emitters.unwrap()["gw-thunder-well"].rate, 3.25);
     }
 
     #[test]

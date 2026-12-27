@@ -2222,7 +2222,8 @@ mod tests {
                 let swing = k as f32 * 0.2;
                 trail.step(1.0 / 60.0, at(feet + swing), Vec3::X * feet, speed);
             }
-            assert!(trail.edges().len() >= 2, "{}", glow.id);
+            // 12 m/s: an infusion may ask for more, and so for none.
+            assert_eq!(trail.edges().len() >= 2, speed < 12.0, "{}", glow.id);
         }
     }
 

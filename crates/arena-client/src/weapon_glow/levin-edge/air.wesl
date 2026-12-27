@@ -252,7 +252,8 @@ fn halves(other: vec3<f32>, x: vec3<f32>, y: vec3<f32>) -> vec2<f32> {
     return both / max(length(both), 1e-3);
 }
 
-// One side of the box round the blade; those that face the eye are folded.
+// One side of the box round the blade; those that face the eye are folded, so
+// that each ray is followed once.
 fn side(v: Vertex, model: mat4x4<f32>, up: vec3<f32>, edge: vec3<f32>, face: vec3<f32>, long: f32, grown: f32, seed: f32) -> VertexOutput {
     let stands = air.envelope.x * grown;
     var low = 1e3;
@@ -298,13 +299,21 @@ fn side(v: Vertex, model: mat4x4<f32>, up: vec3<f32>, edge: vec3<f32>, face: vec
     return out;
 }
 
-fn plasma(in: VertexOutput) -> vec3<f32> {
+struct Drawn {
+    @location(0) light: vec4<f32>,
+    @builtin(frag_depth) depth: f32,
+};
+
+// Behind the steel by this much (m), so it never flickers through an edge.
+const BEHIND: f32 = 0.002;
+
+// The light of the plasma, and w: how deep in the picture it lies.
+fn plasma(in: VertexOutput) -> vec4<f32> {
     let long = in.parts.x;
     let thin = in.parts.y;
     let stands = in.parts.z;
     // From where the eye's ray comes into the box to its far side, which is what
-    // is drawn: so the steel itself hides all that is before and behind it, to
-    // the pixel. It has its own light (`blade.wesl`) and would be washed out.
+    // is drawn.
     let way = normalize(in.at.xyz - in.now.xyz);
     let mid = vec3<f32>(in.size.x, long * 0.5 + stands * 0.35, 0.0);
     let half_ = vec3<f32>(in.size.y, long * 0.5 + stands * 0.65, thin + stands);
@@ -313,6 +322,15 @@ fn plasma(in: VertexOutput) -> vec3<f32> {
     let enters = max(max(begins.x, max(begins.y, begins.z)), 0.0);
     let from_ = in.now.xyz + way * enters;
     let run = max(dot(in.at.xyz - from_, way), 0.0);
+    // It lies where the ray crosses the blade's own plane, so the steel hides
+    // all that is before and behind it, to the pixel: it has its own light
+    // (`blade.wesl`) and would be washed out. Not where the box ends: on a back
+    // that is inside the bearer. A ray along the blade: where it is nearest.
+    let crossing = -from_.z / safe.z;
+    let nearest = dot(vec2<f32>(mid.x, 0.0) - from_.xz, way.xz) / max(dot(way.xz, way.xz), 1e-4);
+    let lies = clamp(select(nearest, crossing, crossing >= 0.0 && crossing <= run) + BEHIND, 0.0, run);
+    // The picture's depth is one over the distance.
+    let depth = in.clip.z * length(in.at.xyz - in.now.xyz) / max(enters + lies, 1e-4);
     let hop = run / f32(STEPS);
     // Each point of the screen starts elsewhere in the first step: no bands.
     let start = fract(52.9829189 * fract(dot(in.clip.xy, vec2<f32>(0.06711056, 0.00583715))));
@@ -351,7 +369,8 @@ fn plasma(in: VertexOutput) -> vec3<f32> {
     inner *= much;
     // Where the inner is thickest it is white.
     let hot = inner * inner / (inner * inner + 0.35);
-    return air.outer.rgb * outer * 1.5 * air.glow.y + air.mid.rgb * inner * 1.9 + air.core.rgb * air.core.w * hot * 0.13;
+    let light = air.outer.rgb * outer * 1.5 * air.glow.y + air.mid.rgb * inner * 1.9 + air.core.rgb * air.core.w * hot * 0.13;
+    return vec4<f32>(light, depth);
 }
 
 fn arc(in: VertexOutput) -> vec3<f32> {
@@ -370,12 +389,13 @@ fn arc(in: VertexOutput) -> vec3<f32> {
 }
 
 @fragment
-fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+fn fragment(in: VertexOutput) -> Drawn {
     if (in.at.w > 0.5) {
-        return vec4<f32>(plasma(in) * air.look.x, 0.0);
+        let seen = plasma(in);
+        return Drawn(vec4<f32>(seen.rgb * air.look.x, 0.0), clamp(seen.w, 0.0, 1.0));
     }
     let before = dot(in.at.xy, in.parts.xy) < 0.0;
     let after = dot(in.parts.zw, in.parts.zw) > 0.0 && dot(in.at.xy - vec2<f32>(in.size.x, 0.0), in.parts.zw) >= 0.0;
     if (before || after) { discard; }
-    return vec4<f32>(arc(in) * air.look.x, 0.0);
+    return Drawn(vec4<f32>(arc(in) * air.look.x, 0.0), in.clip.z);
 }

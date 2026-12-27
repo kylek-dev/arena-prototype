@@ -712,25 +712,25 @@ shed = [{ emit = ["gw-cinder-well", "gw-cinder-curl", "gw-cinder-veil"], fog = t
 # least), how often it strikes.
 [glows.glow-thunder-vein]
 tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
-lean = { toward = "arcane-4", by = 0.25 }
+lean = { toward = "arcane-4", by = 1.0 }
 outer = "sky-3"
 pattern = "storm"
-body = 1.0
-edge = 0.3
-rim = 0.25
-veil = 0.97
-heart = 1.4
-grime = 0.8
+body = 3.0
+edge = 1.0
+rim = 0.3125
+veil = 1.0
+heart = 4.1895
+grime = 1.0
 halo = 0.0
-halo_width = 0.27
-rag = 0.95
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 6.0, cards = 144, air = 1.0, extra = [0.17, 0.55, 1.8, 0.0] }
-cover = 0.95
-torn = 0.9
-pulse = [0.5, 2.0]
-dark = 0.2
-trail = { emit = ["gw-storm-wake"], speed = 7.5 }
-light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
+halo_width = 0.08
+rag = 1.0
+coat = { light = 4.025, edge = 10.0, relief = 0.0, depth = 0.0, fringe = 4.15, reach = 2.03, tall = 1.584, long = 8.36625, cards = 168, air = 7.025, extra = [0.26, 0.64625, 0.72, 2.0] }
+cover = 0.4025
+torn = 0.5575
+pulse = [0.52, 4.46]
+dark = 0.0
+trail = { emit = ["gw-storm-wake"], speed = 22.5 }
+light = { brightness = 0.00975, range = 3.97, flicker = 0.155, flicker_rate = 7.05 }
 shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil", "gw-thunder-flash"], fog = true }]
 
 # Levin Edge (epic): a sheath of light green plasma over the whole blade,

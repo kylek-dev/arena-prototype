@@ -722,7 +722,8 @@ impl Registry {
     /// the VFX lab's reload of an edited file (ADR 0130), and the infusion
     /// lab's in the browser (ADR 0206). The
     /// one it replaces is leaked, as a reference to it may still be held;
-    /// a reload costs a few kilobytes, in a development tool.
+    /// a reload costs a few kilobytes, in a development tool (one of an
+    /// emitter about half a megabyte: all of them lie in one piece).
     pub(crate) fn replace(registry: Self) {
         let leaked: &'static Self = Box::leak(Box::new(registry));
         *CURRENT
@@ -920,6 +921,36 @@ impl Registry {
         let index = emitters.keys().cloned().zip(0..).collect();
         let mut new = self.clone();
         new.glows[usize::from(slot)] = glows::resolve(&one, &index).remove(0);
+        Ok(new)
+    }
+
+    /// This registry with the emitters `edited` as `emitters`, the file's,
+    /// have them now, or all that is wrong with those: the infusion lab's,
+    /// as [`Self::with_glow`]. None may be new. What an infusion asks of its
+    /// trail's emitters is not looked at; the whole file's check does.
+    pub(crate) fn with_emitters(
+        &self,
+        edited: &[&str],
+        emitters: &BTreeMap<String, EmitterFile>,
+    ) -> Result<Self, Vec<String>> {
+        let Some(assets) = &self.fx_assets else {
+            return Err(vec![format!("{PATH}: `[fx_assets]` is missing")]);
+        };
+        let mut errors = Vec::new();
+        let mut all = self.emitters.to_vec();
+        for (slot, (id, emitter)) in all.iter_mut().zip(emitters) {
+            if !edited.contains(&id.as_str()) {
+                continue;
+            }
+            fx_data::check_emitter(id, emitter, assets, &mut errors);
+            let one = BTreeMap::from([(id.clone(), emitter.clone())]);
+            *slot = fx_data::resolve_emitters(&one, assets).0.remove(0);
+        }
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        let mut new = self.clone();
+        new.emitters = all.into();
         Ok(new)
     }
 
