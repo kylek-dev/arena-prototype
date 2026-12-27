@@ -285,7 +285,11 @@ fn take(
             progress.set = false;
             progress.settled = 0;
             progress.taken = None;
-        } else if progress.frames > taken + 30 {
+        } else if progress.frames <= taken + 1000 {
+            // The picture is encoded on another thread: a fast card would
+            // run out of frames before it.
+            std::thread::sleep(Duration::from_millis(10));
+        } else {
             error!("{} was never written", view.out.display());
             exit.write(AppExit::error());
         }
