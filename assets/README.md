@@ -3604,6 +3604,11 @@ same day in the game, asking only that the sheathed pair sit closer to the back.
 `assets/weapons/sunwarden-hammer/sunwarden-hammer.glb`: the Sunwarden's
 two-handed hammer, held in the right hand's socket.
 
+`assets/textures/infusions/carved-sunwarden-hammer.png`: the map of its
+carving that infusions are set into (depth, distance from the emblem, distance
+from the nearest crack), baked by `scripts/weapons/carve_map.py` from the same
+two models; the cracks are drawn by that script. No other source.
+
 - **Generated** with Meshy's web agent by the user on 2026-12-27 (Ultra plan,
   agent credits) from a concept picture made with Meshy's `nano-banana-pro`
   (task `01a2b6b7-6110-76a1-a967-764ee4e69774`): 477,234 triangles, 4K colour,

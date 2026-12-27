@@ -82,3 +82,9 @@ From reviewing the other fifteen in their first form. Some of what it names (ray
 - **Levin Edge**, dark steel with a white middle and a blue charge: "I liked it better with … covering the whole blade like a lightsaber … more green. And less blue … a light green." Made so; verdict awaited.
 - Say "ready to test, reload" first, as soon as something is on 8443.
 - **Levin Edge**, 2026-12-27: the edge of the glow "seem like they're thin lines": they want a soft glow round the whole blade. Lightning all at once, "flickering twice, and then nothing, no lightning for a few beats", a new pattern each time, and sliders for it.
+
+## On the Sunwarden's hammer (2026-12-27)
+
+- Blade coats wrapped round the head: "hold on those infusions look TERRIBLE HAHA". I had called them good.
+- Set into the carving: Ember "looked good"; "frost and thunder are right, do the other 14"; then "all hammer infusions looked good".
+- On her back: "i think the handle should be at the top".

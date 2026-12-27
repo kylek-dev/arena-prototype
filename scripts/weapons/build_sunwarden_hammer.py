@@ -280,6 +280,11 @@ bump = nodes.new('ShaderNodeNormalMap'); links.new(images['Normal'].outputs[0], 
 links.new(bump.outputs[0], principled.inputs['Normal'])
 principled.inputs['Metallic'].default_value = 0.0; principled.inputs['Roughness'].default_value = 0.85
 
+# Inside the head the haft draws in, or its side would lie in the head's own and flicker.
+inside = points(low_head)[:, 2].min()
+for v in low_haft.data.vertices:
+    if v.co.z > inside:
+        v.co.x *= 0.9; v.co.y *= 0.9
 root = join([low_haft, low_strip], NAME); root.data.name = NAME; root.hide_render = False
 low_head.parent = root; low_head.data.name = f'{NAME} Glow'
 if work:

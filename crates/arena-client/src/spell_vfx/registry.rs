@@ -16,7 +16,7 @@ use serde::Deserialize;
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
 use super::weapon_tint::{self, WeaponLook, WeaponTints};
-use crate::{palette, stances::Stance};
+use crate::{held_weapon::BackPose, palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
 pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");
@@ -676,6 +676,8 @@ pub(crate) struct Registry {
     weapon_tints: WeaponTints,
     /// The weapon models with a map of their carving.
     carved: Vec<String>,
+    /// How the models that say so lie on a back.
+    backs: Vec<(String, BackPose)>,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
@@ -898,6 +900,9 @@ impl Registry {
             carved: (file.weapons.iter().filter(|(_, look)| look.carved))
                 .map(|(name, _)| format!("weapons/{name}.glb"))
                 .collect(),
+            backs: (file.weapons.iter())
+                .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.back?)))
+                .collect(),
             held: file.held.default,
         })
     }
@@ -1026,6 +1031,12 @@ impl Registry {
     /// Whether the weapon model at `path` has a map of its carving.
     pub(crate) fn is_carved(&self, path: &str) -> bool {
         self.carved.iter().any(|model| model == path)
+    }
+
+    /// How the weapon model at `path` lies on a back, if it says so.
+    pub(crate) fn back_pose(&self, path: &str) -> Option<BackPose> {
+        let mut backs = self.backs.iter();
+        backs.find(|(model, _)| model == path).map(|(_, pose)| *pose)
     }
 
     #[cfg(test)]
@@ -1286,6 +1297,15 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     }
     weapon_tint::check_tint("held.swing", &file.held.swing, errors);
     for (name, look) in &file.weapons {
+        if let Some(pose) = &look.back {
+            let at = format!("weapons.{name}.back");
+            for (value, most) in [(pose.tilt, 90.0), (pose.lean, 45.0), (pose.roll, 180.0)] {
+                range(errors, &at, value, -most, most);
+            }
+            for value in pose.grip {
+                range(errors, &at, value, -0.6, 0.6);
+            }
+        }
         if let Some(tint) = &look.swing {
             weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);
         }

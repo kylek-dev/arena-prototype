@@ -303,8 +303,13 @@ swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 # `carved`: it has a map of its carving (`textures/infusions/carved-<name>.png`,
 # scripts/weapons/carve_map.py), and an infusion with a `carved` of its own is
 # set into that instead of lying over the whole part.
+# `back`: how it lies put away, when not as a sword does: `tilt` degrees from
+# vertical, `lean` degrees its tip comes in, `grip` where the grip sits from the
+# upper back (out from the spine, up, forward). Fitted to both human bodies: 3 cm
+# off them standing; at a run its head sinks up to 2.5 cm in, out of sight.
 [weapons.sunwarden-hammer]
 carved = true
+back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
 
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
