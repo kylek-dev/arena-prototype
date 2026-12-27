@@ -6,9 +6,11 @@
 
 Writes `assets/arenas/drowned-cathedral/textures/<set>*.jpg` and `sets.json`
 beside them, in the format of the hub's library
-(`scripts/hub/convert_building_textures.py`), with two keys of its own:
+(`scripts/hub/convert_building_textures.py`), with keys of its own:
 
 - `data`: roughness in green and metal in blue, as glTF packs them;
+- `pieces` (a decal sheet, a PNG with alpha): each piece's rectangle in
+  texels, its width in metres and whether it blends, as the hub's sheets do;
 - `glass` (the window): the glass's pointed outline in the picture, each
   point (u, v) with v up, and `aspect`, the picture's width over its height.
 
@@ -275,7 +277,109 @@ def window(source):
                  "roughness": 0.3, "metallic": 0.0, "glass": {"outline": outline, "aspect": round(w / h, 5)}}
 
 
-SETS = {"drowned-floor": floor, "drowned-window": window, "bell-bronze": bronze, "bell-band": band}
+def sheet_entry(name, out, pieces, note, roughness):
+    TARGET.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.uint8(np.clip(np.round(out), 0, 255))).save(TARGET / f"{name}.png", optimize=True)
+    return {"colour": f"{name}.png", "kind": "decals", "size": [out.shape[1], out.shape[0]], "pieces": pieces, "note": note,
+            "roughness": roughness, "metallic": 0.0}
+
+
+def fitted(colour, alpha, w, h):
+    """A piece at its size on the sheet. Colours are weighted by how solid
+    they are, so nothing of the ground comes in, and go on under the clear."""
+    solid = resized(np.repeat(alpha[..., None] * 255, 3, 2), w, h)[..., 0] / 255
+    weight = np.maximum(alpha, 1e-3)[..., None]
+    small = np.dstack([np.asarray(Image.fromarray(np.float32(v)).resize((w, h), Image.BOX)) for v in np.moveaxis(colour * weight, 2, 0)])
+    small /= np.asarray(Image.fromarray(np.float32(weight[..., 0])).resize((w, h), Image.BOX))[..., None]
+    nearest = distance_transform_edt(solid < 0.35, return_distances=False, return_indices=True)
+    return np.dstack([small[nearest[0], nearest[1]], solid * 255])
+
+
+def waterline(source):
+    """Six stains off their white: each fades out at its ends and edges, so
+    several overlap into one line round a shaft. Soft: they blend."""
+    a = picture(source, "decal-waterline-1")
+    size, w, h = 1024, 506, 335
+    out = np.zeros((size, size, 4), dtype=np.float32)
+    pieces = {}
+    names = ["tide", "algae", "crust", "drips", "damp", "mud"]
+    ph, pw = a.shape[0] // 3, a.shape[1] // 2
+    for k, name in enumerate(names):
+        # The grid stands a little lower than the thirds of the picture.
+        top = [280, 920, 1555][k // 2]
+        part = a[top:top + 480, k % 2 * pw:(k % 2 + 1) * pw].copy()
+        if name in ("tide", "drips"):
+            # A ruled pale stripe runs through these two: the rows either
+            # side close over it.
+            lo, hi = 172, 214
+            t = np.linspace(0, 1, hi - lo)[:, None, None]
+            part[lo:hi] = part[2 * lo - hi:lo][::-1] * (1 - t) + part[hi:2 * hi - lo][::-1] * t
+        # No line in a church stays level with a ruler.
+        ph_, pw_ = part.shape[:2]
+        wave = gaussian_filter1d(np.random.default_rng(40 + k).normal(size=pw_), 38)
+        wave = np.round(wave / wave.std() * 6).astype(int)
+        part = part[np.clip(np.arange(ph_)[:, None] + wave[None, :], 0, ph_ - 1), np.arange(pw_)[None, :]]
+        dark = 1 - part.mean(axis=2) / 255
+        # Off the solid body the paper's own grey is nothing.
+        alpha = np.clip((dark - 0.06) * 1.45, 0, 1) ** 1.15
+        x, y = np.arange(pw_) / (pw_ - 1), np.arange(ph_) / (ph_ - 1)
+        ends = step(np.minimum(x, 1 - x), 0.05, 0.24)
+        rims = step(np.minimum(y, 1 - y), 0.0, 0.08)
+        ragged = np.clip(1 + 0.1 * noise((ph_, pw_), 2.5, 60 + k), 0.7, 1.3)
+        alpha = np.clip(alpha * ragged, 0, 1) * ends[None, :] * rims[:, None] * 0.88
+        # Wet dirt on black stone: far darker than the picture's plaster.
+        grey = part.mean(axis=2, keepdims=True)
+        tone = (0.6 * part + 0.4 * grey) * {"crust": 0.55, "mud": 0.42}.get(name, 0.36)
+        x0, y0 = k % 2 * 512 + 3, k // 2 * 341 + 3
+        out[y0:y0 + h, x0:x0 + w] = fitted(tone, alpha, w, h)
+        pieces[name] = {"rect": [x0, y0, x0 + w, y0 + h], "soft": True, "width": 2.4}
+    return out[..., :3], sheet_entry("waterline", out, pieces, "what standing water left on stone, each fading at its ends; the line is a little above the middle", 0.7)
+
+
+def weed(source):
+    """Every piece of both pictures in a cell of its own, off the magenta."""
+    size, columns, cw, ch = 1024, 6, 170, 146
+    out = np.zeros((size, size, 4), dtype=np.float32)
+    pieces, k = {}, 0
+    for name in ("weed-loose-1", "weed-loose-3"):
+        a = picture(source, name)
+        ground = np.median(a[:40, :40].reshape(-1, 3), axis=0)
+        pink = np.minimum(a[..., 0], a[..., 2]) - a[..., 1]
+        alpha = np.clip(1.12 - 1.25 * pink / (min(ground[0], ground[2]) - ground[1]), 0, 1)
+        # The ground's light out of the colours, which its glow had turned
+        # pink: brown at most, and dark, as wet weed is.
+        colour = np.clip((a - (1 - alpha[..., None]) * ground) / np.maximum(alpha[..., None], 0.15), 0, 255)
+        most = colour[..., 1:2] * np.array([1.32, 0, 0.78]) + np.array([3, 255, 2])
+        colour = np.minimum(colour, most) * 0.85
+        h, w = alpha.shape
+        for cell in range(20):
+            y0, x0 = cell // 5 * h // 4, cell % 5 * w // 5
+            cut = np.s_[y0:y0 + h // 4, x0:x0 + w // 5]
+            solid = alpha[cut]
+            ys, xs = np.nonzero(solid > 0.4)
+            box = np.s_[max(ys.min() - 6, 0):ys.max() + 7, max(xs.min() - 6, 0):xs.max() + 7]
+            c, solid = colour[cut][box], solid[box]
+            scale = min((cw - 6) / solid.shape[1], (ch - 6) / solid.shape[0])
+            pw, ph = round(solid.shape[1] * scale), round(solid.shape[0] * scale)
+            # Threads a texel thin would fall through the mask: thickened.
+            solid = np.clip(np.maximum(solid, 1.5 * gaussian_filter(solid, 1.3)), 0, 1)
+            x, y = k % columns * cw + 3, k // columns * ch + 3
+            out[y:y + ph, x:x + pw] = fitted(c, solid, pw, ph)
+            pieces[KINDS[k] + f"-{sum(KINDS[j] == KINDS[k] for j in range(k + 1))}"] = {
+                "rect": [x, y, x + pw, y + ph], "soft": False, "width": round(solid.shape[1] / 300 * 0.34, 3)}
+            k += 1
+    # The clear cells' own colour, for the smallest mipmaps.
+    empty = out[..., 3] == 0
+    out[empty] = [22, 22, 15, 0]
+    return out[..., :3], sheet_entry("weed", out, pieces, "drowned weed, roots, moss and rotten leaves, one by one, for the floor and the ledges", 0.6)
+
+
+# What lies in the cells of the two weed pictures, row by row.
+KINDS = ("strand leaf root moss leaf strand leaf root moss leaf root leaf strand leaf moss strand leaf root moss leaf "
+         "strand leaf moss leaf root leaf strand leaf root leaf moss strand leaf root leaf leaf root strand leaf strand").split()
+
+
+SETS = {"drowned-floor": floor, "drowned-window": window, "bell-bronze": bronze, "bell-band": band, "waterline": waterline, "weed": weed}
 
 
 def main():
@@ -291,6 +395,15 @@ def main():
         print(name, catalogue[name]["size"], "edge jump %.1f / %.1f against a step of %.1f" % seams(a))
         if args.sheet:
             args.sheet.mkdir(parents=True, exist_ok=True)
+            if catalogue[name]["kind"] == "decals":
+                piece = Image.open(TARGET / catalogue[name]["colour"])
+                for ground in ((58, 60, 65), (150, 150, 150)):
+                    under = Image.new("RGBA", piece.size, (*ground, 255))
+                    if name == "weed":
+                        # As the game cuts it out.
+                        piece.putalpha(piece.getchannel("A").point(lambda v: 255 * (v > 127)))
+                    Image.alpha_composite(under, piece).convert("RGB").save(args.sheet / f"{name}-on-{ground[0]}.jpg", quality=92)
+                continue
             for kind in ("colour", "normal", "data"):
                 if kind not in catalogue[name]:
                     continue

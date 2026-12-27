@@ -274,5 +274,491 @@
     "note": "cast waves and stars between the bell's rims; repeats left to right only",
     "roughness": 0.55,
     "metallic": 0.45
+  },
+  "waterline": {
+    "colour": "waterline.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "tide": {
+        "rect": [
+          3,
+          3,
+          509,
+          338
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "algae": {
+        "rect": [
+          515,
+          3,
+          1021,
+          338
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "crust": {
+        "rect": [
+          3,
+          344,
+          509,
+          679
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "drips": {
+        "rect": [
+          515,
+          344,
+          1021,
+          679
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "damp": {
+        "rect": [
+          3,
+          685,
+          509,
+          1020
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "mud": {
+        "rect": [
+          515,
+          685,
+          1021,
+          1020
+        ],
+        "soft": true,
+        "width": 2.4
+      }
+    },
+    "note": "what standing water left on stone, each fading at its ends; the line is a little above the middle",
+    "roughness": 0.7,
+    "metallic": 0.0
+  },
+  "weed": {
+    "colour": "weed.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "strand-1": {
+        "rect": [
+          3,
+          3,
+          167,
+          138
+        ],
+        "soft": false,
+        "width": 0.379
+      },
+      "leaf-1": {
+        "rect": [
+          173,
+          3,
+          337,
+          135
+        ],
+        "soft": false,
+        "width": 0.274
+      },
+      "root-1": {
+        "rect": [
+          343,
+          3,
+          507,
+          120
+        ],
+        "soft": false,
+        "width": 0.382
+      },
+      "moss-1": {
+        "rect": [
+          513,
+          3,
+          677,
+          105
+        ],
+        "soft": false,
+        "width": 0.325
+      },
+      "leaf-2": {
+        "rect": [
+          683,
+          3,
+          847,
+          132
+        ],
+        "soft": false,
+        "width": 0.312
+      },
+      "strand-2": {
+        "rect": [
+          853,
+          3,
+          1012,
+          143
+        ],
+        "soft": false,
+        "width": 0.389
+      },
+      "leaf-3": {
+        "rect": [
+          3,
+          149,
+          167,
+          262
+        ],
+        "soft": false,
+        "width": 0.338
+      },
+      "root-2": {
+        "rect": [
+          173,
+          149,
+          325,
+          289
+        ],
+        "soft": false,
+        "width": 0.308
+      },
+      "moss-2": {
+        "rect": [
+          343,
+          149,
+          507,
+          247
+        ],
+        "soft": false,
+        "width": 0.368
+      },
+      "leaf-4": {
+        "rect": [
+          513,
+          149,
+          677,
+          262
+        ],
+        "soft": false,
+        "width": 0.373
+      },
+      "root-3": {
+        "rect": [
+          683,
+          149,
+          847,
+          278
+        ],
+        "soft": false,
+        "width": 0.363
+      },
+      "leaf-5": {
+        "rect": [
+          853,
+          149,
+          1017,
+          256
+        ],
+        "soft": false,
+        "width": 0.388
+      },
+      "strand-3": {
+        "rect": [
+          3,
+          295,
+          164,
+          435
+        ],
+        "soft": false,
+        "width": 0.379
+      },
+      "leaf-6": {
+        "rect": [
+          173,
+          295,
+          337,
+          423
+        ],
+        "soft": false,
+        "width": 0.29
+      },
+      "moss-3": {
+        "rect": [
+          343,
+          295,
+          501,
+          435
+        ],
+        "soft": false,
+        "width": 0.277
+      },
+      "strand-4": {
+        "rect": [
+          513,
+          295,
+          677,
+          418
+        ],
+        "soft": false,
+        "width": 0.286
+      },
+      "leaf-7": {
+        "rect": [
+          683,
+          295,
+          847,
+          419
+        ],
+        "soft": false,
+        "width": 0.328
+      },
+      "root-4": {
+        "rect": [
+          853,
+          295,
+          1011,
+          435
+        ],
+        "soft": false,
+        "width": 0.383
+      },
+      "moss-4": {
+        "rect": [
+          3,
+          441,
+          167,
+          567
+        ],
+        "soft": false,
+        "width": 0.335
+      },
+      "leaf-8": {
+        "rect": [
+          173,
+          441,
+          337,
+          572
+        ],
+        "soft": false,
+        "width": 0.32
+      },
+      "strand-5": {
+        "rect": [
+          343,
+          441,
+          491,
+          581
+        ],
+        "soft": false,
+        "width": 0.397
+      },
+      "leaf-9": {
+        "rect": [
+          513,
+          441,
+          673,
+          581
+        ],
+        "soft": false,
+        "width": 0.313
+      },
+      "moss-5": {
+        "rect": [
+          683,
+          441,
+          835,
+          581
+        ],
+        "soft": false,
+        "width": 0.335
+      },
+      "leaf-10": {
+        "rect": [
+          853,
+          441,
+          1006,
+          581
+        ],
+        "soft": false,
+        "width": 0.349
+      },
+      "root-5": {
+        "rect": [
+          3,
+          587,
+          147,
+          727
+        ],
+        "soft": false,
+        "width": 0.366
+      },
+      "leaf-11": {
+        "rect": [
+          173,
+          587,
+          337,
+          725
+        ],
+        "soft": false,
+        "width": 0.351
+      },
+      "strand-6": {
+        "rect": [
+          343,
+          587,
+          490,
+          727
+        ],
+        "soft": false,
+        "width": 0.374
+      },
+      "leaf-12": {
+        "rect": [
+          513,
+          587,
+          654,
+          727
+        ],
+        "soft": false,
+        "width": 0.307
+      },
+      "root-6": {
+        "rect": [
+          683,
+          587,
+          819,
+          727
+        ],
+        "soft": false,
+        "width": 0.35
+      },
+      "leaf-13": {
+        "rect": [
+          853,
+          587,
+          1017,
+          719
+        ],
+        "soft": false,
+        "width": 0.338
+      },
+      "moss-6": {
+        "rect": [
+          3,
+          733,
+          167,
+          871
+        ],
+        "soft": false,
+        "width": 0.347
+      },
+      "strand-7": {
+        "rect": [
+          173,
+          733,
+          315,
+          873
+        ],
+        "soft": false,
+        "width": 0.384
+      },
+      "leaf-14": {
+        "rect": [
+          343,
+          733,
+          507,
+          870
+        ],
+        "soft": false,
+        "width": 0.289
+      },
+      "root-7": {
+        "rect": [
+          513,
+          733,
+          656,
+          873
+        ],
+        "soft": false,
+        "width": 0.366
+      },
+      "leaf-15": {
+        "rect": [
+          683,
+          733,
+          843,
+          873
+        ],
+        "soft": false,
+        "width": 0.321
+      },
+      "leaf-16": {
+        "rect": [
+          853,
+          733,
+          990,
+          873
+        ],
+        "soft": false,
+        "width": 0.245
+      },
+      "root-8": {
+        "rect": [
+          3,
+          879,
+          148,
+          1019
+        ],
+        "soft": false,
+        "width": 0.346
+      },
+      "strand-8": {
+        "rect": [
+          173,
+          879,
+          318,
+          1019
+        ],
+        "soft": false,
+        "width": 0.326
+      },
+      "leaf-17": {
+        "rect": [
+          343,
+          879,
+          504,
+          1019
+        ],
+        "soft": false,
+        "width": 0.254
+      },
+      "strand-9": {
+        "rect": [
+          513,
+          879,
+          663,
+          1019
+        ],
+        "soft": false,
+        "width": 0.348
+      }
+    },
+    "note": "drowned weed, roots, moss and rotten leaves, one by one, for the floor and the ledges",
+    "roughness": 0.6,
+    "metallic": 0.0
   }
 }
