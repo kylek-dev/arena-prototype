@@ -344,10 +344,10 @@ pub(crate) struct Glows {
     /// weapon's meshes made ready for them.
     carved: HashMap<(u16, String), (Carved, Handle<blade::Painted>)>,
     carvings: HashMap<AssetId<Mesh>, Handle<Mesh>>,
-    /// The bolts round such a weapon, by glow; laid out by weapon model and
+    /// The cards round such a weapon, by glow; laid out by weapon model and
     /// how many cards they are.
-    bolts: HashMap<u16, (Coat, Handle<air::Air>)>,
-    bolted: HashMap<(String, u16), Handle<Mesh>>,
+    flying: HashMap<u16, (Coat, Handle<air::Air>)>,
+    flown: HashMap<(String, u16), Handle<Mesh>>,
     unmarked: HashSet<String>,
 }
 
@@ -520,21 +520,21 @@ impl Coats<'_> {
         Some(handle)
     }
 
-    /// The bolts that `look` has round a carved weapon, as its numbers are
+    /// The cards that `look` has round a carved weapon, as its numbers are
     /// now: how many cards, and their material.
-    fn bolts(
+    fn flying(
         &mut self,
         glows: &mut Glows,
         (index, look): (u16, &Glow),
     ) -> Option<(u16, Handle<air::Air>)> {
-        let coat = carved::bolts(look)?;
+        let coat = carved::air(look)?;
         let kind = coat::kind(&look.id)?;
         let count = coat::cards(kind, &coat);
         if count == 0 {
             return None;
         }
         let airs = self.airs.as_mut()?;
-        if let Some((was, handle)) = glows.bolts.get_mut(&index) {
+        if let Some((was, handle)) = glows.flying.get_mut(&index) {
             if *was != coat
                 && let Some(mut material) = airs.get_mut(&*handle)
             {
@@ -545,7 +545,7 @@ impl Coats<'_> {
         }
         let art = self.paint.as_mut()?.of(kind, &coat, self.server.as_ref()?);
         let handle = airs.add(air::Air::of(kind, &coat, &art));
-        glows.bolts.insert(index, (coat, handle.clone()));
+        glows.flying.insert(index, (coat, handle.clone()));
         Some((count, handle))
     }
 }
@@ -582,12 +582,12 @@ fn bits(coat: &Coat) -> Grown {
     .map(f32::to_bits)
 }
 
-/// [`bits`] of a glow with a coat, and how many bolts it has set into a
+/// [`bits`] of a glow with a coat, and how many cards round a
 /// carving: with others, its weapon is dressed anew.
 fn grown(look: &Glow) -> Option<Grown> {
     let mut bits = bits(look.coat.as_ref()?);
-    let bolts = look.carved.as_ref().and_then(|carved| carved.bolts);
-    bits[18] = bolts.map_or(0, |bolts| u32::from(bolts.cards));
+    let air = look.carved.as_ref().and_then(|carved| carved.air);
+    bits[18] = air.map_or(0, |air| u32::from(air.cards));
     Some(bits)
 }
 
@@ -693,7 +693,7 @@ pub(crate) fn dress(
                     .carved(&mut glows, (glow, look), weapon.model(), None)
                     .is_some()
                 {
-                    coats.bolts(&mut glows, (glow, look));
+                    coats.flying(&mut glows, (glow, look));
                 }
                 continue;
             }
@@ -816,18 +816,19 @@ pub(crate) fn dress(
                 );
                 let first = glowing.twins.is_empty();
                 glowing.twins.push(commands.spawn(twin).id());
-                if first && let Some((count, bolts)) = coats.bolts(&mut glows, (glowing.glow, look))
+                if first
+                    && let Some((count, flying)) = coats.flying(&mut glows, (glowing.glow, look))
                 {
                     let mesh = glows
-                        .bolted
+                        .flown
                         .entry((model.to_owned(), count))
                         .or_insert_with(|| meshes.add(air::mesh(&part, count)))
                         .clone();
-                    let bolts = (
+                    let flying = (
                         Name::new("Glow twin"),
                         GlowTwin,
                         Mesh3d(mesh),
-                        MeshMaterial3d(bolts),
+                        MeshMaterial3d(flying),
                         MeshTag::new(glowing.seed & 1023),
                         Transform::default(),
                         Visibility::Inherited,
@@ -836,7 +837,7 @@ pub(crate) fn dress(
                         NoFrustumCulling,
                         ChildOf(entity),
                     );
-                    glowing.twins.push(commands.spawn(bolts).id());
+                    glowing.twins.push(commands.spawn(flying).id());
                 }
                 continue;
             }

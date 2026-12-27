@@ -70,14 +70,13 @@ pub(super) fn surface(kind: u8, look: &Carved) -> Surface {
     Surface::carved(kind, numbers)
 }
 
-/// The coat of `look` with the bolts it has round a carved weapon as its cards.
-pub(super) fn bolts(look: &Glow) -> Option<Coat> {
-    let bolts = look.carved.as_ref()?.bolts?;
-    let [least, most] = bolts.reach;
+/// The coat of `look` with what flies round a carved weapon as its cards.
+pub(super) fn air(look: &Glow) -> Option<Coat> {
+    let air = look.carved.as_ref()?.air?;
     Some(Coat {
-        cards: bolts.cards,
-        air: bolts.light,
-        extra: [least, most, bolts.often, 0.0],
+        cards: air.cards,
+        air: air.light,
+        extra: air.extra,
         ..look.coat?
     })
 }

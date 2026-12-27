@@ -350,23 +350,21 @@ pub(crate) struct CarvedFile {
     pub depth: f32,
     #[serde(default)]
     pub extra: [f32; 4],
-    /// Lightning round the head, of an infusion whose cards are that.
+    /// What flies round the head, of an infusion that has cards.
     #[serde(default)]
-    pub bolts: Option<Bolts>,
+    pub air: Option<CarvedAir>,
     #[serde(default)]
     pub shed: Vec<CarvedShedFile>,
 }
 
-/// An infusion's bolts on a carved weapon: how many pieces they are made of,
-/// how bright they are, how far they reach at least and at most (m, on a
-/// dagger) and how often each strikes in a second.
+/// An infusion's cards round a carved weapon (its `air.wesl`: bolts, moons):
+/// how many, how bright, and that shader's own numbers.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct Bolts {
+pub(crate) struct CarvedAir {
     pub cards: u8,
     pub light: f32,
-    pub reach: [f32; 2],
-    pub often: f32,
+    pub extra: [f32; 4],
 }
 
 /// Emitters born on a line across the head: `at` how far up it (0 its foot, 1
@@ -390,7 +388,7 @@ pub(crate) struct Carved {
     pub relief: f32,
     pub depth: f32,
     pub extra: [f32; 4],
-    pub bolts: Option<Bolts>,
+    pub air: Option<CarvedAir>,
     /// Each list's emitters, how far up and how wide, and whether it is fog.
     pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
 }
@@ -998,11 +996,10 @@ fn check_more(
         for value in carved.extra {
             range(errors, &format!("{at}.extra"), value, -20.0, 20.0);
         }
-        if let Some(bolts) = &carved.bolts {
-            range(errors, &format!("{at}.bolts.light"), bolts.light, 0.0, 20.0);
-            range(errors, &format!("{at}.bolts.often"), bolts.often, 0.1, 5.0);
-            for reach in bolts.reach {
-                range(errors, &format!("{at}.bolts.reach"), reach, 0.0, 2.0);
+        if let Some(air) = &carved.air {
+            range(errors, &format!("{at}.air.light"), air.light, 0.0, 20.0);
+            for value in air.extra {
+                range(errors, &format!("{at}.air.extra"), value, -20.0, 20.0);
             }
         }
         for shed in &carved.shed {
@@ -1254,7 +1251,7 @@ pub(crate) fn resolve(
                     relief: carved.relief,
                     depth: carved.depth,
                     extra: carved.extra,
-                    bolts: carved.bolts,
+                    air: carved.air,
                     shed: (carved.shed.iter())
                         .map(|shed| (ids(&shed.emit), [shed.at, shed.spread], shed.fog))
                         .collect(),

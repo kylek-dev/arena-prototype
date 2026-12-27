@@ -488,6 +488,7 @@ heart = 1.0
 grime = 0.5
 halo = 0.0
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 0, air = 1.0, extra = [1.0, 5.6, 15.0, 0.95] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-snow-curl"], fog = true, at = 0.6, spread = 0.8 }, { emit = ["gw-snow-grains"], fog = true, at = 0.6, spread = 1.0 }] }
 halo_width = 0.25
 rag = 0.75
 cover = 0.8
@@ -517,6 +518,7 @@ halo_width = 0.28
 rag = 0.95
 air = { form = "clots", side = 0.24, down = 0.4, up = 0.14, skin = 0.075, at = [0.4, 0.86], wide = 0.13 }
 coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.22, from = 0.06, to = 0.95, torn = 0.0, braid = 1.0 } }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-blood-wisps"], fog = true, at = 0.15, spread = 0.7 }, { emit = ["gw-blood-drops"], fog = true, at = 0.12, spread = 0.7 }] }
 cover = 0.95
 torn = 0.85
 flow = 0.05
@@ -544,6 +546,7 @@ halo = 0.0
 halo_width = 0.3
 rag = 0.9
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, extra = [0.8, 0.245, 1.0, 1.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-star-well", "gw-star-curl"], fog = true, at = 0.55, spread = 0.7 }, { emit = ["gw-star-field"], fog = true, at = 0.55, spread = 1.2 }, { emit = ["gw-star-motes"], fog = true, at = 0.5, spread = 1.0 }] }
 cover = 0.95
 torn = 0.8
 flow = 0.05
@@ -570,6 +573,7 @@ heart = 1.0
 grime = 0.6
 halo = 0.0
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 0, air = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-whet-dust-curl"], fog = true, at = 0.2, spread = 0.8 }, { emit = ["gw-whet-flecks"], fog = true, at = 0.5, spread = 1.1 }, { emit = ["gw-filings"], at = 0.3, spread = 0.9 }] }
 halo_width = 0.17
 rag = 0.8
 cover = 0.4
@@ -597,6 +601,7 @@ halo = 0.0
 halo_width = 0.22
 rag = 0.85
 coat = { cards = 0, air = 1.0, light = 1.0, edge = 0.15, relief = 1.0, depth = 1.0, coil = { strands = 1, turns = 0.0, radius = 0.0, thickness = 0.1, from = 0.2, to = 0.76, slab = 0.066, strings = 5 } }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-venom-curl"], fog = true, at = 0.2, spread = 0.7 }, { emit = ["gw-venom-drops"], fog = true, at = 0.15, spread = 0.7 }] }
 cover = 0.9
 torn = 0.8
 flow = 0.04
@@ -621,6 +626,7 @@ heart = 1.2
 grime = 0.9
 trail = { emit = ["gw-ashen-wake"], speed = 7.5 }
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.9, reach = 1.0, tall = 0.5, long = 3.2, open = 0.5, from = 0.03, cards = 0, air = 1.5 }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-ash-curl"], fog = true, at = 0.8, spread = 0.6 }, { emit = ["gw-ash-flakes"], fog = true, at = 0.6, spread = 1.0 }, { emit = ["gw-ashen-dust"], at = 0.7, spread = 0.9 }] }
 halo = 0.0
 halo_width = 0.25
 rag = 1.0
@@ -652,6 +658,7 @@ halo = 0.0
 halo_width = 0.17
 rag = 0.6
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-ink-curl"], fog = true, at = 0.6, spread = 0.7 }, { emit = ["gw-script-signs"], fog = true, at = 0.75, spread = 0.8 }, { emit = ["gw-script-embers"], at = 0.6, spread = 0.9 }] }
 cover = 0.45
 torn = 0.85
 pulse = [0.35, 1.0]
@@ -705,6 +712,7 @@ heart = 1.5
 grime = 0.7
 trail = { emit = ["gw-cinder-wake"], speed = 7.5 }
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.8, long = 4.6, open = 0.3, from = 0.02, cards = 0, air = 1.1 }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-cinder-curl", "gw-cinder-veil"], fog = true, at = 0.8, spread = 0.6 }, { emit = ["gw-cinder-embers"], at = 0.6, spread = 1.0 }] }
 halo = 0.0
 halo_width = 0.24
 rag = 0.9
@@ -739,7 +747,7 @@ rag = 1.0
 coat = { light = 4.025, edge = 10.0, relief = 0.0, depth = 0.0, fringe = 4.15, reach = 2.03, tall = 1.584, long = 8.36625, cards = 168, air = 7.025, extra = [0.26, 0.64625, 0.72, 2.0] }
 # In a carving `extra` is how far the current runs along the cracks, how fast
 # it changes and how dark the steel is.
-carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], bolts = { cards = 144, light = 5.0, reach = [0.12, 0.32], often = 0.9 }, shed = [{ emit = ["gw-storm-sparks"], fog = true, at = 0.55, spread = 1.0 }, { emit = ["gw-forge-storm"], fog = true, at = 0.55, spread = 0.7 }] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], air = { cards = 144, light = 5.0, extra = [0.12, 0.32, 0.9, 0.0] }, shed = [{ emit = ["gw-storm-sparks"], fog = true, at = 0.55, spread = 1.0 }, { emit = ["gw-forge-storm"], fog = true, at = 0.55, spread = 0.7 }] }
 cover = 0.4025
 torn = 0.5575
 pulse = [0.52, 4.46]
@@ -767,6 +775,7 @@ trail = { emit = ["gw-levin-haze", "gw-levin-sheet", "gw-levin-rim"], speed = 7.
 light = { brightness = 0.013, range = 2.4, flicker = 0.35, flicker_rate = 9.0 }
 shed = [{ emit = ["gw-levin-sparks"], fog = true }]
 coat = { light = 0.775, edge = 5.0, relief = 0.0, depth = 0.775, air = 0.9, plasma = { core_hdr_intensity = 5.2, core_color = [0.3525, 1.4, 0.4], mid_color = [0.0, 1.5, 0.4], outer_color = [0.0, 0.51, 0.15], scroll_speed = 0.2, arc_thickness = 0.004, blade_envelope_radius = 0.07, arcs = 24, arc_reach = [0.003, 0.05], arc_flashes = 4, arc_flash_seconds = 0.1, arc_gap_seconds = 0.2, arc_rest_seconds = 1.0, arc_rest_random = 0.5, arc_together = 1.0, arc_snap = 25.0, arc_jagged = 3.0, arc_branches = 2.0, glow_softness = 0.78, glow_brightness = 10.0 } }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-levin-sparks"], fog = true, at = 0.5, spread = 1.0 }] }
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
@@ -784,6 +793,7 @@ heart = 1.2
 grime = 0.5
 halo = 0.0
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0 }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-geode-curl"], fog = true, at = 0.4, spread = 0.7 }, { emit = ["gw-geode-glitter"], fog = true, at = 0.5, spread = 1.1 }, { emit = ["gw-stone-grit"], at = 0.15, spread = 0.8 }] }
 halo_width = 0.25
 rag = 0.8
 cover = 0.9
@@ -811,6 +821,7 @@ heart = 1.0
 grime = 0.5
 halo = 0.0
 coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 3.0, long = 2.6, open = 0.35, from = 0.05, cards = 3, air = 1.0, extra = [19.0, 0.3, 1.0, 1.5] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], air = { cards = 3, light = 1.6, extra = [19.0, 0.3, 1.25, 2.6] }, shed = [{ emit = ["gw-moon-curl"], fog = true, at = 0.4, spread = 0.8 }, { emit = ["gw-moon-grains"], at = 0.5, spread = 1.1 }] }
 halo_width = 0.26
 rag = 0.85
 cover = 0.8
@@ -840,6 +851,7 @@ halo = 0.0
 halo_width = 0.28
 rag = 1.0
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 0, air = 1.0, extra = [20.0, 1.0, 4.0, 0.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-pale-curl"], fog = true, at = 0.75, spread = 0.7 }, { emit = ["gw-pale-motes"], fog = true, at = 0.6, spread = 1.0 }] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
@@ -869,6 +881,7 @@ grime = 0.95
 halo = 0.0
 halo_width = 0.3
 coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0, extra = [0.4, 0.37, 0.56, 0.5] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-maw-curl", "gw-maw-veil"], fog = true, at = 0.5, spread = 0.6 }, { emit = ["gw-maw-ash"], fog = true, at = 0.5, spread = 0.9 }] }
 cover = 1.0
 torn = 0.9
 flow = 0.05
@@ -896,6 +909,7 @@ halo = 0.0
 halo_width = 0.25
 rag = 0.55
 coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 0, air = 1.0, extra = [5.0, 0.0, 0.0, 1.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-dawn-curl"], fog = true, at = 0.7, spread = 0.7 }, { emit = ["gw-dawn-dust"], fog = true, at = 0.55, spread = 1.1 }, { emit = ["gw-dawn-embers"], at = 0.6, spread = 0.9 }] }
 cover = 0.4
 torn = 0.75
 flow = 0.05

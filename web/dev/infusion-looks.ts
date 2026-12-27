@@ -175,14 +175,20 @@ const CARVED: Record<string, string[]> = {
   "glow-thunder-vein": ["current reach", "current speed", "dark steel"],
 };
 
+const carved = (id: string) => CARVED[id] ?? ["cracks reach", "speed", "how much steel changes"];
+
+/** Those whose carving stands up from the steel. */
+const RAISED = /cinder|crimson|geode|hoarfrost|rime/;
+
 /** Whether a number of the infusion `id` changes the picture. */
 export function shows(text: string, id: string, key: string): boolean {
   const all = numbers(text, id);
   if (!all.some((each) => each.key.startsWith("coat."))) return true;
   const extra = /^(coat|carved)\.extra\.(\d)$/.exec(key);
-  if (extra) return (extra[1] === "coat" ? EXTRA : CARVED)[id]?.[Number(extra[2])] !== undefined;
-  // No carving stands up or looks deep but the frost's.
-  if (key === "carved.depth" || (key === "carved.relief" && id !== "glow-hoarfrost-creep")) return false;
+  if (extra) return (extra[1] === "coat" ? EXTRA : { [id]: carved(id) })[id]?.[Number(extra[2])] !== undefined;
+  const air = /^carved\.air\.extra\.(\d)$/.exec(key);
+  if (air) return EXTRA[id]?.[Number(air[1])] !== undefined;
+  if (key === "carved.depth" || (key === "carved.relief" && !RAISED.test(id))) return false;
   if (/^coat\.(?:reach|tall|long)$/.test(key))
     return all.some((each) => each.key === "coat.fringe" && each.value > 0);
   return !OLD.test(key) || /^coat\./.test(key);
@@ -236,12 +242,9 @@ const WORDS: Record<string, string> = {
 const CARVING: Record<string, string> = {
   "carved.light": "inner light",
   "carved.edge": "light beside it",
-  "carved.relief": "frost height",
-  "carved.bolts.cards": "bolt pieces",
-  "carved.bolts.light": "bolt brightness",
-  "carved.bolts.reach.0": "bolt reach, least",
-  "carved.bolts.reach.1": "bolt reach, most",
-  "carved.bolts.often": "bolts per second",
+  "carved.relief": "surface relief",
+  "carved.air.cards": "bolts or moons",
+  "carved.air.light": "brightness of bolts or moons",
 };
 const OVER = [["", ""], ["", "start", "end"], ["", "start", "middle", "end"]];
 
@@ -249,7 +252,8 @@ const OVER = [["", ""], ["", "start", "end"], ["", "start", "middle", "end"]];
 export function label(key: string, count = 1, id = ""): string {
   if (key.startsWith("carved.")) {
     const own = /^carved\.extra\.(\d)$/.exec(key);
-    const word = own ? CARVED[id]?.[Number(own[1])] : CARVING[key];
+    const air = /^carved\.air\.extra\.(\d)$/.exec(key);
+    const word = own ? carved(id)[Number(own[1])] : air ? EXTRA[id]?.[Number(air[1])] : CARVING[key];
     return `in a carving: ${word ?? key.slice(7).replace(/[_.]/g, " ")}`;
   }
   const extra = /^coat\.extra\.(\d)$/.exec(key);
