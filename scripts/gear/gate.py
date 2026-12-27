@@ -5,7 +5,8 @@ blender -b --factory-startup -P scripts/gear/gate.py -- PIECE.glb --slot head --
     [--bodies human-male,human-female,elf-test] [--transfer warp|affine] [--frames 6]
     [--clips Idle,Attack,...] [--export DIR] [--no-render]
 
-PIECE.glb is authored on the source body (human male kit, rest pose, kit space).
+PIECE.glb is authored on the source body (human male kit, rest pose, kit space). A shoulder guard is given as the
+files the game wears, one a body: assets/gear/pitwarden/{kit}.glb (gate_worn.py).
 Writes DIR/report.json, DIR/report.md and DIR/sheet.png; exits 1 when a check fails."""
 import argparse, collections, json, math, os, sys
 sys.path.insert(0, os.path.dirname(__file__))
@@ -20,6 +21,7 @@ ap.add_argument("--out", required=True)
 ap.add_argument("--bodies", default=",".join(available_bodies()), help="the first is the source body")
 ap.add_argument("--transfer", choices=["warp", "affine"], help="default: warp for head pieces, affine for others")
 ap.add_argument("--frames", type=int, default=6, help="frames checked per clip")
+ap.add_argument("--fps", type=float, default=15, help="frames a second checked of every clip, for worn pieces")
 ap.add_argument("--clips", default="", help="comma list; default all clips")
 ap.add_argument("--clearance", type=float, default=0.002, help="smallest allowed gap to covered skin in rest (m)")
 ap.add_argument("--min-texel", type=float, default=10.24, help="px per cm")
@@ -38,8 +40,11 @@ ap.add_argument("--no-render", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 os.makedirs(a.out, exist_ok=True)
 bone, socket, kind, budget = SLOTS[a.slot]
-if kind != "rigid":
-    sys.exit(f"slot {a.slot}: skinned pieces are not supported by the gate yet")
+if kind == "worn":
+    reset()
+    import gate_worn
+    a.bodies = a.bodies if "--bodies" in sys.argv else "human-female,human-male"
+    gate_worn.main(a, budget)
 
 reset()
 names = a.bodies.split(",")

@@ -21,12 +21,13 @@ FOLD_KEY = "EarFold"   # the kits' ear fold morph target (scripts/finished_kit/e
 REGIONS = ["Body_Head", "Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms",
            "Body_Forearms", "Body_Hands", "Body_Knees", "Body_Calves", "Body_Shins", "Body_Feet"]
 SHOWN = REGIONS + ["Trunks", "Eyes", "Brows_Natural"]
-# slot -> (attach bone, socket, kind, triangle budget); rigid pieces ride a socket, skinned ones follow the body
+# slot -> (attach bone, socket, kind, triangle budget); rigid pieces ride a socket; worn ones
+# ride the body's joints and followers of their own (gate_worn.py)
 SLOTS = {
     "head": ("Head", "socket_head", "rigid", 6000),
     "head_legendary": ("Head", "socket_head", "rigid", 12000),
-    "shoulder_l": ("clavicle_l", "socket_shoulder_l", "rigid", 8000),
-    "shoulder_r": ("clavicle_r", "socket_shoulder_r", "rigid", 8000),
+    "shoulder_l": ("clavicle_l", "socket_shoulder_l", "worn", 8000),
+    "shoulder_r": ("clavicle_r", "socket_shoulder_r", "worn", 8000),
 }
 
 

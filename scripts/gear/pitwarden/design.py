@@ -12,7 +12,7 @@ from scipy.spatial import ConvexHull, cKDTree
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import smithkit as k
-from smithkit import dishes, fbm, noise, smooth
+from smithkit import dents, dishes, fbm, noise, smooth
 
 import form
 
@@ -59,7 +59,9 @@ def sunk(sig, t, depth, pad=0.0):
 
 # the concept's lines run down the middle of the bronze: the plates reach half a rim further
 HALF = k.RIM_WIDTH / 2
-dome = k.grown(k.Sheet(lambda s, t: surface(3 * s, 2 * t - 1)), HALF)
+# and the dome's front and back edges run straight from the ridge to the corner, not hollow
+STRAIGHT = .013
+dome = k.grown(k.Sheet(lambda s, t: surface(3 * s, 2 * t - 1, STRAIGHT * np.sin(np.pi * np.clip((3 * s - 1) / 2, 0, 1) ** 1.7))), HALF)
 
 
 def _plate(i):
@@ -76,8 +78,8 @@ def _plate(i):
 
 
 plates = [_plate(i) for i in (1, 2, 3)]
-LEATHER_FROM, LEATHER_TO = 1.12, 6.62
-_leather_depth = lambda sig: np.interp(sig, [1, 1.5, 2.4, 5.6, 6.0, 6.6], [.010, .0110, .0118, .0118, .0095, .0080])
+LEATHER_FROM, LEATHER_TO = 1.95, 6.62
+_leather_depth = lambda sig: np.interp(sig, [1.95, 2.8, 5.6, 6.0, 6.6], [.0066, .0118, .0118, .0095, .0080])
 
 
 def _backing(s, t):
@@ -156,7 +158,7 @@ def lines():
     return _cache
 
 
-def gouges(p, n, seed, count, long=(.006, .018), wide=.0005, deep=.0004):
+def gouges(p, n, seed, count, long=(.003, .011), wide=.0004, deep=.0003):
     """Short sharp strokes left by blades: metres of depth, and how fresh the metal in them is."""
     rng = np.random.default_rng(seed)
     q = p.reshape(-1, 3)
@@ -184,8 +186,8 @@ def gouges(p, n, seed, count, long=(.006, .018), wide=.0005, deep=.0004):
 def steel_relief(seed, marks, cut=False):
     def relief(p, n, s, t):
         big = fbm(p, .055, 3, 3)
-        e, _ = dishes(p, .021, 5)
-        h = .00095 * big + .00034 * (e - .45)
+        e = .65 * dents(p, .024, 5) + .35 * dents(p, .011, 6)
+        h = .0011 * big + .0015 * (e - .6) + .00006 * fbm(p, .007, 7, 2)
         nick, fresh = gouges(p, n, seed, marks)
         h = h + nick
         a = dict(nick=fresh, dish=e, cut=np.zeros(h.shape), lip=np.zeros(h.shape))
@@ -443,7 +445,7 @@ def guard(dense):
         rows_, cols = lin(560), lin(640)
     else:
         rows_, cols = np.array([0, .14, .26, .33, .40, .49, .58, .67, .76, .85, .93, 1.]), lin(29)
-    out.append(k.plate("dome", dome, rows_, cols, relief=steel_relief(1, 46, True) if dense else None,
+    out.append(k.plate("dome", dome, rows_, cols, relief=steel_relief(1, 26, True) if dense else None,
                        inner_rows=lin(80) if dense else np.array([0, .3, .5, .75, 1.])))
     out.append(k.rim("dome_rim", dome, ("back", "bottom", "front", "top"), lin(380) if dense else rows_[[0, 2, 3, 4, 6, 8, 10, 11]],
                      lin(440) if dense else cols, CORNER_DENSE if dense else CORNER_LOW, around=56 if dense else None,
@@ -453,7 +455,7 @@ def guard(dense):
     for i, sh in enumerate(plates):
         r = lin(170) if dense else np.array([0, sh.lap, (1 + sh.lap) / 2, 1.])
         c = lin(620) if dense else lin(23)
-        a = k.plate(f"plate_{i + 1}", sh, r, c, relief=steel_relief(5 + i, 16) if dense else None,
+        a = k.plate(f"plate_{i + 1}", sh, r, c, relief=steel_relief(5 + i, 7) if dense else None,
                     inner_rows=lin(30) if dense else np.array([0, 1.]), shown=(sh.lap * .75, 1))
         b = k.rim(f"plate_{i + 1}_rim", sh, ("back", "bottom", "front"), lin(160) if dense else r[1:] * 1.0, lin(430) if dense else c,
                   CORNER_DENSE if dense else CORNER_LOW, around=56 if dense else None,

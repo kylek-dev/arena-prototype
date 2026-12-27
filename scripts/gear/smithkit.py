@@ -71,6 +71,19 @@ def dishes(p, size, seed=0):
     return (e ** 2).reshape(shape), (_hash(near[i[:, 0]], seed + 9) / 2 ** 32).reshape(shape)
 
 
+def dents(p, size, seed=0):
+    """Soft hammer blows that run into each other, as in steel dressed with a broad face: 0 deepest, 1 untouched."""
+    shape = np.shape(p)[:-1]
+    p = np.asarray(p, float).reshape(-1, 3)
+    key = np.unique(np.floor(p / size).astype(np.int64), axis=0)
+    near = np.unique((key[:, None] + np.stack(np.meshgrid(*[[-1, 0, 1]] * 3), -1).reshape(-1, 3)).reshape(-1, 3), axis=0)
+    c = (near + np.stack([_hash(near, seed + k) / 2 ** 32 for k in range(3)], -1)) * size
+    hard = (_hash(near, seed + 9) / 2 ** 32) ** 1.6
+    d, i = cKDTree(c).query(p, 8)
+    deep = (hard[i] * np.exp(-(d / (.42 * size)) ** 2)).sum(1)
+    return np.clip(1 - deep, 0, 1).reshape(shape)
+
+
 def smooth(x, a, b):
     t = np.clip((np.asarray(x, float) - a) / (b - a), 0, 1)
     return t * t * (3 - 2 * t)

@@ -3,7 +3,7 @@ roughness and metal, and its dense surface baked into the normal and occlusion m
 
 blender -b --factory-startup -P meshy_low.py -- MODEL.glb OUT_DIR --tris N [--size 2048]
 
-Writes OUT_DIR/low.npz (glTF space of the model, turned Z up) and OUT_DIR/color|normal|orm[_1024].png."""
+Writes OUT_DIR/low.npz (the model turned Z up) and OUT_DIR/maps.npz (color, normal, orm); `meshy_place.py` makes PNGs."""
 import argparse
 import os
 import sys

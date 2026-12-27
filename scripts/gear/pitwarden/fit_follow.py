@@ -22,6 +22,8 @@ NAMES = [d.DOME] + d.PLATES
 SKIN = ["Body_Head", "Body_Neck", "Body_Chest", "Body_Shoulders", "Body_UpperArms"]
 BANDS = [(.0, 3.25), (3.25, 4.2), (4.2, 5.2), (5.2, 6.62)]
 BONE = "upperarm_r"
+# an arm raised this far (degrees of swing) takes its plates along whole; the dome stays, to spare the neck
+WHOLE = [None, [95, 135], [95, 135], [95, 135]]
 
 
 def lining():
@@ -59,7 +61,7 @@ def moments(kit, fps=10):
     return out
 
 
-from kitpose import turned
+from kitpose import shared, turned
 
 
 def depth(x, seen, lin):
@@ -68,7 +70,7 @@ def depth(x, seen, lin):
     out = np.zeros((len(seen), 4))
     for i, (_, _, v, s) in enumerate(seen):
         for q, (tree, p, n, edge) in enumerate(lin):
-            R = turned(s * gains[q])
+            R = turned(shared(s, gains[q], WHOLE[q]))
             u = (v - pivot) @ R + pivot                         # into the plate's rest place
             g, k = tree.query(u, distance_upper_bound=.045)
             ok = np.isfinite(g)
@@ -89,12 +91,12 @@ def cost(x, seen, lin):
     return (e ** 2).sum() * 1e4 / len(seen) * 50 + 3 * order + .15 * (g ** 2).sum() * .1 + np.maximum(0, np.abs(x[:3] - START[:3]) - .035).sum() * 100
 
 
-START = np.r_[-.200, 1.440, -.048, .45, .30, .35, .62, .50, .55, .80, .75, .75, .98, .95, .95]
+START = np.r_[-.195, 1.441, -.039, .73, .14, .47, .77, .43, .48, .84, .69, .75, .91, .90, .90]
 
 
 def save(x):
-    rows = [{"name": n, "bone": BONE, "pivot": np.round(x[:3], 4).tolist(), "gains": np.round(g, 3).tolist()}
-            for n, g in zip(NAMES, x[3:].reshape(4, 3))]
+    rows = [{"name": n, "bone": BONE, "pivot": np.round(x[:3], 4).tolist(), "gains": np.round(g, 3).tolist(),
+             **({"whole": w} if w else {})} for n, g, w in zip(NAMES, x[3:].reshape(4, 3), WHOLE)]
     with open(os.path.join(HERE, "follow.json"), "w") as f:
         f.write('{\n "joints": [\n  ' + ",\n  ".join(json.dumps(r) for r in rows) + "\n ]\n}\n")
 

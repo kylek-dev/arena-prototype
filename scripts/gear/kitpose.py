@@ -93,6 +93,16 @@ def swing(rest, now, axis):
     return s[:3] * (2 * np.arctan2(h, s[3]) / h) if h > 1e-9 else np.zeros(3)
 
 
+def shared(v, gains, whole=None):
+    """A follower's part of its bone's swing `v`: `gains` of it round each axis, and from `whole[0]` to `whole[1]`
+    degrees of swing more and more of all of it, so that a raised arm takes its plates along."""
+    g = np.asarray(gains, float)
+    if whole:
+        x = np.clip((np.degrees(np.linalg.norm(v)) - whole[0]) / (whole[1] - whole[0]), 0, 1)
+        g = g + (np.maximum(g, 1) - g) * x * x * (3 - 2 * x)
+    return v * g
+
+
 def turned(v):
     """The rotation matrix of a rotation vector."""
     h = np.linalg.norm(v)
@@ -207,15 +217,15 @@ class Kit:
 
     def skinning(self, L, followers=()):
         """Rest-to-now matrix of every joint by name (glTF space). `followers` are the joints a piece brings: each
-        {name, bone, pivot, gains} hangs on its bone's parent at `pivot` (rest, model space) and turns by its bone's
-        swing times `gains`, one for each of the model's axes."""
+        {name, bone, pivot, gains, whole} hangs on its bone's parent at `pivot` (rest, model space) and turns by its bone's
+        swing times `gains`, one for each of the model's axes (`shared`)."""
         world, rest = self.world(L), self.rest_world()
         M = {n: world[n] @ b for n, b in self.bind.items()}
         for f in followers:
             up = self.nodes[self.above[self.at[f["bone"]]]]["name"]
             p = np.array(f["pivot"], float)
             T = np.eye(4)
-            T[:3, :3] = turned(self.swung(L, f["bone"]) * f["gains"])
+            T[:3, :3] = turned(shared(self.swung(L, f["bone"]), f["gains"], f.get("whole")))
             T[:3, 3] = p - T[:3, :3] @ p
             M[f["name"]] = world[up] @ np.linalg.inv(rest[up]) @ T
         return M

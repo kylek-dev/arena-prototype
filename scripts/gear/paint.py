@@ -27,16 +27,26 @@ def mix(a, b, t):
     return a + (b - a) * (t[..., None] if np.ndim(b) == 1 or np.ndim(a) > np.ndim(t) else t)
 
 
-def hairlines(p, seed, long=.03, thin=.0009, share=.05):
-    """Fine scratches: thin crooked lines, 0 to 1, mostly one way with a few across."""
-    out = np.zeros(len(p), np.float32)
+def strokes(p, seed, per, long, wide):
+    """Straight fine scratches, 0 to 1: `per` of them on each 100 cm2 or so, each a line as long and wide as drawn."""
     rng = np.random.default_rng(seed)
-    for i in range(5):
-        d = np.linalg.qr(np.c_[rng.normal(size=3) * [1, .6, 1], rng.normal(size=(3, 2))])[0]
-        q = p @ d
-        n = noise(q, (long, thin * 6, thin * 6), seed + i)
-        on = smooth(fbm(p, .025, seed + 40 + i, 2), .12, .4)
-        out = np.maximum(out, (1 - smooth(np.abs(n), 0, share)) * on)
+    q = p[rng.integers(len(p), size=60000)]
+    cell = len(np.unique(np.floor(q / .02).astype(int), axis=0))              # 2 cm cells the surface passes
+    out = np.zeros(len(p), np.float32)
+    tree = cKDTree(p)
+    main = rng.normal(size=3)
+    for i in rng.integers(len(p), size=max(int(per * cell / 40), 1)):
+        near = np.array(tree.query_ball_point(p[i], .003), int)
+        n = np.linalg.svd(p[near] - p[near].mean(0), full_matrices=False)[2][2]
+        d = (main if rng.random() < .6 else 0) + rng.normal(size=3) * .6
+        d = d - n * (d @ n)
+        d /= np.linalg.norm(d)
+        l, w = long * rng.uniform(.3, 1.2), wide * rng.uniform(.6, 1.3)
+        j = np.array(tree.query_ball_point(p[i], l), int)
+        r = p[j] - p[i]
+        x, y = r @ d / l, np.abs(r @ np.cross(n, d) + 4 * rng.normal() * (r @ d) ** 2)
+        g = np.clip(1.4 - y / w, 0, 1) * np.clip(1.3 * (1 - x * x), 0, 1) * (np.abs(r @ n) < .3 * l) * rng.uniform(.35, 1)
+        out[j] = np.maximum(out[j], g)
     return out
 
 
@@ -45,17 +55,18 @@ def steel(c):
     broad, mid, fine = fbm(p, .06, 101, 3), fbm(p, .018, 102, 4), fbm(p, .004, 103, 3)
     # planishing: a faint sheen that runs round the limb
     sheen = noise(p, (.0011, .03, .0013), 104) * .5 + noise(p, (.0006, .016, .0007), 105) * .5
-    grey = .215 * (1 + .42 * broad + .26 * mid + .10 * fine + .13 * sheen)
-    col = np.clip(grey, .05, .6)[:, None] * np.array([1.0, .992, .985])
+    grey = .17 * (1 + .42 * broad + .26 * mid + .10 * fine + .13 * sheen)
+    col = np.clip(grey, .05, .6)[:, None] * np.array([1.0, .975, .945])
     rough = .36 + .10 * mid - .07 * broad + .05 * sheen + .05 * fine
     metal = np.full(n, .92)
     h = .000012 * sheen + .000010 * fine
     # heat and soot left from the forge, deepest in the hollows and by the bronze
     by = np.exp(-c["near_bronze"] / .0036)
-    soot = np.clip(1.1 * by * (.75 + .6 * mid) + 1.5 * (1 - c["ao"]) + .55 * smooth(broad + .5 * mid, .02, .5)
-                   + .25 * (1 - smooth(c["dish"], .0, .28)) - .06, 0, 1)
-    soot *= 1 - .75 * smooth(hairlines(p, 77), .2, .8)
-    col = mix(col, lin(38, 35, 33), .86 * soot)
+    soot = np.clip(1.1 * by * (.75 + .6 * mid) + 1.5 * (1 - c["ao"]) + .75 * smooth(broad + .6 * mid, -.02, .42)
+                   + .45 * (1 - smooth(c["dish"], .25, .75)) - .06, 0, 1)
+    s1 = strokes(p, 120, 34, .012, .00022)
+    soot *= 1 - .6 * s1
+    col = mix(col, lin(30, 27, 25), .9 * soot)
     rough, metal = rough + .26 * soot, metal - .22 * soot
     # black pitting in drifts
     drift = smooth(fbm(p, .030, 110, 3), .10, .42)
@@ -63,10 +74,9 @@ def steel(c):
                      smooth(noise(p, .0010, 113), .52, .64) * smooth(fbm(p, .05, 114, 2), -.05, .3) * .8)
     col, rough, h = mix(col, lin(30, 27, 25), .85 * pit), rough + .28 * pit, h - .00009 * pit
     # scratches: bright and shallow
-    s1 = hairlines(p, 120)
     col, rough, h = mix(col, np.array([.50, .49, .47]), .42 * s1), rough - .06 * s1, h - .000020 * s1
     # worn high spots and fresh nicks
-    ridge = smooth(c["dish"], .55, .95) * smooth(mid + .3 * broad, -.05, .45)
+    ridge = smooth(c["dish"], .7, 1) * smooth(mid + .3 * broad, -.05, .45)
     col, rough = mix(col, np.array([.46, .455, .44]), .5 * ridge * (1 - soot)), rough - .09 * ridge
     lipm = np.clip(c["lip"] * 1.1, 0, 1)
     nick = smooth(c["nick"], .25, .8)
@@ -89,20 +99,20 @@ def bronze(c):
     p = c["p"]
     broad, mid, fine = fbm(p, .03, 201, 3), fbm(p, .009, 202, 3), fbm(p, .0025, 203, 3)
     e = c["dish"]
-    col = np.tile(np.array([.47, .275, .120]), (len(p), 1)) * (1 + .22 * broad + .16 * mid + .08 * fine)[:, None]
+    col = np.tile(np.array([.36, .205, .105]), (len(p), 1)) * (1 + .22 * broad + .16 * mid + .08 * fine)[:, None]
     rough = .36 + .08 * mid + .05 * fine
     metal = np.full(len(p), .95)
     # brown skin left in the hollows of the blows, some much darker
     hollow = 1 - smooth(e, .02, .36)
     some = smooth(noise(p, .0095, 204), -.12, .28)
-    pat = np.clip(hollow * (.35 + .75 * some) + .45 * smooth(mid + .5 * broad, .18, .6) + 1.3 * (1 - c["ao"]) - .10, 0, 1)
-    col = mix(col, lin(62, 42, 28), .84 * pat)
+    pat = np.clip(hollow * (.45 + .85 * some) + .45 * smooth(mid + .5 * broad, .18, .6) + 1.3 * (1 - c["ao"]) - .10, 0, 1)
+    col = mix(col, lin(48, 33, 25), .92 * pat)
     rough, metal = rough + .22 * pat, metal - .25 * pat
     # rubbed bright on the ridges and along the outer edge
     rub = smooth(e, .42, .85) * (.6 + .5 * mid) * (1 - .6 * pat)
-    col, rough = mix(col, np.array([.78, .54, .30]), .70 * rub), rough - .11 * rub
-    s1 = hairlines(p, 220, .016, .0007)
-    col = mix(col, np.array([.80, .58, .35]), .35 * s1)
+    col, rough = mix(col, np.array([.66, .43, .26]), .62 * rub), rough - .11 * rub
+    s1 = strokes(p, 220, 30, .005, .0002)
+    col = mix(col, np.array([.70, .50, .33]), .35 * s1)
     speck = smooth(noise(p, .0012, 230), .44, .6) * smooth(fbm(p, .014, 231, 2), 0, .35)
     col, rough = mix(col, lin(48, 34, 25), .7 * speck), rough + .15 * speck
     return col, rough, metal, .00002 * fine - .00005 * speck - .00001 * s1
@@ -121,16 +131,16 @@ def oxblood(c):
     g = .6 * hide(p, .0024, 304) + .4 * hide(p, .0012, 305)
     wr = 1 - smooth(np.abs(noise(p, (.016, .005, .010), 306) + .4 * noise(p, .005, 307)), 0, .10)
     wr = wr * smooth(broad, -.15, .35)
-    col = np.tile(lin(112, 27, 30), (len(p), 1)) * (1 + .34 * broad + .30 * mid + .10 * fine)[:, None]
-    col = mix(col, lin(52, 13, 16), .55 * g + .5 * wr)
+    col = np.tile(lin(98, 16, 20), (len(p), 1)) * (1 + .34 * broad + .30 * mid + .10 * fine)[:, None]
+    col = mix(col, lin(52, 13, 16), .7 * g + .6 * wr)
     # handled leather goes pale and dry where it bends and at its edge
     worn = np.clip(.9 * c["edge"] * (.45 + mid) + .7 * smooth(mid + .6 * broad, .22, .62) * (1 - g), 0, 1)
-    col = mix(col, lin(150, 62, 52), .50 * worn)
+    col = mix(col, lin(128, 48, 42), .42 * worn)
     dirt = np.clip(1.7 * (1 - c["ao"]) + .8 * np.exp(-c["near_bronze"] / .004) + .5 * c["pull"] - .12, 0, 1)
     col = mix(col, lin(34, 14, 14), .80 * dirt)
     col = mix(col, lin(14, 7, 6), c["hole"])
-    rough = .50 + .12 * g + .12 * worn + .14 * dirt + .06 * mid
-    return col, rough, np.zeros(len(p)), -.00007 * g - .00012 * wr + .00002 * fine
+    rough = .58 + .12 * g + .10 * worn + .14 * dirt + .06 * mid
+    return col, rough, np.zeros(len(p)), -.00011 * g - .00016 * wr + .00002 * fine
 
 
 def brown(c):
@@ -139,14 +149,14 @@ def brown(c):
     fib = .6 * noise(q, (.022, .0011, .01), 404) + .4 * noise(q, (.010, .0006, .01), 405)
     crack = (1 - smooth(np.abs(noise(q, (.0035, .012, .01), 406) + .3 * noise(q, .003, 407)), 0, .09)) * smooth(broad + .4 * mid, 0, .4)
     g = hide(p, .0016, 408)
-    col = np.tile(lin(94, 58, 42), (len(p), 1)) * (1 + .40 * broad + .32 * mid + .22 * fib + .1 * fine)[:, None]
+    col = np.tile(lin(74, 43, 31), (len(p), 1)) * (1 + .55 * broad + .45 * mid + .42 * fib + .1 * fine)[:, None]
     worn = np.clip(smooth(mid + .5 * broad + .3 * fib, .08, .55) + .35 * c["edge"] * (.3 + mid), 0, 1)
-    col = mix(col, lin(142, 88, 60), .45 * worn)
-    dark = np.clip(.75 * c["edge"] * (.7 + .8 * noise(p, .008, 409)) + .30 * g + .65 * crack + 1.5 * (1 - c["ao"])
+    col = mix(col, lin(118, 70, 47), .5 * worn)
+    dark = np.clip(.95 * c["edge"] * (.7 + .8 * noise(p, .008, 409)) + .30 * g + .65 * crack + 1.5 * (1 - c["ao"])
                    + .55 * np.exp(-c["near_iron"] / .003) - .12, 0, 1)
     col = mix(col, lin(36, 23, 18), .82 * dark)
     col = mix(col, lin(12, 8, 6), c["hole"])
-    return (col, .56 + .10 * g + .10 * dark - .08 * worn + .06 * fib, np.zeros(len(p)),
+    return (col, .60 + .10 * g + .10 * dark - .08 * worn + .06 * fib, np.zeros(len(p)),
             .00004 * fib - .00005 * g - .00011 * crack + .00002 * fine)
 
 
