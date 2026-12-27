@@ -11,6 +11,15 @@
 // w what is added in the deepest shade so that the grade's contrast, which cuts the
 //   darkest to black, leaves dark skin its colour. Always less than the cut:
 //   black stays black.
+//
+// Bare metal gets none of it, and gives back more than half of the flat ambient
+// light too: metal has no colour of its own to light, only what it mirrors. The
+// sky's map says what that is, dark sides and all; the same light from
+// everywhere on top of it turned dark steel into pale, dull plate. Only armor has metal in its texture: skin, hair,
+// cloth, leather and the weapons (metallic 0) are drawn exactly as before.
+const METAL_GIVES_BACK: f32 = 0.55;
+
+@if(!PREPASS_PIPELINE)
 fn character_light(in: pbr_types::PbrInput, lit: vec4<f32>) -> vec4<f32> {
     let lift = in.material.attenuation_color;
     let own = in.material.base_color.rgb;
@@ -29,5 +38,16 @@ fn character_light(in: pbr_types::PbrInput, lit: vec4<f32>) -> vec4<f32> {
     // The sky behind catches the outline of what faces up.
     let edge = pow(1.0 - toward, 3.0);
     let rim = (own + 0.01) * lift.z * edge * up * in.diffuse_occlusion;
-    return vec4<f32>(lit.rgb + shade * (given + rim + lift.w), lit.a);
+    let metal = in.material.metallic;
+    let lifted = lit.rgb + shade * (given + rim + lift.w) * (1.0 - metal);
+    if metal <= 0.0 {
+        return vec4<f32>(lifted, lit.a);
+    }
+    // As Bevy's `ambient_light` adds it for a metal of this colour.
+    let mirrored = package::render::pbr_lighting::EnvBRDFApprox(own,
+        package::render::pbr_lighting::F_AB(in.material.perceptual_roughness, max(dot(in.N, in.V), 0.0001)));
+    let flat_light = METAL_GIVES_BACK * mirrored * metal * in.diffuse_occlusion
+        * package::render::mesh_view_bindings::lights.ambient_color.rgb
+        * package::render::mesh_view_bindings::view.exposure;
+    return vec4<f32>(max(lifted - flat_light, vec3<f32>(0.0)), lit.a);
 }
