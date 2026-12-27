@@ -12,6 +12,10 @@ times (a column), when it is the middle of its own foot. Writes
 `assets/arenas/<map>/models/<part>.glb`, `models.json` beside it, and
 textures to `assets/arenas/<map>/models/textures/`.
 
+Beyond the hub's spec, a part may have `after`: a function (obj, rows) run
+when the faces have their textures laid, to lay some of them otherwise (one
+picture over a whole window, stone running on round a shaft).
+
 A map's own texture sets are in `assets/arenas/<map>/textures/sets.json`,
 in the format of the hub's library, and are named like the library's.
 """
@@ -28,8 +32,19 @@ sys.path[:0] = [str(HERE), str(ROOT / "scripts/hub")]
 import build_procedural_building as hub  # noqa: E402
 import share_textures  # noqa: E402
 
+MAP_SURFACES = hub.map_surfaces
+
 # Each map's modules; every module has PARTS = {part: spec}.
 MAPS = {"drowned-cathedral": ["cathedral_church", "cathedral_floor", "cathedral_bell"]}
+
+
+def with_after(spec):
+    """The hub's `map_surfaces`, followed by the part's own `after`."""
+    def mapped(obj, rows, **options):
+        MAP_SURFACES(obj, rows, **options)
+        if "after" in spec:
+            spec["after"](obj, rows)
+    return mapped
 
 
 def main():
@@ -58,6 +73,7 @@ def main():
             if (HERE / f"{module}.py").exists():
                 parts.update(importlib.import_module(module).PARTS)
         for part in asked or parts:
+            hub.map_surfaces = with_after(parts[part])
             hub.build(part, parts[part])
 
 

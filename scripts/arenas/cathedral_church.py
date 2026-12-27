@@ -1,0 +1,866 @@
+"""The Drowned Cathedral's church (ADR 0203): columns, arches, walls, the
+window wall, the heap that closes the west end and the ruins beyond.
+
+Run by `build_arena.py`. Blender axes: x east, y north (the game's -z), z up,
+metres; the origin is the middle of the floor. The rules' shapes that must
+show: columns are hexagons 5 m across their corners (which lie on the x axis)
+and 4.33 across their flats, at x ±12 and ±30, y ±15; the floor ends at x ±44
+and y ±32; the two chapels are straight rooms 10 wide, 11 deep and 7 high.
+
+A wall's `Facade` stands on the floor's edge (t = 0) and its masonry behind
+it, at t = `PLANE`; what stands out of the wall fills the space between, so
+nothing below head height reaches over the floor. No two bars of a window
+meet as a cross.
+"""
+
+from build_procedural_building import *  # noqa: F401,F403
+import build_procedural_building as hub
+from mathutils import noise as mnoise
+
+COURSE = 0.5  # the wall set's blocks: six courses in its 3 m
+PLANE = -0.22
+FOOT = -0.6
+SPRING = 25.0  # nothing between two columns is lower
+HEX = 2.5
+
+SETS = {"wall": "church-wall-cut", "dressed": "plain-stone", "trim": "carved-trim", "gilt": "old-gilt",
+        "fire": "coal-bed", "iron": "wrought-iron", "slate": "crag-rock"}
+
+
+# ------------------------------------------------------------------- parts
+
+# Round upright solids of the part being built: block -> (x, y, radius), for
+# `lay_round`, which runs their stone on round them.
+ROUND = {}
+
+
+def tube(b, x, y, r0, r1, z0, z1, material=DRESSED, n=10, phase=0.0, ends="tb"):
+    """A round shaft or a moulding of one, shaded smooth. `ends` are the caps
+    to be seen, top and bottom; one hidden in other stone is left out."""
+    bm = b.bm
+    b.count += 1
+    low, high = ([bm.verts.new(p) for p in ngon((x, y), r, z, n, phase)] for r, z in ((r0, z0), (r1, z1)))
+    sides = [bm.faces.new((low[i], low[(i + 1) % n], high[(i + 1) % n], high[i])) for i in range(n)]
+    faces = [*sides, *([bm.faces.new(low[::-1])] if "b" in ends else []), *([bm.faces.new(high)] if "t" in ends else [])]
+    for face in sides:
+        face.smooth = True
+    b.tag(faces, material)
+    ROUND[b.count] = (x, y, max(r0, r1))
+
+
+def lay_round(obj, rows):
+    """Round solids wear their stone unrolled, a whole number of times."""
+    mesh, blocks = obj.data, obj.data.attributes["block"].data
+    uv = mesh.uv_layers["UVMap"]
+    for poly in mesh.polygons:
+        at = ROUND.get(blocks[poly.index].value)
+        if at is None or abs(poly.normal.z) > 0.8:
+            continue
+        x, y, r = at
+        tile = rows[poly.material_index][3]
+        turn = max(1, round(2 * math.pi * r / tile[0])) if r > 0.3 else 2 * math.pi * r / tile[0]
+        slide = random.Random(blocks[poly.index].value).random()
+        middle = math.atan2(poly.center.y - y, poly.center.x - x)
+        for li in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[li].vertex_index].co
+            angle = math.atan2(co.y - y, co.x - x)
+            angle += 2 * math.pi * round((middle - angle) / (2 * math.pi))
+            uv.data[li].uv = (angle / (2 * math.pi) * turn + slide, co.z / tile[1] + slide)
+
+
+def moulding(f, b, u, w, spring, R, d0, d1, t0, t1, steps=6):
+    """A small arch's band, both halves, its edges left sharp."""
+    c = R - w / 2
+    for side in (-1, 1):
+        arc = lambda r: [(u + side * (c + r * math.cos(a)), spring + r * math.sin(a)) for a in linspace(math.pi, apex_angle(w, R, r), steps)]
+        f.prism(b, arc(R + d0) + arc(R + d1)[::-1], t0, t1, DRESSED, bevel=0)
+
+
+def base_and_cap(b, x, y, r, z0, z1, n=10, rings=()):
+    """A shaft with a moulded foot and a bell capital."""
+    tube(b, x, y, r * 1.5, r * 1.42, z0, z0 + r * 0.6, n=n, ends="t")
+    tube(b, x, y, r * 1.3, r * 1.05, z0 + r * 0.55, z0 + r * 1.1, n=n, ends="t")
+    tube(b, x, y, r, r, z0 + r, z1 - r * 2.0, n=n, ends="")
+    for z in rings:
+        tube(b, x, y, r * 1.22, r * 1.22, z, z + r * 0.45, n=n)
+    tube(b, x, y, r * 1.03, r * 1.5, z1 - r * 2.1, z1 - r * 0.55, n=n, ends="")
+    tube(b, x, y, r * 1.6, r * 1.6, z1 - r * 0.6, z1, n=n)
+
+
+def broken(u0, u1, height, rng, rough=1.0, course=COURSE):
+    """A ruined wall's top from u0 to u1: steps of whole blocks about
+    `height`(u), broken `rough` metres either way."""
+    points, u, drift = [], u0, 0.0
+    while u < u1 - 1e-6:
+        wide = rng.choice((rng.uniform(0.25, 0.6), rng.uniform(0.6, 1.2), rng.uniform(1.2, 2.4)))
+        end = u1 if u + wide > u1 - 0.3 else u + wide
+        # The break wanders, holding a block or two and then giving way.
+        drift = 0.55 * drift + rng.uniform(-rough, rough)
+        z = round((height((u + end) / 2) + drift) / course) * course
+        a, c = z - rng.uniform(0, 0.16), z - rng.uniform(0, 0.16)
+        # A broken stone leans; a sound one stands upright.
+        lean = min(0.4 * (end - u), 0.3) * rng.choice((0.12, 0.4, 1.0))
+        points.append((u + (lean if points and a > points[-1][1] else 0.01), a))
+        if end - u > 1.0 and rng.random() < 0.6:
+            bite = u + (end - u) * rng.uniform(0.35, 0.65)
+            points += [(bite, (a + c) / 2 - rng.uniform(0.0, 0.1)), (bite + 0.1, (a + c) / 2 - rng.uniform(0.15, 0.4))]
+        points.append((end - lean * rng.uniform(0.2, 1.0) - 0.01, c))
+        u = end
+    points[0], points[-1] = (u0, points[0][1]), (u1, points[-1][1])
+    return points
+
+
+def lerp(points):
+    """A height at any u from (u, z) pairs."""
+    def at(u):
+        for (a, p), (c, q) in zip(points, points[1:]):
+            if u <= c:
+                return p + (q - p) * max(0.0, (u - a) / (c - a))
+        return points[-1][1]
+    return at
+
+
+def wall(f, block, u0, u1, height, t0, t1, seed, rough=1.0, foot=FOOT):
+    """A wall solid with a broken top."""
+    solid = Builder(block)
+    f.prism(solid, [(u0, foot), (u1, foot)] + broken(u0, u1, height, random.Random(seed), rough)[::-1], t0, t1, WALL, bevel=0)
+    return solid
+
+
+def stone(b, at, size, turn, material=DRESSED, bevel=0.035):
+    """A loose block: `size` across, turned by Euler angles."""
+    spin = Matrix.Rotation(turn[2], 3, "Z") @ Matrix.Rotation(turn[1], 3, "Y") @ Matrix.Rotation(turn[0], 3, "X")
+    x, y, z = (s / 2 for s in size)
+    b.solid([Vector(at) + spin @ Vector(p) for p in ((-x, -y, -z), (x, -y, -z), (x, y, -z), (-x, y, -z))],
+            spin @ Vector((0, 0, 2 * z)), material, bevel)
+
+
+def trefoil(f, b, u, z, r, t0, t1):
+    ring_stone(f, b, u, z, r * 0.86, r, t0, t1, n=16)
+    for q in range(3):
+        a = q * 2 * math.pi / 3 + math.pi / 2
+        ring_stone(f, b, u + 0.42 * r * math.cos(a), z + 0.42 * r * math.sin(a), r * 0.32, r * 0.42, t0 + 0.02, t1 - 0.02 - 0.004 * q, n=10)
+
+
+def disc(u, z, r, n=20):
+    return [(u + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+
+
+def strip(f, b, path, half, t0, t1, material=DRESSED, bevel=0.0):
+    """A bar of stone along a curve in a wall's plane; `half` its half width,
+    or one at each end."""
+    a, c = half if isinstance(half, tuple) else (half, half)
+    left, right = [], []
+    for k, (u, z) in enumerate(path):
+        p, q = path[max(k - 1, 0)], path[min(k + 1, len(path) - 1)]
+        d = Vector((q[0] - p[0], q[1] - p[1])).normalized()
+        h = a + (c - a) * k / (len(path) - 1)
+        left.append((u - d.y * h, z + d.x * h))
+        right.append((u + d.y * h, z - d.x * h))
+    f.prism(b, right + left[::-1], t0, t1, material, bevel=bevel)
+
+
+def curve(p0, p1, p2, p3, n=10):
+    """A cubic Bezier in (u, z)."""
+    at = lambda s, k: (1 - s) ** 3 * p0[k] + 3 * s * (1 - s) ** 2 * p1[k] + 3 * s * s * (1 - s) * p2[k] + s ** 3 * p3[k]
+    return [(at(k / n, 0), at(k / n, 1)) for k in range(n + 1)]
+
+
+# ------------------------------------------------------------------ column
+
+def column():
+    """Eight of these. To 2.6 m the rules' hexagon; then twelve shafts
+    round a core, inside it; at 25 m the capitals; above them what is left of
+    the wall the arches carried."""
+    ROUND.clear()
+    b = Builder()
+    hexagon = lambda r, z: ngon((0, 0), r, z, 6, 0.0)
+    for k, (z0, z1, r) in enumerate(((FOOT, 0.52, 2.5), (0.52, 1.06, 2.465), (1.06, 1.6, 2.48), (1.6, 2.12, 2.46))):
+        b.solid(hexagon(r, z0), Z * (z1 - z0), WALL if k else DRESSED, bevel=0.035)
+    path = [(p.x, p.y) for p in hexagon(2.46 * math.cos(math.pi / 6) / math.cos(math.pi / 6), 0)]
+    b.ring(path, [(-0.3, 2.1), (0.03, 2.1), (0.03, 2.26), (-0.1, 2.36), (-0.14, 2.5), (-0.28, 2.6), (-0.6, 2.6)], DRESSED)
+    b.solid(hexagon(2.1, 2.3), Z * 0.29, DRESSED, bevel=0)
+    tube(b, 0, 0, 1.55, 1.55, 2.5, 24.6, WALL, n=18)
+    rings = (9.6, 17.4)
+    for k in range(6):
+        a = math.pi / 3 * k
+        base_and_cap(b, 1.62 * math.cos(a), 1.62 * math.sin(a), 0.42, 2.55, 24.7, n=12, rings=rings)
+        a += math.pi / 6
+        base_and_cap(b, 1.55 * math.cos(a), 1.55 * math.sin(a), 0.27, 2.55, 24.68, n=10, rings=rings)
+    b.solid(hexagon(2.42, 24.66), Z * 0.3, DRESSED, bevel=0.05)
+    f = Facade((0, 0, 0), X, -Y)
+    rng = random.Random(4)
+    top = broken(-1.9, 1.9, lerp([(-1.9, 32.5), (-0.5, 35.6), (0.4, 35.8), (1.9, 30.5)]), rng, 0.6)
+    top = [(u, min(z, 36.0)) for u, z in top]
+    f.prism(b, [(-1.9, 24.9), (1.9, 24.9)] + top[::-1], -1.1, 1.1, WALL, bevel=0.03)
+    for s in (-1, 1):
+        y = s * 1.2
+        tube(b, 0, y, 0.36, 0.36, 24.9, 31.0 + s, n=10)
+        for x in (-0.62, 0.62):
+            tube(b, x, s * 1.12, 0.2, 0.2, 24.9, 29.0 + s * 1.7 + x, n=8)
+    b.box((-1.94, -1.32, 25.0), (1.94, 1.32, 25.5), DRESSED, bevel=0.05)
+    return b, [], 0.0
+
+
+# ------------------------------------------------------------------ basket
+
+def basket():
+    """A fire basket on its bracket. The origin is on the floor under the
+    middle of a column's flat face (y = 0 that face, -y out of it)."""
+    b = Builder()
+    out = -0.72
+    b.box((-0.13, 0.2, 2.75), (0.13, 0.34, 4.2), IRON, bevel=0.012)
+    for z in (2.9, 4.05):
+        b.box((-0.34, 0.16, z - 0.05), (0.34, 0.3, z + 0.05), IRON, bevel=0.01)
+    # The arm springs from the plate, dips under the basket and curls up.
+    arm = curve((-0.25, 2.95), (0.2, 2.72), (0.45, 2.9), (0.72, 3.16), 7)
+    side = Facade((0, 0, 0), Y, X)
+    strip(side, b, [(-p, z) for p, z in arm], 0.035, -0.035, 0.035, IRON)
+    strip(side, b, [(-p, z) for p, z in curve((-0.25, 3.98), (0.05, 3.9), (0.22, 3.6), (0.3, 3.28), 6)], 0.022, -0.022, 0.022, IRON)
+    frustum(b, (0, out), 0.16, 0.33, 3.12, 3.4, IRON, 12)
+    for k in range(12):
+        a = 2 * math.pi * k / 12
+        c, s = math.cos(a), math.sin(a)
+        rod(b, Vector((0.31 * c, out + 0.31 * s, 3.3)), Vector((0.45 * c, out + 0.45 * s, 3.86 + 0.07 * (k % 2))), 0.016, IRON)
+    f = Facade((0, out, 0), X, -Y)
+    for z, r in ((3.4, 0.345), (3.66, 0.41)):
+        for k in range(12):
+            a0, a1 = 2 * math.pi * k / 12, 2 * math.pi * (k + 1) / 12
+            rod(b, Vector((r * math.cos(a0), out + r * math.sin(a0), z)), Vector((r * math.cos(a1), out + r * math.sin(a1), z)), 0.018, IRON)
+    ember_bed(b, 0, out, 3.38, 0.34, 0.13, 8)
+    effect("fire", (0, out, 3.48), 0.62)
+    return b, [], 0.0
+
+
+# ------------------------------------------------------------------ arches
+
+ORDERS = ((0.0, 0.55, 0.42, 1.15), (0.5, 1.05, 0.75, 1.4), (1.0, 1.3, 0.93, 2.3))
+# (from, to, share standing on the west and on the east side) of a row's
+# arches, between the faces of what they spring from; whole is (1, 1).
+ARCHES = {
+    15: [(13.9, 28.1, 1.0, 1.0), (31.9, 43.9, 0.5, 0.34), (-10.1, 10.1, 0.62, 0.4), (-28.1, -13.9, 0.3, 0.72), (-46.0, -31.9, 0.0, 0.52)],
+    -15: [(13.9, 28.1, 1.0, 1.0), (31.9, 43.9, 0.28, 0.55), (-10.1, 10.1, 0.36, 0.7), (-28.1, -13.9, 0.66, 0.22), (-46.0, -31.9, 0.0, 0.3)],
+}
+
+
+def arch_sides(row):
+    """Each standing side: (facade, sign, w, R, share, seed)."""
+    for k, (x0, x1, west, east) in enumerate(ARCHES[row]):
+        w = x1 - x0
+        f = Facade(((x0 + x1) / 2, row, 0), X, -Y)
+        for sign, share in ((-1, west), (1, east)):
+            if share:
+                yield f, sign, w, 0.7 * w, share, 100 + row + 7 * k + sign
+
+
+def arches():
+    """The row's arches, whole and broken. Voussoirs in three orders under
+    a rag of the wall they carried."""
+    b = Builder()
+    for row in ARCHES:
+        for f, sign, w, R, share, seed in arch_sides(row):
+            rng = random.Random(seed)
+            c = R - w / 2
+            for d0, d1, half, length in ORDERS:
+                r0, r1 = R + d0, R + d1
+                a0, a1 = apex_angle(w, R, r0), apex_angle(w, R, r1)
+                whole = share == 1.0
+                end = 1.0 if whole else share + rng.uniform(-0.07, 0.07)
+                n = max(1, round(r0 * (math.pi - a0) * end / length))
+                for j in range(n):
+                    p, q = j / n * end, (j + 1) / n * end
+                    at = lambda r, top, s: (c + r * math.cos(math.pi - (math.pi - top) * s), SPRING + 0.02 + r * math.sin(math.pi - (math.pi - top) * s))
+                    ragged = 0.0 if whole or j < n - 1 else rng.uniform(-0.03, 0.05)
+                    # `at` is for the west half; the sign turns it over.
+                    f.prism(b, [(-sign * u, z) for u, z in (at(r0, a0, p), at(r0, a0, q), at(r1, a1, q + ragged), at(r1, a1, p))],
+                            -half, half, DRESSED, bevel=0.03)
+            # The wall over it.
+            r, top = R + 1.2, apex_angle(w, R, R + 1.2)
+            reach = share * 0.93
+            arc = [(c + r * math.cos(math.pi - (math.pi - top) * reach * k / 9), SPRING + 0.4 + r * math.sin(math.pi - (math.pi - top) * reach * k / 9)) for k in range(10)]
+            u0, u1 = arc[0][0], arc[-1][0]
+            under = lerp(arc)
+            start = 30.5 + rng.uniform(0, 3)
+            line = lambda u: max(under(u) + 0.75, start + (arc[-1][1] + 0.8 - start) * ((u - u0) / (u1 - u0)) ** 0.8)
+            # Off the courses of the columns and the window wall it runs into.
+            ragged = [(u, max(z - 0.13, under(u) + 0.4)) for u, z in broken(u0, u1, line, rng, 0.45)]
+            f.prism(b, [(-sign * u, z) for u, z in arc + ragged[::-1]], -0.62, 0.62, WALL, bevel=0)
+    return b, [], 0.0
+
+
+def arches_shadow():
+    """The arches for the shadow map: a slab a side."""
+    b = Builder()
+    for row in ARCHES:
+        for f, sign, w, R, share, _ in arch_sides(row):
+            c = R - w / 2
+            turn = (math.pi - apex_angle(w, R, R)) * share
+            inner = [(c + R * math.cos(math.pi - turn * k / 4), SPRING + 0.1 + R * math.sin(math.pi - turn * k / 4)) for k in range(5)]
+            u0, (u1, z1) = inner[0][0] - 0.9, inner[-1]
+            f.prism(b, [(-sign * u, z) for u, z in inner + [(u1, z1 + 1.6), (u0, max(31.0, z1 * 0.5 + 16))]], -0.7, 0.7, DRESSED, bevel=0)
+    return b, [], 0.0
+
+
+# ------------------------------------------------------------------ aisles
+
+GATE = (16.0, 26.0)  # along both walls, whose u runs opposite ways
+BAYS_AT = [-44 + 6 * k for k in range(10)] + [26, 32, 38]
+WALL_TOP = 9.0
+BACK = -2.5
+
+
+def pier(b, f, u, top=8.55):
+    """A bay's divider: a shaft between two rolls on a flat strip."""
+    f.prism(b, rect(u - 0.42, FOOT, u + 0.42, top), PLANE - 0.1, -0.13, WALL, bevel=0.02)
+    f.profile(b, [(PLANE - 0.1, FOOT), (-0.012, FOOT), (-0.012, 0.5), (-0.1, 0.68), (PLANE - 0.1, 0.68)], u - 0.5, u + 0.5, DRESSED, bevel=0.015)
+    p = f.at(u, 0, -0.15)
+    base_and_cap(b, p.x, p.y, 0.085, 0.66, top - 0.02, n=8, rings=(5.36,))
+
+
+def bay(b, cut, f, u0, seed):
+    """Six metres of wall: three blind arches on a bench, a string course,
+    and over it one of several fillings."""
+    rng = random.Random(seed)
+    u0 += 0.5
+    wide = 5.0
+    f.profile(b, [(PLANE - 0.1, FOOT), (-0.02, FOOT), (-0.02, 0.44), (-0.06, 0.5), (PLANE - 0.1, 0.5)], u0 - 0.02, u0 + wide + 0.02, DRESSED, bevel=0.02)
+    n = rng.choice((2, 3, 3, 3, 4))
+    step = wide / n
+    w = step - 0.26
+    spring = 5.0 - 0.2 - w * 0.9
+    for k in range(n):
+        u = u0 + step * (k + 0.5)
+        f.prism(cut, shifted(arch_outline(w, 0.52, spring, w, 0.0, steps=7), u), -0.62, 0.2, WALL, bevel=0)
+        moulding(f, b, u, w, spring, w, -0.02, 0.1, PLANE - 0.12, -0.05)
+    for k in range(1, n):
+        p = f.at(u0 + step * k, 0, -0.15)
+        if rng.random() > 0.2:
+            base_and_cap(b, p.x, p.y, 0.075, 0.49, spring + 0.04, n=8)
+        else:
+            tube(b, p.x, p.y, 0.075, 0.07, 0.49, rng.uniform(0.8, 1.9), n=8)
+    f.profile(b, [(PLANE - 0.1, 5.22), (-0.12, 5.22), (-0.02, 5.36), (-0.02, 5.44), (PLANE - 0.1, 5.6)], u0 - 0.08, u0 + wide + 0.08, DRESSED, bevel=0.012)
+    kind = rng.choice(("foils", "foils", "lancets", "plain"))
+    mid = u0 + wide / 2
+    if kind == "foils":
+        for u in (mid - 1.55, mid, mid + 1.55):
+            f.prism(cut, disc(u, 7.0, 0.72), -0.5, 0.2, WALL, bevel=0)
+            trefoil(f, b, u, 7.0, 0.74, -0.46, -0.1)
+    elif kind == "lancets":
+        for k in range(5):
+            u = mid + (k - 2) * 0.96
+            f.prism(cut, shifted(arch_outline(0.6, 5.9, 7.2, 0.6, 0.0, steps=5), u), -0.5, 0.2, WALL, bevel=0)
+            moulding(f, b, u, 0.6, 7.2, 0.6, -0.02, 0.09, PLANE - 0.1, -0.12)
+    # The coping, gone in places.
+    if rng.random() > 0.3:
+        a, c = (0, wide) if rng.random() > 0.4 else (0, wide * rng.uniform(0.35, 0.7))
+        f.profile(b, [(PLANE - 0.1, 8.32), (-0.15, 8.32), (-0.02, 8.5), (-0.02, 8.66), (PLANE - 0.1, 8.8)], u0 + a - 0.06, u0 + c + 0.06, DRESSED, bevel=0.012)
+
+
+def segment(half, rise):
+    """The radius and the middle's depth of a flat arch over 2 `half`."""
+    r = (half * half + rise * rise) / (2 * rise)
+    return r, r - rise
+
+
+def flat_arch(half, z, rise, d=0.0, n=12):
+    r, low = segment(half, rise)
+    reach = math.asin(half / r)
+    return [((r + d) * math.sin(reach * (2 * k / n - 1)), z - low + (r + d) * math.cos(reach * (2 * k / n - 1))) for k in range(n + 1)]
+
+
+def chapel(b, solids, f, u, block):
+    """A start room behind its gate: straight walls on the rules' lines, a
+    low vault over the 7 m the camera has, a blind window, candles."""
+    top, deep = 7.02, -11.0
+    # The gate's arch through the wall: stones round it, iron over 7 m.
+    head = flat_arch(5.0, top, 1.15)
+    outer = flat_arch(5.0, top, 1.15, 0.62)
+    for k in range(12):
+        f.prism(b, [(u + p, z) for p, z in (head[k], head[k + 1], outer[k + 1], outer[k])], BACK - 0.02, -0.03, DRESSED, bevel=0.03)
+    for s in (-1, 1):
+        # Jambs in courses, their inner faces on the room's line.
+        for k in range(12):
+            z0, z1 = FOOT if k == 0 else 0.59 * k, 0.59 * (k + 1) if k < 11 else top + 0.12
+            far = 0.62 + (0.22 if k % 2 else 0.0)
+            lo, hi = sorted((u + s * (5.0 + 0.004 * (k % 2)), u + s * (5.0 + far)))
+            f.prism(b, rect(lo, z0, hi, z1), BACK - 0.02, -0.02 - 0.006 * (k % 2), DRESSED, bevel=0.025)
+    f.profile(b, [(-1.0, 7.03), (-0.6, 7.03), (-0.6, 7.2), (-1.0, 7.2)], u - 4.96, u + 4.96, IRON, bevel=0.01)
+    for k in range(25):
+        p = -4.8 + 0.4 * k
+        rise = lerp(head)(p)
+        if rise > 7.3:
+            f.prism(b, rect(u + p - 0.028, 7.15, u + p + 0.028, rise + 0.03), -0.83, -0.77, IRON, bevel=0)
+    # Walls: 12 cm behind the line, what is on them up to it.
+    in_ = 0.12
+    for s in (-1, 1):
+        side = Builder(block + (0 if s < 0 else 10000))
+        lo, hi = sorted((u + s * (5.0 + in_), u + s * 6.0))
+        f.prism(side, rect(lo, FOOT, hi, 8.9), deep - 1.0, BACK + 0.1, WALL, bevel=0)
+        cut = Builder(block + 1000 + (0 if s < 0 else 10000))
+        # Seen from the room.
+        g = Facade(f.at(u + s * 5.0, 0, 0), f.normal * -s, f.right * -s)
+        along = lambda t: s * -t
+        for k in range(3):
+            t = -4.2 - 2.75 * k
+            g.prism(cut, shifted(arch_outline(1.9, 0.6, 3.4, 1.9, 0.0, steps=7), along(t)), -0.4, 0.3, WALL, bevel=0)
+            moulding(g, b, along(t), 1.9, 3.4, 1.9, -0.02, 0.13, -0.2, -0.03)
+        g.profile(b, [(-0.2, FOOT), (-0.012, FOOT), (-0.012, 0.42), (-0.05, 0.5), (-0.2, 0.5)], *sorted((along(BACK - 0.05), along(deep))), DRESSED, bevel=0.015)
+        g.profile(b, [(-0.2, 5.55), (-0.02, 5.68), (-0.02, 5.78), (-0.2, 5.9)], *sorted((along(BACK - 0.05), along(deep))), DRESSED, bevel=0.012)
+        solids.append((side, cut))
+    back = Facade(f.at(u, 0, deep), f.right, f.normal)
+    end, cut = Builder(block + 20000), Builder(block + 21000)
+    back.prism(end, rect(-6.02, FOOT, 6.02, 8.92), -1.02, -in_, WALL, bevel=0)
+    face = Facade(back.at(0, 0, -in_), f.right, f.normal)
+    light(face, b, cut, 0, 2.6, 1.7, 4.2, 2.6, 1.0, lights=2, glazed=False, blind=True)
+    back.profile(b, [(-0.2, FOOT), (-0.02, FOOT), (-0.02, 0.42), (-0.06, 0.49), (-0.2, 0.49)], -4.95, 4.95, DRESSED, bevel=0.015)
+    solids.append((end, cut))
+    # The vault: cells between flat ribs; nothing of it under 7 m. No ridge
+    # rib: it would cross the others.
+    shell = lambda d0, d1: [(u + p, z) for p, z in flat_arch(5.14, top, 1.3, d0)] + [(u + p, z) for p, z in flat_arch(5.14, top, 1.3, d1)[::-1]]
+    f.prism(b, shell(0.2, 0.55), deep - 0.1, BACK + 0.05, WALL, bevel=0)
+    for k in range(5):
+        t = BACK - 0.2 - 2.02 * k
+        f.prism(b, shell(0.02, 0.24), t - 0.17, t + 0.17, DRESSED, bevel=0.03)
+    # Candles on an iron rack, against the back wall on either side.
+    for s in (-1, 1):
+        for tier, (z, t) in enumerate(((0.95, 0.3), (1.35, 0.12))):
+            back.profile(b, [(t - 0.09, z), (t + 0.09, z), (t + 0.09, z + 0.035), (t - 0.09, z + 0.035)], s * 3.3 - 0.8, s * 3.3 + 0.8, IRON, bevel=0)
+            for k in range(6):
+                p = back.at(s * 3.3 - 0.66 + 0.264 * k, 0, t)
+                h = 0.09 + 0.2 * random.Random(block + 100 * s + 10 * tier + k).random()
+                tube(b, p.x, p.y, 0.034, 0.03, z + 0.03, z + 0.035 + h, PLASTER, n=7)
+                if (k + tier) % 2 == 0:
+                    effect("candle", (p.x, p.y, z + 0.035 + h), 0.08)
+        for e in (-0.78, 0.78):
+            p, q, r = (back.at(s * 3.3 + e, *at) for at in ((0.0, 0.37), (0.97, 0.3), (1.37, 0.1)))
+            rod(b, p, q, 0.018, IRON)
+            rod(b, q, r, 0.018, IRON)
+            rod(b, back.at(s * 3.3 + e, 0.0, 0.05), r, 0.018, IRON)
+    p = f.at(u, 0, -6.2)
+    effect("lamp", (p.x, p.y, 5.2), 0.6)
+
+
+def aisles():
+    """The long walls, 9 m, and the chapels behind their gates; behind them
+    what is left of the storey above."""
+    ROUND.clear()
+    b, solids = Builder(), []
+    for side, f in enumerate((Facade((0, -32, 0), -X, Y), Facade((0, 32, 0), X, -Y))):
+        block = 1_000_000 * (side + 1)
+        west = 1 if side == 0 else -1  # which way along u the flood lies
+        rng = random.Random(30 + side)
+        for part, (u0, u1) in enumerate(((-44.0, GATE[0]), (GATE[1], 44.0))):
+            lo, hi = u0 - 0.6 * (part == 0), u1 + 0.6 * (part == 1)
+            if part == 0 and west < 0:
+                lo = -47.0
+            if part == 1 and west > 0:
+                hi = 47.0
+            if part == 0:
+                hi -= 0.3
+            else:
+                lo += 0.3
+            level = lambda u: WALL_TOP - 0.15 if abs(u) < 44 else 6.0
+            solid, cut = wall(f, block + part * 100000, lo, hi, level, BACK, PLANE, 60 + side * 7 + part, 0.3), Builder(block + part * 100000 + 50000)
+            for u in [x for x in BAYS_AT if u0 <= x < u1]:
+                bay(b, cut, f, u, int(rng.random() * 1e6))
+            for u in {x + d for x in BAYS_AT for d in (0, 6) if u0 <= x < u1 and u0 < x + d < u1}:
+                pier(b, f, u)
+            solids.append((solid, cut))
+        over = Builder(block + 300000)
+        f.prism(over, [(GATE[0] - 0.31, 7.5), (GATE[0] - 0.31, 9.0), (GATE[1] + 0.31, 9.0), (GATE[1] + 0.31, 7.5)] , BACK + 0.01, PLANE + 0.004, WALL, bevel=0)
+        hole = Builder(block + 310000)
+        arch = flat_arch(5.0, 7.02, 1.15, 0.6)
+        f.prism(hole, [(21 + arch[0][0], 6.0)] + [(21 + p, z) for p, z in arch] + [(21 + arch[-1][0], 6.0)], BACK - 0.5, 0.5, WALL, bevel=0)
+        solids.append((over, hole))
+        chapel(b, solids, f, 21.0, block + 400000)
+        # The storey above: stumps set back on the wall, each its own height.
+        for k, (a, c, peak) in enumerate(((-43.5, -34.0, 15.5), (-31.0, -26.5, 11.5), (-21.0, -10.0, 13.5), (-5.0, 1.5, 17.5), (5.0, 9.5, 11.0), (13.5, 29.5, 13.0), (33.5, 43.5, 16.5 if side else 12.5))):
+            if side:
+                a, c = a + 1.5 * (k % 3 - 1) * (0 < k < 6), c + 1.2 * ((k + 1) % 3 - 1) * (0 < k < 6)
+            slope = lerp([(a, 9.8), (a + (c - a) * rng.uniform(0.25, 0.7), peak), (c, 10.2)])
+            solids.append((wall(f, block + 500000 + 1000 * k, a, c, slope, -2.3, -1.5 - 0.01 * k, 400 + k + 50 * side, 0.7, foot=8.0), None))
+    return b, solids, 0.0
+
+
+# -------------------------------------------------------------- window wall
+
+SILL, GLASS_HIGH, GLASS_WIDE = 5.5, 24.0, 8.5
+PICTURE = "drowned-window"
+
+
+def glass_shape():
+    """The glass's outline in the wall (u, z), up its left side, over and
+    down, and its box in the picture (u0, v0, u1, v1)."""
+    known = hub.LIBRARY_SETS.get(PICTURE, {}).get("glass")
+    if known is None:
+        return arch_outline(GLASS_WIDE, SILL, SILL + GLASS_HIGH - 0.866 * GLASS_WIDE, GLASS_WIDE, steps=16), (0.0, 0.0, 1.0, 1.0)
+    points = known["outline"]
+    u0, v0, u1, v1 = (pick(p[k] for p in points) for pick in (min, max) for k in (0, 1))
+    wide = GLASS_HIGH * known["aspect"]
+    shape = [((u - (u0 + u1) / 2) / (u1 - u0) * wide, SILL + (v - v0) / (v1 - v0) * GLASS_HIGH) for u, v in points]
+    if sum(p[0] * q[1] - q[0] * p[1] for p, q in zip(shape, shape[1:] + shape[:1])) > 0:
+        shape.reverse()
+    # Begin at the lower left corner.
+    first = min(range(len(shape)), key=lambda k: shape[k][0] + shape[k][1])
+    return shape[first:] + shape[:first], (u0, v0, u1, v1)
+
+
+def lay_picture(obj, rows):
+    """The glass wears its one picture once."""
+    lay_round(obj, rows)
+    shape, (u0, v0, u1, v1) = glass_shape()
+    left, right = min(p[0] for p in shape), max(p[0] for p in shape)
+    mesh = obj.data
+    uv = mesh.uv_layers["UVMap"]
+    for poly in mesh.polygons:
+        if poly.material_index == GLASS:
+            for li in poly.loop_indices:
+                co = mesh.vertices[mesh.loops[li].vertex_index].co
+                uv.data[li].uv = (u0 + (u1 - u0) * (-co.y - left) / (right - left), v0 + (v1 - v0) * (co.z - SILL) / GLASS_HIGH)
+
+
+def moonlit_glass(target=None, wide=512, high=1440, seed=3):
+    """A stand-in for the painted window: a moon over deep water, leaded."""
+    rng = np.random.default_rng(seed)
+    v, u = (np.mgrid[0:high, 0:wide] + 0.5) / wide
+    v /= high / wide
+    x, y = (u - 0.5) * GLASS_WIDE, v * GLASS_HIGH
+    seeds = np.stack([rng.uniform(-4.3, 4.3, 620), rng.uniform(0, GLASS_HIGH, 620)], axis=1)
+    near, second, which = np.full(x.shape, 1e9), np.full(x.shape, 1e9), np.zeros(x.shape, int)
+    for k, (sx, sy) in enumerate(seeds):
+        d = np.hypot((x - sx) * 1.35, y - sy)
+        closer = d < near
+        second = np.where(closer, near, np.minimum(second, d))
+        which, near = np.where(closer, k, which), np.where(closer, d, near)
+    lead = np.clip((second - near) / 0.05, 0, 1)
+    # Each piece of glass is one colour.
+    px, py = seeds[which, 0], seeds[which, 1]
+    deep = np.array([0.02, 0.035, 0.11])[None, None] * (1 + 1.2 * (py / GLASS_HIGH))[..., None]
+    violet = np.array([0.07, 0.045, 0.16])
+    colour = np.where((rng.random(620) > 0.72)[which][..., None], violet, deep)
+    moon = np.hypot(px, py - MOON[1]) < MOON[2] - 0.15
+    shard = (np.abs(px + 0.5 * np.sin(py * 1.7)) < 0.25 + py * 0.055) & (py < 13.2)
+    colour = np.where(shard[..., None], np.array([0.2, 0.27, 0.42]) * (0.25 + 0.75 * py / 13)[..., None], colour)
+    colour = np.where(moon[..., None], np.array([0.62, 0.7, 0.82]), colour)
+    colour = np.where((np.hypot(px - 0.7, py - 2.6) < 0.5)[..., None], np.array([0.75, 0.33, 0.06]), colour)
+    colour = colour * rng.uniform(0.75, 1.2, 620)[which][..., None] * (0.03 + 0.97 * lead)[..., None]
+    pixels, normals = np.ones((high, wide, 4)), np.ones((high, wide, 4))
+    pixels[..., :3] = hub.linear_to_srgb(colour)
+    normals[..., :3] = (0.5, 0.5, 1.0)
+    return pixels, normals
+
+
+MOON = (0.0, 18.2 - SILL + 2.0, 2.0)
+hub.GENERATED["moonlit-glass"] = moonlit_glass
+
+
+def along(path, step):
+    """A path's points about `step` apart, with the way out of it (left of
+    its direction)."""
+    points = [Vector(p) for p in path]
+    lengths = [0.0]
+    for p, q in zip(points, points[1:]):
+        lengths.append(lengths[-1] + (q - p).length)
+    n = max(2, round(lengths[-1] / step))
+    out = []
+    for k in range(n + 1):
+        s = lengths[-1] * k / n
+        i = min(max(1, next((i for i, l in enumerate(lengths) if l >= s - 1e-9), len(lengths) - 1)), len(points) - 1)
+        p, q = points[i - 1], points[i]
+        d = (q - p).normalized()
+        out.append((p + (q - p) * ((s - lengths[i - 1]) / (lengths[i] - lengths[i - 1])), Vector((-d.y, d.x))))
+    return out
+
+
+def surround(f, b, shape, d0, d1, t0, t1, step):
+    """Stones round an opening of any outline, up one side, over and down."""
+    top = max(range(len(shape)), key=lambda k: shape[k][1])
+    left, right = shape[:top + 1], shape[top:]
+    for half in (left, [(-u, z) for u, z in right[::-1]]):
+        turned = half is not left
+        points = along(half, step)
+        for (p, n), (q, m) in zip(points, points[1:]):
+            last = q is points[-1][0]
+            inner, outer = [p + n * d0, q + m * d0], [p + n * d1, q + m * d1]
+            if last:
+                # The two halves meet over the middle.
+                for d, end in ((d0, inner), (d1, outer)):
+                    a, c = end
+                    way = (c - a).normalized()
+                    end[1] = a + way * (-a.x / way.x) if way.x > 1e-6 else c
+            quad = [(v.x, v.y) for v in inner + outer[::-1]]
+            f.prism(b, [(-u, z) for u, z in quad] if turned else quad, t0, t1, DRESSED, bevel=0.03)
+
+
+def tracery_bars(f, b):
+    """The window's stone: stems that rise from the sill and part like
+    branches round an eye over the moon. No bar crosses another and none
+    lies level, so none makes a cross."""
+    back, front = -0.29, 0.0
+    zc, r = SILL + MOON[1], 2.28
+    ring_stone(f, b, 0, zc, r, r + 0.24, back, front + 0.03, n=28, bevel=0.02)
+    ring_stone(f, b, 0, zc, r + 0.2, r + 0.36, back, front - 0.06, n=28)
+    head = SILL + GLASS_HIGH
+    for s in (-1, 1):
+        m = lambda path: [(s * u, z) for u, z in path]
+        go = lambda path, half, k=0: strip(f, b, m(path), half, back + 0.004 * k, front - 0.012 * k - (0.006 if s > 0 else 0))
+        stem = [(1.42, SILL - 0.05), (1.42, 12.6)]
+        # The great stems lean out and round the eye, to the head.
+        go(stem + curve((1.42, 12.6), (1.42, 15.2), (2.75, 16.4), (2.78, 19.6), 10)[1:] + curve((2.78, 19.6), (2.8, 23.2), (1.3, 25.4), (0.02, head - 0.1), 10)[1:], (0.17, 0.11))
+        # A branch each way: under the eye, and out to the jamb.
+        go(curve((1.4, 12.9), (1.35, 14.6), (1.1, 15.6), (0.62, 16.0), 7), (0.12, 0.09), 1)
+        go(curve((1.9, 15.7), (2.6, 16.6), (3.7, 17.8), (4.3, 20.4), 8), (0.12, 0.09), 2)
+        go(curve((2.76, 20.6), (3.3, 21.6), (3.6, 22.6), (3.55, 24.4), 7), (0.1, 0.08), 3)
+        go(curve((2.2, 23.6), (1.4, 24.0), (0.7, 24.6), (0.0, 25.6), 7), (0.09, 0.07), 4)
+        # Slender stems part each side light, forking under its head.
+        go([(2.86, SILL - 0.05), (2.86, 9.4)], (0.085, 0.085), 5)
+        go(curve((2.84, 9.3), (2.8, 10.6), (2.2, 11.6), (1.5, 12.9), 7), (0.08, 0.07), 6)
+        go(curve((2.88, 9.3), (2.92, 10.7), (3.5, 11.8), (4.3, 13.4), 7), (0.08, 0.07), 7)
+    strip(f, b, [(0.02, SILL - 0.05), (-0.02, 8.4)], 0.085, back, front - 0.05)
+    for s in (-1, 1):
+        strip(f, b, [(s * u, z) for u, z in curve((0.0, 8.3), (0.05, 9.7), (0.7, 10.6), (1.36, 12.0), 7)], (0.08, 0.07), back + 0.02, front - 0.07 - 0.01 * s)
+
+
+def window_wall():
+    """The east wall and its one window."""
+    ROUND.clear()
+    b, solids = Builder(), []
+    f = Facade((44, 0, 0), -Y, -X)
+    shape, _ = glass_shape()
+    height = lerp([(-35, 11), (-31, 12.5), (-24, 10.5), (-18.4, 15), (-17.6, 27), (-13, 31.5), (-6, 36.4), (-2, 37.7), (3, 37.6),
+                   (7, 34.8), (12, 33.5), (17.2, 29), (18.2, 17), (24, 14.5), (30, 9.5), (35, 10.5)])
+    top = [(u, min(z, 38.0)) for u, z in broken(-34.6, 34.6, height, random.Random(12), 0.7)]
+    body, cut = Builder(1_000_000), Builder(1_500_000)
+    f.prism(body, [(-34.6, FOOT), (34.6, FOOT)] + top[::-1], -2.4, PLANE, WALL, bevel=0)
+    solids.append((body, cut))
+    grow = lambda d: [(p.x + n.x * d, p.y + n.y * d) for p, n in along(shape, 0.8)]
+    left, right = min(p[0] for p in shape), max(p[0] for p in shape)
+    hole = [(u, z) for u, z in grow(0.5)]
+    f.prism(cut, [(left - 0.5, SILL - 0.6)] + hole + [(right + 0.5, SILL - 0.6)], -3.0, 0.5, WALL, bevel=0)
+    # Three orders stepping out of the wall, and a hood.
+    for d0, d1, front, step in ((-0.06, 0.42, 0.1, 1.1), (0.38, 0.86, 0.26, 1.0), (0.82, 1.34, 0.4, 1.25), (1.42, 1.66, 0.55, 1.7)):
+        surround(f, b, shape, d0, d1, -0.34 if d0 < 1.4 else PLANE - 0.05, front, step)
+    f.prism(b, shape, -0.36, -0.3, GLASS, bevel=0)
+    f.profile(b, [(-0.5, SILL - 0.75), (0.1, SILL - 0.75), (0.62, SILL - 0.3), (0.62, SILL - 0.16), (-0.1, SILL + 0.02), (-0.5, SILL + 0.02)],
+              left - 1.75, right + 1.75, DRESSED, bevel=0.03)
+    tracery_bars(f, b)
+    # Under it and to the sides, as the aisles are.
+    for k in range(11):
+        u = -33 + 6 * k
+        bay_low(b, cut, f, u, 900 + k)
+    for u in range(-27, 30, 6):
+        q = f.at(u, 0, -0.15)
+        f.prism(b, rect(u - 0.42, FOOT, u + 0.42, 4.6), PLANE - 0.1, -0.13, WALL, bevel=0.02)
+        base_and_cap(b, q.x, q.y, 0.085, 0.4, 4.58, n=8)
+    # Tall blind lights in two storeys beside the window.
+    for s in (-1, 1):
+        for u in (8.4, 12.2):
+            for z, spring in ((6.4, 12.0), (16.0, 21.4)):
+                f.prism(cut, shifted(arch_outline(2.3, z, spring, 2.6, 0.0, steps=8), s * u), -0.75, 0.5, WALL, bevel=0)
+                moulding(f, b, s * u, 2.3, spring, 2.6, -0.02, 0.26, PLANE - 0.1, -0.04)
+                for e in (-1, 1):
+                    q = f.at(s * u + e * 1.26, 0, -0.14)
+                    base_and_cap(b, q.x, q.y, 0.11, z, spring + 0.03, n=8)
+                f.profile(b, [(-0.7, z - 0.3), (0.0, z - 0.3), (0.0, z - 0.12), (-0.2, z + 0.03), (-0.7, z + 0.03)], s * u - 1.5, s * u + 1.5, DRESSED, bevel=0.02)
+        # The strip the row's arches met, and the aisle's broken window.
+        f.prism(b, rect(s * 15 - 0.95, 5.0, s * 15 + 0.95, 26.0), PLANE - 0.1, 0.12, WALL, bevel=0.03)
+        f.prism(cut, shifted(arch_outline(3.0, 6.0, 9.2, 3.0, 0.3, steps=8), s * 23.5), -3.0, 0.5, WALL, bevel=0)
+        lining(f, b, s * 23.5, 3.0, 5.97, 9.2, 3.0, 0.0, 0.32, -1.4, -0.05, course=0.6)
+    return b, solids, 0.0
+
+
+def bay_low(b, cut, f, u0, seed):
+    """Six metres of the east wall's foot: blind arches under a string."""
+    rng = random.Random(seed)
+    f.profile(b, [(PLANE - 0.1, FOOT), (-0.02, FOOT), (-0.02, 0.34), (-0.06, 0.4), (PLANE - 0.1, 0.4)], u0 + 0.4, u0 + 5.6, DRESSED, bevel=0.02)
+    for k in range(4):
+        u = u0 + 1.05 + 1.3 * k
+        f.prism(cut, shifted(arch_outline(1.02, 0.42, 3.1, 1.02, 0.0, steps=6), u), -0.6, 0.2, WALL, bevel=0)
+        moulding(f, b, u, 1.02, 3.1, 1.02, -0.02, 0.1, PLANE - 0.12, -0.05)
+        if k:
+            q = f.at(u - 0.65, 0, -0.15)
+            if rng.random() > 0.25:
+                base_and_cap(b, q.x, q.y, 0.075, 0.39, 3.14, n=8)
+
+
+# -------------------------------------------------------------------- west
+
+def west():
+    """The fallen west end: one heap from wall to wall, its foot outside the
+    floor. A core of rubble under drums, arch stones and blocks."""
+    ROUND.clear()
+    b = Builder()
+    rng = random.Random(8)
+    section = [(0.35, -0.3), (0.7, 1.5), (1.4, 2.5), (2.8, 3.1), (4.6, 2.9), (7.0, 1.8), (10.5, 0.2), (13.0, -0.4)]
+    swell = lambda y: 0.95 + 0.22 * mnoise.noise(Vector((y * 0.13, 3.1, 0))) + 0.25 * (abs(y) / 32) ** 3
+    bm = b.bm
+    b.count += 1
+    grid = []
+    for i in range(45):
+        y = -33.0 + 1.5 * i
+        grid.append([bm.verts.new((-44 - d - 0.35 * abs(mnoise.noise(Vector((y * 0.6, d, 1)))), y + 0.4 * mnoise.noise(Vector((y, d, 5))),
+                                   z * swell(y) + (0.35 * mnoise.noise(Vector((y * 0.8, d * 0.8, 9))) if z > 0 else 0))) for d, z in section])
+    faces = [bm.faces.new((p[j], p[j + 1], q[j + 1], q[j])) for p, q in zip(grid, grid[1:]) for j in range(len(section) - 1)]
+    for face in faces:
+        face.normal_update()
+        if face.normal.z < 0:
+            face.normal_flip()
+    b.tag(faces, SLATE)
+    ground = lerp(section)
+
+    def settle(make):
+        """Makes a piece, then moves it west until it is off the floor."""
+        before = len(bm.verts)
+        make()
+        bm.verts.ensure_lookup_table()
+        new = bm.verts[before:]
+        over = max(v.co.x for v in new) + 44.06
+        if over > 0:
+            for v in new:
+                v.co.x -= over
+
+    tilt = lambda much: tuple(rng.uniform(-much, much) for _ in range(2)) + (rng.uniform(-3.1, 3.1),)
+    # The face: great blocks shoulder to shoulder, then what lies on them.
+    y = -32.6
+    while y < 32.6:
+        size = (rng.uniform(0.8, 1.3), rng.uniform(1.0, 2.1), rng.uniform(0.6, 1.1))
+        y += size[1] / 2
+        settle(lambda: stone(b, (-44.7, y, size[2] * 0.36), size, (rng.uniform(-0.2, 0.2), rng.uniform(-0.25, 0.1), rng.uniform(-0.3, 0.3)), rng.choice((WALL, DRESSED, DRESSED))))
+        y += size[1] / 2 - 0.12
+    for _ in range(180):
+        d = 0.5 + 6.5 * rng.random() ** 1.5
+        y = rng.uniform(-32.5, 32.5)
+        s = rng.uniform(0.35, 1.0) if rng.random() < 0.75 else rng.uniform(1.0, 1.5)
+        size = (s * rng.uniform(0.9, 2.0), s * rng.uniform(0.8, 1.3), s * rng.uniform(0.6, 1.0))
+        settle(lambda: stone(b, (-44 - d, y, ground(d) * swell(y) + size[2] * 0.2), size, tilt(0.55), rng.choice((WALL, DRESSED, DRESSED)), 0.03))
+    # Drums and lengths of the shafts.
+    for k in range(16):
+        d, y = rng.uniform(1.0, 5.0), -30 + 4.0 * k + rng.uniform(-1.2, 1.2)
+        r, long = rng.choice(((0.42, 2.6), (0.42, 1.7), (0.95, 1.1), (1.25, 0.9)))
+        spin = Matrix.Rotation(rng.uniform(-3.1, 3.1), 3, "Z") @ Matrix.Rotation(rng.uniform(1.0, 1.6), 3, "Y")
+        at = Vector((-44 - d, y, ground(d) * swell(y) + r * 0.45))
+        settle(lambda: b.solid([at + spin @ Vector((r * math.cos(a), r * math.sin(a), -long / 2)) for a in linspace(0, 2 * math.pi, 13)[:-1]], spin @ Vector((0, 0, long)), DRESSED, 0.03))
+    # Lengths of arch, as they broke.
+    for k in range(7):
+        y, d = -27 + 9 * k + rng.uniform(-2, 2), rng.uniform(1.5, 3.5)
+        spin = Matrix.Rotation(rng.uniform(-3.1, 3.1), 3, "Z") @ Matrix.Rotation(rng.uniform(-0.6, 0.6), 3, "X")
+        at = Vector((-44 - d, y, ground(d) * swell(y) - 0.5))
+        for order, (r0, r1, half) in enumerate(((3.0, 3.55, 0.42), (3.5, 4.05, 0.72))):
+            for j in range(3 - order):
+                a0, a1 = 0.55 + 0.28 * j, 0.55 + 0.28 * (j + 1)
+                points = [at + spin @ Vector((r * math.cos(a) - 2.4, -half, r * math.sin(a) - 1.5)) for r, a in ((r0, a0), (r1, a0), (r1, a1), (r0, a1))]
+                settle(lambda: b.solid(points, spin @ Vector((0, 2 * half, 0)), DRESSED, 0.03))
+    return b, [], 0.0
+
+
+# ------------------------------------------------------------------- ruins
+
+def ruins():
+    """What stands outside: the west front's stumps, a broken tower, the
+    transepts' walls and drowned roofs far out."""
+    ROUND.clear()
+    b, solids = Builder(), []
+    stump = lambda k, f, u0, u1, line, thick, lights=(): solids.append(ruined(k, f, u0, u1, line, thick, lights))
+
+    def ruined(k, f, u0, u1, line, thick, lights):
+        solid = wall(f, 1_000_000 + 10000 * k, u0, u1, lerp(line), -thick, 0, 70 + k, 1.0)
+        if not lights:
+            return solid, None
+        cut = Builder(2_000_000 + 10000 * k)
+        for u, w, z, spring in lights:
+            f.prism(cut, shifted(arch_outline(w, z, spring, w, 0.3, steps=7), u), -thick - 0.5, 0.5, WALL, bevel=0)
+            lining(f, b, u, w, z - 0.02, spring, w, 0.0, 0.32, -thick + 0.1, 0.08, course=1.0)
+        return solid, cut
+
+    front = Facade((-60, 0, 0), Y, X)
+    stump(0, front, -33, -8, [(-33, 9), (-24, 17), (-15, 12), (-8, 4)], 2.4, [(-22, 2.6, 5, 9.5)])
+    stump(1, front, 9, 34, [(9, 7), (14, 19), (20, 23), (27, 13), (34, 8)], 2.4, [(19, 3.2, 6, 13.5)])
+    north, south = Facade((0, 56, 0), X, -Y), Facade((0, -56, 0), -X, Y)
+    stump(2, north, -34, -9, [(-34, 11), (-27, 21), (-18, 16), (-9, 8)], 1.8, [(-26, 2.6, 7, 13)])
+    stump(3, north, 33, 60, [(33, 7), (42, 18), (50, 25), (60, 12)], 1.8, [(47, 3.0, 8, 16)])
+    stump(4, south, -58, -30, [(-58, 9), (-46, 15), (-37, 22), (-30, 10)], 1.8, [(-39, 2.8, 8, 14.5)])
+    stump(5, south, -6, 14, [(-6, 7), (2, 17), (8, 13), (14, 6)], 1.8, [(3, 2.4, 6, 11)])
+    # The tower the bell hung in: two walls high, two fallen in.
+    cx, cy, h = -84.0, 25.0, 6.0
+    faces = (Facade((cx, cy - h, 0), X, -Y), Facade((cx + h, cy, 0), Y, X), Facade((cx, cy + h, 0), -X, Y), Facade((cx - h, cy, 0), -Y, -X))
+    lines = ([(-6, 47), (-1, 45), (6, 31)], [(-6, 31), (0, 24), (6, 36)], [(-6, 36), (6, 49)], [(-6, 49), (6, 47)])
+    for k, (f, line) in enumerate(zip(faces, lines)):
+        reach = h if k % 2 == 0 else h - 1.38
+        stump(6 + k, f, -reach, reach, line, 1.4, [(-2.2, 1.6, 26 if k % 2 == 0 else 14, 33 if k % 2 == 0 else 18)])
+    for z in (12.0, 23.0):
+        b.ring([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)],
+               [(-0.05, z - 0.2), (0.1, z - 0.2), (0.3, z), (0.3, z + 0.15), (0.0, z + 0.4), (-0.05, z + 0.4)], DRESSED)
+    # Roofs and spires of the drowned town, for the fog to take.
+    rng = random.Random(21)
+    for k, (x, y, r, z) in enumerate(((-128, -34, 3.4, 27), (-150, 40, 4.4, 34), (-118, 74, 2.8, 17), (-96, -84, 3.2, 21), (-20, 118, 4.0, 33), (44, 104, 3.0, 24), (-40, -112, 3.6, 27), (60, -120, 4.4, 36))):
+        body = z * rng.uniform(0.4, 0.55)
+        frustum(b, (x, y), r, r * 0.96, FOOT, body, WALL, 8)
+        frustum(b, (x, y), r * 1.12, r * 0.12 if k % 3 else r * 0.55, body, z if k % 3 else z * 0.75, SLATE, 8)
+    return b, solids, 0.0
+
+
+HOLE = (-47.0, -44.5, 47.0, 44.5)
+
+
+def horizon():
+    """The flood beyond the walls, out into the fog: a sheet with a hole
+    where the church stands. A model of its own, so that its size does not
+    take the ruins' share of their baked shading."""
+    b = Builder()
+    b.count += 1
+    x0, y0, x1, y1 = HOLE
+    far = 420.0
+    z = 0.02
+    corners = [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [(-far, -far), (far, -far), (far, far), (-far, far)]]
+    inner, outer = ([b.bm.verts.new((x, y, z)) for x, y in loop] for loop in corners)
+    faces = [b.bm.faces.new((outer[k], outer[(k + 1) % 4], inner[(k + 1) % 4], inner[k])) for k in range(4)]
+    b.tag(faces, GLASS)
+    return b, [], 0.0
+
+
+def lay_flood(obj, rows):
+    mesh = obj.data
+    uv = mesh.uv_layers["UVMap"]
+    for loop in mesh.loops:
+        co = mesh.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (co.x / 24, co.y / 24)
+
+
+def grey_flood(target=None, size=512, seed=6):
+    """Still grey water, tiling: hardly any colour, long low ripples."""
+    rng = np.random.default_rng(seed)
+    v, u = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 * np.pi
+    height = sum(rng.uniform(0.4, 1.0) / np.hypot(a, c) * np.sin(a * u + c * v + rng.uniform(0, 6.3))
+                 for a, c in rng.integers(-14, 15, (60, 2)) if (a, c) != (0, 0))
+    height /= height.std()
+    dy, dx = np.gradient(height)
+    normal = np.dstack((-dx * 1.2, -dy * 1.2, np.ones_like(dx)))
+    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
+    pixels, normals = np.ones((size, size, 4)), np.ones((size, size, 4))
+    pixels[..., :3] = hub.linear_to_srgb(np.array([0.018, 0.022, 0.027]) * (1 + 0.12 * height)[..., None])
+    normals[..., :3] = normal * 0.5 + 0.5
+    return pixels, normals
+
+
+hub.GENERATED["grey-flood"] = grey_flood
+
+
+def glass_set():
+    return PICTURE if PICTURE in hub.LIBRARY_SETS else "moonlit-glass"
+
+
+def part(design, size, sets=(), **more):
+    return {"design": design, "palette": "minster", "sets": {**SETS, **dict(sets)}, "occlusion_size": size, "after": lay_round, **more}
+
+
+PARTS = {
+    "column": part(column, 1024),
+    "basket": part(basket, 256, glow={"fire": 7.0}),
+    "arches": part(arches, 1024),
+    "arches-shadow": part(arches_shadow, 64),
+    "aisles": part(aisles, 2048),
+    "window-wall": part(window_wall, 2048, {"glass": glass_set()}, glow={"glass": 2.0}, after=lay_picture),
+    "west": part(west, 1024),
+    "ruins": part(ruins, 1024),
+    "horizon": part(horizon, 64, {"glass": "grey-flood"}, after=lay_flood),
+}
