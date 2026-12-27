@@ -1,0 +1,63 @@
+"""The shoulder guards: a bound plum plate over each shoulder, coming out from under the hood, and a second below it over the
+arm. Each follows a share of the arm's swing (follow.json), as the Gladiator's plates do (ADR 0208)."""
+from forms import *
+
+R = .075
+
+
+@lru_cache(None)
+def cap():
+    """Neck to upper arm as one round form about an axis out along the shoulder: v metres outward, angle 0 up, growing
+    to the front."""
+    c = body().cloud(["Body_Chest", "Body_Shoulders", "Body_UpperArms", "Body_Neck"], lambda p: (p[:, 0] > .05) & (p[:, 2] > 1.26))
+    w = Wrap(c, [[.06, .050, 1.400], [.31, .062, 1.300]], hull=True, soft=(.014, .12), ref=(0, 0, 1.))
+    if w.f[1] > 0:                                                           # to the front
+        w.f, w.R = -w.f, np.roll(w.R[:, ::-1], 1, 1)
+    i = np.linspace(0, w.len, w.nz).searchsorted(.200)                      # below, the arm leaves this axis: it runs on straight
+    w.R[i:] = w.R[i]
+    return Round(w, R)
+
+
+@lru_cache(None)
+def droop():
+    """The same form bent down over the arm: for the lower plate, whose tip hangs beside it."""
+    s = cap()
+
+    def at(u, v, off):
+        p = s.at(u, v, off)
+        b = .40 * smooth(v, .10, .235)
+        x, z = p[..., 0] - .185, p[..., 2] - 1.400
+        return np.stack([.185 + x * np.cos(b) + z * np.sin(b), p[..., 1], 1.400 - x * np.sin(b) + z * np.cos(b)], -1)
+    return Surf(at)
+
+
+TOP_EDGE = [(1.02, -.012), (1.20, .050), (1.17, .098), (.62, .110), (0, .125), (-.62, .112), (-1.20, .100), (-1.27, .050), (-1.10, -.012), (-.4, .020), (0, .040), (.4, .020)]
+LOW_EDGE = [(1.16, .088), (1.20, .130), (1.10, .170), (.55, .204), (0, .236), (-.55, .206), (-1.12, .174), (-1.24, .130), (-1.20, .088), (-.5, .092), (0, .096), (.5, .092)]
+PIVOT = [.1352, 1.4089, .0036]                                             # the Gladiator's left guard turns here too
+
+
+def top(u, v):
+    return .0135 + .0095 * smooth(v, .045, .110) + .0045 * smooth(v, .100, .128)
+
+
+def low(u, v):
+    return .0175 + .0020 * np.cos(u / R) + .0235 * smooth(v, .150, .220)
+
+
+def parts(dense, b):
+    out = []
+    for name, e, off, r, st in (("guard_low", LOW_EDGE, low, [.004, .012, .014, .05, .05, .05, .014, .012, .004, .05, .05, .05], [(1.02, .108), (-1.04, .108)]),
+                                ("guard_top", TOP_EDGE, top, [.004, .03, .016, .05, .05, .05, .016, .03, .004, .05, .05, .05], [(1.02, .080), (.86, .012), (-1.04, .082)])):
+        s = droop() if off is low else cap()
+        q = np.array(e) * [R, 1]
+        p = [panel(name, s, q, dense, PLUM, off, relief=hide_relief(len(e) + len(name), .8, .05, extra=scars), r=r, step=.028),
+             binding(name + "_bind", s, q, dense, off, r=r, step=.022, width=.0110, proud=.0016, span=(0, 8), pieces=2)]
+        if name == "guard_top":
+            p += studs("guard_stud", s, [(a * R, v) for a, v in st], dense, off)
+        out += ride(p, {name + "_l": 1.})
+    return out + mirrored(out)
+
+
+def scars(p, n, d):
+    h, a = marks.gouges(p, n, 78, 14, long=(.008, .026), wide=.0006, deep=.0006)
+    return h, dict(edge=.8 * a)

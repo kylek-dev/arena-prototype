@@ -280,7 +280,8 @@ for shot in job["shots"]:
                     m = painted_of[key] = painted(*key)
                 mesh_object("piece", v, d["f"], d["st"], [m])
             else:
-                mats = [principled(f"c{i}", c, .42 if i in (0, 1) else .6, .85 if i in (0, 1) else 0)[0] for i, c in enumerate(CLAY)]
+                metal = job.get("clay_metal", (0, 1))
+                mats = [principled(f"c{i}", c, .42 if i in metal else .6, .85 if i in metal else 0)[0] for i, c in enumerate(job.get("clay") or CLAY)]
                 mat = d["mat"] if len(d["mat"]) == len(d["f"]) else d["mat"][d["f"][:, 0]]
                 mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat)
     sc.render.resolution_x, sc.render.resolution_y = shot.get("size", [1024, 1024])
