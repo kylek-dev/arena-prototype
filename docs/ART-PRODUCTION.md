@@ -183,7 +183,8 @@ the start.
      head or crystal that reads as its business end. Add the weapon's rule
      to `RULES` in `scripts/weapons/mark_glow.py` and run it (headless
      Blender, through `scripts/with-lock.sh`): it splits the faces off with
-     nothing copied or moved. Check
+     nothing copied or moved. (A weapon built from separate pieces marks its
+     own, as `scripts/weapons/build_sunwarden_hammer.py` does.) Check
      a still with the part highlighted from at least two sides, and run
      `blender-asset-qa`'s `qa_check`. The game never works out where a blade
      is: a weapon without a `Glow` part shows no glow, `prepare_weapon.py`

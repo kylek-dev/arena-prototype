@@ -316,10 +316,10 @@ weapon_left = "weapons/moonlit-voidblade.glb"
 swing = "nightblade-blades"
 stance = "daggers"
 
-# The Sunwarden's forge hammer swings (ADR 0099) but no hammer model exists
-# yet (docs/ART-PRODUCTION.md): it goes empty-handed and its swings draw a
-# faint steel arc alone until the hammer and chain are made.
+# The Sunwarden's two-handed hammer. Its chain has no model yet
+# (docs/ART-PRODUCTION.md).
 [classes.sunwarden]
+weapon = "weapons/sunwarden-hammer.glb"
 swing = "sunwarden-hammer"
 
 # ---- Weapon glows (ADR 0150) -------------------------------------------
@@ -12577,11 +12577,11 @@ clip = "attack"
 wake = { emit = ["sg-dark-long", "sg-edge-long"], blade = [0.11, 1.04] }
 impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
 
-# The Sunwarden's hammer, which has no model yet: an arc beside the body.
+# The Sunwarden's hammer: the wake of its head.
 [fx.sunwarden-hammer]
 role = "damage"
 clip = "attack"
-swing = { emit = ["sg-arc"], duration_ms = 260 }
+wake = { emit = ["sg-dark-long", "sg-edge-long"], blade = [0.29, 0.56] }
 impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
 
 # A breath of the blade's own dark.
