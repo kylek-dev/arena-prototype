@@ -648,7 +648,8 @@ mod tests {
 
     #[test]
     fn a_sheathed_pair_crosses_against_the_back() {
-        let [right, left] = Hand::BOTH.map(|side| back_transform("weapons/moonlit-voidblade.glb", side, true));
+        let [right, left] =
+            Hand::BOTH.map(|side| back_transform("weapons/moonlit-voidblade.glb", side, true));
         for (pose, out) in [(right, -1.0), (left, 1.0)] {
             let along = pose.rotation * Vec3::Y;
             assert!(pose.translation.x * out > 0.0, "over its own shoulder");

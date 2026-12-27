@@ -1036,7 +1036,9 @@ impl Registry {
     /// How the weapon model at `path` lies on a back, if it says so.
     pub(crate) fn back_pose(&self, path: &str) -> Option<BackPose> {
         let mut backs = self.backs.iter();
-        backs.find(|(model, _)| model == path).map(|(_, pose)| *pose)
+        backs
+            .find(|(model, _)| model == path)
+            .map(|(_, pose)| *pose)
     }
 
     #[cfg(test)]
