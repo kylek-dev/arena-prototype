@@ -53,6 +53,20 @@ None of the shares after the change is further from half than chance allows (at 
 - **No ring for a body the viewer is not shown.** Rings start only from bodies this client draws. There are no footstep sounds in arenas.
 - **Weather, Full or Reduced,** in the graphics settings. Reduced takes the rain inside the arena away and nothing that decides a fight; without a choice it follows the system's reduced motion.
 - **Light** aims at the look the user chose for arenas on 2026-12-27 (look E of the arena study): a stronger tone curve in arenas only, a dark calm floor, soft shade at the foot of walls and columns, warm fires in cool shade.
+- **The bell's slabs close its hexagon.** 16,716 level rays at each of 0.5, 1.2, 1.7 and 1.9 m find no way through, so sight stops where the rules stop it.
+
+### Measured on the MacBook (M3 Pro, Chrome, 1920 x 1080), 2026-12-27
+
+WebGL2, 3v3 with the bots standing still, three rounds of 25 s a view, both maps from nearly the same place. About four GPU timings in five were thrown away as unsound: trust the difference more than the values.
+
+| Camera | Cathedral, median GPU | Colosseum, median GPU |
+|---|---|---|
+| 13 m | 10.4 ms | 7.6-8.1 ms |
+| 22 m | 10.2-10.7 ms | 9.2-9.3 ms |
+
+WebGPU, one 3v3 fight: median frame 9.1 ms at 13 m and 8.5 ms at 22 m; median GPU 6.0 and 5.7 ms (44 and 135 samples). The WebGL2 cost of a full fight is not settled.
+
+Films of six places in both builds, the camera still: nothing solid flickers; only fire, rain and water move.
 
 ## Open
 
