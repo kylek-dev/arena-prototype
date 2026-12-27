@@ -800,19 +800,15 @@ mod tests {
                 reason: Refused::InvalidSettings
             }]
         );
-        // A map that is only for testing (ADR 0201) cannot be chosen.
-        let testing = MatchSettings {
-            map: MapId::DrownedCathedral,
-            ..MatchSettings::default()
-        };
-        assert!(testing.is_valid() && !testing.map.is_open());
-        assert_eq!(
-            mm.set_lobby_settings(1, testing),
-            vec![Out::Refused {
-                conn: 1,
-                reason: Refused::InvalidSettings
-            }]
-        );
+        // Every open map can be chosen.
+        for map in MapId::ALL.into_iter().filter(|map| map.is_open()) {
+            let chosen = MatchSettings {
+                map,
+                ..MatchSettings::default()
+            };
+            let out = mm.set_lobby_settings(1, chosen);
+            assert_eq!(lobby_of(&out, 1).settings, chosen);
+        }
         // Disabling spectators while spectator 5 is present is refused.
         assert_eq!(
             mm.set_lobby_settings(
@@ -829,7 +825,7 @@ mod tests {
         );
         let custom = MatchSettings {
             version: MATCH_SETTINGS_VERSION,
-            map: MapId::Colosseum,
+            map: MapId::DrownedCathedral,
             round_seconds: 300,
             allow_spectators: true,
         };

@@ -427,6 +427,12 @@ mod queue {
 
     /// Joins the world server with a seat ticket; returns the actor welcomed.
     async fn join_match(server: &str, ticket: &str) -> (Socket, u8) {
+        let (socket, actor, _) = join_match_on(server, ticket).await;
+        (socket, actor)
+    }
+
+    /// [`join_match`], with the map the server names.
+    async fn join_match_on(server: &str, ticket: &str) -> (Socket, u8, u64) {
         let (mut socket, _) = connect_async(server).await.unwrap();
         let hello = ClientMessage::Hello {
             protocol: PROTOCOL_VERSION,
@@ -442,9 +448,42 @@ mod queue {
             .unwrap()
             .unwrap();
         match ServerMessage::decode(&frame.into_data()).unwrap() {
-            ServerMessage::Welcome(welcome) => (socket, welcome.actor),
+            ServerMessage::Welcome(welcome) => (socket, welcome.actor, welcome.map),
             other => panic!("expected a welcome, got {other:?}"),
         }
+    }
+
+    /// The door draws the map of a match from the queue (ADR 0203) and signs
+    /// it into both tickets: both players are welcomed to the same open map.
+    #[tokio::test]
+    async fn both_players_of_a_queued_match_get_the_map_that_was_drawn() {
+        let key = TicketKey::random();
+        let (door, server) = door_server_and_key(Duration::from_secs(5), key.clone()).await;
+        let mut ann = Player::hello(door.addr, 211).await;
+        let mut bo = Player::hello(door.addr, 212).await;
+        ann.queue("1v1").await;
+        bo.queue("1v1").await;
+        ann.confirm().await;
+        bo.confirm().await;
+        let (_, url, ann_ticket) = ann.seat().await;
+        let (_, _, bo_ticket) = bo.seat().await;
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs();
+        let signed = |ticket: &str| {
+            let claims = key.verify(&from_hex(ticket).unwrap(), now).unwrap();
+            claims.settings.expect("a queued match names its map").map
+        };
+        let map = signed(&ann_ticket);
+        assert!(map.is_open());
+        assert_eq!(map, signed(&bo_ticket));
+        let (_ann, _, first) = join_match_on(&url, &ann_ticket).await;
+        let (_bo, _, second) = join_match_on(&url, &bo_ticket).await;
+        assert_eq!(first, map.built_in().hash);
+        assert_eq!(second, first);
+        door.stop().await.unwrap();
+        server.stop().await.unwrap();
     }
 
     /// A class the data does not let anyone play yet, if any is left.

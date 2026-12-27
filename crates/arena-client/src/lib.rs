@@ -6,6 +6,7 @@ mod animation;
 mod animation_lod;
 mod animation_masks;
 mod appearance;
+mod arena_scene;
 mod audio;
 mod bond_tether;
 pub mod builder;
@@ -480,6 +481,10 @@ impl ActiveMap {
     fn id(&self) -> u64 {
         self.1
     }
+    /// The art of its own it has, if any; an edited map keeps its map's.
+    fn scene(&self) -> Option<&'static arena_scene::Scene> {
+        arena_scene::Scene::of(arena_map::built_in_by_hash(self.1)?.id)
+    }
 }
 /// The last map revision received from the editor, if any.
 #[derive(Resource, Default)]
@@ -586,6 +591,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             proving::ProvingPlugin,
             haze::HazePlugin,
             vapour::VapourPlugin,
+            arena_scene::ArenaScenePlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
@@ -630,10 +636,15 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_systems(
             Update,
             (
-                map_package::drive,
-                rebuild_venue
-                    .run_if(resource_changed::<ActiveMap>)
-                    .run_if(resource_exists::<venue::VenueAssets>),
+                (
+                    map_package::drive,
+                    rebuild_venue
+                        .run_if(resource_changed::<ActiveMap>)
+                        .run_if(resource_exists::<venue::VenueAssets>),
+                    arena_scene::models::load,
+                    arena_scene::show,
+                )
+                    .chain(),
                 (character::resolve_assets, character::check_loading).chain(),
                 appearance::lend,
                 appearance::switch_kit,
@@ -881,6 +892,7 @@ fn setup(
             ..default()
         },
         graphics::Shadows::High.cascades(),
+        arena_scene::models::key_layers(),
         Transform::from_rotation(Quat::from_euler(EulerRot::XYZ, -0.9, -0.55, 0.0)),
     ));
     if !graphics::one_directional_light() {
@@ -971,7 +983,10 @@ fn rebuild_venue(
     mut meshes: ResMut<Assets<Mesh>>,
     assets: Res<venue::VenueAssets>,
     server: Res<AssetServer>,
-    mut prop_models: ResMut<props::PropModels>,
+    (mut prop_models, mut scene_models): (
+        ResMut<props::PropModels>,
+        ResMut<arena_scene::models::Models>,
+    ),
     map: Res<ActiveMap>,
     old: Query<Entity, With<venue::VenueEntity>>,
     mut orbit: ResMut<Orbit>,
@@ -979,7 +994,11 @@ fn rebuild_venue(
     for entity in &old {
         commands.entity(entity).despawn();
     }
-    venue::spawn(&mut commands, &mut meshes, &assets, &map.0);
+    let scene = map.scene();
+    venue::spawn(&mut commands, &mut meshes, &assets, &map.0, scene);
+    if let (Some(scene), Some(built_in)) = (scene, arena_map::built_in_by_hash(map.id())) {
+        arena_scene::models::spawn(&mut commands, &mut scene_models, built_in.id, scene);
+    }
     props::spawn(&mut commands, &server, &mut prop_models, &map.0);
     // The previous eye may now be inside new geometry.
     orbit.eye = None;
@@ -3959,6 +3978,11 @@ mod platform {
         let at = super::graphics::VALUE_COUNT as u32 + 1;
         arena_graphics().get(at).as_f64()
     }
+    /// The "Weather" setting, after the field of view.
+    pub fn read_weather() -> super::graphics::Weather {
+        let at = super::graphics::Weather::AT as u32;
+        super::graphics::Weather::from_value(arena_graphics().get(at).as_f64())
+    }
     /// The local player's sheath keybind state.
     pub fn read_sheathed() -> bool {
         arena_sheathed()
@@ -6495,6 +6519,7 @@ mod tests {
             .init_resource::<ActiveMap>()
             .init_resource::<MapEdits>()
             .init_resource::<props::PropModels>()
+            .init_resource::<arena_scene::models::Models>()
             .init_asset::<WorldAsset>()
             .insert_resource(Practice::new(&arena_map::colosseum(), 1))
             .init_resource::<Net>()
@@ -7245,6 +7270,11 @@ mod platform {
     pub fn read_field_of_view() -> Option<f64> {
         const AT: usize = super::graphics::VALUE_COUNT + 1;
         overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT]
+    }
+    /// Full unless `ARENA_GRAPHICS` says otherwise (`9=0` for reduced).
+    pub fn read_weather() -> super::graphics::Weather {
+        const AT: usize = super::graphics::Weather::AT;
+        super::graphics::Weather::from_value(overrides::<{ AT + 1 }>("ARENA_GRAPHICS")[AT])
     }
     pub fn read_hover() -> Option<bevy::prelude::Vec2> {
         None

@@ -8,6 +8,7 @@
 //!
 //! [ADR 0201]: ../../../../docs/decisions/0201-one-map-at-a-time.md
 use super::{Collision, Piece, Plan, Surface, bounds, mm, pillars, subtract};
+use crate::arena_scene::Part;
 use arena_map::{MapFile, Walls};
 use arena_sim::map::Edge;
 use bevy::prelude::*;
@@ -108,6 +109,37 @@ pub(super) fn boxes(map: &MapFile, walls: &Walls) -> Vec<Piece> {
     pieces
 }
 
+/// Which part of the layout a piece of [`boxes`] belongs to, for a scene's
+/// models to take its place.
+pub(super) fn part(map: &MapFile, piece: &Piece) -> Part {
+    let at = piece.transform.translation;
+    match piece.surface {
+        Surface::PillarStone | Surface::PillarEdge | Surface::PillarBase => {
+            let away = |index: &usize| {
+                let centre = map.layout.pillars[*index].center;
+                Vec2::new(mm(centre.x), mm(centre.z)).distance_squared(at.xz())
+            };
+            let nearest = (0..map.layout.pillars.len())
+                .min_by(|a, b| away(a).total_cmp(&away(b)))
+                .and_then(|index| map.pillars.get(index));
+            if nearest.is_some_and(|pillar| pillar.height.is_some()) {
+                Part::LowCovers
+            } else {
+                Part::Pillars
+            }
+        }
+        Surface::Water => Part::Water,
+        Surface::RoomFloor => Part::RoomFloors,
+        Surface::PitWall if piece.collision == Collision::Wall => Part::Rooms,
+        // The north and south walls own the corners.
+        Surface::PitWall if at.z < -mm(map.layout.half_z) => Part::NorthWall,
+        Surface::PitWall if at.z > mm(map.layout.half_z) => Part::SouthWall,
+        Surface::PitWall if at.x < 0.0 => Part::WestWall,
+        Surface::PitWall => Part::EastWall,
+        _ => Part::Floor,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::{bounds, obstacles};
@@ -168,6 +200,85 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// A scene's models stand in for exactly the parts they name, and the
+    /// camera meets the same things whatever is drawn.
+    #[test]
+    fn a_scene_takes_the_place_of_what_it_has_and_the_camera_sees_no_change() {
+        use crate::arena_scene::Scene;
+        use bevy::ecs::system::RunSystemOnce;
+        let map = cathedral();
+        let count = |wanted: Part| {
+            let all = boxes(&map, &map.walls.unwrap());
+            let drawn = all.iter().filter(|p| p.collision != Collision::Barrier);
+            drawn.filter(|p| part(&map, p) == wanted).count()
+        };
+        for (wanted, pieces) in [
+            // Plinth, shaft, bands at 12 and 24 m, crown.
+            (Part::Pillars, 8 * 5),
+            (Part::LowCovers, 2),
+            (Part::Floor, 2),
+            (Part::Water, map.water.len()),
+            // Cut round a gate: a piece on each side and one over it.
+            (Part::NorthWall, 3),
+            (Part::SouthWall, 3),
+            (Part::WestWall, 1),
+            (Part::EastWall, 1),
+            (Part::Rooms, 2 * 4),
+            (Part::RoomFloors, 2),
+        ] {
+            assert_eq!(count(wanted), pieces, "{wanted:?}");
+        }
+        let mut scene = Scene::of("drowned-cathedral").unwrap().clone();
+        let mut seen = |replaces: &str| {
+            scene.models =
+                serde_json::from_str(&format!(r#"[{{ "file": "a", "replaces": [{replaces}] }}]"#))
+                    .unwrap();
+            let (map, scene) = (map.clone(), scene.clone());
+            let mut world = World::new();
+            for init in [
+                World::init_resource::<Assets<Mesh>>,
+                World::init_resource::<Assets<StandardMaterial>>,
+                World::init_resource::<Assets<Image>>,
+            ] {
+                init(&mut world);
+            }
+            world
+                .run_system_once(
+                    move |mut commands: Commands,
+                          mut meshes: ResMut<Assets<Mesh>>,
+                          mut materials: ResMut<Assets<StandardMaterial>>,
+                          mut images: ResMut<Assets<Image>>| {
+                        let assets = super::super::VenueAssets::new(
+                            &mut meshes,
+                            &mut materials,
+                            &mut images,
+                            &map,
+                        );
+                        let scene = Some(&scene);
+                        super::super::spawn(&mut commands, &mut meshes, &assets, &map, scene);
+                    },
+                )
+                .unwrap();
+            let drawn = world.query::<&Mesh3d>().iter(&world).count();
+            let mut solid: Vec<_> = world
+                .query::<(&crate::camera::Obstacle, &Transform)>()
+                .iter(&world)
+                .map(|(_, at)| format!("{at:?}"))
+                .collect();
+            solid.sort();
+            (drawn, solid)
+        };
+        let (all, solid) = seen("");
+        assert_eq!(solid.len(), obstacles(&map).len());
+        let (some, same) = seen(r#""pillars", "low-covers""#);
+        assert_eq!((all - some, &same), (8 * 5 + 2, &solid));
+        let (none, same) = seen(
+            r#""pillars", "low-covers", "floor", "water", "north-wall", "south-wall",
+               "west-wall", "east-wall", "rooms", "room-floors""#,
+        );
+        assert_eq!((none, &same), (0, &solid));
     }
 
     /// From anywhere a fighter stands and wherever they look, zoomed out as

@@ -27,6 +27,13 @@ pub struct Shot {
     pub assets: String,
     /// Show the hub's plaza in place of the arena.
     pub hub: bool,
+    /// The built-in map to show in place of the Colosseum ([`map_id`]).
+    pub map: Option<&'static str>,
+}
+
+/// The built-in map of this id (`assets/data/maps.json`).
+pub fn map_id(id: &str) -> Option<&'static str> {
+    arena_map::built_in(id).map(|map| map.id)
 }
 
 /// One still: where to write it and what to look at.
@@ -38,9 +45,10 @@ pub struct View {
     /// Where the first two fighters stand: x and z (m), and the way they
     /// face in degrees (0 looks to -z).
     pub stand: Option<[f32; 3]>,
-    /// A look file for the hub in place of `assets/hub/look.json`.
+    /// A look file for the hub in place of `assets/hub/look.json`, or a scene
+    /// file for a map in place of its `assets/arenas/<map>/scene.json`.
     pub look: Option<PathBuf>,
-    /// The hub's exposure (EV100) in place of the preset's.
+    /// The hub's or the map's exposure (EV100) in place of its own.
     pub exposure: Option<f32>,
 }
 
@@ -87,6 +95,14 @@ pub fn views(list: &str, dir: &Path) -> Result<Vec<View>, String> {
             Ok(view)
         })
         .collect()
+}
+
+impl Shot {
+    /// Whether a view has another look than the one before it.
+    fn look_changes(&self, at: usize) -> bool {
+        let look = |at: usize| (&self.views[at].look, self.views[at].exposure);
+        at > 0 && look(at) != look(at - 1)
+    }
 }
 
 #[derive(Resource, Default)]
@@ -136,6 +152,15 @@ pub fn run(shot: Shot) {
     if shot.hub {
         app.insert_resource(crate::hub::Hub::previewing());
     }
+    if let Some(map) = shot.map.and_then(arena_map::built_in) {
+        app.insert_resource(crate::Practice::playing(
+            &map.map,
+            1,
+            arena_sim::classes::Class::PLAYER_DEFAULT,
+            crate::StatPoints::default_build(),
+        ))
+        .insert_resource(crate::ActiveMap::built_in(map));
+    }
     // GPU time and pipeline statistics per pass (Vulkan and DX12 only), for
     // measuring render changes natively (ADR 0161).
     if std::env::var_os("ARENA_RENDER_DIAGNOSTICS").is_some() {
@@ -157,19 +182,29 @@ pub fn run(shot: Shot) {
         .run();
 }
 
-/// Sets the scene for the view at hand: its fighters, and the hub's light.
+/// Sets the scene for the view at hand: its fighters, and the hub's or the
+/// map's light.
 fn set_scene(
     shot: Res<Shot>,
     mut progress: ResMut<Progress>,
     mut practice: ResMut<crate::Practice>,
+    mut map: ResMut<crate::ActiveMap>,
     mut start: Local<Option<(arena_sim::arena::Arena, f32, Vec<f32>)>>,
 ) {
     if std::mem::replace(&mut progress.set, true) {
         return;
     }
     let view = &shot.views[progress.at];
-    crate::hub::Look::try_out(view.look.as_deref());
-    *crate::platform::HUB_EXPOSURE.lock().unwrap() = view.exposure;
+    if let Some(id) = shot.map {
+        crate::arena_scene::Scene::try_out(id, view.look.as_deref(), view.exposure);
+        // Built again with the other scene's models and lamps.
+        if shot.look_changes(progress.at) {
+            map.set_changed();
+        }
+    } else {
+        crate::hub::Look::try_out(view.look.as_deref());
+        *crate::platform::HUB_EXPOSURE.lock().unwrap() = view.exposure;
+    }
     // Without places of their own the fighters stand where they began.
     let (arena, facing, facings) = start.get_or_insert_with(|| {
         (
@@ -250,7 +285,11 @@ fn take(
             progress.set = false;
             progress.settled = 0;
             progress.taken = None;
-        } else if progress.frames > taken + 30 {
+        } else if progress.frames <= taken + 1000 {
+            // The picture is encoded on another thread: a fast card would
+            // run out of frames before it.
+            std::thread::sleep(Duration::from_millis(10));
+        } else {
             error!("{} was never written", view.out.display());
             exit.write(AppExit::error());
         }
@@ -289,8 +328,9 @@ fn take(
     }
     progress.settled += 1;
     // Only a move within the run needs long: loading outlasts the first.
-    let moved =
-        progress.at > 0 && (view.stand.is_some() || shot.views[progress.at - 1].stand.is_some());
+    let moved = progress.at > 0
+        && (view.stand.is_some() || shot.views[progress.at - 1].stand.is_some())
+        || shot.map.is_some() && shot.look_changes(progress.at);
     let settle = if moved { STAND_FRAMES } else { SETTLE_FRAMES };
     if progress.settled < settle {
         return;

@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use arena_textures::{Recipe, Rgb, granite, prepare, sky};
 
-/// The same of the hub's dusk, softer all over.
+/// The same of the hub's dusk and the storm, softer all over.
 const DUSK_FACE: u32 = 768;
 /// Texels per sky cube face edge.
 const SKY_FACE: u32 = 1024;
@@ -182,6 +182,13 @@ fn write_painted(output: &Path) -> Result<(), String> {
         DUSK_FACE,
         DUSK_FACE * 6,
         sky::render(DUSK_FACE, sky::paint_dusk),
+    )?;
+    write_rgb(
+        output,
+        "sky-storm.png",
+        DUSK_FACE,
+        DUSK_FACE * 6,
+        sky::render(DUSK_FACE, sky::paint_storm),
     )?;
     let size = GRANITE_SIZE;
     write_rgb(

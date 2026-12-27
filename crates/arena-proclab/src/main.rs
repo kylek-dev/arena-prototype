@@ -19,6 +19,9 @@
 //! many in one run, which saves loading the game for each: a line a still,
 //! `name ex,ey,ez,tx,ty,tz [stand x,z,degrees] [look FILE] [exposure EV]`,
 //! into the folder `--out` (the last two try the hub in another light).
+//! `--client drowned-cathedral`, or any map of `assets/data/maps.json`
+//! (`--map` says the same), shows that map; `look` then names a scene file
+//! in place of its `assets/arenas/<map>/scene.json`.
 //!
 //! `--vfx-lab <class or look id>` runs the client's VFX lab (ADR 0130): in a
 //! window that reloads assets/data/visuals.toml and assets/vfx/effects.png
@@ -107,7 +110,7 @@ struct Options {
     out: Option<String>,
     size: UVec2,
     seed: u32,
-    /// `arena` or `hub`: take the still from the game client itself.
+    /// `arena`, `hub` or a map's id: take the still from the game client itself.
     client: Option<String>,
     /// A camera position and target for a client still.
     view: Option<(Vec3, Vec3)>,
@@ -161,7 +164,7 @@ impl Options {
                 "--cam" => options.camera = value(),
                 "--out" => options.out = Some(value()),
                 "--window" => options.out = None,
-                "--client" => options.client = Some(value()),
+                "--client" | "--map" => options.client = Some(value()),
                 "--vfx-lab" => options.vfx_lab = Some(value()),
                 "--film" => film.dir = value().into(),
                 "--bench" => options.bench = true,
@@ -333,6 +336,10 @@ fn main() -> AppExit {
         if let Some(code) = gpu::relaunch(options.gpu.as_deref(), true) {
             std::process::exit(code);
         }
+        let map = arena_client::still::map_id(scene);
+        if map.is_none() && scene != "arena" && scene != "hub" {
+            usage(&format!("--client arena, hub or a map's id, not `{scene}`"));
+        }
         let out = options.out.as_deref().unwrap_or("client.png");
         let views = match &options.views {
             Some(list) => std::fs::read_to_string(list)
@@ -359,6 +366,7 @@ fn main() -> AppExit {
             size: options.size,
             assets: concat!(env!("CARGO_MANIFEST_DIR"), "/../../web/public/assets").into(),
             hub: scene == "hub",
+            map,
         });
         return AppExit::Success;
     }

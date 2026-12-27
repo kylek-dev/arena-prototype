@@ -59,9 +59,10 @@ export const MATCH_SETTINGS_VERSION = 1;
 export const ALLOWED_ROUND_SECONDS = [300, 600, 900, 1200] as const;
 export type AllowedRoundSeconds = (typeof ALLOWED_ROUND_SECONDS)[number];
 
-export type CustomMapId = "colosseum";
+export type CustomMapId = "colosseum" | "drowned-cathedral";
 export const CUSTOM_MAPS: readonly { id: CustomMapId; label: string }[] = [
   { id: "colosseum", label: "Colosseum" },
+  { id: "drowned-cathedral", label: "The Drowned Cathedral" },
 ];
 export function isCustomMapId(value: unknown): value is CustomMapId {
   return CUSTOM_MAPS.some((map) => map.id === value);

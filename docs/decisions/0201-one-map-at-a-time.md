@@ -41,4 +41,4 @@ The saving is small today, because the Colosseum is small: its textures are 32 M
 
 - Client and servers must be deployed together (protocol 59).
 - Bots say `Loaded` at once.
-- Not built yet, from the same plan: a package file per map with its own art, sky, light and weather, names with a hash so that a browser may keep them, fetching the map while the queue pops, and a size budget checked in the build. They come with the first map that has art of its own. The queue stays on the Colosseum until a second map is open to players.
+- Not built yet, from the same plan: a package file per map with its own art, sky, light and weather, names with a hash so that a browser may keep them, fetching the map while the queue pops, and a size budget checked in the build. They come with the first map that has art of its own. The queue stayed on the Colosseum until a second map was open to players: since 2026-12-27 it draws among the open maps ([ADR 0203](0203-drowned-cathedral-layout.md)).

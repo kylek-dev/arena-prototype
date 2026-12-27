@@ -252,7 +252,7 @@ fn setup(
     mut materials: ResMut<Assets<StandardMaterial>>,
     mut sky: ResMut<Sky>,
 ) {
-    sky.load_day(&server);
+    sky.load_day(&server, crate::sky::PATH);
     commands.insert_resource(graphics::CharacterMeshes::new(&mut meshes));
     spell_vfx::spawn(&mut commands, &mut meshes, &mut materials);
     let mut sets = Vec::new();

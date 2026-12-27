@@ -16,6 +16,7 @@ use arena_sim::spells::{SpellEffect, SpellId};
 use bevy::prelude::*;
 
 use crate::{FighterVisual, Net, Orbit, Practice, SpectatorCamera, network, startup};
+pub(crate) use ambience::footfall;
 pub(crate) use mixer::{AWAY, AnchorEdge, Edge, Moment, note};
 use mixer::{Cast, Frame, Mixer, Place, Shot};
 use sounds::Sounds;

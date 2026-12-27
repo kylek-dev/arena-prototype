@@ -21,6 +21,13 @@ The user asked: "can we do ambient sounds in the hub? walking? wind? trees rustl
 - **It fades** under a loading screen, on the launcher page, in a hidden tab (with the player's setting) and as the hub goes.
 - **Settings → Sound → Ambience volume** (100%). At zero nothing is fetched.
 
+### Addition, 2026-12-27: an arena's weather (result pending the user's review)
+
+- **An arena map with a scene of its own** (`[arenas]` in ambience.toml) has rain and lapping water without end, far thunder every 50 to 130 s, and, in the Drowned Cathedral, one toll of the fallen bell every 60 s of the match. All of it is the same wherever one stands, so it tells nobody anything. The weather is quieter than any spell. The bell, at -47 dB, is as loud as the quietest cue of one's own: at -54 dB and every 90 s the user did not notice it (2026-12-27). For its first moment it can cover the quietest cue of another player (-50 dB).
+- **The toll goes by the match's tick**, which the server sends, so everyone hears it at once and it falls together with the ring over the water. Thunder is each player's own.
+- **Still no steps outside the hub,** in water neither.
+- **One bundle, decoded by place:** the engine says which sounds belong where, and the page decodes a place's when the player is there. All of it fades as the map goes, a toll that is still ringing too.
+
 ## Consequences
 
 - A new clip for a gait, or a new gait, needs its feet's times in `[steps]`.

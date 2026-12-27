@@ -30,6 +30,24 @@ mkdir -p web/public/assets/hub/models/textures
 cp assets/hub/models/*.glb web/public/assets/hub/models/
 # Their shared textures (scripts/hub/share_textures.py), one file each.
 cp assets/hub/models/textures/* web/public/assets/hub/models/textures/
+# The arena maps' own models with their textures (scripts/arenas/), and what
+# else the client reads of a map's textures: those its sets.json names are
+# only what the models are built from. The scene.json is in the WASM.
+python3 - <<'PY'
+import json, shutil
+from pathlib import Path
+out = Path('web/public/assets/arenas')
+shutil.rmtree(out, ignore_errors=True)
+for arena in sorted(Path('assets/arenas').iterdir()):
+    kept = [p for p in arena.glob('models/*.glb')] + [p for p in arena.glob('models/textures/*')]
+    sets = arena / 'textures/sets.json'
+    named = sets.read_text() if sets.exists() else ''
+    kept += [p for p in arena.glob('textures/*') if p.suffix in ('.png', '.jpg') and f'"{p.name}"' not in named]
+    for path in kept:
+        to = out / path.relative_to('assets/arenas')
+        to.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, to)
+PY
 # Map files for the in-game editor; the WASM also embeds colosseum.json.
 # Spell effects, second generation (ADR 0130): the painted sprite layers
 # and the effect shapes.

@@ -840,16 +840,23 @@ impl VenueAssets {
     }
 }
 
-/// Spawns the venue for a map. Every entity is tagged with `VenueEntity`.
+/// Spawns the venue for a map, without what its `scene` has models for.
+/// Every entity is tagged with `VenueEntity`.
 pub(crate) fn spawn(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     assets: &VenueAssets,
     map: &MapFile,
+    scene: Option<&crate::arena_scene::Scene>,
 ) {
     for piece in boxes(map) {
-        if piece.collision == Collision::Barrier {
-            commands.spawn((VenueEntity, camera::solid_wall(piece.transform)));
+        // What the map's scene draws, only the camera still meets here.
+        let replaced = scene
+            .is_some_and(|scene| map.walls.is_some() && scene.replaces(shell::part(map, &piece)));
+        if replaced || piece.collision == Collision::Barrier {
+            if let Some(collider) = piece.obstacle() {
+                commands.spawn((VenueEntity, collider));
+            }
             continue;
         }
         let block = assets.block(meshes, piece.surface, &piece.transform, piece.hexagonal());
@@ -1136,6 +1143,7 @@ mod tests {
             &mut meshes,
             &assets,
             &map,
+            None,
         );
         queue.apply(&mut world);
         let shaft = assets.material(Surface::PillarStone);

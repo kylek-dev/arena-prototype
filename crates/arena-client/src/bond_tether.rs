@@ -28,7 +28,9 @@ use bevy::{
 };
 
 use crate::{
-    Practice, palette,
+    Practice,
+    arena_scene::ground::{self, Ground},
+    palette,
     spell_vfx::{fx_data::TetherStyle, registry::Registry},
     world,
 };
@@ -237,6 +239,7 @@ pub(crate) fn spawn(
 #[allow(clippy::type_complexity)]
 pub(crate) fn place(
     (practice, statures, time): (Res<Practice>, Res<crate::stature::Statures>, Res<Time>),
+    ground: Option<Res<Ground>>,
     assets: Option<ResMut<TetherAssets>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -254,8 +257,10 @@ pub(crate) fn place(
     };
     let arena = &practice.arena;
     let drawn = drawn(&practice);
+    let ground = ground::under(ground);
     let at = |unit: usize| {
-        world(arena.fighters()[unit].position) + Vec3::Y * HEIGHT * statures.factor(unit)
+        let at = world(arena.fighters()[unit].position);
+        at + Vec3::Y * (ground.height(at.x, at.z) + HEIGHT * statures.factor(unit))
     };
     let eye = cameras.iter().next().map(GlobalTransform::translation);
     let clock = time.elapsed_secs_wrapped();

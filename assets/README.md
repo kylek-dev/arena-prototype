@@ -177,7 +177,7 @@ The 22 sounds that `assets/data/ui-sounds.json` names ([ADR 0197](../docs/decisi
 
 ## Hub ambience and footsteps (2026-12-24, not in this repository)
 
-The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisions/0199-hub-ambience-and-footsteps.md)).
+The first 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisions/0199-hub-ambience-and-footsteps.md)).
 
 - **Real recordings** from the Sonniss GDC 2026 bundle, which the user has a
   licence to (used and changed freely in the game, never offered as files, never
@@ -220,6 +220,25 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 | `ambience/dirt-5` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `0c44cef573a2698c51edc477c83a44b87f9a739dac67606f7a78d56d5be655c7` |
 | `ambience/dirt-6` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `7b23feb3ef8b987c77b19f5db51ba9f8df9e64bddae6d4e7dfe30d857ce0cce4` |
 | `ambience/dirt-7` | `step-dirt-2.mp3`, `2b59f0acf14cd56b9884d7de3aeef42198a926d2bcbbebc22f90031d52741337` | `cfdba350d0397c35eda95db8d6cfde8f5aed8ffc164a0613f12c0eb07436ff5a` |
+
+### The Drowned Cathedral's weather (2026-12-27, not in this repository)
+
+Six more, by the same script and under the same licence; not yet heard by the
+user. From the Sonniss GDC 2026 bundle: rain (`city-rain`: The Noisery, City
+Rain), water on stone (`glacial-lake`: Just Sound Effects, Highlands of Norway)
+and far thunder (`thunder-rumble`: Jake Fielding, Interior Wind Rain and Storms;
+`texas-thunder`: Epic Stock Media, Public Spaces). The bell's toll is synthesis
+(`toll` in `ambience_sounds.py`), with a real bell's ratios measured on Ivo
+Vicic's Church Bells, which is not itself used. No generated sound.
+
+| Sound | Made from, SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ambience/rain` | `city-rain.wav`, `b91da0359fda43028cded0b18f9f3f4fc8fb1204144a70878658b322116ae9c1` | `164f2b8589b2df1b6b725c53588cdd3b69193492744d79b8431599edd7c07d2e` |
+| `ambience/lapping` | `glacial-lake.wav`, `e3dcabb59adca22f2dbf8f281e66c681e5e96003f9f850e1c5b8218ab2b7d016` | `3bd9d2d99ff516e421c7225487d10577005f93aa6664ce1e1bad437ede4dfa89` |
+| `ambience/thunder-1` | `thunder-rumble.wav`, `d85cd25e0877ade4939f50f8f4e046b9b94e15e7f4636824066e92cffd366a8b` | `9d9c98338d0968ed4e2e00f4425d44111b9d3e9497380bb0a283503cb6869da6` |
+| `ambience/thunder-2` | `texas-thunder.wav`, `f2ae2e6e3ffbeb7fecd5d9cdf2feee67cdc3a5c8d564cab96f28e5808ae5d638` | `0db844ee62f31f5eaa28c073b8b89c6656c13e3d668fc29ba6c2e3980f00d402` |
+| `ambience/thunder-3` | `texas-thunder.wav`, `f2ae2e6e3ffbeb7fecd5d9cdf2feee67cdc3a5c8d564cab96f28e5808ae5d638` | `d59cc89b2533c98737cf030e1c08be55001d47d60df47df68b4b317174181026` |
+| `ambience/toll` | made from numbers | `3265bc8c73cd5e8a482aec113c310e01901f81ed9b6c7eb46497d10897c21616` |
 
 ## Frosted blade of Hoarfrost Creep (2026-12-26)
 
@@ -694,6 +713,29 @@ both) and nothing of it is used: concepts
 `01a2aae6-071b-7404-8199-b2d6e6993196`.
 
 **Status:** in use for review; not yet accepted in the browser.
+
+## The Drowned Cathedral (2026-12-27)
+
+Texture sets of the arena map, in `arenas/drowned-cathedral/textures/`. The
+pictures were made by the user with Google Gemini, on their own subscription,
+on 2026-12-27, from written prompts without reference pictures; they are kept
+outside the repository. `scripts/arenas/convert_cathedral_textures.py` derives
+every file from them, and nothing else goes in:
+
+| Files | From | What was done |
+| --- | --- | --- |
+| `drowned-floor.jpg`, `-normal`, `-data` | drowned-floor-1 | edges evened so it tiles, broad tone and mineral lines calmed; normals and roughness worked out from the colours, with drawn noise for the wet film |
+| `drowned-window.jpg`, `-normal` | drowned-window-1 | cropped to the glass, light evened, the wall outside replaced by plain lead; normals from the lead lines |
+| `bell-bronze.jpg`, `-normal`, `-data` | bell-bronze-3 | edges evened, reduced to three quarters; normals, roughness and metal from the colours |
+| `bell-band.jpg`, `-normal`, `-data` | bell-band-1 | cropped between the two rims, edges evened left to right, one cut-off star tip painted out from the bronze beside it; normals, roughness and metal from the colours |
+| `waterline.png` | decal-waterline-1 | six stains taken off their white, darkened for black stone, faded at the ends, a ruled pale line in two of them closed over |
+| `weed.png` | weed-loose-1, weed-loose-3 | forty pieces cut off their magenta, its glow taken out of the colours, darkened, each in a cell of its own |
+
+`arenas/drowned-cathedral/models/bell.glb` is built from code
+(`scripts/arenas/cathedral_bell.py`): the bell in `bell-bronze` and
+`bell-band`, the heaved floor round it in the floor model's own pictures
+(`drowned-floor`, and the hub's `yard-ground` for mortar and rubble), with
+`waterline` and `weed` on it.
 
 ## Procedural scenery textures (2026-12-01)
 

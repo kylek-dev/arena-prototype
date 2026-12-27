@@ -30,7 +30,7 @@ pub const DEFAULT_ROUND_SECONDS: u16 = 1200;
 
 /// Built-in maps a match can run. Never free-form paths or names.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "kebab-case")]
 pub enum MapId {
     #[default]
     Colosseum,
@@ -55,6 +55,19 @@ impl MapId {
     }
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|map| map.id() == id)
+    }
+    /// The map of a match the queue formed: one of the open ones, each as
+    /// likely as the next (ADR 0203). `roll` is the server's own random
+    /// number, never anything a client sent.
+    pub fn drawn(roll: u64) -> Self {
+        Self::draw(&Self::ALL.map(|map| (map, map.is_open())), roll)
+    }
+    fn draw(maps: &[(Self, bool)], roll: u64) -> Self {
+        let open: Vec<Self> = maps.iter().filter(|map| map.1).map(|map| map.0).collect();
+        match open.len() {
+            0 => Self::default(),
+            n => open[(roll % n as u64) as usize],
+        }
     }
 }
 
@@ -1065,6 +1078,29 @@ mod tests {
             TicketKey::random().issue(&CLAIMS)
         );
         assert_eq!(format!("{:?}", key(1)), "TicketKey(..)", "keys never print");
+    }
+
+    #[test]
+    fn the_draw_gives_every_open_map_alike_and_no_other() {
+        let drawn = |map| (0..1000).filter(|&roll| MapId::drawn(roll) == map).count();
+        assert_eq!(drawn(MapId::Colosseum), 500);
+        assert_eq!(drawn(MapId::DrownedCathedral), 500);
+        for closed in MapId::ALL {
+            let maps = MapId::ALL.map(|map| (map, map != closed));
+            assert!((0..100).all(|roll| MapId::draw(&maps, roll) != closed));
+        }
+        let none = MapId::ALL.map(|map| (map, false));
+        assert_eq!(MapId::draw(&none, 7), MapId::Colosseum);
+        assert_eq!(MapId::drawn(u64::MAX), MapId::drawn(u64::MAX));
+    }
+
+    #[test]
+    fn a_map_has_one_name_on_the_wire_and_in_the_table() {
+        for map in MapId::ALL {
+            let name = serde_json::to_value(map).unwrap();
+            assert_eq!(name, map.id());
+            assert_eq!(serde_json::from_value::<MapId>(name).unwrap(), map);
+        }
     }
 
     #[test]

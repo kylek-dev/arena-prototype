@@ -438,9 +438,10 @@ pub(crate) fn update(
     render: Res<Renderer>,
     time: Res<Time>,
     character: Res<crate::character::CharacterModel>,
-    (textures, props, package): (
+    (textures, props, scene_models, package): (
         Res<crate::textures::ArenaTextures>,
         Res<crate::props::PropModels>,
+        Res<crate::arena_scene::models::Models>,
         Res<crate::map_package::Package>,
     ),
     sky: Res<crate::sky::Sky>,
@@ -458,12 +459,13 @@ pub(crate) fn update(
     state.loaded = usize::from(sky_done) + usize::from(character_done);
     state.total = 2;
     state.advance(character_done, sky_done, *render, time.delta_secs());
-    // The map's textures, its props and the day over it; a prop still
+    // The map's textures, its props, its scene's models and the sky over it; a model still
     // waiting for mips is not done.
     let (textures_loaded, textures_total) = textures.progress();
     let (props_loaded, props_total) = props.progress(&server);
-    let total = textures_total + props_total + 1;
-    let loaded = textures_loaded + props_loaded + usize::from(sky.ready_over(true));
+    let (models_loaded, models_total) = scene_models.progress(&server);
+    let total = textures_total + props_total + models_total + 1;
+    let loaded = textures_loaded + props_loaded + models_loaded + usize::from(sky.ready_over(true));
     let loaded = if mips_done {
         loaded
     } else {

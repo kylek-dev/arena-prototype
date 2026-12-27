@@ -336,8 +336,24 @@ fn march(settings: graphics::Settings) -> Option<u32> {
     .filter(|steps| *steps > 0)
 }
 
+/// The fog of a map's own scene (squared exponential, as the hub's), or
+/// else the mist of the place.
+fn fog(in_hub: bool, scene: Option<&crate::arena_scene::Scene>) -> DistanceFog {
+    let Some(scene) = scene.filter(|_| !in_hub) else {
+        return mist(in_hub);
+    };
+    let [r, g, b] = scene.fog.color;
+    DistanceFog {
+        color: Color::srgb(r, g, b),
+        falloff: FogFalloff::ExponentialSquared {
+            density: scene.fog.density,
+        },
+        ..mist(false)
+    }
+}
+
 /// The mist of the place shown. Every mesh's pipeline depends on whether the
-/// camera has any, so it always has; the arena's is none at all.
+/// camera has any, so it always has; the Colosseum's is none at all.
 pub(crate) fn mist(in_hub: bool) -> DistanceFog {
     let haze = crate::hub::Look::get().haze;
     let [r, g, b] = haze.mist_color;
@@ -358,11 +374,13 @@ pub(crate) fn mist(in_hub: bool) -> DistanceFog {
 }
 
 /// Puts the hub's mist and shafts up as the player comes, by the graphics
-/// they chose, and takes them down as they leave.
-#[allow(clippy::type_complexity)]
-fn breathe(
+/// they chose, and takes them down as they leave; the same for the fog of a
+/// map's scene.
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+pub(crate) fn breathe(
     mut commands: Commands,
     hub: Res<Hub>,
+    front: Option<Res<crate::arena_scene::Front>>,
     adapter: Option<Res<RenderAdapterInfo>>,
     mut shown: Local<Option<(bool, Option<u32>)>>,
     cameras: Query<Entity, With<Camera3d>>,
@@ -386,13 +404,14 @@ fn breathe(
             light.shadow_maps_enabled = steps.is_some();
         }
     }
-    if *shown == Some((hub.active(), steps)) {
+    let anew = front.as_ref().is_some_and(|front| front.is_changed());
+    if !anew && *shown == Some((hub.active(), steps)) {
         return;
     }
     *shown = Some((hub.active(), steps));
     for camera in &cameras {
         let mut camera = commands.entity(camera);
-        camera.insert(mist(hub.active()));
+        camera.insert(fog(hub.active(), front.as_ref().and_then(|front| front.0)));
         // Once there it stays: Bevy stops marching when no light asks for
         // it, but only on cameras that still have this.
         if let Some(step_count) = steps {
@@ -524,6 +543,20 @@ mod tests {
         let hidden = |metres: f32| 1.0 - (-(density(mist(true)) * metres).powi(2)).exp();
         assert!(hidden(20.0) < 0.05, "{}", hidden(20.0));
         assert!(hidden(120.0) > 0.25, "{}", hidden(120.0));
+    }
+
+    #[test]
+    fn a_scenes_fog_leaves_the_fight_clear_and_the_hub_its_own() {
+        let scene = crate::arena_scene::Scene::of("drowned-cathedral");
+        let density = |fog: DistanceFog| match fog.falloff {
+            FogFalloff::ExponentialSquared { density } => density,
+            _ => panic!("squared"),
+        };
+        let hidden = |metres: f32| 1.0 - (-(density(fog(false, scene)) * metres).powi(2)).exp();
+        assert!((0.02..0.10).contains(&hidden(40.0)), "{}", hidden(40.0));
+        assert!((0.3..0.5).contains(&hidden(120.0)), "{}", hidden(120.0));
+        assert_eq!(density(fog(true, scene)), density(mist(true)));
+        assert_eq!(density(fog(false, None)), 0.0);
     }
 
     #[test]

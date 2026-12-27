@@ -26,6 +26,7 @@ use bevy::{
     },
 };
 
+use crate::arena_scene::models::Models;
 use crate::{ActiveMap, Net, hub, platform, props, sky, textures, venue};
 
 /// Frames between a texture's last use and its destruction: the frame that
@@ -125,9 +126,10 @@ pub(crate) fn drive(
         ResMut<Assets<StandardMaterial>>,
         ResMut<Assets<Image>>,
     ),
-    (mut textures, mut props, mut sky, mut mips, mut baked): (
+    (mut textures, mut props, mut scene_models, mut sky, mut mips, mut baked): (
         ResMut<textures::ArenaTextures>,
         ResMut<props::PropModels>,
+        ResMut<Models>,
         ResMut<sky::Sky>,
         ResMut<textures::MipQueue>,
         ResMut<crate::occlusion::Baked>,
@@ -154,7 +156,7 @@ pub(crate) fn drive(
         Stage::Empty if wanted => {
             let assets = venue::VenueAssets::new(&mut meshes, &mut materials, &mut images, &map.0);
             load_textures(&mut textures, &server, &assets, &map);
-            sky.load_day(&server);
+            sky.load_day(&server, map.scene().map_or(sky::PATH, |scene| &scene.sky));
             package.images = assets.images().chain(textures.images()).collect();
             commands.insert_resource(assets);
             package.stage = Stage::Standing(map.id());
@@ -168,6 +170,7 @@ pub(crate) fn drive(
             commands.remove_resource::<venue::VenueAssets>();
             *textures = textures::ArenaTextures::default();
             props.clear();
+            scene_models.clear();
             sky.drop_day();
             mips.forget(&package.images);
             baked.forget(&package.images);
@@ -226,7 +229,8 @@ fn load_textures(
 }
 
 /// Lists textures that come out of model files with their owner: a map's
-/// props while one stands, and the hub's.
+/// props and its own models while one stands, and the hub's, which a map's
+/// models may share and which are never destroyed.
 pub(crate) fn list_model_textures(
     mut events: MessageReader<AssetEvent<Image>>,
     server: Res<AssetServer>,
@@ -239,8 +243,9 @@ pub(crate) fn list_model_textures(
                 let Some(path) = server.get_path(*id) else {
                     continue;
                 };
-                if path.path().starts_with("props") {
-                    if package.standing().is_some() {
+                if path.path().starts_with("props") || path.path().starts_with("arenas") {
+                    // Also one that arrives as its map leaves.
+                    if package.stage != Stage::Empty {
                         package.images.insert(*id);
                     }
                 } else if path.path().starts_with("hub") || path.path() == sky::DUSK_PATH {
@@ -422,6 +427,7 @@ impl Plugin for MapPackagePlugin {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::arena_scene::{Front, Scene};
 
     /// The package alone, without a renderer; textures are not found, as
     /// after a failed download, and must be freed all the same.
@@ -443,6 +449,8 @@ mod tests {
         .init_resource::<textures::MipQueue>()
         .init_resource::<props::PropModels>()
         .init_resource::<sky::Sky>()
+        .init_resource::<Models>()
+        .init_resource::<Front>()
         .init_resource::<crate::occlusion::Baked>()
         .init_resource::<hub::Hub>()
         .add_systems(
@@ -452,6 +460,8 @@ mod tests {
                 crate::rebuild_venue
                     .run_if(resource_changed::<ActiveMap>)
                     .run_if(resource_exists::<venue::VenueAssets>),
+                crate::arena_scene::models::load,
+                crate::arena_scene::show,
             )
                 .chain(),
         );
@@ -525,6 +535,91 @@ mod tests {
         settle(&mut app);
         settle(&mut app);
         assert_eq!(held(&mut app), before);
+    }
+
+    fn cathedral() -> ActiveMap {
+        ActiveMap::built_in(arena_map::built_in("drowned-cathedral").unwrap())
+    }
+
+    fn front(app: &App) -> Option<&'static Scene> {
+        app.world().resource::<Front>().0
+    }
+
+    /// Ten visits to a map with a scene, from the hub and from the other
+    /// map: its scene is in front only while it stands, and all goes back.
+    #[test]
+    fn a_scene_comes_and_goes_with_its_map() {
+        let mut app = app();
+        settle(&mut app);
+        let colosseum = held(&mut app);
+        assert!(front(&app).is_none(), "the Colosseum has none");
+        app.insert_resource(hub::Hub::standing());
+        settle(&mut app);
+        let empty = held(&mut app);
+        let own = Scene::of("drowned-cathedral").unwrap();
+        for round in 0..10 {
+            app.insert_resource(cathedral());
+            app.insert_resource(hub::Hub::default());
+            settle(&mut app);
+            assert!(front(&app).is_some_and(|scene| std::ptr::eq(scene, own)));
+            let world = app.world_mut();
+            let mut lamps = world.query::<(&PointLight, &venue::VenueEntity)>();
+            assert_eq!(lamps.iter(world).count(), own.lamps.len());
+            app.insert_resource(hub::Hub::standing());
+            app.update();
+            assert!(front(&app).is_none(), "round {round}");
+            settle(&mut app);
+            assert_eq!(held(&mut app), empty, "round {round}");
+        }
+        app.insert_resource(ActiveMap::default());
+        app.insert_resource(hub::Hub::default());
+        settle(&mut app);
+        assert!(front(&app).is_none());
+        assert_eq!(held(&mut app), colosseum);
+    }
+
+    /// An edited map keeps its scene, and whoever draws a part of it is told
+    /// that the venue was built anew.
+    #[test]
+    fn an_edited_map_keeps_its_scene() {
+        #[derive(Resource, Default)]
+        struct Told(u32);
+        let mut app = app();
+        app.init_resource::<Told>().add_systems(
+            Last,
+            (|mut told: ResMut<Told>| told.0 += 1).run_if(resource_changed::<Front>),
+        );
+        app.insert_resource(cathedral());
+        settle(&mut app);
+        let told = app.world().resource::<Told>().0;
+        app.update();
+        assert_eq!(app.world().resource::<Told>().0, told, "nothing changed");
+        app.world_mut().resource_mut::<ActiveMap>().0.name = "Edited".into();
+        app.update();
+        assert!(front(&app).is_some());
+        assert_eq!(app.world().resource::<Told>().0, told + 1);
+    }
+
+    /// A map's own textures may be destroyed with it, the hub's that its
+    /// models share never.
+    #[test]
+    fn only_the_maps_own_model_textures_are_on_its_list() {
+        let mut app = app();
+        app.add_message::<AssetEvent<Image>>()
+            .add_systems(Last, list_model_textures);
+        app.insert_resource(cathedral());
+        settle(&mut app);
+        let server = app.world().resource::<AssetServer>().clone();
+        let own: Handle<Image> = server.load("arenas/drowned-cathedral/models/textures/a.png");
+        let shared: Handle<Image> = server.load("hub/models/textures/a.png");
+        for id in [own.id(), shared.id()] {
+            app.world_mut().write_message(AssetEvent::Added { id });
+        }
+        app.update();
+        let package = app.world().resource::<Package>();
+        assert!(package.images.contains(&own.id()));
+        assert!(!package.images.contains(&shared.id()));
+        assert!(package.hub_images.contains(&shared.id()));
     }
 
     /// An edit of the map that stands rebuilds it and loads nothing again.

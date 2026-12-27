@@ -52,6 +52,11 @@ pub(crate) fn apply(
         .read()
         .filter_map(|event| match event {
             AssetEvent::Added { id } => Some(*id),
+            // A map's material may have used a map it shares with the hub.
+            AssetEvent::Removed { id } => {
+                baked.stashed.remove(id);
+                None
+            }
             _ => None,
         })
         .collect();
