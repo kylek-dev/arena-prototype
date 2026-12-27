@@ -449,11 +449,11 @@
   mask:
     linear-gradient(
       transparent,
-      rgb(0 0 0 / 35%) calc(var(--faded, 0px) * 0.4),
-      #000 var(--faded, 0px)
+      color-mix(in srgb, var(--pal-obsidian-1) 35%, transparent) calc(var(--faded, 0px) * 0.4),
+      var(--pal-obsidian-1) var(--faded, 0px)
     )
     left / calc(100% - 10px) 100% no-repeat,
-    linear-gradient(#000, #000) right / 10px 100% no-repeat;
+    linear-gradient(var(--pal-obsidian-1), var(--pal-obsidian-1)) right / 10px 100% no-repeat;
 }
 .infusions > .inventory-status:empty {
   display: none;
