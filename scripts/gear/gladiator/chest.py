@@ -10,7 +10,7 @@ WIDE = PchipInterpolator([-.2, 0, .22, .40, .58, .72, 1, 1.2], [1.12, 1.12, .98,
 
 def trunk(b):
     return Wrap(b.cloud(["Body_Chest", "Body_Abdomen", "Trunks"], lambda p: np.abs(p[:, 0]) < .185), [[0, .055, TOP], [0, .055, .84]],
-                hull=True, soft=(.012, .10))
+                hull=True, soft=(.010, .10))
 
 
 def half(w, front):
@@ -22,19 +22,19 @@ def half(w, front):
         wide = WIDE(s)
         a = u * wide
         top = np.interp(np.abs(u), [0, .30, .62, .80, 1], [1.430, 1.438, 1.468, 1.490, 1.490] if front else [1.464, 1.466, 1.476, 1.490, 1.490])
-        low = np.interp(np.abs(u), [0, .4, .8, 1], [1.222, 1.206, 1.178, 1.172] if front else [1.205, 1.198, 1.178, 1.172])
+        low = np.interp(np.abs(u), [0, .4, .8, 1], [1.262, 1.250, 1.218, 1.206] if front else [1.232, 1.226, 1.212, 1.206])
         z = top + s * (low - top)
-        return w.at(TOP - z, a + turn, .0165 + .004 * np.exp(-((s - .55) / .3) ** 2))
+        return w.at(TOP - z, a + turn, .0150 - .0035 * smooth(s, .55, 1))
     return turned(at)
 
 
 def parts(dense, b):
     w = trunk(b)
     out = []
-    z = lambda s: 1.215 - s * (1.215 - 1.035)
-    vest = w.sheet(lambda s, t: TOP - z(s), lambda s, t: 2 * np.pi * (t - .5) * .9999, lambda s, t: .0085 + 0 * s)
+    z = lambda s: 1.285 - s * (1.285 - 1.100)
+    vest = w.sheet(lambda s, t: TOP - z(s), lambda s, t: 2 * np.pi * (t - .5) * .9999, lambda s, t: .0072 + 0 * s)
     seam = marks.Seam(vest, ("bottom",))
-    v = leather("vest", vest, 6, 37, dense)
+    v = leather("vest", vest, 9, 41, dense, thick=.0030)
     out.append(skinned(v, b, ["Body_Chest", "Body_Abdomen", "Trunks"]))
     front, back = half(w, True), half(w, False)
     f = armor("front", front, 10, 21, dense, 11, 22, fine=(420, 460)) + studs("front_stud", front, [(.07, .10), (.07, .90), (.93, .05), (.93, .95)], dense)
@@ -51,7 +51,7 @@ def parts(dense, b):
         o = np.cross(t, [1., 0, 0])
         o *= np.sign(o[:, 2:])
         out += carried(strap(f"over_{n}", (p, o), dense, low=10, pieces=1), "spine_03")
-        for i, h in enumerate((1.300, 1.205)):                                    # and at the side
-            q = w.hoop(TOP - h, .0215, (np.pi / 2 * m - .34, np.pi / 2 * m + .34), 24)
+        for i, h in enumerate((1.315, 1.232)):                                    # and at the side
+            q = w.hoop(TOP - h, .0175, (np.pi / 2 * m - .34, np.pi / 2 * m + .34), 24)
             out += carried(strap(f"side_{n}_{i}", q, dense, low=6, pieces=1), "spine_03")
     return out

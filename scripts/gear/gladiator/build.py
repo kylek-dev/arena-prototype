@@ -14,7 +14,7 @@ from common import Body
 
 import forge
 
-PIECES = ["shirt", "pants", "boots", "chest", "belt", "bracers", "gloves", "helmet"]
+PIECES = ["shirt", "pants", "boots", "chest", "belt", "bracers", "gloves", "helmet", "shoulders"]
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("root")

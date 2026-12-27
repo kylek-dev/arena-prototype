@@ -20,7 +20,8 @@ hides = {n: getattr(importlib.import_module(n), "HIDES", {}) for n in SET if os.
 def seen(names):
     """The pieces and the body's parts as the game would show them when exactly these pieces are worn."""
     off = lambda what: sorted({h for n in names for h in hides.get(n, {}).get(what, [])})
-    return [dict(one(n), hide=off(n)) for n in names], off("body")
+    alone = hides.get("shoulders", {}).get("alone", []) if "chest" not in names else []
+    return [dict(one(n), hide=off(n) + (alone if n == "shoulders" else [])) for n in names], off("body")
 
 
 def view(d, w=wide, c=at, up=.15):
@@ -30,7 +31,7 @@ def view(d, w=wide, c=at, up=.15):
 
 
 V = [("front", (0, -1), {}), ("side", (1, 0), {}), ("back", (0, 1), {}), ("close", near, dict(w=wide * .55)),
-     ("set", near, {}), ("run", near, dict(clip="kit/Move_Forward", time=.21)), ("swing", near, dict(clip="weapons/Dagger_Slash_Right", time=.3)),
+     ("set", near, {}), ("run", near, dict(clip="kit/Move_Forward", time=.21)), ("swing", near, dict(clip="kit/Attack", time=.35)),
      ("raised", near, dict(clip="casting/Cast_Throw_Release", time=.1))]
 px = 900 if mode == "full" else 512
 if "--tile" not in sys.argv:

@@ -254,7 +254,7 @@ def plate(name, sheet, rows, cols, thick=PLATE, mat=STEEL, carry=None, shown=Non
         lb = np.r_[0, np.cumsum(np.linalg.norm(np.diff(v[b], axis=0), axis=1))]
         m.zip(a, b, np.c_[la, la * 0], np.c_[lb, lb * 0 - thick], wall, not flip)
         wall += 1
-    return m.part(name, mat, {1: inner_scale, 2: .5, 3: .5, 4: .5, 5: .5}, carry)
+    return outward(m.part(name, mat, {1: inner_scale, 2: .5, 3: .5, 4: .5, 5: .5}, carry))
 
 
 # the rim's section: (distance in from the plate's edge / width, height off the face / proud, below the plate's back)
