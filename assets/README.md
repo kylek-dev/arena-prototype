@@ -14,6 +14,17 @@ models, bakes and paint all come from `scripts/gear` (`gladiator/`, `pitwarden/`
 - **Not used:** a Meshy image-to-3D model of the same picture (meshy-7.1, 4K texture, 30 credits), made only to
   compare the two ways of working.
 
+## The Nightblade's starting set, Hushed Hide (2026-12-27, on trial)
+
+`gear/nightblade/meshy-human-female/*.glb`: nine pieces of armor, a file a slot, for the human female only;
+`gear/nightblade/textures/*.jpg`: their textures ([ADR 0208](../docs/decisions/0208-shoulder-guards-follow-the-arm.md)).
+Made from code by this project: shapes, dense models, bakes and paint all come from `scripts/gear` (`nightblade/`,
+`smithkit.py`, `bodywrap.py`, `bake.py`, `paint.py`, `export.py`). No generated mesh or picture is in the files; no Meshy
+credits were spent on the models. The shirt, jacket, pants, boots and gloves are laid over the kit's own skin.
+
+- **Reference only:** the design's picture (`~/pitborn-art/gear/nightblade-set/set-1-final-mask.png`) stays outside Git.
+  Lines and widths were read off it by hand.
+
 ## Spell sounds (2026-12-17, not in this repository)
 
 The sounds that `assets/data/sounds.toml` names
