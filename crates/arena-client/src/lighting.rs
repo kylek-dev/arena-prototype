@@ -37,6 +37,9 @@ pub struct Settings {
     /// Characters' light in shade; its `blacks` the share of what the
     /// contrast cuts from the darkest tones that they keep.
     character: CharacterLight,
+    /// How much of the fill comes from all round where there is no fill
+    /// light: the hub's look and a map's scene say, the preset has none.
+    fill_around: f32,
 }
 
 impl Default for Settings {
@@ -87,6 +90,7 @@ impl Default for Settings {
                     rim: read("characterRim"),
                     blacks: read("characterBlacks"),
                 },
+                fill_around: 0.0,
             }
         })
     }
@@ -110,15 +114,15 @@ impl Settings {
     pub(crate) fn contrast(self) -> f32 {
         self.contrast
     }
-    /// The ambient light's colour. Without a fill light (`lone_key`) the
-    /// hub's cool sky comes from all round: linear light over 1, since the
+    /// The ambient light's colour. Without a fill light (`lone_key`) its
+    /// cool light comes from all round: linear light over 1, since the
     /// brightness stays the setting's.
     fn around(self, lone_key: bool) -> Color {
         let plain = GlobalAmbientLight::default().color;
-        if !lone_key || self.ambient <= 0.0 {
+        if !lone_key || self.ambient <= 0.0 || self.fill_around <= 0.0 {
             return plain;
         }
-        let share = self.fill * crate::hub::Look::get().fill_around / self.ambient;
+        let share = self.fill * self.fill_around / self.ambient;
         let [red, green, blue] = self.fill_color;
         let fill = Color::srgb(red, green, blue).to_linear() * share;
         (plain.to_linear() + fill).into()
@@ -144,6 +148,25 @@ impl Settings {
             sky: look.sky_light,
             exposure: self.hub_exposure,
             contrast: look.contrast,
+            fill_around: look.fill_around,
+            ..self
+        }
+    }
+    /// The settings over a map with a scene of its own, which lights it.
+    pub(crate) fn in_scene(self, scene: &crate::arena_scene::Scene) -> Self {
+        let light = scene.light;
+        Self {
+            ambient: light.ambient,
+            key: light.key_light,
+            key_color: light.key_color,
+            key_angles: light.key_angles,
+            fill: light.fill_light,
+            fill_color: light.fill_color,
+            fill_angles: light.fill_angles,
+            sky: light.sky_light,
+            exposure: light.exposure,
+            contrast: light.contrast,
+            fill_around: light.fill_around,
             ..self
         }
     }
@@ -193,6 +216,7 @@ impl Settings {
                 rim: read(33, defaults.character.rim, 0.0, 2.0),
                 blacks: read(34, defaults.character.blacks, 0.0, 1.0),
             },
+            fill_around: defaults.fill_around,
         }
     }
 }
@@ -231,10 +255,11 @@ pub(crate) fn shines(angles: [f32; 2]) -> Vec3 {
     turned(angles) * Vec3::NEG_Z
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn apply(
     In(settings): In<Settings>,
     hub: Option<Res<crate::hub::Hub>>,
+    front: Option<Res<crate::arena_scene::Front>>,
     mut background: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
     character: Option<ResMut<CharacterLight>>,
@@ -251,7 +276,11 @@ pub fn apply(
     >,
 ) {
     let in_hub = hub.as_deref().is_some_and(crate::hub::Hub::active);
-    let settings = if in_hub { settings.in_hub() } else { settings };
+    let settings = match front.and_then(|front| front.0) {
+        _ if in_hub => settings.in_hub(),
+        Some(scene) => settings.in_scene(scene),
+        None => settings,
+    };
     let color = Color::srgb(
         settings.background[0],
         settings.background[1],
@@ -260,7 +289,7 @@ pub fn apply(
     if background.0 != color {
         background.0 = color;
     }
-    let around = settings.around(in_hub && crate::graphics::one_directional_light());
+    let around = settings.around(crate::graphics::one_directional_light());
     if ambient.brightness != settings.ambient || ambient.color != around {
         ambient.brightness = settings.ambient;
         ambient.color = around;
@@ -344,6 +373,61 @@ mod tests {
         assert_eq!(hub.around(false), Color::WHITE);
         let around = hub.around(true).to_linear();
         assert!(around.red > 1.0 && around.blue > around.red);
+    }
+
+    /// A scene lights its map, and the preset is back to the last number
+    /// when the map leaves for the Colosseum or the hub.
+    #[test]
+    fn a_scenes_light_comes_and_goes_with_it() {
+        use crate::arena_scene::{Front, Scene};
+        let mut world = World::new();
+        world.insert_resource(ClearColor::default());
+        world.insert_resource(GlobalAmbientLight::default());
+        for role in [ArenaLight::Key, ArenaLight::Fill] {
+            world.spawn((role, DirectionalLight::default(), Transform::default()));
+        }
+        world.spawn((
+            Camera3d::default(),
+            Exposure::default(),
+            ColorGrading::default(),
+            Tonemapping::Reinhard,
+        ));
+        let mut lit = |scene: Option<&'static Scene>, hub: bool| {
+            world.insert_resource(Front(scene));
+            world.insert_resource(if hub {
+                crate::hub::Hub::standing()
+            } else {
+                crate::hub::Hub::default()
+            });
+            world
+                .run_system_once_with(apply, Settings::default())
+                .unwrap();
+            let ambient = world.resource::<GlobalAmbientLight>().clone();
+            let mut lights = world.query::<(&DirectionalLight, &Transform)>();
+            let lights: Vec<_> = lights
+                .iter(&world)
+                .map(|(light, at)| (light.illuminance, light.color, at.rotation))
+                .collect();
+            let mut cameras = world.query::<(&Exposure, &ColorGrading)>();
+            let (exposure, grading) = cameras.single(&world).unwrap();
+            format!(
+                "{} {:?} {lights:?} {} {grading:?}",
+                ambient.brightness, ambient.color, exposure.ev100
+            )
+        };
+        let scene = Scene::of("drowned-cathedral");
+        let (plain, hub) = (lit(None, false), lit(None, true));
+        let own = lit(scene, false);
+        assert!(own != plain && own != hub);
+        assert_eq!(lit(scene, true), hub, "the hub is in front of it");
+        assert_eq!(lit(None, false), plain);
+        // WebGL2 has no fill light: part of it comes from all round.
+        let settings = Settings::default().in_scene(scene.unwrap());
+        assert_eq!(settings.exposure, scene.unwrap().light.exposure);
+        assert_eq!(settings.around(false), Color::WHITE);
+        let around = settings.around(true).to_linear();
+        assert!(around.blue > around.red && around.red > 1.0);
+        assert_eq!(Settings::default().around(true), Color::WHITE);
     }
 
     #[test]

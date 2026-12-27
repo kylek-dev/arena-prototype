@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 pub(crate) mod flood;
 pub(crate) mod ground;
+pub(crate) mod models;
 pub(crate) mod rain;
 
 /// One map's scene file.
@@ -30,7 +31,9 @@ pub(crate) struct Scene {
 pub(crate) struct Light {
     pub key_light: f32,
     pub key_color: [f32; 3],
-    /// Down from level and round from north (degrees), as the preset's.
+    /// The preset's two turns (degrees), first about east, then about up
+    /// (`lighting::turned`). They are not height and bearing: light from due
+    /// west or east, `h` degrees high, is `[90, ∓(90 - h)]`.
     pub key_angles: [f32; 2],
     pub fill_light: f32,
     pub fill_color: [f32; 3],
@@ -70,6 +73,30 @@ pub(crate) struct Placed {
     /// too many triangles for the shadow map.
     #[serde(default)]
     pub shadow_only: bool,
+    /// The parts of the plain grey layout (`venue::shell`) it takes the
+    /// place of; those no model names are still drawn.
+    #[serde(default)]
+    pub replaces: Vec<Part>,
+}
+
+/// A part of the plain grey layout.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Part {
+    /// The tall pillars.
+    Pillars,
+    /// The pillars with a height of their own.
+    LowCovers,
+    /// The floor and the slab under it.
+    Floor,
+    Water,
+    NorthWall,
+    SouthWall,
+    WestWall,
+    EastWall,
+    /// The starting rooms' walls and roofs.
+    Rooms,
+    RoomFloors,
 }
 
 /// A light without a shadow or a flame.
@@ -123,6 +150,12 @@ impl Scene {
     pub(crate) fn of(id: &str) -> Option<&'static Scene> {
         use std::sync::OnceLock;
         static SCENES: OnceLock<Vec<(&str, Scene)>> = OnceLock::new();
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some((tried, scene)) = *TRIED.lock().unwrap()
+            && tried == id
+        {
+            return Some(scene);
+        }
         SCENES
             .get_or_init(|| {
                 FILES
@@ -137,23 +170,80 @@ impl Scene {
             .find(|(known, _)| *known == id)
             .map(|(_, scene)| scene)
     }
+
+    /// Whether a model takes the place of this part of the grey layout.
+    pub(crate) fn replaces(&self, part: Part) -> bool {
+        self.models.iter().any(|m| m.replaces.contains(&part))
+    }
+
+    /// Shows a map with the scene of a file, or in another exposure; with
+    /// neither, its own again. For native stills (`still`).
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn try_out(id: &'static str, file: Option<&std::path::Path>, exposure: Option<f32>) {
+        *TRIED.lock().unwrap() = None;
+        if file.is_none() && exposure.is_none() {
+            return;
+        }
+        let scene = match file {
+            Some(file) => {
+                let text = std::fs::read_to_string(file).expect("the scene file can be read");
+                Some(serde_json::from_str(&text).expect("the scene file holds a scene"))
+            }
+            None => Self::of(id).cloned(),
+        };
+        let Some(mut scene): Option<Scene> = scene else {
+            return;
+        };
+        if let Some(exposure) = exposure {
+            scene.light.exposure = exposure;
+        }
+        // A few kilobytes a view, for as long as the stills take.
+        *TRIED.lock().unwrap() = Some((id, Box::leak(Box::new(scene))));
+    }
 }
+
+/// The scene a native still tries in place of a map's own.
+#[cfg(not(target_arch = "wasm32"))]
+static TRIED: std::sync::Mutex<Option<(&str, &Scene)>> = std::sync::Mutex::new(None);
 
 /// The scene of the arena map in front of the player: none in the hub and
 /// the launcher, and none over a map without art of its own. Whatever draws
-/// a part of a scene starts and stops by this.
+/// a part of a scene starts and stops by this. It also changes when the map
+/// is built anew under the same scene: every `VenueEntity` of before is then
+/// gone, so whoever sees it change spawns its own again.
 #[derive(Resource, Clone, Copy, Default)]
 pub(crate) struct Front(pub(crate) Option<&'static Scene>);
+
+/// Keeps [`Front`] in step with the map that stands. Runs after the venue is
+/// built or taken down (`map_package::drive`, `rebuild_venue`).
+pub(crate) fn show(
+    mut front: ResMut<Front>,
+    package: Res<crate::map_package::Package>,
+    map: Res<crate::ActiveMap>,
+    hub: Option<Res<crate::hub::Hub>>,
+    practice: Option<Res<crate::Practice>>,
+) {
+    let stands = package.wanted() && package.standing() == Some(map.id());
+    let hidden = hub.is_some_and(|hub| hub.active())
+        || practice.is_some_and(|practice| practice.zone.is_some());
+    let scene = map.scene().filter(|_| stands && !hidden);
+    let same = match (front.0, scene) {
+        (Some(shown), Some(scene)) => std::ptr::eq(shown, scene) && !map.is_changed(),
+        (None, None) => true,
+        _ => false,
+    };
+    if !same {
+        front.0 = scene;
+    }
+}
 
 pub(crate) struct ArenaScenePlugin;
 
 impl Plugin for ArenaScenePlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Front>().add_plugins((
-            ground::GroundPlugin,
-            flood::FloodPlugin,
-            rain::RainPlugin,
-        ));
+        app.init_resource::<Front>()
+            .init_resource::<models::Models>()
+            .add_plugins((ground::GroundPlugin, flood::FloodPlugin, rain::RainPlugin));
     }
 }
 
@@ -168,5 +258,22 @@ mod tests {
             assert!(arena_map::built_in(id).is_some(), "{id}");
         }
         assert!(Scene::of("colosseum").is_none());
+    }
+
+    /// Both lights shine down; the cathedral's key from the west, 60 degrees
+    /// high, its fill from the east.
+    #[test]
+    fn a_scenes_lights_shine_down_from_where_they_are_meant_to() {
+        for (id, _) in FILES {
+            let light = Scene::of(id).unwrap().light;
+            for angles in [light.key_angles, light.fill_angles] {
+                assert!(crate::lighting::shines(angles).y < -0.2, "{id} {angles:?}");
+            }
+        }
+        let light = Scene::of("drowned-cathedral").unwrap().light;
+        let key = crate::lighting::shines(light.key_angles);
+        assert!((key - Vec3::new(0.5, -0.866, 0.0)).length() < 0.01, "{key}");
+        let fill = crate::lighting::shines(light.fill_angles);
+        assert!(fill.x < -0.7 && fill.z.abs() < 0.01, "{fill}");
     }
 }

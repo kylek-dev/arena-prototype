@@ -3,10 +3,10 @@
   "light": {
     "keyLight": 900,
     "keyColor": [0.74, 0.83, 1],
-    "keyAngles": [60, -90],
+    "keyAngles": [90, -30],
     "fillLight": 600,
     "fillColor": [0.62, 0.68, 0.95],
-    "fillAngles": [35, 90],
+    "fillAngles": [90, 55],
     "fillAround": 0.4,
     "ambient": 140,
     "skyLight": 1100,
