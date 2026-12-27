@@ -47,7 +47,7 @@ struct VertexOutput {
 };
 
 // The first cards are clouds, the last of these a thin one before the blade.
-const CLOUDS: f32 = 7.0;
+const CLOUDS: f32 = 0.0;
 // Then the bolts: two along the blade, the great ones, the small ones.
 const GREAT_TO: f32 = 5.5;
 
@@ -67,6 +67,8 @@ struct Blade {
     side: vec3<f32>,
     front: vec3<f32>,
     toward: vec3<f32>,
+    // The way across to the edge.
+    edge: vec3<f32>,
     seed: f32,
 };
 
@@ -85,7 +87,8 @@ struct Bolt {
 };
 
 // Bolt `k` as it is now.
-fn bolt_of(k: f32, b: Blade) -> Bolt {
+fn bolt_of(k: f32, blade: Blade) -> Bolt {
+    var b = blade;
     let runner = k < 1.5;
     let great = !runner && k < GREAT_TO;
     // How long between two births, and how long it lives (s).
@@ -104,6 +107,10 @@ fn bolt_of(k: f32, b: Blade) -> Bolt {
     // The great ones share out the two sides, or all may stand on one.
     let way = select(select(-1.0, 1.0, r.x > 0.5), (k % 2.0) * 2.0 - 1.0, great);
     let flip = select(-1.0, 1.0, rand(n, key + 5.0) > 0.5);
+    // It stands out from the blade its own way, fixed in the world: whoever
+    // walks round it sees it from another side.
+    let around = 6.2832 * rand(n, key + 8.0);
+    b.side = blade.edge * cos(around) + cross(b.up, blade.edge) * sin(around);
     var root: vec3<f32>;
     var along: vec3<f32>;
     var rise = 0.5;
@@ -146,7 +153,9 @@ fn bolt_of(k: f32, b: Blade) -> Bolt {
             0.625 + (which % 2.0) * 0.0625, 0.25, 0.0625);
     }
     // Up in the picture is away from the blade for the home ones.
-    var over = cross(b.front, along);
+    // The picture is turned about its own way only, to show its breadth.
+    let turned = cross(normalize(view.world_position - root), along);
+    var over = turned / max(length(turned), 1e-3);
     over *= select(flip, sign(dot(over, b.side) * way + 1e-4), rise < 0.4);
     return Bolt(root, along, rise, size, cell, age, over, rand(n, key + 7.0),
         select(select(0.8, 1.15, great), 1.0, runner), r.y * 40.0);
@@ -165,7 +174,9 @@ fn vertex(v: Vertex) -> VertexOutput {
     var b: Blade;
     b.heel = (model * vec4<f32>(v.heel, 1.0)).xyz;
     b.way = (model * vec4<f32>(v.blade, 0.0)).xyz;
-    b.wide = length((model * vec4<f32>(v.across.xyz, 0.0)).xyz);
+    let across = (model * vec4<f32>(v.across.xyz, 0.0)).xyz;
+    b.wide = length(across);
+    b.edge = across / max(b.wide, 1e-5);
     b.long = max(length(b.way), 1e-4);
     b.up = b.way / b.long;
     let eye = normalize(view.world_position - (b.heel + b.way * 0.5));
