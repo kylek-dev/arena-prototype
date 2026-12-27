@@ -612,7 +612,7 @@ grime = 0.75
 halo = 0.0
 halo_width = 0.17
 rag = 0.6
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
 cover = 0.45
 torn = 0.85
 pulse = [0.35, 1.0]
@@ -717,7 +717,7 @@ veil = 0.94
 heart = 1.2
 grime = 0.5
 halo = 0.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 15, air = 1.0 }
 halo_width = 0.25
 rag = 0.8
 cover = 0.9
@@ -756,9 +756,9 @@ shed = [{ emit = ["gw-moon-grains"] }]
 
 # Pale Procession (epic): a blade of old bone, a dead green light in its
 # cracks, cold ghost fire in ragged tongues on its edges, and a procession of
-# torn veils that drift up past it, bowed, and come apart at its point, in low
-# mist. `extra`: seconds a veil takes, its length (of the blade), how many go
-# at once (the other `cards` are the mist).
+# bowed, hooded shrouds that go round it one way, in low mist. `extra`: seconds
+# a shroud takes to pass, its length (of the blade), how many go at once (the
+# other `cards` are the mist).
 [glows.glow-pale-procession]
 tint = { core = "leaf-7", glow = "leaf-4", accent = "leaf-1" }
 lean = { toward = "stone-6", by = 0.3 }
@@ -773,7 +773,7 @@ grime = 0.3
 halo = 0.0
 halo_width = 0.28
 rag = 1.0
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 10, air = 1.0, extra = [14.0, 0.86, 6.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.0, long = 5.0, open = 0.3, from = 0.06, cards = 8, air = 1.0, extra = [20.0, 1.0, 4.0, 0.0] }
 cover = 0.85
 torn = 0.9
 flow = 0.35
@@ -811,9 +811,10 @@ light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-maw-ash"], from = 0.2, to = 0.62, fog = true }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting in scraps, and
-# white-gold light breaking out through every crack of it; slow broad rays fan
-# from the heel; burning leaf and dust in their light. `extra`: seconds a swell
-# takes along the blade; the rays' length (m), fan (rad) and brightness.
+# white-gold light breaking out through every crack of it into a body of golden
+# dust, in soft shafts that the dust itself breaks; specks and burning leaf turn
+# in it. `extra`: seconds a swell takes along the blade; the last, how bright
+# the light in the dust is.
 [glows.glow-vigil-dawn]
 tint = { core = "sand-8", glow = "gold-4", accent = "obsidian-3" }
 lean = { toward = "gold-5", by = 0.35 }
@@ -828,7 +829,7 @@ grime = 0.35
 halo = 0.0
 halo_width = 0.25
 rag = 0.55
-coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 16, air = 1.0, extra = [5.0, 0.6, 0.0, 2.3] }
+coat = { light = 1.2, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 0.6, long = 10.0, open = 0.5, from = 0.05, cards = 9, air = 1.0, extra = [5.0, 0.0, 0.0, 1.0] }
 cover = 0.4
 torn = 0.75
 flow = 0.05
@@ -836,7 +837,7 @@ pulse = [0.35, 1.2]
 drift = 0.12
 trail = { emit = ["gw-dawn-wake"], speed = 7.5 }
 light = { brightness = 0.022, range = 3.2, flicker = 0.18, flicker_rate = 0.8 }
-shed = [{ emit = ["gw-dawn-dust"], fog = true }, { emit = ["gw-dawn-embers"] }]
+shed = [{ emit = ["gw-dawn-haze"], fog = true }, { emit = ["gw-dawn-dust"], fog = true }, { emit = ["gw-dawn-embers"] }]
 
 # --- What infusions trail, shed, hold and strike (ADR 0150, 0196). A trail
 # is short, narrow and in rags, and only a real swing makes one: `speed` is
@@ -881,11 +882,11 @@ gravity = 0.1
 align = "upright"
 size = [0.15, 0.21, 0.26]
 size_jitter = 0.35
-color = ["arcane-5", "arcane-5", "arcane-4"]
-hot = "arcane-6"
+color = ["arcane-3", "arcane-2", "arcane-1"]
+hot = "arcane-4"
 wash = 0.7
-brightness = [1.3, 1.0, 0.7]
-alpha = [0.0, 0.55, 0.45, 0.0]
+brightness = [1.0, 0.7, 0.5]
+alpha = [0.0, 0.3, 0.24, 0.0]
 nearer = -0.07
 
 # Ground crystal in it that catches the light, of very unlike size.
@@ -895,17 +896,17 @@ sprite = "ember"
 shape = "line"
 radius = 0.12
 direction = "random"
-rate = 30
+rate = 90
 life = [0.5, 0.9]
 speed = [0.02, 0.12]
 drag = 0.6
 gravity = 0.02
 spin = [-0.6, 0.6]
-size = [0.0055, 0.0045]
+size = [0.0036, 0.003]
 size_jitter = 0.9
 color = ["arcane-6", "stone-7"]
 hot = "arcane-5"
-brightness = [0.0, 4.5, 1.0, 3.0]
+brightness = [0.0, 6.0, 0.4, 4.0]
 alpha = [1.0, 1.0, 0.8, 0.0]
 nearer = 0.02
 
@@ -995,6 +996,30 @@ hot = "gold-6"
 brightness = [5.0, 2.5, 0.4]
 nearer = 0.02
 
+# Golden dust that comes off Vigil Dawn: what lies along a swing.
+[emitters.gw-dawn-haze]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 60.0
+rate = 8
+life = [0.7, 0.9]
+speed = [0.03, 0.1]
+drag = 0.5
+gravity = -0.05
+align = "upright"
+size = [0.16, 0.22, 0.27]
+size_jitter = 0.35
+color = ["gold-4", "gold-3", "sand-5"]
+hot = "gold-5"
+wash = 0.7
+brightness = [1.5, 1.1, 0.6]
+alpha = [0.0, 0.5, 0.42, 0.0]
+nearer = -0.07
+
 # Dust that hangs in the rays and turns.
 [emitters.gw-dawn-dust]
 kind = "particles"
@@ -1002,13 +1027,13 @@ sprite = "ember"
 shape = "line"
 radius = 0.13
 direction = "random"
-rate = 40
+rate = 80
 life = [0.5, 0.9]
 speed = [0.01, 0.07]
 drag = 0.6
 gravity = -0.04
 spin = [-0.6, 0.6]
-size = [0.0026, 0.0022]
+size = [0.0042, 0.0034]
 size_jitter = 0.8
 color = ["gold-5", "sand-7"]
 hot = "sand-8"
@@ -1036,6 +1061,31 @@ color = ["gold-5", "gold-3"]
 hot = "sand-8"
 brightness = [6.0, 3.0, 0.5]
 nearer = 0.02
+
+# The mist Pale Procession's dead walk in: thin when they walk, and all that
+# is left of them in a swing.
+[emitters.gw-pale-mist]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 60.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.03, 0.1]
+drag = 0.5
+gravity = 0.2
+align = "upright"
+size = [0.17, 0.22, 0.26]
+size_jitter = 0.35
+color = ["teal-4", "teal-3", "teal-3"]
+hot = "teal-5"
+wash = 0.85
+brightness = [1.6, 1.2, 0.7]
+alpha = [0.0, 0.5, 0.36, 0.0]
+nearer = -0.07
 
 # Dim motes that rise with Pale Procession's walkers.
 [emitters.gw-pale-motes]
@@ -1106,31 +1156,6 @@ size = [0.42, 0.4]
 tip = 0.14
 uv_metres = 0.5
 color = ["leaf-4"]
-# The mist Pale Procession's dead walk in: thin when they walk, and all that
-# is left of them in a swing.
-[emitters.gw-pale-mist]
-kind = "particles"
-sprite = "fog-curl"
-blend = "alpha"
-shape = "line"
-radius = 0.03
-direction = "random"
-cone = 60.0
-rate = 9
-life = [0.7, 0.9]
-speed = [0.03, 0.1]
-drag = 0.5
-gravity = 0.2
-align = "upright"
-size = [0.17, 0.22, 0.26]
-size_jitter = 0.35
-color = ["teal-4", "teal-3", "teal-3"]
-hot = "teal-5"
-wash = 0.85
-brightness = [1.6, 1.2, 0.7]
-alpha = [0.0, 0.5, 0.36, 0.0]
-nearer = -0.07
-
 hot = "leaf-7"
 brightness = [1.1, 0.8]
 alpha = [0.2, 0.0]

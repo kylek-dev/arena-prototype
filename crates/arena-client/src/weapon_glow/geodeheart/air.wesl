@@ -1,7 +1,8 @@
-// Geodeheart: ground crystal. Dust of rock and amethyst is drawn round the
-// blade in torn bands, behind it and before it, its grains catching the sun as
-// they turn; crumbs and splinters of the broken geode ride in it at different
-// depths (ADR 0200, `air.rs`). A runner's streams back; a swing leaves it.
+// Geodeheart: ground crystal. Thousands of grains go round the blade on rings
+// of many breadths, in lanes with gaps between, and flash as their faces catch
+// the light; dark violet dust hangs among them, lit only near the hollow;
+// crumbs of the broken geode ride in it (ADR 0200, `air.rs`). A runner's
+// streams back; a swing leaves it.
 // Its painting (scripts/vfx/geodeheart_dust.py): eight pictures that go round,
 // on top the half behind the blade, under it the half before: R how thick, G
 // the light on it, B and alpha how far it goes until the next; last, eight
@@ -71,7 +72,8 @@ fn vertex(v: Vertex) -> VertexOutput {
     let heel_goes = (heel - (before * vec4<f32>(v.heel, 1.0)).xyz) * pace;
     let tip_goes = (heel + blade - (before * vec4<f32>(v.heel + v.blade, 1.0)).xyz) * pace;
     // A swing leaves the air behind: it comes again when the blade rests.
-    let calm = 1.0 - smoothstep(1.5, 5.0, distance(heel_goes, tip_goes));
+    // A runner's arm swings the blade too: only a real blow is as fast as this.
+    let calm = 1.0 - smoothstep(9.0, 18.0, distance(heel_goes, tip_goes));
     let run = (heel_goes + tip_goes) * 0.5;
     let fast = length(run);
     let back = -run / max(fast, 1e-3) * smoothstep(0.3, 5.0, fast);
@@ -93,7 +95,7 @@ fn vertex(v: Vertex) -> VertexOutput {
         let x = select(right_reach, -left_reach, v.corner.x < 0.0);
         let u = mix(-0.27, 1.14, v.corner.y * 0.5 + 0.5);
         let lag = dot(back, along) * 0.9;
-        let away = select(select(0.04, -0.03, k == 1), -0.066, k == 0);
+        let away = select(select(0.035, -0.012, k == 1), -0.045, k == 0);
         let world = heel + blade * u + right * x + along * lag * abs(x) + toward * away;
         out.at = vec2<f32>(x, u);
         out.reach = vec4<f32>(left_reach, right_reach, lag, long);
@@ -117,7 +119,7 @@ fn vertex(v: Vertex) -> VertexOutput {
     let q = vec2<f32>(v.corner.x * tilt, v.corner.y);
     let spun = vec2<f32>(q.x * cos(roll) - q.y * sin(roll), q.x * sin(roll) + q.y * cos(roll));
     let big = chance(c + 8.0);
-    let small = min(size, 0.9) * (0.0022 + 0.0022 * big);
+    let small = min(size, 0.9) * (0.003 + 0.0025 * big);
     let there = smoothstep(0.0, 0.08, way) * smoothstep(1.0, 0.92, way) * calm;
     out.clip = view.clip_from_world * vec4<f32>(from_ + (right * spun.x + along * spun.y) * small * there, 1.0);
     out.at = v.corner;
@@ -148,6 +150,53 @@ fn seen(at: vec2<f32>, when: f32, first: f32, rows: f32, tile: f32, dx: vec2<f32
     let now = textureSampleGrad(art, art_sampler, place(at - a * part, one, first, rows), dx, dy).rg;
     let next = textureSampleGrad(art, art_sampler, place(at + b * (1.0 - part), two, first, rows), dx, dy).rg;
     return mix(now, next, part);
+}
+
+fn mixed(p: vec3<f32>) -> vec4<f32> {
+    var q = fract(p.xyzx * vec4<f32>(0.1031, 0.1030, 0.0973, 0.1099));
+    q += dot(q, q.wzxy + 33.33);
+    return fract((q.xxyz + q.yzzw) * q.zywx);
+}
+
+// The grains of one ring round the blade, seen from outside: rgb their light,
+// a what they hide. at: metres across, and along; by: the ring's radius;
+// cell: how far apart they are (m); wet: metres a pixel spans.
+fn grains(at: vec2<f32>, by: f32, cell: f32, side: f32, t: f32, own: f32, wet: f32, crowd: f32) -> vec4<f32> {
+    let c = at.x / by;
+    let s = sqrt(max(1.0 - c * c, 0.0));
+    if s < 0.12 {
+        return vec4<f32>(0.0);
+    }
+    // Where on the ring: it turns, the inner ones faster, and climbs.
+    let speed = 0.05 / by;
+    let angle = side * acos(c);
+    let many = max(round(6.28318 * by / cell), 6.0);
+    let round_ = (angle + t * speed) / 6.28318 * many;
+    let up = at.y / cell - t * 0.012 / cell + own * 17.0;
+    let id = vec2<f32>(floor(round_), floor(up));
+    let luck = mixed(vec3<f32>(id.x - floor(id.x / many) * many, id.y, own * 91.0 + by * 700.0));
+    let more = fract(luck * 57.31);
+    // Lanes: two arms of a wide screw, the dust between them thin.
+    let arm = 0.5 + 0.5 * cos(2.0 * (angle + t * 0.16) - at.y * 13.0 + sin(at.y * 7.0 + own * 5.0) * 0.9 + by * 9.0);
+    let there = crowd * (0.05 + 0.95 * smoothstep(0.25, 0.7, arm));
+    let place_ = vec2<f32>((id.x + 0.2 + 0.6 * luck.x) / many * 6.28318 - t * speed, (id.y + 0.2 + 0.6 * luck.y) * cell + t * 0.012 - own * 17.0 * cell);
+    let off = at - vec2<f32>(by * cos(place_.x), place_.y);
+    let size = cell * (0.07 + 0.17 * pow(luck.z, 5.0));
+    // Never finer than the screen: a smaller one is dimmer instead.
+    let wide = max(size, wet * 0.6);
+    let kept = min(size * size / (wide * wide) * 1.6, 1.0);
+    let spot = 1.0 - smoothstep(0.55, 1.25, length(off) / wide);
+    // Its faces turn: dark, then for an instant all light.
+    let face = abs(cos(t * (0.4 + 1.5 * more.x) + more.y * 6.283));
+    let flash = pow(face, 90.0) * (0.3 + 0.7 * luck.z) + pow(face, 8.0) * 0.07 + 0.035;
+    let hue = mix(mix(vec3<f32>(0.46, 0.2, 1.0), vec3<f32>(1.0, 0.92, 1.1), smoothstep(0.5, 0.75, more.z)), vec3<f32>(1.1, 0.42, 0.85), smoothstep(0.86, 0.9, more.z));
+    let lit = 0.35 + 0.65 * exp(-by / 0.12);
+    let is_ = step(luck.w, there) * spot * kept * smoothstep(0.12, 0.3, s);
+    let one = vec4<f32>(hue * flash * 16.0 * lit, 0.8) * is_;
+    // From afar they run together.
+    let afar = smoothstep(0.35, 0.8, wet / cell);
+    let mean = vec4<f32>(vec3<f32>(0.42, 0.26, 0.72) * lit * 0.55, 0.3) * there * 0.3;
+    return mix(one, mean, afar);
 }
 
 @fragment
@@ -189,19 +238,29 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let ends = 1.0 - smoothstep(-0.26, 0.02, u) * smoothstep(1.13, 0.88, u);
     let torn = ends * 0.85 + 0.15;
     let thick = clamp((s.x - torn) / (1.0 - torn * 0.7), 0.0, 1.0);
-    let cover = (1.0 - exp(-thick * 3.4)) * smoothstep(1.0, 0.86, abs(x));
-    // Gray rock and violet crystal lie in it by streaks; colored light from
-    // the broken stones passes over it.
-    let streak = 0.5 + 0.5 * sin(u * 17.0 - x * 5.0 + own * 9.0 - t * 0.5) * sin(u * 6.1 + x * 2.3 + own);
-    let hue = mix(vec3<f32>(0.52, 0.48, 0.55), vec3<f32>(0.5, 0.27, 0.8), streak);
-    let thrown = pow(0.5 + 0.5 * sin(u * 11.0 + x * 4.0 - t * 0.8 + own * 3.0), 6.0);
-    let lit = s.y;
-    let sun_lit = lit * lit * (1.6 - 0.4 * lit) * 1.5;
-    let color = hue * (0.07 + 1.3 * sun_lit) + vec3<f32>(0.3, 0.06, 0.62) * thrown * lit * 0.5
-        + vec3<f32>(2.6, 2.2, 3.0) * smoothstep(0.72, 1.0, lit);
-    let most = select(select(0.95, 0.24, before), 0.6, k == 0);
+    let side = smoothstep(1.0, 0.8, abs(x));
+    let cover = (1.0 - exp(-thick * 3.4)) * side;
+    // Dark, near black; violet only where it faces the hollow.
+    let near = exp(-abs(in.at.x) / (0.1 * in.reach.w + 0.01));
+    let color = vec3<f32>(0.03, 0.017, 0.055) + vec3<f32>(0.3, 0.1, 0.72) * s.y * s.y * (0.1 + 1.1 * near);
+    let most = select(select(0.55, 0.26 * smoothstep(0.035, 0.09, abs(in.at.x)), before), 0.38, k == 0);
+    let a = cover * in.much * most;
+    var all_ = vec4<f32>(color * a, a);
+    // The grains: the wide rings' far side on the far sheet, the narrow ones'
+    // on the one behind the blade, and before it only a few.
+    let wet = max(length(vec2<f32>(dx.x, dx.y * in.reach.w)), length(vec2<f32>(dy.x, dy.y * in.reach.w)));
+    let spot = vec2<f32>(in.at.x, u * in.reach.w);
+    let body = in.reach.w * 0.95 + 0.05;
+    let stretch = half / (body * 0.29);
+    let crowd = (0.45 + 1.1 * smoothstep(0.05, 0.5, s.x)) * smoothstep(-0.2, 0.06, u) * smoothstep(1.12, 0.9, u);
     // What goes before the blade leaves the blade itself nearly clear.
-    let clear = select(1.0, mix(0.4, 1.0, smoothstep(0.02, 0.07, abs(in.at.x))), before);
-    let a = cover * in.much * most * clear;
-    return vec4<f32>(color * a * air.look.x, a * 0.85);
+    let clear = select(1.0, mix(0.12, 1.0, smoothstep(0.03, 0.07, abs(in.at.x))), before);
+    for (var i = 0; i < select(5, 3, before); i++) {
+        let n = f32(i) + select(0.0, 0.5, before);
+        let by = body * stretch * mix(select(0.055, 0.15, k == 0), select(0.15, 0.24, k == 0), n / select(4.5, 2.5, before));
+        let cell = mix(0.005, 0.0098, fract(n * 0.618 + f32(k) * 0.37));
+        let g = grains(spot, by, cell, select(1.0, -1.0, before), t, own + n * 0.13, wet, crowd * clear);
+        all_ = vec4<f32>(all_.rgb * (1.0 - g.a) + g.rgb * in.much, all_.a * (1.0 - g.a) + g.a * in.much);
+    }
+    return vec4<f32>(all_.rgb * air.look.x, all_.a);
 }
