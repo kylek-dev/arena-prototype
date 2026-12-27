@@ -74,7 +74,7 @@ use crate::matchmaker::{
     QueueConn,
 };
 use crate::metrics::Metrics;
-use crate::ticket::{self, Holder, MatchSettings};
+use crate::ticket::{self, Holder, MapId, MatchSettings};
 use arena_protocol::Handle;
 use arena_sim::classes::Class;
 use arena_sim::stats::StatPoints;
@@ -2672,10 +2672,20 @@ fn start_match(
         .iter()
         .map(|conn| door_seat(holders.get(conn).cloned().unwrap_or_default(), false))
         .collect();
+    // The queue draws the map here, for ranked matches too; the tickets sign
+    // it, so every seat gets the same one. A challenge names no map and is
+    // fought in the Colosseum.
+    let settings = match formed {
+        Formed::Queue => Some(MatchSettings {
+            map: MapId::drawn(ticket::random_u64()),
+            ..MatchSettings::default()
+        }),
+        Formed::Challenge => None,
+    };
     let created = ticket::issue_seats(
         &door.config.key,
         mode.team_size(),
-        None,
+        settings,
         &seat_accounts,
         &[],
         expires,
@@ -2690,6 +2700,7 @@ fn start_match(
                 match_id = %MatchId(created.match_id),
                 mode = mode.id(),
                 team_size = mode.team_size(),
+                map = settings.unwrap_or_default().map.id(),
                 "match formed from the queue"
             );
         }

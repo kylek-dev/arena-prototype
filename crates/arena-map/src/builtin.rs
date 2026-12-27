@@ -108,10 +108,11 @@ mod tests {
     }
 
     #[test]
-    fn the_queue_has_the_colosseum_alone_and_every_map_is_found_by_its_hash() {
+    fn the_queue_has_both_maps_and_every_map_is_found_by_its_hash() {
         let queue: Vec<_> = built_ins().iter().filter(|map| map.queue).collect();
-        assert_eq!(queue.len(), 1);
-        assert_eq!(queue[0].id, "colosseum");
+        let ids: Vec<_> = queue.iter().map(|map| map.id).collect();
+        assert_eq!(ids, ["colosseum", "drowned-cathedral"]);
+        // The first is practice's and the hub's.
         assert_eq!(queue[0].map, crate::colosseum());
         for map in built_ins() {
             assert_eq!(built_in_by_hash(map.hash).unwrap().id, map.id);

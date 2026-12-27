@@ -1,6 +1,6 @@
 # ADR 0203: The Drowned Cathedral
 
-Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); sizes, the eight columns and the low bell accepted by the user 2026-12-27 after walking the grey map; the look (below) played by the user 2026-12-27 ("the drowned cathedral looks amazing"), who asked for a bell that can be heard. Not in the queue until they say so. Rules, protocol and combat numbers unchanged by this record.
+Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); sizes, the eight columns and the low bell accepted by the user 2026-12-27 after walking the grey map; the look (below) played by the user 2026-12-27 ("the drowned cathedral looks amazing"), who asked for a bell that can be heard; approved by them the same day ("bell perfect, everything looks good"; "yes, add the cathedral to the normal queue"). In the queue since. Rules, protocol and combat numbers unchanged by this record.
 
 ## Context
 
@@ -13,7 +13,7 @@ The first of the planned arenas. The user's rules for all of them: no small obst
 - **The bell is a low cover:** drawn 6 m high, so the camera sees over it, while it stops bodies and sight like any column. The rules know no heights. Whether that reads as a fault is the first thing to ask of the playtest.
 - **Three optional fields in a map file:** `height` on a pillar, `walls` (each side's height, in place of the Colosseum's stands) and `water` (flat rectangles, looks only). The format stays 1 and the Colosseum's file is unchanged.
 - **A map with `walls` is drawn plain** (`venue/shell.rs`): grey, no textures. An undrawn barrier at the floor's edge stops the camera whatever a wall's height, so the 3 m wall does not let it out.
-- **Only for testing.** `/dev/match?map=drowned-cathedral` and `scripts/dev-match.sh` on a development server, `arena-bot --map`, `arena-headless --map`, and the map editor. Lobbies and the queue refuse it (`queue: false` in `assets/data/maps.json`).
+- **Only for testing, until 2026-12-27** (see "In the queue"). `/dev/match?map=drowned-cathedral` and `scripts/dev-match.sh` on a development server, `arena-bot --map`, `arena-headless --map`, and the map editor. Lobbies and the queue refuse it (`queue: false` in `assets/data/maps.json`).
 
 ## Checked
 
@@ -68,6 +68,13 @@ WebGPU, one 3v3 fight: median frame 9.1 ms at 13 m and 8.5 ms at 22 m; median GP
 
 Films of six places in both builds, the camera still: nothing solid flickers; only fire, rain and water move.
 
+## In the queue, 2026-12-27
+
+- **The queue draws the map.** For every match it forms, 1v1 to 3v3, ranked or not, the front door draws one of the maps that are open in `assets/data/maps.json`, each as likely as the next, from the server's own random numbers (`MapId::drawn`). No client has a say. The tickets sign the map, so all seats get the same one. No earlier record keeps ranked matches to one map.
+- **Custom games** offer both maps and keep the host's choice through rematches.
+- **Challenges, practice and the hub stay on the Colosseum.** A challenge is not a queue and has no map choice.
+- The draw knows nothing of the last match: the same map can come several times in a row.
+
 ## Open
 
-Whether it enters the queue: the user's word. The plan also asks for the sides to be drawn at random once the window's light makes them differ.
+The plan also asks for the sides to be drawn at random once the window's light makes them differ.

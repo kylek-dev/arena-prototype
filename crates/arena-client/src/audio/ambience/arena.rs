@@ -191,7 +191,10 @@ mod tests {
             heard.extend_from_slice(ambience.storm(cathedral(), DT, frame / 2));
         }
         assert_eq!(count(&heard, LOOP, None), arena.beds.len());
-        assert_eq!(count(&heard, STEP, Some(arena.toll.0)), (17_999 / TOLL_EVERY) as usize);
+        assert_eq!(
+            count(&heard, STEP, Some(arena.toll.0)),
+            (17_999 / TOLL_EVERY) as usize
+        );
         let thunder: usize = arena
             .thunder
             .iter()
