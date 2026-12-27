@@ -359,6 +359,9 @@ def weed(source):
             ys, xs = np.nonzero(solid > 0.4)
             box = np.s_[max(ys.min() - 6, 0):ys.max() + 7, max(xs.min() - 6, 0):xs.max() + 7]
             c, solid = colour[cut][box], solid[box]
+            if not KINDS[k].startswith("leaf"):
+                # Green-black; the leaves stay brown.
+                c = c * np.array([0.78, 0.95, 0.85])
             scale = min((cw - 6) / solid.shape[1], (ch - 6) / solid.shape[0])
             pw, ph = round(solid.shape[1] * scale), round(solid.shape[0] * scale)
             # Threads a texel thin would fall through the mask: thickened.
