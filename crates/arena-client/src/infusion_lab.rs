@@ -446,7 +446,9 @@ fn place(k: usize, count: usize, reach: [f32; 2]) -> Vec3 {
     let columns = count.clamp(1, COLUMNS);
     let rows = count.div_ceil(columns);
     let apart = apart(reach);
-    let across = (k % columns) as f32 - (columns - 1) as f32 * 0.5;
+    // The last row may be short: it stands in the middle too.
+    let here = (count - k / columns * columns).min(columns);
+    let across = (k % columns) as f32 - (here - 1) as f32 * 0.5;
     let up = (rows - 1 - k / columns) as f32;
     Vec3::new(across * apart.x, HAND + up * apart.y, 0.0)
 }

@@ -61,7 +61,7 @@ macro_rules! kinds {
 
 kinds!(
     "adders-weep" "ashen-shroud" "cinder-fissure" "crimson-oath" "ember-temper" "geodeheart"
-    "hoarfrost-creep" "hollow-star" "pale-procession" "rime-whisper" "scrivened-steel"
+    "hoarfrost-creep" "hollow-star" "levin-edge" "pale-procession" "rime-whisper" "scrivened-steel"
     "starless-maw" "thunder-vein" "vigil-dawn" "wandering-moons" "whetstone-gleam"
 );
 
@@ -83,7 +83,7 @@ some!(
 some!(
     /// The shaders of those that may have cards ([`super::air`]), by infusion.
     /// (Hoarfrost Creep's draws none today: its coat has no `cards`.)
-    AIRS, embed_airs, "/air.wesl": "hoarfrost-creep" "thunder-vein" "wandering-moons"
+    AIRS, embed_airs, "/air.wesl": "hoarfrost-creep" "levin-edge" "thunder-vein" "wandering-moons"
 );
 
 /// The infusion of the glow `id`, among [`KINDS`].
@@ -188,9 +188,10 @@ impl Paint {
             (
                 &mut art.air,
                 "air",
-                true,
-                false,
-                false,
+                // (A plasma's is numbers that go round both ways.)
+                coat.plasma.is_none(),
+                coat.plasma.is_some(),
+                coat.plasma.is_some(),
                 cards(kind, coat) > 0,
             ),
         ] {

@@ -8,7 +8,7 @@
 //! ids); nothing here is a rule.
 use std::collections::BTreeMap;
 
-use bevy::math::Vec3;
+use bevy::math::{Vec3, Vec4};
 use serde::Deserialize;
 
 use super::fx_data::{self, EmitterFile, FxTint, Kind, range};
@@ -367,6 +367,46 @@ pub(crate) struct Coat {
     /// Ropes of liquid round it.
     #[serde(default)]
     pub coil: Option<Coil>,
+    /// The charge on it and round it.
+    #[serde(default)]
+    pub plasma: Option<Plasma>,
+}
+
+/// A blade charged with plasma (`levin-edge/{blade,air}.wesl`): white in its
+/// middle, then the mid colour, then the outer one. Colours are linear and may
+/// go past 1; the light of all three is added to what is behind it.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Plasma {
+    /// How many times brighter than white the middle of the blade and of each
+    /// arc is: past about 1.5 it blooms.
+    pub core_hdr_intensity: f32,
+    pub core_color: [f32; 3],
+    /// The arcs and the wisps on the steel.
+    pub mid_color: [f32; 3],
+    /// The soft fringe.
+    pub outer_color: [f32; 3],
+    /// How fast the wisps run from heel to tip (1 as made).
+    pub scroll_speed: f32,
+    /// Half an arc's white middle at its root (m).
+    pub arc_thickness: f32,
+    /// How far the plasma stands off the steel (m).
+    pub blade_envelope_radius: f32,
+}
+
+impl Plasma {
+    /// As the shaders read it: core and its brightness, mid and the speed,
+    /// outer and the arcs' thickness, then the envelope.
+    pub(crate) fn uniform(plasma: Option<Self>) -> [Vec4; 4] {
+        plasma.map_or([Vec4::ZERO; 4], |p| {
+            [
+                Vec3::from(p.core_color).extend(p.core_hdr_intensity),
+                Vec3::from(p.mid_color).extend(p.scroll_speed),
+                Vec3::from(p.outer_color).extend(p.arc_thickness),
+                Vec4::new(p.blade_envelope_radius, 0.0, 0.0, 0.0),
+            ]
+        })
+    }
 }
 
 /// Ropes of liquid round a blade (`weapon_glow/coil.rs`). Sizes are in parts
@@ -844,6 +884,31 @@ fn check_more(
             ("extra", coat.extra[3], -20.0, 20.0),
         ] {
             range(errors, &format!("{at}.coat.{name}"), value, low, high);
+        }
+        if let Some(plasma) = &coat.plasma {
+            let at = format!("{at}.coat.plasma");
+            for (name, value, low, high) in [
+                ("core_hdr_intensity", plasma.core_hdr_intensity, 0.0, 12.0),
+                ("scroll_speed", plasma.scroll_speed, 0.0, 8.0),
+                ("arc_thickness", plasma.arc_thickness, 0.0002, 0.01),
+                (
+                    "blade_envelope_radius",
+                    plasma.blade_envelope_radius,
+                    0.005,
+                    0.08,
+                ),
+            ] {
+                range(errors, &format!("{at}.{name}"), value, low, high);
+            }
+            for (name, color) in [
+                ("core_color", plasma.core_color),
+                ("mid_color", plasma.mid_color),
+                ("outer_color", plasma.outer_color),
+            ] {
+                for value in color {
+                    range(errors, &format!("{at}.{name}"), value, 0.0, 4.0);
+                }
+            }
         }
         if let Some(coil) = &coat.coil {
             for (name, value, low, high) in coil.numbers() {

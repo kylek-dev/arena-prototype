@@ -2373,6 +2373,7 @@ async fn the_forge_lists_its_glows_and_refuses_the_poor_the_unknown_and_the_unma
             ("glow-adders-weep", "epic", 480),
             ("glow-crimson-oath", "epic", 480),
             ("glow-thunder-vein", "epic", 480),
+            ("glow-levin-edge", "epic", 480),
             ("glow-geodeheart", "epic", 480),
             ("glow-hollow-star", "legendary", 1600),
             ("glow-starless-maw", "legendary", 1600),

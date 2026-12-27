@@ -36,6 +36,7 @@
     { "id": "glow-adders-weep", "kind": "weapon_glow", "rarity": "epic", "name": "Adder's Weep", "forge": 480, "shop": true, "icon": "infusions/glow-adders-weep" },
     { "id": "glow-crimson-oath", "kind": "weapon_glow", "rarity": "epic", "name": "Crimson Oath", "forge": 480, "shop": true, "icon": "infusions/glow-crimson-oath" },
     { "id": "glow-thunder-vein", "kind": "weapon_glow", "rarity": "epic", "name": "Thunder Vein", "forge": 480, "shop": true, "icon": "infusions/glow-thunder-vein" },
+    { "id": "glow-levin-edge", "kind": "weapon_glow", "rarity": "epic", "name": "Levin Edge", "forge": 480, "shop": true, "icon": "infusions/glow-levin-edge" },
     { "id": "glow-geodeheart", "kind": "weapon_glow", "rarity": "epic", "name": "Geodeheart", "forge": 480, "shop": true, "icon": "infusions/glow-geodeheart" },
     { "id": "glow-hollow-star", "kind": "weapon_glow", "rarity": "legendary", "name": "Hollow Star", "forge": 1600, "icon": "infusions/glow-hollow-star" },
     { "id": "glow-starless-maw", "kind": "weapon_glow", "rarity": "legendary", "name": "Starless Maw", "forge": 1600, "icon": "infusions/glow-starless-maw" },

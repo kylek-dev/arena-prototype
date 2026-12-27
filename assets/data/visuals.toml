@@ -733,6 +733,35 @@ trail = { emit = ["gw-storm-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.45, flicker_rate = 6.0 }
 shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil", "gw-thunder-flash"], fog = true }]
 
+# Levin Edge (epic): a sheath of light green plasma over the whole blade,
+# white-hot down its middle, deep green at its fringe, and short arcs that snap
+# out of it. `depth` is how much of the steel it covers. One light, all of it added, no smoke. Its colors (linear, may pass
+# 1), brightness, speed and sizes (m) are `coat.plasma`: change and save them
+# with the infusion lab open. `extra`: how far an arc reaches, least and most
+# (m, on a dagger), and how often a second each of the six strikes.
+[glows.glow-levin-edge]
+tint = { core = "leaf-7", glow = "leaf-5", accent = "obsidian-3" }
+outer = "leaf-3"
+pattern = "storm"
+body = 1.0
+edge = 0.3
+rim = 0.25
+halo = 0.0
+halo_width = 0.2
+pulse = [0.4, 3.0]
+trail = { emit = ["gw-storm-wake"], speed = 7.5 }
+light = { brightness = 0.014, range = 2.4, flicker = 0.35, flicker_rate = 9.0 }
+shed = [{ emit = ["gw-levin-sparks"], fog = true }]
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 144, air = 1.0, extra = [0.06, 0.2, 3.2, 0.0], plasma = {
+    core_hdr_intensity = 3.0,
+    core_color = [0.88, 1.0, 0.92],
+    mid_color = [0.24, 1.0, 0.42],
+    outer_color = [0.0, 0.34, 0.15],
+    scroll_speed = 1.0,
+    arc_thickness = 0.0026,
+    blade_envelope_radius = 0.04,
+} }
+
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
 # violet dust hangs about it, full of glittering grains, and grit falls.
@@ -1620,6 +1649,25 @@ align = "velocity"
 stretch = 0.008
 size = [0.007, 0.003]
 size_jitter = 0.7
+color = ["glow"]
+hot = "core"
+brightness = [9.0, 3.0]
+
+# A few hot points that leap off the plasma and are gone.
+[emitters.gw-levin-sparks]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.02
+direction = "random"
+rate = 12
+life = [0.06, 0.2]
+speed = [0.4, 1.4]
+drag = 5.0
+align = "velocity"
+stretch = 0.008
+size = [0.005, 0.002]
+size_jitter = 0.6
 color = ["glow"]
 hot = "core"
 brightness = [9.0, 3.0]

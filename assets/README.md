@@ -236,6 +236,8 @@ The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of 
 - **From a picture of the user's:** six targets (Ember Temper, Ashen Shroud, Cinder Fissure, Pale Procession, Scrivened Steel, Vigil Dawn) are image to image from the user's Hoarfrost Creep reference, which the user made with Gemini. The targets were looked at while building; none is in a shipped file (Pale Procession's gave the shapes of its walkers, which are gone).
 - **Packing:** every script is in `scripts/vfx/` and names its command at its top.
 
+- **Levin Edge** (`levin-edge-color.png`, `-data.png`, `-air.png`, 2026-12-26): computed by `scripts/vfx/levin_edge.py` with a fixed seed, no generated or outside picture, 0 credits. A target picture was made with Meshy text to image (nano-banana-pro, 9 credits, task `01a2b5a7-8de1-7468-af22-cb8fa2ca8eab`), looked at while building, and is in no file here.
+
 ### The air of five of them
 
 Smoke, ink, a storm cloud and moons (2026-12-26): **simulated or computed by our own scripts in `scripts/vfx/`, no generated picture, no outside art, 0 credits.** "Of before" means that part was kept from the earlier sheet, whose origin stands under the infusion.
@@ -3761,6 +3763,7 @@ Skeleton: `BaseFemale_Rig` with one non-deforming `root` at the floor and 44 def
   - `glow-hollow-star` (`01a29830-fd84-71b5-872f-d65761ebacfd`): glowing deep violet round a star-white cutting edge, a long trail of night-black smoke with violet light inside it, small motes of starlight drawn in toward the blade; deep violet with a star-white edge; a deep dark violet-black wash.
   - `glow-starless-maw` (`01a29831-0f17-7267-946a-31bed8eca7d9`): a pure black void that swallows the light, outlined by a bright torn violet-white rim, black smoke pooling round it and small specks of light being pulled into it; only the thin violet-white rim and the specks of light; a deep violet wash.
   - `glow-vigil-dawn` (`01a29831-2044-7214-8ee1-10d1d71b13a7`): radiant with warm white-gold holy light, soft straight rays of light standing out from the blade like a sunrise behind it, a band of brighter light climbing it, small gold motes rising; warm white and soft pale gold; a deep dusky blue wash with a warm glow behind the blade.
+- **`glow-levin-edge`** (added 2026-12-26, the seventeenth; Claude Opus 5.6): the same model, three references and 6 credits, task `01a2b5b6-c48c-75b8-8e56-6a25dcb70e95`, from the same brief with the blade "completely sheathed in light green plasma that hugs its outline, a white-hot line of energy down its middle, short jagged light green lightning arcs" on a deep green-black wash. Master `glow-levin-edge.png` SHA-256 `6d94de2890cd75666074f738eb96803d20ea7dac3d91ebb52f3f657456baf9c7`.
 - **Masters** (gitignored), SHA-256, under `assets/icons/source/infusions/`, all 1024² PNG:
   `glow-whetstone-gleam.png` `7304834dcc3a46d0cef18c4bc5a8cc9c29e2468f8c7d1130ad817fcf81bbd4ff`,
   `glow-ember-temper.png` `30a2d7cd493118de2dde47c79277c0672e660cc08f2e02e4a43c2e163bd1fd01`,

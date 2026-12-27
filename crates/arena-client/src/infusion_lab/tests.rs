@@ -50,11 +50,12 @@ fn every_infusion_is_shown_once_in_rows_that_do_not_touch() {
                 assert!(apart.x > 0.25 || apart.y > reach[1] - reach[0], "{a} {b}");
             }
         }
-        // The camera looks at their middle.
+        // The camera looks at their middle, and every row is in it.
         let mean = places.iter().sum::<Vec3>() / places.len() as f32;
+        let (low, high) = (places.last().unwrap().y, places[0].y);
         let middle = middle(all.len(), reach);
         assert!(mean.x.abs() < 1e-3);
-        assert!((mean.y + (reach[0] + reach[1]) * 0.5 - middle.y).abs() < 1e-3);
+        assert!(((low + high + reach[0] + reach[1]) * 0.5 - middle.y).abs() < 1e-3);
     }
     let one = Wish {
         glow: Some("glow-hollow-star".into()),

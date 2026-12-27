@@ -18,7 +18,7 @@ use super::{
     air::Which,
     coat::{self, Of},
 };
-use crate::spell_vfx::glows::Coat;
+use crate::spell_vfx::glows::{Coat, Plasma};
 
 /// The strip's length over its width, and how much longer it is drawn so
 /// that it repeats less on a slim blade.
@@ -42,6 +42,8 @@ pub(crate) struct SurfaceUniform {
     look: Vec4,
     /// The infusion's own numbers.
     extra: Vec4,
+    /// [`Plasma::uniform`].
+    plasma: [Vec4; 4],
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
@@ -97,6 +99,7 @@ pub(super) fn material(kind: u8, coat: &Coat, art: &coat::Art) -> Painted {
             look: SurfaceUniform {
                 look: Vec4::new(coat.light, coat.edge, coat.relief, coat.depth),
                 extra: Vec4::from(coat.extra),
+                plasma: Plasma::uniform(coat.plasma),
             },
             kind,
         },

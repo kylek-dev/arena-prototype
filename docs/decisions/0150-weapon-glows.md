@@ -129,6 +129,7 @@ The first four keep their names and colours and gain a light, a surge and what t
 | `glow-cinder-fissure` | Cinder Fissure | rare | black crust cracked over pulsing molten light, cinders and heat smoke |
 | `glow-crimson-oath` | Crimson Oath | epic | crimson leaning magenta round a white-hot edge, embers and black wisps, a torn smoke trail |
 | `glow-thunder-vein` | Thunder Vein | epic | arcs crawling and jumping, sparks spitting, now and then an arc from the tip to the ground; its light flickers with them |
+| `glow-levin-edge` | Levin Edge | epic | added 2026-12-26: light green plasma over the whole blade, a white-hot middle, short arcs that snap out of it |
 | `glow-geodeheart` | Geodeheart | epic | amethyst crystals standing out of both edges, faceted light between them |
 | `glow-wandering-moons` | Wandering Moons | uncommon | three small pale moons circling the blade at their own pace, trailing light |
 | `glow-pale-procession` | Pale Procession | uncommon | a see-through ghost flame racing up, flickering, ghost wisps rising |

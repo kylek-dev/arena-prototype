@@ -46,6 +46,7 @@ export const INFUSION_TINTS: Record<string, InfusionTint> = {
   "glow-hoarfrost-creep": { core: "sky-7", glow: "stone-6", accent: "night-2" },
   "glow-cinder-fissure": { core: "gold-5", glow: "ember-4", accent: "obsidian-3" },
   "glow-thunder-vein": { core: "sky-8", glow: "sky-4", accent: "obsidian-3" },
+  "glow-levin-edge": { core: "leaf-7", glow: "leaf-5", accent: "obsidian-3" },
   "glow-geodeheart": { core: "arcane-6", glow: "arcane-4", accent: "obsidian-7" },
   "glow-wandering-moons": { core: "sky-8", glow: "sky-5", accent: "night-4" },
   "glow-pale-procession": { core: "leaf-7", glow: "leaf-4", accent: "leaf-1" },

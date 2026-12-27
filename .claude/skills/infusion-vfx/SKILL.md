@@ -43,6 +43,7 @@ What exists to copy from:
 | oily smoke, black or lit from under; ash that climbs | Cinder Fissure, Ashen Shroud |
 | heavy fume that rolls down | Adder's Weep: `gw-venom-*` |
 | a storm cloud that flashes inside, and bolts that stand in the world | Thunder Vein: `gw-thunder-*`, and its `air.wesl` |
+| a body of light close round the blade, soft from every side (a ray followed through a box) | Levin Edge's `air.wesl`, numbers in `coat.plasma` |
 | small moons on tilted roads, slim | Wandering Moons' `air.wesl` |
 | smoke and dust drawn in, and steel bent toward a hole | Starless Maw: `gw-maw-*` (`direction = "in"`) |
 | flakes and crumbs that come off | Ashen Shroud, Cinder Fissure |
@@ -77,6 +78,8 @@ Each infusion lives in its own files, so several can be made at once:
 - With a `coat` the old shell is gone; set `halo = 0.0` to be rid of the old aura as well. `pattern`, `air = { form }` and the rest of the old numbers then do nothing.
 - Every shader has `globals.time`; the templates' comments name each input. A blade without its paintings loaded is bare steel.
 - Paintings: `-color` sRGB and `-data` linear, 768 x 2400 (1536 x 2400 holds two strips side by side, so that nothing comes twice on a greatsword, at twice the memory), across is across the blade with both edges whole, down goes round; data R height, G light from the depths, B crust on top (you may use them otherwise). `-fringe` sRGB on black, 2048 x 256, its bottom row the edge, across goes round. They load when somebody first wears the infusion.
+
+**A new infusion:** start the lab again once its folder exists. The lab lists the shader files only when it starts, and draws the built ones without a word until then.
 
 **Saving any of these shows in the open lab at once; only Rust needs an engine build** (`scripts/build-engine.sh`, under the lock). A bad file changes nothing and the page says why. Shared files (`assets/vfx/sheets.png`, `effects.png`, `fx.wesl`, Rust) belong to whoever coordinates: ask instead of editing. An emitter that nothing uses makes the whole visuals file invalid: delete it with its last user, and never add one ahead of its use. The flipbooks there are to be used by all, in any colour: `fog-well`, `fog-curl`, `fume`, `ink-billow`, `coal-billow`, `thunderhead`, `signs`, `smoke-puff`, `dust-roll`, `fire-lick`, `fire-burst`. That is 12 sheets with `shatter`, the most the loader takes: a new one must replace one (`thunderhead` is drawn by nothing).
 

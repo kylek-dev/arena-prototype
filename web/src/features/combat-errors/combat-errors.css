@@ -12,19 +12,6 @@
   text-shadow: 0 1px 2px var(--pal-obsidian-1);
   pointer-events: none;
 }
-/* Each line on a band of dark that runs out to both sides: read over any
-   arena, with no box to look at in the middle of a fight. */
-.combat-errors > div {
-  width: fit-content;
-  margin: 0 auto 2px;
-  padding: 0 34px;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in srgb, var(--pal-obsidian-1) 86%, transparent) 26px calc(100% - 26px),
-    transparent
-  );
-}
 .combat-errors.below-queue {
   top: 146px;
 }

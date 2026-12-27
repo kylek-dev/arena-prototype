@@ -8,7 +8,9 @@
 use bevy::{
     asset::RenderAssetUsages,
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
-    mesh::{Indices, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    mesh::{
+        Indices, MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexFormat,
+    },
     pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
     render::render_resource::{AsBindGroup, ShaderType},
@@ -18,7 +20,18 @@ use super::{
     Part,
     coat::{self, Of},
 };
-use crate::spell_vfx::glows::Coat;
+use crate::spell_vfx::glows::{Coat, Plasma};
+
+/// The blade's outline at eight places from heel to tip: where its middle is
+/// off the line from heel to tip, then half its width there (m).
+const MIDDLE: [MeshVertexAttribute; 2] = [
+    MeshVertexAttribute::new("BladeMiddleA", 0x1f_a001, VertexFormat::Float32x4),
+    MeshVertexAttribute::new("BladeMiddleB", 0x1f_a002, VertexFormat::Float32x4),
+];
+const HALF: [MeshVertexAttribute; 2] = [
+    MeshVertexAttribute::new("BladeHalfA", 0x1f_a003, VertexFormat::Float32x4),
+    MeshVertexAttribute::new("BladeHalfB", 0x1f_a004, VertexFormat::Float32x4),
+];
 
 #[derive(Clone, Copy, Debug, PartialEq, ShaderType)]
 pub(crate) struct AirUniform {
@@ -26,6 +39,8 @@ pub(crate) struct AirUniform {
     look: Vec4,
     /// The infusion's own numbers; its blade and edges read the same four.
     extra: Vec4,
+    /// [`Plasma::uniform`].
+    plasma: [Vec4; 4],
 }
 
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
@@ -56,6 +71,7 @@ impl Air {
             look: AirUniform {
                 look: Vec4::new(coat.air, f32::from(coat.cards), 0.0, 0.0),
                 extra: Vec4::from(coat.extra),
+                plasma: Plasma::uniform(coat.plasma),
             },
             art: art.air.clone(),
             kind,
@@ -94,6 +110,10 @@ impl Material for Air {
             Mesh::ATTRIBUTE_UV_0.at_shader_location(2),
             Mesh::ATTRIBUTE_UV_1.at_shader_location(3),
             Mesh::ATTRIBUTE_TANGENT.at_shader_location(4),
+            MIDDLE[0].at_shader_location(5),
+            MIDDLE[1].at_shader_location(6),
+            HALF[0].at_shader_location(7),
+            HALF[1].at_shader_location(8),
         ])?];
         descriptor.primitive.cull_mode = None;
         Ok(())
@@ -103,7 +123,7 @@ impl Material for Air {
 /// `cards` squares, all at the blade's heel: with each corner the way from
 /// heel to tip (m), which corner it is (-1 to 1), which card and of how many,
 /// and the way across to the blade's edge (half its width, m) with half its
-/// thickness.
+/// thickness, and the blade's outline.
 pub(super) fn mesh(part: &Part, cards: u8) -> Mesh {
     let mut across = Vec3::ZERO;
     let wide = part.widths.iter().map(|(low, high)| high - low);
@@ -117,6 +137,15 @@ pub(super) fn mesh(part: &Part, cards: u8) -> Mesh {
         indices.extend([0, 1, 2, 0, 2, 3].map(|k| card * 4 + k));
     }
     let every = corners.len();
+    let (mut middle, mut half) = ([[0.0; 4]; 2], [[0.0; 4]; 2]);
+    for k in 0..8 {
+        let along = k as f32 / 7.0;
+        if let Some((low, high)) = part.width_at(along) {
+            let line = part.heel.lerp(part.tip, along)[part.wide];
+            middle[k / 4][k % 4] = (low + high) * 0.5 - line;
+            half[k / 4][k % 4] = (high - low) * 0.5;
+        }
+    }
     Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD,
@@ -132,5 +161,9 @@ pub(super) fn mesh(part: &Part, cards: u8) -> Mesh {
         Mesh::ATTRIBUTE_TANGENT,
         vec![across.extend(part.thick).to_array(); every],
     )
+    .with_inserted_attribute(MIDDLE[0], vec![middle[0]; every])
+    .with_inserted_attribute(MIDDLE[1], vec![middle[1]; every])
+    .with_inserted_attribute(HALF[0], vec![half[0]; every])
+    .with_inserted_attribute(HALF[1], vec![half[1]; every])
     .with_inserted_indices(Indices::U32(indices))
 }
