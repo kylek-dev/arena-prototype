@@ -87,7 +87,9 @@ fn storm(v: Vertex) -> VertexOutput {
     out.at = v.corner * select(vec2<f32>(1.0), vec2<f32>(-1.0, 1.0), v.card.x > 0.5 && v.card.x < 1.5);
     out.cell = vec2<f32>((globals.time * 8.5 + own + v.card.x * 9.0) % 24.0, 0.0);
     out.state = vec2<f32>(globals.time + own, 0.0);
-    out.face = eye;
+    // For the smoke and the ring of flakes: the sheet's middle and half its
+    // height along the blade, and how much this is a short blade (1 a dagger).
+    out.face = vec3<f32>(middle, high / long, 1.0 - smoothstep(0.5, 0.75, long));
     out.kind = vec3<f32>(what, own + v.card.x, high / wide);
     return out;
 }
@@ -184,8 +186,13 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let sunlight = daylight();
     let sky = lights.ambient_color.rgb * view.exposure;
     if in.kind.x > 0.5 && in.kind.x < 2.5 {
-        let share = vec2<f32>(0.125, 0.25);
-        let ash = mix(picture(in.cell.x, inside, dx * share, dy * share), picture(in.cell.x + 1.0, inside, dx * share, dy * share), fract(in.cell.x));
+        let small = in.face.z;
+        // A short blade's sheet is as wide as high: half the picture's height,
+        // or its smoke would be drawn out sideways. Each sheet its own half.
+        let part = mix(1.0, 0.5, small);
+        let place = vec2<f32>(inside.x, 0.5 + (inside.y - 0.5) * part + small * 0.17 * sin(in.kind.y * 5.0));
+        let share = vec2<f32>(0.125, 0.25) * vec2<f32>(1.0, part);
+        let ash = mix(picture(in.cell.x, place, dx * share, dy * share), picture(in.cell.x + 1.0, place, dx * share, dy * share), fract(in.cell.x));
         let front = in.kind.x > 1.5;
         let lit = select(ash.r, ash.b, front);
         // Ragged and soft all round: no end of a sheet shows.
@@ -193,9 +200,23 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         let low = abs(in.at.y) + 0.13 * sin(in.at.x * 4.0 + t * 0.7 + in.kind.y) + 0.07 * sin(in.at.x * 11.0 - t) + 0.2 * in.at.x * in.at.x;
         let out_ = abs(in.at.x) + 0.1 * sin(in.at.y * 6.0 - t * 0.8 + in.kind.y) + 0.05 * sin(in.at.y * 15.0 + t) + 0.22 * low * low;
         let ends = smoothstep(1.0, 0.55, low) * smoothstep(1.0, 0.68, out_);
-        let much = select(ash.g * 0.96, ash.a * ash.a * 0.3, front) * ends;
+        var much = select(ash.g * 0.96, ash.a * ash.a * 0.3, front) * ends;
         let day = pow(lit, 1.15);
-        let gray = sunlight * vec3<f32>(0.85, 0.98, 1.22) * (0.028 + 0.66 * day) + sky * (0.06 + 0.275 * day);
+        var gray = sunlight * vec3<f32>(0.85, 0.98, 1.22) * (0.028 + 0.66 * day) + sky * (0.06 + 0.275 * day);
+        // Round a short blade it is torn: gaps the dark shows through, no even
+        // height, thin toward the point until only flakes are left; and dark,
+        // with light on its edges alone.
+        let tear = vec2<f32>(0.5 - in.at.x * 0.3, 0.5 + in.at.y * 0.2 - small * 0.12 * sin(in.kind.y * 3.0));
+        let other = picture(in.cell.x + 13.0, tear, dx * vec2<f32>(0.075, 0.25), dy * vec2<f32>(0.125, 0.1));
+        let up = in.face.x + in.at.y * in.face.y;
+        let rough = other.g + 0.35 * sin(in.at.x * 3.1 + in.kind.y * 2.0 + t * 0.5) + 0.2 * sin(in.at.x * 7.3 - t * 0.8);
+        let left = smoothstep(0.0, 0.5, rough * 0.75 + 0.45 - 0.75 * smoothstep(0.15, 1.15, up) - 0.65 * smoothstep(0.3, 0.95, abs(in.at.x) + 0.12 * sin(up * 9.0 + in.kind.y * 4.0))
+            - 0.5 * (1.0 - smoothstep(-0.25, 0.12, up)));
+        let torn = much * left;
+        let rim = clamp(4.0 * torn * (1.0 - torn), 0.0, 1.0);
+        let dim = sunlight * vec3<f32>(0.85, 0.98, 1.22) * (0.02 + 0.42 * day * rim * rim) + sky * (0.03 + 0.18 * day * rim * rim);
+        much = mix(much, torn, small);
+        gray = mix(gray, dim, small);
         return vec4<f32>(gray * much, much);
     }
     if in.kind.x > 2.5 {
@@ -221,7 +242,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
             let me = id.x * 3.17 + id.y * 7.91 + k * 31.7 + select(0.0, 57.0, front);
             // More near the blade's middle, none at the ends.
             let gust = 0.3 * sin(id.y * 0.9 + id.x * 1.7 + k * 2.4) + 0.12;
-            if chance(me) > 0.72 + gust - 0.6 * pow(abs(in.at.y), 3.0) {
+            // (Round a short blade they go on above the smoke.)
+            let small = in.face.z;
+            let ends = pow(abs(in.at.y), 3.0) * mix(0.6, select(0.6, 0.25, in.at.y > 0.0), small);
+            if chance(me) > 0.72 + gust + 0.22 * small - ends {
                 continue;
             }
             let size = 0.08 + 0.27 * pow(chance(me + 1.0), 2.8);

@@ -12,6 +12,15 @@ job = json.loads((work / "job.json").read_text())
 scenes, frames = job["scenes"], job["frames"]
 W, H, TOP = 640, 776, 56
 font = ImageFont.load_default(26)
+
+
+def picture(path):
+    """The stage alone: the live capture has the lab's panel at its left."""
+    page = Image.open(path)
+    w, h = page.size
+    return page.crop((round(w * 300 / 1100), round(h * 0.03), w, h))
+
+
 joined = work / "joined"
 joined.mkdir()
 n = 0
@@ -20,7 +29,7 @@ for first in range(0, len(scenes), 2):
     for k in range(frames):
         page = Image.new("RGB", (2 * W + 16, H + TOP), (16, 16, 18))
         for x, (s, scene) in zip((0, W + 16), pair):
-            page.paste(Image.open(work / f"s{s}/f{k:04d}.jpg").resize((W, H), Image.LANCZOS), (x, TOP))
+            page.paste(picture(work / f"s{s}/f{k:04d}.jpg").resize((W, H), Image.LANCZOS), (x, TOP))
             ImageDraw.Draw(page).text((x + 12, 12), scene["label"], fill="white", font=font)
         page.save(joined / f"{n:05d}.png")
         n += 1
@@ -33,6 +42,6 @@ strip = Image.new("RGB", (8 * 256, len(scenes) * 310))
 for s in range(len(scenes)):
     for k in range(8):
         at = k * (frames - 1) // 7
-        strip.paste(Image.open(work / f"s{s}/f{at:04d}.jpg").resize((256, 310), Image.LANCZOS), (k * 256, s * 310))
+        strip.paste(picture(work / f"s{s}/f{at:04d}.jpg").resize((256, 310), Image.LANCZOS), (k * 256, s * 310))
 strip.save(out.with_name(out.stem + "-strip.jpg"), quality=92)
 print(out, out.stat().st_size, "bytes;", out.with_name(out.stem + "-strip.jpg"))
