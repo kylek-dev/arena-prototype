@@ -16,7 +16,7 @@ from gearlib import (V, M, BVHTree, SLOTS, BODIES, reset, imp, base_name, check_
 
 ap = argparse.ArgumentParser()
 ap.add_argument("piece")
-ap.add_argument("--slot", required=True, choices=sorted(SLOTS))
+ap.add_argument("--slot", required=True, choices=[*sorted(SLOTS), "set"])
 ap.add_argument("--out", required=True)
 ap.add_argument("--bodies", default=",".join(available_bodies()), help="the first is the source body")
 ap.add_argument("--transfer", choices=["warp", "affine"], help="default: warp for head pieces, affine for others")
@@ -40,6 +40,10 @@ ap.add_argument("--export", help="write each body's variant of the piece here as
 ap.add_argument("--no-render", action="store_true")
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 os.makedirs(a.out, exist_ok=True)
+if a.slot == "set":                                  # a folder with a set's nine files
+    reset()
+    import gate_worn
+    gate_worn.whole_set(a, 52000)
 bone, socket, kind, budget = SLOTS[a.slot]
 if kind == "worn":
     reset()

@@ -17,7 +17,7 @@ from kitpose import KIT_ID, REPO, Kit
 SLOT = {"helmet": "head", "shoulders": "shoulders", "chest": "chest", "shirt": "shirt", "bracers": "wrists", "gloves": "hands",
         "belt": "waist", "pants": "legs", "boots": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm
-TEX = {"shirt": 1280, "pants": 1280, "belt": 1280, "boots": 1280}
+TEX = {"shirt": 1600, "pants": 1408, "belt": 1280, "boots": 1280}
 
 
 def faces(piece, low, hides):

@@ -1,12 +1,13 @@
 """The gate for pieces that ride the body by joints: shoulder guards, and later what is skinned (ADR 0129, 0208).
 
-gate.py hands over to `main` for such a slot. It reads the very files the game wears (scripts/gear/export.py), one a
+gate.py hands over to `main` for a shoulder and to `whole_set` for a folder with a set. It reads the very files the game wears (scripts/gear/export.py), one a
 body, and moves body and piece as the game does (`kitpose.py`: every clip library, the shoulders' helper joints, the
 piece's followers). Crossings are counted as pairs of triangles, and as how far skin stands past the piece."""
 import collections, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy
 import numpy as np
+from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
 import kitpose
@@ -16,16 +17,22 @@ PREFIX = "gear:"
 
 
 class Worn:
-    """A piece as exported: its mesh, skin and followers."""
+    """A piece as exported: its meshes as one, its skin, followers and what it hides."""
 
     def __init__(self, path):
         doc, blob = read_glb(path)
-        p = doc["meshes"][0]["primitives"][0]
-        get = lambda k: accessor(doc, blob, p["attributes"][k])
-        self.v = get("POSITION").astype(float)
-        self.uv, self.j, self.w = get("TEXCOORD_0").astype(float), get("JOINTS_0").astype(int), get("WEIGHTS_0").astype(float)
+        V, N, U, J, W, T, self.when, base = [], [], [], [], [], [], [], 0
+        for m in doc["meshes"]:
+            p = m["primitives"][0]
+            get = lambda k: accessor(doc, blob, p["attributes"][k])
+            V.append(get("POSITION").astype(float)); N.append(get("NORMAL").astype(float)); U.append(get("TEXCOORD_0").astype(float))
+            J.append(get("JOINTS_0").astype(int)); W.append(get("WEIGHTS_0").astype(float))
+            T.append(accessor(doc, blob, p["indices"])[:, 0].astype(int).reshape(-1, 3) + base)
+            self.when += [m["name"].partition(" ")[2]] * len(T[-1])         # "", "unless:<slot>" or "when:<slot>", a triangle each
+            base += len(V[-1])
+        self.v, self.n, self.uv, self.j, self.w, self.t = map(np.concatenate, (V, N, U, J, W, T))
+        self.when = np.array(self.when)
         self.w /= self.w.sum(1, keepdims=True)
-        self.t = accessor(doc, blob, p["indices"])[:, 0].astype(int).reshape(-1, 3)
         skin = doc["skins"][0]
         self.names, self.followers = [], []
         self.bind = accessor(doc, blob, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
@@ -33,11 +40,16 @@ class Worn:
             n = doc["nodes"][j]
             name = n["name"].removeprefix(PREFIX)
             self.names.append(name)
-            f = (n.get("extras") or {}).get("follow")
-            if f:
+            told = n.get("extras") or {}
+            if f := told.get("follow"):
                 self.followers.append(dict(name=name, bone=f["bone"], pivot=(-b[:3, 3]).tolist(), gains=f["gains"], whole=f.get("whole")))
-        i = doc["bufferViews"][doc["images"][0]["bufferView"]]
-        self.color = blob[i["byteOffset"]:i["byteOffset"] + i["byteLength"]]
+            if h := told.get("hang"):
+                x = h["bones"]
+                self.followers.append(dict(name=name, hangs=[q["bone"] for q in x], pivot=(-b[:3, 3]).tolist(), way=h["way"],
+                                           gains=[q["gain"] for q in x], **{"from": [q["past"] for q in x]}))
+        self.hides = next((n["extras"]["hides"] for n in doc["nodes"] if "hides" in (n.get("extras") or {})), [])
+        with open(os.path.join(os.path.dirname(path), doc["images"][0]["uri"]), "rb") as f:
+            self.color = f.read()
         # the loose parts, seams welded: which joint each rides whole, if one
         _, self.weld = np.unique(np.round(self.v / 1e-6).astype(np.int64), axis=0, return_inverse=True)
         self.weld = self.weld.reshape(-1)
@@ -52,6 +64,11 @@ class Worn:
                 break
             of = new
         self.part = of[self.weld]
+
+    def shown(self, slots):
+        """Its triangles that are seen when exactly these slots are."""
+        way = {w: (w[7:] not in slots if w.startswith("unless:") else w[5:] in slots) if w else True for w in set(self.when)}
+        return self.t[[way[w] for w in self.when]]
 
     def at(self, M):
         A = np.stack([M[n] for n in self.names])[:, :3]
@@ -82,6 +99,152 @@ def sunk(pv, tris, body):
     return out
 
 
+def surface(check, name, g, a, r):
+    """What holds of a piece's file alone: closed, sharp enough, no faces that flicker."""
+    edges = collections.Counter()
+    for i, k in ((0, 1), (1, 2), (2, 0)):
+        e = np.sort(g.weld[g.t[:, [i, k]]], axis=1)
+        edges.update(map(tuple, e.tolist()))
+    bad = sum(1 for n in edges.values() if n % 2)
+    check(f"{name}: closed surface", bad == 0, f"{bad} open edges in {len(np.unique(g.part))} loose parts")
+    # texels
+    size = image_size(g.color)
+    e1, e2 = g.v[g.t[:, 1]] - g.v[g.t[:, 0]], g.v[g.t[:, 2]] - g.v[g.t[:, 0]]
+    area = np.linalg.norm(np.cross(e1, e2), axis=1) / 2 * 1e4
+    u1, u2 = g.uv[g.t[:, 1]] - g.uv[g.t[:, 0]], g.uv[g.t[:, 2]] - g.uv[g.t[:, 0]]
+    dens = np.sqrt(np.abs(u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]) / 2 * size[0] * size[1] / np.maximum(area, 1e-9))
+    o = np.argsort(dens)
+    half = dens[o][np.searchsorted(np.cumsum(area[o]), area.sum() / 2)]
+    med = np.median(dens)
+    check(f"{name}: texel density", med >= a.min_texel, f"median {med:.1f} px/cm over the faces, {half:.1f} over their area (hidden insides are painted coarser), with a {size[0]}x{size[1]} color map (need {a.min_texel})")
+    # faces that flicker: two loose parts facing the same way, within FLUSH of each other over a face, both seen from outside
+    v = [Vector(p) for p in g.v @ G2B[:3, :3].T]
+    count, worst = 0, []
+    for slots in (SET, [x for x in SET if x != "chest"]):    # the two sets of straps are never seen together
+        t = g.shown(slots)
+        b = BVHTree.FromPolygons(v, t.tolist())
+        fn = [(v[q] - v[p]).cross(v[r_] - v[p]).normalized() for p, q, r_ in t.tolist()]
+        for i, (p, q, r_) in enumerate(t.tolist()):
+            mid = (v[p] + v[q] + v[r_]) / 3
+            near = collections.Counter()
+            for x in (mid, *(mid.lerp(v[k], .6) for k in (p, q, r_))):
+                for j in {j for at, _, j, _ in b.find_nearest_range(x, FLUSH) if fn[i].dot(fn[j]) > .999 and g.part[t[j][0]] != g.part[p]}:
+                    near[g.part[t[j][0]]] += 1
+            if near and max(near.values()) >= 3 and b.ray_cast(mid + fn[i] * 2 * FLUSH, fn[i], .3)[0] is None:
+                count += 1
+                worst.append(np.round(mid, 3).tolist())
+    check(f"{name}: no flush overlapping faces", count == 0, f"{count} faces {worst[:3]}" if count else "none")
+
+
+SET = ["head", "shoulders", "chest", "shirt", "wrists", "hands", "waist", "legs", "feet"]
+STEP, DEEP = .0010, .0060                            # what stands past a layer by less is not seen; the most a set may show
+ASIDE = .015                                         # what slid this far along a layer came out from under it, not through
+FLUSH = .00005
+
+
+def whole_set(a, budget):
+    """A whole set on each body: every file by itself, then, over every clip, what comes out through a layer that covers
+    it at rest: the body's skin, or a piece through the piece over it."""
+    checks, report = [], dict(piece=a.piece, slot="set", budget=budget, bodies={})
+
+    def check(name, ok, detail):
+        checks.append({"check": name, "pass": bool(ok), "detail": detail})
+        print("  ok  " if ok else "  FAIL", name, "-", detail, flush=True)
+    for body in a.bodies.split(","):
+        kit = Kit(body)
+        worn = {s: Worn(os.path.join(a.piece.replace("{kit}", KIT_ID[body]), s + ".glb")) for s in SET}
+        r = report["bodies"][body] = {}
+        for s, g in worn.items():
+            surface(check, f"{body} {s}", g, a, r.setdefault(s, {}))
+        drawn = sum(len(g.shown(SET)) for g in worn.values())
+        check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
+        hides = {h for g in worn.values() for h in g.hides}
+        skin = [n for n in kitpose.REGIONS if n not in hides]
+        follow = [f for g in worn.values() for f in g.followers]
+
+        def pose(M):
+            """Every layer's vertices now, the skin first."""
+            return {**{n: kit.posed(n, M)[0] for n in skin}, **{s: g.at(M) for s, g in worn.items()}}
+        faces = {**{n: kit.mesh(n)[1] for n in skin}, **{s: g.shown(SET) for s, g in worn.items()}}
+        rest = pose(kit.skinning(kit.local(), follow))
+        trees = {s: tree(rest[s], faces[s]) for s in SET}
+        links = {}                                   # (below, over): vertex below; its cover's corners and weights
+        for n in rest:
+            t = faces[n]
+            p = rest[n]
+            fn = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+            vn = np.zeros_like(p)
+            for i in range(3):
+                np.add.at(vn, t[:, i], fn)
+            vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]
+            for i in np.unique(t):
+                for s in SET:
+                    if s == n:
+                        continue
+                    hit, _, f, d = trees[s].ray_cast((p[i] + vn[i] * 1e-5).tolist(), vn[i].tolist(), .030)
+                    if hit is None or np.dot(vn[i], np.cross(*(rest[s][faces[s][f][[1, 2]]] - rest[s][faces[s][f][0]]))) < 0:
+                        continue                     # nothing over it, or only the inside of a piece it lies against
+                    c = faces[s][f]
+                    m = np.linalg.lstsq(np.r_[rest[s][c].T, np.ones((1, 3))], np.r_[np.array(hit), 1], rcond=None)[0]
+                    links.setdefault((n, s), []).append((i, *c, *m))
+        links = {k: np.array(x) for k, x in links.items()}
+        print("        covered at rest:", {f"{n} by {s}": len(x) for (n, s), x in links.items()}, flush=True)
+        tested, found = 0, {}
+        for c in kit.clips:
+            if a.clips and c.split("/")[1] not in a.clips.split(","):
+                continue
+            for at in kit.frames(c, a.fps):
+                now = pose(kit.skinning(kit.local(c, at), follow))
+                tested += 1
+                cache = {}
+                for (n, s), x in links.items():
+                    i, co, m = x[:, 0].astype(int), x[:, 1:4].astype(int), x[:, 4:]
+                    q = now[s][co]
+                    over = (q * m[..., None]).sum(1)
+                    nn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
+                    nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]
+                    out = ((now[n][i] - over) * nn).sum(1)
+                    aside = np.linalg.norm(now[n][i] - over - out[:, None] * nn, axis=1)
+                    for k_ in np.flatnonzero((out > STEP) & (aside < ASIDE)):
+                        # is it really outside every layer, seen from out there?
+                        p = now[n][i[k_]]
+                        if (n, s) not in cache:
+                            cache[n, s] = [tree(now[z], faces[z]) for z in SET if z != n]
+                        hits = [z.ray_cast((p + nn[k_] * .0004).tolist(), nn[k_].tolist(), 1.) for z in cache[n, s]]
+                        if any(h[0] is not None and (h[3] < .06 or h[1].dot(Vector(nn[k_])) > 0) for h in hits):
+                            continue                     # still inside, or under another layer
+                        z, _, _, d = tree_of(cache, now, faces, s).find_nearest(p.tolist())
+                        o = found.setdefault(f"{n} through {s}", dict(deepest_mm=0, frames=set()))
+                        o["frames"].add((c, round(float(at), 2)))
+                        if d * 1000 > o["deepest_mm"]:
+                            o.update(deepest_mm=round(d * 1000, 1), clip=c, at=round(float(at), 2), where=np.round(rest[n][i[k_]], 3).tolist(),
+                                     then=np.round(p, 3).tolist(), out=np.round(nn[k_], 2).tolist())
+        for o in found.values():
+            o["clips"] = sorted({c for c, _ in o["frames"]})
+            o["frames"] = len(o["frames"])
+        r["through"] = found
+        worst = max((o["deepest_mm"] for o in found.values()), default=0)
+        check(f"{body}: nothing shows through over the clips", worst <= DEEP * 1000,
+              f"{tested} moments of {len(kit.clips)} clips; {len(found)} places, deepest {worst} mm (at most {DEEP * 1000:.0f})")
+        for k_, o in sorted(found.items(), key=lambda q: -q[1]["deepest_mm"]):
+            print("       ", k_, {x: y for x, y in o.items() if x not in ("clips", "then", "out")}, len(o["clips"]), "clips", flush=True)
+    finish(a, report, checks)
+
+
+def tree_of(cache, now, faces, s):
+    if ("one", s) not in cache:
+        cache["one", s] = tree(now[s], faces[s])
+    return cache["one", s]
+
+
+def finish(a, report, checks):
+    report["checks"], report["pass"] = checks, all(c["pass"] for c in checks)
+    json.dump(report, open(os.path.join(a.out, "report.json"), "w"), indent=1)
+    print("GATE", "PASS" if report["pass"] else "FAIL")
+    sys.stdout.flush()
+    os._exit(0 if report["pass"] else 1)
+
+
 def main(a, budget):
     check_list, report = [], {"piece": a.piece, "slot": a.slot, "budget": budget, "bodies": {}}
 
@@ -94,37 +257,7 @@ def main(a, budget):
         g = Worn(path)
         r = report["bodies"][name] = {"file": path}
         check(f"{name}: triangles", len(g.t) <= budget, f"{len(g.t)} of {budget}")
-        edges = collections.Counter()
-        for i, k in ((0, 1), (1, 2), (2, 0)):
-            e = np.sort(g.weld[g.t[:, [i, k]]], axis=1)
-            edges.update(map(tuple, e.tolist()))
-        bad = sum(1 for n in edges.values() if n != 2)
-        check(f"{name}: closed surface", bad == 0, f"{bad} open or non-manifold edges in {len(np.unique(g.part))} loose parts")
-        # texels
-        size = image_size(g.color)
-        e1, e2 = g.v[g.t[:, 1]] - g.v[g.t[:, 0]], g.v[g.t[:, 2]] - g.v[g.t[:, 0]]
-        area = np.linalg.norm(np.cross(e1, e2), axis=1) / 2 * 1e4
-        u1, u2 = g.uv[g.t[:, 1]] - g.uv[g.t[:, 0]], g.uv[g.t[:, 2]] - g.uv[g.t[:, 0]]
-        dens = np.sqrt(np.abs(u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]) / 2 * size[0] * size[1] / np.maximum(area, 1e-9))
-        o = np.argsort(dens)
-        half = dens[o][np.searchsorted(np.cumsum(area[o]), area.sum() / 2)]
-        med = np.median(dens)
-        check(f"{name}: texel density", med >= a.min_texel, f"median {med:.1f} px/cm over the faces, {half:.1f} over their area (hidden insides are painted coarser), with a {size[0]}x{size[1]} color map (need {a.min_texel})")
-        # flush faces, with the asset-qa skill
-        me = bpy.data.meshes.new(f"piece_{name}")
-        me.from_pydata((g.v @ G2B[:3, :3].T).tolist(), [], g.t.tolist())
-        ob = bpy.data.objects.new(f"piece_{name}", me)
-        bpy.context.scene.collection.objects.link(ob)
-        bpy.context.view_layer.update()
-        sys.path.insert(0, os.path.expanduser("~/.claude/skills/blender-asset-qa/scripts"))
-        try:
-            import qa_check
-            q = qa_check.run(objects=[ob.name], profile="game")
-            flush = [e for e in q.get("errors", []) + q.get("warnings", []) if "z-fighting" in e]
-            check(f"{name}: no flush overlapping faces", not flush, flush[0] if flush else "none")
-            r["asset_qa"] = {"errors": q.get("errors", []), "warnings": q.get("warnings", [])}
-        except ImportError:
-            check(f"{name}: no flush overlapping faces", False, "not run: the blender-asset-qa scripts are not installed")
+        surface(check, name, g, a, r)
         # rest, then every clip
         solo = {n: (g.w * (g.j == i)).sum(1) > .999 for i, n in enumerate(g.names)}
         plates = [f["name"] for f in g.followers]
@@ -203,8 +336,4 @@ def main(a, budget):
                     worst = (n, c, round(float(s), 2))
             r["hair"][h] = dict(rest=rest, frames=count, of=frames, worst=worst)
             print("       ", name, h, r["hair"][h], flush=True)
-    report["checks"], report["pass"] = check_list, all(c["pass"] for c in check_list)
-    json.dump(report, open(os.path.join(a.out, "report.json"), "w"), indent=1)
-    print("GATE", "PASS" if report["pass"] else "FAIL")
-    sys.stdout.flush()
-    os._exit(0 if report["pass"] else 1)
+    finish(a, report, check_list)

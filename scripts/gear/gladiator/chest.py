@@ -131,6 +131,7 @@ def parts(dense, b):
     near = cKDTree(np.concatenate([x.at(g[:, 0], g[:, 1]) for x in (front, back)]))
     for q in soft:                                                            # the vest's top stays under the plates
         held(q, plate_ride(b), lambda p: smooth(near.query(p)[0], .050, .014))
+        held(q, {"pelvis": 1.}, lambda p: .9 * smooth(p[:, 2], 1.165, 1.115))      # and its hem under the belt, as the shirt's
     # over the shoulders, front plate to back plate
     for m, n in ((1, "l"), (-1, "r")):
         p, o = shoulder_line(b, (front, back), .104 * m)
