@@ -302,10 +302,12 @@ pub fn paint_storm(dir: V3) -> V3 {
         // Two decks: a broad one that never opens, and lower torn rags under
         // it that run with the wind, out of the west.
         let k = 2.0 / (climb + 0.17);
-        let (x, y) = (dir.0 * k, dir.2 * k);
-        let wx = fbm(x * 0.5 + 3.0, y * 0.5, 3, 131) - 0.5;
-        let wy = fbm(x * 0.5, y * 0.5 + 19.0, 3, 137) - 0.5;
-        let (x, y) = (x + wx * 1.3, y + wy * 1.3);
+        let (flat_x, flat_y) = (dir.0 * k, dir.2 * k);
+        let wx = fbm(flat_x * 0.5 + 3.0, flat_y * 0.5, 3, 131) - 0.5;
+        let wy = fbm(flat_x * 0.5, flat_y * 0.5 + 19.0, 3, 137) - 0.5;
+        // Bent only a little, the rags less: more folds the noise over
+        // itself, which shows as rings one inside the other.
+        let (x, y) = (flat_x + wx * 0.6, flat_y + wy * 0.6);
         let fade = smoothstep(0.0, 0.14, up);
         let deck = fbm(x * 0.55, y * 0.75, 6, 141);
         let belly = smoothstep(0.40, 0.68, deck);
@@ -318,7 +320,8 @@ pub fn paint_storm(dir: V3) -> V3 {
             pale,
             smoothstep(0.01, 0.09, edge) * (0.12 + 0.38 * west) * fade,
         );
-        let rags = fbm(x * 0.9 + 40.0, y * 2.1, 6, 151);
+        let (x, y) = (flat_x + wx * 0.3, flat_y + wy * 0.3);
+        let rags = fbm(x * 0.9 + 40.0, y * 1.5, 6, 151);
         let torn = smoothstep(0.52, 0.70, rags) * smoothstep(0.03, 0.2, up);
         let rag = V3::of(palette::NIGHT_4).lerp(V3::of(palette::NIGHT_8), 0.2 + 0.5 * west);
         color = color.lerp(rag, torn * 0.6);

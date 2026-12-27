@@ -85,7 +85,9 @@ const LAMP_RANGE: f32 = 15.0;
 const COLD_LUMENS: f32 = 70_000.0;
 const COLD_RANGE: f32 = 15.0;
 const COLD: crate::palette::Swatch = crate::palette::SKY_6;
-/// Lights farther than this from the camera are off.
+/// Lights farther than this from the camera are off. An arena map's own
+/// fires, like its flames, are never too far: there are few, all of it is in
+/// view at once, and one that came on in a fight would be seen to.
 const LIGHT_REACH: f32 = 75.0;
 
 /// The particle mesh drawn for a marked node, its child.
@@ -214,11 +216,13 @@ fn light(
 
 /// Redraws every fire near the camera and flickers its light. Runs after
 /// transform propagation, so the flames face this frame's camera.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     time: Res<Time>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
     nodes: Query<&GlobalTransform, Without<Flames>>,
+    parents: Query<&ChildOf>,
+    venue: Query<(), With<crate::venue::VenueEntity>>,
     mut flames: Query<(&Flames, &ChildOf, &mut Visibility)>,
     mut lights: Query<(&Firelight, &ChildOf, &mut PointLight, &mut Visibility), Without<Flames>>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -227,12 +231,13 @@ pub(crate) fn draw(
         return;
     };
     let t = time.elapsed_secs_wrapped();
+    let of_a_map = |node: Entity| parents.iter_ancestors(node).any(|at| venue.contains(at));
     for (flame, child_of, mut visibility) in &mut flames {
         let Ok(node) = nodes.get(child_of.parent()) else {
             continue;
         };
         let origin = node.translation();
-        let near = origin.distance(eye) < flame.kind.reach();
+        let near = origin.distance(eye) < flame.kind.reach() || of_a_map(child_of.parent());
         let next = if near {
             Visibility::Inherited
         } else {
@@ -264,7 +269,7 @@ pub(crate) fn draw(
         let Ok(node) = nodes.get(child_of.parent()) else {
             continue;
         };
-        let near = node.translation().distance(eye) < LIGHT_REACH;
+        let near = node.translation().distance(eye) < LIGHT_REACH || of_a_map(child_of.parent());
         let next = if near {
             Visibility::Inherited
         } else {
@@ -541,6 +546,42 @@ fn hash(a: u32, b: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Nothing of a map's comes on as the camera nears it; the hub's still
+    /// rest when far.
+    #[test]
+    fn a_maps_fires_burn_across_the_whole_of_it() {
+        use bevy::ecs::system::RunSystemOnce;
+        let mut world = World::new();
+        world.init_resource::<Time>();
+        world.init_resource::<Assets<Mesh>>();
+        world.spawn((Camera3d::default(), GlobalTransform::default()));
+        let mut lamp = |map: bool| {
+            let model = world.spawn_empty().id();
+            if map {
+                world.entity_mut(model).insert(crate::venue::VenueEntity);
+            }
+            let far = GlobalTransform::from_xyz(96.0, 0.0, 0.0);
+            let node = world.spawn((far, ChildOf(model))).id();
+            let light = light(Kind::Lamp, 0, crate::palette::GOLD_3, LAMP_RANGE, 0.0);
+            let light = world.spawn((light, ChildOf(node))).id();
+            let flames = Flames {
+                kind: Kind::Candle,
+                seed: 1,
+                mesh: Handle::default(),
+            };
+            let flames = world
+                .spawn((flames, Visibility::Hidden, ChildOf(node)))
+                .id();
+            [light, flames]
+        };
+        let (map, hub) = (lamp(true), lamp(false));
+        world.run_system_once(draw).unwrap();
+        for (lit, off) in map.into_iter().zip(hub) {
+            assert_eq!(world.get::<Visibility>(lit), Some(&Visibility::Inherited));
+            assert_eq!(world.get::<Visibility>(off), Some(&Visibility::Hidden));
+        }
+    }
 
     #[test]
     fn marked_nodes_name_their_kind() {

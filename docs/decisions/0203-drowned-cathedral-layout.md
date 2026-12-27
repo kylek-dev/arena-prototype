@@ -1,6 +1,6 @@
-# ADR 0203: The Drowned Cathedral as a grey layout
+# ADR 0203: The Drowned Cathedral
 
-Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); built in grey, sizes and look pending the user's playtest. Not in the queue. Rules, protocol and combat numbers unchanged by this record.
+Date: 2026-12-25. Status: accepted in principle at the user's request 2026-12-25 (they approved the plan); sizes, the eight columns and the low bell accepted by the user 2026-12-27 after walking the grey map; the look (below) pending the user's review. Not in the queue until they accept it. Rules, protocol and combat numbers unchanged by this record.
 
 ## Context
 
@@ -43,6 +43,17 @@ Casts refused or broken by cover are about eleven times as many for Riftcallers 
 
 None of the shares after the change is further from half than chance allows (at most 1.5 standard deviations).
 
+## The look, 2026-12-27
+
+- **A scene file per map** (`assets/arenas/<map>/scene.json`, `arena_scene.rs`): models, light, sky, fog, lamps, window, water and rain. It comes and goes with the map's package (ADR 0201). A model says which grey parts of the shell it `replaces`; what stops bodies and the camera stays the shell's. The hub and the Colosseum have none and keep their looks.
+- **Built from code** (`scripts/arenas/`), with the hub's stonework, texture sets, baked shade and coplanar check. The window, floor, bell, stains and weed wear the user's own Gemini pictures; nothing was bought or generated for it.
+- **The opening is cut to the glass**, 8.91 m wide and 24 m high, not the 13 m of the plan: the picture is never stretched.
+- **Drawn heights** (`arena_scene/ground.rs`): a table every 25 cm lowers or raises bodies and ground marks by -12 to +3 cm, so feet stand in the water and on the slabs. The rules, server, ranges and sight stay flat and never see it. Marks never lie under the water.
+- **The reflection is worked out, not rendered** (`flood.wesl`): each pixel follows its mirrored ray to the glass, a cover, a wall, a fire or the sky. Both builds draw the same.
+- **No ring for a body the viewer is not shown.** Rings start only from bodies this client draws. There are no footstep sounds in arenas.
+- **Weather, Full or Reduced,** in the graphics settings. Reduced takes the rain inside the arena away and nothing that decides a fight; without a choice it follows the system's reduced motion.
+- **Light** aims at the look the user chose for arenas on 2026-12-27 (look E of the arena study): a stronger tone curve in arenas only, a dark calm floor, soft shade at the foot of walls and columns, warm fires in cool shade.
+
 ## Open
 
-Weather and its Reduced setting, real shapes, water, light and sound come with the art. The plan also asks for the sides to be drawn at random once the window's light makes them differ.
+The user's review of the look in the game. The plan also asks for the sides to be drawn at random once the window's light makes them differ.

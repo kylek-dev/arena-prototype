@@ -1,7 +1,7 @@
 """Builds an arena map's models with the hub's building script.
 
     ~/dev/blender-5.3/blender -b --factory-startup \
-        --python scripts/arenas/build_arena.py -- <map>/<part> ... [--fast]
+        --python scripts/arenas/build_arena.py -- <map>/<part> ... [--fast] [--no-review]
 
 A part is a design function and a spec, as in
 `scripts/hub/build_procedural_building.py` (whose stonework, texture sets,
@@ -10,11 +10,14 @@ modules below. Blender axes: x east, y NORTH (the game's -z), z up; the
 origin is the middle of the arena's floor, unless a part is placed many
 times (a column), when it is the middle of its own foot. Writes
 `assets/arenas/<map>/models/<part>.glb`, `models.json` beside it, and
-textures to `assets/arenas/<map>/models/textures/`.
+textures to `assets/arenas/<map>/models/textures/`, but for those the hub's
+models wear too: these are read from the hub's folder.
 
 Beyond the hub's spec, a part may have `after`: a function (obj, rows) run
 when the faces have their textures laid, to lay some of them otherwise (one
 picture over a whole window, stone running on round a shaft).
+
+`--no-review` bakes at full size without the hub's review pictures.
 
 A map's own texture sets are in `assets/arenas/<map>/textures/sets.json`,
 in the format of the hub's library, and are named like the library's.
@@ -33,6 +36,25 @@ import build_procedural_building as hub  # noqa: E402
 import share_textures  # noqa: E402
 
 MAP_SURFACES = hub.map_surfaces
+SHARE = share_textures.share
+HUB_TEXTURES = ROOT / "assets/hub/models/textures"
+
+
+def share(path):
+    """Moves a model's images out of it as the hub's are, and points those
+    the hub has too at the hub's file, so each is in memory once. The hub's
+    script then deletes the copy, as one no model uses."""
+    names = SHARE(path)
+    doc, binary = share_textures.read_glb(path.read_bytes())
+    for image in doc.get("images", []):
+        name = Path(image["uri"]).name
+        if (HUB_TEXTURES / name).exists():
+            image["uri"] = f"../../../hub/models/textures/{name}"
+    path.write_bytes(share_textures.write_glb(doc, binary))
+    return names
+
+
+share_textures.share = share
 
 # Each map's modules; every module has PARTS = {part: spec}.
 MAPS = {"drowned-cathedral": ["cathedral_church", "cathedral_floor", "cathedral_bell"]}
@@ -75,6 +97,8 @@ hub.make_materials = make_materials
 def main():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     wanted = [a for a in argv if not a.startswith("--")]
+    if "--no-review" in argv:
+        hub.review = lambda *_, **__: None
     for name, modules in MAPS.items():
         asked = [w.split("/", 1)[1] for w in wanted if w.startswith(f"{name}/")]
         if wanted and not asked:

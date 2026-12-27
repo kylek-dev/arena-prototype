@@ -234,7 +234,7 @@ Vicic's Church Bells, which is not itself used. No generated sound.
 | Sound | Made from, SHA-256 | Game-ready (Ogg), SHA-256 |
 | --- | --- | --- |
 | `ambience/rain` | `city-rain.wav`, `b91da0359fda43028cded0b18f9f3f4fc8fb1204144a70878658b322116ae9c1` | `164f2b8589b2df1b6b725c53588cdd3b69193492744d79b8431599edd7c07d2e` |
-| `ambience/lapping` | `glacial-lake.wav`, `e3dcabb59adca22f2dbf8f281e66c681e5e96003f9f850e1c5b8218ab2b7d016` | `d0832a47a07512fb7242a2d019a0cd86c2cac1e1ddaa7e963c3e6e23606a48bc` |
+| `ambience/lapping` | `glacial-lake.wav`, `e3dcabb59adca22f2dbf8f281e66c681e5e96003f9f850e1c5b8218ab2b7d016` | `3bd9d2d99ff516e421c7225487d10577005f93aa6664ce1e1bad437ede4dfa89` |
 | `ambience/thunder-1` | `thunder-rumble.wav`, `d85cd25e0877ade4939f50f8f4e046b9b94e15e7f4636824066e92cffd366a8b` | `9d9c98338d0968ed4e2e00f4425d44111b9d3e9497380bb0a283503cb6869da6` |
 | `ambience/thunder-2` | `texas-thunder.wav`, `f2ae2e6e3ffbeb7fecd5d9cdf2feee67cdc3a5c8d564cab96f28e5808ae5d638` | `0db844ee62f31f5eaa28c073b8b89c6656c13e3d668fc29ba6c2e3980f00d402` |
 | `ambience/thunder-3` | `texas-thunder.wav`, `f2ae2e6e3ffbeb7fecd5d9cdf2feee67cdc3a5c8d564cab96f28e5808ae5d638` | `d59cc89b2533c98737cf030e1c08be55001d47d60df47df68b4b317174181026` |
@@ -730,6 +730,11 @@ every file from them, and nothing else goes in:
 | `bell-band.jpg`, `-normal`, `-data` | bell-band-1 | cropped between the two rims, edges evened left to right, one cut-off star tip painted out from the bronze beside it; normals, roughness and metal from the colours |
 | `waterline.png` | decal-waterline-1 | six stains taken off their white, darkened for black stone, faded at the ends, a ruled pale line in two of them closed over |
 | `weed.png` | weed-loose-1, weed-loose-3 | forty pieces cut off their magenta, its glow taken out of the colours, darkened, each in a cell of its own |
+
+`arenas/drowned-cathedral/models/bell.glb` is built from code
+(`scripts/arenas/cathedral_bell.py`): the bell in `bell-bronze` and
+`bell-band`, the slabs round it in `drowned-floor`, with `waterline` and `weed`
+on them, and the hub's `plain-stone` (broken edges) and `yard-ground` (rubble).
 
 ## Procedural scenery textures (2026-12-01)
 

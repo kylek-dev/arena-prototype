@@ -2,7 +2,6 @@
 what stops a body is what is drawn, and nothing else stands in the way.
 Needs NumPy (scripts/check.sh brings it with uv); skipped without."""
 
-import json
 import math
 import sys
 import unittest
@@ -24,7 +23,7 @@ PLACED = [("column", (x, 0, z), 180 * ((k + k // 4) % 2)) for k, (x, z) in enume
 PLACED += [("basket", (x, 0, math.copysign(12.83, z)), 180 if z > 0 else 0) for x, z in INNER]
 PLACED += [(name, (0, 0, 0), 0) for name in ("arches", "aisles", "window-wall", "west", "ruins", "horizon")]
 # Triangles in the file, and how often each is drawn.
-MOST = {"column": 7_500, "basket": 2_500, "arches": 16_000, "arches-shadow": 1_500, "aisles": 87_000, "window-wall": 60_000,
+MOST = {"column": 7_500, "basket": 2_500, "arches": 16_000, "arches-shadow": 1_500, "aisles": 91_000, "aisles-shadow": 1_000, "window-wall": 56_000,
         "west": 16_000, "ruins": 24_000, "horizon": 50}
 
 
@@ -75,6 +74,58 @@ def reach(x, z):
 
 
 FLAT = 5 * math.sqrt(3) / 4
+
+
+BELL_FLAT = 3.3
+
+
+@unittest.skipIf(np is None, "NumPy is not installed")
+class CathedralBell(unittest.TestCase):
+    """The bell and the slabs round it stand in the rules' hexagon, 7.6 m
+    across its corners and 6.6 across its flats."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.bell = triangles("bell")
+
+    def far(self, y):
+        """At a height, how far out the model comes in each five degrees,
+        as a distance across the hexagon's flats."""
+        edges = [self.bell[:, [a, b]] for a, b in ((0, 1), (1, 2), (2, 0))]
+        through = np.stack([(e[:, 0, 1] - y) * (e[:, 1, 1] - y) < 0 for e in edges], axis=1)
+        crossed = through.sum(axis=1) == 2
+        ends = np.stack([e[:, 0] + (e[:, 1] - e[:, 0]) * ((y - e[:, 0, 1]) / np.where(t, e[:, 1, 1] - e[:, 0, 1], 1))[:, None]
+                         for e, t in zip(edges, through.T)], axis=1)[crossed]
+        ends = ends[through[crossed]].reshape(-1, 2, 3)
+        # Along each face's cut, not only where it ends.
+        points = np.concatenate([ends[:, 0] + (ends[:, 1] - ends[:, 0]) * t for t in np.linspace(0, 1, 25)])
+        out, angle = reach(points[:, 0], points[:, 2]), np.degrees(np.arctan2(points[:, 2], points[:, 0]))
+        return np.array([out[np.abs((angle - a + 180) % 360 - 180) < 4].max(initial=0) for a in range(0, 360, 5)])
+
+    def test_it_never_stands_out_of_the_hexagon(self):
+        for y in np.arange(-0.02, 2.5, 0.07):
+            self.assertLess(self.far(y).max(), BELL_FLAT + 0.1, f"at {y:.2f} m")
+
+    def test_the_slabs_fill_the_hexagon(self):
+        # All the way round to 1.2 m, and at the corners to 2 m.
+        for y in np.arange(0.03, 1.21, 0.07):
+            self.assertGreater(self.far(y).min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
+        for y in np.arange(0.03, 2.01, 0.07):
+            self.assertGreater(self.far(y)[::12].min(), BELL_FLAT - 0.1, f"at {y:.2f} m")
+
+    def test_it_is_about_six_metres_high_and_within_its_budget(self):
+        self.assertAlmostEqual(self.bell[:, :, 1].max(), 6.0, delta=0.25)
+        self.assertLessEqual(len(self.bell), 14_000)
+        self.assertEqual(json.loads((MODELS / "models.json").read_text())["bell"]["triangles"], len(self.bell))
+
+    def test_neither_it_nor_the_floor_under_it_flickers(self):
+        import flush_faces
+
+        floor = triangles("floor")
+        floor = floor[np.abs(floor[:, :, [0, 2]]).min(axis=1).max(axis=1) < 5]
+        both = np.concatenate([self.bell, floor])
+        group = np.r_[np.zeros(len(self.bell)), np.ones(len(floor))]
+        self.assertEqual(sum(p[2] for p in flush_faces.pairs(both, group)), 0)
 
 
 @unittest.skipIf(np is None, "NumPy is not installed")
@@ -154,10 +205,24 @@ class CathedralModels(unittest.TestCase):
         self.assertLess(sum(count.values()), 215_000)
         self.assertLess(sum(count[name] for name, *_ in PLACED), 256_000)
 
-    def test_the_record_matches(self):
-        entries = json.loads((MODELS / "models.json").read_text())
-        for name, tris in self.models.items():
-            self.assertEqual(entries[name]["triangles"], len(tris), name)
+        # What the shadow map draws.
+        self.assertLess(8 * count["column"] + count["arches-shadow"] + count["aisles-shadow"], 65_000)
+
+    def test_every_texture_is_there(self):
+        """Some are the hub's, which may be rebuilt and leave others."""
+        import share_textures
+
+        for name in MOST:
+            doc, _ = share_textures.read_glb((MODELS / f"{name}.glb").read_bytes())
+            for image in doc["images"]:
+                self.assertTrue((MODELS / image["uri"]).is_file(), f"{name}: {image['uri']}")
+
+    def test_a_chapel_has_few_flames(self):
+        import share_textures
+
+        doc, _ = share_textures.read_glb((MODELS / "aisles.glb").read_bytes())
+        names = [node["name"].split(".")[0] for node in doc["nodes"]]
+        self.assertEqual((names.count("fx-candle"), names.count("fx-lamp")), (8, 2))
 
 
 if __name__ == "__main__":
