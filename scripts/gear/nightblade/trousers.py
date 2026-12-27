@@ -86,18 +86,18 @@ def parts(dense, b):
     q = guard_outline()
     swell = lambda u, v: GUARD + .0030 * smooth(v, .66, .61) + .0025 * np.exp(-((v - .73) / .06) ** 2)
     side += ride([panel("thigh_guard", g, q, dense, PLUM, swell, relief=hide_relief(3, .8, .055, extra=scars), r=.012, step=.032),
-                  binding("thigh_guard_bind", g, q, dense, swell, r=.012, pieces=3)]
+                  binding("thigh_guard_bind", g, q, dense, swell, r=.012, step=.032, pieces=3)]
                  + studs("thigh_stud", g, [g.trace([p], off=GUARD)[0] for p in ((6.6, 75.4), (8.5, 66.9))] + [g.trace([p], True, GUARD)[0] for p in ((18.9, 76.6), (18.0, 67.6))], dense, swell), thigh)
     u0, u1 = g.by_x(.062, .755), g.by_x(.176, .77, True)
     for i, (z, zo) in enumerate(((.752, .772), (.664, .680))):
         a, e = g.by_x(.075, z), g.by_x(.170, zo, True) - 2 * np.pi * g.R
-        side += ride([ribbon(f"thigh_strap_{i}", g, lambda x, a=a, e=e, z=z, zo=zo: np.c_[a + (e - a) * x, z + (zo - z) * smooth(x, .25, 1)], .030, dense, PLUM, .0032, low=13, pieces=1)], thigh)
+        side += ride([ribbon(f"thigh_strap_{i}", g, lambda x, a=a, e=e, z=z, zo=zo: np.c_[a + (e - a) * x, z + (zo - z) * smooth(x, .25, 1)], .030, dense, PLUM, .0046, low=13, pieces=1)], lambda p: skinned(p, b, ["Trunks", "Body_Knees"]))
     q = knee_outline(56 if dense else 18)
     d = dome(q, .008)
     k_ = lambda u, v: .0056 + d(u, v) - .0060 * smooth(v, .485, .462)
     joint = {"calf_l": 1 - KNEE, "thigh_l": KNEE}
     side += ride([panel("knee", g, q, dense, PLUM, k_, relief=hide_relief(5, .8, .05, extra=scars), r=0, step=.026),
-                  binding("knee_bind", g, q, dense, k_, r=0, step=.026, proud=.0020)], joint)
+                  binding("knee_bind", g, q, dense, k_, r=0, step=.026, proud=.0013)], joint)
     a, e = g.by_x(.165, .535), g.by_x(.090, .535) + 2 * np.pi * g.R
-    side += ride([ribbon("knee_strap", g, lambda x: np.c_[a + (e - a) * x, .540 - .010 * np.sin(np.pi * x)], .026, dense, PLUM, .0032, low=13, pieces=1)], joint)
+    side += ride([ribbon("knee_strap", g, lambda x: np.c_[a + (e - a) * x, .540 - .010 * np.sin(np.pi * x)], .026, dense, PLUM, .0046, low=13, pieces=1)], lambda p: skinned(p, b, ["Trunks", "Body_Knees", "Body_Calves"]))
     return out + side + mirrored(side)

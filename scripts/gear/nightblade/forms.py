@@ -51,6 +51,9 @@ def last():
     x = (smooth(z, .022, .05) * smooth(z, .20, .15))[:, None, None]
     G = w.G.copy()
     G[..., :2] = gaussian_filter(G[:, :-1, :2], (7, 11, 0), mode=("nearest", "wrap", "nearest"))[:, np.r_[0:w.nu, 0]] * x + G[..., :2] * (1 - x)
+    f = smooth(-G[..., 1], .02, .11) * smooth(z, .15, .08)[:, None]                  # a slimmer toe
+    m = .15
+    G[..., 0] = m + .002 * f + (G[..., 0] - m) * (1 - .10 * f)
     c = G[:, :-1, :2].mean(1, keepdims=True)
     G[..., :2] = c + (G[..., :2] - c) * (1 + .045 * x)
     g = np.concatenate([G[:, -1 - w.pad:-1], G, G[:, 1:1 + w.pad]], 1)

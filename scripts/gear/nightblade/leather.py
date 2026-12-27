@@ -22,8 +22,8 @@ from smithkit import fbm, noise, smooth
 
 # the smith's kit's seven material numbers, worn differently here (paint_hide.py paints them), and an eighth
 SILVER, BINDING, CHARCOAL, PLUM, BLACK, THREAD, SASH, TROUSER = range(8)
-BIND = .0105                                     # the gray binding's width, on every edge
-PROUD = .0014                                    # how far it stands off
+BIND = .0072                                     # the gray binding's width, on every edge
+PROUD = .0009                                    # how far it stands off
 STUD = .0090                                     # the one stud
 lin = lambda n: np.linspace(0, 1, n)
 
@@ -195,8 +195,9 @@ def binding_relief(P, n, along, q):
     st = np.exp(-((q - .80) / .075) ** 2)
     hole = st * np.exp(-((((along / step) % 1) - .5) / .13) ** 2)
     pinch = np.exp(-((((along / step) % 1) - .5) / .30) ** 2) * smooth(q, .2, .8)
-    h = .00050 * fbm(P, .010, 41, 3) - .00030 * pinch - .0005 * hole + .00035 * noise(P, .03, 42)
-    return h, dict(edge=np.exp(-((q - .12) / .30) ** 2), hole=.8 * hole, pull=.5 * st + .4 * np.exp(-((q - 1) / .1) ** 2))
+    h = .00045 * fbm(P, .010, 41, 3) - .00022 * pinch - .0005 * hole + .00045 * noise(P, .03, 42)
+    rub = .35 + .9 * smooth(noise(P, .045, 43) + .5 * noise(P, .014, 44), -.25, .55)          # by stretches, not evenly
+    return h, dict(edge=rub * np.exp(-((q - .12) / .30) ** 2), hole=.8 * hole, pull=.5 * st + .4 * np.exp(-((q - 1) / .1) ** 2))
 
 
 # ---- parts ----
@@ -244,11 +245,11 @@ def section(width, proud, thick, dense):
     """The binding's section: (metres in from the edge, metres off the face), going round."""
     under = -thick - .0010
     if not dense:
-        return np.array([(width, -.0006), (width * .84, proud), (width * .10, proud), (-.0022, under * .45), (width * .30, under - .0008)])
+        return np.array([(width, -.0004), (width * .88, proud), (-.0012, proud * .5), (width * .35, under - .0006)])
     a = np.linspace(0, 2 * np.pi, 40, endpoint=False) + .3
     c, s = np.cos(a), np.sin(a)
-    x, y = np.sign(c) * np.abs(c) ** .6, np.sign(s) * np.abs(s) ** .6
-    x = width / 2 * (1 + x) * (1 + .0022 / width) - .0022
+    x, y = np.sign(c) * np.abs(c) ** .5, np.sign(s) * np.abs(s) ** .32          # flat, its edges only broken
+    x = width / 2 * (1 + x) * (1 + .0012 / width) - .0012
     return np.c_[np.where(y < 0, np.minimum(x, width * .8), x), np.where(y > 0, y * proud, -y * under)]
 
 

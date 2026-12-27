@@ -50,8 +50,8 @@ def parts(dense, b):
                                 ("guard_top", TOP_EDGE, top, [.004, .03, .016, .05, .05, .05, .016, .03, .004, .05, .05, .05], [(1.02, .080), (.86, .012), (-1.04, .082)])):
         s = droop() if off is low else cap()
         q = np.array(e) * [R, 1]
-        p = [panel(name, s, q, dense, PLUM, off, relief=hide_relief(len(e) + len(name), .8, .05, extra=scars), r=r, step=.028),
-             binding(name + "_bind", s, q, dense, off, r=r, step=.022, width=.0110, proud=.0016, span=(0, 8), pieces=2)]
+        p = [panel(name, s, q, dense, PLUM, off, relief=hide_relief(len(e) + len(name), .8, .05, extra=scars), r=r, step=.015),
+             binding(name + "_bind", s, q, dense, off, r=r, step=.015, width=.0076, proud=.0010, span=(0, 8), pieces=2)]
         if name == "guard_top":
             p += studs("guard_stud", s, [(a * R, v) for a, v in st], dense, off)
         out += ride(p, {name + "_l": 1.})

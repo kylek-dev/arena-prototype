@@ -37,7 +37,7 @@ def parts(dense, b):
     q, r = outline(), np.full(16, .010)
     r[[0, 8]] = 0
     out.append(panel("guard", s, q, dense, PLUM, face, relief=hide_relief(43, .7, .045), r=r, step=.026))
-    out.append(binding("guard_bind", s, q, dense, face, r=r, step=.030, width=.0095, pieces=2))
+    out.append(binding("guard_bind", s, q, dense, face, r=r, step=.026, width=.0066, pieces=2))
     line = lambda x: np.c_[np.full(np.shape(x), OUT * R), .030 + .228 * np.asarray(x, float)]
     out.append(ribbon("channel", s, line, .0135, dense, BLACK, lambda x, y: face(np.full(x.shape, OUT * R), .030 + .228 * x) + .0040 - .0036 * np.abs(2 * x - 1) ** 12, thick=.0075, low=7, across=3, crown=.0014,
                       relief=lambda p, n, d: (.0003 * fbm(p, .008, 17, 3) - .0008 * np.exp(-((d - .0032) / .0008) ** 2), dict(dish=.5 + .5 * noise(p, .004, 18))), pieces=1))

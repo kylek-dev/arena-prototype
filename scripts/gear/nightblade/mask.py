@@ -49,7 +49,7 @@ def parts(dense, b):
     s, q = face(), outline()
     r = np.array([.006, .02, .02, .004, .012, .012, .012, .012, .012, .012, .012, .012, .012, .004, .02, .02])
     out = [panel("mask", s, q, dense, PLUM, off, thick=.0028, relief=hide_relief(51, .7, .03, edge=.0075), r=r, step=.014, fine=.0007, inner=.35)]
-    e = binding("mask_bind", s, q, dense, off, thick=.0028, r=r, step=.018, width=.0058, proud=.0009, pieces=2)
+    e = binding("mask_bind", s, q, dense, off, thick=.0028, r=r, step=.018, width=.0042, proud=.0007, pieces=2)
     e.mat = PLUM
     out.append(e)
     line = lambda x: np.c_[0 * np.asarray(x, float), 1.6505 - .1075 * np.asarray(x, float)]
@@ -57,9 +57,9 @@ def parts(dense, b):
     out += studs("mask_stud", s, [(s.by_x(x, 1.627, off=.006), 1.627) for x in (-.0235, .0235)], dense, off, .0085)
     g = skull()
     for m in (1, -1):
-        up = curve([(m * 1.10 * R, 1.6330), (m * 1.36 * R, 1.6560), (m * 1.66 * R, 1.6850), (m * 2.1 * R, 1.6900), (m * 2.7 * R, 1.6800), (m * np.pi * R, 1.6760)], 60)
+        up = curve([(m * .86 * R, 1.6200), (m * 1.36 * R, 1.6560), (m * 1.66 * R, 1.6850), (m * 2.1 * R, 1.6900), (m * 2.7 * R, 1.6800), (m * np.pi * R, 1.6760)], 60)
         out.append(ribbon(f"mask_strap_{m}", g, up, .0095, dense, PLUM, .0032, thick=.0022, low=14, pieces=1))
-        dn = curve([(m * 1.12 * R, 1.5860), (m * 1.45 * R, 1.5960), (m * 1.85 * R, 1.6160), (m * 2.3 * R, 1.6560), (m * 2.6 * R, 1.6790)], 60)
+        dn = curve([(m * .86 * R, 1.5820), (m * 1.45 * R, 1.5960), (m * 1.85 * R, 1.6160), (m * 2.3 * R, 1.6560), (m * 2.6 * R, 1.6790)], 60)
         out.append(ribbon(f"mask_strap_low_{m}", g, dn, .0080, dense, PLUM, .0030, thick=.0020, low=11, pieces=1))
     return ride(out, {"Head": 1.})
 

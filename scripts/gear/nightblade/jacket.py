@@ -36,7 +36,8 @@ def shell(b):
         neck = smooth(p[:, 2], 1.49, 1.53)
         z = p[:, 2]
         lift = lift + .0030 * smooth(z, 1.155, 1.19) * smooth(z, 1.30, 1.24) - (lift - .0042) * smooth(z, 1.150, 1.115)      # thin under the sash
-        return lift * x + (1 - x) * (.0090 + .0035 * neck)
+        hair = np.exp(-((np.abs(p[:, 0]) - .100) / .035) ** 2 - ((z - 1.355) / .035) ** 2) * (p[:, 1] > .08)      # room for its tips beside the hood
+        return lift * x + (1 - x) * (.0090 + .0035 * neck) + .0045 * hair
     return Shell(b, ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"], keep, off, ease=3)
 
 
@@ -80,11 +81,11 @@ def steps(b):
                 best, side = np.where(ok, d, best), np.where(ok, np.sign(up), side)
             x = best * side
             lie = smooth(x, -.0006, .0010)
-            fade = np.exp(-(np.clip(x, 0, 1) / .022) ** 2)
-            h += .0026 * lie * fade * (best < .049) - .0011 * np.exp(-((x + .0012) / .0014) ** 2)
+            fade = np.exp(-(np.clip(x, 0, 1) / .030) ** 2)
+            h += .0040 * lie * fade * (best < .049) - .0016 * np.exp(-((x + .0012) / .0014) ** 2)
             row = np.exp(-((x - .0065) / .0008) ** 2)
-            h -= .0007 * row
-            edge = np.maximum(edge, np.exp(-((x - .0018) / .0022) ** 2))
+            h -= .0009 * row
+            edge = np.maximum(edge, np.exp(-((x - .0020) / .0026) ** 2))
             pull = np.maximum(pull, np.clip(.9 * np.exp(-((x + .0018) / .0030) ** 2) + .5 * row, 0, 1))
         for l in seams:
             d = cKDTree(l).query(q, distance_upper_bound=.03)[0]
@@ -113,12 +114,12 @@ TRUNK = ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"]
 
 # ---- the hood ----
 # stations round the neck (0 in front, growing to her left): the rim, the outer face's middle and foot, the lining's low edge
-A = np.array([0, .10, .20, .31, .42, .55, .70, .85, 1.0]) * np.pi
-RIM = np.array([(0, -.058, 1.4590), (.052, -.056, 1.4730), (.098, -.036, 1.4970), (.138, -.004, 1.5240), (.158, .040, 1.5350), (.156, .095, 1.5340), (.122, .160, 1.5260), (.066, .198, 1.5180), (0, .209, 1.5140)])
-MID = np.array([(0, -.0615, 1.4530), (.055, -.0615, 1.4650), (.104, -.046, 1.4870), (.154, -.010, 1.5130), (.176, .040, 1.5180), (.174, .105, 1.4900), (.138, .176, 1.4500), (.076, .212, 1.4300), (0, .222, 1.4230)])
-FOOT = np.array([(0, -.0600, 1.4470), (.056, -.0600, 1.4570), (.108, -.044, 1.4730), (.158, -.004, 1.5000), (.174, .045, 1.5060), (.166, .115, 1.4500), (.130, .164, 1.3700), (.086, .182, 1.3050), (0, .189, 1.2800)])
-TOE = np.array([(0, -.0520, 1.4460), (.056, -.0490, 1.4540), (.104, -.030, 1.4650), (.148, .002, 1.4930), (.160, .050, 1.5030), (.148, .108, 1.4400), (.116, .142, 1.3650), (.078, .148, 1.3030), (0, .150, 1.2780)])
-IN = np.array([(0, -.0480, 1.4520), (.046, -.0400, 1.4600), (.074, -.012, 1.4920), (.088, .024, 1.5120), (.092, .060, 1.5140), (.088, .096, 1.5000), (.070, .130, 1.4500), (.038, .148, 1.4350), (0, .150, 1.4300)])
+A = np.array([0, .10, .20, .31, .42, .55, .70, .85, .93, 1.0]) * np.pi
+RIM = np.array([(0, -.058, 1.4590), (.052, -.056, 1.4730), (.098, -.036, 1.4970), (.138, -.004, 1.5240), (.158, .040, 1.5350), (.156, .095, 1.5340), (.122, .160, 1.5260), (.066, .198, 1.5190), (.032, .206, 1.5150), (0, .209, 1.5110)])
+MID = np.array([(0, -.0615, 1.4530), (.055, -.0615, 1.4650), (.104, -.046, 1.4870), (.154, -.010, 1.5130), (.176, .040, 1.5180), (.174, .105, 1.4900), (.134, .176, 1.4520), (.072, .212, 1.4240), (.035, .222, 1.4120), (0, .226, 1.4040)])
+FOOT = np.array([(0, -.0600, 1.4470), (.056, -.0600, 1.4570), (.108, -.044, 1.4730), (.158, -.004, 1.5000), (.174, .045, 1.5060), (.163, .115, 1.4560), (.128, .163, 1.3660), (.081, .185, 1.3000), (.040, .191, 1.2700), (0, .194, 1.2580)])
+TOE = np.array([(0, -.0520, 1.4460), (.056, -.0490, 1.4540), (.104, -.030, 1.4650), (.148, .002, 1.4930), (.160, .050, 1.5030), (.148, .108, 1.4460), (.116, .142, 1.3620), (.075, .148, 1.3000), (.037, .150, 1.2710), (0, .150, 1.2590)])
+IN = np.array([(0, -.0480, 1.4520), (.046, -.0400, 1.4600), (.074, -.012, 1.4920), (.088, .024, 1.5120), (.092, .060, 1.5140), (.088, .096, 1.5000), (.070, .130, 1.4500), (.038, .148, 1.4350), (.018, .150, 1.4310), (0, .150, 1.4300)])
 
 
 def ring_of(P, a):
@@ -144,26 +145,31 @@ def hood_at(a, s):
 
 
 def hood_folds(p, a, s):
-    """Cloth that sags behind her: rolls that hang between the shoulders, and a seam up the middle."""
-    back = smooth(np.cos(a), .55, -.55) * smooth(s, .52, .66) * (1 - smooth(s, .90, .99))
-    z = p[..., 2] - .30 * p[..., 0] ** 2 / .16 * 1.6
-    w = np.sin((z + .006 * noise(p, .08, 91)) / .042 * 2 * np.pi)
-    return back * w, back
+    """Cloth that sags behind her: rolls that run down from both shoulders and meet in the middle, deeper towards the point,
+    and a crease where its two halves are sewn."""
+    back = smooth(np.cos(a), .45, -.55) * smooth(s, .53, .66) * (1 - smooth(s, .93, 1.0))
+    x = p[..., 0]
+    z = p[..., 2] - .62 * (np.sqrt(x ** 2 + .022 ** 2) - .022) + .010 * noise(p, .10, 91) + .05 * x * smooth(p[..., 2], 1.36, 1.46)
+    y = z / .057
+    w = np.sin(2 * np.pi * y)
+    w = np.sign(w) * np.abs(w) ** .8 * (.75 + .5 * noise(p, .07, 92))
+    return back * w, back * np.exp(-(x / .011) ** 2)
 
 
 def hood(dense):
-    na, ns = (900, 260) if dense else (44, 12)
+    na, ns = (1000, 320) if dense else (46, 16)
     a = np.linspace(0, 2 * np.pi, na, endpoint=False)
-    s = lin(ns) if dense else np.array([0, .30, .46, .50, .56, .63, .70, .77, .84, .90, .95, 1.0])
+    a = a + .18 * np.sin(a)                                            # closer together behind, where it folds
+    s = lin(ns) if dense else np.array([0, .30, .46, .50, .55, .60, .645, .69, .735, .78, .82, .86, .90, .935, .97, 1.0])
     AA, SS = np.meshgrid(a, s)
     P = hood_at(AA, SS)
     N = np.cross(np.gradient(np.concatenate([P[:, -1:], P, P[:, :1]], 1), axis=1)[:, 1:-1], np.gradient(P, axis=0))
     N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-12)[..., None]
-    w, back = hood_folds(P, AA, SS)
+    w, crease = hood_folds(P, AA, SS)
     outer = SS > .5
     if (N[-ns // 4, na // 2] @ [0, 1, 0]) < 0:
         N = -N
-    P = P + N * (.0040 * w)[..., None]
+    P = P + N * (.0088 * w - .0035 * crease)[..., None]
     m = k.Mesh()
     attr = {}
     if dense:
@@ -171,9 +177,9 @@ def hood(dense):
         h, attr = hide_relief(81, creases=1., size=.05, edge=0)(P.reshape(-1, 3), N.reshape(-1, 3), np.ones(P[..., 0].size))
         h = h.reshape(SS.shape)
         seam = np.exp(-(np.abs(np.angle(np.exp(1j * (AA - np.pi)))) * .2 / .0014) ** 2) * outer
-        P = P + N * (h - .0013 * seam)[..., None]
+        P = P + N * (h - .0016 * seam)[..., None]
         attr = {x: y.reshape(SS.shape) for x, y in attr.items()}
-        attr["pull"] = np.clip(attr["pull"] + .7 * seam + .4 * np.clip(-w, 0, 1), 0, 1)
+        attr["pull"] = np.clip(attr["pull"] + .7 * seam + .55 * np.clip(-w, 0, 1), 0, 1)
         attr["edge"] = np.clip(attr["edge"] + .4 * np.clip(w, 0, 1), 0, 1)
     i = m.add(P, **{x: np.ravel(y) for x, y in attr.items()}).reshape(SS.shape)
     ls = k.lengths(P, 0)
@@ -201,7 +207,7 @@ def hood(dense):
     E /= np.linalg.norm(E, axis=1)[:, None]
     n = np.cross(tan, E)
     n *= np.sign((n * (R - ring_of(IN, a))).sum(1))[:, None]
-    q = bound("hood_bind", R, n, E, dense, thick=.004, width=.0125, proud=.0020, pieces=3, group="hood_bind")
+    q = bound("hood_bind", R, n, E, dense, thick=.004, width=.0085, proud=.0012, pieces=3, group="hood_bind")
     return p + [q]
 
 
@@ -227,7 +233,7 @@ def flare(u, v):
     a = u / hips()[1].R
     side = np.interp(v, [.79, .845, .90, .95, .995, 1.02], [.0560, .0440, .0270, .0165, .0112, .0040])
     level = .78 + .22 * np.sin(np.clip(np.abs(a), 0, np.pi)) ** 2
-    return side * level + .0030 * np.sin(6 * a + .8) * smooth(v, .98, .86)
+    return side * level + (.0052 * np.sin(7 * a + .8 + .9 * np.sin(2 * a)) + .0024 * np.sin(13 * a + 2)) * smooth(v, .99, .82) ** 1.3
 
 
 def tails():
@@ -239,6 +245,27 @@ def tails():
     m = l[::-1] * [-1, 1]
     m[:, 0] += 2 * np.pi * f.R
     return np.r_[l, m]
+
+
+def swing(p):
+    """Lower down the tails go with the thigh under them, as its guard does: a lifted knee takes the front along. Behind
+    they hang, and give way to both legs alike."""
+    x, y, z = p.v.T
+    front = smooth(y, .135, .055)
+    w = smooth(z, .985, .875) * smooth(np.abs(x), .015, .075) * front
+    b = (1 - front) * .55 * smooth(z, 1.0, .82)
+    both = {n: p.carry.get(f"thigh_{n}", 0) for n in "lr"}
+    m = .5 + .5 * np.sign(x) * smooth(np.abs(x), 0, .17)
+    rest = 1 - sum(both.values())
+    p.carry["pelvis"] = p.carry.get("pelvis", 0) * front + (1 - front) * (1 - b)
+    for n in list(p.carry):
+        if n != "pelvis":
+            p.carry[n] = p.carry[n] * front + (1 - front) * b * ({"thigh_l": m, "thigh_r": 1 - m}.get(n, 0))
+    for n in p.carry:
+        p.carry[n] = p.carry[n] * (1 - w)
+    for n, m in (("thigh_l", x > 0), ("thigh_r", x < 0)):
+        p.carry[n] = p.carry.get(n, 0) + w * m
+    return p
 
 
 def tail_seams(p, n, d):
@@ -255,7 +282,7 @@ def parts(dense, b):
     for r in s.rims():
         c = s.v[r].mean(0)
         if c[2] > 1.45:
-            out.append(skinned(bind_edge("collar", s, r, dense, .0088), b, ["Body_Neck", "Body_Chest", "Body_Shoulders"]))
+            out.append(skinned(bind_edge("collar", s, r, dense, .0066), b, ["Body_Neck", "Body_Chest", "Body_Shoulders"]))
         elif abs(c[0]) > .12:
             out.append(skinned(bind_edge("armhole" + ("_l" if c[0] > 0 else "_r"), s, r, dense, .008, .0006, pieces=1), b, TRUNK))
             out[-1].mat = CHARCOAL
@@ -263,7 +290,7 @@ def parts(dense, b):
     skin = lambda q: skinned(q, b, ["Body_Chest", "Body_Abdomen", "Trunks"])
     t = coat()
     line = t.trace(curve(CLOSE, 60))
-    out.append(skin(ribbon("closure", t, line, .0125, dense, BINDING, .0026, thick=.0060, low=16, across=2, relief=flat_binding, pieces=1)))
+    out.append(skin(ribbon("closure", t, line, .0088, dense, BINDING, .0022, thick=.0056, low=16, across=2, relief=flat_binding, pieces=1)))
     for i, ((x, z), slope) in enumerate(BUCKLES):
         u, z = float(t.by_x(x / 100, z / 100)), z / 100
         # level at her side, rising to the buckle
@@ -288,16 +315,16 @@ def parts(dense, b):
         out += q
     out += [hood_ride(p, b) for p in hood(dense)]
     f, q = hips()[1], tails()
-    _belt_hang = lambda p: __import__("belt").hang(p, b)
+    _belt_hang = lambda p: swing(__import__("belt").hang(p, b))
     out.append(_belt_hang(panel("tails", f, q, dense, CHARCOAL, flare, thick=.0034, step=.044, relief=hide_relief(91, 1., .055, extra=tail_seams), r=.004, fine=.0013)))
-    out.append(_belt_hang(binding("tails_bind", f, q, dense, flare, thick=.0034, r=.004, width=.0135, step=.034, span=(0, len(q) - 1), pieces=5)))
+    out.append(_belt_hang(binding("tails_bind", f, q, dense, flare, thick=.0034, r=.004, width=.0090, step=.044, span=(0, len(q) - 1), pieces=5)))
     under = f.trace([(-6.4, 105), (-6.9, 93.6), (8.8, 98.4), (8.8, 105)], off=.009)
     low = lambda u, v: .0038 + .0045 * smooth(v, 1.025, 1.0) + .012 * smooth(v, 1.0, .93)
     out.append(_belt_hang(panel("flap", f, under, dense, CHARCOAL, low, thick=.0030, relief=hide_relief(93, .8), r=.003, step=.04)))
-    out.append(_belt_hang(binding("flap_bind", f, under, dense, low, thick=.0030, r=.003, width=.0125, span=(0, 2), pieces=1)))
+    out.append(_belt_hang(binding("flap_bind", f, under, dense, low, thick=.0030, r=.003, width=.0082, step=.04, span=(0, 2), pieces=1)))
     return out
 
 
 def flat_binding(P, N, d):
     al = np.broadcast_to(np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[:, P.shape[1] // 2], axis=0), axis=1))][:, None], d.shape)
-    return binding_relief(P, N, al, np.clip(d / .0063, 0, 1))
+    return binding_relief(P, N, al, np.clip(d / .0044, 0, 1))

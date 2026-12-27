@@ -26,6 +26,11 @@ def view(v, posed):
         c, w, d, up = x[:3], x[3], x[4:6], x[6] if len(x) > 6 else .1
         n = float(np.hypot(*d))
         return {"from": [c[0] + d[0] / n * 6, c[1] + d[1] / n * 6, c[2] + up * 6], "at": c, "lens": 36 * 6 / w}
+    if v.startswith("near-"):                        # near-back-upper: a posed view, half as wide, on her upper or lower half
+        _, w, h = v.split("-")
+        d = np.array(WAYS[w]) / np.hypot(*WAYS[w])
+        c = [0, 0, 1.28 if h == "upper" else .60]
+        return {"from": [d[0] * 12, d[1] * 12, c[2] + 1.6], "at": c, "lens": 370}
     d = np.array(WAYS[v]) / np.hypot(*WAYS[v])
     c = [0, 0, .9]
     return {"from": [d[0] * 12, d[1] * 12, .9 + (1.6 if posed else 0)], "at": c, "lens": 216}

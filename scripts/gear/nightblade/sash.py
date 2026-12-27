@@ -5,7 +5,7 @@ HIDES = {"jacket": [], "trousers": [":2"]}
 MID, HIGH = 1.086, .134                          # the sash's middle and height
 def OUT(z):
     """Its face off her waist: tight under the belts, standing off a little at its upper edge."""
-    return np.interp(z, [1.02, 1.05, 1.11, 1.15], [.0135, .0100, .0092, .0150])
+    return np.interp(z, [1.02, 1.05, 1.11, 1.15], [.0140, .0105, .0100, .0180])
 
 
 BELT = .036
@@ -16,8 +16,8 @@ def sash(w, dense):
     def off(x, y):
         a = 2 * np.pi * x
         slant = y * .5 * HIGH + .016 * np.sin(a + .7) + .008 * np.sin(2 * a + 2)
-        f = np.sin(slant / .030 * 2 * np.pi)
-        return OUT(MID + y * HIGH / 2) + .0020 * f + .0016 * np.sin(slant / .0175 * 2 * np.pi + 1.3) - .0035 * np.abs(y) ** 6
+        f = np.sin(slant / .044 * 2 * np.pi + .5 * np.sin(3 * a))
+        return OUT(MID + y * HIGH / 2) + .0034 * f * (1 - .75 * np.abs(y) ** 5) * (.35 + .65 * smooth(np.abs(y), .25, .62)) + .0011 * np.sin(slant / .021 * 2 * np.pi + 1.3 + np.sin(2 * a)) - .0025 * np.abs(y) ** 6
 
     def line(x):
         a = 2 * np.pi * np.asarray(x, float)
@@ -29,7 +29,7 @@ def wound(p, n, d):
     q = p * [.35, .35, 1.] + .006 * noise(p, .06, 551)[..., None]
     m = noise(q, .015, 552) + .5 * noise(q, .008, 553)
     r = np.clip(1 - np.abs(m) * 1.7, 0, 1) ** 2
-    h = .0017 * r + .0008 * noise(q, .03, 554) - .0012 * np.exp(-(d / .0022) ** 2)
+    h = .0024 * r + .0010 * noise(q, .03, 554) - .0012 * np.exp(-(d / .0022) ** 2)
     return h, dict(edge=np.clip(.8 * r + .7 * np.exp(-(d / .003) ** 2), 0, 1), pull=np.clip(.9 * (1 - r) ** 3, 0, 1), hole=0 * h)
 
 
@@ -51,7 +51,7 @@ def height(m, a):
 
 def lift(m, a):
     """The belts change places: the buckled one lies on top in front, the other behind."""
-    return OUT(1.08) + .0044 + .0046 * smooth(m * np.cos(a), .15, .62)
+    return OUT(1.08) + .0052 + .0046 * smooth(m * np.cos(a), .15, .62)
 
 
 # ---- the pouch: a box whose section (depth, height) runs along its width ----
@@ -76,7 +76,7 @@ def pouch(dense, b):
     parts_ = [panel("pouch", side, q, dense, PLUM, 0., relief=hide_relief(33, .8, .035, edge=.009), fine=.0012, group="pouch", **kw)]
     for i, m in enumerate((1, -1)):
         end = Surf(lambda u, v, o, m=m: c + u[..., None] * out + v[..., None] * up - m * (W / 2 + o)[..., None] * wide)
-        w = binding(f"pouch_pipe_{i}", end, q, dense, .0002, thick=.0045, r=0, width=.0062, proud=.0014, step=1, pieces=1)
+        w = binding(f"pouch_pipe_{i}", end, q, dense, .0002, thick=.0045, r=0, width=.0044, proud=.0010, step=1, pieces=1)
         w.mat = PLUM
         parts_.append(w)
     # the flap: over the top and down the face
@@ -97,7 +97,7 @@ def pouch(dense, b):
     L = .128
     o = [(-w, .004), (w, .004), (w, L - .030), (.017, L - .019), (.009, L), (-.009, L), (-.017, L - .019), (-w, L - .030)]
     parts_.append(panel("pouch_flap", flap, o, dense, PLUM, .0052, thick=.0034, relief=hide_relief(35, .9, .035), r=[.001, .001, .014, .010, .008, .008, .010, .014], step=.030, group="pouch_flap"))
-    e = binding("pouch_flap_bind", flap, o, dense, .0052, thick=.0034, r=[.001, .001, .014, .010, .008, .008, .010, .014], width=.0060, proud=.0010, step=.03, pieces=1)
+    e = binding("pouch_flap_bind", flap, o, dense, .0052, thick=.0034, r=[.001, .001, .014, .010, .008, .008, .010, .014], width=.0044, proud=.0008, step=.03, pieces=1)
     e.mat = PLUM
     parts_.append(e)
     parts_ += studs("pouch_stud", flap, [(0, L - .011)], dense, .0052, .0105)
@@ -133,6 +133,6 @@ def parts(dense, b):
 
 def waist(p, b):
     """The sash goes with the pelvis, its upper edge a little with the back."""
-    x = .35 * smooth(p.v[:, 2], 1.085, 1.155)
+    x = .55 * smooth(p.v[:, 2], 1.085, 1.155)
     p.carry = {"pelvis": 1 - x, "spine_01": x}
     return p
