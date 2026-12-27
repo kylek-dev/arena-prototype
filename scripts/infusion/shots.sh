@@ -19,5 +19,5 @@ for text in sys.argv[2:]:
     if shot.get("view") == "far": del shot["view"]; shot["far"] = True
     shots.append(shot)
 print(json.dumps({"wait": float(sys.argv[1]) * 1000, "shots": shots}))' "${WAIT:-16}" "$@")"
-drive shots.mjs 170 "$list"
+drive shots.mjs 300 "$list"
 cp "$work"/*.png "$out/"

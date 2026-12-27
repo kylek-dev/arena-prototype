@@ -86,7 +86,7 @@ def ink():
 
 
 def billow():
-    f = over_time(cells(read("cinder-fissure"), 408, 24), 2, 23)
+    f = over_time(cells(read("cinder-fissure"), 408, 24), 6, 23)
     f = middle(f, f[..., 3], 0.88)
     cover = f[..., 3] / np.maximum(f[..., 3].max(), 1e-3)
     return fx_channels.smoke(cover, 0.8 * f[..., 1] + 0.2 * f[..., 2], rim())
