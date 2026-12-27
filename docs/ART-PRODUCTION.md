@@ -7,8 +7,14 @@ are in [ADR 0052](decisions/0052-art-scope-and-quality-bar.md); the look is in
 ## Decisions (2026-11-23, by the user)
 
 - **Generator:** Meshy (Pro plan), chosen over Tripo after testing both.
-- **Races:** Human, Elf, Orc, with original designs. Each has a male and a
-  female body type.
+- **Races** (changed by the user on 2026-12-16): Human, Undead and two elf
+  races, each with a male and a female body type. The user's working labels
+  for the elves, "blood elf" and "night elf", are another game's race names;
+  shipped names and looks must be original (AGENTS.md). Female human is next.
+- **Gear fits every body:** one vertex layout for all bodies, gear authored
+  once and carried to each by script, an automatic gate before review
+  ([ADR 0129](decisions/0129-gear-fits-every-body.md), tools in
+  `scripts/gear`).
 - **Build:** a **modular kit**. Base bodies wear simple underclothes; gear is
   generated as separate pieces and fitted to every body, extending the kit
   system of [ADR 0040](decisions/0040-character-customization-kits.md). How a
