@@ -96,5 +96,9 @@ def parts(dense, b):
     g = np.stack(np.meshgrid(lin(40), lin(60)), -1).reshape(-1, 2)
     near = cKDTree(np.concatenate([chest.half(w, x).at(g[:, 0], g[:, 1]) for x in (True, False)]))
     arm = sum(q.carry.get(f"upperarm_{x}", 0) for x in "lr")                   # but what the arm mostly moves stays the arm's
-    return [held(q, chest.plate_ride(b), lambda p: smooth(near.query(p)[0], .048, .016) * (1 - smooth(arm, .10, .45))
-                 * (1 - .5 * smooth(p[:, 2], 1.395, 1.43) * (np.abs(p[:, 0]) < .14) * (p[:, 1] < .06)))]                    # the throat stays the neck's
+    held(q, chest.plate_ride(b), lambda p: smooth(near.query(p)[0], .048, .016) * (1 - smooth(arm, .10, .45))
+         * (1 - .5 * smooth(p[:, 2], 1.395, 1.43) * (np.abs(p[:, 0]) < .14) * (p[:, 1] < .06)))                             # the throat stays the neck's
+    # the side straps hold it down in the armpit, and the belt at the waist
+    strap = cKDTree(np.concatenate([w.hoop(chest.TOP - 1.315, .008, (np.pi / 2 * m - .42, np.pi / 2 * m + .42), 40)[0] for m in (1, -1)]))
+    held(q, chest.plate_ride(b), lambda p: smooth(strap.query(p)[0], .050, .022) * (1 - smooth(arm, .45, .80)))
+    return [held(q, {"pelvis": 1.}, lambda p: .9 * smooth(p[:, 2], 1.165, 1.115) * (np.abs(p[:, 0]) < .2))]

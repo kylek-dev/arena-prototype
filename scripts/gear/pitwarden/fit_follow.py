@@ -144,7 +144,7 @@ def cost(x, seen, lin, under):
 
 
 def stored(side):
-    rows = [q for q in json.load(open(FILE))["joints"] if q["bone"] == "upperarm_" + side]
+    rows = [q for q in json.load(open(FILE))["joints"] if q.get("bone") == "upperarm_" + side]
     g = np.array([(q["gains"] * 2)[:6] for q in rows])
     return np.r_[rows[0]["pivot"], g.ravel()]
 
@@ -159,7 +159,7 @@ def other():
 def save(x):
     rows = [{"name": n, "bone": BONE, "pivot": np.round(x[:3], 4).tolist(), "gains": np.round(g, 3).tolist(),
              **({"whole": w} if w else {})} for n, g, w in zip(NAMES, x[3:].reshape(N, 6), WHOLE)]
-    kept = [q for q in json.load(open(FILE))["joints"] if q["bone"] != BONE]
+    kept = [q for q in json.load(open(FILE))["joints"] if q.get("bone") != BONE]
     rows = rows + kept if RIGHT else kept + rows
     with open(FILE, "w") as f:
         f.write('{\n "joints": [\n  ' + ",\n  ".join(json.dumps(r) for r in rows) + "\n ]\n}\n")

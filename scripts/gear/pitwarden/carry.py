@@ -60,6 +60,7 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     follow = json.load(open(os.path.join(ff.HERE, "follow.json")))["joints"]
+    follow = [r for r in follow if "bone" in r]              # the guard's own, not the belt's strips
     pivot = np.array(follow[0]["pivot"])
     src, dst = Kit(build.SOURCE), Kit(a.body)
     size, ca, cb = shoulder(src, dst, pivot)

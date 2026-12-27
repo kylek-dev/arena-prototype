@@ -216,13 +216,28 @@ class Kit:
         r = self.rest_world()[up][:3, :3]
         return r / np.linalg.norm(r, axis=0) @ swing(self.rest[bone][1], L[bone][1], self.axis(bone))
 
+    def pushed(self, L, f):
+        """How far the limbs behind a hanging strip push it out from straight down (radians, its own way): the farther of
+        them, each by its share of what it swings past `from`. The game lets it fall back slower than the limb does
+        (`worn_gear.rs`)."""
+        return max(0.0, *(g * (f["way"] * self.swung(L, b)[0] - o) for b, g, o in zip(f["hangs"], f["gains"], f["from"])))
+
     def skinning(self, L, followers=()):
         """Rest-to-now matrix of every joint by name (glTF space). `followers` are the joints a piece brings: each
         {name, bone, pivot, gains, whole} hangs on its bone's parent at `pivot` (rest, model space) and turns by its bone's
-        swing times `gains`, one for each of the model's axes and ways (`shared`)."""
+        swing times `gains`, one for each of the model's axes and ways (`shared`). One with `hangs` (the limbs behind it)
+        in place of `bone` only swings out before them, round the model's x axis (`pushed`)."""
         world, rest = self.world(L), self.rest_world()
         M = {n: world[n] @ b for n, b in self.bind.items()}
         for f in followers:
+            if "hangs" in f:
+                up = self.nodes[self.above[self.at[f["hangs"][0]]]]["name"]
+                p = np.array(f["pivot"], float)
+                T = np.eye(4)
+                T[:3, :3] = turned(np.array([f["way"] * self.pushed(L, f), 0, 0]))
+                T[:3, 3] = p - T[:3, :3] @ p
+                M[f["name"]] = world[up] @ np.linalg.inv(rest[up]) @ T
+                continue
             up = self.nodes[self.above[self.at[f["bone"]]]]["name"]
             p = np.array(f["pivot"], float)
             T = np.eye(4)

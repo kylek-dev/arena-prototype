@@ -21,7 +21,7 @@ def wraps(b):
     return w, fall
 
 
-def hang(p, b, low=.86, stretch=0., mid=(.012, .085), strip=False):
+def hang(p, b, low=.86, stretch=0., mid=(.012, .085)):
     """What hangs goes with the skin behind it; in the middle with both legs alike, below the crotch with the thighs."""
     q = p.v.copy()
     z = q[:, 2]                                             # stretch: how far down the hip's bend is drawn out
@@ -34,12 +34,6 @@ def hang(p, b, low=.86, stretch=0., mid=(.012, .085), strip=False):
         for n, x in c.items():
             n = n if side == 1 else n[:-2] + "_r" if n.endswith("_l") else n[:-2] + "_l" if n.endswith("_r") else n
             w[:, names.index(n)] += m * x
-    if strip:                                               # its lower half goes with the thighs it lies on, the middle one with both
-        g = .92 * smooth(p.v[:, 2], .93, .80)[:, None]
-        left = .5 + np.clip(p.v[:, 0] / .10, -.25, .25) + .25 * np.sign(p.v[:, 0]) * smooth(np.abs(p.v[:, 0]), .030, .045)
-        t = np.zeros_like(w)
-        t[:, names.index("thigh_l")], t[:, names.index("thigh_r")] = left, 1 - left
-        w = w * (1 - g) + t * g
     p.carry = {names[k_]: w[:, k_] for k_ in np.flatnonzero(w.max(0) > 0)}
     return p
 
@@ -87,7 +81,7 @@ def parts(dense, b):
             d = np.abs(np.angle(np.exp(1j * (a - m * (np.pi / 2 - .02)))))
             held(p, share(n), lambda v: smooth(d, .95, .66) * smooth(v[:, 2], top, full) * much)
         return p
-    with_plate(out[0], 1.066, 1.036, .7)                                       # the belt's lower edge gives way to it too
+    with_plate(out[0], 1.066, 1.036, .25)                                      # the belt's lower edge gives way to it a little
 
     skirt = fall.sheet(lambda s, t: H(BELT - .025) + s * (BELT - .025 - .852), lambda s, t: ring(t), lambda s, t: .0085 + 0 * s)
     seam = marks.Seam(skirt, ("bottom",))
@@ -99,7 +93,10 @@ def parts(dense, b):
             q = fall.sheet(lambda s, t, low=low: H(BELT - .025) + s * (BELT - .025 - low) + .003 * np.sin(5 * t + 2 * i) * smooth(s, .9, 1),
                            lambda s, t, x=x, r=r, turn=turn, sway=sway: turn + (x + (t - .5) * (.050 - .003 * smooth(s, .3, .7)) + sway(s)) / r,
                            lambda s, t, i=i, x=x: .0136 + (.0022 * np.sin(s * 10 + 1.9 * i) + .0030 * (x != 0)) * smooth(s, .35, .75) + .0016 * (1 - (2 * t - 1) ** 2))
-            out.append(hang(leather(f"strip_{m}_{i}", q, 12, 4, dense, seam=Strip(840 + 10 * i + 40 * (m > 0)), thick=.0046, inner=.2), b, .86, .3, strip=True))
+            q = leather(f"strip_{m}_{i}", q, 12, 4, dense, seam=Strip(840 + 10 * i + 40 * (m > 0)), thick=.0046, inner=.2)
+            x = smooth(q.v[:, 2], .99, .86)                         # held by the belt; below it swings on a joint of its own (follow.json)
+            q.carry = {"pelvis": 1 - x, q.name: x}
+            out.append(q)
     out += [with_plate(hang(p, b)) for p in seam.parts(dense, lambda s: {"pelvis": 1})]
     for m, n in ((1, "l"), (-1, "r")):
         def off(s, t):
