@@ -37,4 +37,4 @@ def parts(dense, b):
     s = shell(b)
     if dense:
         return [s.dense("pants", k.CLOTH, relief, 4)]
-    return [covered(s.part("pants", k.CLOTH), {1: lambda p: p[:, 2] < .425, 2: lambda p: p[:, 2] > .915})]
+    return [covered(s.part("pants", k.CLOTH), {1: lambda p: p[:, 2] < .425, 2: lambda p: p[:, 2] > .915 - .043 * (np.abs(p[:, 0]) > .105)})]
