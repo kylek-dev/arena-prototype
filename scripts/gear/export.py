@@ -61,6 +61,7 @@ def write(low, normals, kit, followers, path, textures, faces, hides):
     n /= np.linalg.norm(n, axis=1)[:, None]
     names = [str(j) for j in low["joints"]]
     w = low["carry"][v]
+    w = np.pad(w, ((0, 0), (0, max(4 - w.shape[1], 0))))      # always four places a vertex, however few joints
     top = np.argsort(-w, axis=1)[:, :4]
     w = np.take_along_axis(w, top, 1)
     w = np.round(w / w.sum(1, keepdims=True) * 65535)

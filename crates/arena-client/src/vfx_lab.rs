@@ -1174,10 +1174,13 @@ pub mod native {
             false => kits::LOOKS.len(),
         };
         let staging = run.staging;
-        let female = [
+        let mut female = vec![
             staging.female.then_some(0),
             staging.female_struck.then_some(staging.cast_by().1),
         ];
+        if run.bench && staging.female {
+            female.extend((0..fighters).map(Some));
+        }
         match kits::roster(
             run.assets.as_ref(),
             fighters,
