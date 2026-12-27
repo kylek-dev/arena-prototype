@@ -39,6 +39,15 @@ Decided by the user on 2026-12-27: a player can set each armor slot to "hidden",
 - A piece hides only the body parts it covers itself, so hiding it brings them back (hair and ears under a helmet too).
 - A set is checked with each slot hidden in turn.
 
+## Weapons
+
+Decided by the user on 2026-12-27.
+
+- **A weapon cannot be hidden.** Players will be able to change which one they hold later.
+- **What a class may hold:** Nightblade one-handed; Gladiator and Sunwarden two-handed; the six casters anything, for looks only.
+- **Starting weapons:** Gladiator and Nightblade keep the greatsword and the paired blades they have. Sunwarden a two-handed hammer with a sun on its head, Tidesinger a bell staff, Wildkeeper a grown crook, PlagueDoctor a vial cane, Bloodbinder a great needle, Necromancer a field scythe, Riftcaller a split staff.
+- **Open:** the rules still give the Sunwarden a one-handed swing (`sunwarden.toml`: 1 s, 300 damage, 3 Zeal). Its two-handed numbers are not decided.
+
 ## Consequences
 
 Cloth comes last because long robes must move with the legs, which the character kits cannot do yet. Which types a class may wear in a later wardrobe is not decided here.
