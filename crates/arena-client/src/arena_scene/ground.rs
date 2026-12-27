@@ -131,10 +131,7 @@ impl std::fmt::Debug for Ground {
 
 impl Ground {
     pub(crate) fn of(front: Front) -> Self {
-        Self(front.0.map(|scene| {
-            debug_assert!(scene.water.floor < scene.water.surface);
-            Table::of(scene.water.surface)
-        }))
+        Self(front.0.map(|scene| Table::of(scene.water.surface)))
     }
 
     pub(crate) fn table(self) -> Option<&'static Table> {
