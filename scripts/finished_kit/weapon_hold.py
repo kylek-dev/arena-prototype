@@ -28,6 +28,9 @@ WEAPON = 'moonlit-voidblade'
 STAVES = ('necromancer-scythe', 'tidesinger-bell-staff', 'wildkeeper-crook', 'plaguedoctor-vial-cane', 'bloodbinder-needle',
           'riftcaller-split-staff')
 OFF = .8
+# Degrees a weapon is turned about its own length in the hand: the split staff's two blades lie side by side for the
+# camera behind its bearer, not one behind the other.
+ROLL = {'riftcaller-split-staff': 100}
 FINGERS = ('index', 'middle', 'ring', 'pinky')
 # From the wrist along the palm and off its bones (m), and how far the blade leans towards the knuckles (degrees).
 SEAT = dict(along=.108, off=.045, lean=12)
@@ -267,11 +270,12 @@ def main():
             hands, held = solved(kit, grip)
             for s, hand in hands.items():
                 place = np.linalg.inv(hand.socket) @ np.linalg.inv(hand.rest[hand.index[f'hand_{s}']]) @ hand.seat()
+                roll = turn(np.array([0., 1, 0]), np.radians(ROLL.get(weapon, 0) * (1 if s == 'r' else -1)))
                 length = hand.rest[hand.index[f'hand_{s}']][:3, :3].T @ hand.main
                 wrist = turn(unit(length), np.radians(TURN if s == 'r' else -TURN))
                 number = lambda v: '[' + ', '.join(f'{x + 0:.5f}' for x in v) + ']'
                 lines += [f'["{weapon}"."{kit}".{s}]', f'translation = {number(place[:3, 3])}',
-                          f'rotation = {number(mat_to_quat(place[:3, :3]))}', f'hand = {number(mat_to_quat(wrist))}',
+                          f'rotation = {number(mat_to_quat(place[:3, :3] @ roll))}', f'hand = {number(mat_to_quat(wrist))}',
                           f'["{weapon}"."{kit}".{s}.fingers]']
                 lines += [f'{n} = {number(mat_to_quat(m[:3, :3]))}' for n, m in held[s].items()] + ['']
     if '--check' not in sys.argv:

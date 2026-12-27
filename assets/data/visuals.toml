@@ -334,7 +334,7 @@ back = { tilt = 221.5, lean = -2.5, roll = -8.5, grip = [0.14, 0.125, -0.05] }
 
 [weapons.necromancer-scythe]
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.698 }
-back = { tilt = 224.5, lean = 7.0, roll = 3.0, grip = [-0.03, -0.02, -0.048] }
+back = { tilt = 215.3, lean = -1.9, roll = 166.3, grip = [0.210, 0.287, -0.048] }
 
 [weapons.bloodbinder-needle]
 carry = { rise = 45.0, out = -10.0, wrist = 45.0, foot = 0.376 }

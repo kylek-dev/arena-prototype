@@ -157,7 +157,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 346],
     attack: { spell: "pallid_bolt" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls", text: "Soulwither gives a Soul every second pulse, or every pulse during Gravetide. Rend the Ward gives a Soul when it removes something." }, { id: "the_hollow_host", name: "The Hollow Host", icon: "the-hollow-host", text: "Each Ghoul claw builds 2 Suffering and restarts your Hollow Brand. Each of your Ghouls that an enemy kills builds 10." }],
     guide: {
       role: "Long-range caster of death magic: its curses and its Ghouls are two sources of pressure that keep healing reduced and split the enemy's attention.",
@@ -192,7 +192,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 346],
     attack: { spell: "bile_needle" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "catching_fever", name: "Catching Fever", icon: "catching-fever", text: "Your strains jump to nearby enemies. Each jump builds 5 Toxicity." }, { id: "virulent_load", name: "Virulent Load", icon: "virulent-load", text: "Enemies with both of your strains take 10% more Poison damage from you." }],
     guide: {
       role: "Long-range pressure caster: seeds two strains that spread across the enemy team, keeps healing reduction up and collapses the damage into one locked-down target.",
@@ -226,7 +226,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127, 128, 129, 130, 346],
     attack: { spell: "riftcaller_rift_bolt" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "restless_space", name: "Restless Space", icon: "restless-space", text: "Each enemy moved by Repulse Seam, Seam Collapse or Misplace builds 8 Flux." }, { id: "brimming_passive", name: "Brimming", icon: "brimming", ability: "brimming", threshold: { resource: "Flux", atLeast: 80, ability: "brimming" } }],
     guide: {
       role: "Long-range caster of spatial rifts: places Tears, moves enemies out of their positions and bursts the kill target with Arcane fire.",
@@ -260,7 +260,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 148, 149, 150, 151, 152, 346],
     attack: { spell: "briarcut" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "rootbound_hound", name: "The Rootbound Hound", icon: "the-rootbound-hound", text: "Your hound fights beside you and regrows 25 seconds after it is killed. While it is down, you heal for 10% more." }, { id: "through_the_hound", name: "Through the Hound", icon: "through-the-hound", text: "Seedbloom, Heartwood Mend, Lichen Mantle and Draw Out the Venom also reach allies your hound sees within 15 m of it." }],
     guide: {
       role: "Healer with a hound companion: heals around line of sight through the hound, peels hard, and gives commands even while silenced.",
@@ -294,7 +294,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 171, 172, 173, 174, 175, 176, 346],
     attack: { spell: "vein_hook" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "lifeprice", name: "Lifeprice", icon: "lifeprice", text: "You build 1 Blood per 1% of health you pay and 1 per 2% you lose to damage. Exchanged Hearts builds at most 30." }, { id: "bled_thin", name: "Bled Thin", icon: "bled-thin", text: "You heal for 1% more per 4% of health you are missing, up to 20%." }, { id: "arterial_surge_passive", name: "Arterial Surge", icon: "arterial-surge", ability: "arterial_surge" }],
     guide: {
       role: "Healer of blood magic: pays for heals with its own life and binds allies to share and move damage. Strong against single-target burst.",
@@ -328,7 +328,7 @@ export const CLASSES = [
     includeTags: [],
     kit: [177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 193, 194, 195, 196, 197, 198, 346],
     attack: { spell: "saltlash" },
-    hands: [],
+    hands: ["main"],
     passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", text: "A spell completed within 3 seconds of one from your other school builds 8 Cadence. Spells off the global cooldown do not count.", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
     guide: {
       role: "Healer of water and song: the best single-target cleanser, with two spell schools so one interrupt never stops its healing, and small area peels.",
