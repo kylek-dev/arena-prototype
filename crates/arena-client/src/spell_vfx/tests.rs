@@ -2123,11 +2123,11 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
         }
     }
     assert_eq!(seen.len(), class.abilities.len());
-    // Its weapon swings draw their own faint arc and play the strike.
+    // Its weapon swings drag a wake of their own and play the strike.
     let hammer = registry()
         .swing(SUNWARDEN)
         .expect("the Sunwarden's swings have a look");
-    assert!(!SHARED.contains(&hammer.id.as_str()) && !hammer.fx.as_ref().unwrap().swing.is_empty());
+    assert!(!SHARED.contains(&hammer.id.as_str()) && !hammer.fx.as_ref().unwrap().wake.is_empty());
     assert_eq!(hammer.parts.clip, Some(ClipName::Attack));
 }
 
@@ -2230,10 +2230,10 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
 
 #[test]
 fn a_sunwarden_swing_and_hammer_blow_sweep_hot_iron_and_ask_the_strike_clip() {
+    // No arc beside it for a swing: its wake follows the hammer's head.
     let mut practice = sunwardens(1);
     apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
-    assert_eq!(practice.vfx.swings.len(), 1);
-    assert_eq!(practice.vfx.swings[0].of, Of::Weapon(SUNWARDEN));
+    assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // Anvilfall: one chop and one clip for its blow and its stun.
