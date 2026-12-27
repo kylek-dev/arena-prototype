@@ -7,8 +7,10 @@ slices 1 and 3: steps a–c and e–g; icons, step d, in their own slice,
 hammer and chain blows and by *witnessing* allies get hurt nearby; spent on
 Radiant strikes, the off-heal and the purge. Decays: after 5 s with no Zeal
 gained, it falls by 10 per second to 0.
-**Auto attacks:** one-handed forge hammer (the chain is used only by
-abilities): every 1 s for 1% Physical damage, +3 Zeal per swing.
+**Auto attacks:** two-handed forge hammer (the chain is used only by
+abilities): every 3 s for 3% Physical damage, +9 Zeal per swing (the user's
+decision 2026-12-27: heavier and slower, the same a second as the one-handed
+1 s, 1% and 3 Zeal before).
 **Range:** each ability's own: melee reach with the hammer, 3 m (`range_mm = "melee"`, combat.toml's `melee_reach_mm`; 3 m since the user's decision 2026-12-21, was 5 m); the chain
 reaches 5 m (Chainsweep, past melee reach; it too needs the enemy in front), 8 m (Chainbite, Shackle Wrap), 10 m (Hobbling
 Chain) and 20 m (Chain Haul, Chainvault, Rescue Chain).
@@ -610,7 +612,7 @@ is being shielded and how often, a cue for purges.
 
 ## New mechanics
 
-- **Melee auto attacks** at the one-handed rate (TEMPLATE.md), granting Zeal
+- **Melee auto attacks** at the two-handed rate (TEMPLATE.md), granting Zeal
   per swing; Disarm stops them.
 - **Zeal resource:** gain on hits, gain from damage taken by allies within
   12 m (1 Zeal per 2% health, at most 5 per second), gain from damage taken

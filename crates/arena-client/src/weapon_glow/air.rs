@@ -77,6 +77,11 @@ impl Air {
             kind,
         }
     }
+
+    /// The numbers of `coat` in place of those it has.
+    pub(super) fn numbers(&mut self, kind: u8, coat: &Coat) {
+        self.look = Self::of(kind, coat, &coat::Art::default()).look;
+    }
 }
 
 impl Material for Air {

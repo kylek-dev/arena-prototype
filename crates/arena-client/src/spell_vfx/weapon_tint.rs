@@ -14,15 +14,22 @@ use serde::Deserialize;
 use super::blades::Blade;
 use super::fx_data::{EmitterFile, FxLook, FxTint, linear};
 use super::registry::{PATH, Registry};
-use crate::{palette, weapon_glow::GlowWake};
+use crate::{held_weapon::BackPose, palette, weapon_glow::GlowWake};
 
 /// A weapon model's own look, by its name (`weapons/<name>.glb`).
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct WeaponLook {
     /// What its swings are drawn in; plain steel when absent.
     #[serde(default)]
     pub swing: Option<FxTint>,
+    /// Whether it has a map of its carving, which infusions are set into
+    /// (`weapon_glow/carved.rs`).
+    #[serde(default)]
+    pub carved: bool,
+    /// How it lies on a back when put away; as a sword does when absent.
+    #[serde(default)]
+    pub back: Option<BackPose>,
 }
 
 /// Every weapon's swing colours, linear: core, glow and accent.
@@ -158,6 +165,7 @@ mod tests {
             heel,
             tip: heel + Vec3::Y,
             worn: None,
+            carved: None,
             across: Vec3::X,
             through: Vec3::Z,
             studs: [(Vec3::ZERO, Vec3::ZERO); MAX_STUDS],

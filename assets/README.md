@@ -3641,6 +3641,32 @@ curved dagger, held as a pair (the same model in both hands' sockets).
 The user accepted the reduced model beside the original on 2026-12-18, and the
 same day in the game, asking only that the sheathed pair sit closer to the back.
 
+## Sunwarden Hammer (2026-12-27)
+
+`assets/weapons/sunwarden-hammer/sunwarden-hammer.glb`: the Sunwarden's
+two-handed hammer, held in the right hand's socket.
+
+`assets/textures/infusions/carved-sunwarden-hammer.png`: the map of its
+carving that infusions are set into (depth, distance from the emblem, distance
+from the nearest crack), baked by `scripts/weapons/carve_map.py` from the same
+two models; the cracks are drawn by that script. No other source.
+
+- **Generated** with Meshy's web agent by the user on 2026-12-27 (Ultra plan,
+  agent credits) from a concept picture made with Meshy's `nano-banana-pro`
+  (task `01a2b6b7-6110-76a1-a967-764ee4e69774`): 477,234 triangles, 4K colour,
+  metal, roughness and normal maps. The web agent's task id is not recorded.
+  Same licence terms as the greatsword (Meshy paid-plan output; confirm the
+  terms before shipping).
+- **Built** by `scripts/weapons/build_sunwarden_hammer.py` in headless Blender
+  5.3: the 9 degree lean taken out, scaled to 1.12 m, the haft thinned by a
+  quarter, the cloth strip turned to hang down the haft, about 5,300 triangles
+  with new UVs, colour and normals baked at 2K and halved to 1K. The metal and
+  roughness maps are not used in the game. The head is a piece of its own and
+  is the `Glow` part (ADR 0150).
+- **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.6 (Claude Code)
+  wrote the script and this entry. AI assistance does not establish exclusive
+  rights.
+
 ## Shared universal strafe clips (2026-11-14)
 
 `assets/animations/universal-strafes.glb`: two new in-place lateral cycles,

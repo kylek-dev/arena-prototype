@@ -9,7 +9,7 @@ How Hoarfrost Creep went from ten refused rounds to "looks nice, good fog, and f
 
 - `references/taste.md`: every verdict on infusions. **Read it before designing.**
 - `references/lessons.md`: traps with their repairs, and numbers that worked. Read it before writing a shader, an emitter or a measurement.
-- ADR 0200 (what each infusion is, how the layers are built), 0206 (the lab), 0150 (which part of a weapon glows), 0196 (rough matter).
+- ADR 0200 (what each infusion is, how the layers are built), 0209 (on a thick weapon), 0206 (the lab), 0150 (which part of a weapon glows), 0196 (rough matter).
 
 ## 1. A target picture
 
@@ -109,6 +109,14 @@ When the user is judging step by step, show a flat mockup or a short film before
     PORT=8031 GLOW=glow-thunder-vein scripts/infusion/film.sh DIR/film.mp4
 
 Read the strip, then the film. The film is taken live, so what depends on the blade's speed shows. On a character that speed is higher than it feels (a runner's blade 7 m/s and more): no fade below about 15 m/s, or the blade is bare in the game. Look at it there too, weapon in hand and on the back. Held still it must live without a loop to be seen. At a run it goes with its bearer and trails close behind, never standing in the air as separate tufts. A swing leaves its matter **along the blade's path**, gone within a second; nothing flies off alone, no long arcs. The rule tests want a trail of every infusion: 0.02 to 0.06 s and faint is enough, or `gw-no-wake`, which draws nothing. Check both weapons and both renderers.
+
+## 4b. On a thick weapon (hammer, staff head)
+
+A coat is for thin blades; on the hammer the user called it "TERRIBLE". There the infusion is **set into the carving** (ADR 0209): the steel stays steel, the emblem is filled, cracks run to the rims. All 17 are approved that way on the Sunwarden's hammer.
+
+- A new weapon: `scripts/weapons/carve_map.py` makes its map, `carved = true` in `[weapons.<name>]`. Then look at all 17 on it, stone and dark ground, WebGPU and WebGL2, before showing any.
+- A new infusion: `weapon_glow/<id>/carved.wesl` on `carving.wesl` (listed in `CARVED`, `coat.rs`, ids apart by spaces) and one line `carved = { ... }` in its section.
+- Learned: the emblem must read first, so matter over it (frost, crystals) stays thin there; keep the steel darker than feels right; flames need `align = "velocity"`; what is shed falls at most 0.3 m.
 
 ## 5. What it costs
 

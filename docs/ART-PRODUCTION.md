@@ -183,12 +183,20 @@ the start.
      head or crystal that reads as its business end. Add the weapon's rule
      to `RULES` in `scripts/weapons/mark_glow.py` and run it (headless
      Blender, through `scripts/with-lock.sh`): it splits the faces off with
-     nothing copied or moved. Check
+     nothing copied or moved. (A weapon built from separate pieces marks its
+     own, as `scripts/weapons/build_sunwarden_hammer.py` does.) Check
      a still with the part highlighted from at least two sides, and run
      `blender-asset-qa`'s `qa_check`. The game never works out where a blade
      is: a weapon without a `Glow` part shows no glow, `prepare_weapon.py`
      refuses to ship it, and the client's and `test_prepare_weapon.py`'s
      tests fail.
+   - **A thick weapon also gets a map of its carving** ([ADR 0209](decisions/0209-infusions-set-into-a-carving.md)): run
+     `scripts/weapons/carve_map.py` on its high and low models, and set
+     `carved = true` in its `[weapons.<name>]` in `visuals.toml`. Every
+     infusion then sits in its emblem and cracks instead of lying over it.
+     Thin blades do without.
+   - **How it lies on a back** is `back` in the same section; without it, as a
+     sword does. Try it on both bodies running, not only standing.
 5. **QA:** posed renders at combat distance and close up, all clips, Low and
    High settings, then human review in the browser.
 6. **Provenance:** an entry in [assets/README.md](../assets/README.md) with
@@ -444,7 +452,8 @@ its look with `vfx_id` in its class file
   Moonlit Voidblade, one model in both hands (`weapon` and `weapon_left`).
   It needs its own idle, jump and landing: in the shared ones the held blades
   cut into the legs.
-  Still missing: the Sunwarden's hammer and chain, below.
+  **Done (2026-12-27):** the Sunwarden's two-handed hammer, the Sunface Hammer.
+  Still missing: its chain, below.
 - **The Riftcaller's Tear** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the
   shared anchor sliver (its edge in the viewer's side colour) with a
@@ -515,16 +524,13 @@ its look with `vfx_id` in its class file
   shipped by `scripts/prepare_weapon.py`) recoloured to palette swatches
   (glass in `leaf`, metal in `stone`/`gold-4`, no brown), pending the
   user's choice. No censer or bell prop exists.
-- **The Sunwarden's hammer and chain** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  It fights with **a short one-handed forge hammer** in one hand and **a
-  long, heat-blackened chain** in the other (docs/classes/sunwarden.md);
-  neither exists, so it goes **empty-handed** (never the greatsword) and
-  its hammer arcs and chain throws are drawn alone. Making them: the
-  hammer (dark iron head, palette greys with a faint ember glow at the
-  face; no brown, so a dark iron or wrapped grip, not wood) built in the
-  grip socket's frame as the greatsword is, in `socket_weapon_r`; the
-  chain uses the second hand's `weapon_left` key, and a chain that
-  reaches its target (5–20 m) is a drawn effect, not a held model.
+- **The Sunwarden's chain** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  It holds a **two-handed hammer** (the user, 2026-12-27; built by
+  `scripts/weapons/build_sunwarden_hammer.py`) and still swings it with
+  shared clips: a slow two-handed swing of its own is wanted. The
+  **heat-blackened chain** of docs/classes/sunwarden.md does not exist, so
+  chain throws are drawn alone. A chain that reaches its target (5–20 m) is a
+  drawn effect, not a held model.
 - **Review.** Each new look gets a pending entry in
   [UI-REVIEW.md](UI-REVIEW.md) saying how to trigger it (practice spells,
   `/dev/match?classes=`), to be judged in both browser builds.

@@ -47,6 +47,7 @@
 //! mirror) or hidden shows none. Presentation only: no combat rules.
 mod air;
 mod blade;
+mod carved;
 pub(crate) mod coat;
 mod coil;
 mod fringe;
@@ -83,7 +84,7 @@ use crate::{
     spell_vfx::{
         blades::LONGEST,
         fx::{Ctx, Edge, Fx, LUMENS, Run, hash},
-        glows::{AirForm, Coat, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
+        glows::{AirForm, Carved, Coat, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
         registry::Registry,
     },
 };
@@ -339,6 +340,14 @@ pub(crate) struct Glows {
     /// the coats' materials by glow.
     coated: HashMap<(String, AssetId<Mesh>, Grown), CoatMeshes>,
     coats: HashMap<u16, (Coat, CoatMaterials)>,
+    /// Those set into a weapon's carving, by glow and weapon model, and the
+    /// weapon's meshes made ready for them.
+    carved: HashMap<(u16, String), (Carved, Handle<blade::Painted>)>,
+    carvings: HashMap<AssetId<Mesh>, Handle<Mesh>>,
+    /// The cards round such a weapon, by glow; laid out by weapon model and
+    /// how many cards they are.
+    flying: HashMap<u16, (Coat, Handle<air::Air>)>,
+    flown: HashMap<(String, u16), Handle<Mesh>>,
     unmarked: HashSet<String>,
 }
 
@@ -453,6 +462,7 @@ pub(crate) struct Coats<'w> {
     fringes: Option<ResMut<'w, Assets<fringe::Fringe>>>,
     airs: Option<ResMut<'w, Assets<air::Air>>>,
     liquids: Option<ResMut<'w, Assets<coil::Liquid>>>,
+    steels: Option<Res<'w, Assets<StandardMaterial>>>,
 }
 
 struct CoatAssets<'a> {
@@ -477,10 +487,71 @@ impl Coats<'_> {
         let art = || (kind, paint.of(kind, &coat, server));
         Some((coat, glows.coat(index, &coat, art, &mut made)))
     }
+
+    /// The material of `look` set into the carving of the weapon `model` of
+    /// this `steel`, if both can. As its numbers are now; the steel is only
+    /// needed the first time.
+    fn carved(
+        &mut self,
+        glows: &mut Glows,
+        (index, look): (u16, &Glow),
+        model: &str,
+        steel: Option<&Handle<StandardMaterial>>,
+    ) -> Option<Handle<blade::Painted>> {
+        let carved = look.carved.as_ref()?;
+        if !Registry::embedded().is_carved(model) {
+            return None;
+        }
+        let key = (index, model.to_owned());
+        let surfaces = self.surfaces.as_mut()?;
+        if let Some((was, handle)) = glows.carved.get_mut(&key) {
+            if was != carved
+                && let Some(mut material) = surfaces.get_mut(&*handle)
+            {
+                material.extension = carved::surface(coat::kind(&look.id)?, carved);
+                *was = carved.clone();
+            }
+            return Some(handle.clone());
+        }
+        let steel = self.steels.as_ref()?.get(steel?)?;
+        let map = carved::map(self.server.as_ref()?, model);
+        let handle = surfaces.add(carved::material(coat::kind(&look.id)?, carved, steel, map));
+        glows.carved.insert(key, (carved.clone(), handle.clone()));
+        Some(handle)
+    }
+
+    /// The cards that `look` has round a carved weapon, as its numbers are
+    /// now: how many cards, and their material.
+    fn flying(
+        &mut self,
+        glows: &mut Glows,
+        (index, look): (u16, &Glow),
+    ) -> Option<(u16, Handle<air::Air>)> {
+        let coat = carved::air(look)?;
+        let kind = coat::kind(&look.id)?;
+        let count = coat::cards(kind, &coat);
+        if count == 0 {
+            return None;
+        }
+        let airs = self.airs.as_mut()?;
+        if let Some((was, handle)) = glows.flying.get_mut(&index) {
+            if *was != coat
+                && let Some(mut material) = airs.get_mut(&*handle)
+            {
+                material.numbers(kind, &coat);
+                *was = coat;
+            }
+            return Some((count, handle.clone()));
+        }
+        let art = self.paint.as_mut()?.of(kind, &coat, self.server.as_ref()?);
+        let handle = airs.add(air::Air::of(kind, &coat, &art));
+        glows.flying.insert(index, (coat, handle.clone()));
+        Some((count, handle))
+    }
 }
 
 /// What a coat's meshes depend on.
-type Grown = [u32; 18];
+type Grown = [u32; 19];
 
 fn bits(coat: &Coat) -> Grown {
     let coil = coat.coil.map_or([0.0; 11], |coil| {
@@ -506,13 +577,18 @@ fn bits(coat: &Coat) -> Grown {
         i,
         j,
         k,
+        0.0,
     ]
     .map(f32::to_bits)
 }
 
-/// [`bits`] of a glow with a coat: with others, its weapon is dressed anew.
+/// [`bits`] of a glow with a coat, and how many cards round a
+/// carving: with others, its weapon is dressed anew.
 fn grown(look: &Glow) -> Option<Grown> {
-    look.coat.as_ref().map(bits)
+    let mut bits = bits(look.coat.as_ref()?);
+    let air = look.carved.as_ref().and_then(|carved| carved.air);
+    bits[18] = air.map_or(0, |air| u32::from(air.cards));
+    Some(bits)
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
@@ -591,7 +667,7 @@ pub(crate) fn dress(
     mut coats: Coats,
     mut weapons: Query<(Entity, &HeldWeapon, Option<&mut Glowing>, Option<&OwnGlow>)>,
     children: Query<&Children>,
-    parts: Query<&Mesh3d, With<MeshMaterial3d<StandardMaterial>>>,
+    parts: Query<(&Mesh3d, &MeshMaterial3d<StandardMaterial>)>,
     placed: Query<(&Transform, Option<&ChildOf>)>,
     names: Query<&Name>,
 ) {
@@ -613,6 +689,12 @@ pub(crate) fn dress(
                 glows.material(glow, look, Draw::Shell, &mut made);
                 glows.material(glow, look, Draw::Aura, &mut made);
                 coats.of(&mut glows, glow, look);
+                if coats
+                    .carved(&mut glows, (glow, look), weapon.model(), None)
+                    .is_some()
+                {
+                    coats.flying(&mut glows, (glow, look));
+                }
                 continue;
             }
             (Some(glowing), None) => {
@@ -655,7 +737,7 @@ pub(crate) fn dress(
         glowing.grown = grown(look);
         let found: Vec<(Entity, Handle<Mesh>)> = children
             .iter_descendants(entity)
-            .filter_map(|part| Some((part, parts.get(part).ok()?.0.clone())))
+            .filter_map(|part| Some((part, parts.get(part).ok()?.0.0.clone())))
             .collect();
         // Its model has not spawned yet, or its meshes not loaded.
         if found.is_empty() || found.iter().any(|(_, mesh)| meshes.get(mesh).is_none()) {
@@ -712,6 +794,53 @@ pub(crate) fn dress(
         }
         let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
         for (node, source, to_weapon) in marked {
+            let steel = parts.get(node).ok().map(|(_, steel)| &steel.0);
+            if let Some(material) = coats.carved(&mut glows, (glowing.glow, look), model, steel)
+                && let Some(mesh) = glows.carvings.get(&source.id()).cloned().or_else(|| {
+                    let made = carved::mesh(meshes.get(&source)?, to_weapon, &part)?;
+                    let made = meshes.add(made);
+                    glows.carvings.insert(source.id(), made.clone());
+                    Some(made)
+                })
+            {
+                let twin = (
+                    Name::new("Glow twin"),
+                    GlowTwin,
+                    Mesh3d(mesh),
+                    MeshMaterial3d(material),
+                    MeshTag::new(glowing.seed & 1023),
+                    Transform::default(),
+                    Visibility::Inherited,
+                    NotShadowCaster,
+                    ChildOf(node),
+                );
+                let first = glowing.twins.is_empty();
+                glowing.twins.push(commands.spawn(twin).id());
+                if first
+                    && let Some((count, flying)) = coats.flying(&mut glows, (glowing.glow, look))
+                {
+                    let mesh = glows
+                        .flown
+                        .entry((model.to_owned(), count))
+                        .or_insert_with(|| meshes.add(air::mesh(&part, count)))
+                        .clone();
+                    let flying = (
+                        Name::new("Glow twin"),
+                        GlowTwin,
+                        Mesh3d(mesh),
+                        MeshMaterial3d(flying),
+                        MeshTag::new(glowing.seed & 1023),
+                        Transform::default(),
+                        Visibility::Inherited,
+                        NotShadowCaster,
+                        // Laid out by their shader, past their bounds.
+                        NoFrustumCulling,
+                        ChildOf(entity),
+                    );
+                    glowing.twins.push(commands.spawn(flying).id());
+                }
+                continue;
+            }
             let key = (model.to_owned(), source.id());
             if let Some((coat, (surface, sheets, cards, liquid))) =
                 coats.of(&mut glows, glowing.glow, look)
@@ -989,6 +1118,12 @@ impl Part {
     /// Its length from heel to tip (m).
     pub(crate) fn length(&self) -> f32 {
         (self.far - self.near).max(1e-3)
+    }
+
+    /// Half its width where it is widest (m).
+    fn half_width(&self) -> f32 {
+        let wide = |(low, high): &(f32, f32)| (high - low) * 0.5;
+        self.widths.iter().map(wide).fold(0.0, f32::max)
     }
 
     /// The way along it from the grip to the tip.
@@ -1366,6 +1501,8 @@ pub(crate) struct GlowWake {
     pub tip: Vec3,
     /// The way off its bearer's back, while it lies on it.
     pub worn: Option<Vec3>,
+    /// Half its width (m), for one whose glow is set into its carving.
+    pub carved: Option<f32>,
     /// Across it, toward one edge, and through it (unit lengths).
     pub across: Vec3,
     pub through: Vec3,
@@ -1559,6 +1696,8 @@ pub(crate) fn follow(
                 // Square to the blade, which may lean.
                 away.with_y(0.0).reject_from(along).normalize_or_zero()
             }),
+            carved: (glow.carved.is_some() && registry.is_carved(weapon.model()))
+                .then(|| part.half_width()),
             across,
             through: along.cross(across).normalize_or(Vec3::Z),
             studs: placed,
@@ -1593,11 +1732,23 @@ pub(crate) fn shed(
     // greatsword, within reason.
     let size = (blade.scale / REFERENCE_LENGTH).clamp(MIN_HELD, MAX_HELD);
     let swinging = matches!(blade.trail.edges(), [_, .., now] if now.age == 0.0);
-    for (k, (list, [from, to], fog)) in glow.shed.iter().enumerate() {
-        let mut ctx = on(line(*from), hash(blade.seed, 0x5bed + k as u32));
-        ctx.path = (line(*from), line(*to));
+    let carved = blade.carved.zip(glow.carved.as_ref());
+    let shed = carved.map_or(&glow.shed, |(_, carved)| &carved.shed);
+    for (k, (list, span, fog)) in shed.iter().enumerate() {
+        // Along the blade, or across a head at one height.
+        let [from, to] = *span;
+        let ends = |line: &dyn Fn(f32) -> Vec3| match carved {
+            Some((half, _)) => {
+                let side = blade.across * half * to;
+                (line(from) - side, line(from) + side)
+            }
+            None => (line(from), line(to)),
+        };
+        let path = ends(&line);
+        let mut ctx = on(path.0, hash(blade.seed, 0x5bed + k as u32));
+        ctx.path = path;
         ctx.forward = blade.across;
-        ctx.density = (blade.scale * (to - from).max(0.05) / REFERENCE_LENGTH).sqrt();
+        ctx.density = (path.0.distance(path.1).max(0.05 * blade.scale) / REFERENCE_LENGTH).sqrt();
         if *fog {
             ctx.scale = (blade.scale / DAGGER).clamp(1.0, 3.0);
             // Carried fast it is drawn out too, and there is more of it.
@@ -1612,10 +1763,7 @@ pub(crate) fn shed(
                 .trail
                 .before
                 .filter(|_| swinging || speed > CARRIED * 0.5)
-                .map(|(heel, tip)| {
-                    let was = |t: f32| heel.lerp(tip, t);
-                    ((was(*from), was(*to)), dt)
-                });
+                .map(|(heel, tip)| (ends(&|t: f32| heel.lerp(tip, t)), dt));
             ctx.fog = Some(crate::spell_vfx::fx::Fog { feet, swept });
         }
         // A swing tears more of it off: its trail breaks up into that.
@@ -2057,6 +2205,7 @@ mod tests {
             heel: part.heel + lift,
             tip: part.tip + lift,
             worn: None,
+            carved: None,
             across: Vec3::Z,
             through: Vec3::X,
             studs: placed,
