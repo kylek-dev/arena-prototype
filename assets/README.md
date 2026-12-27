@@ -236,6 +236,28 @@ The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of 
 - **From a picture of the user's:** six targets (Ember Temper, Ashen Shroud, Cinder Fissure, Pale Procession, Scrivened Steel, Vigil Dawn) are image to image from the user's Hoarfrost Creep reference, which the user made with Gemini. The targets were looked at while building. Only Pale Procession's went into a shipped file: the shapes of its walkers.
 - **Packing:** every script is in `scripts/vfx/` and names its command at its top.
 
+### The air of the fifteen
+
+The matter that fills the space round each blade (2026-12-26): **simulated or computed by our own scripts in `scripts/vfx/`, no generated picture, no outside art, 0 credits.** "Of before" means that part was kept from the earlier sheet, whose origin stands under the infusion.
+
+| File | What | Script | SHA-256 |
+| --- | --- | --- | --- |
+| `whetstone-gleam-air.png` | some 2,000 flat filings strewn in drifts | `whetstone_gleam_dust.py` | `50bbe1c45ee8de3fcca63b2d14d12ae68f4d88982b2dfd67e626df9b32e051c0` |
+| `ember-temper-air.png` | 32 looping frames of one simulated fire: heat, flame, light on the smoke, smoke | `ember-temper_air.py` | `a6dcb31aa53015f40b35c1bd055eefd1b997b4303ace0475092944ef60ff2b9b` |
+| `adders-weep-air.png` | 16 frames of a simulated heavy fume | `adders_weep_fumes.py` | `03453b37bf042a31b7b738068162aeb410b00d6c3141d4cb3b64924919094aef` |
+| `ashen-shroud-air.png` | 24 looping frames of simulated ash in a turning wind, and the flakes of before | `ashen-shroud_air.py` | `840f0825ab55a6823f515207d163147ada080d6dfa25e2a1f06723d9ba874056` |
+| `rime-whisper-air.png` | four sheets of drifting snow from a small solved flow | `rime_whisper_wind.py` | `1039c24830e3ee634fe00ea7a191a0c4e4ec8da2eff28e26643c14b74c467608` |
+| `scrivened-steel-air.png` | ink let into water: five million grains in our own flow | `scrivened_steel_ink.py` | `0bf6f7ff490fb028cec7eba9447eb9b10e84b0f3d3a088d0e2c730163e4c9734` |
+| `cinder-fissure-air.png` | 24 frames of one simulated burst of black smoke, and the crumbs of before | `cinder-fissure_air.py` | `ef5e88e6205a4124bf873bf041959e7195d971c64ae3691abaff0e20012255e0` |
+| `crimson-oath-air.png` | two simulated films of liquid, eight frames each: thickness and skin | `crimson_oath_sheets.py` | `d862e4e0804f07ce12d3fbec904d15d4e8f3fd4de0d009c23ca28d22cc9da6b3` |
+| `thunder-vein-air.png` | storm cloud, and the bolts of before | `thunder_vein_clouds.py`, then `thunder_vein_bolts.py` | `c004be1c871b08e176feae71fb3adaa7b9e93e0aab60b528c03a0b009d9ab522` |
+| `geodeheart-air.png` | fine mineral dust and crumbs | `geodeheart_dust.py` | `a49bd4908fa68027fc8d058cca17270302e9bc36acf14a280c22080f37defe4d` |
+| `wandering-moons-air.png` | some 42,000 broken grains and haze along a road, and the moons of before | `wandering-moons_rings.py` | `a39bfc20f63d386293931531672b2fdd14ac23bbf1bad069ddcf95b94111e527` |
+| `pale-procession-air.png` | two simulated shrouds | `pale_procession_shrouds.py` | `5a29967073bd8d548c976b6416b0c89b062f6df96aba9dc5390af6540a9c7038` |
+| `hollow-star-air.png` | two clouds worked out in depth, each from seven sides, and the splinters of before | `hollow_star_nebula.py` | `a28c884b3d821dbda8feb35aec04c9b138fd0730c2efd26dc6f89dfc2f4dd0ff` |
+| `starless-maw-air.png` | dye stirred by a decaying turbulence, wound round the hole, and the crumbs of before | `starless_maw_infall.py` | `bd5f0471674ebab94b4d8dbcbc132d5f5ca5f12b0d3bd821e00c508b4c1e112e` |
+| `vigil-dawn-air.png` | thin simulated dust, and the scraps of leaf of before | `vigil_dawn_haze.py` | `4724e6e8bb3f4ac8389b5663c7c12080daa9881a02b53502c07400c367efc5b9` |
+
 ### Whetstone Gleam
 
 | File | What | SHA-256 |
@@ -280,7 +302,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `ashen-shroud-color.png` | charcoal in blocks, white ash | `3fc96ae65aa283b62a13ab09272c99e61caeaefab0f6e6a23ac8bc7638c2c77e` |
 | `ashen-shroud-data.png` | height, cracks, ash | `1e75c72b06c7564375b2112299f09873dd9786f82077c96ed901733d241715ea` |
 | `ashen-shroud-fringe.png` | torn crust of ash and peeling flakes | `9c67a46326119cfc7c9e3d16f10c4d18113a5c6e3c3031764b8ac211a5b9582e` |
-| `ashen-shroud-air.png` | sixteen flakes of ash, of which the game draws eight | `7088d7a9534bc5b25c2316b971febb718082f06765718f3054110ca7e93ca6de` |
 
 - Target: task `01a2b2b1-9900-738a-90e1-ae62a1c329d9`: a blade burnt to charcoal, ash on its high places, flakes and dark smoke.
 - Charcoal: task `01a2b2b2-289a-7467-9f44-d70abbe2d951`: a burnt plank, checked into uneven blocks, ash along both borders.
@@ -294,7 +315,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | --- | --- | --- |
 | `rime-whisper-color.png` | black ice over steel, packed snow on one edge | `fe2dc7cc54ee1a32682f39e56a541ef35aa946ce190e72ecf808c319c8f01475` |
 | `rime-whisper-data.png` | height, cracks and bubbles, snow, bare steel | `e2ead002bc993e3ac7fa77de90eba4c0fb24ecbcdfd710efbeeb453609d1b9e1` |
-| `rime-whisper-air.png` | grains, powder and puffs of snow | `43916a857a6e425dac94cd9dc8d50313b2f637feae8c3dfab2b9f0a9fb32625f` |
 
 - Target: task `01a2b2b1-cbe8-766a-b00d-a616ad48550e`: frost-bitten steel under clear black ice, wind tearing powder snow off one edge.
 - Ice: task `01a2b2b1-f292-74c0-9fba-f24866a023bf`: dark steel under black lake ice, white cracks, stacks of flat bubbles.
@@ -307,7 +327,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | --- | --- | --- |
 | `scrivened-steel-color.png` | blackened steel, soot and heat tint round the cuts | `7cd53bf29d0f6ba88cecb2f0609d7333086488eeba6f5abfa00f54439541611a` |
 | `scrivened-steel-data.png` | height, the cut signs, when the pen comes by | `09e0369245519e6598b697bc3b437c21dbc0f0c4ad518704d2f2dd8395c0f3c4` |
-| `scrivened-steel-air.png` | eight burnt scraps of metal | `4a06db613471d6d3c704e053063f2cbdfef513264acda01052e6fc4a7873e920` |
 
 - Target: task `01a2b2b4-4709-7498-aee8-1f5fc6fa7f1e`: scorched steel, crude invented signs cut deep, some white-hot, some dead.
 - Steel: task `01a2b2b5-20ce-7146-808a-f0087a14cc98`: a flat strip of blackened, hammered steel, no letters.
@@ -321,7 +340,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `cinder-fissure-color.png` | plates of basalt | `de8a8c83310398eff1f104baa58d76cbe872f504757f9f8c1d7e3eabd0e721c8` |
 | `cinder-fissure-data.png` | height, heat, rock | `6491729667992c28b64d4cc92df16685c6a0cec1bed6b6d4ff86b1d3a5accc1f` |
 | `cinder-fissure-fringe.png` | broken lumps of rock | `6582abf5658d729a2f99ab064d94019ebc3a35b5c3dd247db52d701e02785224` |
-| `cinder-fissure-air.png` | sixteen crumbs of rock | `db2b5c9542f3423a7317b00c7469d0b8c7eec92dbd54edc652fe4e177ce5a0df` |
 
 - Target: task `01a2b2b1-8213-754e-b091-c395c8af5339`: thick broken basalt plates that do not fit, slow lava deep between them.
 - Rock: task `01a2b2b2-1051-7282-b8cc-37428f967f37`: flat plates of black basalt with melt in uneven gaps.
@@ -347,7 +365,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `thunder-vein-color.png` | bright cracked steel | `e7c28ff79abf8fad5bacdf083b48f10576528f0b78a267f3615f61e3dd20553b` |
 | `thunder-vein-data.png` | height, cracks, crawling arcs | `72a94094d2cfb629e8cd149e6dc83f1d170b9e16a8a95fabd5f450bac4d488de` |
 | `thunder-vein-fringe.png` | small bolts on the edges | `73df0ce72b117d3fd469117e0a476525670c428f92a502266a9117022541f8e7` |
-| `thunder-vein-air.png` | atlas of bolts, large and small | `36150ca18a20d764333b3c594dd5692ee7e38befffa80402bdc636e67b89125b` |
 
 - Target: the user's own picture. Which tool made it is not recorded in the notes.
 - Steel: task `01a2b2b2-654b-77ed-8f4b-ccf526be6a58`: bare, pale sword steel with hairline cracks, some heat-tinted blue.
@@ -358,14 +375,13 @@ Numbers alone: `whetstone-gleam_strip.py`.
 
 | File | What | SHA-256 |
 | --- | --- | --- |
-| `geodeheart-color.png` | rock, agate and amethyst; alpha is height | `b0571f9406da1e835783295d52f077ae0bd3aae8074593d4f09d1aab1adb2a79` |
-| `geodeheart-data.png` | which way facets lean, rock, clear crystal or bare steel | `f45ae3afb5c4cd7d2e869c26b89c775dd3b4574169bd776e04888cb72a5d670e` |
-| `geodeheart-fringe.png` | clusters of amethyst, color and facing | `f3edbd6ae3fff319633cc53ae0f75d06f48f75e1e15d3bbb8baafff1419bbc43` |
+| `geodeheart-color.png` | rock, agate and amethyst; alpha is height | `31d92a1aafed165d52559aadeef62dffb82e14eaf6387da1017f59041f655821` |
+| `geodeheart-data.png` | which way facets lean, rock, clear crystal or bare steel | `0de1e3b84dadef0cdfea979692db6b0d5ce7949a45ca8e50d2e6f621265e77fa` |
 
 - Target: task `01a2b2b1-b188-75e0-af86-64c383657afc`: a blade overgrown with gray rock, broken open on a long geode.
 - Geode: task `01a2b2b1-ddfe-7387-bba7-88ecdbb24116`: a long strip of a split geode, seen flat.
 
-`geodeheart_crystals.py` renders the clusters in Blender 5.3 (Cycles) and packs the fringe. `geodeheart_strip.py` makes the strip from the geode, those clusters and Whetstone Gleam's steel, so `whetstone-gleam_strip.py` runs first.
+`geodeheart_strip.py` makes the strip: only the rock of the geode picture is used. The hollow and its crystals are our own, modeled by numbers in `geodeheart_hollow.py`; the first version's crystal clusters on the edge, their painting and their Blender script are gone.
 
 ### Wandering Moons
 
@@ -374,7 +390,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `wandering-moons-color.png` | tarnished silver | `90cca7c07c6e60c825a3abd09d073f4cb7abdd4efc33e1f9cf70a7d309a8f679` |
 | `wandering-moons-data.png` | height, low light, bare silver, open sky | `fe8b8e5d979d3f438432e87b59919bfdcefcd60ca2f8a9d8213ccf985d480852` |
 | `wandering-moons-fringe.png` | soft haze | `5a78161973c7113c5e002061794de17226cca20de7c3eb1264a56d607deade01` |
-| `wandering-moons-air.png` | four broken moons and a strip of dust | `f8df32bd273f52f557c8aa16d42f88ca290f7f97d9ca990fc1770c7bc9af828d` |
 
 - Target: task `01a2b2b1-bfa8-7184-867c-4d51b021663a`: old silver pitted with craters, a cold band of light, three small broken moons.
 - Not used in the end: task `01a2b2b1-e7b6-7272-bc22-53ebb2a585b9`, a flat plate of cratered silver.
@@ -388,7 +403,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `pale-procession-color.png` | old cracked bone; alpha is pits | `cc511d5b6813a88edffbd306f2a6790986967b9048e97564c54c98dffc67140b` |
 | `pale-procession-data.png` | height, light in the marrow line | `235e90f5b676973ed61d94ef8fb77a045828e8bb7fe91318a353954425008cdd` |
 | `pale-procession-fringe.png` | noise for the ghost fire | `a5513cfb92d36bb35c053f694696d017705ade5fccb1ce1133fbc327590e6ca1` |
-| `pale-procession-air.png` | four walkers, and noise for the mist | `2662049ed44ecbb74a81ff3bc8edb1a70c26dd03d3170d3cd7b6b7ffd27c3bd7` |
 
 - Target: task `01a2b2b4-4ed9-7012-8bc6-3f1aecb0211d`: a blade of old porous bone, ghost fire, tall wisps that faintly suggest hooded walkers.
 - Bone: task `01a2b2ff-e770-7119-ae83-353f2b48414c`: one flat slab of very old dry bone.
@@ -402,7 +416,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | --- | --- | --- |
 | `hollow-star-color.png` | dark split iron | `4198f5ddfe0c27a43b996de0bb2ce70790c3013929ac3c353a2b4fb257a45d43` |
 | `hollow-star-data.png` | height, distance from the gap's wall | `27ef3c3ca8f2d4a9ae589723a162a41e6b1117ab11a21e8552bb96641773950d` |
-| `hollow-star-air.png` | eight splinters of the same iron | `8849520dada62d04adfb588355444194a667c02c22b96b57a2e3fd3b87918d50` |
 
 - Target: task `01a2b2b2-5a41-7075-a303-8f2cd9abe474`: a sword split lengthwise, dense starlight in the gap.
 - Iron: task `01a2b2b9-f481-70d6-9055-15c511fa498b`: a flat piece of dark iron blade with one crooked gap, painted plain white.
@@ -415,7 +428,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | --- | --- | --- |
 | `starless-maw-color.png` | gray steel | `b9edd206d572b8730ed7fb972c834dfa97b641a4bce29b3e6cf58e6e0470c792` |
 | `starless-maw-data.png` | height, fine broken scratches | `ff0c0a3b869b1a294f0e6806fac77c9edbc8cce790f20b47f99c9a7f5e86f2d5` |
-| `starless-maw-air.png` | dust, soot and sixteen crumbs | `7944c4c985628c773b3a523d0b4112a839831612254c6575bdf9adaf75565a26` |
 
 - Target: task `01a2b2b2-4c7b-7411-9531-d588918d68c5`: near-black steel with one small pit of perfect black, everything bending toward it.
 - Steel: task `01a2b2b9-e7ad-7529-82b6-da8483284bfe`: a flat piece of blackened steel with long fine scratches.
@@ -429,7 +441,6 @@ Numbers alone: `whetstone-gleam_strip.py`.
 | `vigil-dawn-color.png` | torn sheets of old gold leaf | `ba6a4710b48a9da19095e751934422028b1d2151a4c182ff6f0f19838d2546ec` |
 | `vigil-dawn-data.png` | height, light in the cracks, nearness of a crack | `1a8b58ef9a895de8ccf712480fdc7e87c2c2761ade6fb10185bebd82d61c68a5` |
 | `vigil-dawn-fringe.png` | torn leaf off the edges | `cbade4c52b6b262a792c098541bf8659aa02eb00a235559c6946e8b3bc46033a` |
-| `vigil-dawn-air.png` | eight scraps of leaf, four rays | `dffc660d155d3413b6f02c70c32a0a00fad54a8a176dd22a3e877e75725adefc` |
 
 - Target: task `01a2b2b4-4a99-750e-9109-bb4299ed69c0`: scorched, crazed gilding with white-gold light through every crack.
 - Gilding: task `01a2b2b5-2de2-73ba-ab8d-e0a381016644`: a flat strip of very old gilding, cracked and scorched.
