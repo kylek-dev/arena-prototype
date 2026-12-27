@@ -195,8 +195,8 @@ fn halves(other: vec3<f32>, x: vec3<f32>, y: vec3<f32>) -> vec2<f32> {
     return both / max(length(both), 1e-3);
 }
 
-const BLUE: vec3<f32> = vec3<f32>(0.10, 0.36, 1.0);
-const VIOLET: vec3<f32> = vec3<f32>(0.42, 0.16, 1.0);
+const BLUE: vec3<f32> = vec3<f32>(0.06, 0.34, 1.0);
+const VIOLET: vec3<f32> = vec3<f32>(0.48, 0.10, 1.0);
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
@@ -218,7 +218,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let core = exp(-pow(away / mix(in.size.y, in.size.z, along / in.size.x), 2.0) * 1.2);
     let halo = pow(1.0 - off, 3.0);
     let hue = mix(BLUE, VIOLET, clamp(in.now.y * 1.3 - 0.4 + 0.4 * in.far, 0.0, 0.9));
-    let light = (mix(hue, vec3<f32>(0.86, 0.93, 1.0), 0.85) * core * 6.5 + hue * halo * 1.5) * power;
+    let light = (mix(hue, vec3<f32>(0.86, 0.93, 1.0), 0.85) * core * 6.5 + hue * halo * 2.4) * power;
     // Light alone: whatever hid the ground would stand as a dark outline.
     return vec4<f32>(light * air.look.x, 0.0);
 }
