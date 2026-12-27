@@ -184,14 +184,20 @@ the start.
      to `RULES` in `scripts/weapons/mark_glow.py` and run it (headless
      Blender, through `scripts/with-lock.sh`): it splits the faces off with
      nothing copied or moved. (A weapon built from separate pieces marks its
-     own, as `scripts/weapons/build_sunwarden_hammer.py` does.) Check
+     own, as `scripts/weapons/build_sunwarden_hammer.py` does; a new Meshy
+     weapon gets a function in `scripts/weapons/build_class_weapons.py`, on the
+     shared steps of `weapon_parts.py`, and is looked at with
+     `weapon_stills.py`, and in her closed hand with `weapon_in_hand.py` and
+     `hold_of.py`. Keep the concept's proportion of shaft to head; only the
+     grip narrows, to about 52 mm.) Check
      a still with the part highlighted from at least two sides, and run
      `blender-asset-qa`'s `qa_check`. The game never works out where a blade
      is: a weapon without a `Glow` part shows no glow, `prepare_weapon.py`
      refuses to ship it, and the client's and `test_prepare_weapon.py`'s
      tests fail.
    - **A thick weapon also gets a map of its carving** ([ADR 0209](decisions/0209-infusions-set-into-a-carving.md)): run
-     `scripts/weapons/carve_map.py` on its high and low models, and set
+     `scripts/weapons/carve_map.py` on its high and low models (a weapon
+     without an emblem names the place its infusion starts from, `--seat`), and set
      `carved = true` in its `[weapons.<name>]` in `visuals.toml`. Every
      infusion then sits in its emblem and cracks instead of lying over it.
      Thin blades do without.
