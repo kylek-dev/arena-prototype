@@ -85,7 +85,8 @@ def parts(dense, b):
         return p
     with_plate(out[0], 1.066, 1.036, .25)                                      # the belt's lower edge gives way to it a little
 
-    skirt = fall.sheet(lambda s, t: H(BELT - .025) + s * (BELT - .025 - .852), lambda s, t: ring(t), lambda s, t: .0085 + 0 * s)
+    # its top row is tucked in behind the belt: level with the belt's face the two would flicker
+    skirt = fall.sheet(lambda s, t: H(BELT - .025) + s * (BELT - .025 - .852), lambda s, t: ring(t), lambda s, t: .0085 - .0030 * smooth(s, .12, .0))
     seam = marks.Seam(skirt, ("bottom",))
     out.append(with_plate(hang(leather("skirt", skirt, 7, 41, dense, seam=seam, thick=.0030), b)))
     for m, turn in ((1, 0), (-1, np.pi)):

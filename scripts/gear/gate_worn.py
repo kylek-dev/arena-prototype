@@ -139,7 +139,7 @@ def surface(check, name, g, a, r):
 SET = ["head", "shoulders", "chest", "shirt", "wrists", "hands", "waist", "legs", "feet"]
 STEP, DEEP = .0010, .0060                            # what stands past a layer by less is not seen; the most a set may show
 ASIDE = .015                                         # what slid this far along a layer came out from under it, not through
-FLUSH = .00005
+FLUSH = .0002                                        # two faces nearer than this, both seen, flicker
 PLACE = .040                                         # what shows through within this of a place at rest belongs to it
 
 
