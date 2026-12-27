@@ -54,7 +54,7 @@ on the upper arm drives its ridge into the neck and spins with every roll.
 - No joint is added to the kits and no clip changes; a body without the piece pays nothing.
 - A plate's or strip's motion is plain arithmetic, the same in the client, the gate and the picture tools. The formula is
   written twice (in `worn_gear.rs` and in `kitpose.py`) and must stay the same. The pendulum is in the client only.
-- The full set draws 46,314 triangles and hides all of the body but 9,784: 56,098 in all, against 39,010 for the same
+- The full set draws 46,314 triangles and hides all of the body but 8,824: 55,138 in all, against 39,010 for the same
   woman without armor and with long hair. On an M3 Pro at 1080p six of them cost at most 0.33 ms more a frame. There is
   no lighter version for a distance; these numbers do not ask for one. No weaker computer was measured.
 - The helmet hides every hairstyle. Long hair coming out below it would need hair made for that.
