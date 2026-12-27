@@ -3,7 +3,7 @@
 // thin sheath of it lies over the whole head and shows where it turns away.
 // `extra`: how far the cracks are awake (1 as made), how fast it changes, how
 // much of the steel it takes over; the last unused.
-import arena_client::weapon_glow::carving::{place, finish, cloud, crack, awake};
+import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -33,6 +33,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let light = green * core * 1.5 + vec3<f32>(0.80, 1.0, 0.84) * pow(core, 3.0) * 1.7;
     let spill = green * ((p.close * 0.34 + 0.22 * crack(p.split, 0.9, p.blur) * live + wisp * 0.13) * (1.0 - p.full) + graze * 0.55) * quiver;
     var out: FragmentOutput;
-    out.color = finish(pbr, light * inside.look.x + spill * inside.look.y);
+    out.color = finish(pbr, currents(p, light) * inside.look.x + spill * inside.look.y);
     return out;
 }

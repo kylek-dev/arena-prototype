@@ -33,6 +33,27 @@ pub(crate) struct WeaponLook {
     /// How it is carried in the hand; as the clips turn it when absent.
     #[serde(default)]
     pub carry: Option<Carried>,
+    /// How an infusion finds its place on it; as on a sword when absent.
+    #[serde(default)]
+    pub glow: GlowShape,
+}
+
+/// What an infusion must know of a glowing part that is not a sword's blade,
+/// in the grip's frame.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub(crate) struct GlowShape {
+    /// Whether its cutting edge is on the low side across it: a scythe's.
+    /// What takes one edge only (a flame, slime) takes that one.
+    pub low_edge: bool,
+    /// Whether it is two blades side by side, each to have its own edges.
+    pub prongs: bool,
+    /// Whether the carved place is a broad one (a bell's mouth, a glass)
+    /// rather than an emblem: what fills it then has depths in it.
+    pub broad: bool,
+    /// The line that what a carved head sheds is born on (m), for a head that
+    /// is hollow or bent; across its middle when absent.
+    pub vent: Option<[[f32; 3]; 2]>,
 }
 
 /// Every weapon's swing colours, linear: core, glow and accent.
@@ -169,6 +190,7 @@ mod tests {
             tip: heel + Vec3::Y,
             worn: None,
             carved: None,
+            vent: None,
             across: Vec3::X,
             through: Vec3::Z,
             studs: [(Vec3::ZERO, Vec3::ZERO); MAX_STUDS],

@@ -70,10 +70,9 @@ fn meet(a: f32, b: f32, soft: f32) -> f32 {
 }
 
 impl<'a> Slime<'a> {
-    fn of(part: &'a Part, coil: &Coil, wide: f32) -> Self {
+    fn of(part: &'a Part, coil: &Coil, wide: f32, lip: f32) -> Self {
         let long = part.length();
         let r = |n: u32| unit(0x51_1e, n);
-        let lip = 1.0;
         let mut slime = Self {
             part,
             wide,
@@ -327,8 +326,19 @@ impl Skin {
     }
 }
 
+/// The slime on its cutting edge, or on both outer ones of two prongs.
 pub(super) fn mesh(part: &Part, coil: &Coil, wide: f32, across: Vec3, through: Vec3) -> Mesh {
-    let slime = Slime::of(part, coil, wide);
+    let on = |lip| on_edge(part, coil, wide, (across, through), lip);
+    let mut mesh = on(part.cutting());
+    if part.shape.prongs {
+        // Both are made alike, so nothing keeps them from being one.
+        let _ = mesh.merge(&on(-part.cutting()));
+    }
+    mesh
+}
+
+fn on_edge(part: &Part, coil: &Coil, wide: f32, (across, through): (Vec3, Vec3), lip: f32) -> Mesh {
+    let slime = Slime::of(part, coil, wide, lip);
     let long = part.length();
     let way = part.way();
     let place = |along: f32, side: f32, out: f32| {

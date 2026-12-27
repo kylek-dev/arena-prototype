@@ -115,6 +115,8 @@ Read the strip, then the film. The film is taken live, so what depends on the bl
 A coat is for thin blades; on the hammer the user called it "TERRIBLE". There the infusion is **set into the carving** (ADR 0209): the steel stays steel, the emblem is filled, cracks run to the rims. All 17 are approved that way on the Sunwarden's hammer.
 
 - A new weapon: `scripts/weapons/carve_map.py` makes its map, `carved = true` in `[weapons.<name>]`. Then look at all 17 on it, stone and dark ground, WebGPU and WebGL2, before showing any.
+- A part that is no sword's blade says so in `[weapons.<name>] glow`: `low_edge` (scythe), `prongs`, `broad` (a glass, a bell's mouth), `vent` (where fire and smoke start). Set these before touching any shader: they mend all 17 at once.
+- `carving.wesl` is compiled into the engine: a change to it needs an engine build, unlike the infusions' own files.
 - A new infusion: `weapon_glow/<id>/carved.wesl` on `carving.wesl` (listed in `CARVED`, `coat.rs`, ids apart by spaces) and one line `carved = { ... }` in its section.
 - Learned: the emblem must read first, so matter over it (frost, crystals) stays thin there; keep the steel darker than feels right; flames need `align = "velocity"`; what is shed falls at most 0.3 m.
 

@@ -54,6 +54,8 @@ struct Place {
     close: f32,
     // Uneven, slow to change: where cracks are awake.
     uneven: f32,
+    // 1 where the carved place is a broad one, not an emblem.
+    broad: f32,
     // Seconds, another beginning for each weapon.
     t: f32,
 };
@@ -70,6 +72,7 @@ fn place(in: VertexOutput) -> Place {
     p.groove = smoothstep(0.08, 0.35, map.r) * (1.0 - p.full);
     p.close = smoothstep(0.024, 0.0, p.far) * (1.0 - p.full);
     p.t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
+    p.broad = 1.0 - in.color.w;
     p.uneven = cloud(p.here * 13.0 + vec3<f32>(0.0, p.t * 0.035, 0.0));
     return p;
 }
@@ -88,6 +91,21 @@ fn raised(in: VertexOutput, n: vec3<f32>, height: f32) -> vec3<f32> {
     let area = dot(dx, r1);
     let slope = (dpdx(height) * r1 + dpdy(height) * r2) * sign(area);
     return normalize(max(abs(area), 1e-9) * n - slope);
+}
+
+// Of a broad place's light: thin bright currents in it and dark between them,
+// so that it is matter with depths and not a lamp. An emblem's stays whole.
+fn currents(p: Place, light: vec3<f32>) -> vec3<f32> {
+    let bend = cloud(p.here * 21.0 + vec3<f32>(0.0, -p.t * 0.05, p.t * 0.03)) - 0.5;
+    let flow = cloud(p.here * 58.0 + bend * vec3<f32>(2.2, -1.6, 1.9) + vec3<f32>(p.t * 0.05, -p.t * 0.09, 0.0));
+    let wisp = cloud(p.here * 96.0 - bend * vec3<f32>(3.1, 2.4, -2.7) + vec3<f32>(9.1, -p.t * 0.16, 3.3));
+    let thread = pow(1.0 - clamp(abs(wisp - 0.5) * 5.0, 0.0, 1.0), 3.0);
+    let deep = smoothstep(0.32, 0.74, flow);
+    let depth = 0.07 + 0.42 * deep * deep + 0.55 * thread * (0.25 + deep);
+    // Pale only where it is brightest.
+    let peak = max(max(light.r, light.g), max(light.b, 0.001));
+    let deeper = mix(light * light / peak, light, smoothstep(0.45, 0.95, depth)) * depth;
+    return mix(light, deeper, p.broad * p.full);
 }
 
 fn finish(pbr: PbrInput, light: vec3<f32>) -> vec4<f32> {

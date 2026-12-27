@@ -15,7 +15,7 @@ use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
-use super::weapon_tint::{self, WeaponLook, WeaponTints};
+use super::weapon_tint::{self, GlowShape, WeaponLook, WeaponTints};
 use crate::{held_weapon::BackPose, palette, staff_carry::Carried, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -680,6 +680,8 @@ pub(crate) struct Registry {
     backs: Vec<(String, BackPose)>,
     /// How the models that say so are carried in the hand.
     carries: Vec<(String, Carried)>,
+    /// How an infusion finds its place on the models that say so.
+    glow_shapes: Vec<(String, GlowShape)>,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
@@ -908,6 +910,10 @@ impl Registry {
             carries: (file.weapons.iter())
                 .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.carry?)))
                 .collect(),
+            glow_shapes: (file.weapons.iter())
+                .filter(|(_, look)| look.glow != GlowShape::default())
+                .map(|(name, look)| (format!("weapons/{name}.glb"), look.glow))
+                .collect(),
             held: file.held.default,
         })
     }
@@ -1034,6 +1040,13 @@ impl Registry {
     }
 
     /// Whether the weapon model at `path` has a map of its carving.
+    /// How an infusion finds its place on the model at `path`.
+    pub(crate) fn glow_shape(&self, path: &str) -> GlowShape {
+        (self.glow_shapes.iter())
+            .find(|(model, _)| model == path)
+            .map_or_else(GlowShape::default, |(_, shape)| *shape)
+    }
+
     pub(crate) fn is_carved(&self, path: &str) -> bool {
         self.carved.iter().any(|model| model == path)
     }
@@ -1328,6 +1341,15 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             for (value, least, most) in carried.bounds() {
                 range(errors, &at, value, least, most);
             }
+        }
+        for value in look.glow.vent.iter().flatten().flatten() {
+            range(
+                errors,
+                &format!("weapons.{name}.glow.vent"),
+                *value,
+                -2.0,
+                2.0,
+            );
         }
         if let Some(tint) = &look.swing {
             weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);

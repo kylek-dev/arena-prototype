@@ -86,6 +86,7 @@ use crate::{
         fx::{Ctx, Edge, Fx, LUMENS, Run, hash},
         glows::{AirForm, Carved, Coat, Glow, MAX_ORBS, MAX_STUDS, REFERENCE_LENGTH},
         registry::Registry,
+        weapon_tint::GlowShape,
     },
 };
 
@@ -755,6 +756,7 @@ pub(crate) fn dress(
                 .filter_map(|(_, mesh, to_weapon)| Some((meshes.get(mesh)?, *to_weapon)));
             match Part::measure(measured) {
                 Some(part) => {
+                    let part = part.shaped(registry.glow_shape(model));
                     glows.parts.insert(model.to_owned(), part);
                 }
                 None => {
@@ -1030,6 +1032,10 @@ pub(crate) struct Part {
     thick: f32,
     /// How wide it is across `wide` in each band from heel to tip.
     widths: [(f32, f32); BANDS],
+    /// How near its middle there is steel in each band (0 to 1 of its half
+    /// width): over 0 between two prongs.
+    inner: [f32; BANDS],
+    shape: GlowShape,
 }
 
 impl Part {
@@ -1100,19 +1106,71 @@ impl Part {
             end,
             thick: size[through] * 0.5,
             widths: [(f32::INFINITY, f32::NEG_INFINITY); BANDS],
+            inner: [1.0; BANDS],
+            shape: GlowShape::default(),
         };
         // Along every edge of every face, not only at its corners: a long
         // face with no corner in a band is as wide there all the same.
-        for (a, b) in lines {
-            let steps = ((part.along(b) - part.along(a)).abs() * BANDS as f32 * 4.0).ceil();
-            for k in 0..=steps as usize {
-                let p = a.lerp(b, k as f32 / steps.max(1.0));
+        for (a, b) in &lines {
+            for p in part.stations(*a, *b) {
                 let (low, high) = &mut part.widths[part.band(p)];
                 *low = low.min(p[wide]);
                 *high = high.max(p[wide]);
             }
         }
+        for (a, b) in &lines {
+            let crosses = part.across(*a) * part.across(*b) <= 0.0;
+            for p in part.stations(*a, *b) {
+                let near = if crosses { 0.0 } else { part.across(p).abs() };
+                let inner = &mut part.inner[part.band(p)];
+                *inner = inner.min(near);
+            }
+        }
         Some(part)
+    }
+
+    /// Places on the line from `a` to `b`, some in every band it crosses.
+    fn stations(&self, a: Vec3, b: Vec3) -> impl Iterator<Item = Vec3> + use<> {
+        let steps = ((self.along(b) - self.along(a)).abs() * BANDS as f32 * 4.0).ceil();
+        (0..=steps as usize).map(move |k| a.lerp(b, k as f32 / steps.max(1.0)))
+    }
+
+    /// The same part, of a weapon of this `shape`.
+    fn shaped(self, shape: GlowShape) -> Self {
+        Self { shape, ..self }
+    }
+
+    /// The side across that its cutting edge is on.
+    fn cutting(&self) -> f32 {
+        if self.shape.low_edge { -1.0 } else { 1.0 }
+    }
+
+    /// What the edge on `side` counts as: 1 the cutting one, -1 its back.
+    /// Both outer edges of two prongs cut.
+    fn counts(&self, side: f32) -> f32 {
+        if self.shape.prongs {
+            1.0
+        } else {
+            side * self.cutting()
+        }
+    }
+
+    /// The line that what it sheds is born on, if it names one: of each end
+    /// how far along it is, and how far across and through it (m).
+    fn vent(&self) -> Option<[Vec3; 2]> {
+        let through = {
+            let mut across = Vec3::ZERO;
+            across[self.wide] = 1.0;
+            self.way().cross(across)
+        };
+        Some(self.shape.vent?.map(|end| {
+            let from = Vec3::from(end) - self.heel;
+            Vec3::new(
+                from.dot(self.way()) / self.length(),
+                from[self.wide],
+                from.dot(through),
+            )
+        }))
     }
 
     /// Its length from heel to tip (m).
@@ -1147,9 +1205,20 @@ impl Part {
         self.side(p).abs()
     }
 
-    /// Where `p` is across it: -1 on one edge, 0 in the middle, 1 on the
-    /// other.
+    /// Where `p` is across it: -1 on its back, 0 in the middle, 1 on its
+    /// cutting edge; across its own prong where there are two.
     fn side(&self, p: Vec3) -> f32 {
+        let across = self.across(p);
+        if self.shape.prongs {
+            let inner = self.inner[self.band(p)].min(0.9);
+            ((across.abs() - inner) / (1.0 - inner) * 2.0 - 1.0).clamp(-1.0, 1.0)
+        } else {
+            across * self.cutting()
+        }
+    }
+
+    /// Where `p` is across it: -1 on its low edge, 1 on its high one.
+    fn across(&self, p: Vec3) -> f32 {
         let (low, high) = self.width_at(self.along(p)).unwrap_or_default();
         if high > low {
             ((p[self.wide] - (low + high) * 0.5) / ((high - low) * 0.5)).clamp(-1.0, 1.0)
@@ -1503,6 +1572,8 @@ pub(crate) struct GlowWake {
     pub worn: Option<Vec3>,
     /// Half its width (m), for one whose glow is set into its carving.
     pub carved: Option<f32>,
+    /// [`Part::vent`].
+    pub vent: Option<[Vec3; 2]>,
     /// Across it, toward one edge, and through it (unit lengths).
     pub across: Vec3,
     pub through: Vec3,
@@ -1698,6 +1769,7 @@ pub(crate) fn follow(
             }),
             carved: (glow.carved.is_some() && registry.is_carved(weapon.model()))
                 .then(|| part.half_width()),
+            vent: part.vent(),
             across,
             through: along.cross(across).normalize_or(Vec3::Z),
             studs: placed,
@@ -1738,6 +1810,16 @@ pub(crate) fn shed(
         // Along the blade, or across a head at one height.
         let [from, to] = *span;
         let ends = |line: &dyn Fn(f32) -> Vec3| match carved {
+            Some(_) if let Some(vent) = blade.vent => {
+                let [a, b] = vent.map(|end| {
+                    line(0.0)
+                        + (line(1.0) - line(0.0)) * end.x
+                        + blade.across * end.y
+                        + blade.through * end.z
+                });
+                let (middle, half) = ((a + b) * 0.5, (b - a) * 0.5 * to);
+                (middle - half, middle + half)
+            }
             Some((half, _)) => {
                 let side = blade.across * half * to;
                 (line(from) - side, line(from) + side)
@@ -2018,6 +2100,61 @@ mod tests {
     /// The air's light is one quad a weapon, along the line from guard to
     /// tip, whatever the blade's outline (ADR 0180).
     #[test]
+    fn a_weapon_says_which_edge_cuts_and_that_it_has_two_prongs() {
+        let blade = blade();
+        let part = Part::measure([(&blade, Mat4::IDENTITY)]).unwrap();
+        let mut high = part.heel.lerp(part.tip, 0.5);
+        high[part.wide] = part.width_at(0.5).unwrap().1;
+        assert!((part.side(high) - 1.0).abs() < 1e-3);
+        let scythe = part.shaped(GlowShape {
+            low_edge: true,
+            ..default()
+        });
+        assert!((scythe.side(high) + 1.0).abs() < 1e-3);
+        assert_eq!(scythe.counts(-1.0), 1.0);
+        // Two prongs, 4 cm wide each, 4 cm apart.
+        let prongs = [-0.06, 0.02]
+            .map(|z| boxed(Vec3::new(-0.005, 0.3, z), Vec3::new(0.005, 1.0, z + 0.04)));
+        let part = Part::measure(prongs.iter().map(|mesh| (mesh, Mat4::IDENTITY)))
+            .unwrap()
+            .shaped(GlowShape {
+                prongs: true,
+                ..default()
+            });
+        for (z, side) in [
+            (-0.06, 1.0),
+            (-0.04, 0.0),
+            (-0.02, -1.0),
+            (0.02, -1.0),
+            (0.06, 1.0),
+        ] {
+            let at = part.side(Vec3::new(0.0, 0.7, z));
+            assert!((at - side).abs() < 0.02, "{at} at {z}, not {side}");
+        }
+    }
+
+    #[test]
+    fn what_a_hollow_head_sheds_is_born_on_its_own_line() {
+        let head = boxed(Vec3::new(-0.05, 0.3, -0.1), Vec3::new(0.05, 0.6, 0.3));
+        let ends = [[0.01, 0.35, 0.0], [0.0, 0.5, 0.2]];
+        let part = Part::measure([(&head, Mat4::IDENTITY)])
+            .unwrap()
+            .shaped(GlowShape {
+                vent: Some(ends),
+                ..default()
+            });
+        let mut across = Vec3::ZERO;
+        across[part.wide] = 1.0;
+        for (end, at) in ends.iter().zip(part.vent().unwrap()) {
+            let p = part.heel
+                + (part.tip - part.heel) * at.x
+                + across * at.y
+                + part.way().cross(across) * at.z;
+            assert!(p.distance(Vec3::from(*end)) < 1e-4, "{p} for {end:?}");
+        }
+    }
+
+    #[test]
     fn the_aura_is_one_quad_in_slices_along_the_blades_line() {
         let part = Part::measure([(&blade(), Mat4::IDENTITY)]).unwrap();
         let quad = aura_mesh(&part);
@@ -2206,6 +2343,7 @@ mod tests {
             tip: part.tip + lift,
             worn: None,
             carved: None,
+            vent: None,
             across: Vec3::Z,
             through: Vec3::X,
             studs: placed,

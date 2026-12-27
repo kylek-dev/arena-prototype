@@ -57,7 +57,7 @@ pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
-mod weapon_tint;
+pub(crate) mod weapon_tint;
 
 use arena_sim::{
     arena::{Despawn, Interrupter, Position, Source},

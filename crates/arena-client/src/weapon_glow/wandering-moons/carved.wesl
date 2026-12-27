@@ -3,7 +3,7 @@
 // cold light that is brightest while the band goes by. The moons are cards.
 // `extra`: how far the cracks are awake (1 as made), how fast it changes, how
 // much of the steel it takes over; the last unused.
-import arena_client::weapon_glow::carving::{place, finish, cloud, crack, awake};
+import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -36,6 +36,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let face = 0.35 + 0.65 * clamp(dot(pbr.N, pbr.V), 0.0, 1.0);
     let spill = cold * (band * (0.25 + gray) * face * 0.34 * (1.0 - p.full) + p.close * 0.075);
     var out: FragmentOutput;
-    out.color = finish(pbr, light * inside.look.x + spill * inside.look.y);
+    out.color = finish(pbr, currents(p, light) * inside.look.x + spill * inside.look.y);
     return out;
 }

@@ -317,24 +317,31 @@ back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
 # grip in metres). `back` with a `tilt` past 180 hangs it head up, as a staff is
 # worn. Scythe, needle and split staff are thin: an infusion coats them as a
 # blade, so they are not `carved`.
+# `glow`: what an infusion must know of a part that is no sword's blade
+# (GlowShape in weapon_tint.rs): which edge cuts, two prongs, a broad filled
+# place, and the line that fire and smoke are born on (m, grip's frame).
 [weapons.tidesinger-bell-staff]
 carved = true
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 1.129 }
 back = { tilt = 220.0, lean = 3.5, roll = -27.0, grip = [0.01, 0.025, -0.048] }
+glow = { broad = true, vent = [[0.0, 0.37, 0.085], [0.0, 0.37, 0.18]] }
 
 [weapons.wildkeeper-crook]
 carved = true
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.598 }
 back = { tilt = 218.0, lean = 0.0, roll = -3.0, grip = [-0.095, -0.12, -0.052] }
+glow = { broad = true, vent = [[0.0, 0.70, -0.165], [0.0, 0.87, -0.03]] }
 
 [weapons.plaguedoctor-vial-cane]
 carved = true
 carry = { rise = 55.0, out = 0.0, wrist = 45.0, foot = 0.758 }
 back = { tilt = 221.5, lean = -2.5, roll = -8.5, grip = [0.14, 0.125, -0.05] }
+glow = { broad = true, vent = [[0.0, 0.16, 0.0], [0.0, 0.29, 0.0]] }
 
 [weapons.necromancer-scythe]
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.698 }
 back = { tilt = 215.3, lean = -1.9, roll = 166.3, grip = [0.210, 0.287, -0.048] }
+glow = { low_edge = true }
 
 [weapons.bloodbinder-needle]
 carry = { rise = 45.0, out = -10.0, wrist = 45.0, foot = 0.376 }
@@ -343,6 +350,7 @@ back = { tilt = 37.5, lean = 3.5, roll = -123.5, grip = [0.135, 0.14, -0.045] }
 [weapons.riftcaller-split-staff]
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.619 }
 back = { tilt = 220.5, lean = 11.5, roll = 10.0, grip = [-0.013, 0.02, -0.048] }
+glow = { prongs = true }
 
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto

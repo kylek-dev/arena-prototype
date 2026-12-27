@@ -14,6 +14,17 @@ An infusion's coat ([ADR 0200](0200-each-infusion-its-own-shape.md)) is painted 
 - **What it sheds** (`shed`) fits a head: flames and light smoke rise from the top, fog and fumes fall from below. `air` is for the infusion's own small things with a fixed place: bolts, moons.
 - **How a weapon lies on a back** may be its own too (`back`). The hammer hangs with its haft over the right shoulder (the user, 2026-12-27).
 
+## Amendment (2026-12-27, proposed): the casters' six weapons
+
+Bell staff, crook and vial cane are carved; scythe, needle and split staff are thin and keep the coats. What a part is that no sword's blade is, its weapon says once for all 17 infusions, in `[weapons.<name>] glow` (`GlowShape`):
+
+- `low_edge`: the cutting edge is on the low side across the part. The scythe's flame and slime then take its inner edge, not its back.
+- `prongs`: two blades side by side, each with edges of its own.
+- `broad`: the carved place is a wide surface (a bell's mouth, a glass). Filled evenly it looked like a lamp or flat paint, so eight infusions put bright currents and dark depths in it (`currents` in `carving.wesl`). The hammer's emblem is drawn as before.
+- `vent`: the line that fire and smoke are born on, for a head that is hollow or bent; it takes the place of a shed list's `at`.
+
+Not yet seen by the user, nor measured in a fight.
+
 ## Limits
 
 - An infusion with no `carved` falls back to its coat on such a weapon.
