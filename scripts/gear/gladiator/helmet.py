@@ -17,7 +17,7 @@ def ball(z, a, grow=0.0):
 def parts(dense, b):
     out = []
     BROW = .030
-    bowl = k.Sheet(lambda s, t: ball(AX[2] * np.cos(.06 + s * (np.arccos(BROW / AX[2]) - .06)), 2 * np.pi * (t - .5), .0070))
+    bowl = turned(lambda s, t: ball(AX[2] * np.cos(.06 + s * (np.arccos(BROW / AX[2]) - .06)), 2 * np.pi * (t - .5), .0070))
     out += armor("bowl", bowl, 8, 29, dense, 1, 16, sides=("bottom",))
     # from cheek edge round the back to the other cheek
     def edge(s):                                   # the opening: wide at the eyes, narrow at the mouth
@@ -31,10 +31,10 @@ def parts(dense, b):
         a = np.where(a > np.pi, a - 2 * np.pi, a)
         z = BROW + .006 - s * (BROW + .006 + low(a))
         return ball(z, a, .0005 + .010 * smooth(s, .75, 1) * smooth(np.abs(a), 1.9, 2.6))
-    side = k.Sheet(wall)
+    side = turned(wall)
     out += armor("cheeks", side, np.array([0, .12, .24, .38, .48, .62, .8, 1.]), 27, dense, 2, 14, sides=("back", "bottom", "front"))
     # brow and nose
-    nose = k.Sheet(lambda s, t: ball(BROW + .004 - s * .078, (2 * t - 1) * (.115 - .035 * np.sin(np.pi * np.clip(s, 0, 1))),   .011 + .006 * s))
+    nose = turned(lambda s, t: ball(BROW + .004 - s * .078, (2 * t - 1) * (.115 - .035 * np.sin(np.pi * np.clip(s, 0, 1))),   .011 + .006 * s))
     out += armor("nose", nose, 5, 4, dense, 3, 3, sides=("back", "bottom", "front"))
     # the ridge over the crown, front to back
     ph = lambda s: -.95 + s * 2.35

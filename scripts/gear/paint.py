@@ -16,7 +16,7 @@ from scipy.ndimage import distance_transform_edt, gaussian_filter
 from scipy.spatial import cKDTree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from smithkit import BRONZE, BROWN, IRON, OXBLOOD, STEEL, THREADS, dishes, fbm, noise, smooth
+from smithkit import BRONZE, BROWN, CLOTH, IRON, OXBLOOD, STEEL, THREADS, dishes, fbm, noise, smooth
 
 lin = lambda *c: np.where(np.array(c) / 255 <= .04045, np.array(c) / 255 / 12.92, ((np.array(c) / 255 + .055) / 1.055) ** 2.4)
 srgb = lambda x: np.where(x <= .0031308, x * 12.92, 1.055 * np.maximum(x, 1e-9) ** (1 / 2.4) - .055)
@@ -36,7 +36,7 @@ def strokes(p, seed, per, long, wide):
     tree = cKDTree(p)
     main = rng.normal(size=3)
     for i in rng.integers(len(p), size=max(int(per * cell / 40), 1)):
-        near = np.array(tree.query_ball_point(p[i], .003), int)
+        near = tree.query(p[i], 16)[1]
         n = np.linalg.svd(p[near] - p[near].mean(0), full_matrices=False)[2][2]
         d = (main if rng.random() < .6 else 0) + rng.normal(size=3) * .6
         d = d - n * (d @ n)
@@ -182,7 +182,22 @@ def thread(c):
     return mix(col, lin(52, 40, 28), .8 * dark), np.full(len(p), .82), np.zeros(len(p)), .00004 * fine
 
 
-MATERIALS = {STEEL: steel, BRONZE: bronze, OXBLOOD: oxblood, BROWN: brown, IRON: iron, THREADS: thread}
+def cloth(c):
+    """Dark blue-gray wool: a coarse twill, faded where it rubs, dirty in the folds. The relief's `edge` marks a fold's
+    crest, `pull` its hollow."""
+    p = c["p"]
+    broad, mid, fine = fbm(p, .07, 701, 3), fbm(p, .016, 702, 4), fbm(p, .0028, 703, 3)
+    a = np.arctan2(p[:, 1] - .05, np.abs(p[:, 0]) - .11) * .085
+    tw = np.sin((a + p[:, 2]) / .0021 * np.pi) * .6 + .4 * noise(p, (.004, .004, .0010), 704)
+    col = np.tile(lin(43, 48, 60), (len(p), 1)) * (1 + .30 * broad + .22 * mid + .13 * tw + .10 * fine)[:, None]
+    worn = np.clip(smooth(mid + .6 * broad, .1, .6) * .6 + .8 * c["edge"], 0, 1)
+    col = mix(col, lin(78, 82, 92), .38 * worn)
+    dirt = np.clip(1.3 * (1 - c["ao"]) + .55 * c["pull"] + .5 * smooth(-broad + .4 * mid, .1, .6) - .1, 0, 1)
+    col = mix(col, lin(30, 28, 30), .62 * dirt)
+    return col, .86 + .05 * mid, np.zeros(len(p)), .00009 * tw + .00003 * fine
+
+
+MATERIALS = {CLOTH: cloth, STEEL: steel, BRONZE: bronze, OXBLOOD: oxblood, BROWN: brown, IRON: iron, THREADS: thread}
 
 
 def main():

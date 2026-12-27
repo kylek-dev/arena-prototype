@@ -25,6 +25,8 @@ low = np.load(os.path.join(a.work, "low.npz"))
 size = a.size or int(low["size"])
 REACH = {"backing": .0045, "dome": .0034, **{f"plate_{i}": .0030 for i in (1, 2, 3)},
          **{f"{p}_rim": .0038 for p in ("dome", "plate_1", "plate_2", "plate_3")}, "stitches": .0012, "staples": .0012, "rivets": .0014, "pin": .0010, "buckle": .0014}
+if "reach" in low:                                 # forge.py says it itself
+    REACH = {str(g): float(x) for g, x in zip(low["groups"], low["reach"])}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene

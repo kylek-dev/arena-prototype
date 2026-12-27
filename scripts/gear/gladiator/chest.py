@@ -25,7 +25,7 @@ def half(w, front):
         low = np.interp(np.abs(u), [0, .4, .8, 1], [1.222, 1.206, 1.178, 1.172] if front else [1.205, 1.198, 1.178, 1.172])
         z = top + s * (low - top)
         return w.at(TOP - z, a + turn, .0165 + .004 * np.exp(-((s - .55) / .3) ** 2))
-    return k.Sheet(at)
+    return turned(at)
 
 
 def parts(dense, b):

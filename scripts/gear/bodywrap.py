@@ -54,6 +54,11 @@ class Body:
         return {self.kit.joints[j]: w[:, j] for j in np.flatnonzero(w.max(0) > 0)}
 
 
+def turned(at):
+    """A Sheet from `at(s, t)` whose t grows towards her left: smithkit wants it the other way for a face outward."""
+    return k.Sheet(lambda s, t: at(s, 1 - np.asarray(t, float)))
+
+
 class Wrap:
     """A limb as radius over height and angle. `axis`: points down the limb's middle; heights run 0 to its length from the
     first. Angle 0 looks along `ref`, to the front (-Y), growing towards her left (+X). `hull` takes the convex outline of each
@@ -130,8 +135,9 @@ class Wrap:
                 + ((r + off) * np.cos(ang))[..., None] * self.e + ((r + off) * np.sin(ang))[..., None] * self.f)
 
     def sheet(self, h, ang, off):
-        """A smithkit Sheet: h, ang and off are functions of (s, t). s runs down the limb, t round it (growing angle)."""
-        return k.Sheet(lambda s, t: self.at(h(s, t), ang(s, t), off(s, t)))
+        """A smithkit Sheet: h, ang and off are functions of (s, t). s runs down the limb, t round it (growing angle).
+        The Sheet itself counts t the other way, which turns its face outward (see `turned`)."""
+        return turned(lambda s, t: self.at(h(s, t), ang(s, t), off(s, t)))
 
     def hoop(self, h, off, ang=None, n=60, tilt=0.0):
         """A strap's line round the limb: points and outward ways. `ang` (from, to), or all round."""
@@ -191,6 +197,37 @@ class Shell:
             lack = np.clip(o - ((v - skin) * n).sum(1), 0, None)       # never nearer than asked
             v = v + n * lack[:, None]
         self.skin, self.n, self.v = skin, n, v
+
+    def fold(self, height):
+        """Moves the surface out by `height(p)` metres (folds big enough to show in the outline)."""
+        self.v = self.v + self.n * np.asarray(height(self.v))[:, None]
+        return self
+
+    def dense(self, name, mat, relief, levels=3, group=None):
+        """The same surface split finer and rounded, with `relief(p, n)` -> (metres outward, attributes) on it."""
+        v, t = self.v, self.t
+        for _ in range(levels):
+            e = np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1)
+            u, inv, cnt = np.unique(e, axis=0, return_inverse=True, return_counts=True)
+            inv = inv.reshape(3, -1) + len(v)
+            old = np.full(len(v) + len(u), False)
+            old[u[cnt == 1].ravel()] = True                                 # open edges stay where they are
+            old[len(v) + np.flatnonzero(cnt == 1)] = True
+            v = np.concatenate([v, v[u].mean(1)])
+            a, b, c = t.T
+            x, y, z = inv
+            t = np.concatenate([np.c_[a, x, z], np.c_[x, b, y], np.c_[z, y, c], np.c_[x, y, z]])
+            s = copy.copy(self)
+            s.v, s.t = v, t
+            q = np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]])
+            s.edges = np.unique(np.concatenate([q, q[:, ::-1]]), axis=0)
+            for k_ in (.5, -.52):                                           # rounded, without shrinking
+                v = np.where(old[:, None], v, v + k_ * (s.even(v) - v))
+                s.v = v
+        n = s.normals(v)
+        h, attr = relief(v, n)
+        p = k.Part(name, mat, v + n * np.asarray(h)[:, None], np.c_[t, t[:, 2]], attr=attr, group=group)
+        return p
 
     def rims(self):
         """Its open edges, each a ring of vertex numbers in face order."""

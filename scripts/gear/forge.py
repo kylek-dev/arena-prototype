@@ -5,6 +5,8 @@ import numpy as np
 
 import smithkit as k
 
+# how far from the game mesh the bake looks for the dense one, by material (metres)
+REACH = {k.STEEL: .0034, k.BRONZE: .0038, k.OXBLOOD: .0045, k.BROWN: .0045, k.IRON: .0014, k.THREADS: .0012, k.CLOTH: .007}
 KEYS = ["dish", "nick", "cut", "lip", "hole", "edge", "pull"]
 
 
@@ -25,7 +27,8 @@ def save_low(parts, work, size, line=None):
     np.savez(os.path.join(work, "low.npz"), v=np.concatenate(V), f=np.concatenate(F), st=np.concatenate([p.st for p in parts]),
              group=np.concatenate([np.full(len(p.f), groups.index(p.group)) for p in parts]),
              mat=np.concatenate([np.full(len(p.f), p.mat) for p in parts]), groups=groups, joints=joints,
-             carry=np.concatenate(C), density=density, size=size,
+             carry=np.concatenate(C), density=density,
+             reach=[.0014 if g == "rivets" else REACH[next(p.mat for p in parts if p.group == g)] for g in groups], size=size,
              part=np.repeat(np.arange(len(parts)), [len(p.v) for p in parts]), names=[p.name for p in parts], strap=np.array(line))
 
 

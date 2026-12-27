@@ -7,7 +7,7 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import marks
 import smithkit as k
-from bodywrap import Body, Shell, Wrap, mirrored, rigid, skinned
+from bodywrap import Body, Shell, Wrap, mirrored, rigid, skinned, turned
 from smithkit import smooth
 
 lin = lambda n: np.linspace(0, 1, n)

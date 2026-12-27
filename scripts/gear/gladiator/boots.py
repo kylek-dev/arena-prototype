@@ -44,7 +44,7 @@ def parts(dense, b):
         p = mid + (p - mid) * np.sqrt(1 - (1 - near) ** 2)[..., None] + (h - np.clip(h, 0, Lf))[..., None] * q.d
         p[..., 2] = np.maximum(p[..., 2], -.004)
         return p
-    ft = leather("foot", k.Sheet(shoe), 13, 17, dense, k.BROWN)
+    ft = leather("foot", turned(shoe), 13, 17, dense, k.BROWN)
     y = smooth((ft.v - b.rest["ball_l"]) @ q.d, -.02, .03)
     up = smooth(ft.v[:, 2], .10, .17)
     ft.carry = {"foot_l": (1 - y), "ball_l": y}

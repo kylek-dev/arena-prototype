@@ -254,12 +254,21 @@ for shot in job["shots"]:
     p = shot.get("piece", job.get("piece"))
     if p and p.get("follow"):
         extra = json.load(open(p["follow"]))["joints"]
+    hidden = set(shot.get("hide_body", []))
     M = body(shot["body"], shot.get("hair"), shot.get("clip"), shot.get("time", 0.), extra) if shot.get("body") else None
+    for part in hidden:
+        if part in bpy.data.objects:
+            bpy.data.objects.remove(bpy.data.objects[part])
     for q in ([p] if p else []) + shot.get("extra", []):
         files = q["mesh"] if isinstance(q["mesh"], list) else [q["mesh"]]
         for path in files:
             d = np.load(path)
             v = worn(d, M) if M and "carry" in d else d["v"]
+            d = dict(d)
+            if q.get("hide"):                              # parts another piece covers
+                off = [i for i, n in enumerate(d["names"]) if any(str(n).startswith(h) for h in q["hide"])]
+                keep = ~np.isin(d["part"][d["f"][:, 0]], off)
+                d.update({x: d[x][keep] for x in ("f", "st", "mat")})
             if q.get("maps") and "st" in d:
                 key = (q["maps"], q.get("tag", ""))
                 if key not in painted_of:
