@@ -1,5 +1,7 @@
 {
  "aisles": {
+  "inputs": "410f3956429f55af7aae6def92470cefc35d4afa96da5b38bf82b2215a388001",
+  "glb": "731fc7097879db30af131cb59a2e14655e1e6099a77687ff1a362fee68fdcd30",
   "files": {
    "assets/arenas/drowned-cathedral/textures/waterline.png": "c1899f813f9a61eb281b9dd4c7683dbe706fc1efc4128be8807c56429b3c0641",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -29,9 +31,7 @@
    "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
    "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
    "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
-  },
-  "glb": "10a033d00e882eb9d045e7c07a6e49213cdad26ea88a3f2cd6067fc9c5b4e824",
-  "inputs": "ebdbf7876c57a76d4e02c6bef4e0be416bca3cd5fd4c612a57e62dd2eb9bb52e"
+  }
  },
  "aisles-shadow": {
   "files": {
@@ -133,6 +133,8 @@
   "inputs": "3317a52c4bf96fbdd34c60e46eb1f9d9dea1a0de2ae4a0cc40ea91bbe92f415e"
  },
  "basket": {
+  "inputs": "074d63970319774f7702653014c981afa83312f5971d620632af72512a31a27b",
+  "glb": "3c4bccc3834db0f64b34d701e769049dd5efedd4b88342cbbc5ded0c604999a1",
   "files": {
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
    "assets/hub/textures/buildings/beam.jpg": "e7817e08cd652f3b15e9db9748f5456d0a5d60af81b4cc1566fc35f1776f9980",
@@ -161,9 +163,7 @@
    "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
    "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
    "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
-  },
-  "glb": "543dc7057a577471d410496aa477ffd85e4e9f31c3b4588fe75156a421ea6f0a",
-  "inputs": "acdf220dc695405500a5bd2abadeff597827b86758e9e9e5c3bf100bb6e51714"
+  }
  },
  "bell": {
   "files": {
@@ -201,6 +201,8 @@
   "inputs": "34545f6cc51887cb13ffecf27f5ec374cfe72214ec3f6b841c7c0e55b78ea4ee"
  },
  "column": {
+  "inputs": "d74554570dd8fbc1e23026d883adb578694a2e3cd1a15dc41e44443acd892c11",
+  "glb": "2e3e98c2d22570797fd939bf920a72bb7b4ee1276e1c3a44e5793a3098d3f864",
   "files": {
    "assets/arenas/drowned-cathedral/textures/waterline.png": "c1899f813f9a61eb281b9dd4c7683dbe706fc1efc4128be8807c56429b3c0641",
    "assets/hub/textures/buildings/beam-normal.jpg": "6c3a23f20b72aa59d17e976b71186aef9eac6ef7f543fe36c1fddeafb9d6a9f3",
@@ -230,9 +232,7 @@
    "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
    "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
    "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
-  },
-  "glb": "9b0cbe31e8a8a0eebb113258f7c37c9da6485fd98697221770d88bbb1b501868",
-  "inputs": "39be39a0719ba9f04d3598fc64b38b6737af3825fca1195e3b7551c051ec5a4d"
+  }
  },
  "floor": {
   "files": {
@@ -366,6 +366,8 @@
   "inputs": "8baff9a7f358265846cbeeaa5877683961e4ed81591e31fbafe49da3596b0f5c"
  },
  "window-wall": {
+  "inputs": "5af879e3cd17adc1f70d53805e64dc8fd1eab824ffbe437dd6230b16615e683f",
+  "glb": "837eff6713f27da4675a91bd378b2e676b410e8d49633326bd8e6ab7dbd1b0f1",
   "files": {
    "assets/arenas/drowned-cathedral/textures/drowned-window-normal.jpg": "2baaef6ef06ae3daf3407359f1c19055c2c964c0a4dbf235fe6499137a2e9a32",
    "assets/arenas/drowned-cathedral/textures/drowned-window.jpg": "db06483ea6be4866ffb4912e1edf6128832150537586fa552405ffe5e58d74bd",
@@ -397,8 +399,6 @@
    "assets/textures/scenery/iron.jpg": "8830da508fc8d3eb3df9e865a7674773af4095e4cbe67254c4ee4245eecb6951",
    "assets/textures/scenery/planks-normal.jpg": "41fe271447ba18cb5dd1db35794c025b7cd327326efb708725d4cce4a1f0e499",
    "assets/textures/scenery/planks.jpg": "ab328a3f937a4fadf40f6ce15e4a1112dc8f42b65344c19a7ac2202a54b8ea0e"
-  },
-  "glb": "2ae363d42fe490dbcdbde2f67f8e14ca525be0f72967765f92efc9529b05e54c",
-  "inputs": "9f43efd69d7d37d90d0f3d90d31aef3b3ae90fe1c5c354c43501029c93b423af"
+  }
  }
 }
