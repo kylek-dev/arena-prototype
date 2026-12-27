@@ -1,8 +1,8 @@
 # The hub's own sounds (ADR 0199): wind, the loops placed about it, and
-# steps. Presentation only: the engine (crates/arena-client/src/audio/
-# ambience.rs) decides what plays and how loud, the page plays it. Nothing
-# here is heard outside the hub: whether steps may be heard in a fight is a
-# question of the rules.
+# steps; and at the end the weather of arena maps. Presentation only: the
+# engine (crates/arena-client/src/audio/ambience.rs) decides what plays and how
+# loud, the page plays it. No step is heard outside the hub: whether steps may
+# be heard in a fight is a question of the rules.
 #
 # The files are private (assets/README.md) and all made equally loud
 # (`stored_db`) by scripts/audio/ambience_sounds.py, so every `level_db` is
@@ -37,6 +37,12 @@ loop_pad_ms = 50
 "ambience/forge" = { length_ms = 25100, loop = true }
 "ambience/church" = { length_ms = 27100, loop = true }
 "ambience/waterfall" = { length_ms = 16100, loop = true }
+"ambience/rain" = { length_ms = 33100, loop = true }
+"ambience/lapping" = { length_ms = 31100, loop = true }
+"ambience/thunder-1" = { length_ms = 17000 }
+"ambience/thunder-2" = { length_ms = 14000 }
+"ambience/thunder-3" = { length_ms = 11000 }
+"ambience/toll" = { length_ms = 15000 }
 
 [limits]
 # Loops at once, the wind's two among them.
@@ -167,3 +173,29 @@ dirt = ["ambience/dirt-1", "ambience/dirt-2", "ambience/dirt-3", "ambience/dirt-
 [steps.ground]
 floor = "stone"
 areas = { yard = "dirt", craft-yard = "dirt", tourney-field = "dirt" }
+
+# Arena maps with a scene of their own, by map id. The same everywhere on the
+# floor and for everyone, so nothing here tells a player anything; and all of
+# it is quieter than any spell.
+[arenas.drowned-cathedral]
+# Loops that never stop: a sound and its level.
+beds = [
+  { sound = "ambience/rain", level_db = -54.0 },
+  { sound = "ambience/lapping", level_db = -57.0 },
+]
+
+# Far off, now and then, each player's own: seconds between two, how far to a
+# side it may be (0 to 1), how much slower or faster, and how many dB softer.
+[arenas.drowned-cathedral.thunder]
+sounds = ["ambience/thunder-1", "ambience/thunder-2", "ambience/thunder-3"]
+level_db = -52.0
+every = [50.0, 130.0]
+pan = 0.5
+pitch = 0.06
+softer_db = 5.0
+
+# The fallen bell, by the match's own ticks (`TOLL_EVERY` in flood.rs, which
+# also sends its ring over the water), so all hear it at once.
+[arenas.drowned-cathedral.toll]
+sound = "ambience/toll"
+level_db = -50.0

@@ -3,9 +3,12 @@
 //! [`Ambience`] decides what plays, and the page plays it on a volume of its
 //! own (web/src/runtime/ambience.ts).
 //!
-//! Heard in the hub only: whether steps may be heard in a fight is a question
-//! of the rules (stealth). A body the viewer is not shown is not heard here
-//! either (ADR 0112).
+//! Steps are heard in the hub only: whether they may be in a fight is a
+//! question of the rules (stealth). A body the viewer is not shown is not
+//! heard here either (ADR 0112). An arena map with a scene has its weather
+//! ([`arena`]).
+mod arena;
+
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -13,6 +16,7 @@ use bevy::prelude::*;
 use serde::Deserialize;
 
 use super::mixer::heard;
+use crate::arena_scene::{Front, Scene};
 use crate::character::CharacterModel;
 use crate::character_animation::{Clip, Controller};
 use crate::{FighterVisual, Orbit, Practice, hub::Hub, startup};
@@ -49,6 +53,7 @@ struct File {
     wind: WindFile,
     emitters: Vec<EmitterFile>,
     steps: StepsFile,
+    arenas: BTreeMap<String, arena::ArenaFile>,
 }
 
 #[derive(Deserialize)]
@@ -166,6 +171,7 @@ struct Data {
     surfaces: Vec<Vec<u16>>,
     floor: usize,
     areas: Vec<([f32; 4], usize)>,
+    arenas: Vec<arena::Arena>,
 }
 
 fn factor(db: f32) -> f32 {
@@ -292,9 +298,21 @@ impl Data {
             surfaces,
             floor: surface(&steps.ground.floor)?,
             areas,
+            arenas: arena::Arena::read(&file.arenas, find, gain)?,
             sounds,
             file,
         })
+    }
+
+    /// The sounds of each place, by number: the hub's, then each arena's.
+    /// The page readies a place's when it is first asked for one of them.
+    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+    fn places(&self) -> Vec<Vec<u16>> {
+        let arenas: Vec<Vec<u16>> = self.arenas.iter().map(|a| a.sounds().collect()).collect();
+        let hub = (0..self.sounds.len() as u16)
+            .filter(|sound| !arenas.iter().flatten().any(|other| other == sound))
+            .collect();
+        std::iter::once(hub).chain(arenas).collect()
     }
 
     /// What the page is told once.
@@ -302,6 +320,7 @@ impl Data {
     fn setup_json(&self) -> String {
         serde_json::json!({
             "sounds": self.sounds.iter().map(|sound| &sound.0).collect::<Vec<_>>(),
+            "places": self.places(),
             "loopPadMs": self.file.loop_pad_ms,
             "loading": {
                 "settleMs": self.file.loading.settle_ms,
@@ -395,7 +414,7 @@ struct Walk {
     gait: Option<(Clip, f32)>,
 }
 
-/// What plays of the hub.
+/// What plays of the hub, or of an arena's weather.
 struct Ambience {
     data: &'static Data,
     /// Whether anything was started since the last silence.
@@ -412,6 +431,7 @@ struct Ambience {
     next: u32,
     random: u32,
     commands: Vec<f32>,
+    going: arena::Going,
 }
 
 impl Ambience {
@@ -434,6 +454,7 @@ impl Ambience {
             next: 0,
             random: 0x9e37_79b9,
             commands: Vec::new(),
+            going: arena::Going::default(),
         }
     }
 
@@ -453,7 +474,7 @@ impl Ambience {
         self.commands.extend(numbers);
     }
 
-    /// Ends it all: the hub is gone, or behind a loading screen.
+    /// Ends it all: the place is gone, or behind a loading screen.
     fn silence(&mut self) -> &[f32] {
         self.commands.clear();
         if std::mem::take(&mut self.sounds) {
@@ -464,6 +485,7 @@ impl Ambience {
         self.wind = [None, None];
         self.walks.clear();
         self.steps.clear();
+        self.going = arena::Going::default();
         &self.commands
     }
 
@@ -709,6 +731,9 @@ fn bind(mut commands: Commands, named: Query<(Entity, &Name), Added<Name>>) {
 struct Player {
     ambience: Ambience,
     frame: Frame,
+    /// What was around at the last frame: the hub, a scene (by its address)
+    /// or neither.
+    around: (bool, Option<usize>),
 }
 
 impl FromWorld for Player {
@@ -717,13 +742,14 @@ impl FromWorld for Player {
         Self {
             ambience: Ambience::new(Data::embedded()),
             frame: Frame::default(),
+            around: (false, None),
         }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn play(
-    hub: Res<Hub>,
+    (hub, front): (Res<Hub>, Res<Front>),
     startup: Res<startup::State>,
     practice: Res<Practice>,
     orbit: Res<Orbit>,
@@ -735,9 +761,28 @@ fn play(
     legs: Query<(&Controller, &AnimationPlayer)>,
     mut player: Local<Player>,
 ) {
-    let Player { ambience, frame } = &mut *player;
-    let camera = cameras.single();
-    let (true, false, Ok(camera)) = (hub.active(), startup.watching(), camera) else {
+    let Player {
+        ambience,
+        frame,
+        around,
+    } = &mut *player;
+    let covered = startup.watching();
+    let in_hub = hub.active() && !covered;
+    let scene = front.0.filter(|_| !covered && !hub.active());
+    // Another place: the last one's sounds go first.
+    let now = (
+        in_hub,
+        scene.map(|scene| std::ptr::from_ref::<Scene>(scene).addr()),
+    );
+    if std::mem::replace(around, now) != now {
+        output::play(ambience.silence());
+    }
+    if let Some(scene) = scene {
+        let tick = practice.arena.tick();
+        output::play(ambience.storm(scene, time.delta_secs(), tick));
+        return;
+    }
+    let (true, Ok(camera)) = (in_hub, cameras.single()) else {
         output::play(ambience.silence());
         return;
     };
@@ -859,6 +904,22 @@ mod tests {
             setup["sounds"][number("ambience/wind") as usize],
             "ambience/wind"
         );
+    }
+
+    #[test]
+    fn every_sound_is_of_one_place() {
+        let data = Data::embedded();
+        let mut all: Vec<_> = data.places().concat();
+        all.sort_unstable();
+        assert!(all.iter().copied().eq(0..data.sounds.len() as u16));
+        let hub = &data.places()[0];
+        assert!(
+            data.surfaces
+                .iter()
+                .flatten()
+                .all(|step| hub.contains(step))
+        );
+        assert!(hub.contains(&data.bed.0));
     }
 
     #[test]

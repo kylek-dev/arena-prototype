@@ -1,7 +1,9 @@
-// Plays the hub's ambience as the engine decides it (ADR 0199): loops that
-// fade in and out, and steps, on a bus of their own beside the spells'.
+// Plays the ambience of the hub and of arenas as the engine decides it (ADR
+// 0199): loops that fade in and out, and steps and other sounds heard once, on
+// a bus of their own beside the spells'.
 //
-// Nothing is fetched before the hub asks for its first loop. The engine need
+// Nothing is fetched before the first loop is asked for, and a place's sounds
+// are decoded only once the player is there. The engine need
 // not know what is loaded: a loop it has asked for starts when its sound is
 // there, and a step before that is not heard. Without the files, silence.
 import {
@@ -52,6 +54,11 @@ export function installAmbience(open: () => AudioContext | null) {
   const buffers: (AudioBuffer | undefined)[] = [];
   /** What the engine has going, whether or not it can be played yet. */
   const loops = new Map<number, Loop>();
+  /** Steps, thunder and tolls that sound now. */
+  const once = new Set<{ source: AudioBufferSourceNode; level: GainNode }>();
+  /** The bundle, cut up as sounds are wanted, and what it still has. */
+  let bundled: { bytes: ArrayBuffer; sounds: Map<number, readonly [number, number]> } | null = null;
+  let decoding = false;
 
   function applyVolume() {
     if (!bus || !heard) return;
@@ -111,27 +118,49 @@ export function installAmbience(open: () => AudioContext | null) {
     heard.gain.value = 0;
     bus.connect(heard).connect(context.destination);
     applyVolume();
-    const left = new Set(setup.sounds.keys());
-    while (left.size) {
-      await pause(setup.loading.pauseMs);
-      while (!disposed && !inPlay()) await pause(RECHECK_MS);
-      if (disposed) return;
-      // What should be heard now comes first.
-      const asked = [...loops.values()].find((loop) => left.has(loop.sound));
-      const number = asked?.sound ?? Math.min(...left);
-      left.delete(number);
-      const name = setup.sounds[number];
+    const sounds = new Map<number, readonly [number, number]>();
+    for (const [number, name] of setup.sounds.entries()) {
       const place = index.sounds.get(name);
-      if (!place) continue;
-      try {
+      if (place) sounds.set(number, place);
+    }
+    bundled = { bytes, sounds };
+    await decode();
+  }
+
+  /** The next sound to make ready: what should be heard now, then the rest of
+   * its place. */
+  function next() {
+    const left = bundled?.sounds;
+    if (!left?.size || !setup) return undefined;
+    const asked = [...loops.values()].map((loop) => loop.sound);
+    const here = setup.places.filter((place) => asked.some((sound) => place.includes(sound)));
+    return [...asked, ...here.flat()].find((sound) => left.has(sound));
+  }
+
+  async function decode() {
+    if (decoding) return;
+    decoding = true;
+    try {
+      while (bundled && setup && next() !== undefined) {
+        await pause(setup.loading.pauseMs);
+        while (!disposed && !inPlay()) await pause(RECHECK_MS);
+        const number = next();
+        const place = number !== undefined && bundled.sounds.get(number);
+        if (disposed || !bus || !place) return;
+        bundled.sounds.delete(number);
         const [offset, length] = place;
-        buffers[number] = await context.decodeAudioData(bytes.slice(offset, offset + length));
-      } catch {
-        console.info(`Pitborn ambience: ${name} could not be decoded.`);
-        continue;
+        try {
+          const cut = bundled.bytes.slice(offset, offset + length);
+          buffers[number] = await bus.context.decodeAudioData(cut);
+        } catch {
+          console.info(`Pitborn ambience: ${setup.sounds[number]} could not be decoded.`);
+          continue;
+        }
+        if (disposed) return;
+        for (const loop of loops.values()) if (loop.sound === number) begin(loop);
       }
-      if (disposed) return;
-      for (const loop of loops.values()) if (loop.sound === number) begin(loop);
+    } finally {
+      decoding = false;
     }
   }
 
@@ -184,11 +213,25 @@ export function installAmbience(open: () => AudioContext | null) {
     level.gain.value = gain;
     pan.pan.value = side;
     source.connect(level).connect(pan).connect(bus);
+    const playing = { source, level };
+    once.add(playing);
     source.onended = () => {
+      once.delete(playing);
       source.disconnect();
       pan.disconnect();
     };
     source.start();
+  }
+
+  /** Ends it all, what is heard once too: a toll outlasts the map. */
+  function silence(seconds: number) {
+    for (const each of [...loops.keys()]) stop(each, seconds);
+    if (!bus) return;
+    const now = bus.context.currentTime;
+    for (const { source, level } of once) {
+      level.gain.setTargetAtTime(0, now, seconds / 4);
+      source.stop(now + seconds * 1.5);
+    }
   }
 
   function place(loop: Loop | undefined, gain: number, side: number) {
@@ -233,6 +276,7 @@ export function installAmbience(open: () => AudioContext | null) {
             loops.set(id, loop);
             begin(loop);
             check();
+            void decode();
             break;
           }
           case AMBIENCE.place:
@@ -245,7 +289,7 @@ export function installAmbience(open: () => AudioContext | null) {
             step(sound, gain, side, by);
             break;
           case AMBIENCE.silence:
-            for (const each of [...loops.keys()]) stop(each, fade);
+            silence(fade);
             break;
         }
       }
@@ -256,6 +300,7 @@ export function installAmbience(open: () => AudioContext | null) {
       events.abort();
       for (const unsubscribe of stops) unsubscribe();
       loops.clear();
+      bundled = null;
       bus?.disconnect();
       heard?.disconnect();
       bus = null;
