@@ -178,13 +178,27 @@ fn daylight() -> vec3<f32> {
     return day * min(1.0, 0.125 / max(day.g, 1e-5));
 }
 
+// The sky on it. In WebGL2 the hub's ambient light is far stronger and blue:
+// uncapped it turns the ash to pale fog.
+@if(!WEBGL2)
+fn skylight() -> vec3<f32> {
+    return lights.ambient_color.rgb * view.exposure;
+}
+
+@if(WEBGL2)
+fn skylight() -> vec3<f32> {
+    let sky = lights.ambient_color.rgb * view.exposure;
+    let bright = dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722));
+    return mix(vec3<f32>(bright), sky, 0.3) * min(1.0, 0.14 / max(bright, 1e-5));
+}
+
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let inside = in.at * vec2<f32>(0.5, -0.5) + 0.5;
     let dx = dpdx(inside);
     let dy = dpdy(inside);
     let sunlight = daylight();
-    let sky = lights.ambient_color.rgb * view.exposure;
+    let sky = skylight();
     if in.kind.x > 0.5 && in.kind.x < 2.5 {
         let small = in.face.z;
         // A short blade's sheet is as wide as high: half the picture's height,
