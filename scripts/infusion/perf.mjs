@@ -30,7 +30,7 @@ for (const renderer of ["webgpu", "webgl2"])
         await page.waitForTimeout(200);
       }
       // Held still for the proof: two swings are never in the same place.
-      await page.getByText("Still", { exact: true }).click();
+      await page.getByText("Still", { exact: true }).dispatchEvent("click");
       await page.waitForTimeout(1500);
       await page.screenshot({ path: `p-${renderer}-${name}-${kind}.png` });
       console.log(renderer, name, kind, "mean/95% ms:", said.join("  "), await faults(page));

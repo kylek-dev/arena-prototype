@@ -23,6 +23,7 @@ export async function lab(b, { width, height, ...look }) {
   page.on("console", (m) => /ERROR|panicked|\.wesl/.test(m.text()) && page.bad.push(m.text().slice(0, 400)));
   page.on("pageerror", (e) => page.bad.push(String(e).slice(0, 300)));
   const q = new URLSearchParams({
+    bare: "1",
     glow: look.glow ?? job.glow,
     versions: job.version,
     renderer: look.renderer ?? job.renderer,
