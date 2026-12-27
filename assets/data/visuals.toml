@@ -422,7 +422,7 @@ veil = 0.92
 heart = 1.5
 grime = 0.55
 trail = { emit = ["gw-ember-wake"], speed = 7.5 }
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, cards = 15, air = 1.0, extra = [1.0, 20.0, 0.0, 0.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 2.6, long = 4.96, open = 0.22, from = 0.3, cards = 0 }
 halo = 0.0
 halo_width = 0.22
 rag = 0.8
@@ -431,7 +431,7 @@ torn = 0.8
 flow = 0.08
 pulse = [0.45, 1.6]
 light = { brightness = 0.011, range = 2.2, flicker = 0.3, flicker_rate = 5.0, at = 0.7 }
-shed = [{ emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
+shed = [{ emit = ["gw-ember-flames", "gw-ember-tongues"], fog = true, from = 0.25 }, { emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
 
 # Rime Whisper (rare): black ice over the steel, clouded in places and
 # split by old cracks, a cold blue light lying deep in it; fog sinks from
@@ -477,7 +477,7 @@ halo = 0.0
 halo_width = 0.28
 rag = 0.95
 air = { form = "clots", side = 0.24, down = 0.4, up = 0.14, skin = 0.075, at = [0.4, 0.86], wide = 0.13 }
-coat = { cards = 7, air = 1.0, light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.2, from = 0.13, to = 0.9, torn = 0.0, braid = 1.0 } }
+coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.22, from = 0.06, to = 0.95, torn = 0.0, braid = 1.0 } }
 cover = 0.95
 torn = 0.85
 flow = 0.05
@@ -485,7 +485,7 @@ pulse = [0.4, 0.9]
 dark = 0.25
 trail = { emit = ["gw-blood-sheet"], speed = 7.5 }
 light = { brightness = 0.0085, range = 2.3, flicker = 0.35, flicker_rate = 3.0 }
-shed = [{ emit = ["gw-blood-wisps", "gw-blood-mist"], fog = true, from = 0.05 }, { emit = ["gw-blood-drops"], fog = true, from = 0.2, to = 0.8 }]
+shed = [{ emit = ["gw-blood-mist", "gw-blood-wisps", "gw-blood-veil"], fog = true }, { emit = ["gw-blood-drops"], fog = true, from = 0.2, to = 0.8 }]
 
 # Hollow Star (legendary): a black blade that has come apart along a
 # crooked line, wide at one place; the gap is dark and deep and full of
@@ -503,7 +503,7 @@ grime = 0.25
 halo = 0.0
 halo_width = 0.3
 rag = 0.9
-coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 14, air = 1.0, extra = [0.8, 0.245, 1.0, 1.0] }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0 }
 cover = 0.95
 torn = 0.8
 flow = 0.05
@@ -511,7 +511,7 @@ pulse = [0.55, 2.2]
 dark = 0.35
 trail = { emit = ["gw-star-rag"], speed = 7.5 }
 light = { brightness = 0.009, range = 2.4, flicker = 0.5, flicker_rate = 7.0 }
-shed = [{ emit = ["gw-star-dust"], fog = true }, { emit = ["gw-star-motes"], fog = true }]
+shed = [{ emit = ["gw-star-dark", "gw-star-gold", "gw-star-veil"], fog = true }, { emit = ["gw-star-field"], fog = true }, { emit = ["gw-star-motes"], fog = true }]
 
 # Whetstone Gleam (common): a working edge fresh off a coarse stone, scored
 # and oiled, bright only where the bevel is bare; a filing falls now and
@@ -1368,8 +1368,6 @@ hot = "sky-7"
 brightness = [1.1]
 alpha = [0.0, 0.8, 0.7, 0.0]
 
-# Red breath off the wet blade (ADR 0200), thin and behind it: the curled
-# cloud, most of it eaten away.
 [emitters.gw-blood-wisps]
 kind = "particles"
 sprite = "fog-curl"
@@ -1377,45 +1375,45 @@ blend = "alpha"
 shape = "line"
 radius = 0.03
 direction = "down"
-cone = 60.0
+cone = 50.0
 rate = 9
 life = [0.7, 0.9]
-speed = [0.02, 0.08]
+speed = [0.04, 0.12]
 drag = 0.5
-gravity = 0.25
+gravity = 0.3
 align = "upright"
-size = [0.17, 0.22, 0.26]
-size_jitter = 0.35
-color = ["ember-2", "ember-2"]
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-3", "ember-2"]
 hot = "ember-3"
-wash = 0.2
-brightness = [1.25, 0.9, 0.65]
-alpha = [0.0, 1.0, 0.9, 0.0]
-nearer = -0.1
+wash = 0.3
+brightness = [1.7, 1.1, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
 
-# The same, finer: blood beaten to spray, sagging.
+# Crimson Oath's mist: dark red, sinking.
 [emitters.gw-blood-mist]
 kind = "particles"
 sprite = "fog-well"
 blend = "alpha"
 shape = "line"
-radius = 0.07
+radius = 0.03
 direction = "down"
-cone = 60.0
-rate = 12
+cone = 50.0
+rate = 9
 life = [0.7, 0.9]
-speed = [0.02, 0.08]
+speed = [0.04, 0.12]
 drag = 0.5
-gravity = 0.4
+gravity = 0.3
 align = "upright"
-size = [0.17, 0.24, 0.28]
-size_jitter = 0.35
-color = ["ember-2", "ember-2"]
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-2", "ember-1"]
 hot = "ember-3"
-wash = 0.2
-brightness = [1.0, 0.72, 0.5]
-alpha = [0.0, 1.0, 0.9, 0.0]
-nearer = -0.12
+wash = 0.3
+brightness = [1.5, 1.0, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
 
 # A few beads of blood that have come off the ropes, and fall.
 [emitters.gw-blood-drops]
@@ -1517,29 +1515,6 @@ hot = "obsidian-6"
 brightness = [1.0, 0.8, 0.5]
 alpha = [0.0, 0.95, 0.9]
 nearer = 0.0
-
-# Brown and gold dust off the nebula (ADR 0200): what lies behind a runner and
-# along a swing.
-[emitters.gw-star-dust]
-kind = "particles"
-sprite = "fog-well"
-blend = "alpha"
-shape = "line"
-radius = 0.05
-direction = "random"
-rate = 7
-life = [0.4, 0.6]
-speed = [0.02, 0.07]
-drag = 0.5
-align = "upright"
-size = [0.14, 0.2, 0.24]
-size_jitter = 0.4
-color = ["sand-5", "sand-3"]
-hot = "gold-4"
-wash = 0.4
-brightness = [0.9, 0.6, 0.3]
-alpha = [0.0, 0.5, 0.35, 0.0]
-nearer = -0.08
 
 # Finest moon dust round the rings (ADR 0200), faint; it lies behind a runner
 # and along a swing.
@@ -2005,6 +1980,164 @@ alpha = [0.3, 0.1, 0.0]
 dissolve = [0.42, 0.66, 0.98]
 noise_scale = 5.0
 tail_dissolve = 0.7
+
+# The nebula of Hollow Star (ADR 0200): let go into the world, as Hoarfrost
+# Creep's fog is, so it is whole from every side and stays behind a swing.
+[emitters.gw-star-dark]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.05
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["obsidian-3", "obsidian-2"]
+hot = "gold-2"
+wash = 0.35
+brightness = [0.9, 0.6, 0.4]
+alpha = [0.0, 0.85, 0.8, 0.0]
+nearer = -0.08
+
+[emitters.gw-star-gold]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.13, 0.19, 0.23]
+size_jitter = 0.4
+color = ["gold-4", "gold-3", "sand-3"]
+hot = "gold-5"
+wash = 0.5
+brightness = [2.4, 1.7, 0.9]
+alpha = [0.0, 0.85, 0.7, 0.0]
+nearer = -0.05
+
+[emitters.gw-star-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.13, 0.18, 0.22]
+size_jitter = 0.4
+color = ["gold-4", "gold-3"]
+hot = "gold-5"
+wash = 0.5
+brightness = [2.0, 1.4, 0.8]
+alpha = [0.0, 0.28, 0.22, 0.0]
+nearer = 0.03
+
+# Its stars: they hang in the dust at every depth and flare once.
+[emitters.gw-star-field]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.15
+direction = "random"
+rate = 60
+life = [0.5, 0.9]
+speed = [0.0, 0.03]
+size = [0.0022, 0.0034, 0.0022]
+size_jitter = 0.8
+color = ["sand-8"]
+hot = "white"
+brightness = [0.0, 6.0, 2.5, 0.0]
+
+[emitters.gw-blood-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-2", "ember-2"]
+hot = "ember-3"
+wash = 0.3
+brightness = [1.5, 1.0, 0.6]
+alpha = [0.0, 0.3, 0.26, 0.0]
+nearer = 0.03
+
+# Ember Temper's fire: simulated flames let go into the world, each played once
+# through in its short life, so it moves with the game's own frame rate.
+[emitters.gw-ember-flames]
+kind = "particles"
+sprite = "fire-lick"
+shape = "line"
+radius = 0.02
+direction = "up"
+cone = 22.0
+rate = 34
+life = [0.3, 0.5]
+speed = [0.15, 0.4]
+gravity = -1.2
+drag = 0.6
+align = "upright"
+size = [0.12, 0.2, 0.2]
+size_jitter = 0.45
+color = ["gold-3", "ember-4", "ember-2"]
+hot = "gold-5"
+brightness = [2.6, 2.2, 1.0]
+cover = 0.7
+dissolve = [0.0, 0.1, 0.5]
+alpha = [0.0, 1.0, 0.8, 0.0]
+nearer = -0.04
+
+[emitters.gw-ember-tongues]
+kind = "particles"
+sprite = "fire-burst"
+shape = "line"
+radius = 0.02
+direction = "up"
+cone = 22.0
+rate = 8
+life = [0.3, 0.5]
+speed = [0.15, 0.4]
+gravity = -1.2
+drag = 0.6
+align = "upright"
+size = [0.08, 0.15, 0.18]
+size_jitter = 0.45
+color = ["gold-3", "ember-4", "ember-2"]
+hot = "gold-5"
+brightness = [2.6, 2.2, 1.0]
+cover = 0.7
+dissolve = [0.0, 0.1, 0.5]
+alpha = [0.0, 1.0, 0.8, 0.0]
+nearer = -0.05
 
 # Powder and cold breath drawn out behind a swing.
 [emitters.gw-frost-wake]

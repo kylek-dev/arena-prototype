@@ -15,6 +15,7 @@ NODE="${WINDOWS_NODE:-/mnt/c/Program Files/nodejs/node.exe}"
 setup="$(curl -sf "http://127.0.0.1:$PORT/__infusion-lab/setup")" ||
   { echo "No infusion lab on port $PORT (scripts/infusion-lab.sh, scripts/infusion/checkout.sh)" >&2; exit 1; }
 VERSION="${VERSION:-$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1])["name"])' "$setup")}"
+there_port=$((20000 + ($$ + RANDOM) % 20000))
 work="$(mktemp -d /mnt/c/Windows/Temp/pb-infusion-XXXXXX)"
 trap 'cd /; rm -rf "$work"' EXIT
 mkdir "$work/node_modules"
@@ -25,7 +26,9 @@ cp "$here"/lab.mjs "$work/"
 # with the settings above.
 drive() {
   cp "$here/$1" "$work/"
-  python3 -I - "$PORT" "$GLOW" "$VERSION" "$RENDERER" "$3" "$root/web/dev/infusion-looks.ts" > "$work/job.json" <<'PY'
+  local port="$PORT"
+  [[ -z "${ON:-}" ]] || port="$there_port"
+  python3 -I - "$port" "$GLOW" "$VERSION" "$RENDERER" "$3" "$root/web/dev/infusion-looks.ts" > "$work/job.json" <<'PY'
 import json, re, sys
 port, glow, version, renderer, more, looks = sys.argv[1:]
 # The game's camera, a little from the side.
@@ -37,11 +40,12 @@ PY
   (cd "$work" && timeout "$2" "$NODE" "$1")
 }
 
-# The same on $ON: its Chrome sees the lab on the same port, by a tunnel.
+# The same on $ON: its Chrome sees the lab by a tunnel, on a port of this
+# run's own, so several can run at once.
 drive_there() {
   local there="pitborn/target/lab-shots/${work##*/}" code=0
   tar -C "$work" -cf - . | ssh "$ON" "mkdir -p '$there' && tar -C '$there' -xf -"
-  timeout "$1" ssh -o ControlPath=none -o ExitOnForwardFailure=yes -R "127.0.0.1:$PORT:127.0.0.1:$PORT" "$ON" \
+  timeout "$1" ssh -o ControlPath=none -o ExitOnForwardFailure=yes -R "127.0.0.1:$there_port:127.0.0.1:$PORT" "$ON" \
     "{ [ ! -f ~/pitborn/.git/mac-env.sh ] || . ~/pitborn/.git/mac-env.sh; } && cd ~/'$there' &&
      CHROME='/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' node '$2'" || code=$?
   ssh "$ON" "cd '$there' && rm -rf node_modules && tar -cf - . && cd .. && rm -rf '${there##*/}'" | tar -C "$work" -xf -
