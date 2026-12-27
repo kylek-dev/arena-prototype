@@ -1,10 +1,11 @@
 //! An infusion's coat (ADR 0200): the blade under a painted strip, painted
-//! sheets that stand on its edges, and cards in the air round it. The three
-//! meshes are the same for all; each infusion has its own three shaders in
-//! `weapon_glow/<infusion>/` and its own paintings,
-//! `textures/infusions/<infusion>-{color,data,fringe,air}.png`, which load
-//! when somebody first wears it. A liquid has ropes round it as well
-//! ([`super::coil`]), with a shader of their own.
+//! sheets that stand on its edges and, for two of them, cards round it
+//! ([`super::air`]: bolts, moons). The air of all the others is no part of the
+//! coat but particles (`shed`). The meshes are the same for all; each infusion
+//! has its own shaders in `weapon_glow/<infusion>/` and its own paintings,
+//! `textures/infusions/<infusion>-{color,data,fringe}.png` (`-air.png` for
+//! cards), which load when somebody first wears it. A liquid has ropes round
+//! it as well ([`super::coil`]), with a shader of their own.
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -27,10 +28,10 @@ pub(crate) struct Text {
 }
 
 /// An infusion's name (its glow's without `glow-`) and its shaders: for the
-/// blade, the sheets on its edges and the cards in the air.
+/// blade and the sheets on its edges.
 pub(crate) struct Kind {
     pub id: &'static str,
-    pub texts: [Text; 3],
+    pub texts: [Text; 2],
 }
 
 macro_rules! kinds {
@@ -40,7 +41,6 @@ macro_rules! kinds {
             texts: [
                 kinds!(@text $id, "/blade.wesl"),
                 kinds!(@text $id, "/fringe.wesl"),
-                kinds!(@text $id, "/air.wesl"),
             ],
         }),*];
 
@@ -48,7 +48,6 @@ macro_rules! kinds {
             $(
                 bevy::asset::embedded_asset!(app, concat!($id, "/blade.wesl"));
                 bevy::asset::embedded_asset!(app, concat!($id, "/fringe.wesl"));
-                bevy::asset::embedded_asset!(app, concat!($id, "/air.wesl"));
             )*
         }
     };
@@ -66,18 +65,26 @@ kinds!(
     "starless-maw" "thunder-vein" "vigil-dawn" "wandering-moons" "whetstone-gleam"
 );
 
-macro_rules! coils {
-    ($($id:literal)*) => {
-        /// The shaders of those that have ropes of liquid, by infusion.
-        pub(crate) const COILS: &[(&str, Text)] = &[$(($id, kinds!(@text $id, "/coil.wesl"))),*];
+macro_rules! some {
+    ($(#[$doc:meta])* $all:ident, $embed:ident, $file:literal: $($id:literal)*) => {
+        $(#[$doc])*
+        pub(crate) const $all: &[(&str, Text)] = &[$(($id, kinds!(@text $id, $file))),*];
 
-        fn embed_coils(app: &mut App) {
-            $(bevy::asset::embedded_asset!(app, concat!($id, "/coil.wesl"));)*
+        fn $embed(app: &mut App) {
+            $(bevy::asset::embedded_asset!(app, concat!($id, $file));)*
         }
     };
 }
 
-coils!("adders-weep" "crimson-oath");
+some!(
+    /// The shaders of those that have ropes of liquid, by infusion.
+    COILS, embed_coils, "/coil.wesl": "adders-weep" "crimson-oath"
+);
+some!(
+    /// The shaders of those that may have cards ([`super::air`]), by infusion.
+    /// (Hoarfrost Creep's draws none today: its coat has no `cards`.)
+    AIRS, embed_airs, "/air.wesl": "hoarfrost-creep" "thunder-vein" "wandering-moons"
+);
 
 /// The infusion of the glow `id`, among [`KINDS`].
 pub(crate) fn kind(id: &str) -> Option<u8> {
@@ -97,6 +104,17 @@ pub(super) enum Of {
     Coil,
 }
 
+/// How many cards `coat` has of the infusion `kind`: none without a shader to
+/// set them out.
+pub(super) fn cards(kind: u8, coat: &Coat) -> u8 {
+    let id = KINDS[usize::from(kind)].id;
+    if AIRS.iter().any(|(each, _)| *each == id) {
+        coat.cards
+    } else {
+        0
+    }
+}
+
 pub(super) fn shader(kind: u8, of: Of) -> Option<Handle<Shader>> {
     SHADERS.get()?.get(usize::from(kind))?[of as usize].clone()
 }
@@ -104,6 +122,7 @@ pub(super) fn shader(kind: u8, of: Of) -> Option<Handle<Shader>> {
 pub(super) fn plugin(app: &mut App) {
     embed(app);
     embed_coils(app);
+    embed_airs(app);
     bevy::shader::load_shader_library!(app, "light.wesl");
     app.add_plugins((
         MaterialPlugin::<Painted>::default(),
@@ -121,10 +140,11 @@ fn load_shaders(server: Option<Res<AssetServer>>) {
             KINDS
                 .iter()
                 .map(|kind| {
-                    let [blade, fringe, air] =
-                        [0, 1, 2].map(|k| Some(server.load(kind.texts[k].embedded)));
-                    let coil = COILS.iter().find(|(id, _)| *id == kind.id);
-                    let coil = coil.map(|(_, text)| server.load(text.embedded));
+                    let [blade, fringe] = [0, 1].map(|k| Some(server.load(kind.texts[k].embedded)));
+                    let [air, coil] = [AIRS, COILS].map(|all| {
+                        let own = all.iter().find(|(id, _)| *id == kind.id);
+                        own.map(|(_, text)| server.load(text.embedded))
+                    });
                     [blade, fringe, air, coil]
                 })
                 .collect()
@@ -165,7 +185,14 @@ impl Paint {
                 false,
                 coat.fringe > 0.0,
             ),
-            (&mut art.air, "air", true, false, false, coat.cards > 0),
+            (
+                &mut art.air,
+                "air",
+                true,
+                false,
+                false,
+                cards(kind, coat) > 0,
+            ),
         ] {
             if wanted && *handle == default {
                 *handle = load(server, id, part, srgb, across, down);
@@ -221,6 +248,7 @@ mod tests {
             let kind = &KINDS[usize::from(kind(&glow.id).unwrap())];
             let Some(coat) = &glow.coat else { continue };
             assert!(coat.coil.is_none() || COILS.iter().any(|(id, _)| *id == kind.id));
+            assert!(coat.cards == 0 || AIRS.iter().any(|(id, _)| *id == kind.id));
             for (part, wanted) in [
                 ("color", true),
                 ("data", true),

@@ -6,9 +6,22 @@ Their words in quotes, December 2026. The general table is in `../../spell-vfx/r
 
 "I really like how this one came out", "looks nice, good fog, and fps is smooth", "Make sure to match the quality of Hoarfrost at least." Why it works: a blade that is truly ice, painted and lit by the scene; frost only as a see-through painting; thick fog that behaves like fog; few bits; a strong, clean light. Every layer got its yes before the next: the blade ("B is good", then a "definately stronger glow" and a clean joint at the hilt), the frost ("ok cool, B", "its right, lets do the smoke"), the fog ("A", the calm one; then "Excellent").
 
+**It is approved. Never change it.** Everything else is measured against it.
+
+## The rules, in short
+
+- No picture that turns to the camera as one large thing. The air is many small clouds let go into the world.
+- No solid thing as a flat picture off the blade.
+- No needles, no strands like hair.
+- No bubble round the blade, no orb on the tip.
+- Gritty, not anime.
+- No body parts.
+- The weapon must not look bulky.
+- A body of air about as large as Hoarfrost Creep's, each of its own matter, not the same smoke for all.
+
 ## Liked
 
-- **Adder's Weep: its colour. Scrivened Steel: its effect.** Keep both when they are redone.
+- **Adder's Weep: its colour. Scrivened Steel: its look and its floating letters, a lot.** Keep both when they are redone.
 - Large, vivid, with soft light that blends into the scene. The bubble was the fault, never the size.
 - "im fine with it stopping at the blade, everything else tho": the grip, guard and pommel stay as they are. Of target pictures: "ignore it effecting the hilt for these, blade is fine".
 - Blood and lightning source sheets made and shown alone first: "those look much better, approved".
@@ -33,11 +46,16 @@ Their words in quotes, December 2026. The general table is in `../../spell-vfx/r
 | Starless Maw's black hole "way too big" | a disc wider than the blade is long | small, at the blade |
 | "the 2d paper looking geodes sticking off geode infusion, they are the weakest so far" | crystals painted on see-through sheets along the edges | nothing solid as a flat picture off the blade; crystal inside it, with real depth, and its dust in the air |
 | "hoarfrost has a big fog/smoke effect and thats one of my favorite parts and its missing from the others" | effects that stopped at the blade, a quarter to two fifths of Hoarfrost Creep's area | a large body of air of its own matter each, "not all with the same smoke"; measured with `scripts/infusion/fill.sh` |
+| (2026-12-26, in short) the air turns with the camera, looks like paper from the front, and lacks Hoarfrost Creep's thick trail | the first answer to the line above: large pictures that faced the camera (cards) | particles let go into the world (`shed`, `fog = true`), whole from every side, lying along a swing |
+| (in short) vertical strips | Ember Temper's separate rising flames | one simulated flame on the hot edge, thin smoke |
+| (in short) the weapon looks bulky | Wandering Moons' broad rings of rubble | the rings gone; three small moons close to the steel, a slim mist |
+| (in short) choppy | Scrivened Steel's ink, whose sheet showed pictures twice | pictures filled in along the flow (`between()` in `pack_air.py`) |
+| (in short) not large blood | Crimson Oath's sheets of blood | thin ropes wound round the blade, dark red mist |
 | sliders that "do not change anything" | numbers without a visible effect in the lab | every number shown must do something |
 
 ## Not the user's words: named again and again by the lead and the judges, 2026-12-26
 
-From reviewing the other fifteen. The user has not judged those yet.
+From reviewing the other fifteen in their first form. Some of what it names (rays, orbits, flakes on cards) is gone.
 
 | Fault | Where | What helped |
 | --- | --- | --- |

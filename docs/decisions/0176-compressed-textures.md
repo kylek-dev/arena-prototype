@@ -24,7 +24,7 @@ JPEG and PNG are small to download only. The client unpacked each into four byte
 4. **The browser unpacks the download.** Caddy sends the `.zst` file as `Content-Encoding: zstd`, so that work is not on the page's thread.
 5. **`compressed_textures` in `assets/data/loading.toml`** turns it off.
 
-Not compressed: `textures/sky.png` and the sheets in `vfx/`, which the client reads on the CPU; the four images inside the weapons' GLB files (about 22 MB on the card); the page's own pictures.
+Not compressed: `textures/sky.png` and the sheets in `vfx/`, which the client reads on the CPU (12 flipbook sheets of about 22 MB each since [ADR 0200](0200-each-infusion-its-own-shape.md), 2026-12-26); the four images inside the weapons' GLB files (about 22 MB on the card); the page's own pictures.
 
 ## Measured (2026-12-22)
 

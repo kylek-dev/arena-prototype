@@ -229,34 +229,26 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 
 ## Paintings of the other fifteen infusions (2026-12-26)
 
-The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of [ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md): `color` and `data` cover the blade, `fringe` stands on its edges, `air` is on the cards round it. The scripts were written with Claude Opus 5.6 (Claude Code) at the user's request, with fixed seeds where they draw by chance. Repository MIT license, no attribution needed; AI assistance does not establish exclusive rights.
+The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of [ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md): `color` and `data` cover the blade, `fringe` stands on its edges, `air` was made for the space round it (only five are left: "The air of five of them"). The scripts were written with Claude Opus 5.6 (Claude Code) at the user's request, with fixed seeds where they draw by chance. Repository MIT license, no attribution needed; AI assistance does not establish exclusive rights.
 
 - **Generated pictures:** Meshy text to image or image to image, model nano-banana-2 (Google's Gemini image model), 6 credits each, on the user's account with the user's approval. **30 pictures, 180 credits:** fire 42, liquid 30, spirit 42, stone 36, storm 30. The prompts asked for original matter and no text; they are given in short here and in full, where the maker kept them, in the notes beside the pictures.
 - **Not in Git:** every generated picture, every target picture and the user's reference pictures. They are kept outside the repository.
-- **From a picture of the user's:** six targets (Ember Temper, Ashen Shroud, Cinder Fissure, Pale Procession, Scrivened Steel, Vigil Dawn) are image to image from the user's Hoarfrost Creep reference, which the user made with Gemini. The targets were looked at while building. Only Pale Procession's went into a shipped file: the shapes of its walkers.
+- **From a picture of the user's:** six targets (Ember Temper, Ashen Shroud, Cinder Fissure, Pale Procession, Scrivened Steel, Vigil Dawn) are image to image from the user's Hoarfrost Creep reference, which the user made with Gemini. The targets were looked at while building; none is in a shipped file (Pale Procession's gave the shapes of its walkers, which are gone).
 - **Packing:** every script is in `scripts/vfx/` and names its command at its top.
 
-### The air of the fifteen
+### The air of five of them
 
-The matter that fills the space round each blade (2026-12-26): **simulated or computed by our own scripts in `scripts/vfx/`, no generated picture, no outside art, 0 credits.** "Of before" means that part was kept from the earlier sheet, whose origin stands under the infusion.
+Smoke, ink, a storm cloud and moons (2026-12-26): **simulated or computed by our own scripts in `scripts/vfx/`, no generated picture, no outside art, 0 credits.** "Of before" means that part was kept from the earlier sheet, whose origin stands under the infusion.
+
+Since the evening of 2026-12-26 the air is particles that draw the shared flipbook sheets ("Smokes of the infusions", below), not these files. The game loads two of them: `wandering-moons-air.png` for its three moons (the rubble in its lower half is drawn no more), and `thunder-vein-air.png`, which its shader no longer draws. `adders-weep`, `scrivened-steel`, `cinder-fissure` and `thunder-vein` are what `pack_air.py` packs the sheets from. The `-air.png` pictures of the other ten, and the scripts that made only those, were removed as unused; the Git history keeps them with their provenance.
 
 | File | What | Script | SHA-256 |
 | --- | --- | --- | --- |
-| `whetstone-gleam-air.png` | some 2,000 flat filings strewn in drifts | `whetstone_gleam_dust.py` | `50bbe1c45ee8de3fcca63b2d14d12ae68f4d88982b2dfd67e626df9b32e051c0` |
-| `ember-temper-air.png` | 32 looping frames of one simulated fire: heat, flame, light on the smoke, smoke | `ember-temper_air.py` | `a6dcb31aa53015f40b35c1bd055eefd1b997b4303ace0475092944ef60ff2b9b` |
 | `adders-weep-air.png` | 16 frames of a simulated heavy fume | `adders_weep_fumes.py` | `03453b37bf042a31b7b738068162aeb410b00d6c3141d4cb3b64924919094aef` |
-| `ashen-shroud-air.png` | 24 looping frames of simulated ash in a turning wind, and the flakes of before | `ashen-shroud_air.py` | `840f0825ab55a6823f515207d163147ada080d6dfa25e2a1f06723d9ba874056` |
-| `rime-whisper-air.png` | four sheets of drifting snow from a small solved flow | `rime_whisper_wind.py` | `1039c24830e3ee634fe00ea7a191a0c4e4ec8da2eff28e26643c14b74c467608` |
 | `scrivened-steel-air.png` | ink let into water: five million grains in our own flow | `scrivened_steel_ink.py` | `0bf6f7ff490fb028cec7eba9447eb9b10e84b0f3d3a088d0e2c730163e4c9734` |
 | `cinder-fissure-air.png` | 24 frames of one simulated burst of black smoke, and the crumbs of before | `cinder-fissure_air.py` | `ef5e88e6205a4124bf873bf041959e7195d971c64ae3691abaff0e20012255e0` |
-| `crimson-oath-air.png` | two simulated films of liquid, eight frames each: thickness and skin | `crimson_oath_sheets.py` | `d862e4e0804f07ce12d3fbec904d15d4e8f3fd4de0d009c23ca28d22cc9da6b3` |
 | `thunder-vein-air.png` | storm cloud, and the bolts of before | `thunder_vein_clouds.py`, then `thunder_vein_bolts.py` | `c004be1c871b08e176feae71fb3adaa7b9e93e0aab60b528c03a0b009d9ab522` |
-| `geodeheart-air.png` | fine mineral dust and crumbs | `geodeheart_dust.py` | `a49bd4908fa68027fc8d058cca17270302e9bc36acf14a280c22080f37defe4d` |
 | `wandering-moons-air.png` | some 42,000 broken grains and haze along a road, and the moons of before | `wandering-moons_rings.py` | `a39bfc20f63d386293931531672b2fdd14ac23bbf1bad069ddcf95b94111e527` |
-| `pale-procession-air.png` | two simulated shrouds | `pale_procession_shrouds.py` | `5a29967073bd8d548c976b6416b0c89b062f6df96aba9dc5390af6540a9c7038` |
-| `hollow-star-air.png` | two clouds worked out in depth, each from seven sides, and the splinters of before | `hollow_star_nebula.py` | `a28c884b3d821dbda8feb35aec04c9b138fd0730c2efd26dc6f89dfc2f4dd0ff` |
-| `starless-maw-air.png` | dye stirred by a decaying turbulence, wound round the hole, and the crumbs of before | `starless_maw_infall.py` | `bd5f0471674ebab94b4d8dbcbc132d5f5ca5f12b0d3bd821e00c508b4c1e112e` |
-| `vigil-dawn-air.png` | thin simulated dust, and the scraps of leaf of before | `vigil_dawn_haze.py` | `4724e6e8bb3f4ac8389b5663c7c12080daa9881a02b53502c07400c367efc5b9` |
 
 ### Whetstone Gleam
 
@@ -307,7 +299,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Charcoal: task `01a2b2b2-289a-7467-9f44-d70abbe2d951`: a burnt plank, checked into uneven blocks, ash along both borders.
 - Flakes: task `01a2b2b2-335d-722a-a4a6-c7791948c10d`: sixteen separate flakes of burnt paper on black.
 
-`fire_strips.py ashen-shroud` makes the strip; `ashen_flakes.py` makes the other two from the flakes and the charcoal.
+`fire_strips.py ashen-shroud` makes the strip; `ashen_flakes.py` makes the crust from the flakes and the charcoal.
 
 ### Rime Whisper
 
@@ -319,7 +311,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Target: task `01a2b2b1-cbe8-766a-b00d-a616ad48550e`: frost-bitten steel under clear black ice, wind tearing powder snow off one edge.
 - Ice: task `01a2b2b1-f292-74c0-9fba-f24866a023bf`: dark steel under black lake ice, white cracks, stacks of flat bubbles.
 
-`rime-whisper_strip.py` makes all three; the snow is numbers alone.
+`rime-whisper_strip.py` makes both; the snow is numbers alone.
 
 ### Scrivened Steel
 
@@ -331,7 +323,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Target: task `01a2b2b4-4709-7498-aee8-1f5fc6fa7f1e`: scorched steel, crude invented signs cut deep, some white-hot, some dead.
 - Steel: task `01a2b2b5-20ce-7146-808a-f0087a14cc98`: a flat strip of blackened, hammered steel, no letters.
 
-`scrivened_steel_pack.py` makes all three. The 26 signs are drawn in it stroke by stroke; the target's own signs are not used.
+`scrivened_steel_pack.py` makes both. The 26 signs are drawn in it stroke by stroke; the target's own signs are not used.
 
 ### Cinder Fissure
 
@@ -408,7 +400,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Bone: task `01a2b2ff-e770-7119-ae83-353f2b48414c`: one flat slab of very old dry bone.
 - Not used in the end: task `01a2b2b5-3744-7384-a6a8-d78a087a7bc9`, a first bone that read as bark.
 
-`pale_procession_pack.py` makes all four from the bone and the target: two walkers cut from the target, blurred and turned, are the shapes of mist. The rest is noise.
+`pale_procession_pack.py` makes all three: the first two from the bone, the last from noise.
 
 ### Hollow Star
 
@@ -420,7 +412,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Target: task `01a2b2b2-5a41-7075-a303-8f2cd9abe474`: a sword split lengthwise, dense starlight in the gap.
 - Iron: task `01a2b2b9-f481-70d6-9055-15c511fa498b`: a flat piece of dark iron blade with one crooked gap, painted plain white.
 
-`hollow_star_paint.py` makes all three. The stars are drawn by the shader.
+`hollow_star_paint.py` makes both. The stars are drawn by the shader.
 
 ### Starless Maw
 
@@ -432,7 +424,7 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Target: task `01a2b2b2-4c7b-7411-9531-d588918d68c5`: near-black steel with one small pit of perfect black, everything bending toward it.
 - Steel: task `01a2b2b9-e7ad-7529-82b6-da8483284bfe`: a flat piece of blackened steel with long fine scratches.
 
-`starless_maw_paint.py` makes all three; scratches, dust, soot and crumbs are our own code.
+`starless_maw_paint.py` makes both; the scratches are our own code.
 
 ### Vigil Dawn
 
@@ -445,11 +437,23 @@ Numbers alone: `whetstone-gleam_strip.py`.
 - Target: task `01a2b2b4-4a99-750e-9109-bb4299ed69c0`: scorched, crazed gilding with white-gold light through every crack.
 - Gilding: task `01a2b2b5-2de2-73ba-ab8d-e0a381016644`: a flat strip of very old gilding, cracked and scorched.
 
-`vigil_dawn_pack.py` makes all four from the gilding; the rays are numbers.
+`vigil_dawn_pack.py` makes all three from the gilding.
 
 ## Fog of Hoarfrost Creep (2026-12-26)
 
-The last two sheets of `assets/vfx/sheets.png` (SHA-256 of the whole file `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`), `fog-well` and `fog-curl`: clouds of cold smoke solved in Blender 5.3 (`scripts/vfx/sim_fog.py -- --puff 2` and `4`, `--name calm --resolution 128 --frames 40 --skip 0`) and packed by `scripts/vfx/pack_fog.py DIR 2 4`. Original work; the other sheets are unchanged ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)).
+The sixth and seventh sheets of `assets/vfx/sheets.png`, `fog-well` and `fog-curl`: clouds of cold smoke solved in Blender 5.3 (`scripts/vfx/sim_fog.py -- --puff 2` and `4`, `--name calm --resolution 128 --frames 40 --skip 0`) and packed by `scripts/vfx/pack_fog.py DIR 2 4`. Original work ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). All infusions use them, each in its own colors.
+
+## Smokes of the infusions (2026-12-26)
+
+The last five sheets of `assets/vfx/sheets.png`, packed by `scripts/vfx/pack_air.py` from paintings listed under "The air of five of them": our own simulations and code, no generated picture, no outside art, 0 credits. The first seven sheets are kept as they were. Written with Claude Opus 5.6 (Claude Code) at the user's request ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Repository MIT license, no attribution needed.
+
+| Sheet | What | From | Drawn by |
+| --- | --- | --- | --- |
+| `fume` | heavy fume that boils and rolls over | `adders-weep-air.png` | Adder's Weep |
+| `ink-billow` | ink that billows as in water, 10 of its 12 pictures filled in to 16 along the way it flows | `scrivened-steel-air.png` | Scrivened Steel, Hollow Star |
+| `coal-billow` | thick coal smoke | `cinder-fissure-air.png` | Cinder Fissure, Ashen Shroud, Thunder Vein, Starless Maw |
+| `thunderhead` | one storm cloud that swells and frays | `thunder-vein-air.png` | nothing at present |
+| `signs` | three invented signs, written, held and burned away | `scrivened-steel-air.png` | Scrivened Steel |
 
 ## Spell effect textures and shapes (2026-12-17)
 
@@ -470,9 +474,9 @@ downloaded or third-party assets.
   Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
   170 triangles by `render_told.py`, pour (a sheet that runs out and down)
   and mat (a floor strip), both from formulas.
-- **Flipbooks** (`sheets.png`, seven 2048 px sheets stacked (the last two are the fog above), linear data: red
-  heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
-  `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`): `fire-burst`,
+- **Flipbooks** (`sheets.png`, twelve 2048 px sheets stacked (the sixth and seventh are the fog above, the last five the
+  infusions' smokes above), linear data: red heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
+  `a0e348504d9e571c359e9f598af1acf776d81e52fc0131f5c14248793da76426`): `fire-burst`,
   `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
   (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
   from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in

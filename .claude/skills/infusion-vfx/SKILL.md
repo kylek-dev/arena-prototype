@@ -1,11 +1,11 @@
 ---
 name: infusion-vfx
-description: "Use when making, redoing or judging how a weapon infusion looks (Hoarfrost Creep, Crimson Oath, Thunder Vein and the rest: 'do the lightning one', 'the blood looks cheap', 'match this picture'), one or many in parallel. Also the method for any other effect that must match a target picture: a spell, a burning body, a prop. Covers the target picture, taking it apart into layers, painted blade strips, fringe sheets, simulated flipbooks, the infusion lab and its tools, frame cost, and the blind check against Hoarfrost Creep. For a spell's timing, looks format and films use spell-vfx beside it."
+description: "Use when making, redoing or judging how a weapon infusion looks (Hoarfrost Creep, Crimson Oath, Thunder Vein and the rest: 'do the lightning one', 'the blood looks cheap', 'match this picture'), one or many in parallel. Also the method for any other effect that must match a target picture: a spell, a burning body, a prop. Covers the target picture, taking it apart into layers, painted blade strips, fringe sheets, air made of particles from simulated flipbooks, the infusion lab and its tools, frame cost, and the blind check against Hoarfrost Creep. For a spell's timing, looks format and films use spell-vfx beside it."
 ---
 
 # Infusions
 
-How Hoarfrost Creep went from ten refused rounds to "looks nice, good fog, and fps is smooth" and "I really like how this one came out" in one morning (2026-12-26). **What changed was not the skill of the numbers but the order of work: a picture to match, real art for every material, one layer at a time beside the picture.** It is now the bar: nothing is shown that looks cheaper than it. The other fifteen were then made the same way by five agents in a day; blind judges put each above it, the user's verdict is still open.
+How Hoarfrost Creep went from ten refused rounds to "looks nice, good fog, and fps is smooth" and "I really like how this one came out" in one morning (2026-12-26). **What changed was not the skill of the numbers but the order of work: a picture to match, real art for every material, one layer at a time beside the picture.** It is now the bar: nothing is shown that looks cheaper than it, and it is never changed. The other fifteen were then made the same way by five agents in a day. Blind judges put each above it, but the user refused their first air: large pictures that turned to the camera. Their air is now particles let go into the world, as Hoarfrost Creep's fog is; the user's verdict on them is still open.
 
 - `references/taste.md`: every verdict on infusions. **Read it before designing.**
 - `references/lessons.md`: traps with their repairs, and numbers that worked. Read it before writing a shader, an emitter or a measurement.
@@ -24,10 +24,10 @@ Then write, before any building:
 | --- | --- | --- |
 | blade | frosted ice, teal depths, bright edges | a painted strip, lit by the scene (`blade.wesl`) |
 | on the edges | feathers of frost | a painting on see-through sheets on the outline (`fringe.wesl`) |
-| round the blade | (none: the fog does it) | cards the infusion's own shader sets out (`air.wesl`) |
 | liquid | (none) | real geometry fitted to the blade (`coil`, `coil.wesl`) |
-| the air | thick cold fog that sinks | simulated clouds as flipbooks, shed by emitters |
+| the air | thick cold fog that sinks | simulated clouds as flipbooks, let go into the world by emitters (`shed`, `fog = true`) |
 | bits | ice dust, a glint now and then | emitters, few and small |
+| fixed small things | (none) | only for bolts and moons: cards placed in the blade's own space (`air.wesl`) |
 | light | on the hand and the floor | `light` |
 
 - **What moves and how**: held, carried at a run, swung. Weight decides: fog sinks, embers rise, blood hangs and snaps, lightning jumps and is gone.
@@ -38,15 +38,18 @@ What exists to copy from:
 | --- | --- |
 | ropes of liquid, glassy, that sway and drip | Crimson Oath: `coil` with `turns` |
 | a slab of slime with bubbles and hanging strings | Adder's Weep: `coil` with `slab` and `strings` |
-| bolts, each on its own clock | Thunder Vein's cards |
-| walkers that travel along the blade and fade when it moves | Pale Procession's cards |
-| solid moons on tilted roads, their dust on cards laid flat as discs | Wandering Moons |
-| things drawn into a point, and steel bent toward it | Starless Maw |
-| flakes, slivers, crumbs, splinters that come off | Ashen Shroud, Scrivened Steel, Cinder Fissure, Hollow Star |
-| grains blown in gusts, on sheets as long as the blade | Rime Whisper |
-| soft fans of light | Vigil Dawn |
+| thick fog that sinks | Hoarfrost Creep: `gw-rime-fog-*` |
+| ink that billows, with small signs that rise in it (both liked a lot) | Scrivened Steel: `gw-ink-*`, `gw-script-signs` |
+| oily smoke, black or lit from under; ash that climbs | Cinder Fissure, Ashen Shroud |
+| heavy fume that rolls down | Adder's Weep: `gw-venom-*` |
+| a storm cloud that flashes inside, and bolts that stand in the world | Thunder Vein: `gw-thunder-*`, and its `air.wesl` |
+| small moons on tilted roads, slim | Wandering Moons' `air.wesl` |
+| smoke and dust drawn in, and steel bent toward a hole | Starless Maw: `gw-maw-*` (`direction = "in"`) |
+| flakes and crumbs that come off | Ashen Shroud, Cinder Fissure |
+| powder and driven grains | Rime Whisper: `gw-snow-*` |
+| stars that hang in dust | Hollow Star: `gw-star-*` |
 | letters that write themselves, cut in the blade | Scrivened Steel's blade |
-| looped flames, or solid rock and crystal, on the edges | Ember Temper; Cinder Fissure, Geodeheart |
+| one looped flame, or solid rock, on the edges | Ember Temper; Cinder Fissure |
 | gaps with real depth (the eye's ray marched) | Cinder Fissure, Geodeheart |
 
 If the picture has something none of these can carry, say so and build that piece as a new kind of layer in a file of its own. Do not fake it with dots or plain ribbons: that was refused every time.
@@ -58,22 +61,24 @@ If the picture has something none of these can carry, say so and build that piec
 Each infusion lives in its own files, so several can be made at once:
 
 - `[glows.glow-<id>]` in `assets/data/visuals.toml`, and `[emitters.gw-<short>-*]` in one block beside it
-- `crates/arena-client/src/weapon_glow/<id>/{blade,fringe,air}.wesl`, and `coil.wesl` for a liquid (listed in `coat.rs`)
-- `assets/textures/infusions/<id>-{color,data,fringe,air}.png`
+- `crates/arena-client/src/weapon_glow/<id>/{blade,fringe}.wesl`, `coil.wesl` for a liquid and `air.wesl` for the few that have cards (both listed in `coat.rs`)
+- `assets/textures/infusions/<id>-{color,data,fringe}.png`, and `<id>-air.png` with cards or as the source of a flipbook sheet
 
-    coat = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, cards = 2, air = 1.0, extra = [0.0, 0.0, 0.0, 0.0] }
+    coat = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, extra = [0.0, 0.0, 0.0, 0.0] }
+    shed = [{ emit = ["gw-ink-well", "gw-ink-curl", "gw-ink-veil"], fog = true }, { emit = ["gw-script-signs"], fog = true }]
 
-- `light`, `edge`, `relief`, `depth` (0 to 4): the blade's own numbers. `extra` (four, -20 to 20): free for your shaders.
+- `light`, `edge`, `relief`, `depth` (0 to 4): the blade's own numbers. `extra` (four, -20 to 20): free for your shaders. **The blade, the edges and the cards all read it.** Ember Temper lost its `extra` when its cards went, and its flame stood still and burned on both edges.
 - The sheets: `fringe` how bright (0: none), `reach`; in blade widths `tall` (0.38) and `long` (4.0), the painting's height and length; `open` (0.42 rad) how far the two sheets of an edge lean apart; `from` (0.1) where they begin along the blade.
 - In `fringe.wesl`, `abs(in.uv_b.y)` is the height above the edge in blade widths (a picture laid by it keeps its shape on sheets of uneven height); its sign tells the two edges apart, for matter on one side only.
-- The cards: `cards` how many (0 to 16, 0: none), `air` how bright. `air.wesl` has the vertex stage too: it sets each card where and how large it wants (along a bolt, flat like a disc, walking up the blade) or folds it away. The template turns one card about the blade to the eye.
+- **The air is `shed` with `fog = true`**: at most four lists. Usually three emitters, `gw-<short>-well` and `-curl` (behind the blade, `nearer = -0.07`) and `-veil` (before it, `0.03`, a third of the alpha), then a list of specks. Start from `gw-rime-fog-*`; change the sheet (`sprite`), `color`, `direction` and `gravity` (does it sink, climb, hang?), then `rate` and `size`. No Rust needed.
+- The cards: `cards` how many (0 to 144), `air` how bright. **For small things with a fixed place at the blade only**: Thunder Vein's bolts (six of 24 pieces, 3D paths of which only the thickness faces the eye) and Wandering Moons' three moons. Never for smoke, light, figures or anything large. `air.wesl` has the vertex stage too, and sets each card where and how large it wants. Leave `cards` out otherwise.
 - A liquid: `coil = { strands, turns, radius, thickness, from, to, torn, braid, spray, light, clear, flow, drip }` inside `coat`; with `slab` over 0 it is slime that thick, with `strings` hanging from it. Sizes are in blade widths. `glows.rs` says what each does.
 - `blade.wesl` takes the scene's light from `lit_by_scene` (the shared `light.wesl`), never from `apply_pbr_lighting` itself: see the lessons.
 - With a `coat` the old shell is gone; set `halo = 0.0` to be rid of the old aura as well. `pattern`, `air = { form }` and the rest of the old numbers then do nothing.
 - Every shader has `globals.time`; the templates' comments name each input. A blade without its paintings loaded is bare steel.
-- Paintings: `-color` sRGB and `-data` linear, 768 x 2400 (1536 x 2400 holds two strips side by side, so that nothing comes twice on a greatsword, at twice the memory), across is across the blade with both edges whole, down goes round; data R height, G light from the depths, B crust on top (you may use them otherwise). `-fringe` sRGB on black, 2048 x 256, its bottom row the edge, across goes round. `-air` sRGB, any size to 2048, an atlas if you like. They load when somebody first wears the infusion.
+- Paintings: `-color` sRGB and `-data` linear, 768 x 2400 (1536 x 2400 holds two strips side by side, so that nothing comes twice on a greatsword, at twice the memory), across is across the blade with both edges whole, down goes round; data R height, G light from the depths, B crust on top (you may use them otherwise). `-fringe` sRGB on black, 2048 x 256, its bottom row the edge, across goes round. They load when somebody first wears the infusion.
 
-**Saving any of these shows in the open lab at once; only Rust needs an engine build** (`scripts/build-engine.sh`, under the lock). A bad file changes nothing and the page says why. Shared files (`assets/vfx/sheets.png`, `effects.png`, `fx.wesl`, Rust) belong to whoever coordinates: ask instead of editing. An emitter that nothing uses makes the whole visuals file invalid: delete it with its last user, and never add one ahead of its use. The flipbooks there are to be used by all, in any colour: `fog-well`, `fog-curl`, `smoke`, `dust-roll`, `fire-lick`, `fire-burst`.
+**Saving any of these shows in the open lab at once; only Rust needs an engine build** (`scripts/build-engine.sh`, under the lock). A bad file changes nothing and the page says why. Shared files (`assets/vfx/sheets.png`, `effects.png`, `fx.wesl`, Rust) belong to whoever coordinates: ask instead of editing. An emitter that nothing uses makes the whole visuals file invalid: delete it with its last user, and never add one ahead of its use. The flipbooks there are to be used by all, in any colour: `fog-well`, `fog-curl`, `fume`, `ink-billow`, `coal-billow`, `thunderhead`, `signs`, `smoke-puff`, `dust-roll`, `fire-lick`, `fire-burst`. That is 12 sheets with `shatter`, the most the loader takes: a new one must replace one (`thunderhead` is drawn by nothing).
 
 ## 3. One layer at a time
 
@@ -86,7 +91,7 @@ Look at the picture yourself at full size and write what is worse than the targe
 
 1. **Blade.** The painting of the material on a flat piece of blade, both edges in it (`scripts/vfx/pack_rime.py` is the pattern). Clean where it meets the hilt. It must look like the material without any other layer.
 2. **Edges.** A painting on black, growing up from a straight line (`pack_fringe.py`). Uneven: high in places, bare in others.
-3. **Air.** Simulate (`sim_fog.py`, `pack_fog.py`), or use the sheets that exist. Mostly **behind** the blade; a thin veil before it.
+3. **Air.** Use the sheets that exist, or simulate one (`sim_fog.py`, `pack_fog.py`; `pack_air.py` packs a sheet from a painted run of pictures). Particles let go into the world, mostly **behind** the blade, a thin veil before it. About as much area as Hoarfrost Creep's fog, of the infusion's **own** matter: `scripts/infusion/fill.sh`. Walk the camera round it: it must be as thick from every side.
 4. **Bits and light.** Last, and fewer than you think. Turn them off: if it falls apart, an earlier layer is weak.
 
 When the user is judging step by step, show a flat mockup or a short film before building a layer. When they have said not to ask, do the same comparison yourself, and keep each picture for the end.
@@ -124,6 +129,7 @@ Five agents made fifteen in a day: one family each (fire, liquid, spirit, stone,
 
 ## 8. Done
 
+- The rules of `references/taste.md`, one by one, against the pictures: nothing large that turns to the camera, nothing solid as a flat picture off the blade, no needles or hairs, no bubble, nothing on the tip, no body parts, the weapon not bulky, gritty and not anime.
 - Tests for `weapon_glow` and `spell_vfx`, Clippy native and both WASM builds (as in AGENTS.md), `scripts/vfx/check_sheets.py` if a sheet changed.
 - `assets/README.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
 - One joined film a finished infusion for the user, and a line on what differs from the target.

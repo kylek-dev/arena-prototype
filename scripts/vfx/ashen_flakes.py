@@ -1,5 +1,4 @@
-"""Make Ashen Shroud's loose flakes and the crust on its edges (ADR 0200) from
-two paintings.
+"""Make the crust on Ashen Shroud's edges (ADR 0200) from two paintings.
 
     uv run --no-project --with pillow --with numpy --with scipy python -I \
         scripts/vfx/ashen_flakes.py FLAKES.png CHARCOAL.png
@@ -7,11 +6,10 @@ two paintings.
 FLAKES is sixteen flakes of burnt paper, four by four, on black; CHARCOAL is
 the blade's own painting, whose borders are caked with ash.
 
-ashen-shroud-air.png     sRGB on black, 1024 x 1024, a flake a cell
 ashen-shroud-fringe.png  sRGB on black, 2048 x 256, its bottom row the edge,
                          goes round: the caked ash in a torn line, and flakes
                          that peel up out of it
-In both, what is there is nowhere under 20 of 255 in green, and what is not is 0.
+What is there is nowhere under 20 of 255 in green, and what is not is 0.
 """
 import sys
 from pathlib import Path
@@ -56,20 +54,6 @@ def save(name, picture):
 def main():
     rng = np.random.default_rng(12)
     flakes = cells(sys.argv[1])
-    air = np.zeros((1024, 1024, 3), np.float32)
-    # Dark and spread flat, a flake in the air is a moth: curled pale ones,
-    # turned over, in their place.
-    loose = list(flakes)
-    for dark, curled in ((14, 6), (5, 15), (8, 4)):
-        loose[dark] = tuple(part[::-1] for part in flakes[curled])
-    for k, (color, there) in enumerate(loose):
-        y, x = (k // 4) * 256, (k % 4) * 256
-        there = there.copy()
-        there[:5] = there[-5:] = 0
-        there[:, :5] = there[:, -5:] = 0
-        air[y : y + 256, x : x + 256] = solid(color, there)
-    save("ashen-shroud-air.png", air)
-
     # The caked border of the charcoal, turned to lie along the edge.
     coal = Image.open(sys.argv[2]).convert("RGB")
     w, h = coal.size

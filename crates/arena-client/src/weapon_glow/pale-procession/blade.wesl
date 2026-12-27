@@ -1,9 +1,8 @@
 // Pale Procession: the blade (ADR 0200, `blade.rs`), a blade gone to old bone,
 // as Bevy's own material, lit by the scene. A dead green light wells from the
-// marrow line up its middle; it brightens where a walker goes by (air.wesl).
-// It is pitted at its edges, by the guard and at the point (the alpha of its
-// painting). Data painting
-// (scripts/vfx/pale_procession_pack.py): R height, G the light in the cracks,
+// marrow line up its middle; it brightens in a slow wave from the guard to the
+// point. It is pitted at its edges, by the guard and at the point (the alpha of
+// its painting). Data painting (scripts/vfx/pale_procession_pack.py): R height, G the light in the cracks,
 // B how near such a crack is.
 import arena_client::weapon_glow::light::lit as lit_by_scene;
 import bevy_pbr::render::{
@@ -18,7 +17,7 @@ struct Inside {
     // How bright the light in its cracks, how bright its edges, how high the
     // bone's grain, how deep the light.
     look: vec4<f32>,
-    // Seconds a walker takes along the blade, how many walk at once.
+    // Seconds a wave of light takes along the blade, how many go at once.
     extra: vec4<f32>,
 };
 @group(3) @binding(100) var<uniform> inside: Inside;
@@ -93,7 +92,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let lit = lit_by_scene(pbr);
 
     let t = globals.time;
-    // The light goes up with each walker, and sinks behind it.
+    // The light goes up in a wave, and sinks behind it.
     let walk = fract((t / max(inside.extra.x, 0.5) - far) * max(inside.extra.y, 1.0));
     let pass_ = exp(-walk * 3.5) + exp(-(1.0 - walk) * 14.0);
     let gutters = 0.6 + 0.4 * sin(t * 2.3 + in.uv.y * 21.0) * sin(t * 1.4 - in.uv.y * 13.0 + in.uv.x * 8.0);

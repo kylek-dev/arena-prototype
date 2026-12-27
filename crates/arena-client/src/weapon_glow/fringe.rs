@@ -32,7 +32,8 @@ const COMES: f32 = 0.14;
 pub(crate) struct FringeUniform {
     /// How bright and how far it reaches; the rest unused.
     look: Vec4,
-    /// The infusion's own numbers.
+    /// The infusion's own numbers, the same four as its blade's and cards'
+    /// (Ember Temper's flame: which edge, how many loops a second).
     extra: Vec4,
 }
 
