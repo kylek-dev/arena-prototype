@@ -170,7 +170,9 @@ fn roll(
         Stage::Loading => {
             lab.hold = true;
             let dressed = kits.iter().filter(|kit| kit.applied.is_some()).count();
-            let fighters = practice.arena.fighters().len();
+            // A companion has no kit to wear.
+            let players = practice.arena.fighters().iter();
+            let fighters = players.filter(|fighter| fighter.unit.is_none()).count();
             if !startup.watching() && dressed >= fighters && lab.clock == 0.0 {
                 info!(
                     "VFX lab: loaded in {:.1} s, drawing on {} ({}, {:?})",

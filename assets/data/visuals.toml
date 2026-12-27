@@ -338,7 +338,7 @@ back = { tilt = 224.5, lean = 7.0, roll = 3.0, grip = [-0.03, -0.02, -0.048] }
 
 [weapons.bloodbinder-needle]
 carry = { rise = 45.0, out = -10.0, wrist = 45.0, foot = 0.376 }
-back = { tilt = 33.5, lean = -10.5, roll = 86.0, grip = [0.065, 0.027, -0.05] }
+back = { tilt = 37.5, lean = 3.5, roll = -123.5, grip = [0.135, 0.14, -0.045] }
 
 [weapons.riftcaller-split-staff]
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.619 }
