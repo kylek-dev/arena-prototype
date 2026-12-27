@@ -96,7 +96,7 @@ alternatives = [
 seconds = 31
 use = 1
 alternatives = [
-  { library = "glacial-lake", from = 50, low = 150, high = 5000, even = 0.5 },
+  { library = "glacial-lake", from = 50, low = 150, high = 5000, even = 0.9 },
 ]
 
 # Heard once: `rise` and `fall` are the fades at its ends (s).

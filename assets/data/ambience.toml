@@ -176,19 +176,21 @@ areas = { yard = "dirt", craft-yard = "dirt", tourney-field = "dirt" }
 
 # Arena maps with a scene of their own, by map id. The same everywhere on the
 # floor and for everyone, so nothing here tells a player anything; and all of
-# it is quieter than any spell.
+# it is quieter than any spell: the quietest cue measures -47 for one's own and
+# -50 for another player's, close by (loudest 400 ms, at the end of the chain),
+# the loudest moment here about -54.
 [arenas.drowned-cathedral]
 # Loops that never stop: a sound and its level.
 beds = [
-  { sound = "ambience/rain", level_db = -54.0 },
-  { sound = "ambience/lapping", level_db = -57.0 },
+  { sound = "ambience/rain", level_db = -58.0 },
+  { sound = "ambience/lapping", level_db = -61.0 },
 ]
 
 # Far off, now and then, each player's own: seconds between two, how far to a
 # side it may be (0 to 1), how much slower or faster, and how many dB softer.
 [arenas.drowned-cathedral.thunder]
 sounds = ["ambience/thunder-1", "ambience/thunder-2", "ambience/thunder-3"]
-level_db = -52.0
+level_db = -56.0
 every = [50.0, 130.0]
 pan = 0.5
 pitch = 0.06
@@ -198,4 +200,4 @@ softer_db = 5.0
 # also sends its ring over the water), so all hear it at once.
 [arenas.drowned-cathedral.toll]
 sound = "ambience/toll"
-level_db = -50.0
+level_db = -54.0

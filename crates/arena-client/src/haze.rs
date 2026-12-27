@@ -377,7 +377,7 @@ pub(crate) fn mist(in_hub: bool) -> DistanceFog {
 /// they chose, and takes them down as they leave; the same for the fog of a
 /// map's scene.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
-fn breathe(
+pub(crate) fn breathe(
     mut commands: Commands,
     hub: Res<Hub>,
     front: Option<Res<crate::arena_scene::Front>>,
