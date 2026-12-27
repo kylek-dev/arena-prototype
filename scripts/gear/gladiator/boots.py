@@ -11,11 +11,12 @@ from scipy.ndimage import gaussian_filter, map_coordinates, spline_filter
 from common import *
 
 # the shaft and the sole cover these whole
-HIDES = {"body": ["Body_Feet", "Body_Shins"]}
+HIDES = {"body": ["Body_Feet", "Body_Shins"], "pants": [":1"]}
 # height, the boot's front (y), its width against the footprint's
 TOE = np.array([(0, -.160, 1), (.013, -.164, 1), (.029, -.166, 1), (.044, -.158, .98), (.057, -.138, .94), (.067, -.111, .88), (.078, -.081, .80),
                 (.089, -.053, .72), (.102, -.026, .64), (.116, -.006, .56), (.130, .005, .5), (.150, .012, .45), (.17, .02, .4)])
 TOP = .432                                      # the shaft's top
+CALM = .85                                      # the greaves' large steel: quiet, long scratches
 KNEE = .6                                       # the thigh's share of the cup, the rest the calf's
 CUP = dict(z=.534, u=.515, x=.060, y=.071)      # the knee cup: height, place round the leg, half width, half height
 
@@ -50,6 +51,9 @@ class Last:
         low = c[c[:, 2] < .05][:, :2]
         mid = (low.min(0) + low.max(0)) / 2
         F = mid + D * (gaussian_filter(outline(low, mid), 5, mode="wrap") + .007)[:, None]
+        # a narrower toe than her bare foot's: it is hidden inside
+        slim = 1 - .21 * smooth(-F[:, 1], .02, .12)
+        F[:, 0] = mid[0] + .006 * smooth(-F[:, 1], .02, .14) + (F[:, 0] - mid[0]) * slim * .97
         lo, hi = F.min(0), F.max(0)
         front, wide = PchipInterpolator(TOE[:, 0], TOE[:, 1]), PchipInterpolator(TOE[:, 0], TOE[:, 2])
         R, C = np.zeros((len(Z), 360)), np.zeros((len(Z), 2))

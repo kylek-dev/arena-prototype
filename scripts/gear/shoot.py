@@ -268,6 +268,8 @@ for shot in job["shots"]:
             if q.get("hide"):                              # parts another piece covers
                 off = [i for i, n in enumerate(d["names"]) if any(str(n).startswith(h) for h in q["hide"])]
                 keep = ~np.isin(d["part"][d["f"][:, 0]], off)
+                if "under" in d:
+                    keep &= ~np.isin(d["under"], [int(h[1:]) for h in q["hide"] if h.startswith(":")] or [-1])
                 d.update({x: d[x][keep] for x in ("f", "st", "mat")})
             if q.get("maps") and "st" in d:
                 key = (q["maps"], q.get("tag", ""))

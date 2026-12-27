@@ -148,6 +148,34 @@ class Wrap:
         return p, o / np.linalg.norm(o, axis=1)[:, None]
 
 
+def cut(V, W, U, T, x):
+    """Keeps the part of a mesh where `x` (a number a vertex) is above zero; faces on the line are split along it."""
+    x = np.where(np.abs(x) < 2e-4, 2e-4, x)
+    out, new, n = [], [], len(V)
+    made = {}
+
+    def mid(a, b):
+        nonlocal n
+        key = (min(a, b), max(a, b))
+        if key not in made:
+            new.append(key); made[key] = n; n += 1
+        return made[key]
+    for t in T:
+        up = x[t] > 0
+        c = up.sum()
+        if c == 3:
+            out.append(t)
+        elif c in (1, 2):
+            i = int(np.flatnonzero(up if c == 1 else ~up)[0])
+            a, b, d = t[i], t[(i + 1) % 3], t[(i + 2) % 3]
+            p, q = mid(a, b), mid(a, d)
+            out += [[a, p, q]] if c == 1 else [[p, b, d], [p, d, q]]
+    e = np.array(new)
+    f = (x[e[:, 0]] / (x[e[:, 0]] - x[e[:, 1]]))[:, None]
+    mix = lambda A: np.concatenate([A, A[e[:, 0]] * (1 - f) + A[e[:, 1]] * f])
+    return mix(V), mix(W), mix(U), np.array(out)
+
+
 class Shell:
     """The skin of some regions pushed outward: cloth and gloves. `keep(p)`: which skin; `off(p)`: metres off it;
     `ease`: rounds of evening out, for cloth that does not cling."""
@@ -158,7 +186,11 @@ class Shell:
             V.append(body.V[r]); T.append(body.T[r] + n); W.append(body.W[r]); U.append(body.UV[r]); n += len(body.V[r])
         V, T, W, U = map(np.concatenate, (V, T, W, U))
         if keep is not None:
-            T = T[keep(V)[T].all(1)]
+            x = np.asarray(keep(V))
+            if x.dtype == bool:
+                T = T[x[T].all(1)]
+            else:                                                   # metres inside: cut clean along its zero line
+                V, W, U, T = cut(V, W, U, T, x)
         _, first, weld = np.unique(np.round(V / 2e-5).astype(np.int64), axis=0, return_index=True, return_inverse=True)
         weld = weld.reshape(-1)
         uvt, t = U[T], weld[T]
@@ -284,6 +316,30 @@ class Shell:
         i[:len(self.v)] = np.arange(len(self.v))
         part.carry = {self.joints[j]: self.w[i, j] for j in np.flatnonzero(self.w.max(0) > .01)}
         return part
+
+
+def covered(part, by):
+    """Marks faces another piece always hides: `by` = {number: test of points}. HIDES names them as ':number'."""
+    part.under = np.zeros(len(part.f), int)
+    for n, test in by.items():
+        part.under[test(part.v)[part.f].all(1)] = n
+    return part
+
+
+def held(part, joints, amount):
+    """Makes soft cloth go with a hard plate on it: `amount(points)` 0-1 of the plate's own ride."""
+    g = np.asarray(amount(part.v), float)
+    names = set(part.carry) | set(joints)
+    part.carry = {j: part.carry.get(j, 0) * (1 - g) + g * joints.get(j, 0) for j in names}
+    return part
+
+
+def region_ride(part, body, keep, regions):
+    """A rigid plate on what the skin beneath it rides on the average."""
+    V, W = np.concatenate([body.V[r] for r in regions]), np.concatenate([body.W[r] for r in regions])
+    w = W[keep(V)].mean(0)
+    w = np.where(w > .04, w, 0)
+    return rigid(part, {body.kit.joints[j]: w[j] / w.sum() for j in np.flatnonzero(w)})
 
 
 def rigid(part, joints):

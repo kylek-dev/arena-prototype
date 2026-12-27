@@ -6,13 +6,14 @@ import numpy as np
 import smithkit as k
 
 # how far from the game mesh the bake looks for the dense one, by material (metres)
-REACH = {k.STEEL: .0034, k.BRONZE: .0038, k.OXBLOOD: .0045, k.BROWN: .0045, k.IRON: .0014, k.THREADS: .0012, k.CLOTH: .007}
+REACH = {k.STEEL: .0052, k.BRONZE: .0038, k.OXBLOOD: .0060, k.BROWN: .0065, k.IRON: .0014, k.THREADS: .0012, k.CLOTH: .007}
 KEYS = ["dish", "nick", "cut", "lip", "hole", "edge", "pull"]
 
 
-def save_low(parts, work, size, line=None):
+def save_low(parts, work, size, line=None, calm=0.0):
     """low.npz: every part of the game mesh in one, its texture sheet laid out. `line`: the main strap's (points,
-    outward), for the grain of brown leather."""
+    outward), for the grain of brown leather. `calm` 0 to 1: how far the
+    steel's clouds are quieted, for large flat plates."""
     os.makedirs(work, exist_ok=True)
     density = k.pack(parts, size, margin=max(size // 512, 2))
     print(f"{os.path.basename(work)}: {k.tri_count(parts)} triangles; {density / 100:.1f} px/cm at {size}")
@@ -27,7 +28,9 @@ def save_low(parts, work, size, line=None):
     np.savez(os.path.join(work, "low.npz"), v=np.concatenate(V), f=np.concatenate(F), st=np.concatenate([p.st for p in parts]),
              group=np.concatenate([np.full(len(p.f), groups.index(p.group)) for p in parts]),
              mat=np.concatenate([np.full(len(p.f), p.mat) for p in parts]), groups=groups, joints=joints,
-             carry=np.concatenate(C), density=density,
+             carry=np.concatenate(C), density=density, calm=calm,
+             # which other piece hides a face for good (0 none): shown or not by the wearer's other slots
+             under=np.concatenate([getattr(p, "under", np.zeros(len(p.f), int)) for p in parts]),
              reach=[.0014 if g == "rivets" else REACH[next(p.mat for p in parts if p.group == g)] for g in groups], size=size,
              part=np.repeat(np.arange(len(parts)), [len(p.v) for p in parts]), names=[p.name for p in parts], strap=np.array(line))
 

@@ -1,6 +1,8 @@
 """The bracers: a brown leather cuff with a turned lip at the elbow, a steel plate on its outer half, two straps round the
 inside whose ends lie under the plate. Made left, mirrored. Rides the forearm whole."""
 from common import *
+
+CALM = .35
 from helmet import loop_bar, oval
 
 OUT = 1.45                                            # the way the plate looks: her left, a little back
@@ -44,9 +46,10 @@ def parts(dense, b):
                         relief=lambda q, m, *_: (.0007 * k.fbm(q, .016, 31, 3), dict(edge=np.full(q.shape[:2], .35)))))
     plate = w.sheet(lambda s, t: L * (.165 + .725 * s - .022 * np.cos((2 * t - 1) * 1.5) * (1 - s)), lambda s, t: OUT + (2 * t - 1) * (1.17 - .20 * s),
                     lambda s, t: PLATED + .011 * smooth(1 - s, .72, 1.) + .0045 * np.cos((2 * t - 1) * 1.2) + .003 * np.exp(-((2 * t - 1) / .22) ** 2) + .002 * smooth(s, .85, 1))
-    out += armor("plate", plate, 7, 9, dense, 31, 14)
+    ROWS = [0, .07, .16, .3, .5, .75, 1]                                     # close together where it flares
+    out += armor("plate", plate, ROWS, 9, dense, 31, 14)
     if not dense:
-        out[-2] = k.plate("plate", plate, lin(7), lin(9))
+        out[-2] = k.plate("plate", plate, np.array(ROWS), lin(9))
     out += studs("stud", plate, [(.11, .11), (.11, .89), (.90, .13), (.90, .87)], dense, sides=7)
     for i, (h, at) in enumerate(((.405, .050), (.76, None))):
         a = np.linspace(OUT - .86, OUT - 2 * np.pi + .86, 60)                  # by the front to the inside and back

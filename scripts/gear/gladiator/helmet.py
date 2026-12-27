@@ -9,6 +9,7 @@ from scipy.interpolate import PchipInterpolator as Curve
 from common import *
 
 # Hair is not handled: what a head of hair does under a helmet is an open question for the whole game.
+CALM = .35
 HIDES = {}
 
 MID, SEAM, UP, ARC = .014, 1.708, .086, .134        # the skull's middle (y), the bowl's edge (z), its height, crown to edge

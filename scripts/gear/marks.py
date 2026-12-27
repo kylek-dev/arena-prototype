@@ -67,8 +67,9 @@ def steel_relief(seed, marks, cuts=()):
 def bronze_relief(P, nn, along, q):
     e, _ = dishes(P, .0078, 11)
     f, _ = dishes(P, .0046, 12)
-    h = .00062 * (e - .45) + .00016 * (f - .45) + .00035 * noise(P, .02, 13)
-    return h, dict(dish=e)
+    h = .00046 * (e - .45) + .00012 * (f - .45) + .00035 * noise(P, .02, 13)
+    # `edge`: the band's outer side, where hands and blades rub it (q: 0 there, 1 at the inner side)
+    return h, dict(dish=e, edge=np.exp(-(np.clip(np.asarray(q, float), 0, 1) / .20) ** 2))
 
 
 def rivet_relief(P, d, q):

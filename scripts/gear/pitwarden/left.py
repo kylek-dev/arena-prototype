@@ -22,6 +22,8 @@ _b = np.array([[x - h * np.sin(a), z - h * np.cos(a), a, h, w, f, r] for x, z, a
     (.283, 1.449, .980, .103, .087, 1.38, 1.42),
     (.301, 1.408, 1.150, .106, .085, 1.26, 1.28),             # open in front and behind: the arm shows, as drawn
     (.316, 1.360, 1.320, .108, .081, 1.18, 1.20)]])
+_b[1:4, 4] += .006                                          # room for the shirt behind when the arm swings forward
+_b[1:4, 6] -= .12
 FORM = d.Form(_b, wane=(.60, .40, 2.1))
 
 
