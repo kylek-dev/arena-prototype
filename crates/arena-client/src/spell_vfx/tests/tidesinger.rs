@@ -46,7 +46,6 @@ fn sea_glow(swatch: &str) -> bool {
 fn every_tidesinger_ability_has_its_own_look_in_sea_colours_without_brown_or_sky() {
     let data = CombatData::embedded();
     let class = data.class("tidesinger").unwrap();
-    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
     let others: Vec<&str> = data
         .classes()
         .iter()
@@ -83,10 +82,10 @@ fn every_tidesinger_ability_has_its_own_look_in_sea_colours_without_brown_or_sky
         }
     }
     assert_eq!(seen.len(), 22, "22 abilities");
-    // Empty-handed and swingless: a caster with no weapon of its own.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(TIDESINGER).is_none());
-    assert!(registry().weapon(TIDESINGER).is_none());
-    assert!(!file.classes.contains_key("tidesinger"));
+    let held = registry().weapon(TIDESINGER);
+    assert_eq!(held, Some("weapons/tidesinger-bell-staff.glb"));
     // The beat's own look: a wide flat ring of droplets in its colours,
     // apart from every ability's.
     let beat = registry().beat().unwrap();

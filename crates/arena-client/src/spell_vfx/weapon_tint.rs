@@ -14,7 +14,7 @@ use serde::Deserialize;
 use super::blades::Blade;
 use super::fx_data::{EmitterFile, FxLook, FxTint, linear};
 use super::registry::{PATH, Registry};
-use crate::{held_weapon::BackPose, palette, weapon_glow::GlowWake};
+use crate::{held_weapon::BackPose, palette, staff_carry::Carried, weapon_glow::GlowWake};
 
 /// A weapon model's own look, by its name (`weapons/<name>.glb`).
 #[derive(Clone, Debug, Default, Deserialize, PartialEq)]
@@ -30,6 +30,9 @@ pub(crate) struct WeaponLook {
     /// How it lies on a back when put away; as a sword does when absent.
     #[serde(default)]
     pub back: Option<BackPose>,
+    /// How it is carried in the hand; as the clips turn it when absent.
+    #[serde(default)]
+    pub carry: Option<Carried>,
 }
 
 /// Every weapon's swing colours, linear: core, glow and accent.

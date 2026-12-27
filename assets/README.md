@@ -3694,8 +3694,10 @@ two models; the cracks are drawn by that script. No other source.
   roughness maps are not used. Changed against the raw model: the scythe's and
   the split staff's blades are thinned and made anew from their outlines, and
   the scythe's cloth hangs down the haft; the bell hangs from the crown of the
-  hook, and the hook's bare belt has its neighbour's wood; the needle's loose
-  loop of cord is gone and its eye made whole from one clean quarter; the cane's
+  hook, and the hook's bare belt has its neighbour's wood; the needle's loose loop of cord is made anew, short
+  and stiff and with two knots, on the side away from the hand, and its eye made
+  whole from one clean quarter; the crook's wrap keeps its full relief, and tufts
+  of moss are raised on its wood; the cane's
   vial is a quarter narrower, for the concept's proportion.
 - **Glow parts** (ADR 0150): scythe blade; hook and bell; the crook's curl; vial
   and cage; the needle's blade; both split blades.

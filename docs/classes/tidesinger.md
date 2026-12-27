@@ -65,7 +65,7 @@ with the faster recipe (2026-12-14). What is implemented:
   amendment). **Cadence's bar** is cerulean (`cerulean-1`) and marks 10,
   the least Cadence any spell costs (Saltmouth), lit once Cadence reaches
   it. Every spell plays the Cast clip but Wavecrest Glide, Flowing Stride
-  and Sink Beneath (no clip). The Tidesinger holds nothing. Pending human
+  and Sink Beneath (no clip). The Tidesinger holds her bell staff. Pending human
   review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (seven placeholders added for a zone's
@@ -756,8 +756,7 @@ change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
   **beckon** (Drawn Ashore), a **whip crack** (Saltlash), a **melt** (Sink
   Beneath), a **surf ride** (Wavecrest Glide) and a **splashing run
   start** (Flowing Stride).
-- *Held item.* None: it is empty-handed. No existing prop is a conch or a
-  pearl charm; no Meshy generation without asking.
+- *Held item.* A bell staff since 2026-12-27; it has no clips of its own.
 - *Tooltips.* Breakwater Veil, Dragging Eddy and Clearwater Rinse now name
   their numbers; Floodtide Canticle's doubled "pulses" fixed. Call and
   Response's text in the guide names the beat (3 seconds, 8 Cadence;

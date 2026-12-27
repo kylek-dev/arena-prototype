@@ -4,8 +4,8 @@
 //! Which model a fighter holds is the visuals registry's (ADR 0127): its
 //! class's `weapon` (the Gladiator's two-handed greatsword) and, for a pair,
 //! `weapon_left` (the Nightblade's second dagger); a class without
-//! one goes empty-handed (the user's decision 2026-12-13; until then every
-//! kit held the greatsword, ADR 0053).
+//! one goes empty-handed. The casters hold theirs and never swing them:
+//! `staff_carry` stands them up in the hand.
 //! Weapon GLBs are built in the hand socket's own frame, so each is
 //! parented there and follows every clip: as built, or seated in a hand that
 //! closes on it (`weapon_hold`, ADR 0140).
@@ -54,7 +54,8 @@ pub const BACK_SOCKET: &str = "socket_back";
 #[serde(deny_unknown_fields)]
 pub(crate) struct BackPose {
     /// Degrees from vertical: hilt over its own hand's shoulder, tip towards
-    /// the other hip.
+    /// the other hip. Past 180 it hangs the other way up: a staff's head over
+    /// that shoulder, its foot by the other hip.
     pub tilt: f32,
     /// Degrees the tip leans in towards the back.
     pub lean: f32,
@@ -435,24 +436,24 @@ mod tests {
         let file: crate::spell_vfx::registry::File =
             toml::from_str(crate::spell_vfx::registry::EMBEDDED).unwrap();
         assert_eq!(file.classes["gladiator"].weapon.as_deref(), Some(PATH));
-        // A class without a weapon of its own holds nothing (the user's
-        // decision 2026-12-13): the casters, the default class, and an
-        // actor not yet in the roster.
+        // The casters hold theirs and never swing them. Without one of its
+        // own, the default class holds nothing, as does an actor not yet in
+        // the roster.
         assert_eq!(file.held.default, None);
-        for caster in [
-            Class::Bloodbinder,
-            Class::PlagueDoctor,
-            Class::Riftcaller,
-            Class::Tidesinger,
-            Class::Wildkeeper,
-            Class::Test,
+        for (caster, name) in [
+            (Class::Bloodbinder, "bloodbinder-needle"),
+            (Class::Necromancer, "necromancer-scythe"),
+            (Class::PlagueDoctor, "plaguedoctor-vial-cane"),
+            (Class::Riftcaller, "riftcaller-split-staff"),
+            (Class::Tidesinger, "tidesinger-bell-staff"),
+            (Class::Wildkeeper, "wildkeeper-crook"),
         ] {
-            assert_eq!(
-                model(registry, Some(caster), Hand::Right),
-                None,
-                "{caster:?}"
-            );
+            let path = format!("weapons/{name}.glb");
+            let held = model(registry, Some(caster), Hand::Right);
+            assert_eq!(held, Some(path.as_str()), "{caster:?}");
+            assert!(registry.swing(caster).is_none(), "{caster:?}");
         }
+        assert_eq!(model(registry, Some(Class::Test), Hand::Right), None);
         assert_eq!(model(registry, None, Hand::Right), None);
         // The Nightblade holds a pair: the same dagger in each hand. It is
         // the only class with a weapon in the left.
@@ -471,34 +472,6 @@ mod tests {
             Some("weapons/sunwarden-hammer.glb")
         );
         assert!(registry.swing(Class::Sunwarden).is_some());
-        // The Necromancer is a caster with no weapon of its own: it holds
-        // nothing and never swings (its Ghouls claw in their own look).
-        assert!(!file.classes.contains_key("necromancer"));
-        assert_eq!(model(registry, Some(Class::Necromancer), Hand::Right), None);
-        assert!(registry.swing(Class::Necromancer).is_none());
-        // The Riftcaller too: a caster with no weapon of its own.
-        assert!(!file.classes.contains_key("riftcaller"));
-        assert_eq!(model(registry, Some(Class::Riftcaller), Hand::Right), None);
-        assert!(registry.swing(Class::Riftcaller).is_none());
-        // So is the PlagueDoctor: no flask, censer or bell model exists yet.
-        assert!(!file.classes.contains_key("plaguedoctor"));
-        assert_eq!(
-            model(registry, Some(Class::PlagueDoctor), Hand::Right),
-            None
-        );
-        assert!(registry.swing(Class::PlagueDoctor).is_none());
-        // And the Bloodbinder: its kit names no held item.
-        assert!(!file.classes.contains_key("bloodbinder"));
-        assert_eq!(model(registry, Some(Class::Bloodbinder), Hand::Right), None);
-        assert!(registry.swing(Class::Bloodbinder).is_none());
-        // And the Tidesinger: its kit names no held item.
-        assert!(!file.classes.contains_key("tidesinger"));
-        assert_eq!(model(registry, Some(Class::Tidesinger), Hand::Right), None);
-        assert!(registry.swing(Class::Tidesinger).is_none());
-        // And the Wildkeeper: its kit names no held item.
-        assert!(!file.classes.contains_key("wildkeeper"));
-        assert_eq!(model(registry, Some(Class::Wildkeeper), Hand::Right), None);
-        assert!(registry.swing(Class::Wildkeeper).is_none());
         // Every model the registry names is a source asset that
         // prepare_weapon.py ships (assets/weapons/<name>/<name>.glb).
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
@@ -544,12 +517,12 @@ mod tests {
         ];
         assert_eq!(to_replace(pair, right_only), vec![swapped]);
         // The shipped registry: a Gladiator keeps its greatsword; a seat
-        // now played by a PlagueDoctor drops it.
+        // now played by a class without a weapon drops it.
         let registry = Registry::embedded();
         let by_class = |actor: usize, side: Hand| {
             model(
                 registry,
-                Some([Class::Gladiator, Class::PlagueDoctor][actor % 2]),
+                Some([Class::Gladiator, Class::Test][actor % 2]),
                 side,
             )
         };
@@ -644,6 +617,26 @@ mod tests {
         // Its thick head keeps further off the back than a sword's flat.
         assert!(t.translation.z < sword.translation.z);
         assert!((Mat3::from_quat(t.rotation).determinant() - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
+    fn a_staff_is_worn_head_up_over_the_right_shoulder() {
+        for name in [
+            "necromancer-scythe",
+            "plaguedoctor-vial-cane",
+            "riftcaller-split-staff",
+            "tidesinger-bell-staff",
+            "wildkeeper-crook",
+        ] {
+            let t = back_transform(&format!("weapons/{name}.glb"), Hand::Right, false);
+            let up = t.rotation * Vec3::Y;
+            assert!(up.y > 0.7 && up.x < 0.0, "{name}: {up}");
+            assert!(t.translation.z < 0.0, "{name}: behind the back");
+        }
+        // The needle hangs as a sword does, its point down.
+        let needle = back_transform("weapons/bloodbinder-needle.glb", Hand::Right, false);
+        let up = needle.rotation * Vec3::Y;
+        assert!(up.y < -0.7 && up.x > 0.0, "{up}");
     }
 
     #[test]

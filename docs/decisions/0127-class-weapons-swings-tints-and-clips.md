@@ -358,3 +358,10 @@ The weapon was already in hand: every finished kit held the Gladiator's greatswo
 - **Keying swing looks and models by weapon kind (`two_handed`).** Two classes with the same kind of weapon (the Nightblade and the Sunwarden are both one-handed) would share one look and one model; by class each has its own.
 - **Driving clips from cooldown edges, as the basic spell's cast clip is.** Abilities without a cooldown (Heel Cutter, Serrated Draw) never show an edge, and an enemy's cooldowns are not on the wire (ADR 0109); the events every viewer receives are.
 - **A projectile or a ground glyph for strikes.** They read as spells; a blade's arc reads as a blade.
+
+## The casters hold weapons (amended 2026-12-27)
+
+- **Each caster names a `weapon`** and no `swing`: scythe, bell staff, crook, vial cane, needle, split staff (`assets/README.md`, "Class weapons"). They still have no auto attack, damage or swing of the weapon; every spell plays the clip it played with empty hands. This replaces "empty-handed" in the class sections above.
+- **They stand up in the hand** (`[weapons.<name>] carry`, `staff_carry.rs`). The gaits, casts and jumps were posed with empty hands: a staff in that fist lies level standing, swings through 80 degrees on the run and goes 35 cm into the ground on her landing. After each frame's pose the right hand turns about its wrist, 45 degrees at most, towards one direction before the bearer, and then lays the weapon down as far as its foot needs to stay 4 cm off the ground. Swung weapons have no `carry`.
+- **On the back** a staff hangs head up over the right shoulder (`back` with a `tilt` past 180); the needle hangs point down, as a sword does.
+- **Measured** by `scripts/weapons/weapon_clear.py` through the kits' clips on both human bodies' bare skin; outfits and hair are not in it. In the cast clips a shaft can still brush the right leg, by up to about 6 cm.

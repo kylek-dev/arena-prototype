@@ -39,7 +39,6 @@ fn looked() -> Vec<&'static arena_sim::data::AbilityData> {
 fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() {
     let data = CombatData::embedded();
     let class = data.class("riftcaller").unwrap();
-    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
     let others: Vec<&str> = data
         .classes()
         .iter()
@@ -77,10 +76,10 @@ fn every_riftcaller_ability_has_its_own_look_in_palette_colours_without_brown() 
     // Brimming names its crackle, so its aura draws (a passive naming a
     // look); Restless Space's Flux shows on the resource bar alone.
     assert!(!unnamed_passive(registry(), spell("brimming")));
-    // Empty-handed and swingless: a caster with no weapon of its own.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(RIFTCALLER).is_none());
-    assert!(registry().weapon(RIFTCALLER).is_none());
-    assert!(!file.classes.contains_key("riftcaller"));
+    let held = registry().weapon(RIFTCALLER);
+    assert_eq!(held, Some("weapons/riftcaller-split-staff.glb"));
     // The Tear's own look: a palette tint and its drifting sparks, apart
     // from every ability's.
     let tear = registry()

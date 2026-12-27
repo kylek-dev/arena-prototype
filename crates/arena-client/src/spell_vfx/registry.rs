@@ -16,7 +16,7 @@ use serde::Deserialize;
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
 use super::weapon_tint::{self, WeaponLook, WeaponTints};
-use crate::{held_weapon::BackPose, palette, stances::Stance};
+use crate::{held_weapon::BackPose, palette, staff_carry::Carried, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
 pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");
@@ -678,6 +678,8 @@ pub(crate) struct Registry {
     carved: Vec<String>,
     /// How the models that say so lie on a back.
     backs: Vec<(String, BackPose)>,
+    /// How the models that say so are carried in the hand.
+    carries: Vec<(String, Carried)>,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
@@ -903,6 +905,9 @@ impl Registry {
             backs: (file.weapons.iter())
                 .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.back?)))
                 .collect(),
+            carries: (file.weapons.iter())
+                .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.carry?)))
+                .collect(),
             held: file.held.default,
         })
     }
@@ -1039,6 +1044,14 @@ impl Registry {
         backs
             .find(|(model, _)| model == path)
             .map(|(_, pose)| *pose)
+    }
+
+    /// How the weapon model at `path` is carried in the hand, if it says so.
+    pub(crate) fn carried(&self, path: &str) -> Option<Carried> {
+        let mut carries = self.carries.iter();
+        carries
+            .find(|(model, _)| model == path)
+            .map(|(_, carried)| *carried)
     }
 
     #[cfg(test)]
@@ -1301,11 +1314,19 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     for (name, look) in &file.weapons {
         if let Some(pose) = &look.back {
             let at = format!("weapons.{name}.back");
-            for (value, most) in [(pose.tilt, 90.0), (pose.lean, 45.0), (pose.roll, 180.0)] {
+            // Past 180: head up, as a staff is worn.
+            range(errors, &at, pose.tilt, -90.0, 270.0);
+            for (value, most) in [(pose.lean, 45.0), (pose.roll, 180.0)] {
                 range(errors, &at, value, -most, most);
             }
             for value in pose.grip {
                 range(errors, &at, value, -0.6, 0.6);
+            }
+        }
+        if let Some(carried) = &look.carry {
+            let at = format!("weapons.{name}.carry");
+            for (value, least, most) in carried.bounds() {
+                range(errors, &at, value, least, most);
             }
         }
         if let Some(tint) = &look.swing {

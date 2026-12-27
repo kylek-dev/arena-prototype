@@ -61,7 +61,8 @@ with the faster recipe (2026-12-14). What is implemented:
   PlagueDoctor section). Fume Flask and Censer Vault draw glyphs in their
   circles; Resin Bloom an amber ring low around the caster; Plague Bell a
   wide toll ring and a dark green halo. Every spell plays the Cast clip but
-  Censer Vault (none; the run plays from the movement). It holds nothing.
+  Censer Vault (none; the run plays from the movement). It holds a
+  vial cane.
   Toxicity shows on the unit frames' second-resource bar. Pending human
   review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
@@ -753,8 +754,8 @@ to review, each **proposed, to confirm**):
   it has no mark (the mark is a spend-all finisher's least, and the
   PlagueDoctor's spenders have fixed costs). A mark at Caustic Rupture's
   40 is possible: confirm.
-- *Held item and clips.* Empty-handed: no flask, censer or bell model is
-  shipped. The repository's CC0 Quaternius props include potions
+- *Held item and clips.* A vial cane since 2026-12-27; no flask, censer or bell
+  model is shipped. The repository's CC0 Quaternius props include potions
   (`assets/quaternius/props/Exports/glTF/Potion_1.gltf`, `Potion_4.gltf`)
   that could become a held flask through the finished-weapon build in
   palette colours (no Meshy); not done. Every spell plays the cast gesture
