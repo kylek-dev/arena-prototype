@@ -1,15 +1,16 @@
 # Asset provenance
 
-## Gladiator shoulder guard "Pitwarden" (2026-12-27, on trial)
+## The Gladiator's starting set (2026-12-27, on trial)
 
-`gear/pitwarden/meshy-human-female.glb` and `gear/pitwarden/meshy-human-male.glb`: one piece of armor, a file a body
-([ADR 0208](../docs/decisions/0208-shoulder-guards-follow-the-arm.md)). Made from code by this project: shape, dense
-model, bakes and paint all come from `scripts/gear/pitwarden` and `scripts/gear/smithkit.py`, `bake.py`, `paint.py`,
-`carry.py` and `export.py`. No generated mesh or picture is in the files.
+`gear/gladiator/meshy-human-female/*.glb` and `gear/gladiator/meshy-human-male/*.glb`: nine pieces of armor, a file a slot
+and body; `gear/gladiator/textures/*.jpg`: their textures, shared by the bodies
+([ADR 0208](../docs/decisions/0208-shoulder-guards-follow-the-arm.md)). Made from code by this project: shapes, dense
+models, bakes and paint all come from `scripts/gear` (`gladiator/`, `pitwarden/`, `smithkit.py`, `bake.py`, `paint.py`,
+`export.py`). No generated mesh or picture is in the files. The shirt, pants and gloves are laid over the kits' own skin.
 
-- **Reference only:** the design was drawn with Meshy text to image (nano-banana-pro) on the user's account and chosen
-  by the user on 2026-12-27. `form.json` holds lines traced from it by hand; the picture itself stays outside Git
-  (`~/pitborn-art/gear/gladiator-shoulder`).
+- **Reference only:** the designs were drawn with Meshy text to image (nano-banana-pro) on the user's account and chosen
+  by the user on 2026-12-27. `form.json` holds lines traced by hand from the large shoulder guard's picture; the pictures
+  stay outside Git (`~/pitborn-art/gear`).
 - **Not used:** a Meshy image-to-3D model of the same picture (meshy-7.1, 4K texture, 30 credits), made only to
   compare the two ways of working.
 

@@ -35,6 +35,8 @@ def corners(low):
     u = np.concatenate([np.stack([st[:, i] for i in q], 1) for q in ((0, 1, 2), (0, 2, 3))])
     quad = np.tile(np.arange(len(f)), 2)
     ok = (t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])
+    a, b, c = (low["v"][t[:, i]] for i in range(3))
+    ok &= np.linalg.norm(np.cross(b - a, c - a), axis=1) > 1e-12          # nor any without area
     t, u, quad = t[ok], u[ok], quad[ok]
     key = np.c_[t.reshape(-1, 1), np.round(u.reshape(-1, 2) * 65536)].astype(np.int64)
     _, first, back = np.unique(key, axis=0, return_index=True, return_inverse=True)

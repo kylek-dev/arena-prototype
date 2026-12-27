@@ -129,7 +129,7 @@ Without an account or Materials, to try one on your own fighter in practice, add
 
 ## Armor on trial
 
-No armor is in the game yet. To see the Gladiator's shoulder guard on every human fighter and hub character, add `?gear=pitwarden` ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR=pitwarden`.
+No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator` ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR=gladiator`. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`.
 
 ## Inventory, bags and the Character window
 

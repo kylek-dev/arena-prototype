@@ -28,27 +28,29 @@ layout differs.
 | File | What it does |
 | --- | --- |
 | `smithkit.py` | The parts every piece of the set is made of (plate, rim, rivet, leather, stitch, strap, buckle, staple), each as a game mesh and as a dense twin, and the set's fixed sizes. |
-| `pitwarden/` | The Gladiator's large shoulder guard: `form.py` and `fit_concept.py` (its shape, fitted to lines traced from the concept), `design.py` (all its parts), `build.py` (meshes and texture layout), `fit_follow.py` (how far each plate turns with the arm), `carry.py` (the other bodies). |
+| `pitwarden/` | The Gladiator's large shoulder guard: `form.py` and `fit_concept.py` (its shape, fitted to lines traced from the concept), `design.py` (all its parts), `build.py` (meshes and texture layout), `fit_follow.py` (how far each plate turns with the arm), `follow.json` (what every moving joint of the set follows). |
+| `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `ship.py` (the game's files), `views.py` and `make.sh` (pictures). |
+| `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
-| `export.py` | Writes the GLB the game wears, with its followers. |
-| `gate_worn.py` | What `gate.py` runs for shoulder slots: the shipped files, moved as the game moves them. |
+| `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
+| `gate_worn.py` | What `gate.py` runs for `--slot set` (a folder with a set) and for the shoulder slots: the shipped files, moved as the game moves them. |
 | `kitpose.py` | A kit body in any frame of any clip, in numpy, as the game poses it. |
 | `shoot.py` | Pictures of a piece, alone or on a body. |
 | `meshy_low.py`, `meshy_place.py` | A generated model brought to the same budget and place, for comparison. |
 
 ```sh
-W=~/pitborn-art/gear/gladiator-shoulder/work; PY=~/dev/bodyfit-venv/bin/python; BL=~/dev/blender-5.3/blender
-cd scripts/gear
-$PY pitwarden/fit_follow.py                                             # after a change of shape
-$PY pitwarden/build.py $W && $BL -b --factory-startup -P bake.py -- $W --size 2048 --ao-samples 48 && $PY paint.py $W $W/maps
-$PY pitwarden/carry.py $W $W/male --body human-male
-$PY export.py $W ../../assets/gear/pitwarden/meshy-human-female.glb
-$PY export.py $W/male ../../assets/gear/pitwarden/meshy-human-male.glb --body human-male --maps $W/maps --follow $W/male/follow.json
-$BL -b --factory-startup -P gate.py -- "../../assets/gear/pitwarden/{kit}.glb" --slot shoulder_r --out $W/gate
+W=~/pitborn-art/gear/gladiator-set/work; PY=~/dev/bodyfit-venv/bin/python; BL=~/dev/blender-5.3/blender
+cd scripts/gear; P=chest                                                # one piece
+$PY gladiator/build.py $W $P && $BL -b --factory-startup -P bake.py -- $W/$P --ao-samples 96
+$PY paint.py $W/$P $W/$P/maps --sizes 1280,1024                         # with the size ship.py asks for (TEX)
+$PY gladiator/ship.py $W $P                                             # the source body's file and the textures
+$PY gladiator/carry_over.py $W $W-male && $PY gladiator/ship.py $W-male --body human-male --no-textures
+$BL -b --factory-startup -P gate.py -- "../../assets/gear/gladiator/{kit}" --slot set --bodies human-female,human-male --fps 6 --out $W/gate
 ```
 
-Heavy steps go through the machine's lock (`scripts/with-lock.sh`). A new piece is a new folder beside `pitwarden/`
-with its own `design.py`; the rest stays.
+Heavy steps go through the machine's lock (`scripts/with-lock.sh`). A new weight needs only
+`build.py --low-only` and `ship.py --no-textures`. The gate calls a layer that slides out from under another a failure too:
+look at each place it names.
 
 ## Bodies
 
@@ -90,7 +92,7 @@ kit's layout. The gate runs every body whose kit file is present unless
   on the female it stretched the shell 12% (p99) and made new creases of 6
   degrees (p99), 11 at most. The warp above stretched it 1.5% with creases
   under 1 degree.
-- **Shoulder guards** grow or shrink as a whole and ride followers of the arm (ADR 0208).
+- **The Gladiator's set** moves with the skin near each point; guards, rivets and the helmet as a whole (ADR 0208).
 - **Other rigid pieces** take the least-squares affine change
   of the vertices that move with the attach bone alone (weight 0.9 or more,
   ears left out), baked into the vertices. (Until 2026-12-17 it was set as the

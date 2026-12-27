@@ -1,6 +1,8 @@
 """Writes the finished set as the files the game wears: assets/gear/gladiator/<kit>/<slot>.glb and textures/<slot>-*.jpg.
 
-    python gladiator/ship.py WORK_ROOT [--body human-female] [--no-textures] [PIECE...]        (numpy, Pillow)"""
+    python gladiator/ship.py WORK_ROOT [--body human-female] [--no-textures] [PIECE...]        (numpy, Pillow)
+
+Another body wears the same textures: ship its files with --no-textures."""
 import argparse
 import importlib
 import json
@@ -17,7 +19,7 @@ from kitpose import KIT_ID, REPO, Kit
 SLOT = {"helmet": "head", "shoulders": "shoulders", "chest": "chest", "shirt": "shirt", "bracers": "wrists", "gloves": "hands",
         "belt": "waist", "pants": "legs", "boots": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm
-TEX = {"shirt": 1600, "pants": 1408, "belt": 1280, "boots": 1280}
+TEX = {"shirt": 1696, "pants": 1472, "belt": 1344, "boots": 1280}
 
 
 def faces(piece, low, hides):
@@ -48,7 +50,8 @@ def main():
     a = ap.parse_args()
     out = os.path.join(REPO, "assets/gear/gladiator")
     hides = {n: getattr(importlib.import_module(n), "HIDES", {}) for n in SLOT}
-    follow = json.load(open(os.path.join(HERE, "../pitwarden/follow.json")))["joints"]
+    own = os.path.join(a.root, "follow.json")                 # another body's, from carry_over.py
+    follow = json.load(open(own if os.path.exists(own) else os.path.join(HERE, "../pitwarden/follow.json")))["joints"]
     kit = Kit(a.body)
     for n in a.pieces:
         work, slot = os.path.join(a.root, n), SLOT[n]
