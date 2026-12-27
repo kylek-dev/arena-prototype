@@ -158,7 +158,7 @@ def whole_set(a, budget):
             surface(check, f"{body} {s}", g, a, r.setdefault(s, {}))
         drawn = sum(len(g.shown(SET)) for g in worn.values())
         check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
-        hides = {h for g in worn.values() for h in g.hides}
+        hides = {h.partition(" with:")[0] for g in worn.values() for h in g.hides}     # every slot is seen here
         skin = [n for n in kitpose.REGIONS if n not in hides]
         follow = [f for g in worn.values() for f in g.followers]
 

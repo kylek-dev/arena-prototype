@@ -239,8 +239,8 @@ def main():
         d, _ = cKDTree(q).query(P, distance_upper_bound=top, workers=-1)
         return np.minimum(d, top).astype(np.float32)
     A["near_bronze"], A["near_iron"] = far(M == BRONZE), far(M == IRON)
-    # what a sliding plate uncovers must not be black: steel is never shaded below this
-    A["ao"] = np.where(M == STEEL, .42 + .58 * A["ao"], np.where(M == BRONZE, .3 + .7 * A["ao"], A["ao"]))
+    # what a sliding plate uncovers must not be black: nothing is shaded below this
+    A["ao"] = np.where(M == STEEL, .42 + .58 * A["ao"], np.where(M == BRONZE, .3 + .7 * A["ao"], np.maximum(A["ao"], .4)))
     A["near_cut"] = far((M == STEEL) & (A["cut"] > .5))
     line, out = low["strap"] * [-1, 1, 1]
     al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]

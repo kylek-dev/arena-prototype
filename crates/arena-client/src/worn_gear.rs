@@ -525,6 +525,17 @@ fn shows(seen: bool) -> Visibility {
     }
 }
 
+/// What `hides` names while `shown` are the slots seen: `Body_Forearms
+/// with:shirt,hands` counts only beside those pieces, since together they
+/// leave none of it bare.
+fn hidden_with(hides: &str, shown: Slots) -> Option<&str> {
+    let Some((name, others)) = hides.split_once(" with:") else {
+        return Some(hides);
+    };
+    let seen = |id: &str| Slot::from_id(id).is_some_and(|slot| shown.has(slot));
+    others.split(',').all(seen).then_some(name)
+}
+
 fn covers(hides: &str, name: &str) -> bool {
     match hides.strip_suffix('*') {
         Some(start) => name.starts_with(start),
@@ -576,7 +587,11 @@ pub(crate) fn dress(
                 visibility.set_if_neq(shows(seen));
             }
             if seen {
-                hides.extend(worn.hides.iter().map(String::as_str));
+                hides.extend(
+                    worn.hides
+                        .iter()
+                        .filter_map(|hides| hidden_with(hides, shown)),
+                );
                 parts.extend(children.iter_descendants(root));
             }
         }
@@ -749,6 +764,16 @@ mod tests {
     }
 
     #[test]
+    fn a_part_covered_by_several_pieces_is_hidden_only_beside_them_all() {
+        let forearms = "Body_Forearms with:shirt,hands";
+        let shown = |slots: &[Slot]| slots.iter().copied().collect::<Slots>();
+        let both = shown(&[Slot::Shirt, Slot::Hands]);
+        assert_eq!(hidden_with(forearms, both), Some("Body_Forearms"));
+        assert_eq!(hidden_with(forearms, shown(&[Slot::Shirt])), None);
+        assert_eq!(hidden_with("Hair_*", shown(&[])), Some("Hair_*"));
+    }
+
+    #[test]
     fn a_strip_stays_before_the_leg_and_falls_back_after_it() {
         let mut strip = Pendulum::default();
         let dt = 1.0 / 60.0;
@@ -860,7 +885,9 @@ mod tests {
                     }
                     let root = nodes.iter().find(|node| node["name"] == "gear").unwrap();
                     let covers: Covers = serde_json::from_value(root["extras"].clone()).unwrap();
-                    assert!(covers.hides.iter().all(|name| has(name)), "{covers:?}");
+                    let full: Slots = Slot::ALL.into_iter().collect();
+                    let all = |hides: &String| hidden_with(hides, full).is_some_and(has);
+                    assert!(covers.hides.iter().all(all), "{covers:?}");
                     for name in names(&gear).iter().filter(|name| name.contains(':')) {
                         let slot = name.rsplit(':').next().unwrap();
                         assert!(

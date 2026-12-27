@@ -10,7 +10,7 @@ FOLLOW = os.path.join(HERE, "../pitwarden/follow.json")
 SET = ["shirt", "pants", "boots", "chest", "belt", "bracers", "gloves", "helmet", "shoulders"]
 # middle of the piece, width of the picture (metres), the close view's direction
 sys.path[:0] = [HERE]
-from ship import TEX  # noqa: E402
+from ship import SLOT, TEX  # noqa: E402
 
 AT = {"shirt": ([0, .05, 1.27], 1.0, (-.5, -1)), "pants": ([0, .05, .74], .75, (-.6, -1)), "boots": ([0, 0, .32], .72, (.8, -1)),
       "chest": ([0, .04, 1.33], .62, (-.6, -1)), "belt": ([0, .03, .88], .72, (.6, -1)), "bracers": ([.37, .08, 1.08], .42, (.9, -.7)),
@@ -23,7 +23,9 @@ def seen(names):
     """The pieces and the body's parts as the game would show them when exactly these pieces are worn."""
     off = lambda what: sorted({h for n in names for h in hides.get(n, {}).get(what, [])})
     alone = hides.get("shoulders", {}).get("alone", []) if "chest" not in names else []
-    return [dict(one(n), hide=off(n) + (alone if n == "shoulders" else [])) for n in names], off("body")
+    body = [h.partition(" with:") for h in off("body")]
+    body = [h for h, _, w in body if not w or {SLOT[n] for n in names} >= set(w.split(","))]
+    return [dict(one(n), hide=off(n) + (alone if n == "shoulders" else [])) for n in names], body
 
 
 def view(d, w=wide, c=at, up=.15):

@@ -60,9 +60,9 @@ class Pressed:
                 dict(pull=np.clip(g + .18 * c, 0, 1), edge=.6 * lip, hole=0 * g))
 
 
-def trunk(b):
+def trunk(b, even=.10):
     return Wrap(b.cloud(["Body_Chest", "Body_Abdomen", "Trunks"], lambda p: np.abs(p[:, 0]) < .185), [[0, .055, TOP], [0, .055, .84]],
-                hull=True, soft=(.010, .10))
+                hull=True, soft=(.010, even))
 
 
 def half(w, front):

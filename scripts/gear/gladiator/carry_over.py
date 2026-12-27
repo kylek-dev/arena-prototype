@@ -16,6 +16,7 @@ from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.dirname(HERE), os.path.join(HERE, "../pitwarden")]
+import chest
 from bodywrap import ALL, Body
 from build import PIECES
 from carry import normals
@@ -50,6 +51,12 @@ class Change:
         return cb + size[:, None] * np.einsum("nij,nj->ni", u @ vt, p - ca)
 
 
+def spread(c):
+    """Points all over some quads, or their corners' normals there."""
+    g = np.linspace(0, 1, 5)
+    return np.concatenate([c[:, 0] * (1 - a) * (1 - b) + c[:, 1] * a * (1 - b) + c[:, 2] * a * b + c[:, 3] * (1 - a) * b for a in g for b in g])
+
+
 def as_one(p, q):
     """The points `p` moved by the one size, turn and shift nearest to p -> q."""
     cp, cq = p.mean(0), q.mean(0)
@@ -58,6 +65,29 @@ def as_one(p, q):
     r = u @ vt
     size = ((q - cq) * ((p - cp) @ r.T)).sum() / max(((p - cp) ** 2).sum(), 1e-12)
     return lambda x: cq + size * (x - cp) @ r.T
+
+
+def breast(src, dst, v, q):
+    """The trunk's armor on the other body's own breast: every point stands as far off the trunk's smoothed form as it did,
+    so a man's plate is broad and flat where the woman's is round. Fades out at the neck, the shoulders and the belt."""
+    mid = np.array([0, .055])
+    form = [chest.trunk(src), chest.trunk(dst, .16)]
+
+    def place(p, w):
+        r = p[:, :2] - mid
+        a, far = np.arctan2(r[:, 0], -r[:, 1]), np.linalg.norm(r, axis=1)
+        s = w.at(chest.TOP - p[:, 2], a, np.zeros(len(p)))
+        return r / far[:, None], far, np.linalg.norm(s[:, :2] - mid, axis=1)
+    _, r0, f0 = place(v, form[0])
+    way, r1, f1 = place(q, form[1])
+    # a breastplate runs straighter from the collar to its hem than the chest under it
+    z, a = np.linspace(1.28, 1.46, 10), np.arctan2(way[:, 0], -way[:, 1])
+    most = np.max([place(np.c_[mid + .1 * way, np.full(len(q), h)], form[1])[2] for h in z], axis=0)
+    f1 = f1 + .6 * (most - f1) * smooth(np.abs(a), 1.5, .9) * smooth(q[:, 2], 1.225, 1.290) * smooth(q[:, 2], 1.530, 1.450)
+    on = smooth(q[:, 2], 1.135, 1.175) * smooth(q[:, 2], 1.545, 1.500) * smooth(np.abs(q[:, 0]), .215, .185)
+    out = q.copy()
+    out[:, :2] += way * (on * (f1 + r0 - f0 - r1))[:, None]
+    return out
 
 
 def main():
@@ -74,10 +104,17 @@ def main():
         low = dict(np.load(os.path.join(a.root, n, "low.npz")))
         v, names, joints = low["v"], [str(x) for x in low["names"]], [str(x) for x in low["joints"]]
         q = change(v)
+        if n == "chest":
+            q = breast(src, dst, v, q)
+        if n == "pants":                             # a man's thigh fills them: less loose cloth above the knee
+            d, i = cKDTree(change.b).query(q, 12)
+            off = q - change.b[i].mean(1)
+            slack = np.maximum(d[:, 0] - .007, 0) * smooth(q[:, 2], .600, .660)
+            q = q - (.65 * slack / np.maximum(np.linalg.norm(off, axis=1), .004))[:, None] * off
         if n == "helmet":                            # one piece of steel, whatever the skull under it does
             q = as_one(v, q)(v)
         elif n in ("shoulders", "belt", "chest", "bracers", "boots", "gloves"):
-            own, hard = {}, []                                 # a guard's dome and plates move as one, a strip by itself
+            own = {}                                 # a guard's dome and plates move as one, a strip by itself
             for i, j in enumerate(joints):
                 if j.startswith(("guard_", "strip_")):
                     own.setdefault(j if j[0] == "s" else j[:8] == "guard_l_", []).append(i)
@@ -86,33 +123,36 @@ def main():
                 f = as_one(v[k], q[k])
                 moved.update({joints[x]: f for x in i})
                 if len(i) > 1:
-                    c = v[low["f"][np.isin(low["f"], k).all(1)]]
-                    steel = np.concatenate([(c * np.array([(1 - a_) * (1 - b_), a_ * (1 - b_), a_ * b_, (1 - a_) * b_])[None, :, None]).sum(1)
-                                            for a_ in np.linspace(0, 1, 5) for b_ in np.linspace(0, 1, 5)])
-                    hard.append(steel)
+                    steel = spread(v[low["f"][np.isin(low["f"], k).all(1)]])
                     # and a strap's end stays under the dome
                     x = smooth(cKDTree(steel).query(v)[0], .034, .012)[:, None]
                     x[np.isin(low["part"], np.unique(low["part"][k])), 0] = 1
                     q = q * (1 - x) + f(v) * x
-            if n == "shoulders":                     # the straps lie on the breastplate as high as they did
+            if n == "shoulders":                     # the straps lie on the breastplate
                 soft = np.flatnonzero(low["carry"][:, [i for k in own.values() for i in k]].sum(1) < .5)
                 (a0, n0), (a1, n1) = plate
-                d, at = cKDTree(a0).query(v[soft], 6)
-                high = lambda p, a_, n_: ((p[:, None] - a_[at]) * n_[at]).sum(-1).mean(1)
-                on = smooth(d[:, 0], .030, .015)
-                lift = (on * (high(v[soft], a0, n0) - high(q[soft], a1, n1)))[:, None] * n1[at].mean(1)
-                even = lift[cKDTree(v[soft]).query(v[soft], 24)[1]].mean(1)
-                near = smooth(cKDTree(np.concatenate(hard)).query(v[soft])[0], .040, .020)[:, None]
-                q[soft] += even * (1 - near) + lift * near
+
+                def high(p, a_, n_):
+                    d, at = cKDTree(a_).query(p, 8)
+                    return d[:, 0], ((p[:, None] - a_[at]) * n_[at]).sum(-1).mean(1), n_[at].mean(1)
+                far, h0, _ = high(v[soft], a0, n0)
+                h0 = np.minimum(h0, .013 + .4 * (h0 - .013))       # closer, since nothing round lifts them there
+                on = smooth(far, .034, .022)
+                beside = np.exp(-(np.linalg.norm(v[soft][:, None] - v[soft][None], axis=-1) / .020) ** 2)
+                beside /= beside.sum(1, keepdims=True)     # even over a strap's width, so it does not crease
+                for _ in range(4):
+                    _, h1, up = high(q[soft], a1, n1)
+                    q[soft] += beside @ ((on * (h0 - h1))[:, None] * up)
             for i, name in enumerate(names):
                 if any(x in name for x in ("stud", "rivet", "buckle")):
                     k = np.flatnonzero(low["part"] == i)
                     if len(k):
                         q[k] = as_one(v[k], q[k])(v[k])
         if n == "chest":
-            k = np.unique(low["f"][np.isin(low["part"][low["f"][:, 0]], [i for i, m in enumerate(names) if m in ("front", "rear")])])
-            k = k[((v[k] - [0, .055, 0]) * normals(v, low["f"])[k] * [1, 1, 0]).sum(1) > 0]     # its outer face
-            plate = (v[k], normals(v, low["f"])[k]), (q[k], normals(q, low["f"])[k])
+            f = low["f"][np.isin(low["part"][low["f"][:, 0]], [i for i, m in enumerate(names) if m in ("front", "rear")])]
+            n0, n1 = normals(v, low["f"]), normals(q, low["f"])
+            f = f[((v[f].mean(1) - [0, .055, 0]) * n0[f].mean(1) * [1, 1, 0]).sum(1) > 0]       # its outer face
+            plate = (spread(v[f]), spread(n0[f])), (spread(q[f]), spread(n1[f]))
         low["v"] = q
         for x in "lr":                               # a body without the shoulder's helper joint shares its part out as its own skin does
             j = f"shoulder_{x}"

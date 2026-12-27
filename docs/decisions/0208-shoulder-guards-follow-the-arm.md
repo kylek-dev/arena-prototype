@@ -35,14 +35,15 @@ on the upper arm drives its ridge into the neck and spins with every roll.
   textures in `assets/gear/<set>/textures`. The slots are head, shoulders, chest, shirt, wrists, hands, waist, legs, feet;
   both shoulder guards are one item.
 - **A file says what it covers.** `hides` names the parts of the body that are wholly under the piece; they are not drawn
-  while it is seen. Meshes named `Gear unless:<slot>` and `Gear when:<slot>` are drawn only without, or only with,
+  while it is seen; `Body_Forearms with:shirt,hands` counts only beside those pieces. Meshes named `Gear unless:<slot>` and `Gear when:<slot>` are drawn only without, or only with,
   another slot: cloth that lies under a plate, and the guard's two straps, one for the bare shirt and one over a chest.
 - **Every slot can be hidden**, for looks only; weapons cannot. A fighter's look carries `hidden_gear`, a list of slots.
   A hidden piece gives back all it covered, so no choice leaves a hole. Settings, the account and sending it to other
   players are not built.
 - **Another body** gets the set from `gladiator/carry_over.py`. The bodies share their skin vertices one for one, so the
   skin near a point says how that point moves. A guard, a rivet and the helmet move as one and keep their form; cloth
-  follows the skin.
+  follows the skin. The breastplate is laid anew on the other trunk's own form (`breast`): broad and straight on the
+  man, with the same parts, rims and textures. The man's pants are less loose, since his thighs fill them.
 - **The gate knows sets** (`gate_worn.py`, `--slot set`): it reads the shipped files and moves body and pieces as the game
   does, over every clip library.
 - **In the game only behind a switch:** `?gear=gladiator`, natively `ARENA_GEAR=gladiator`. No class wears it by itself,
