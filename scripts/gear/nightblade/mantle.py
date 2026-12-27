@@ -2,6 +2,7 @@
 arm. Each follows a share of the arm's swing (follow.json), as the Gladiator's plates do (ADR 0208)."""
 from forms import *
 
+HIDES = {"shirt": [":3"], "jacket": [":1"]}                                 # what cover.py found it hides in every clip
 R = .075
 
 
@@ -34,13 +35,21 @@ def droop():
     return Surf(at)
 
 
-TOP_EDGE = [(1.02, -.012), (1.20, .050), (1.17, .098), (.62, .110), (0, .125), (-.62, .112), (-1.20, .100), (-1.27, .050), (-1.10, -.012), (-.4, .020), (0, .040), (.4, .020)]
+TOP_EDGE = [(1.02, -.012), (1.20, .050), (1.17, .098), (.62, .110), (0, .125), (-.62, .112), (-1.05, .100), (-1.08, .050), (-.98, -.012), (-.4, .020), (0, .040), (.4, .020)]
 LOW_EDGE = [(1.16, .088), (1.20, .130), (1.10, .170), (.55, .204), (0, .236), (-.55, .206), (-1.12, .174), (-1.24, .130), (-1.20, .088), (-.5, .092), (0, .096), (.5, .092)]
 PIVOT = [.1352, 1.4089, .0036]                                             # the Gladiator's left guard turns here too
 
 
 def top(u, v):
-    return .0135 + .0095 * smooth(v, .045, .110) + .0045 * smooth(v, .100, .128)
+    return .0165 + .0095 * smooth(v, .045, .110) + .0045 * smooth(v, .100, .128)
+
+
+@lru_cache(None)
+def over_shoulder():
+    """Points over the upper plate's face, both sides: what lies on it asks how near it is."""
+    u, v = np.meshgrid(np.linspace(-1.2, 1.2, 60) * R, np.linspace(.0, .122, 50))
+    p = cap().at(u, v, top(u, v)).reshape(-1, 3)
+    return cKDTree(np.r_[p, p * [-1, 1, 1]])
 
 
 def low(u, v):
@@ -50,7 +59,7 @@ def low(u, v):
 def parts(dense, b):
     out = []
     for name, e, off, r, st in (("guard_low", LOW_EDGE, low, [.004, .012, .014, .05, .05, .05, .014, .012, .004, .05, .05, .05], [(1.02, .108), (-1.04, .108)]),
-                                ("guard_top", TOP_EDGE, top, [.004, .03, .016, .05, .05, .05, .016, .03, .004, .05, .05, .05], [(1.02, .080), (.86, .012), (-1.04, .082)])):
+                                ("guard_top", TOP_EDGE, top, [.004, .03, .016, .05, .05, .05, .016, .03, .004, .05, .05, .05], [(1.02, .080), (.86, .012), (-.90, .082)])):
         s = droop() if off is low else cap()
         q = np.array(e) * [R, 1]
         p = [panel(name, s, q, dense, PLUM, off, relief=hide_relief(len(e) + len(name), .8, .05, extra=scars), r=r, step=.015),

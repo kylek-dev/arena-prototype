@@ -13,6 +13,9 @@ import paint
 from paint import fbm, hide, lin, mix, noise, np, smooth, strokes
 
 TONE = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "tone.json")))         # measured against the concept
+LIGHTER = {"mantle": ("plum", "plum_worn", 1.2)}                            # the shoulder plates stand in their own shade
+for *names, by in [LIGHTER[p] for p in LIGHTER if len(sys.argv) > 1 and os.path.basename(sys.argv[1].rstrip("/")) == p]:
+    TONE.update({n: [x * by for x in TONE[n]] for n in names})
 base = lambda name, n: np.tile(lin(*TONE[name]), (n, 1))
 
 

@@ -36,8 +36,8 @@ def shell(b):
         neck = smooth(p[:, 2], 1.49, 1.53)
         z = p[:, 2]
         lift = lift + .0030 * smooth(z, 1.155, 1.19) * smooth(z, 1.30, 1.24) - (lift - .0042) * smooth(z, 1.150, 1.115)      # thin under the sash
-        hair = np.exp(-((np.abs(p[:, 0]) - .100) / .035) ** 2 - ((z - 1.355) / .035) ** 2) * (p[:, 1] > .08)      # room for its tips beside the hood
-        return lift * x + (1 - x) * (.0090 + .0035 * neck) + .0045 * hair
+        hair = np.exp(-((np.abs(p[:, 0]) - .100) / .042) ** 2 - ((z - 1.355) / .042) ** 2) * (p[:, 1] > .08)      # room for its tips beside the hood
+        return lift * x + (1 - x) * (.0090 + .0035 * neck) + .0120 * hair
     return Shell(b, ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"], keep, off, ease=3)
 
 
@@ -47,6 +47,23 @@ def coat():
     s = shell(body())
     c = cloud_of(s, lambda p: (p[:, 2] < 1.50) & (np.abs(p[:, 0]) < .178))
     return Round(Wrap(c, [[0, .055, TOP], [0, .055, 1.06]], soft=(.004, .05)), .14, TOP)
+
+
+SLEEVE = ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms", "Trunks"]
+
+
+def goes(b):
+    """What the cloth at her trunk rides, jacket and shirt alike, so that neither comes through the other: the skin under it,
+    evened out at the shoulder, where the arm takes it along."""
+    return lambda p: b.carry(p, SLEEVE, near=30, keep=5)
+
+
+def coat_part(b):
+    """The jacket's own game mesh, with what it rides."""
+    p = shell(b).part("jacket", CHARCOAL)
+    w, g = goes(b)(p.v), smooth(np.abs(p.v[:, 0]), .09, .13) * smooth(p.v[:, 2], 1.16, 1.22)
+    p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
+    return p
 
 
 def over(b, part):
@@ -214,6 +231,9 @@ def hood(dense):
     return p + [q]
 
 
+GIVE = .7
+
+
 def hood_ride(p, b):
     """It lies on her back and shoulders; its rim gives a little with the neck, as the hair in it does."""
     c = b.carry(p.v, ["Body_Chest", "Body_Shoulders"], near=24, keep=6)
@@ -227,7 +247,19 @@ def hood_ride(p, b):
     f = smooth(-x[:, 1], .0, .035)
     for n in set(q) | set(c):
         q[n] = q.get(n, 0) * (1 - f) + c.get(n, 0) * f
+    # and where it lies on the shoulder plates it goes a good part of their way, so they do not come out through it
+    g = GIVE * smooth(__import__("mantle").over_shoulder().query(x)[0], .050, .010)
+    q = {n: w * (1 - g) for n, w in q.items()} | {f"guard_top_{s}": g * (x[:, 0] * w > 0) for s, w in (("l", 1), ("r", -1))}
     p.carry = {n: w for n, w in q.items() if np.max(w) > .004}
+    return p
+
+
+def lifted(p):
+    """Laid a little higher where it lies on the shoulder plates."""
+    x = p.v
+    n = x - np.stack([np.sign(x[:, 0]) * np.clip(np.abs(x[:, 0]), .06, .20), 0 * x[:, 0] + .045, 0 * x[:, 0] + 1.40], 1)
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    p.v = x + n * (.003 * smooth(__import__("mantle").over_shoulder().query(x)[0], .060, .010))[:, None]
     return p
 
 
@@ -281,13 +313,14 @@ def tail_seams(p, n, d):
 
 def parts(dense, b):
     s, t = shell(b), trunk()
-    out = [s.dense("jacket", CHARCOAL, face(b), 4) if dense else s.part("jacket", CHARCOAL)]
+    out = [s.dense("jacket", CHARCOAL, face(b), 4) if dense else coat_part(b)]
     for r in s.rims():
         c = s.v[r].mean(0)
         if c[2] > 1.45:
             out.append(skinned(bind_edge("collar", s, r, dense, .0070, .0014, off=.0018), b, ["Body_Neck", "Body_Chest", "Body_Shoulders"]))
         elif abs(c[0]) > .12:
-            out.append(skinned(bind_edge("armhole" + ("_l" if c[0] > 0 else "_r"), s, r, dense, .008, .0006, pieces=1), b, TRUNK))
+            out.append(skinned(bind_edge("armhole" + ("_l" if c[0] > 0 else "_r"), s, r, dense, .008, .0006, pieces=1, off=.0012), b, TRUNK))
+            out[-1].carry = goes(b)(out[-1].v)
             out[-1].mat = CHARCOAL
     # the over flap's edge
     skin = lambda q: skinned(q, b, ["Body_Chest", "Body_Abdomen", "Trunks"])
@@ -316,7 +349,7 @@ def parts(dense, b):
             skin(w)
             held(w, {n_: float(y[0]) for n_, y in ride_.items()}, lambda v_, c=p[0]: smooth(np.linalg.norm(v_ - c, axis=1), .075, .045))
         out += q
-    out += [hood_ride(p, b) for p in hood(dense)]
+    out += [hood_ride(lifted(p), b) for p in hood(dense)]
     f, q = hips()[1], tails()
     _belt_hang = lambda p: swing(__import__("belt").hang(p, b))
     out.append(_belt_hang(panel("tails", f, q, dense, CHARCOAL, flare, thick=.0034, step=.044, relief=hide_relief(91, 1., .055, extra=tail_seams), r=.010, fine=.0013)))

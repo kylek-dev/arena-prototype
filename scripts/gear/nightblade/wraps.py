@@ -5,6 +5,9 @@ import gloves as _gloves
 HIDES = {}
 END = dict(thumb=.60, index=.62, middle=.62, ring=.62, pinky=.62)      # how much of the first bone is covered
 
+WEB = [.4364, -.0328, .8866]                               # between thumb and palm: the thumb's cut leaves a small hole here
+FOLD = [.4410, -.0322, .9175]                              # the fold above it, where her skin came through the leather
+
 
 def bones(b):
     return {f: [b.rest[f"{f}_0{i}{'_leaf' if i == 4 else ''}_l"] for i in (1, 2, 3, 4)] for f in _gloves.FINGERS}
@@ -31,6 +34,7 @@ def cover(b):
                 new = r < far
                 far = np.where(new, r, far)
                 x = np.where(new, END[n] * L - (p - a) @ t, x)
+        x = np.maximum(x, .0095 - np.linalg.norm(p - WEB, axis=1))
         return np.where((p[:, 0] > 0), np.minimum(x, (p - h) @ d + .055), -1)
     return f
 
@@ -38,7 +42,7 @@ def cover(b):
 def parts(dense, b):
     h = b.rest["hand_l"]
     d = (h - b.rest["lowerarm_l"]) / np.linalg.norm(h - b.rest["lowerarm_l"])
-    s = Shell(b, ["Body_Forearms", "Body_Hands"], cover(b), lambda p: .0031 + .0009 * smooth(-((p - h) @ d), -.02, .03), ease=1)
+    s = Shell(b, ["Body_Forearms", "Body_Hands"], cover(b), lambda p: .0031 + .0009 * smooth(-((p - h) @ d), -.02, .03) + .0060 * np.exp(-(np.linalg.norm(p - FOLD, axis=1) / .017) ** 2), ease=1)
     w = _gloves.worked(b, h, d)
     rims = [r for r in s.rims() if len(r) > 5]
     ends = cKDTree(np.concatenate([s.v[r] for r in rims]))
@@ -50,4 +54,6 @@ def parts(dense, b):
         c["pull"] = np.clip(c["pull"] + .6 * np.exp(-((e - .0042) / .0009) ** 2), 0, 1)
         return a - .0005 * np.exp(-((e - .0042) / .0009) ** 2), c
     out = [s.dense("glove", PLUM, relief, levels=3) if dense else _gloves.thinned(s, 1700).part("glove", PLUM, tuck=.0012)]
+    if not dense:                                    # what lies under the bracer goes with it
+        out[0] = held(out[0], {"lowerarm_l": 1.}, lambda p: smooth(-((p - h) @ d), .004, .024))
     return out + mirrored(out)

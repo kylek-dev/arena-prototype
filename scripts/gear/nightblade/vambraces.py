@@ -3,7 +3,7 @@ elbow, and a dark channel down its ridge. Rides the forearm whole."""
 from forms import *
 import bracers as _bracers
 
-HIDES = {"shirt": [":2"]}
+HIDES = {"shirt": [":2"], "body": ["Body_Forearms with:shirt,hands"]}
 OUT = 1.45                                       # where the guard looks: her left, a little back
 R = .040
 FACE = .0120
@@ -37,11 +37,11 @@ def parts(dense, b):
     ring = lambda z, t=0.: (lambda x: np.c_[(OUT + 2 * np.pi * np.asarray(x, float)) * R, z + t * np.cos(2 * np.pi * np.asarray(x, float))])
 
     def cuff(x, y):
-        z = .160 + y * .092
+        z = .168 + y * .084
         wrist = smooth(z, .195, .225)
         a = 2 * np.pi * x
         return .0060 + .0018 * smooth(-y, .8, 1) + wrist * .0016 * np.sin(z / .0125 * 2 * np.pi + 1.2 * np.sin(a + 1))
-    out.append(ribbon("cuff", s, ring(.160), .184, dense, PLUM, cuff, thick=.0030, low=16, across=8, closed=True, relief=hide_relief(41, .9, .035), pieces=1))
+    out.append(ribbon("cuff", s, ring(.168), .168, dense, PLUM, cuff, thick=.0030, low=16, across=8, closed=True, relief=hide_relief(41, .9, .035), pieces=1))
     q, r = outline(), np.full(16, .010)
     r[[0, 8]] = 0
     out.append(panel("guard", s, q, dense, PLUM, face, relief=hide_relief(43, .7, .045), r=r, step=.017))

@@ -12,6 +12,7 @@ import os
 import numpy as np
 
 import leather
+import ship
 from make_set import PIECES
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -59,6 +60,9 @@ def main():
     worn = [p for p in (a.only.split(",") if a.only else PIECES) if p not in a.without.split(",") and os.path.exists(f"{a.root}/{p}/low.npz")]
     hides = {p: getattr(importlib.import_module(p), "HIDES", {}) for p in worn}
     off = lambda what: sorted({h for p in worn for h in hides[p].get(what, [])})
+    slots = {ship.SLOT[p] for p in worn}
+    skin = [h.partition(" with:") for h in off("body")]
+    skin = [h for h, _, w in skin if not w or slots >= set(w.split(","))]
     piece = []
     names = {"undershirt": "shirt"}
     for p in worn:
@@ -71,7 +75,7 @@ def main():
     shots = []
     for i, v in enumerate(a.views.split(";")):
         clip = v.split("@")
-        s = dict(name=f"{a.name}-{i}", size=[a.px, a.px], body="human-female", piece=piece[0], extra=piece[1:], hide_body=off("body"), view=view(clip[-1], len(clip) > 1))
+        s = dict(name=f"{a.name}-{i}", size=[a.px, a.px], body="human-female", piece=piece[0], extra=piece[1:], hide_body=skin, view=view(clip[-1], len(clip) > 1))
         if len(clip) > 1:
             s.update(clip=clip[0], time=float(clip[1]))
         if a.daggers:
