@@ -64,8 +64,8 @@ fn vertex(in: Vertex) -> VertexOutput {
 const DEEP = vec3<f32>(0.0075, 0.0100, 0.0145);
 const SILT = vec3<f32>(0.0120, 0.0130, 0.0140);
 const STONE = vec3<f32>(0.0060, 0.0068, 0.0085);
-const SKY_WEST = vec3<f32>(0.150, 0.180, 0.220);
-const SKY_EAST = vec3<f32>(0.070, 0.085, 0.115);
+const SKY_WEST = vec3<f32>(0.075, 0.090, 0.110);
+const SKY_EAST = vec3<f32>(0.050, 0.062, 0.084);
 const FIRE = vec3<f32>(1.0, 0.42, 0.13);
 
 // 0 to 1 for a whole-numbered cell, in integers (ADR 0170).
@@ -303,7 +303,7 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     // The farther a glance runs under the surface, the less it brings back.
     let through = 1.0 - exp(-deep / max(eye.y, 0.12) * 26.0);
     let body = mix(SILT, DEEP, through) * under;
-    let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.10 * min(stirred, 1.0);
+    let sheen = mix(SKY_WEST, SKY_EAST, 0.5) * 0.17 * min(stirred, 1.0);
     var colour = mix(body, image, mirror) + sheen;
     var cover = clamp(max(0.30 + 0.68 * through, mirror), 0.0, 1.0);
     // Its edge on the stone is a wet film.
