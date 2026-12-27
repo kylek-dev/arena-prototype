@@ -32,8 +32,8 @@ def view(v, posed):
         c = [0, 0, 1.28 if h == "upper" else .60]
         return {"from": [d[0] * 12, d[1] * 12, c[2] + 1.6], "at": c, "lens": 370}
     d = np.array(WAYS[v]) / np.hypot(*WAYS[v])
-    c = [0, 0, .9]
-    return {"from": [d[0] * 12, d[1] * 12, .9 + (1.6 if posed else 0)], "at": c, "lens": 216}
+    c = [0, 0, .78 if posed else .9]
+    return {"from": [d[0] * 12, d[1] * 12, c[2] + (1.6 if posed else 0)], "at": c, "lens": 216}
 
 
 def main():

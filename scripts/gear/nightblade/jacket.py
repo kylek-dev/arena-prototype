@@ -319,8 +319,8 @@ def parts(dense, b):
     out += [hood_ride(p, b) for p in hood(dense)]
     f, q = hips()[1], tails()
     _belt_hang = lambda p: swing(__import__("belt").hang(p, b))
-    out.append(_belt_hang(panel("tails", f, q, dense, CHARCOAL, flare, thick=.0034, step=.044, relief=hide_relief(91, 1., .055, extra=tail_seams), r=.004, fine=.0013)))
-    out.append(_belt_hang(binding("tails_bind", f, q, dense, flare, thick=.0034, r=.004, width=.0090, step=.044, span=(0, len(q) - 1), pieces=5)))
+    out.append(_belt_hang(panel("tails", f, q, dense, CHARCOAL, flare, thick=.0034, step=.044, relief=hide_relief(91, 1., .055, extra=tail_seams), r=.010, fine=.0013)))
+    out.append(_belt_hang(binding("tails_bind", f, q, dense, flare, thick=.0034, r=.010, width=.0090, step=.044, span=(0, len(q) - 1), pieces=5)))
     under = f.trace([(-6.4, 105), (-6.9, 93.6), (11.6, 99.2), (11.6, 105)], off=.009)
     in_ = f.by_x(.082, .99, off=.009)
     low = lambda u, v: .0038 + .0045 * smooth(v, 1.025, 1.0) + .012 * smooth(v, 1.0, .93) - .0055 * smooth(u, in_, in_ + .016)              # its end lies under the left tail

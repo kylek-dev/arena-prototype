@@ -44,6 +44,7 @@ def parts(dense, b):
             out.append(skinned(bind_edge(f"cuff_{i}", s, r, dense, .008, .0008, pieces=1), b, ["Body_Forearms"]))
     if not dense:
         import jacket
-        out[0] = covered(out[0], {1: jacket.over(b, out[0])})
+        import vambraces
+        out[0] = covered(out[0], {1: jacket.over(b, out[0]), 2: vambraces.beneath()})
         out[0] = held(out[0], {"pelvis": 1.}, lambda p: .9 * smooth(p[:, 2], 1.165, 1.115) * (np.abs(p[:, 0]) < .2))
     return out
