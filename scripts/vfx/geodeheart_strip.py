@@ -1,54 +1,41 @@
 """Make Geodeheart's blade (ADR 0200) from one painting of a split geode.
 
-    uv run --no-project --with pillow --with numpy --with scipy --with scikit-image \
+    uv run --no-project --with pillow --with numpy --with scipy \
         python -I scripts/vfx/geodeheart_strip.py PAINTING.png
 
 The painting is flat: rock, an agate rim and crystals from each side to the
-middle. It is taken apart by the distance from its rim and laid along new
-openings of our own shape, with agate of our own colors, over a crust of the
-same rock, quilted, that has come off the steel in places. Clusters from
-geodeheart_crystals.py lie on it: `render` those first.
+middle. Only its rock is used: a crust of it, quilted, that has come off the
+steel in places, broken open on a deep hollow of our own shape, with agate of
+our own colors round it, lined with crystals (geodeheart_hollow.py).
 
 geodeheart-color.png  RGB its colour, sRGB; A how high it stands (0 the
                       bottom of the hollow, 1 the rock)
-geodeheart-data.png   linear: R, G which way each facet leans (0.5: not at
-                      all), across and along; B how much it is rock; A how far
-                      a facet is clear crystal that may flash; on rock: bare steel
+geodeheart-data.png   linear: R, G which way each facet looks (0.5: straight
+                      out), across and along; B how much it is rock; A each
+                      facet's own number; on rock: bare steel
 """
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, map_coordinates, median_filter
-from skimage.feature import peak_local_max
-from skimage.measure import regionprops_table
-from skimage.segmentation import watershed
+from scipy.ndimage import distance_transform_edt, gaussian_filter, gaussian_filter1d, median_filter
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from geodeheart_hollow import DEPTH, lining, stone  # noqa: E402
 
 OUT = Path(__file__).resolve().parents[2] / "assets/textures/infusions"
-CRYSTALS = OUT.parents[2] / "target/vfx-cache/geodeheart"
 # Worked at this size, saved at that: one strip is as long as a greatsword.
 W, H = 768, 4916
 SIZE = (640, 4096)
-# How wide the agate is; where clusters stand on the edge, as parts of the
-# strip; how long the clusters' render is; which of them lie on the flat: where
-# in the render, where here (along, across), how large, which way.
-AGATE = 60.0
-SHEET = 5.6
-CLUSTERS = [0.174, 0.23, 0.35, 0.43, 0.71, 0.75]
-FLATS = [(2.35, 0.300, 0.72, 0.62, 1), (1.9, 0.125, 0.25, 0.85, -1), (5.0, 0.655, 0.44, 0.72, -1)]
+# How wide the agate is.
+AGATE = 40.0
 rng = np.random.default_rng(11)
 
 
 def noise(size, sigma):
     n = gaussian_filter(rng.normal(size=size), sigma, mode="wrap")
     return n / n.std()
-
-
-def soft(paint, cover, sigma):
-    """`paint` blurred within what `cover` covers."""
-    much = gaussian_filter(cover, sigma)[..., None]
-    return gaussian_filter(paint * cover[..., None], (sigma, sigma, 0)) / np.maximum(much, 1e-3)
 
 
 def quilt(pieces, patch=92, over=30):
@@ -141,7 +128,9 @@ def bands(d, light):
     at = np.array([v for a, _ in lines for v in (a, a + 1.6)][1:] + [130.0])
     tone = np.array([c for _, c in lines for _ in (0, 1)])
     color = np.dstack([np.interp(d, at, tone[:, c]) for c in range(3)])
-    return color * (0.80 + 0.9 * (light - gaussian_filter(light, 9)))[..., None]
+    # Old and dusty: its lines are quiet.
+    color = 0.62 * color + 0.38 * gaussian_filter(color, (7, 7, 0)) * np.array([0.86, 0.86, 0.88])
+    return color * (0.68 + 0.9 * (light - gaussian_filter(light, 9)))[..., None]
 
 
 def teeth(rng_, amount):
@@ -199,25 +188,15 @@ def main():
     crooked = 26 * noise((H, W), 20)
     meet = np.clip((x - middle[:, None] + crooked) / 5 + 0.5, 0, 1)[..., None]
     start = np.where(meet[..., 0] > 0.5, wide + teeth(rng, 15)[:, None], wide + teeth(rng, 15)[:, None])
-    # The painting's crystals, each half pushed in or out by row as a whole:
-    # they keep their shape.
-    looks = []
-    for look, rim, s_ in zip(halves, rims, smooth):
-        cols = np.abs(s_ - wide + 12) + 88 + rim[:, None]
-        looks.append(np.dstack([map_coordinates(look[..., c], [rows, np.clip(cols, 0, W - 1)], order=1, mode="nearest") for c in range(3)]))
-    laid = looks[0] * (1 - meet) + looks[1] * meet
-    light = laid.mean(2)
-    # The first crystals are gray quartz; violet comes with the depth.
-    deeper = np.clip((d - start - 8) / 55, 0, 1)[..., None]
-    quartz = light[..., None] * np.array([0.80, 0.80, 0.84]) * 0.8
-    laid = quartz * (1 - deeper) + laid * deeper
+    high, ways, facet, up, whose = lining(d, start, np.random.default_rng(4))
+    laid = stone(high, up, whose, facet)
     grain = 0.5 + 0.035 * noise((H, W), 1.2) + 0.03 * noise((H, W), 5)
     banded = bands(d * AGATE / wide + 5 * noise((H, W), 34) + 1.6 * noise((H, W), 9), grain)
     into = np.clip((d - start) / 3 + 0.5, 0, 1)[..., None]
     laid = banded * (1 - into) + laid * into
     # A dark seam under their feet.
     laid *= (1 - 0.6 * np.exp(-(((d - start) / 3.5) ** 2)))[..., None]
-    stone = np.clip((-d - 2) / 6, 0, 1)[..., None]
+    crusty = np.clip((-d - 2) / 6, 0, 1)[..., None]
     lump = 0.6 * noise((H, W), 55) + 0.4 * noise((H, W), 22)
     stain = noise((H, W), 70)[..., None] * np.array([0.03, 0.018, -0.008])
     crusted = rock * (0.86 + 0.15 * lump[..., None] + stain)
@@ -229,9 +208,6 @@ def main():
     point = np.interp(f, [0, 0.03, 0.31, 0.38, 0.49, 0.55, 0.59, 0.68, 0.76, 0.84, 0.97, 1.0], [0.0, -0.8, -0.5, 0.75, 1.0, 0.1, -0.5, -0.2, 0.7, 1.9, 1.9, 0.0])
     off = 0.62 * noise((H, W), (90, 60)) + 0.34 * noise((H, W), 24) + 0.16 * noise((H, W), 7) + 0.05 * noise((H, W), 2) + 2.5 * (side - 0.66) + 0.45 * (x < W / 2) + point
     off = np.minimum(off, (-d - 26) / 16)
-    # Where clusters stand on the right edge it has held.
-    for at in CLUSTERS:
-        off -= 2.4 * np.exp(-(((f - at) / 0.022) ** 2)) * np.clip((x / W - 0.55) / 0.3, 0, 1)
     steel = np.clip(off / 0.05 + 0.5, 0, 1)
     crust = distance_transform_edt(steel > 0.5)
     sheet = np.asarray(Image.open(OUT / "whetstone-gleam-color.png").convert("RGB"), np.float32) / 255
@@ -242,73 +218,26 @@ def main():
     lip = np.exp(-distance_transform_edt(steel < 0.5) / 7.0)[..., None]
     crusted = crusted * (1 + 0.28 * lip)
     crusted = crusted * (1 - steel[..., None]) + metal * steel[..., None]
-    color = laid * (1 - stone) + crusted * stone
+    color = laid * (1 - crusty) + crusted * crusty
 
     # Rock and agate to the jagged line, then crystal.
     rocky = 1 - np.clip((d - start) / 5 + 0.5, 0, 1)
-    grey = gaussian_filter(color, (1.6, 1.6, 0))
-    slope = np.sqrt(sum(np.gradient(grey[..., c], axis=a) ** 2 for c in range(3) for a in (0, 1)))
-    slope = gaussian_filter(slope, 1.2)
-    marks = np.zeros((H, W), np.int32)
-    seeds = peak_local_max(-slope, min_distance=12, exclude_border=False)
-    marks[tuple(seeds.T)] = np.arange(1, len(seeds) + 1)
-    facets = watershed(slope, marks, compactness=0.0004)
-    tone = regionprops_table(facets, intensity_image=grey.mean(2), properties=("label", "mean_intensity"))
-    n = facets.max() + 1
-    lean, turn = np.zeros(n), rng.uniform(0, 2 * np.pi, n)
-    lean[1:] = rng.uniform(0.12, 0.8, n - 1)
-    bright = np.zeros(n)
-    bright[tone["label"]] = tone["mean_intensity"]
-    nx, ny = (lean * np.cos(turn))[facets], (lean * np.sin(turn))[facets]
-    print(len(seeds), "facets")
     crystal = 1 - rocky
     data = np.zeros((H, W, 4), np.float32)
-    for k, v in enumerate((nx, ny)):
-        data[..., k] = 0.5 + 0.5 * gaussian_filter(v * crystal, 0.8)
+    for k in (0, 1):
+        data[..., k] = 0.5 + 0.5 * ways[..., k] * crystal
     data[..., 2] = rocky
-    data[..., 3] = gaussian_filter(rng.uniform(0, 1, n)[facets], 0.6) * crystal + steel * stone[..., 0] * rocky
+    data[..., 3] = facet * crystal + steel * crusty[..., 0] * rocky
 
     light = color.mean(2)
     fine = light - gaussian_filter(light, 12, mode=("wrap", "nearest"))
-    # Down from the rim in steps; the middle lies deepest.
-    fall = np.interp(d, [-9, 0, 30, 70, 95, 120, 170, 230], [1.0, 0.95, 0.88, 0.70, 0.52, 0.36, 0.12, 0.0])
-    tip = gaussian_filter((bright[facets] - 0.25) * 0.35 + (lean[facets] - 0.4) * 0.12, 1.5) * crystal
-    bare = steel * stone[..., 0]
-    fall = fall + stone[..., 0] * (0.07 * lump - 0.06) * (1 - bare) - 0.30 * bare
-    height = np.clip(fall + tip + fine * (0.2 + 0.6 * stone[..., 0] * (1 - 0.8 * bare)) - 0.04, 0, 1)
-
-    # Clusters that grow over the crust beside the rim, laid flat
-    # (geodeheart_crystals.py `render`).
-    for spot, at, across, size, way in FLATS:
-        look = [np.asarray(Image.open(CRYSTALS / f"{n}.png").convert("RGBA"), np.float32) / 255 for n in ("color", "facing", "clear")]
-        unit = look[0].shape[1] / SHEET
-        a, b = int((spot - 0.30) * unit), int((spot + 0.30) * unit)
-        look = [np.asarray(Image.fromarray((v[:, a:b] * 255).astype(np.uint8)).resize((int((b - a) * size), int(v.shape[0] * size)), Image.LANCZOS), np.float32) / 255 for v in look]
-        # Up in the render is sideways here.
-        look = [np.rot90(v, -1) if way > 0 else np.rot90(v, 1) for v in look]
-        hh, ww = look[0].shape[:2]
-        top, left = int(at * H) - hh // 2, int(across * W) - (0 if way > 0 else ww)
-        here = (slice(top, top + hh), slice(max(left, 0), min(left + ww, W)))
-        look = [v[:, max(-left, 0) : max(-left, 0) + here[1].stop - here[1].start] for v in look]
-        cover = np.clip((look[1][..., 3] - 0.3) / 0.4, 0, 1) * np.clip(look[2][..., 0] * 3 - 1, 0, 1)
-        # Its foot sits under broken crust, on no straight line.
-        foot = np.arange(cover.shape[1])[None] if way > 0 else np.arange(cover.shape[1])[None, ::-1]
-        ragged = 24 + 9 * noise(cover.shape, 9) + 4 * noise(cover.shape, 2.5)
-        cover = cover * np.clip((foot - ragged) / 3, 0, 1)
-        shade = (gaussian_filter(cover, 12) * np.clip(foot / 30, 0, 1))[..., None] * 0.6
-        paint = np.clip(look[0][..., :3], 0, 1)
-        # Glass throws hard black and white stripes: half of that is enough.
-        paint = 0.45 * paint + 0.55 * soft(paint, cover, 11)
-        paint = np.where(paint <= 0.0031308, paint * 12.92, 1.055 * np.maximum(paint, 1e-6) ** (1 / 2.4) - 0.055)
-        c = cover[..., None]
-        color[here] = color[here] * (1 - shade) * (1 - c) + paint * c
-        up, over = look[1][..., 2] * 2 - 1, look[1][..., 0] * 2 - 1
-        turned = (up * way, over * way)
-        for k in (0, 1):
-            data[here][..., k] = data[here][..., k] * (1 - cover) + (0.5 + 0.5 * turned[k]) * cover
-        data[here][..., 2] *= 1 - cover
-        data[here][..., 3] = data[here][..., 3] * (1 - cover) + 0.75 * cover
-        height[here] = height[here] * (1 - cover) + np.clip(0.9 + 0.1 * paint.mean(2), 0, 1) * cover
+    # The agate slopes down to the first crystals, a thick worn lip. All in
+    # texels, 0 the crust's own height.
+    bare = steel * crusty[..., 0]
+    lip_ = -34 * np.clip(d / wide, 0, 1) ** 1.6 - 1.5 * np.clip(-d / 9, 0, 1) + 15 * np.exp(-(((d + 4) / 26) ** 2)) + 2.2 * noise((H, W), (16, 11)) * np.exp(-(((d - 10) / 40) ** 2))
+    rough_ = crusty[..., 0] * (3.4 * lump - 3) * (1 - bare) - 14 * bare + fine * (1.5 + 38 * crusty[..., 0] * (1 - 0.8 * bare))
+    height = (lip_ + rough_) * (1 - crystal) + high * crystal
+    height = np.clip(0.92 + height / DEPTH, 0, 1)
 
     rgba = np.dstack([color, height])
     for name, picture in (("color", rgba), ("data", data)):
