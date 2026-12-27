@@ -2,6 +2,7 @@
 what stops a body is what is drawn, and nothing else stands in the way.
 Needs NumPy (scripts/check.sh brings it with uv); skipped without."""
 
+import json
 import math
 import sys
 import unittest

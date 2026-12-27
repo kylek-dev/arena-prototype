@@ -191,12 +191,12 @@
       7.764,
       6.998
     ],
-    "triangles": 18306,
+    "triangles": 17971,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "cloth": 1268,
-        "dressed": 9246,
+        "floor": 8911,
         "copper": 7600,
         "plaster": 134,
         "waterline": 32,
@@ -204,13 +204,6 @@
       },
       "palette": "fallen-bell",
       "texture_sets": {
-        "dressed": {
-          "set": "plain-stone",
-          "metres": [
-            2.6,
-            2.6
-          ]
-        },
         "copper": {
           "set": "bell-bronze",
           "metres": [
@@ -225,6 +218,13 @@
             0.7344
           ]
         },
+        "floor": {
+          "set": "drowned-floor",
+          "metres": [
+            5.0,
+            5.0
+          ]
+        },
         "cloth": {
           "set": "yard-ground",
           "metres": [
@@ -236,7 +236,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.366
+      "mean": 0.367
     },
     "front": 0.0
   },

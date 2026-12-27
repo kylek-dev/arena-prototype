@@ -14,14 +14,15 @@ bow, waist with its fillets, the band of cast waves, shoulder and crown.
 
 from build_procedural_building import *  # noqa: F401,F403
 import build_procedural_building as hub
+from cathedral_floor import PAINTED, PICTURE
 from mathutils import noise as mnoise
 
-BRONZE, BAND, RUBBLE = hub.COPPER, hub.PLASTER, hub.CLOTH
+BRONZE, BAND, RUBBLE, STONE = hub.COPPER, hub.PLASTER, hub.CLOTH, hub.FLOOR
 hub.PALETTES["fallen-bell"] = {**{k: v for k, v in hub.PALETTES["minster"].items() if k != "plaster"},
-                               # The floor's own tints, so that both load the same pictures.
-                               "dressed": (82, 84, 90), "cloth": (54, 52, 48)}
+                               # The floor's silt, so that both load the same picture.
+                               "cloth": (50, 48, 45)}
 # How much darker than the floor the wet slabs are.
-WET = 0.62
+WET = 0.7
 
 CORNER, FLAT = 3.8, 3.3
 LEAN, TOWARD, SUNK = math.radians(14), math.radians(205), 0.8
@@ -42,8 +43,10 @@ for (s0, r0), (s1, r1) in zip(OUTER, OUTER[1:]):
 
 # Block -> what it is, for `dress`, which lays the pictures.
 BELL, STONES = 1, {}
-# The outer slabs, in order, for `overlay`.
-OUTERS = []
+# The outer slabs, in order, for `overlay`; the blocks that are worn flags.
+OUTERS, FLAGS = [], set()
+# The insides of the largest painted slabs.
+INSIDE = [(l + 28, t + 28, r - 28, d - 28) for l, t, r, d in PAINTED if (r - l) * (d - t) > 300_000]
 
 
 def out_at(s):
@@ -249,11 +252,12 @@ def floe(b, middle, flat, piece, rng, own=None):
         flags = [clip(f, 0, e, e * (v + 0.3 * (m % 2)) - 0.011) for m, f in enumerate(flags) for e in (1, -1)]
     for f in flags:
         if len(f) > 2:
-            lay(f, rng.uniform(0.0, 0.009), course, DRESSED, 0.018)
+            lay(f, rng.uniform(0.0, 0.009), course, STONE, 0.018)
+            FLAGS.add(b.count)
             STONES[b.count] = (middle.copy(), right.copy(), up.copy(), rng.randrange(1 << 20))
     inset = lambda by: [(u * (1 - 2 * by / w), v - by * (v > 0)) for u, v in outline]
     lay(inset(0.035), course - 0.02, 0.09, RUBBLE, 0)
-    lay(inset(rng.uniform(0.015, 0.05)), course + 0.045, thick - course - 0.045, DRESSED, 0)
+    lay(inset(rng.uniform(0.0, 0.022)), course + 0.045, thick - course - 0.045, STONE, 0)
     STONES[b.count] = (middle.copy(), right.copy(), up.copy(), rng.randrange(1 << 20))
     return middle, level, turn(-lean, level) @ Z, w
 
@@ -283,7 +287,7 @@ def drums(b, foot, right, flat, rng):
         out = across.cross(up)
         middle = foot - flat * 0.52 + Z * low
         turn = math.radians(9)
-        b.solid([middle + (across * math.cos(a) + out * math.sin(a)) * 0.5 for a in (turn + 2 * math.pi * k / 16 for k in range(16))], up * (high - low), DRESSED, bevel=0.035)
+        b.solid([middle + (across * math.cos(a) + out * math.sin(a)) * 0.5 for a in (turn + 2 * math.pi * k / 16 for k in range(16))], up * (high - low), STONE, bevel=0.035)
 
 
 def arch_stones(b, foot, right, flat, rng):
@@ -292,7 +296,7 @@ def arch_stones(b, foot, right, flat, rng):
         spin = Matrix.Rotation(math.radians(roll), 3, flat)
         for inset, proud, deep in ((0.0, 0.0, 0.5), (0.13, 0.04, 0.2)):
             shape = [(-0.36 + inset, low + inset), (0.36 - inset, low + inset), (0.47 - inset, high - inset), (-0.47 + inset, high - inset)]
-            b.solid([foot + flat * proud + Z * low + spin @ (right * u + Z * (v - low)) for u, v in shape], flat * -deep, DRESSED, bevel=0.03)
+            b.solid([foot + flat * proud + Z * low + spin @ (right * u + Z * (v - low)) for u, v in shape], flat * -deep, STONE, bevel=0.03)
 
 
 def block(b, at, size, rng):
@@ -307,7 +311,7 @@ def block(b, at, size, rng):
     over = max(hexagon(p) for p in ends) - (FLAT + 0.06)
     if over > 0:
         at = at - Vector((at.x, at.y, 0)).normalized() * over * 1.16
-    b.solid([at + p for p in ring], tall, DRESSED, bevel=0.03 * min(1, size / 0.35))
+    b.solid([at + p for p in ring], tall, STONE, bevel=0.03 * min(1, size / 0.35))
 
 
 def heaved(b):
@@ -376,8 +380,8 @@ def rubble(b):
         face.smooth = True
     b.tag(faces, RUBBLE)
     rng = random.Random(44)
-    for k in range(14):
-        a = 2 * math.pi * (k + rng.uniform(-0.4, 0.4)) / 14
+    for k in range(8):
+        a = 2 * math.pi * (k + rng.uniform(-0.4, 0.4)) / 8
         size = rng.choice((0.3, 0.42, 0.6)) * rng.uniform(0.85, 1.2)
         inner, outer = bell_reach(a, 1.8), 2.6 / hexagon((math.cos(a), math.sin(a)))
         r = inner + (outer - inner) * rng.uniform(0.25, 0.8)
@@ -387,6 +391,7 @@ def rubble(b):
 def bell():
     STONES.clear()
     OUTERS.clear()
+    FLAGS.clear()
     b = Builder(1000)
     heaved(b)
     # Nothing of them is seen under the floor. Corners at the heights where
@@ -428,27 +433,68 @@ def turns(s):
 
 
 def dress(obj, rows):
-    """The bronze unrolled round the bell, the band a whole number of times,
-    and the stone's picture along each heaved slab, elsewhere on each."""
+    """The bronze unrolled round the bell, the band a whole number of times;
+    a whole painted slab of the floor's picture on each flag, and the inside
+    of one, clear of its joints, on every other face of stone."""
     mesh, blocks = obj.data, obj.data.attributes["block"].data
     uv, colours = mesh.uv_layers["UVMap"], mesh.color_attributes["Col"]
-    fits = {}
-    for block, (*_, seed) in STONES.items():
-        rng = random.Random(seed)
-        fits[block] = (rng.random(), rng.random(), rng.choice((-1, 1)), rng.random() < 0.5, WET * rng.uniform(0.8, 1.12))
+    # The faces of a block that look one way lie together in the picture:
+    # (block, the axis they look along) -> how far they reach.
+    axes, lies, spans = {}, {}, {}
+    for poly in mesh.polygons:
+        block = blocks[poly.index].value
+        if poly.material_index != STONE:
+            continue
+        if block not in axes:
+            _, right, up, _ = STONES.get(block, (None, Vector((1, 0, 0)), Vector((0, 0, 1)), 0))
+            axes[block] = (right, up, right.cross(up))
+        look = [abs(poly.normal.dot(a)) for a in axes[block]]
+        way = look.index(max(look))
+        # A flag's worn face alone, not its chamfers nor its back.
+        worn = block in FLAGS and poly.normal.dot(axes[block][2]) > 0.95
+        key = lies[poly.index] = (block, "worn" if worn else way)
+        across, along = [a for k, a in enumerate(axes[block]) if k != (2 if worn else way)]
+        span = spans.setdefault(key, [across, along, 1e9, -1e9, 1e9, -1e9])
+        for v in poly.vertices:
+            a, c = mesh.vertices[v].co.dot(across), mesh.vertices[v].co.dot(along)
+            span[2:] = min(span[2], a), max(span[3], a), min(span[4], c), max(span[5], c)
+    metre, fits = PICTURE / rows[STONE][3][0], {}
+    for (block, way), (_, _, a0, a1, c0, c1) in spans.items():
+        rng = random.Random(block * 7919 + (5 if way == "worn" else way))
+        w, h = max(a1 - a0, 0.01) * metre, max(c1 - c0, 0.01) * metre
+        if way == "worn":
+            # Those nearest its own shape and size.
+            found = []
+            for l, t, r, d in PAINTED:
+                for turned in (False, True):
+                    su, sv = (w / (d - t), h / (r - l)) if turned else (w / (r - l), h / (d - t))
+                    found.append((abs(math.log(su / sv)) + 0.6 * abs(math.log(su * sv) / 2), (l + 5, t + 5, r - 5, d - 5), turned))
+            found.sort(key=lambda f: f[0])
+            _, rect, turned = rng.choice([f for f in found if f[0] < found[0][0] + 0.2][:4])
+        else:
+            l, t, r, d = rng.choice(INSIDE)
+            turned = (w > h) != (r - l > d - t)
+            pw, ph = (h, w) if turned else (w, h)
+            less = min(1.0, (r - l) / pw, (d - t) / ph)
+            pw, ph = pw * less, ph * less
+            l, t = l + rng.random() * (r - l - pw), t + rng.random() * (d - t - ph)
+            rect = (l, t, l + pw, t + ph)
+        fits[block, way] = rect, turned, rng.random() < 0.5, rng.random() < 0.5
     for poly in mesh.polygons:
         block, m = blocks[poly.index].value, poly.material_index
-        if m == DRESSED:
-            du, dv, way, turned, shade = fits.get(block, (0, 0, 1, False, WET))
+        if m == STONE:
+            across, along, a0, a1, c0, c1 = spans[lies[poly.index]]
+            (l, t, r, d), turned, flip_u, flip_v = fits[lies[poly.index]]
+            shade = WET * random.Random(block).uniform(0.82, 1.1)
             for li in poly.loop_indices:
+                co = mesh.vertices[mesh.loops[li].vertex_index].co
+                u, v = (co.dot(across) - a0) / max(a1 - a0, 0.01), (co.dot(along) - c0) / max(c1 - c0, 0.01)
+                if turned:
+                    u, v = v, u
+                u, v = 1 - u if flip_u else u, 1 - v if flip_v else v
+                uv.data[li].uv = ((l + (r - l) * u) / PICTURE, 1 - (d - (d - t) * v) / PICTURE)
                 c = colours.data[li].color
                 colours.data[li].color = (c[0] * shade, c[1] * shade, c[2] * shade, 1)
-            if block in STONES and abs(poly.normal.dot(STONES[block][1].cross(STONES[block][2]))) > 0.95:
-                origin, right, up, *_ = STONES[block]
-                for li in poly.loop_indices:
-                    d = mesh.vertices[mesh.loops[li].vertex_index].co - origin
-                    u, v = d.dot(right) * way / rows[DRESSED][3][0], d.dot(up) / rows[DRESSED][3][1]
-                    uv.data[li].uv = (v + du, u + dv) if turned else (u + du, v + dv)
         elif block == BELL and m in (BRONZE, BAND):
             centre = UNSEAT @ poly.center
             times = REPEATS if m == BAND else turns(centre.z)
@@ -497,7 +543,7 @@ PARTS = {
     "bell": {
         "design": bell,
         "palette": "fallen-bell",
-        "sets": {"dressed": "plain-stone", "copper": "bell-bronze", "plaster": "bell-band", "cloth": "yard-ground"},
+        "sets": {"floor": "drowned-floor", "copper": "bell-bronze", "plaster": "bell-band", "cloth": "yard-ground"},
         "soot": damp,
         "after": dress,
         "occlusion_size": 1024,

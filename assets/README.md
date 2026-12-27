@@ -733,9 +733,9 @@ every file from them, and nothing else goes in:
 
 `arenas/drowned-cathedral/models/bell.glb` is built from code
 (`scripts/arenas/cathedral_bell.py`): the bell in `bell-bronze` and
-`bell-band`, the heaved floor round it in the floor model's own pictures (the
-hub's `plain-stone`, and `yard-ground` for mortar and rubble), with `waterline`
-and `weed` on it. No model wears `drowned-floor` now.
+`bell-band`, the heaved floor round it in the floor model's own pictures
+(`drowned-floor`, and the hub's `yard-ground` for mortar and rubble), with
+`waterline` and `weed` on it.
 
 ## Procedural scenery textures (2026-12-01)
 
