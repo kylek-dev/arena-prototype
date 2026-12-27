@@ -1,6 +1,6 @@
 # ADR 0200: Each infusion has its own material, place and movement
 
-Date: 2026-12-25, rewritten 2026-12-26. Status: **Hoarfrost Creep accepted** by the user in the lab and in the game on 2026-12-26. **The other fifteen are proposed**: built the same way, waiting for the user's verdict. Their air was made again the same evening ("A body of air"): particles let go into the world, no longer pictures that turn to the camera. None is merged (branch `feat/infusion-set`). Replaces how infusions look in [ADR 0196](0196-infusions-of-rough-matter.md) and the wide soft air of [ADR 0180](0180-infusions-burn-in-soft-air.md). Their rules stay: no bubble, no orb at the tip, a body in front hides the light, no trail at a run.
+Date: 2026-12-25, rewritten 2026-12-26. Status: **accepted** by the user on 2026-12-27, who had them pushed after playing with them: the whole set, Levin Edge (epic, a plasma blade) with it. Hoarfrost Creep was accepted first, on 2026-12-26; Levin Edge and Thunder Vein carry the user's own numbers from the lab. The air of all but Levin Edge's plasma is particles let go into the world, not pictures that turn to the camera ("A body of air"). Replaces how infusions look in [ADR 0196](0196-infusions-of-rough-matter.md) and the wide soft air of [ADR 0180](0180-infusions-burn-in-soft-air.md). Their rules stay: no bubble, no orb at the tip, a body in front hides the light, no trail at a run.
 
 ## Context
 
@@ -53,23 +53,23 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 
 | Infusion | Rarity | Structure | Thickest | The blade becomes | How it moves | Air and bits | What a swing leaves | State |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Whetstone Gleam | common | bare | nowhere | fresh ground steel | a glint runs up the edges every few seconds | filings, steel dust, sparks | short sparks | proposed |
-| Ember Temper | uncommon | flame | one edge, middle to point | forged steel, one edge hot | one low flame licks up off that edge | thin dark smoke, sparks, scale | a faint smear | proposed |
-| Adder's Weep | epic | slime | one edge, over both flats | black steel, eaten | bubbles swell and burst; strings stretch and part | heavy fume, drops | a faint smear | proposed |
-| Ashen Shroud | rare | flakes | round the whole blade | charcoal under ash | scraps loosen, lift, turn and crumble | ash smoke that climbs, flakes | a faint smear | proposed |
-| Rime Whisper | rare | blown snow | one edge, out to the side | black ice over steel | grains blow off in gusts, then calm | driven snow | more specks, no trail | proposed |
-| Scrivened Steel | rare | script | both flats | scorched steel, signs cut in | an unseen pen writes from guard to point; signs cool and die | ink in water, burning signs that rise in it | a faint smear | proposed |
+| Whetstone Gleam | common | bare | nowhere | fresh ground steel | a glint runs up the edges every few seconds | filings, steel dust, sparks | short sparks | accepted |
+| Ember Temper | uncommon | flame | one edge, middle to point | forged steel, one edge hot | one low flame licks up off that edge | thin dark smoke, sparks, scale | a faint smear | accepted |
+| Adder's Weep | epic | slime | one edge, over both flats | black steel, eaten | bubbles swell and burst; strings stretch and part | heavy fume, drops | a faint smear | accepted |
+| Ashen Shroud | rare | flakes | round the whole blade | charcoal under ash | scraps loosen, lift, turn and crumble | ash smoke that climbs, flakes | a faint smear | accepted |
+| Rime Whisper | rare | blown snow | one edge, out to the side | black ice over steel | grains blow off in gusts, then calm | driven snow | more specks, no trail | accepted |
+| Scrivened Steel | rare | script | both flats | scorched steel, signs cut in | an unseen pen writes from guard to point; signs cool and die | ink in water, burning signs that rise in it | a faint smear | accepted |
 | Hoarfrost Creep | rare | frost and fog | both edges, uneven | frosted ice, teal depths | thick cold fog sinks | ice dust, rare glints | fog along the path, a breath of powder | **accepted** |
-| Cinder Fissure | rare | crust | the river down the middle | basalt over melt | melt creeps, its skin tears and closes | oily black smoke, red near the melt, embers | a faint smear | proposed |
-| Crimson Oath | epic | ropes | round the blade, 0.06 to 0.95 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | dark red mist, a few beads of blood | a faint smear | proposed |
-| Thunder Vein | epic | bolts | all along, forking out | silver steel, dark cracks | bolts strike, strike again and break up | a dark storm cloud that flashes, fine sparks | a scrap at the point | proposed |
-| Levin Edge | epic | sheath | all along, close to the outline | steel under light green plasma | wisps run to the point, arcs snap | none: a body of plasma round the blade, few sparks | a scrap at the point | proposed |
-| Geodeheart | epic | growth | the hollow, all along | rock broken open on amethyst | a violet light passes from guard to point | violet dust, glittering grains, grit | gray dust, 0.16 s | proposed |
-| Wandering Moons | uncommon | orbit | close round the steel | cratered old silver | three small moons drift on tilted roads; a band of moonlight wanders | slim pale mist, dust | more dust, no trail | proposed |
-| Pale Procession | uncommon | ghost mist | round the whole blade | old cracked bone | a dead light passes up its cracks; ghost fire on its edges | mist that rises in tall wisps, motes | a faint smear | proposed |
-| Hollow Star | legendary | split | a gap, widest near the middle | dark iron, torn in two | stars drift, flare and die | a dark nebula with gold in it, stars | a scrap at the point | proposed |
-| Starless Maw | legendary | hole | one small hole, 0.4 of the way up | gray steel, drawn in | smoke and dust are drawn in and are gone | black smoke, dust | a scrap at the point | proposed |
-| Vigil Dawn | legendary | light in haze | from the cracks, all along | scorched gold leaf | light swells from guard to point | warm golden haze, specks, burning leaf | next to nothing | proposed |
+| Cinder Fissure | rare | crust | the river down the middle | basalt over melt | melt creeps, its skin tears and closes | oily black smoke, red near the melt, embers | a faint smear | accepted |
+| Crimson Oath | epic | ropes | round the blade, 0.06 to 0.95 of its length | gray steel, glowing signs | swellings travel along the ropes; tips let go of drops | dark red mist, a few beads of blood | a faint smear | accepted |
+| Thunder Vein | epic | bolts | all along, forking out | silver steel, dark cracks | bolts strike, strike again and break up | a dark storm cloud that flashes, fine sparks | a scrap at the point | accepted |
+| Levin Edge | epic | sheath | all along, close to the outline | steel under light green plasma | wisps run to the point, arcs snap | none: a body of plasma round the blade, few sparks | a scrap at the point | accepted |
+| Geodeheart | epic | growth | the hollow, all along | rock broken open on amethyst | a violet light passes from guard to point | violet dust, glittering grains, grit | gray dust, 0.16 s | accepted |
+| Wandering Moons | uncommon | orbit | close round the steel | cratered old silver | three small moons drift on tilted roads; a band of moonlight wanders | slim pale mist, dust | more dust, no trail | accepted |
+| Pale Procession | uncommon | ghost mist | round the whole blade | old cracked bone | a dead light passes up its cracks; ghost fire on its edges | mist that rises in tall wisps, motes | a faint smear | accepted |
+| Hollow Star | legendary | split | a gap, widest near the middle | dark iron, torn in two | stars drift, flare and die | a dark nebula with gold in it, stars | a scrap at the point | accepted |
+| Starless Maw | legendary | hole | one small hole, 0.4 of the way up | gray steel, drawn in | smoke and dust are drawn in and are gone | black smoke, dust | a scrap at the point | accepted |
+| Vigil Dawn | legendary | light in haze | from the cracks, all along | scorched gold leaf | light swells from guard to point | warm golden haze, specks, burning leaf | next to nothing | accepted |
 
 - **Whetstone Gleam.** Some 2,200 single scratches on an even grain, a finer bevel, dark oil streaks. The edge is always the brightest line. Round it hang gray grit and filings that flash, and sparks fly off the edge as at a grindstone.
 - **Ember Temper.** The hot edge runs from yellow-white through orange and cherry to dark steel; scale stays darker. The flame is our own fluid simulation, 32 looping frames, drawn on the edge by `fringe.wesl`. It leans upward however the blade is held. It is one flame: a second, larger fire that stood off the blade read as vertical strips and is gone. Thin dark smoke, sparks and scale come off it.
