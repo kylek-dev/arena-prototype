@@ -94,6 +94,86 @@ def slim(points, line, factor, depth):
     return middle + out * (1 - (1 - f) * np.minimum(r, d) / np.maximum(r, 1e-9))[:, None]
 
 
+def keep_relief(points, old, line, factor, where, share=1.0):
+    """Give what `slim` drew in its own relief back: windings and cords stand as far off the core as they did. `old`: the
+    points before, `factor` as in `slim`, `where` (0..1 a point) how much of it."""
+    middle, along = nearest(old, line)
+    out = old - middle
+    r = np.linalg.norm(out, axis=1)
+    step = np.clip(along.astype(int), 0, len(line) - 1)
+    core = np.full(len(line), np.nan)
+    for k in np.unique(step[where > 0]):
+        core[k] = np.quantile(r[step == k], .12)
+    known = np.nonzero(~np.isnan(core))[0]
+    core = np.convolve(np.pad(np.interp(np.arange(len(line)), known, core[known]), 4, 'edge'), np.ones(9) / 9, 'valid')
+    f = np.interp(along, np.arange(len(line)), np.broadcast_to(factor, len(line)))
+    e = np.clip(r - np.interp(along, np.arange(len(line)), core), 0, 0.011) * (1 - f) * where * share
+    return points + out / np.maximum(r, 1e-9)[:, None] * e[:, None]
+
+
+def tufts(points, dense, where, deep, seed=5):
+    """Roughen the faces `where` of the dense model along their normals: moss, for the normal map to have."""
+    t = dense.tri[where]
+    n = np.zeros_like(points); face = np.cross(points[t[:, 1]] - points[t[:, 0]], points[t[:, 2]] - points[t[:, 0]])
+    for k in range(3):
+        np.add.at(n, t[:, k], face)
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    noise = np.random.default_rng(seed).uniform(-1, 1, len(points))
+    total, count = np.zeros(len(points)), np.zeros(len(points))          # a little of its neighbours': tufts, not needles
+    for a in range(3):
+        for b in range(3):
+            np.add.at(total, t[:, a], noise[t[:, b]]); np.add.at(count, t[:, a], 1)
+    return points + n * (deep * 2 * total / np.maximum(count, 1))[:, None]
+
+
+def cord(name, dense, faces, line, radius, lay, knots=(), sides=6, step=0.013):
+    """A twisted cord laid along `line` (socket frame, m), (high, low): the high one of three strands, in the colours of
+    the dense model's `faces` (`lay`: its points to the socket). `knots`: (place on the line 0..1, radius)."""
+    def tube(line, r, around, strands, widen=None):
+        t = np.gradient(line, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]
+        n = np.cross(t[0], (1, 0, 0) if abs(t[0][0]) < .8 else (0, 1, 0)); n /= np.linalg.norm(n)
+        ways = []
+        for k in range(len(line)):                                       # the frame carried along without a twist
+            n = n - t[k] * (n @ t[k]); n /= np.linalg.norm(n); ways.append(n)
+        n = np.array(ways); b = np.cross(t, n)
+        a = np.linspace(0, 2 * np.pi, around, endpoint=False)
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+        wide = r * (np.ones(len(line)) if widen is None else widen)
+        rr = wide[:, None] * (0.76 + 0.24 * np.abs(np.cos(1.5 * (a[None] - s[:, None] / r * 0.75))) if strands else np.ones((len(line), around)))
+        v = line[:, None] + (np.cos(a)[None, :, None] * n[:, None] + np.sin(a)[None, :, None] * b[:, None]) * rr[..., None]
+        i = np.arange(len(line) - 1)[:, None] * around + np.arange(around); j = np.arange(len(line) - 1)[:, None] * around + (np.arange(around) + 1) % around
+        f = np.concatenate([np.stack([i, j, j + around], -1).reshape(-1, 3), np.stack([i, j + around, i + around], -1).reshape(-1, 3)])
+        m = len(line) * around
+        caps = [(m, (k + 1) % around, k) for k in range(around)] + [(m + 1, m - around + k, m - around + (k + 1) % around) for k in range(around)]
+        return np.concatenate([v.reshape(-1, 3), line[[0, -1]]]), np.concatenate([f, caps])
+
+    def build(name, parts):
+        v, f, n = [], [], 0
+        for a, b in parts:
+            v.append(a); f.append(np.asarray(b) + n); n += len(a)
+        v, f = np.concatenate(v), np.concatenate(f)
+        m = bpy.data.meshes.new(name); m.from_pydata(np.stack([v[:, 0], -v[:, 2], v[:, 1]], 1).tolist(), [], f.tolist()); m.shade_smooth()
+        return link(name, m), v, f
+    length = np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+    fine, rough = resample(line, int(length / 0.0012)), resample(line, max(6, int(length / step)))
+    high, low = [tube(fine, radius, 30, True)], [tube(rough, radius * .97, sides, False)]
+    ball = bmesh.new(); bmesh.ops.create_icosphere(ball, subdivisions=1, radius=1); ball.verts.ensure_lookup_table()
+    round_v, round_f = np.array([v.co[:] for v in ball.verts]), [[v.index for v in f.verts] for f in ball.faces]; ball.free()
+    for where, big in knots:
+        at = fine[min(int(where * len(fine)), len(fine) - 1)]
+        a = np.linspace(0, 2 * np.pi, 160)
+        ring = np.stack([np.sin(a) + 2 * np.sin(2 * a), np.cos(a) - 2 * np.cos(2 * a), -1.1 * np.sin(3 * a)], 1) / 3   # a trefoil
+        high.append(tube(at + ring * (big - radius * .8), radius * .92, 24, True))
+        low.append((at + round_v * big * 1.06, round_f))
+    high, v, f = build('high ' + name, high); low, _, _ = build(name, low)
+    # Each face in the colour of a raw one, as far round and along: the raw winding, once every 6 cm.
+    raw = dense.uv[faces]; at = lay(dense.middle[faces]); order = np.argsort(at[:, 1]); raw = raw[order]
+    middle = v[f].mean(1); pick = (np.random.default_rng(3).integers(0, 400, len(f)) + (middle[:, 1] - middle[:, 1].min()) / 0.06 * len(raw)).astype(int) % len(raw)
+    high.data.uv_layers.new(name='raw').data.foreach_set('uv', np.repeat(raw[pick][:, :1], 3, 1).ravel())
+    high.data.materials.append(dense.material)
+    return high, low
+
+
 def link(name, mesh):
     o = bpy.data.objects.new(name, mesh); bpy.context.scene.collection.objects.link(o)
     return o

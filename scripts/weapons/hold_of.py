@@ -16,13 +16,9 @@ import weapon_hold as hold  # noqa: E402
 out, *weapons = sys.argv[1:]
 dagger, off = hold.Grip(hold.WEAPON), hold.SEAT['off']
 for name in weapons:
-    # One bar as thick as the grip: these shafts have too few vertices for weapon_hold.Grip's slices.
-    doc, blob = hold.read_glb(str(Path(hold.ROOT, 'assets/weapons', name, name + '.glb')))
-    at = np.concatenate([hold.accessor(doc, blob, p['attributes']['POSITION']) for m in doc['meshes'] for p in m['primitives']])
-    grip = hold.Grip.__new__(hold.Grip); grip.y = dagger.y
-    grip.r = np.full(len(grip.y), np.quantile(np.hypot(*at[np.abs(at[:, 1]) < .045][:, [0, 2]].T), .6))
+    grip = hold.Grip.bar(name, dagger.y)
     thicker = np.interp(0, grip.y, grip.r) - np.interp(0, dagger.y, dagger.r)
-    hold.SEAT['off'] = off + 0.8 * thicker
+    hold.SEAT['off'] = off + hold.OFF * thicker
     hand = hold.Hand('meshy-human-female', 'r'); seat = hand.seat()
     closed, notes = hold.fingers(hand, grip, seat)
     closed['thumb'] = hold.thumb(hand, grip, seat, closed)[0]

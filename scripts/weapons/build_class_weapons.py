@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from weapon_parts import Dense, bridge, close, cut, finish, join, largest, mirror, piece, plate, reduce, resample, skirt, slim, smooth  # noqa: E402
+from weapon_parts import Dense, bridge, close, cord, cut, finish, join, keep_relief, largest, mirror, piece, plate, reduce, resample, skirt, slim, smooth, tufts  # noqa: E402
 
 
 def turned(p, angle, about=(0, 0)):
@@ -103,7 +103,9 @@ def bell_staff(raw, out, work):
         (-1.0, -.138), (-.82, -.138), (-.64, -.134), (-.52, -.126), (-.40, -.114), (-.28, -.107), (-.16, -.099), (-.04, -.104),
         (.08, -.118), (.20, -.121), (.32, -.119), (.44, -.107), (.56, -.112), (.68, -.120), (.80, -.125), (.90, -.125))])
     x = line[:, 0]
-    f = 1 - 0.445 * smooth(x, -.12, .19) * (1 - smooth(x, .34, .54))
+    # The rope as thick as the wood beside it, less where the hand is; its bare band there less so.
+    hold = np.abs(x - .275)
+    f = 1 - 0.26 * smooth(x, .146, .158) * (1 - smooth(x, .385, .43)) - 0.18 * (1 - smooth(hold, .05, .10)) + 0.12 * (1 - smooth(hold, .014, .03))
     p = q.copy()
     shaft = (q[:, 1] < -0.03) | (q[:, 0] > 0.75)
     p[shaft] = slim(q[shaft], line, f, 0.056)
@@ -145,8 +147,13 @@ def crook(raw, out, work):
         (.83, -.155), (.873, -.05), (.878, .06), (.845, .16), (.76, .24), (.65, .266), (.55, .242), (.49, .195), (.46, .15))], 400)
     k = np.arange(len(line))
     x = np.where(k < np.argmax(line[:, 1] < -0.12), line[:, 0], 1.0)              # past the shoulder: all curl
-    f = 0.95 - 0.43 * smooth(x, -.70, -.28) * (1 - smooth(x, -.18, .12))
+    # Slowly to the leather's ends, and there on to the hand; leather and cords stand off the core as in the model.
+    hold = np.abs(x + .24)
+    f = 0.95 - 0.17 * (1 - smooth(hold, .15, .52)) - 0.29 * (1 - smooth(hold, .055, .17))
     p = slim(d.co, line, f, 0.055 + 0.03 * smooth(x, 0, .3))
+    q = d.co[:, 0]
+    p = keep_relief(p, d.co, line, f, smooth(q, -.405, -.39) * (1 - smooth(q, -.085, -.07)))
+    p = tufts(p, d, d.tint[:, 1] > 1.02 * d.tint[:, 0], 0.004)
     hand = np.array([-0.24, 0.010, 0.0])
     lay = lambda v: socket(v, hand, SCALE, (1, 1))
     high = piece('high', d, np.ones(len(d.tri), bool), lay(p))
@@ -176,8 +183,8 @@ def vial_cane(raw, out, work):
 
 
 def needle(raw, out, work):
-    """The Bloodbinder's: point up, eye below the hand. The loose loop of cord goes (it was never to be there); the eye it
-    ran through is made whole from its one clean quarter."""
+    """The Bloodbinder's: point up, eye below the hand. The loose loop of cord went over the hand: a short stiff one, tied
+    through the eye, takes its place. The eye is made whole from its one clean quarter."""
     SCALE = 0.62
     d = Dense(raw)
     at, t = d.middle, d.tint
@@ -185,7 +192,7 @@ def needle(raw, out, work):
     x = at[:, 0]
     # The loop's roots spoilt both ends of the winding and the steel beside them: each piece is taken where it is clean, and
     # drawn out along the needle to where it ends.
-    blade, eye, cord = x < 0.185, (x > 0.615) & ~red, (x > 0.250) & (x < 0.553) & (at[:, 1] < -0.0165)
+    blade, eye, winding = x < 0.185, (x > 0.615) & ~red, (x > 0.250) & (x < 0.553) & (at[:, 1] < -0.0165)
     line = np.array([(-.96, -.054), (-.88, -.055), (-.76, -.062), (-.64, -.068), (-.52, -.076), (-.40, -.083), (-.28, -.083),
                      (-.16, -.078), (-.04, -.073), (.08, -.070), (.20, -.070), (.40, -.068), (.58, -.073), (1, -.073)])
     CENTRE = 0.0055
@@ -198,12 +205,17 @@ def needle(raw, out, work):
         return socket(np.stack([v[:, 0] if x is None else x, y + (v[:, 1] - y) * wide, CENTRE + (v[:, 2] - CENTRE) * thick], 1),
                       hand, SCALE, (-1, 1))
     q = d.co
-    high = piece('high', d, cord, lay(q, 0.74, 0.74, 0.2215 + (q[:, 0] - 0.250) * 1.2)); largest(high); close(high)
+    high = piece('high', d, winding, lay(q, 0.74, 0.74, 0.2215 + (q[:, 0] - 0.250) * 1.2)); largest(high); close(high)
     high_blade = piece('high Glow', d, blade, lay(q, 0.88, 0.50, q[:, 0] + 0.055 * smooth(q[:, 0], .06, .185))); largest(high_blade); close(high_blade)
     high_eye = piece('high eye', d, eye, lay(q, 0.92, 0.65, q[:, 0] - 0.040 * (1 - smooth(q[:, 0], .615, .74))))
     mirror(high_eye, lay(np.array([[0.8, -0.073, CENTRE]]), 1, 1)[0], ((0, -1), (2, 1))); largest(high_eye); close(high_eye)
+    # From the winding's end out, back round the eye's rim, a knot, and a loose end; all below the hand.
+    loop = np.array([(0, -.126, .014), (.004, -.142, .034), (.007, -.172, .062), (.007, -.212, .076), (.004, -.252, .070), (.002, -.284, .050),
+                     (.014, -.296, .032), (.021, -.299, .020), (.012, -.301, .007), (-.008, -.303, .005), (-.021, -.305, .018), (-.013, -.308, .034),
+                     (0, -.312, .044), (.004, -.326, .060), (.005, -.348, .073), (.002, -.372, .078)])
+    high_cord, low_cord = cord('cord', d, winding & red, loop, 0.0062, lambda v: lay(v, 1, 1), ((.76, 0.0125), (.985, 0.0095)))
     low, low_blade, low_eye = reduce(high, 2470, 'rest'), reduce(high_blade, 1300, 'blade'), reduce(high_eye, 1000, 'eye')
-    finish('bloodbinder-needle', d, [(high, low, 0.004), (high_blade, low_blade, 0.003), (high_eye, low_eye, 0.003)],
+    finish('bloodbinder-needle', d, [(high, low, 0.004), (high_blade, low_blade, 0.003), (high_eye, low_eye, 0.003), (high_cord, low_cord, 0.005)],
            {'blade': None}, out, work)
 
 
