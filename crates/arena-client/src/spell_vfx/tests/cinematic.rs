@@ -332,7 +332,7 @@ fn with_sheets(text: &str, sheets: &str) -> String {
     format!("{}{sheets}{}", &text[..start + own], &text[end..])
 }
 
-const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"fire-burst\", grid = 4 }, { name = \"fire-lick\", grid = 8 }, { name = \"smoke-puff\", grid = 4 }, { name = \"dust-roll\", grid = 4 }, { name = \"shatter\", grid = 4 }, { name = \"fog-well\", grid = 4 }, { name = \"fog-curl\", grid = 4 }]\n";
+const SHEETS: &str = "sheets = \"vfx/sheets.png\"\nsheet_size = 2048\nsheet_layers = [{ name = \"fire-burst\", grid = 4 }, { name = \"fire-lick\", grid = 8 }, { name = \"smoke-puff\", grid = 4 }, { name = \"dust-roll\", grid = 4 }, { name = \"shatter\", grid = 4 }, { name = \"fog-well\", grid = 4 }, { name = \"fog-curl\", grid = 4 }, { name = \"fume\", grid = 4 }, { name = \"ink-billow\", grid = 4 }, { name = \"coal-billow\", grid = 4 }, { name = \"thunderhead\", grid = 4 }, { name = \"signs\", grid = 4 }]\n";
 
 #[test]
 fn an_emitter_may_play_a_flipbook_sheet() {

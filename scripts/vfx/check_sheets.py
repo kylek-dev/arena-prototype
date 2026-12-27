@@ -14,7 +14,7 @@ import numpy as np
 from PIL import Image
 
 Image.MAX_IMAGE_PIXELS = None
-SHEETS = [("fire-burst", 4), ("fire-lick", 8), ("smoke", 4), ("dust-roll", 4), ("shatter", 4), ("fog-well", 4), ("fog-curl", 4)]
+SHEETS = [("fire-burst", 4), ("fire-lick", 8), ("smoke", 4), ("dust-roll", 4), ("shatter", 4), ("fog-well", 4), ("fog-curl", 4), ("fume", 4), ("ink-billow", 4), ("coal-billow", 4), ("thunderhead", 4), ("signs", 4)]
 SHEET = 2048
 
 
