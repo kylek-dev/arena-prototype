@@ -20,4 +20,9 @@ w, h = picture.size
 inside = Image.new("L", picture.size, 0)
 ImageDraw.Draw(inside).polygon([(u * w, (1 - v) * h) for u, v in entry["glass"]["outline"]], fill=255)
 glass = Image.composite(picture, Image.new("RGB", picture.size), inside)
+# Its pale border would be drawn as a bright, ragged frame on the ripples.
+border = Image.new("L", picture.size, 90)
+u0, v0 = 0.052, 0.012
+ImageDraw.Draw(border).polygon([((0.5 + (u - 0.5) * (1 - 2 * u0)) * w, (1 - (v0 + v * (1 - 3.2 * v0))) * h) for u, v in entry["glass"]["outline"]], fill=255)
+glass = Image.composite(glass, Image.new("RGB", picture.size), border)
 glass.resize((WIDE, round(WIDE * h / w)), Image.LANCZOS).save(TEXTURES / "flood-glass.jpg", quality=88, optimize=True)

@@ -42,8 +42,9 @@ const FIRES: usize = 8;
 const COVERS: usize = 12;
 /// Where a fire basket burns, from its foot (`cathedral_church.py`).
 const FLAME: Vec3 = Vec3::new(0.0, 3.75, 0.72);
-/// How bright the window's glass is over its picture (its model's glow).
-const LIT: f32 = 2.0;
+/// How bright the window's glass is over its picture: more than its
+/// model's own glow, for it is what the water is there to show.
+const LIT: f32 = 4.5;
 /// Metres a side of the water's quads; those without water are left out.
 const TILE: f32 = 4.0;
 /// A step under a foot this far (m) between two frames was no step.
@@ -315,9 +316,8 @@ fn depth(water: &[u8]) -> Image {
 /// The window's painted glass, small (`scripts/arenas/flood_glass.py`): what
 /// is outside its pointed outline is black, and so adds no light.
 fn glass() -> Image {
-    const BYTES: &[u8] = include_bytes!(
-        "../../../../assets/arenas/drowned-cathedral/textures/flood-glass.jpg"
-    );
+    const BYTES: &[u8] =
+        include_bytes!("../../../../assets/arenas/drowned-cathedral/textures/flood-glass.jpg");
     let mut image = Image::from_buffer(
         BYTES,
         ImageType::Extension("jpg"),

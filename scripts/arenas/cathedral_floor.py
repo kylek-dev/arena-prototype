@@ -43,7 +43,8 @@ COLUMNS = [(x, z) for x in (-30.0, -12.0, 12.0, 30.0) for z in (-15.0, 15.0)]
 POOLS = [(x, z, 5.0, 4.0) for x in (-38.0, 38.0) for z in (-26.0, 26.0)]
 
 STONE, SILT = hub.FLOOR, hub.CLOTH
-hub.PALETTES["drowned-floor"] = {**hub.PALETTES["minster"], "cloth": (44, 42, 39)}
+# The silt is the fallen bell's too (`cathedral_bell.py`): one file for both.
+hub.PALETTES["drowned-floor"] = {**hub.PALETTES["minster"], "cloth": (50, 48, 45)}
 
 # The slabs painted in the `drowned-floor` picture, in its own pixels with it
 # 1932 across (left, top, right, bottom; some run over its edge, where it
@@ -113,8 +114,10 @@ def bed(x, z):
 class Slab:
     """A slab: its rectangle, the height of its middle and how it leans."""
 
-    def __init__(self, rect, top, lean, fate, deep, wet):
+    def __init__(self, rect, top, lean, fate, deep, wet, breaks=None):
         self.rect, self.top, self.lean, self.fate, self.deep, self.wet = rect, top, lean, fate, deep, wet
+        # "shore": in pieces, dry to sunk; "puddle": its middle fallen in.
+        self.breaks = breaks
 
     def height(self, x, z):
         x0, z0, x1, z1 = self.rect
@@ -136,16 +139,20 @@ def laid():
         doorway = z > 29.5 and -28 < x < -14
         if doorway:
             top, most = -0.004 + rng.uniform(-0.002, 0.002), 0.001
+        elif near > -0.45 and min(flooded(*p) for p in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))) < 0.7:
+            slabs.append(Slab((x0, z0, x1, z1), dry_top(x, z), (0.0, 0.0), fate, True, False, "shore"))
+            return
         elif w > 0:
+            if draw > 0.9 and w < 2.8:
+                slabs.append(Slab((x0, z0, x1, z1), -0.03, (0.0, 0.0), fate, True, False, "shore"))
+                return
             if draw < 0.3:
                 return
-            if draw > 0.93 and w < 2.6:
-                top, most = rng.uniform(-0.045, -0.012), 0.012
-            else:
-                top, most = rng.uniform(-0.108, -0.096), 0.005
+            top, most = rng.uniform(-0.108, -0.096), 0.005
         elif near > -0.9 and draw < 0.4:
-            top, most = rng.uniform(-0.044, -0.022), 0.01
-        elif draw > 0.98:
+            top, most = rng.uniform(-0.034, -0.022), 0.007
+        elif draw > 0.973 and foot(x, z) > 1.2:
+            slabs.append(Slab((x0, z0, x1, z1), dry_top(x, z), (0.0, 0.0), fate, True, False, "puddle"))
             return
         else:
             top, most = dry_top(x, z) + rng.uniform(-0.004, 0.004), 0.004 if draw > 0.12 else 0.011
@@ -204,7 +211,7 @@ def outlines(rng, slab):
         a, e = toward(before, c), toward(after, d)
         middle = tuple((s + t) / 2 + 0.25 * (o - (s + t) / 2) * rng.uniform(-1, 1) for s, t, o in zip(a, e, p))
         ring[k:k + 1] = [a, middle, e]
-    elif slab.fate < 0.62:
+    elif slab.fate < 0.5:
         # A bite out of an edge or two.
         cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
         for k in sorted(rng.sample(range(4), rng.randrange(1, 3)), reverse=True):
@@ -214,6 +221,176 @@ def outlines(rng, slab):
                                     for a, e, c in zip(p, q, (cx, cz)))
             ring[k + 1:k + 1] = [on(s - wide, 0), on(s + wide * rng.uniform(-0.6, 0.6), bite), on(s + wide, 0)]
     return [(ring, 0.0)]
+
+
+def cut(ring, at, way, gap):
+    """A convex ring's two sides of a line, `gap` apart."""
+    out = []
+    for side in (1, -1):
+        nx, nz = -way[1] * side, way[0] * side
+        far = lambda p: (p[0] - at[0]) * nx + (p[1] - at[1]) * nz - gap / 2
+        kept = []
+        for p, q in zip(ring, ring[1:] + ring[:1]):
+            a, c = far(p), far(q)
+            if a >= 0:
+                kept.append(p)
+            if (a >= 0) != (c >= 0):
+                t = a / (a - c)
+                kept.append((p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t))
+        out.append(tidy(kept))
+    return [k for k in map(blunted, out) if stout(k)]
+
+
+def stout(ring):
+    """Not a splinter: those have washed away."""
+    if len(ring) < 3:
+        return False
+    round_it = sum(math.dist(p, q) for p, q in zip(ring, ring[1:] + ring[:1]))
+    return abs(area_of(ring)) > max(0.06, 0.036 * round_it ** 2)
+
+
+def blunted(ring):
+    """Its points broken off: no corner sharper than about 55 degrees."""
+    out = []
+    for k, p in enumerate(ring):
+        a, c = ring[k - 1], ring[(k + 1) % len(ring)]
+        la, lc = math.dist(a, p), math.dist(c, p)
+        if min(la, lc) > 0.01 and ((a[0] - p[0]) * (c[0] - p[0]) + (a[1] - p[1]) * (c[1] - p[1])) / (la * lc) > 0.57:
+            back = min(0.16, la * 0.45, lc * 0.45)
+            out += [(p[0] + (q[0] - p[0]) * back / l, p[1] + (q[1] - p[1]) * back / l) for q, l in ((a, la), (c, lc))]
+        else:
+            out.append(p)
+    return tidy(out)
+
+
+def tidy(ring):
+    """Without corners a few centimetres from the last."""
+    out = []
+    for p in ring:
+        if not out or math.dist(p, out[-1]) > 0.06:
+            out.append(p)
+    while len(out) > 1 and math.dist(out[0], out[-1]) <= 0.06:
+        out.pop()
+    return out
+
+
+def area_of(ring):
+    return sum(ring[i - 1][0] * ring[i][1] - ring[i][0] * ring[i - 1][1] for i in range(len(ring))) / 2
+
+
+class Stone:
+    """A piece of a slab as it lies: its ring of (x, z) and its plane."""
+
+    def __init__(self, slab, own, ring, top, lean, middle, wet):
+        self.slab, self.own, self.ring, self.top, self.lean, self.middle, self.wet = slab, own, ring, top, lean, middle, wet
+        self.deep = slab.deep and not wet
+        self.low = min(p[0] for p in ring), min(p[1] for p in ring)
+        self.high = max(p[0] for p in ring), max(p[1] for p in ring)
+
+    def height(self, x, z):
+        return self.top + self.lean[0] * (x - self.middle[0]) + self.lean[1] * (z - self.middle[1])
+
+    def under(self, xs, zs):
+        """Which places are on it, or in the joint about it."""
+        found = np.zeros(np.broadcast(xs, zs).shape, dtype=bool)
+        for ox, oz in ((0, 0), (0.035, 0), (-0.035, 0), (0, 0.035), (0, -0.035)):
+            x, z = xs + ox, zs + oz
+            inside = np.zeros(found.shape, dtype=bool)
+            for p, q in zip(self.ring, self.ring[1:] + self.ring[:1]):
+                if p[1] != q[1]:
+                    inside ^= ((p[1] > z) != (q[1] > z)) & (x < (q[0] - p[0]) * (z - p[1]) / (q[1] - p[1]) + p[0])
+            found |= inside
+        return found
+
+
+def shards(rng, slab):
+    """A slab that has broken: rings with how far each lies from level
+    (its top, its lean) and whether it is drowned."""
+    gap = 0.008
+    x0, z0, x1, z1 = slab.rect
+    ring = [(x0 + gap, z0 + gap), (x1 - gap, z0 + gap), (x1 - gap, z1 - gap), (x0 + gap, z1 - gap)]
+    pieces = []
+    if slab.breaks == "puddle":
+        # Its middle has fallen in, more to one side; its rim is in pieces.
+        cx, cz = x0 + (x1 - x0) * rng.uniform(0.35, 0.65), z0 + (z1 - z0) * rng.uniform(0.35, 0.65)
+        n, first = 7, rng.uniform(0, 1)
+        turns = [2 * math.pi * (k + first + rng.uniform(-0.25, 0.25)) / n for k in range(n)]
+        lopsided = rng.uniform(0, 2 * math.pi)
+        def out(a, share):
+            dx, dz = math.cos(a), math.sin(a)
+            far = min((x1 - gap - cx) / dx if dx > 0 else (x0 + gap - cx) / dx if dx < 0 else 9, (z1 - gap - cz) / dz if dz > 0 else (z0 + gap - cz) / dz if dz < 0 else 9)
+            return cx + dx * far * share, cz + dz * far * share
+        rims = [min(0.86, rng.uniform(0.42, 0.72) + 0.16 * math.cos(a - lopsided)) for a in turns]
+        for k in range(n):
+            a, c = turns[k], turns[(k + 1) % n] + (2 * math.pi if k == n - 1 else 0)
+            corners = [q for q in ring if a < (math.atan2(q[1] - cz, q[0] - cx) - a) % (2 * math.pi) + a < c]
+            corners.sort(key=lambda q: (math.atan2(q[1] - cz, q[0] - cx) - a) % (2 * math.pi))
+            piece = tidy([out(a, rims[k]), out(a + 0.012, 1.0), *corners, out(c - 0.012, 1.0), out(c, rims[(k + 1) % n])])
+            if len(piece) > 2 and abs(area_of(piece)) > 0.02 and rng.random() > 0.12:
+                pieces.append(piece)
+        return [(p, slab.top - rng.choice((0.0, 0.004, 0.012, 0.03)), rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), False) for p in pieces]
+    pieces = [ring]
+    size = max(x1 - x0, z1 - z0)
+    for _ in range(rng.choice((1, 2, 2, 3)) if size > 1.4 else rng.choice((1, 1, 2))):
+        k = max(range(len(pieces)), key=lambda k: abs(area_of(pieces[k])))
+        big = pieces.pop(k)
+        mx, mz = (sum(p[a] for p in big) / len(big) for a in (0, 1))
+        for _ in range(8):
+            a = rng.uniform(0, math.pi)
+            both = cut(big, (mx + rng.uniform(-0.2, 0.2), mz + rng.uniform(-0.2, 0.2)), (math.cos(a), math.sin(a)), rng.uniform(0.01, 0.045))
+            if len(both) == 2:
+                break
+        else:
+            both = [big]
+        pieces += both
+    laid = []
+    for piece in pieces:
+        mx, mz = (sum(p[a] for p in piece) / len(piece) for a in (0, 1))
+        if rng.random() < 0.55:
+            # A corner gone.
+            k = rng.randrange(len(piece))
+            p, a, c = piece[k], piece[k - 1], piece[(k + 1) % len(piece)]
+            t, u = rng.uniform(0.2, 0.5), rng.uniform(0.2, 0.5)
+            piece = piece[:k] + [(p[0] + (a[0] - p[0]) * t, p[1] + (a[1] - p[1]) * t), (p[0] + (c[0] - p[0]) * u, p[1] + (c[1] - p[1]) * u)] + piece[k + 1:]
+            piece = tidy(piece)
+        w = flooded(mx, mz) + rng.uniform(-0.35, 0.35)
+        if w > 0.9 and rng.random() < 0.45:
+            continue
+        # Dry ones hold together; toward the water they turn, tip and sink.
+        loose = max(0.0, min(1.0, (w + 0.7) / 0.9))
+        turn, small = math.radians(rng.uniform(-9, 9)) * loose, 1.0 - 0.05 * loose
+        c, q = math.cos(turn) * small, math.sin(turn) * small
+        drift = rng.uniform(-0.04, 0.04) * loose, rng.uniform(-0.04, 0.04) * loose
+        piece = [(mx + drift[0] + (x - mx) * c - (z - mz) * q, mz + drift[1] + (x - mx) * q + (z - mz) * c) for x, z in piece]
+        if len(piece) < 3:
+            continue
+        reach = max(math.dist(p, (mx, mz)) for p in piece)
+        tip = rng.uniform(0.3, 1.0) * (0.004 + 0.022 * loose) / reach
+        way = rng.uniform(0, 2 * math.pi)
+        if w > 0.75:
+            top, tip, wet = rng.uniform(-0.106, -0.092), tip * 0.3, True
+        else:
+            top, wet = dry_top(mx, mz) - loose * rng.uniform(0.012, 0.052), False
+        laid.append((piece, top, tip * math.cos(way), tip * math.sin(way), wet))
+    return laid
+
+
+def stones(slabs):
+    """Every piece of the southern half's slabs."""
+    rng, laid = random.Random(77), []
+    for own, slab in enumerate(slabs):
+        x0, z0, x1, z1 = slab.rect
+        if slab.breaks is None:
+            laid += [Stone(slab, own, ring, slab.top - lower, slab.lean, ((x0 + x1) / 2, (z0 + z1) / 2), slab.wet) for ring, lower in outlines(rng, slab)]
+            continue
+        for ring, top, a, c, wet in shards(rng, slab):
+            middle = tuple(sum(p[k] for p in ring) / len(ring) for k in (0, 1))
+            most = max(abs(a * (p[0] - middle[0]) + c * (p[1] - middle[1])) for p in ring)
+            if not wet:
+                # Clear of the silt all over: level with it, the two would flicker.
+                top = max(top, max(bed(*p) for p in [*ring, middle]) + most + 0.009)
+            laid.append(Stone(slab, own, ring, min(top, HIGHEST - 0.001 - most), (a, c), middle, wet))
+    return laid
 
 
 def stone(b, ring, height, deep, wet, turned):
@@ -238,12 +415,13 @@ def stone(b, ring, height, deep, wet, turned):
     bm = b.bm
     b.count += 1
     at = lambda p, y: bm.verts.new((s * p[0], -s * p[1], y))
-    rings = [[at(p, height(*p)) for p in inner]]
+    # What is drowned shows its top alone.
+    rings = [[at(p, height(*p)) for p in (ring if wet else inner)]]
     if deep and not wet:
         rings.append([at(p, height(*p) - 0.013) for p in ring])
         rings.append([at(p, BED - 0.03) for p in ring])
-    else:
-        rings.append([at(p, height(*p) - (0.035 if wet else 0.065)) for p in ring])
+    elif not wet:
+        rings.append([at(p, height(*p) - 0.065) for p in ring])
     faces = [bm.faces.new(rings[0])]
     for upper, lower in zip(rings, rings[1:]):
         faces += [bm.faces.new((upper[i], upper[(i + 1) % n], lower[(i + 1) % n], lower[i])) for i in range(n)]
@@ -274,22 +452,24 @@ def silt(b, x0, z0, x1, z1, cell):
 # ------------------------------------------------------------- the table
 
 
-def heights(slabs):
-    """The two planes of the table, from the slabs as they are laid."""
+def heights(laid):
+    """The two planes of the table, from the stones as they are laid."""
     fine = 0.125
     xs = np.arange(-HALF_X, HALF_X + fine / 2, fine)
     zs = np.arange(-HALF_Z, HALF_Z + fine / 2, fine)
     raw = np.array([[bed(x, z) for x in xs] for z in zs])
     on_stone = np.zeros(raw.shape, dtype=bool)
-    for slab in slabs:
-        x0, z0, x1, z1 = slab.rect
+    for piece in laid:
         for s in (1, -1):
-            i = np.flatnonzero((s * xs >= x0) & (s * xs <= x1))
-            j = np.flatnonzero((s * zs >= z0) & (s * zs <= z1))
+            # The northern half is this one turned; along z = 0 they meet.
+            i = np.flatnonzero((s * xs >= piece.low[0] - 0.04) & (s * xs <= piece.high[0] + 0.04))
+            j = np.flatnonzero((s * zs >= piece.low[1] - 0.04) & (s * zs <= piece.high[1] + 0.04))
             if len(i) and len(j):
-                here = slab.height(s * xs[i][None, :], s * zs[j][:, None])
-                raw[np.ix_(j, i)] = np.maximum(raw[np.ix_(j, i)], here)
-                on_stone[np.ix_(j, i)] |= not slab.wet
+                x, z = s * xs[i][None, :], s * zs[j][:, None]
+                on = piece.under(x, z)
+                spot = np.ix_(j, i)
+                raw[spot] = np.where(on, np.maximum(raw[spot], piece.height(x, z)), raw[spot])
+                on_stone[spot] |= on & (not piece.wet)
     # Half a turn leaves it as it is, to the last bit.
     raw = np.maximum(raw, raw[::-1, ::-1])
 
@@ -353,11 +533,11 @@ def shaded_cells(b):
     """Cuts the slabs near what stands on the floor finer, for the shade in
     their corners' colours to be soft."""
     bm = b.bm
-    near = lambda f: f.material_index == STONE and f.normal.z > 0.9 and foot(f.calc_center_median().x, -f.calc_center_median().y) < 2.2
+    near = lambda f: f.material_index == STONE and f.normal.z > 0.9 and foot(f.calc_center_median().x, -f.calc_center_median().y) < 1.7
     for axis, most in ((0, HALF_X), (1, 43.6)):
-        for k in range(round(-most / 0.7), round(most / 0.7) + 1):
-            at = k * 0.7 + 0.013
-            faces = [f for f in bm.faces if near(f) and min(v.co[axis] for v in f.verts) < at - 0.12 and max(v.co[axis] for v in f.verts) > at + 0.12]
+        for k in range(-round(most), round(most) + 1):
+            at = k + 0.013
+            faces = [f for f in bm.faces if near(f) and min(v.co[axis] for v in f.verts) < at - 0.2 and max(v.co[axis] for v in f.verts) > at + 0.2]
             if not faces:
                 continue
             point, way = Vector((0, 0, 0)), Vector((0, 0, 0))
@@ -405,19 +585,17 @@ def dress(obj, rows):
 
 
 def floor():
-    slabs = laid()
-    planes = heights(slabs)
+    LAID[:] = stones(laid())
+    planes = heights(LAID)
     HEIGHTS.write_bytes(b"".join(p.tobytes() for p in planes))
     b = hub.Builder()
     WORN.clear()
     for turned in (False, True):
-        rng = random.Random(77)
-        for k, slab in enumerate(slabs):
-            x0, z0, x1, z1 = slab.rect
-            for ring, lower in outlines(rng, slab):
-                WORN[b.count + 1] = (-x1, -z1, -x0, -z0) if turned else slab.rect, 2 * k + turned
-                stone(b, ring, lambda x, z: slab.height(x, z) - lower, slab.deep, slab.wet, turned)
-    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.45)
+        for piece in LAID:
+            x0, z0, x1, z1 = piece.slab.rect
+            WORN[b.count + 1] = (-x1, -z1, -x0, -z0) if turned else piece.slab.rect, 2 * piece.own + turned
+            stone(b, piece.ring, piece.height, piece.deep, piece.wet, turned)
+    silt(b, -HALF_X - UNDER, -HALF_Z - UNDER, HALF_X + UNDER, HALF_Z + UNDER, 1.6)
     x0, z0, x1, z1 = ROOM
     silt(b, x0, z0, x1, z1, 4.0)
     silt(b, -x1, -z1, -x0, -z0, 4.0)
@@ -463,10 +641,71 @@ def contact(points):
     return np.clip(1.0 - 1.35 * shut / ways, 0.12, 1.0)
 
 
+# How the loose weed lies: a hair over the stone or silt under it.
+WEED_LIFT = 0.006
+
+
+def weed():
+    """Loose weed, roots and leaves: washed up in a line along the shores,
+    thick in the pools' outer corners and at the feet of walls, a leaf here
+    and there in the open where it is fought over. Laid out on the southern
+    half and turned for the northern."""
+    pieces = hub.LIBRARY_SETS["weed"]["pieces"]
+    kinds = {}
+    for name in sorted(pieces):
+        kinds.setdefault(name.split("-")[0], []).append(name)
+    rng = random.Random(4127)
+    placed, spots = [], []
+    tries = 0
+    while len(spots) < 180 and tries < 60000:
+        tries += 1
+        x, z = rng.uniform(-HALF_X + 0.4, HALF_X - 0.4), rng.uniform(0.3, HALF_Z - 0.4)
+        w, near = flooded(x, z), foot(x, z)
+        if near < 0.3 or (z > 24 and -27 < x < -15):
+            continue
+        corner = z > 20 and abs(x) > 33
+        likely = 0.012
+        if -0.9 < w < 0.25:
+            likely = 0.8 if corner else 0.3
+        elif corner and w > 0:
+            likely = 0.3 if near < 2.0 else 0.06
+        elif near < 0.9:
+            likely = 0.12
+        # In drifts, bare between.
+        likely *= max(0.0, 0.5 + 1.3 * noise(x * 0.3, z * 0.3, 9))
+        if rng.random() > likely or any(math.dist((x, z), o) < 0.35 for o in spots):
+            continue
+        spots.append((x, z))
+        kind = rng.choices(("leaf", "strand", "root", "moss"), (5, 4, 3, 2) if likely > 0.03 else (8, 1, 1, 0))[0]
+        name, turn = rng.choice(kinds[kind]), rng.uniform(0, 2 * math.pi)
+        x0, y0, x1, y1 = pieces[name]["rect"]
+        long = rng.uniform(0.2, 0.4) * (1.25 if corner else 1.0)
+        size = [long * side / max(x1 - x0, y1 - y0) for side in (x1 - x0, y1 - y0)]
+        for half_turn in (0.0, math.pi):
+            s = -1 if half_turn else 1
+            a = turn + half_turn
+            right, up = Vector((math.cos(a), math.sin(a), 0)), Vector((-math.sin(a), math.cos(a), 0))
+            placed.append((name, Vector((s * x, -s * z, 0)), Vector((0, 0, 1)), right, up, *size))
+    return placed
+
+
+LAID = []
+
+
+def lies(x, y):
+    """How high a piece of weed lies at a place (Blender x, y)."""
+    x, z = half(x, -y)
+    top = bed(x, z)
+    for piece in LAID:
+        if piece.low[0] - 0.04 < x < piece.high[0] + 0.04 and piece.low[1] - 0.04 < z < piece.high[1] + 0.04 and piece.under(np.array(x), np.array(z)):
+            top = max(top, piece.height(x, z))
+    return top + WEED_LIFT
+
+
 def finish():
     """After the bake: the floor's occlusion is one picture seen from above,
-    `contact`, in place of the bake's. Worker D's loose weed and slate go
-    here, as (sheet, pieces) for the hub's `decal_layer`."""
+    `contact`, in place of the bake's. Returns the loose weed, for the hub's
+    `decal_layer`."""
     wide, deep = HALF_X + UNDER, 43.7
     for image in bpy.data.images:
         if image.name.endswith("-occlusion"):
@@ -485,18 +724,18 @@ def finish():
             for loop in mesh.loops:
                 co = mesh.vertices[loop.vertex_index].co
                 layer[loop.index].uv = (0.5 + 0.5 * co.x / wide, 0.5 + 0.5 * co.y / deep)
-    return []
+    return [("weed", weed())]
 
 
 PARTS = {
     "floor": {
         "design": floor,
         "palette": "drowned-floor",
-        "sets": {"floor": {"set": "drowned-floor", "saturation": 0.8}, "cloth": "yard-ground"},
+        "sets": {"floor": "drowned-floor", "cloth": "yard-ground"},
         "wear": tone,
         "after": dress,
         "occlusion_size": 1024,
         "scatter": finish,
-        "drape": None,
+        "drape": lies,
     },
 }

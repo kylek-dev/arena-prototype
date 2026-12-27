@@ -2173,7 +2173,7 @@ pub(crate) fn build(
     vfx.edges
         .watch(&practice.arena, registry, drawn, &mut vfx.moments);
     build_rest(practice, registry, drawn, view, (dt, now), out, &mut fx);
-    practice.vfx.edges.play(registry, drawn, view, &mut fx, dt);
+    practice.vfx.edges.play(registry, drawn, &view, &mut fx, dt);
     practice.vfx.fx = fx;
 }
 
@@ -2930,7 +2930,15 @@ fn build_rest(
                 && let Some(part) = look.parts.aura
                 && auras < limits.auras
             {
-                if !fx_aura(fx, registry, look, None, view.from_floor(at), (dt, now), place_seed(at)) {
+                if !fx_aura(
+                    fx,
+                    registry,
+                    look,
+                    None,
+                    view.from_floor(at),
+                    (dt, now),
+                    place_seed(at),
+                ) {
                     motes(out, look, &part, (at, 1.0), 0, view, now);
                 }
                 auras += 1;
@@ -2985,7 +2993,11 @@ fn build_rest(
         if burst.age * 1000.0 >= part.duration_ms as f32 {
             return false;
         }
-        let mut ctx = Ctx::at(view.from_floor(burst.at), moments.colors, hash(place_seed(burst.at), 0x7ea2));
+        let mut ctx = Ctx::at(
+            view.from_floor(burst.at),
+            moments.colors,
+            hash(place_seed(burst.at), 0x7ea2),
+        );
         if let Some(radius_mm) = burst.spell.and_then(circle) {
             ctx.radius = radius_mm as f32 / 1000.0;
         }
