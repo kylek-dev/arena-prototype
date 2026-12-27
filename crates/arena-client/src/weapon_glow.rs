@@ -1364,6 +1364,8 @@ pub(crate) struct GlowWake {
     /// Its part's heel and tip.
     pub heel: Vec3,
     pub tip: Vec3,
+    /// The way off its bearer's back, while it lies on it.
+    pub worn: Option<Vec3>,
     /// Across it, toward one edge, and through it (unit lengths).
     pub across: Vec3,
     pub through: Vec3,
@@ -1445,7 +1447,7 @@ fn lamp_way(from: Vec3, feet: Vec3) -> Vec3 {
 pub(crate) fn follow(
     time: Res<Time>,
     mut practice: ResMut<Practice>,
-    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform), Without<GlowLamp>>,
+    mut weapons: Query<(&HeldWeapon, &mut Glowing, &GlobalTransform, &ChildOf), Without<GlowLamp>>,
     mut twins: Query<(&mut Visibility, Option<&mut MeshTag>), Drawn>,
     mut lamps: Query<(&mut SpotLight, &mut GlobalTransform), With<GlowLamp>>,
     bodies: Query<(&FighterVisual, &GlobalTransform), Without<GlowLamp>>,
@@ -1455,7 +1457,7 @@ pub(crate) fn follow(
     let practice = &mut *practice;
     let now = time.elapsed_secs_wrapped();
     practice.vfx.glow_wakes.clear();
-    for (weapon, mut glowing, at) in &mut weapons {
+    for (weapon, mut glowing, at, hung) in &mut weapons {
         let actor = weapon.actor();
         let shown = practice.shows(actor) && crate::shade::look(practice, actor).is_none();
         let wanted = if shown {
@@ -1552,6 +1554,11 @@ pub(crate) fn follow(
             trail: glowing.trail,
             heel,
             tip,
+            worn: feet.filter(|_| weapon.is_worn(hung.parent())).map(|feet| {
+                let away = heel.lerp(tip, 0.5) - feet;
+                // Square to the blade, which may lean.
+                away.with_y(0.0).reject_from(along).normalize_or_zero()
+            }),
             across,
             through: along.cross(across).normalize_or(Vec3::Z),
             studs: placed,
@@ -1578,6 +1585,7 @@ pub(crate) fn shed(
     let on = |origin: Vec3, seed: u32| {
         let mut ctx = Ctx::at(origin, glow.colors, seed);
         ctx.unit = Some(blade.actor);
+        ctx.worn = blade.worn;
         ctx
     };
     let line = |t: f32| blade.heel.lerp(blade.tip, t);
@@ -2048,6 +2056,7 @@ mod tests {
             trail: Trail::default(),
             heel: part.heel + lift,
             tip: part.tip + lift,
+            worn: None,
             across: Vec3::Z,
             through: Vec3::X,
             studs: placed,
@@ -2259,6 +2268,31 @@ mod tests {
             let (still, swung) = (shed_by(id, 0.0), shed_by(id, 12.0));
             assert!(swung >= still * 2 + 2, "{id}: {still} still, {swung} swung");
         }
+    }
+
+    /// Off a blade on a back none of it goes into the body.
+    #[test]
+    fn fog_off_a_worn_blade_stays_out_of_the_back() {
+        let registry = Registry::embedded();
+        let deepest = |worn: Option<Vec3>| {
+            let mut blade = wake(registry, "glow-hoarfrost-creep");
+            blade.worn = worn;
+            let start = blade.heel.x;
+            let mut fx = Fx::new(2_400, 384, 96);
+            let mut deepest = 0.0_f32;
+            for k in 0..90 {
+                let dt = 1.0 / 60.0;
+                fx.update(dt, registry.emitters(), |_, _, _, _| Some(Vec3::ZERO));
+                let now = 1.0 + k as f32 * dt;
+                shed(&mut fx, registry, &blade, (dt, now), Vec3::ZERO);
+                for p in fx.particles() {
+                    deepest = deepest.min(p.position().x - start);
+                }
+            }
+            deepest
+        };
+        let (held, worn) = (deepest(None), deepest(Some(Vec3::X)));
+        assert!(held < -0.02 && worn > -0.001, "{held} held, {worn} worn");
     }
 
     /// Fog lies over the whole way of a swing, not in a tuft where each frame

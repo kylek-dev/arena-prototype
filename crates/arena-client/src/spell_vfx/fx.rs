@@ -159,6 +159,9 @@ pub(crate) struct Ctx {
     pub density: f32,
     /// Fog off a blade (ADR 0200).
     pub fog: Option<Fog>,
+    /// The way off its bearer's back, for what a blade there sheds: it
+    /// slides along the back, and none of it sinks in.
+    pub worn: Option<Vec3>,
 }
 
 /// How fog leaves its blade and goes on.
@@ -170,6 +173,10 @@ pub(crate) struct Fog {
     /// blade swings: the fog is laid over all the way between.
     pub swept: Option<((Vec3, Vec3), f32)>,
 }
+
+/// How far toward the eye what comes off a worn blade is drawn at least (m). In a
+/// hand it may lie behind the blade; on a back that is inside the body.
+const ON_BACK: f32 = 0.01;
 
 /// The share of its bearer's way that fog goes with them, and the longest
 /// step (m) in one frame that is a run and not a leap through space.
@@ -234,6 +241,7 @@ impl Ctx {
             flight: None,
             density: 1.0,
             fog: None,
+            worn: None,
         }
     }
 
@@ -413,6 +421,8 @@ pub(crate) struct Particle {
     light: f32,
     /// Where its bearer stood, for fog, which is drawn after them.
     after: Option<Vec3>,
+    /// Whether it came off a blade on a back ([`ON_BACK`]).
+    worn: bool,
     /// Whether its picture is turned left for right.
     mirrored: bool,
 }
@@ -892,8 +902,16 @@ impl Fx {
             hot: e.hot.resolve(&ctx.colors),
             light: ctx.intensity,
             after: ctx.fog.map(|fog| fog.feet),
+            worn: false,
             mirrored: false,
         };
+        if let Some(out) = ctx.worn {
+            particle.worn = true;
+            for way in [&mut particle.rel, &mut particle.vel] {
+                // `base` is on the blade: what is left of a way in is along it.
+                *way -= out * way.dot(out).min(0.0);
+            }
+        }
         if let Some(fog) = ctx.fog {
             // No two clouds alike: rolled a little and every other one
             // mirrored; torn off by a swing, rolled any way, loose already.
@@ -1354,9 +1372,9 @@ fn noise_origin(seed: u32) -> Vec2 {
     )
 }
 
-/// `at`, brought toward the eye by what `e` asks.
-fn nearer(e: &Emitter, at: Vec3, view: &View) -> Vec3 {
-    at + (view.eye - at).normalize_or_zero() * e.nearer
+/// `at`, brought `by` metres toward the eye.
+fn nearer(by: f32, at: Vec3, view: &View) -> Vec3 {
+    at + (view.eye - at).normalize_or_zero() * by
 }
 
 fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
@@ -1377,7 +1395,15 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     if look.body[3] <= 0.0 {
         return;
     }
-    let mut centre = nearer(e, p.position(), view);
+    let mut centre = nearer(
+        if p.worn {
+            e.nearer.max(ON_BACK)
+        } else {
+            e.nearer
+        },
+        p.position(),
+        view,
+    );
     if e.align == Align::Ground {
         centre.y = centre.y.max(GROUND_LIFT);
     }
@@ -1416,7 +1442,7 @@ fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
     } else {
         lerp(e.spin, 0.5) * d.clock + (d.seed % 628) as f32 / 100.0
     };
-    let mut centre = nearer(e, d.at, view);
+    let mut centre = nearer(e.nearer, d.at, view);
     if e.align == Align::Ground {
         // A mark left behind lies on the floor (which is level, at 0) even
         // when its unit was in the air.

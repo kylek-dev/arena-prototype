@@ -157,6 +157,7 @@ mod tests {
             trail: Trail::default(),
             heel,
             tip: heel + Vec3::Y,
+            worn: None,
             across: Vec3::X,
             through: Vec3::Z,
             studs: [(Vec3::ZERO, Vec3::ZERO); MAX_STUDS],
