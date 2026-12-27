@@ -1,6 +1,7 @@
 //! Bevy presentation adapter for the shared arena rules. DOM integration is
 //! isolated in `platform`; rules remain usable in native headless tests.
 mod aiming;
+mod arena_scene;
 mod anchor_markers;
 mod animation;
 mod animation_lod;
@@ -586,6 +587,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             proving::ProvingPlugin,
             haze::HazePlugin,
             vapour::VapourPlugin,
+            arena_scene::ArenaScenePlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)

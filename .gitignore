@@ -26,6 +26,7 @@
 # Generated UI art masters; the prepared WebP in assets/ui is tracked.
 /assets/ui/source/
 /assets/hub/source/
+/assets/arenas/*/source/
 /assets/vfx/source/
 
 # Game sounds never enter this public repository (ADR 0135): their terms
