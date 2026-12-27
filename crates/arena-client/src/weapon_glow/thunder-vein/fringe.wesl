@@ -34,5 +34,6 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let tint = mix(vec3<f32>(0.10, 0.55, 1.0), vec3<f32>(0.42, 0.16, 1.0), rand(own, 3.0));
     let light = (mix(tint, vec3<f32>(0.85, 0.94, 1.0), smoothstep(0.1, 0.6, bolt.r)) * bolt.r * 4.0
         + tint * bolt.g * bolt.g * 1.2) * burn * fringe.look.x;
-    return vec4<f32>(light, clamp(bolt.g * 0.4 * burn, 0.0, 0.5)) * in.uv_b.x;
+    // (Light alone: a glow that hid the ground would be a dark outline.)
+    return vec4<f32>(light, 0.0) * in.uv_b.x;
 }

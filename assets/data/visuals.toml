@@ -706,8 +706,8 @@ light = { brightness = 0.013, range = 2.3, flicker = 0.25, flicker_rate = 0.9 }
 shed = [{ emit = ["gw-cinder-well", "gw-cinder-curl", "gw-cinder-veil"], fog = true }, { emit = ["gw-cinder-embers"] }]
 
 # Thunder Vein (epic): a storm cloud of blue, white and faint violet
-# round the steel, lit from inside, and # lightning that jumps between it, the blade and the open air. `cards`: six
-# bolts of 24 pieces, jagged paths fixed in the blade's space. `extra`: how
+# round the steel, lit from inside, and lightning that jumps between it, the
+# blade and the open air. `cards`: six bolts of 24 pieces, jagged paths fixed in the blade's space. `extra`: how
 # far a bolt reaches at least and at most (m, on a dagger; mostly near the
 # least), how often it strikes.
 [glows.glow-thunder-vein]
@@ -972,19 +972,19 @@ shape = "line"
 radius = 0.03
 direction = "up"
 cone = 24.0
-rate = 5
-life = [0.5, 0.8]
-speed = [0.15, 0.35]
+rate = 22
+life = [0.6, 0.9]
+speed = [0.08, 0.22]
 gravity = -0.35
 drag = 0.5
 align = "upright"
-size = [0.09, 0.15, 0.2]
+size = [0.12, 0.21, 0.3]
 size_jitter = 0.4
-color = ["ember-1", "obsidian-5", "obsidian-6"]
-hot = "ember-2"
+color = ["stone-4", "stone-5", "stone-5"]
+hot = "stone-6"
 wash = 0.3
-brightness = [1.0, 0.7, 0.6]
-alpha = [0.0, 0.42, 0.28, 0.0]
+brightness = [0.9, 0.95, 0.9]
+alpha = [0.0, 0.95, 0.75, 0.0]
 nearer = -0.09
 
 # What a swing leaves: a smear of heat. It fades before it tears into threads.
@@ -2298,7 +2298,7 @@ shape = "line"
 radius = 0.03
 direction = "random"
 cone = 50.0
-rate = 9
+rate = 7.6
 life = [0.7, 0.9]
 speed = [0.04, 0.12]
 drag = 0.5
@@ -2306,7 +2306,7 @@ gravity = 0.0
 align = "upright"
 size = [0.21, 0.29, 0.35]
 size_jitter = 0.4
-color = ["night-4", "sky-2", "night-3"]
+color = ["night-4", "sky-2", "sky-2"]
 hot = "sky-4"
 wash = 0.35
 brightness = [1.3, 0.75, 0.7]
@@ -2321,7 +2321,7 @@ shape = "line"
 radius = 0.03
 direction = "random"
 cone = 50.0
-rate = 11
+rate = 9.4
 life = [0.7, 0.9]
 speed = [0.04, 0.12]
 drag = 0.5
@@ -2344,7 +2344,7 @@ shape = "line"
 radius = 0.03
 direction = "random"
 cone = 50.0
-rate = 10
+rate = 8.5
 life = [0.7, 0.9]
 speed = [0.04, 0.12]
 drag = 0.5

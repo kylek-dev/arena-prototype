@@ -34,12 +34,17 @@ struct Vertex {
 
 struct VertexOutput {
     @builtin(position) clip: vec4<f32>,
-    // Across the bolt, -1 to 1; how thick its core is of that.
-    @location(0) across: vec2<f32>,
+    // On this piece: along it from its first corner and across it (m).
+    @location(0) at: vec2<f32>,
     // How far along the whole bolt.
     @location(1) far: f32,
     // Its age (0 to 1), how violet, how strong, a number of its own.
     @location(2) @interpolate(flat) now: vec4<f32>,
+    // The lines that part it from the piece before and the one after.
+    @location(3) @interpolate(flat) parts: vec4<f32>,
+    // How long it is; how thick the core is at either end, and how far the
+    // glow reaches (m).
+    @location(4) @interpolate(flat) size: vec4<f32>,
 };
 
 // A bolt's cards: its trunk, then two limbs.
@@ -136,31 +141,58 @@ fn vertex(v: Vertex) -> VertexOutput {
         path = Path(root, root + way * length(trunk.to - trunk.from_) * (0.28 + 0.3 * rand(n, key + 15.0 + limb)), key + 20.0 + limb, 1.0);
         thick = 0.6;
     }
-    // Two neighbors share this corner, so the chain has no seam.
-    let s = (first + v.corner.x * 0.5 + 0.5) / pieces;
+    // This piece, and the corners before and after it.
     let step_ = 1.0 / pieces;
-    let here = (model * vec4<f32>(on(path, s), 1.0)).xyz;
-    let last = (model * vec4<f32>(on(path, max(s - step_, 0.0)), 1.0)).xyz;
-    let next = (model * vec4<f32>(on(path, min(s + step_, 1.0)), 1.0)).xyz;
-    let to_eye = view.world_position - here;
-    let over = cross(next - last, to_eye);
-    // From afar it stays at least about a pixel thick.
-    let pixel = length(to_eye) * 0.0009;
-    // Uneven along the way, and drawn out to a point where it ends in the air.
-    let taper = (1.0 - 0.55 * s * path.free) * (0.75 + 0.5 * rand(first + v.corner.x * 0.5 + 0.5, key + 27.0)) * mix(1.0, smoothstep(1.0, 0.75, s) * 0.9 + 0.1, path.free);
-    let core = max(0.0012 * grown * thick * taper, pixel * 0.7);
-    let wide = max(0.016 * grown * mix(thick, 1.0, 0.4) * taper, core * 4.0);
-    var world = here + over / max(length(over), 1e-7) * v.corner.y * wide;
-    if (age < 0.0 || age > 1.0) { world = here; }
+    let s = first * step_;
+    let p1 = (model * vec4<f32>(on(path, s), 1.0)).xyz;
+    let p2 = (model * vec4<f32>(on(path, s + step_), 1.0)).xyz;
+    let p0 = (model * vec4<f32>(on(path, max(s - step_, 0.0)), 1.0)).xyz;
+    let p3 = (model * vec4<f32>(on(path, min(s + 2.0 * step_, 1.0)), 1.0)).xyz;
+    let far = length(view.world_position - p1);
+    let eye = (view.world_position - p1) / max(far, 1e-4);
+    // As it is seen: x along it, y across.
+    let way = p2 - p1;
+    let seen = way - eye * dot(way, eye);
+    let run = max(length(seen), 1e-5);
+    let x = seen / run;
+    let y = cross(eye, x);
+    // Two pieces part on the line that halves their corner, so none is drawn
+    // twice there and none is missing.
+    var parts = vec4<f32>(0.0);
+    if (first > 0.5) { parts = vec4<f32>(halves(p1 - p0, x, y), parts.zw); }
+    if (first < pieces - 1.5) { parts = vec4<f32>(parts.xy, halves(p3 - p2, x, y)); }
+
+    // From afar it stays at least about a pixel thick, and is dimmer instead.
+    let pixel = far * 0.0009;
+    let full = 0.0012 * grown * thick;
+    let ends = vec2<f32>(taper(s, first, key, path.free), taper(s + step_, first + 1.0, key, path.free)) * full;
+    let cores = max(ends, vec2<f32>(pixel * 0.7));
+    let wide = max(0.016 * grown * mix(thick, 1.0, 0.4), max(cores.x, cores.y) * 4.0);
+    let u = v.corner.x * 0.5 + 0.5;
+    let at = vec2<f32>(mix(-wide, run + wide, u), v.corner.y * wide);
+    var world = p1 + x * at.x + y * at.y + eye * dot(way, eye) * clamp(at.x / run, 0.0, 1.0);
+    if (age < 0.0 || age > 1.0) { world = p1; }
 
     var out: VertexOutput;
     out.clip = view.clip_from_world * vec4<f32>(world, 1.0);
-    out.across = vec2<f32>(v.corner.y, core / wide);
-    out.far = begin + s * select(1.0 - begin, 1.0, thick > 0.9);
-    // Thinner than a pixel, it is dimmer instead.
-    let dim = clamp(0.0012 * grown * thick * taper / core, 0.35, 1.0);
-    out.now = vec4<f32>(age, rand(n, key + 7.0), thick * dim, key);
+    out.at = at;
+    out.far = begin + (s + step_ * u) * select(1.0 - begin, 1.0, thick > 0.9);
+    out.now = vec4<f32>(age, rand(n, key + 7.0), thick * clamp(max(ends.x, ends.y) / max(cores.x, cores.y), 0.35, 1.0), key);
+    out.parts = parts;
+    out.size = vec4<f32>(run, cores, wide);
     return out;
+}
+
+// Uneven along the way, and drawn out to a point where it ends in the air.
+fn taper(s: f32, corner: f32, key: f32, free: f32) -> f32 {
+    return (1.0 - 0.55 * s * free) * (0.75 + 0.5 * rand(corner, key + 27.0)) * mix(1.0, smoothstep(1.0, 0.75, s) * 0.9 + 0.1, free);
+}
+
+// The way halfway between x and `other`, as seen.
+fn halves(other: vec3<f32>, x: vec3<f32>, y: vec3<f32>) -> vec2<f32> {
+    let there = vec2<f32>(dot(other, x), dot(other, y));
+    let both = there / max(length(there), 1e-6) + vec2<f32>(1.0, 0.0);
+    return both / max(length(both), 1e-3);
 }
 
 const BLUE: vec3<f32> = vec3<f32>(0.10, 0.36, 1.0);
@@ -177,12 +209,16 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let left = 1.4 * (1.0 - smoothstep(0.6, 1.0, age));
     let power = (lead + flash + again + 0.12 * step(0.12, age)) * smoothstep(left, left - 0.25, in.far) * in.now.z * step(0.0, age) * step(age, 1.0);
 
-    let off = abs(in.across.x);
-    let core = exp(-pow(off / max(in.across.y, 0.01), 2.0) * 1.2);
+    let before = dot(in.at, in.parts.xy) < 0.0;
+    let after = dot(in.parts.zw, in.parts.zw) > 0.0 && dot(in.at - vec2<f32>(in.size.x, 0.0), in.parts.zw) >= 0.0;
+    if (before || after) { discard; }
+    let along = clamp(in.at.x, 0.0, in.size.x);
+    let away = length(in.at - vec2<f32>(along, 0.0));
+    let off = min(away / in.size.w, 1.0);
+    let core = exp(-pow(away / mix(in.size.y, in.size.z, along / in.size.x), 2.0) * 1.2);
     let halo = pow(1.0 - off, 3.0);
     let hue = mix(BLUE, VIOLET, clamp(in.now.y * 1.3 - 0.4 + 0.4 * in.far, 0.0, 0.9));
     let light = (mix(hue, vec3<f32>(0.86, 0.93, 1.0), 0.85) * core * 6.5 + hue * halo * 1.5) * power;
-    // Only the white core hides what is behind it: a glow that did would stand
-    // as a dark outline round the bolt.
-    return vec4<f32>(light * air.look.x, clamp(core * core * 0.4 * power, 0.0, 0.4));
+    // Light alone: whatever hid the ground would stand as a dark outline.
+    return vec4<f32>(light * air.look.x, 0.0);
 }
