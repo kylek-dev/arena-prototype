@@ -10,6 +10,7 @@ import {
   parseGraphics,
   presetGraphics,
   supportsAntialiasing,
+  weatherOf,
 } from "../../web/src/domain/graphics";
 import { Settings } from "../../web/src/features/settings/Settings";
 import {
@@ -32,8 +33,8 @@ afterEach(() => {
 });
 
 // Values: [samples, detail, bloom, shadows on, antialiasing, shadow quality, occlusion,
-// camera shake %, field of view °].
-const HIGH = [4, 1, 1, 1, 3, 3, 1, 100, 90];
+// camera shake %, field of view °, weather full].
+const HIGH = [4, 1, 1, 1, 3, 3, 1, 100, 90, 1];
 
 it("opens Graphics from settings and applies, persists and resets quality", () => {
   render(<Settings />);
@@ -43,19 +44,19 @@ it("opens Graphics from settings and applies, persists and resets quality", () =
   fireEvent.change(screen.getByLabelText("Anti-aliasing"), {
     target: { value: "off" },
   });
-  expect(readGraphics()).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90]);
-  expect(graphicsValues(loadGraphics(localStorage))).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90, 1]);
+  expect(graphicsValues(loadGraphics(localStorage))).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90, 1]);
   expect((screen.getByLabelText("Preset") as HTMLSelectElement).value).toBe("custom");
   fireEvent.click(screen.getByRole("checkbox", { name: "Bloom" }));
-  expect(readGraphics()).toEqual([1, 1, 0, 1, 0, 3, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 0, 1, 0, 3, 1, 100, 90, 1]);
   expect(loadGraphics(localStorage).bloom).toBe(false);
   fireEvent.change(screen.getByLabelText("Shadows"), {
     target: { value: "off" },
   });
-  expect(readGraphics()).toEqual([1, 1, 0, 0, 0, 0, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 0, 0, 0, 0, 1, 100, 90, 1]);
   expect(loadGraphics(localStorage).shadows).toBe("off");
   fireEvent.click(screen.getByRole("checkbox", { name: "Ambient occlusion" }));
-  expect(readGraphics()).toEqual([1, 1, 0, 0, 0, 0, 0, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 0, 0, 0, 0, 0, 100, 90, 1]);
   fireEvent.click(screen.getByRole("button", { name: "Reset graphics" }));
   expect(loadGraphics(localStorage)).toEqual(defaultGraphics);
   expect(readGraphics()).toEqual(HIGH);
@@ -68,15 +69,15 @@ it("applies each preset in one step, and Ultra keeps MSAA on WebGL2", () => {
     target: { value: "low" },
   });
   expect(graphics.get()).toEqual(presetGraphics("low", undefined));
-  expect(readGraphics()).toEqual([1, 1, 0, 1, 1, 1, 0, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 0, 1, 1, 1, 0, 100, 90, 1]);
   fireEvent.change(screen.getByLabelText("Preset"), {
     target: { value: "medium" },
   });
-  expect(readGraphics()).toEqual([1, 1, 1, 1, 2, 2, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 1, 1, 2, 2, 1, 100, 90, 1]);
   fireEvent.change(screen.getByLabelText("Preset"), {
     target: { value: "ultra" },
   });
-  expect(readGraphics()).toEqual([1, 1, 1, 1, 4, 4, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 1, 1, 4, 4, 1, 100, 90, 1]);
   expect(presetGraphics("ultra", "webgl2").antialiasing).toBe("msaa4");
   expect(presetGraphics("ultra", "webgpu").antialiasing).toBe("taa");
   expect(graphicsPresetOf(presetGraphics("ultra", "webgl2"), "webgl2")).toBe("ultra");
@@ -133,13 +134,13 @@ it("still applies settings when storage fails and shows the failure", () => {
   fireEvent.change(screen.getByLabelText("Anti-aliasing"), {
     target: { value: "off" },
   });
-  expect(readGraphics()).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90]);
+  expect(readGraphics()).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90, 1]);
   expect(screen.getByText(/could not be saved/)).toBeTruthy();
 });
 
 it("keeps the graphics callback separate from combat and rejects invalid updates", () => {
   updateGraphics({ ambientOcclusion: false });
-  const low = [4, 1, 1, 1, 3, 3, 0, 100, 90];
+  const low = [4, 1, 1, 1, 3, 3, 0, 100, 90, 1];
   expect(readGraphics()).toEqual(low);
   // Runtime boundary remains validated even if callers bypass TypeScript.
   updateGraphics({ antialiasing: "invalid" as "off" });
@@ -159,7 +160,7 @@ it("upgrades existing v1 graphics preferences, with the old model detail, withou
     modelDetail: "low",
   });
   localStorage.setItem(GRAPHICS_KEY, old);
-  expect(graphicsValues(loadGraphics(localStorage))).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90]);
+  expect(graphicsValues(loadGraphics(localStorage))).toEqual([1, 1, 1, 1, 0, 3, 1, 100, 90, 1]);
   expect(localStorage.getItem(GRAPHICS_KEY)).toBe(old);
   expect(parseGraphics({ ...defaultGraphics, bloom: null })).toBeNull();
   // Shadows saved as on/off keep that, at the quality shipped then.
@@ -185,7 +186,7 @@ it("sets camera shake, saves it and leaves the preset alone", () => {
   // Nothing is stored as the player's choice until they make one.
   expect(graphics.get().cameraShake).toBeUndefined();
   fireEvent.change(slider, { target: { value: "35" } });
-  expect(readGraphics()).toEqual([...HIGH.slice(0, 7), 35, 90]);
+  expect(readGraphics()).toEqual([...HIGH.slice(0, 7), 35, 90, 1]);
   expect(loadGraphics(localStorage).cameraShake).toBe(35);
   expect((screen.getByLabelText("Preset") as HTMLSelectElement).value).toBe("high");
   fireEvent.change(screen.getByLabelText("Preset"), { target: { value: "low" } });
@@ -226,6 +227,36 @@ it("follows the system's reduced motion setting as it changes", async () => {
     vi.unstubAllGlobals();
     vi.resetModules();
   }
+});
+
+it("sets the weather, saves it, and follows reduced motion until chosen", () => {
+  expect(weatherOf(defaultGraphics, false)).toBe("full");
+  expect(weatherOf(defaultGraphics, true)).toBe("reduced");
+  // Nothing but the rain and the shake follows the system's setting.
+  const [still, moving] = [true, false].map((reduced) => graphicsValues(defaultGraphics, reduced));
+  expect(still.flatMap((value, at) => (value === moving[at] ? [] : [at]))).toEqual([7, 9]);
+  render(<Settings />);
+  fireEvent.click(screen.getByRole("button", { name: "Graphics" }));
+  const select = screen.getByLabelText("Weather") as HTMLSelectElement;
+  expect(select.value).toBe("full");
+  expect(graphics.get().weather).toBeUndefined();
+  fireEvent.change(select, { target: { value: "reduced" } });
+  expect(readGraphics()).toEqual([...HIGH.slice(0, 9), 0]);
+  expect(loadGraphics(localStorage).weather).toBe("reduced");
+  expect((screen.getByLabelText("Preset") as HTMLSelectElement).value).toBe("high");
+  fireEvent.change(screen.getByLabelText("Preset"), { target: { value: "low" } });
+  expect(readGraphics()[9]).toBe(0);
+  for (const weather of ["full", "reduced"] as const)
+    for (const reduced of [false, true])
+      expect(weatherOf({ ...defaultGraphics, weather }, reduced)).toBe(weather);
+  fireEvent.click(screen.getByRole("button", { name: "Reset graphics" }));
+  expect(readGraphics()).toEqual(HIGH);
+  expect(loadGraphics(localStorage).weather).toBeUndefined();
+  // An odd stored value reads as unchosen and keeps the rest.
+  expect(parseGraphics({ ...defaultGraphics, bloom: false, weather: "storm" })).toEqual({
+    ...defaultGraphics,
+    bloom: false,
+  });
 });
 
 it("sets the field of view, 90 degrees until chosen, and resets it", () => {
