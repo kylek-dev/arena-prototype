@@ -3667,6 +3667,50 @@ two models; the cracks are drawn by that script. No other source.
   wrote the script and this entry. AI assistance does not establish exclusive
   rights.
 
+## Class weapons (2026-12-27)
+
+`assets/weapons/<id>/<id>.glb`, held in the right hand's socket:
+
+| Id | Raw model (`Meshy_AI_..._20261227_image-to-3d-texture.glb`) | Concept picture |
+|---|---|---|
+| `necromancer-scythe` | `Necromancer_Scythe`, 360,108 triangles | `6-necromancer-scythe.png` |
+| `tidesinger-bell-staff` | `Tidesinger_Bell_Staff`, 405,662 | `2-tidesinger-bell-staff.png` |
+| `wildkeeper-crook` | `Wildkeeper_Crook`, 441,252 | `3-wildkeeper-crook.png` |
+| `plaguedoctor-vial-cane` | `Plague_Doctor_Cane`, 290,716 | `4-plaguedoctor-vial-cane.png` |
+| `bloodbinder-needle` | `Bloodbinder_Needle`, 261,612 | `5-bloodbinder-needle.png` |
+| `riftcaller-split-staff` | `Riftcaller_Split_Staff`, 185,728 | `7-riftcaller-split-staff.png` |
+
+- **Generated** with Meshy's web agent by the user on 2026-12-27 (Ultra plan,
+  agent credits) from the approved concept pictures, with 4K colour and normal
+  maps and a 2K metal and roughness map. The task ids of the models and of the
+  concept pictures are not recorded here. Same licence terms as the greatsword
+  (Meshy paid-plan output; confirm the terms before shipping). Raw models are
+  kept outside the repository.
+- **Built** by `scripts/weapons/build_class_weapons.py` (one function each, on
+  the shared steps of `weapon_parts.py`) in headless Blender 5.3: set in the
+  hand socket's frame, shafts as thick beside their heads as in the concepts and
+  drawn in to about 52 mm where the hand holds them, about 5,000 triangles with
+  new UVs, colour and normals baked at 2K and halved to 1K. The metal and
+  roughness maps are not used. Changed against the raw model: the scythe's and
+  the split staff's blades are thinned and made anew from their outlines, and
+  the scythe's cloth hangs down the haft; the bell hangs from the crown of the
+  hook, and the hook's bare belt has its neighbour's wood; the needle's loose
+  loop of cord is gone and its eye made whole from one clean quarter; the cane's
+  vial is a quarter narrower, for the concept's proportion.
+- **Glow parts** (ADR 0150): scythe blade; hook and bell; the crook's curl; vial
+  and cage; the needle's blade; both split blades.
+- **Carving maps** (ADR 0209) `assets/textures/infusions/carved-<id>.png` for the
+  three thick ones, by `scripts/weapons/carve_map.py -- WORK.blend HIGH Glow ID`:
+  - bell staff, from the bell's mouth band: HIGH `"high+high Glow"`,
+    `--seat about=y,0,0.136,0.085 y=0.345,0.386 floor=1`
+  - crook, from the inside of the curl: HIGH `high`,
+    `--seat about=x,0.722,-0.004,0.1745 floor=1`
+  - cane, from the glass: HIGH `high`,
+    `--seat about=y,0,0,0.0536 y=0.100,0.296 floor=1`
+- **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.6 (Claude Code)
+  wrote the scripts and this entry. AI assistance does not establish exclusive
+  rights.
+
 ## Shared universal strafe clips (2026-11-14)
 
 `assets/animations/universal-strafes.glb`: two new in-place lateral cycles,

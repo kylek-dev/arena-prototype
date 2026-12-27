@@ -311,6 +311,17 @@ swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 carved = true
 back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
 
+# Built, but no class holds them yet. The class weapons not named here are thin
+# (scythe, needle, split staff): an infusion coats them as a blade.
+[weapons.tidesinger-bell-staff]
+carved = true
+
+[weapons.wildkeeper-crook]
+carved = true
+
+[weapons.plaguedoctor-vial-cane]
+carved = true
+
 # Per class (ADR 0127): `weapon`, the model in hand (served path, built in
 # the hand socket's frame); `swing`, the look each weapon swing (its auto
 # attack, ADR 0099) draws, for a class whose weapon swings; `stance`, how
