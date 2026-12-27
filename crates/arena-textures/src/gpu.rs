@@ -52,14 +52,15 @@ pub fn wanted(path: &Path) -> bool {
     let image = path
         .extension()
         .is_some_and(|e| e == "jpg" || e == "jpeg" || e == "png");
-    let folder = ["characters", "hub", "props", "textures"]
+    let folder = ["arenas", "characters", "hub", "props", "textures"]
         .iter()
         .any(|folder| path.starts_with(folder));
     image
         && folder
-        && !["textures/sky.png", "textures/sky-dusk.png"]
-            .map(Path::new)
-            .contains(&path)
+        && !(path.starts_with("textures")
+            && path
+                .file_stem()
+                .is_some_and(|name| name == "sky" || name.to_string_lossy().starts_with("sky-")))
 }
 
 /// The JSON of a `.gltf` or the first chunk of a `.glb`.
@@ -73,6 +74,18 @@ fn document(path: &Path) -> Result<Value, String> {
         &bytes
     };
     serde_json::from_slice(json).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// `a/b/../c` to `a/c`: an arena map's models share the hub's textures, and
+/// the files are listed by their plain paths.
+fn plain(path: &Path) -> PathBuf {
+    let mut plain = PathBuf::new();
+    for part in path.components() {
+        if part != std::path::Component::ParentDir || !plain.pop() {
+            plain.push(part);
+        }
+    }
+    plain
 }
 
 /// Every image file the materials of the model at `path` use, and as what.
@@ -97,7 +110,7 @@ fn roles_in(path: &Path) -> Result<Vec<(PathBuf, Role)>, String> {
             if let Some(uri) = image.and_then(|image| image["uri"].as_str())
                 && !uri.starts_with("data:")
             {
-                found.push((folder.join(uri), role));
+                found.push((plain(&folder.join(uri)), role));
             }
         }
     }
@@ -374,6 +387,15 @@ mod tests {
         ] {
             std::fs::write(root.join(name), "").unwrap();
         }
+        // A map's model that shares the hub's texture says what it holds.
+        std::fs::create_dir_all(root.join("arenas/a/models")).unwrap();
+        std::fs::write(
+            root.join("arenas/a/models/b.gltf"),
+            r#"{"images":[{"uri":"../../../hub/shared.jpg"}],"textures":[{"source":0}],
+                "materials":[{"normalTexture":{"index":0}}]}"#,
+        )
+        .unwrap();
+        std::fs::write(root.join("hub/shared.jpg"), "").unwrap();
         for name in ["hub/wall-normal.jpg", "hub/wall.jpg", "vfx/sheets.png"] {
             std::fs::write(root.join(name), "").unwrap();
         }
@@ -394,8 +416,9 @@ mod tests {
         assert_eq!(of("hub/textures/b.jpg"), Some(Role::Normal));
         assert_eq!(of("hub/textures/c.png"), Some(Role::Colour));
         assert_eq!(of("hub/wall-normal.jpg"), Some(Role::Normal));
+        assert_eq!(of("hub/shared.jpg"), Some(Role::Normal));
         assert_eq!(of("hub/wall.jpg"), Some(Role::Colour));
-        assert_eq!(found.len(), 5);
+        assert_eq!(found.len(), 6);
         // One image cannot be colour here and occlusion there.
         std::fs::write(models.join("n.gltf"), model("emissiveTexture")).unwrap();
         assert!(plan(&root).is_err());
@@ -406,6 +429,8 @@ mod tests {
     fn the_sky_and_the_spell_sheets_are_read_on_the_cpu() {
         for (path, copy) in [
             ("hub/models/textures/a.jpg", true),
+            ("arenas/a/models/textures/a.jpg", true),
+            ("textures/sky-storm.png", false),
             ("characters/kits/images/b.png", true),
             ("textures/sky.png", false),
             ("textures/sky-dusk.png", false),
