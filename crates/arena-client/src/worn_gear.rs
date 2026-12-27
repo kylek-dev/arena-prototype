@@ -1,5 +1,5 @@
 //! Armor worn on a body: a development switch until armor is in the game
-//! (`?gear=gladiator`, natively `ARENA_GEAR=gladiator`; ADR 0208).
+//! (`?gear=gladiator` or `?gear=nightblade`, natively `ARENA_GEAR`; ADR 0208).
 //!
 //! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
 //! (scripts/gear/export.py): skinned meshes whose joints are named
@@ -101,7 +101,10 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 1] = [("gladiator", &["meshy-human-female", "meshy-human-male"])];
+const SETS: [(&str, &[&str]); 2] = [
+    ("gladiator", &["meshy-human-female", "meshy-human-male"]),
+    ("nightblade", &["meshy-human-female"]),
+];
 
 /// One piece of a set.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -681,6 +684,10 @@ mod tests {
         let one = Wearing::parse("gladiator-chest,gladiator-crown");
         assert_eq!(one.pieces.len(), 1);
         assert_eq!(one.pieces[0].slot, Slot::Chest);
+        let hers = Wearing::parse("nightblade,-shoulders");
+        assert_eq!(hers.pieces.len(), Slot::ALL.len());
+        assert!(hers.pieces.iter().all(|piece| piece.set == "nightblade"));
+        assert_eq!(hers.hidden, Slots::from_iter([Slot::Shoulders]));
         assert_eq!(Wearing::parse(""), Wearing::default());
     }
 

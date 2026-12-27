@@ -48,7 +48,10 @@ on the upper arm drives its ridge into the neck and spins with every roll.
   does, over every clip library. What shows more than 6 mm through the layer over it fails, unless somebody has looked at
   that place: `scripts/gear/gladiator/reviewed.json` lists each one by layers, point, depth and reason, and a new place
   or a deeper one still fails.
-- **In the game only behind a switch:** `?gear=gladiator`, natively `ARENA_GEAR=gladiator`. No class wears it by itself,
+- **A second set, the Nightblade's Hushed Hide** (`scripts/gear/nightblade`, human female only so far): leather and cloth
+  from the same kit, its mask leaves the hair free. `cover.py` finds which cloth another piece hides in every moment of
+  every clip, so that it need not be drawn; `fit_follow.py` fits the plates' shares and lets the hood give with them.
+- **In the game only behind a switch:** `?gear=gladiator` or `?gear=nightblade`, natively `ARENA_GEAR`. No class wears it by itself,
   and it is not in the inventory.
 
 ## Consequences
