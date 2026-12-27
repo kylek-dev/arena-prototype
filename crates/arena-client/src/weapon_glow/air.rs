@@ -1,7 +1,10 @@
-//! Cards in the air round a coated blade (ADR 0200): arcs, a torn disc,
-//! letters. The mesh says only which card a corner is of and where the blade
-//! lies; the infusion's own `air.wesl` sets each card where and how large it
-//! wants it, or folds it away, and draws it. One draw a blade.
+//! Cards round a coated blade (ADR 0200), for small things with a place of
+//! their own in the blade's space: the pieces of Thunder Vein's bolts, the
+//! moons of Wandering Moons. Never a cloud or anything large: a picture that
+//! turns to the camera looks like paper, so an infusion's air is particles let
+//! go into the world (its `shed`). The mesh says only which card a corner is of
+//! and where the blade lies; the infusion's own `air.wesl` sets each card where
+//! and how large it wants it, or folds it away, and draws it. One draw a blade.
 use bevy::{
     asset::RenderAssetUsages,
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
@@ -21,7 +24,7 @@ use crate::spell_vfx::glows::Coat;
 pub(crate) struct AirUniform {
     /// How bright, how many cards; the rest unused.
     look: Vec4,
-    /// The infusion's own numbers.
+    /// The infusion's own numbers; its blade and edges read the same four.
     extra: Vec4,
 }
 

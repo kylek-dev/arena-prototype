@@ -1113,7 +1113,14 @@ Automated tests and native lab films only: no browser was run.
 - Thunder Vein's arcs, Starless Maw over dark ground, and whether the three legendaries stand out;
 - a blade whose light is seen past a leg or arm, and several infused fighters at once (frame rate).
 
-2026-12-25: **four of sixteen built, pending the user's look; the other twelve wait for it.** Infusions with a shape and movement of their own ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), after "infusions are all a very similar effect and style": Crimson Oath, Thunder Vein, Hoarfrost Creep, Starless Maw. To look at:
+2026-12-26: **pending the user's look; Hoarfrost Creep accepted.** All sixteen infusions ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), the air of each made again as particles let go into the world, after the user refused large pictures that turn to the camera. It replaces the two entries of 2026-12-25 on infusions, above and below. To look at:
+- each on a running character in the hub: is its air as full as Hoarfrost Creep's fog, and its own matter;
+- walking round it: nothing flat, nothing that turns with the camera;
+- Thunder Vein's bolts, Wandering Moons without their rings (slim enough?), Ember Temper's one flame;
+- Crimson Oath's thin ropes and dark mist, Scrivened Steel's ink (smooth, not choppy);
+- several infused fighters at once (frame rate).
+
+2026-12-25: **replaced by the entry above.** Was: four of sixteen built, pending the user's look; the other twelve wait for it. Infusions with a shape and movement of their own ([ADR 0200](decisions/0200-each-infusion-its-own-shape.md), BROWSER.md scenario 144), after "infusions are all a very similar effect and style": Crimson Oath, Thunder Vein, Hoarfrost Creep, Starless Maw. To look at:
 - are the four told apart at once at the game's distance, and is that the difference wanted;
 - is any of them too much on a dagger, or too little;
 - Crimson Oath, Thunder Vein and Hoarfrost Creep were made again on 2026-12-25 from source art of their own, after "not the level of quality the homogenous ones were"; the user approved the blood and lightning art from sheets, not yet the looks. Are they now at least as rich as before, close and from the game's camera;

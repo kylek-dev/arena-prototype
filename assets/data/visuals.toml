@@ -325,10 +325,10 @@ swing = "sunwarden-hammer"
 # ---- Weapon glows (ADR 0150) -------------------------------------------
 #
 # A glow is a cosmetic enchantment on a held weapon's blade: the blade made
-# into another matter, mostly dark and rough, its light breaking out in
-# places (ADR 0196), and a large soft light in the air round it, torn by
-# smoke, that has nothing of the blade's outline (ADR 0180); behind a real
-# swing, a brief torn rag of ribbons (drawn like a swing's wake, ADR 0144). Players own them (the economy's
+# into another matter under a painted `coat`, and round it a large body of
+# that matter's own smoke, dust or mist, particles that the blade lets go
+# into the world (`shed`, ADR 0200). Behind a real swing, a brief torn rag of
+# ribbons (drawn like a swing's wake, ADR 0144). Players own them (the economy's
 # catalogue names the same ids, with each one's name and rarity) and wear
 # one per hand. `weapon_glow.rs` draws them. The tints are mirrored in the
 # page's INFUSION_TINTS (web/src/domain/item-icons.ts).
@@ -337,6 +337,24 @@ swing = "sunwarden-hammer"
 # Low preset does not): a look must hold without it. Colours are drawn more
 # saturated than their swatches, for light whitens where it adds up.
 #
+# Every glow has a `coat` and a `halo` of 0 now, so the old shell and aura are
+# not drawn, and their other numbers do nothing: `outer`, `body`, `edge`,
+# `rim`, `veil`, `heart`, `grime`, `halo_width`, `rag`, `cover`, `air`, `torn`,
+# `flow`, `pulse`, `pattern`, `dark` and `drift`. `tint`, `lean` (the color of
+# the light it throws, and of emitters that name `glow`), `trail`, `light` and
+# `shed` still count.
+#
+#   coat        the blade under a painting, and what stands on it
+#               (`Coat` in spell_vfx/glows.rs names every number):
+#               `light`, `edge`, `relief`, `depth` for the blade; `fringe`,
+#               `reach`, `tall`, `long`, `open`, `from` for the sheets on its
+#               edges; `coil` for a liquid. `cards` (0 to 144) and `air`, their
+#               brightness, are for small things with a fixed place in the
+#               blade's own space: Thunder Vein's bolts and Wandering Moons'
+#               moons, no other. Never a cloud: what turns to the camera as one
+#               large picture looks like paper. `extra` is four numbers for
+#               the infusion's own shaders, the blade's and the edges' as well
+#               as the cards': leave it in when the cards go
 #   tint        core: its hottest places; glow: the light's own colour;
 #               accent: its dark, the crust on the blade and the soot in
 #               the air
@@ -393,7 +411,11 @@ swing = "sunwarden-hammer"
 #               `from` to `to` (0 heel, 1 tip; `shape = "line"`), their
 #               `rate` for a 0.6 m blade (more on a longer one); they live
 #               at most 0.9 s and fall at most 0.3 m, so they stay by the
-#               blade and off the legs
+#               blade and off the legs. With `fog = true` a list is the
+#               infusion's air: larger on a longer blade, laid along the whole
+#               way of a swing, drawn after a runner. Usually three emitters,
+#               `-well` and `-curl` behind the blade and a thin `-veil` before
+#               it, then specks
 #   studs       `count` pieces on its edges from `from` to `to`, sides in
 #               turn, leaning `lean` toward the tip: mesh or sprite
 #               emitters (a mesh with `orient = "path"` points out of the edge)
@@ -415,7 +437,9 @@ swing = "sunwarden-hammer"
 
 # Ember Temper (uncommon): steel pulled from the forge too soon, hot in
 # patches, cherry red then black toward the guard, scale cracking off it in
-# flakes; sparks drop from it and soot hangs round it.
+# flakes. One low simulated flame stands on the hot edge; sparks drop from it
+# and thin dark smoke hangs round it. `extra`: which edge is hot (1 or -1), how
+# often a second the flame's 32 pictures are gone through.
 [glows.glow-ember-temper]
 tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
 lean = { toward = "gold-3", by = 0.3 }
@@ -440,8 +464,8 @@ light = { brightness = 0.011, range = 2.2, flicker = 0.3, flicker_rate = 5.0, at
 shed = [{ emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
 
 # Rime Whisper (rare): black ice over the steel, clouded in places and
-# split by old cracks, a cold blue light lying deep in it; fog sinks from
-# it, and chips of ice.
+# split by old cracks, snow packed on one edge; powder snow and driven grains
+# round it. `extra`: which edge the snow is on (over 0 or not); the rest unused.
 [glows.glow-rime-whisper]
 tint = { core = "sky-7", glow = "sky-4", accent = "night-3" }
 lean = { toward = "stone-4", by = 0.4 }
@@ -465,10 +489,10 @@ trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.004, range = 2.1, flicker = 0.15, flicker_rate = 0.8 }
 shed = [{ emit = ["gw-snow-well", "gw-snow-curl", "gw-snow-veil"], fog = true }, { emit = ["gw-snow-grains"], fog = true }]
 
-# Crimson Oath (epic): blood lies on the blade in two heaps, wet and near
-# black, red only where light comes through; between them the steel's own edge
-# is bare. Heavy torn strands hang from the heaps, sag, neck and snap. A swing
-# draws a short sheet of it out behind the blade.
+# Crimson Oath (epic): thin ropes of blood wound round gray steel with glowing
+# signs, near black where thick, red where light comes through. Dark red mist
+# hangs round it and a few beads fall. A swing draws a short sheet of it out
+# behind the blade.
 [glows.glow-crimson-oath]
 tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
 outer = "ember-2"
@@ -495,7 +519,8 @@ shed = [{ emit = ["gw-blood-mist", "gw-blood-wisps", "gw-blood-veil"], fog = tru
 
 # Hollow Star (legendary): a black blade that has come apart along a
 # crooked line, wide at one place; the gap is dark and deep and full of
-# single stars, and splinters of its own iron fall back in.
+# single stars. A dark nebula with gold in it, and small stars, hang round it.
+# `extra`: how much wider the gap is at its widest place; the rest unused.
 [glows.glow-hollow-star]
 tint = { core = "sand-8", glow = "gold-4", accent = "obsidian-1" }
 outer = "gold-2"
@@ -520,8 +545,9 @@ light = { brightness = 0.009, range = 2.4, flicker = 0.5, flicker_rate = 7.0 }
 shed = [{ emit = ["gw-star-well", "gw-star-curl", "gw-star-veil"], fog = true }, { emit = ["gw-star-field"], fog = true }, { emit = ["gw-star-motes"], fog = true }]
 
 # Whetstone Gleam (common): a working edge fresh off a coarse stone, scored
-# and oiled, bright only where the bevel is bare; a filing falls now and
-# then.
+# and oiled, bright only where the bevel is bare; gray grit off the wheel hangs
+# round it with filings that flash, and sparks fly off the edge. `extra`:
+# seconds from one glint along the edge to the next; the rest unused.
 [glows.glow-whetstone-gleam]
 tint = { core = "sky-8", glow = "stone-7", accent = "obsidian-5" }
 lean = { toward = "sand-8", by = 0.5 }
@@ -545,7 +571,8 @@ light = { brightness = 0.001, range = 1.2 }
 shed = [{ emit = ["gw-whet-dust-well", "gw-whet-dust-curl", "gw-whet-dust-veil"], fog = true }, { emit = ["gw-whet-flecks"], fog = true }, { emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.04, to = 0.96 }]
 
 # Adder's Weep (uncommon): bile on metal it has eaten into, thick, dark and
-# wet, a sick light where it is thin; it drips, and its fume sinks.
+# wet, a sick light where it is thin; it drips, and heavy green fume rolls
+# down off it.
 [glows.glow-adders-weep]
 tint = { core = "leaf-6", glow = "leaf-4", accent = "leaf-1" }
 lean = { toward = "ochre-1", by = 0.4 }
@@ -572,7 +599,7 @@ shed = [{ emit = ["gw-venom-drops"], fog = true, from = 0.15, to = 0.8 }, { emit
 
 # Ashen Shroud (uncommon): a blade burnt to charcoal, checked and ash
 # white on its high places, the fire nearly out and alive only down in the
-# cracks; black smoke and falling ash.
+# cracks; thick ash smoke climbs off it with flakes of ash.
 [glows.glow-ashen-shroud]
 tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
 outer = "ember-3"
@@ -598,8 +625,8 @@ light = { brightness = 0.0025, range = 1.4, flicker = 0.4, flicker_rate = 0.5 }
 shed = [{ emit = ["gw-ash-well", "gw-ash-curl", "gw-ash-veil"], fog = true }, { emit = ["gw-ash-flakes"], fog = true }, { emit = ["gw-ashen-dust"] }]
 
 # Scrivened Steel (rare): blackened steel with signs cut deep into it by a bad
-# hand. They light up in turn, as if being written, and die; burnt slivers
-# peel off and hang; ink-dark smoke. `extra`: seconds from row to row, rows
+# hand. They light up in turn, as if being written, and die; ink curls round it
+# as in water, with burning signs that rise in it. `extra`: seconds from row to row, rows
 # from one pen to the next, seconds from white to red.
 [glows.glow-scrivened-steel]
 tint = { core = "gold-6", glow = "gold-4", accent = "obsidian-3" }
@@ -651,8 +678,8 @@ trail = { emit = ["gw-frost-wake"], speed = 7.5 }
 light = { brightness = 0.012, range = 2.4, flicker = 0.2, flicker_rate = 0.6 }
 
 # Cinder Fissure (rare): plates of black basalt that do not fit, lava deep
-# in the cracks between them, skinned over in places; cinders and a hot
-# black smoke.
+# in the cracks between them, skinned over in places; cinders and oily black
+# smoke, red close to the melt.
 [glows.glow-cinder-fissure]
 tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
 lean = { toward = "gold-3", by = 0.15 }
@@ -679,7 +706,8 @@ light = { brightness = 0.013, range = 2.3, flicker = 0.25, flicker_rate = 0.9 }
 shed = [{ emit = ["gw-cinder-well", "gw-cinder-curl", "gw-cinder-veil"], fog = true }, { emit = ["gw-cinder-embers"] }]
 
 # Thunder Vein (epic): a dark storm cloud round the steel, lit from inside, and
-# lightning that jumps between it, the blade and the open air. `extra`: how
+# lightning that jumps between it, the blade and the open air. `cards`: six
+# bolts of 24 pieces, jagged paths fixed in the blade's space. `extra`: how
 # far a bolt reaches at least and at most (m, on a dagger; mostly near the
 # least), how often it strikes.
 [glows.glow-thunder-vein]
@@ -707,7 +735,7 @@ shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well",
 
 # Geodeheart (epic): grey rock grown over the blade and broken open on raw
 # amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
-# violet dust turns about it, full of glittering grains and small crumbs.
+# violet dust hangs about it, full of glittering grains, and grit falls.
 [glows.glow-geodeheart]
 tint = { core = "arcane-6", glow = "arcane-4", accent = "obsidian-7" }
 lean = { toward = "arcane-5", by = 0.2 }
@@ -758,11 +786,10 @@ trail = { emit = ["gw-no-wake"], speed = 7.5 }
 light = { brightness = 0.0075, range = 2.1, flicker = 0.15, flicker_rate = 0.6 }
 shed = [{ emit = ["gw-moon-well", "gw-moon-curl", "gw-moon-veil"], fog = true }, { emit = ["gw-moon-grains"] }]
 
-# Pale Procession (epic): a blade of old bone, a dead green light in its
-# cracks, cold ghost fire in ragged tongues on its edges, and a procession of
-# bowed, hooded shrouds that go round it one way, in low mist. `extra`: seconds
-# a shroud takes to pass, its length (of the blade), how many go at once (the
-# other `cards` are the mist).
+# Pale Procession (epic): a blade of old bone, a dead green light that passes
+# up its cracks, cold ghost fire in ragged tongues on its edges, and ghost mist
+# that rises round it in tall wisps. `extra`: seconds the light takes to pass,
+# how many go up at once; the rest unused.
 [glows.glow-pale-procession]
 tint = { core = "leaf-7", glow = "leaf-4", accent = "leaf-1" }
 lean = { toward = "stone-6", by = 0.3 }
@@ -790,8 +817,9 @@ shed = [{ emit = ["gw-pale-well", "gw-pale-curl", "gw-pale-veil"], fog = true },
 
 # Starless Maw (legendary): gray steel with one small hole in it, no wider
 # than half the blade. The steel round it is drawn in and goes dark, a thin
-# ring of light lies close about it, and dust and crumbs of steel and stone
-# circle in and are gone. A swing leaves a little black dust.
+# ring of light lies close about it, and black smoke and dust are drawn in. A
+# swing leaves a little black dust. `extra`: where the hole is along the blade,
+# how large it is (of half the blade's width); the rest unused.
 [glows.glow-starless-maw]
 tint = { core = "sky-8", glow = "arcane-4", accent = "obsidian-1" }
 lean = { toward = "arcane-5", by = 0.35 }
@@ -815,10 +843,9 @@ light = { brightness = 0.0075, range = 2.1, flicker = 0.45, flicker_rate = 2.0 }
 shed = [{ emit = ["gw-maw-well", "gw-maw-curl", "gw-maw-veil"], fog = true }, { emit = ["gw-maw-ash"], fog = true, from = 0.2, to = 0.62 }]
 
 # Vigil Dawn (legendary): old gilding, scorched and lifting in scraps, and
-# white-gold light breaking out through every crack of it into a body of golden
-# dust, in soft shafts that the dust itself breaks; specks and burning leaf turn
-# in it. `extra`: seconds a swell takes along the blade; the last, how bright
-# the light in the dust is.
+# white-gold light breaking out through every crack of it into a warm golden
+# haze; specks and burning leaf turn in it. `extra`: seconds a swell takes along
+# the blade; the rest unused.
 [glows.glow-vigil-dawn]
 tint = { core = "sand-8", glow = "gold-4", accent = "obsidian-3" }
 lean = { toward = "gold-5", by = 0.35 }
@@ -935,7 +962,7 @@ alpha = [0.0, 1.0, 1.0, 0.0]
 nearer = 0.02
 
 # What has burnt: thin dark smoke. It stays behind a runner and lies along the
-# way of a swing. (The fire itself is on cards, `ember-temper/air.wesl`.)
+# way of a swing. (The flame itself is on the hot edge, `ember-temper/fringe.wesl`.)
 
 [emitters.gw-ember-smoke]
 kind = "particles"
@@ -978,8 +1005,6 @@ alpha = [0.07, 0.03, 0.0]
 dissolve = [0.2, 0.3, 0.45]
 noise_scale = 3.0
 tail_dissolve = 0.35
-
-# Soot curling off it, torn, black against the light.
 
 # Sparks the size of a pinhead off the sign being cut.
 [emitters.gw-script-embers]
@@ -1044,7 +1069,7 @@ hot = "sand-8"
 brightness = [6.0, 3.0, 0.5]
 nearer = 0.02
 
-# Dim motes that rise with Pale Procession's walkers.
+# Dim motes that rise in Pale Procession's mist.
 [emitters.gw-pale-motes]
 kind = "particles"
 sprite = "ember"

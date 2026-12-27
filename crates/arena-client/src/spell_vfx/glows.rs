@@ -335,9 +335,10 @@ pub(crate) struct StudsFile {
 /// deep it looks, each 1 as painted. Then the painted sheets on its edges:
 /// how bright (0: none), how far they reach (1 as made), and in blade widths
 /// how high the painting stands and how long it is, how far the sheets lean
-/// apart (radians), and where they begin along the blade. Then the cards in
-/// the air: how many (0: none) and how bright. `extra` is the infusion's own
-/// shaders'.
+/// apart (radians), and where they begin along the blade. Then the cards round
+/// it, for bolts and moons only: how many (0: none) and how bright; the air is
+/// `shed`. `extra` is the infusion's own shaders': the blade and the edges read
+/// it as well as the cards, so it stays when `cards` goes.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Coat {
@@ -446,7 +447,7 @@ const fn tenth() -> f32 {
     0.1
 }
 
-/// The most cards a coat has (a bolt of lightning is 24, one for each piece).
+/// The most cards a coat has: Thunder Vein's six bolts of 24 pieces each.
 const MAX_CARDS: u8 = 144;
 
 /// `count` orbs circling the blade's line between `from` and `to`, each at

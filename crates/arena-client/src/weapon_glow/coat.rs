@@ -1,6 +1,7 @@
 //! An infusion's coat (ADR 0200): the blade under a painted strip, painted
-//! sheets that stand on its edges, and cards in the air round it. The three
-//! meshes are the same for all; each infusion has its own three shaders in
+//! sheets that stand on its edges and, for two of them, cards round it
+//! ([`super::air`]: bolts, moons). The air of all the others is no part of the
+//! coat but particles (`shed`). The three meshes are the same for all; each infusion has its own three shaders in
 //! `weapon_glow/<infusion>/` and its own paintings,
 //! `textures/infusions/<infusion>-{color,data,fringe,air}.png`, which load
 //! when somebody first wears it. A liquid has ropes round it as well

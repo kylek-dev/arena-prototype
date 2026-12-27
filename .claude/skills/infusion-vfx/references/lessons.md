@@ -24,8 +24,11 @@ From building Hoarfrost Creep and the fifteen after it (ADR 0200). Numbers are w
 
 - `sim_fog.py --name calm --puff SEED --resolution 128 --frames 40 --skip 0`, then `pack_fog.py DIR 2 4`. Mantaflow gas heavier than air. A whole-blade simulation (`--outline`) is for showing the look as a film; the game uses single clouds that it places and moves itself.
 - A puff comes out mushroom-shaped and small unless it is stirred fine and starts as a bent strip. The cell must follow the cloud as it sinks. A round soft window, or the square shows. The outer 8 px of a cell stay empty.
-- Sheets: 2048 px, 4 x 4 cells, channels R heat, G what frays first, B light on it, A cover. 22 MB of graphics memory each, at most 12; each adds about 1 MB to the download. **Reuse one in another colour before making one.**
+- Sheets: 2048 px, 4 x 4 cells, channels R heat, G what frays first, B light on it, A cover. 22 MB of graphics memory each, for every player from the start; each adds about 1 MB to the download. **All 12 places are taken** (`MAX_SHEETS` in `fx_data.rs`). Reuse one in another colour.
+- **Never show a picture twice to fill a sheet.** The shader blends each of the 16 into the next, so a repeated one stands still and then jumps: the smoke looks choppy (Scrivened Steel's ink, from 12 pictures). With fewer than 16, `between()` in `scripts/vfx/pack_air.py` carries the pictures along the way the cloud flows, at even times.
+- `pack_air.py` packs its five sheets under the first seven and keeps those as they are. Run `scripts/vfx/check_sheets.py` after it, and list a new sheet in `visuals.toml` and in both.
 - They come about **ten seconds after the blade** in WebGL2, two to three in WebGPU. A shot before that shows no clouds and is not a bug.
+- **Never one large picture that turns to the camera.** It looks like paper from the front and turns as the camera does. The first air of fifteen infusions was made so and all of it was refused. Many small clouds, let go into the world, are whole from every side.
 - `nearer` below 0 puts a cloud behind the blade on the line of sight: -0.07 for the thick ones, +0.03 for a veil at a third of the alpha. Thick clouds in front hide the blade, and the blade is the point.
 - Fewer and larger is thicker and cheaper: rate 9 with size 0.2 to 0.29 looked like rate 22 with smaller ones, at half the cost.
 - Too faint is the usual first fault: brightness about [2.4, 1.9, 1.3], alpha up to 1. Colours pale, calm, `wash` 0.5; a saturated cloud in a swing reads as paint.
@@ -49,6 +52,8 @@ From building Hoarfrost Creep and the fifteen after it (ADR 0200). Numbers are w
 - **Every derivative and every plain `textureSample` before the first branch.** Browsers refuse them after one; after it use `textureSampleGrad`. Native builds do not complain.
 - WebGL2 allows 16 textures in a stage and the PBR shader uses nearly all. New pictures go into slots the material already has (the data strip sits in the emissive slot, with emission black).
 - WebGL2 also keeps only one directional light. Look at both renderers every time.
+- **`extra` is read by the blade and the edges too**, not only by the cards. When the cards of an infusion go, `extra` stays: without it Ember Temper's flame stood still (`extra.y` is its loops a second) and burned on both edges.
+- A thin thing that must stand in the world (a bolt) is a chain of short pieces along a path in the blade's own space; only its thickness turns to the eye. At least about a pixel thick from afar, and dimmer instead of thinner. Things on roads round the blade take their light from one place in the world, or it turns with the camera.
 - A new shader file must be known to the lab's server and to `infusion_lab/reload.rs`, or saving it changes nothing.
 - One small file an infusion. The old `weapon_glow.wesl` holds all sixteen in 1,500 lines, and a change for one can alter another.
 

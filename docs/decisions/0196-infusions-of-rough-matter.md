@@ -1,6 +1,6 @@
 # ADR 0196: Infusions are rough matter that burns, not neon
 
-Date: 2026-12-24. Status: accepted in principle at the user's request 2026-12-24; the user approved the looks on 2026-12-25 from before/after stills of the native lab; how they look in the game in a browser is still theirs to judge. Replaces how the blade, the trails and what falls off it look in [ADR 0180](0180-infusions-burn-in-soft-air.md). What an infusion is, who owns it and the marked `Glow` part ([ADR 0150](0150-weapon-glows.md)) stay, and so does everything the user settled in ADR 0180: the wide soft light with no bubble round the weapon, no orb on the tip, a body before the blade hides its light.
+Date: 2026-12-24. Status: accepted in principle at the user's request 2026-12-24; the user approved the looks on 2026-12-25 from before/after stills of the native lab; how they look in the game in a browser is still theirs to judge. Superseded in part by [ADR 0200](0200-each-infusion-its-own-shape.md) (2026-12-26): each infusion now has a painted coat and a body of air of its own; the torn soft air, the blades and the bits described below are history, the rules (gritty, no trail at a run) stay. Replaces how the blade, the trails and what falls off it look in [ADR 0180](0180-infusions-burn-in-soft-air.md). What an infusion is, who owns it and the marked `Glow` part ([ADR 0150](0150-weapon-glows.md)) stay, and so does everything the user settled in ADR 0180: the wide soft light with no bubble round the weapon, no orb on the tip, a body before the blade hides its light.
 
 ## Context
 

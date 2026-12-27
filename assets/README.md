@@ -229,7 +229,7 @@ The 22 sounds that `assets/data/ambience.toml` names ([ADR 0199](../docs/decisio
 
 ## Paintings of the other fifteen infusions (2026-12-26)
 
-The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of [ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md): `color` and `data` cover the blade, `fringe` stands on its edges, `air` is on the cards round it. The scripts were written with Claude Opus 5.6 (Claude Code) at the user's request, with fixed seeds where they draw by chance. Repository MIT license, no attribution needed; AI assistance does not establish exclusive rights.
+The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of [ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md): `color` and `data` cover the blade, `fringe` stands on its edges, `air` was made for the space round it (which ones are still used: "The air of the fifteen"). The scripts were written with Claude Opus 5.6 (Claude Code) at the user's request, with fixed seeds where they draw by chance. Repository MIT license, no attribution needed; AI assistance does not establish exclusive rights.
 
 - **Generated pictures:** Meshy text to image or image to image, model nano-banana-2 (Google's Gemini image model), 6 credits each, on the user's account with the user's approval. **30 pictures, 180 credits:** fire 42, liquid 30, spirit 42, stone 36, storm 30. The prompts asked for original matter and no text; they are given in short here and in full, where the maker kept them, in the notes beside the pictures.
 - **Not in Git:** every generated picture, every target picture and the user's reference pictures. They are kept outside the repository.
@@ -239,6 +239,8 @@ The files `assets/textures/infusions/<infusion>-{color,data,fringe,air}.png` of 
 ### The air of the fifteen
 
 The matter that fills the space round each blade (2026-12-26): **simulated or computed by our own scripts in `scripts/vfx/`, no generated picture, no outside art, 0 credits.** "Of before" means that part was kept from the earlier sheet, whose origin stands under the infusion.
+
+Since the evening of 2026-12-26 the air is particles that draw the shared flipbook sheets ("Smokes of the infusions", below), not these files. The game loads two of them: `wandering-moons-air.png` for its three moons, and `thunder-vein-air.png`, which its shader no longer draws. `adders-weep`, `scrivened-steel`, `cinder-fissure` and `thunder-vein` are what `pack_air.py` packs the sheets from.
 
 | File | What | Script | SHA-256 |
 | --- | --- | --- | --- |
@@ -449,7 +451,19 @@ Numbers alone: `whetstone-gleam_strip.py`.
 
 ## Fog of Hoarfrost Creep (2026-12-26)
 
-The last two sheets of `assets/vfx/sheets.png` (SHA-256 of the whole file `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`), `fog-well` and `fog-curl`: clouds of cold smoke solved in Blender 5.3 (`scripts/vfx/sim_fog.py -- --puff 2` and `4`, `--name calm --resolution 128 --frames 40 --skip 0`) and packed by `scripts/vfx/pack_fog.py DIR 2 4`. Original work; the other sheets are unchanged ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)).
+The sixth and seventh sheets of `assets/vfx/sheets.png`, `fog-well` and `fog-curl`: clouds of cold smoke solved in Blender 5.3 (`scripts/vfx/sim_fog.py -- --puff 2` and `4`, `--name calm --resolution 128 --frames 40 --skip 0`) and packed by `scripts/vfx/pack_fog.py DIR 2 4`. Original work ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). All infusions use them, each in its own colors.
+
+## Smokes of the infusions (2026-12-26)
+
+The last five sheets of `assets/vfx/sheets.png`, packed by `scripts/vfx/pack_air.py` from paintings listed under "The air of the fifteen": our own simulations and code, no generated picture, no outside art, 0 credits. The first seven sheets are kept as they were. Written with Claude Opus 5.6 (Claude Code) at the user's request ([ADR 0200](../docs/decisions/0200-each-infusion-its-own-shape.md)). Repository MIT license, no attribution needed.
+
+| Sheet | What | From | Drawn by |
+| --- | --- | --- | --- |
+| `fume` | heavy fume that boils and rolls over | `adders-weep-air.png` | Adder's Weep |
+| `ink-billow` | ink that billows as in water, 10 of its 12 pictures filled in to 16 along the way it flows | `scrivened-steel-air.png` | Scrivened Steel, Hollow Star |
+| `coal-billow` | thick coal smoke | `cinder-fissure-air.png` | Cinder Fissure, Ashen Shroud, Thunder Vein, Starless Maw |
+| `thunderhead` | one storm cloud that swells and frays | `thunder-vein-air.png` | nothing at present |
+| `signs` | three invented signs, written, held and burned away | `scrivened-steel-air.png` | Scrivened Steel |
 
 ## Spell effect textures and shapes (2026-12-17)
 
@@ -470,9 +484,9 @@ downloaded or third-party assets.
   Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
   170 triangles by `render_told.py`, pour (a sheet that runs out and down)
   and mat (a floor strip), both from formulas.
-- **Flipbooks** (`sheets.png`, seven 2048 px sheets stacked (the last two are the fog above), linear data: red
-  heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
-  `84e3f49ef9af2ce461158e4eb3ff8683a032809cc88ef9d8cd3078654f3b2131`): `fire-burst`,
+- **Flipbooks** (`sheets.png`, twelve 2048 px sheets stacked (the sixth and seventh are the fog above, the last five the
+  infusions' smokes above), linear data: red heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
+  `a0e348504d9e571c359e9f598af1acf776d81e52fc0131f5c14248793da76426`): `fire-burst`,
   `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
   (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
   from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in
