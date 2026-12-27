@@ -674,6 +674,8 @@ pub(crate) struct Registry {
     beat: Option<Look>,
     held: Option<String>,
     weapon_tints: WeaponTints,
+    /// The weapon models with a map of their carving.
+    carved: Vec<String>,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
@@ -893,6 +895,9 @@ impl Registry {
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
             weapon_tints: WeaponTints::resolve(&file.held.swing, &file.weapons),
+            carved: (file.weapons.iter().filter(|(_, look)| look.carved))
+                .map(|(name, _)| format!("weapons/{name}.glb"))
+                .collect(),
             held: file.held.default,
         })
     }
@@ -1016,6 +1021,16 @@ impl Registry {
             .get(usize::from(class.index()))
             .and_then(|looks| looks.weapons[0].as_deref())
             .or(self.held.as_deref())
+    }
+
+    /// Whether the weapon model at `path` has a map of its carving.
+    pub(crate) fn is_carved(&self, path: &str) -> bool {
+        self.carved.iter().any(|model| model == path)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn carved_weapons(&self) -> Vec<String> {
+        self.carved.clone()
     }
 
     /// The colours each weapon swings in.

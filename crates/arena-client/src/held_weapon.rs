@@ -456,10 +456,11 @@ mod tests {
             model(registry, Some(Class::Nightblade), Hand::Left)
         );
         assert!(registry.swing(Class::Nightblade).is_some());
-        // The Sunwarden's forge hammer (and its chain) are not made yet:
-        // empty-handed until they are, its swings drawing their hot-iron arcs.
-        assert_eq!(file.classes["sunwarden"].weapon, None);
-        assert_eq!(model(registry, Some(Class::Sunwarden), Hand::Right), None);
+        // The Sunwarden holds its forge hammer; its chain is not made yet.
+        assert_eq!(
+            model(registry, Some(Class::Sunwarden), Hand::Right),
+            Some("weapons/sunwarden-hammer.glb")
+        );
         assert!(registry.swing(Class::Sunwarden).is_some());
         // The Necromancer is a caster with no weapon of its own: it holds
         // nothing and never swings (its Ghouls claw in their own look).

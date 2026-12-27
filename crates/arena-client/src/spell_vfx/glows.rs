@@ -252,6 +252,9 @@ pub(crate) struct GlowFile {
     /// The blade under a painted coat instead of its shell (ADR 0200).
     #[serde(default)]
     pub coat: Option<Coat>,
+    /// The same set into the carving of a weapon that has a map of it.
+    #[serde(default)]
+    pub carved: Option<CarvedFile>,
     /// Orbs circling the blade.
     #[serde(default)]
     pub orbit: Option<OrbitFile>,
@@ -328,6 +331,52 @@ pub(crate) struct StudsFile {
     pub from: f32,
     #[serde(default = "whole")]
     pub to: f32,
+}
+
+/// The infusion set into a weapon's carving (`weapon_glow/carved.rs`) instead
+/// of its coat: how bright its light, how bright what it lights beside it, how
+/// high it stands and how deep it looks; `extra` is its `carved.wesl`'s. And
+/// what rises from the whole head, in place of the glow's own `shed`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CarvedFile {
+    #[serde(default = "one")]
+    pub light: f32,
+    #[serde(default = "one")]
+    pub edge: f32,
+    #[serde(default = "one")]
+    pub relief: f32,
+    #[serde(default = "one")]
+    pub depth: f32,
+    #[serde(default)]
+    pub extra: [f32; 4],
+    #[serde(default)]
+    pub shed: Vec<CarvedShedFile>,
+}
+
+/// Emitters born on a line across the head: `at` how far up it (0 its foot, 1
+/// its top), `spread` how much of its width.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CarvedShedFile {
+    pub emit: Vec<String>,
+    #[serde(default)]
+    pub fog: bool,
+    pub at: f32,
+    #[serde(default = "whole")]
+    pub spread: f32,
+}
+
+/// [`CarvedFile`], resolved.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Carved {
+    pub light: f32,
+    pub edge: f32,
+    pub relief: f32,
+    pub depth: f32,
+    pub extra: [f32; 4],
+    /// Each list's emitters, how far up and how wide, and whether it is fog.
+    pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
 }
 
 /// The blade under a painted coat (`weapon_glow/coat.rs`): how bright the
@@ -609,6 +658,7 @@ pub(crate) struct Glow {
     pub shed: Vec<(Vec<u16>, [f32; 2], bool)>,
     pub studs: Option<Studs>,
     pub coat: Option<Coat>,
+    pub carved: Option<Carved>,
     pub orbit: Option<Orbit>,
     pub strike: Option<Strike>,
 }
@@ -842,41 +892,31 @@ pub(crate) fn check(
     }
 }
 
-/// Checks a glow's light and what it sheds, holds and strikes.
-fn check_more(
+/// Checks the lists of particles a glow sheds, each from and to along its
+/// line.
+fn check_shed(
     at: &str,
-    glow: &GlowFile,
+    lists: Vec<(&Vec<String>, [f32; 2])>,
     emitters: &BTreeMap<String, EmitterFile>,
     errors: &mut Vec<String>,
 ) {
-    if let Some(light) = &glow.light {
-        for (name, value, most) in [
-            ("brightness", light.brightness, MAX_LIGHT),
-            ("range", light.range, MAX_LIGHT_RANGE),
-            ("flicker", light.flicker, 1.0),
-            ("flicker_rate", light.flicker_rate, MAX_FLICKER_RATE),
-            ("at", light.at, 1.0),
-        ] {
-            range(errors, &format!("{at}.light.{name}"), value, 0.0, most);
-        }
-    }
-    if glow.shed.len() > MAX_SHED {
+    if lists.len() > MAX_SHED {
         errors.push(format!(
-            "{PATH}: `{at}.shed` has {} lists; at most {MAX_SHED}",
-            glow.shed.len()
+            "{PATH}: `{at}` has {} lists; at most {MAX_SHED}",
+            lists.len()
         ));
     }
-    for (k, shed) in glow.shed.iter().enumerate() {
-        let at = format!("{at}.shed[{k}]");
+    for (k, (emit, [from, to])) in lists.into_iter().enumerate() {
+        let at = format!("{at}[{k}]");
         check_list(
             &format!("{at}.emit"),
-            &shed.emit,
+            emit,
             &[Kind::Particles],
             emitters,
             errors,
         );
-        check_span(&at, shed.from, shed.to, errors);
-        for name in &shed.emit {
+        check_span(&at, from, to, errors);
+        for name in emit {
             if emitters.get(name).is_some_and(|e| {
                 e.at != fx_data::At::Origin
                     || e.shape != fx_data::Spawn::Line
@@ -903,6 +943,51 @@ fn check_more(
                 ));
             }
         }
+    }
+}
+
+/// Checks a glow's light and what it sheds, holds and strikes.
+fn check_more(
+    at: &str,
+    glow: &GlowFile,
+    emitters: &BTreeMap<String, EmitterFile>,
+    errors: &mut Vec<String>,
+) {
+    if let Some(light) = &glow.light {
+        for (name, value, most) in [
+            ("brightness", light.brightness, MAX_LIGHT),
+            ("range", light.range, MAX_LIGHT_RANGE),
+            ("flicker", light.flicker, 1.0),
+            ("flicker_rate", light.flicker_rate, MAX_FLICKER_RATE),
+            ("at", light.at, 1.0),
+        ] {
+            range(errors, &format!("{at}.light.{name}"), value, 0.0, most);
+        }
+    }
+    let own = glow
+        .shed
+        .iter()
+        .map(|shed| (&shed.emit, [shed.from, shed.to]));
+    check_shed(&format!("{at}.shed"), own.collect(), emitters, errors);
+    if let Some(carved) = &glow.carved {
+        let at = format!("{at}.carved");
+        for (name, value) in [
+            ("light", carved.light),
+            ("edge", carved.edge),
+            ("relief", carved.relief),
+            ("depth", carved.depth),
+        ] {
+            range(errors, &format!("{at}.{name}"), value, 0.0, 10.0);
+        }
+        for value in carved.extra {
+            range(errors, &format!("{at}.extra"), value, -20.0, 20.0);
+        }
+        for shed in &carved.shed {
+            range(errors, &format!("{at}.shed.at"), shed.at, -0.5, 1.5);
+            range(errors, &format!("{at}.shed.spread"), shed.spread, 0.0, 1.5);
+        }
+        let own = carved.shed.iter().map(|shed| (&shed.emit, [0.0, 1.0]));
+        check_shed(&format!("{at}.shed"), own.collect(), emitters, errors);
     }
     if let Some(coat) = &glow.coat {
         for (name, value, low, high) in [
@@ -1060,6 +1145,11 @@ fn lists(glow: &GlowFile) -> impl Iterator<Item = &Vec<String>> {
         .iter()
         .flat_map(|trail| [&trail.emit])
         .chain(glow.shed.iter().map(|shed| &shed.emit))
+        .chain(
+            glow.carved
+                .iter()
+                .flat_map(|carved| carved.shed.iter().map(|shed| &shed.emit)),
+        )
         .chain(glow.studs.iter().map(|studs| &studs.emit))
         .chain(glow.orbit.iter().map(|orbit| &orbit.emit))
         .chain(glow.strike.iter().map(|strike| &strike.emit))
@@ -1135,6 +1225,16 @@ pub(crate) fn resolve(
                     .map(|shed| (ids(&shed.emit), [shed.from, shed.to], shed.fog))
                     .collect(),
                 coat: file.coat,
+                carved: file.carved.as_ref().map(|carved| Carved {
+                    light: carved.light,
+                    edge: carved.edge,
+                    relief: carved.relief,
+                    depth: carved.depth,
+                    extra: carved.extra,
+                    shed: (carved.shed.iter())
+                        .map(|shed| (ids(&shed.emit), [shed.at, shed.spread], shed.fog))
+                        .collect(),
+                }),
                 studs: file.studs.as_ref().map(|studs| Studs {
                     emit: ids(&studs.emit),
                     count: studs.count as usize,

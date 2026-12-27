@@ -23,6 +23,10 @@ pub(crate) struct WeaponLook {
     /// What its swings are drawn in; plain steel when absent.
     #[serde(default)]
     pub swing: Option<FxTint>,
+    /// Whether it has a map of its carving, which infusions are set into
+    /// (`weapon_glow/carved.rs`).
+    #[serde(default)]
+    pub carved: bool,
 }
 
 /// Every weapon's swing colours, linear: core, glow and accent.
@@ -158,6 +162,7 @@ mod tests {
             heel,
             tip: heel + Vec3::Y,
             worn: None,
+            carved: None,
             across: Vec3::X,
             through: Vec3::Z,
             studs: [(Vec3::ZERO, Vec3::ZERO); MAX_STUDS],

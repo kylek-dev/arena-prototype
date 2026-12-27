@@ -20,9 +20,9 @@ export const SOURCES = [
   // Each infusion's own.
   ...readdirSync(path.join(repositoryRoot, GLOWS), { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
-    .flatMap(({ name }) => ["blade", "fringe", "air", "coil"].map((part) => `${GLOWS}/${name}/${part}.wesl`))
-    // Only liquids have ropes, and only a few have cards.
-    .filter((file) => !/\/(coil|air)\.wesl$/.test(file) || existsSync(path.join(repositoryRoot, file))),
+    .flatMap(({ name }) => ["blade", "fringe", "air", "coil", "carved"].map((part) => `${GLOWS}/${name}/${part}.wesl`))
+    // Only liquids have ropes, and only a few have cards or fill a carving.
+    .filter((file) => !/\/(coil|air|carved)\.wesl$/.test(file) || existsSync(path.join(repositoryRoot, file))),
 ];
 const TYPES = { ".png": "image/png", ".jpg": "image/jpeg", ".glb": "model/gltf-binary" };
 const CATALOGUE = "crates/arena-world/src/economy/catalogue.json";

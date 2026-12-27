@@ -981,7 +981,11 @@ mod tests {
             "weapons/glaive.glb#Texture0"
         )));
         // The weapons the classes hold get them too.
-        for held in ["gladiator-greatsword", "moonlit-voidblade", "sunwarden-hammer"] {
+        for held in [
+            "gladiator-greatsword",
+            "moonlit-voidblade",
+            "sunwarden-hammer",
+        ] {
             assert!(is_character_asset(&AssetPath::parse(&format!(
                 "weapons/{held}.glb#Texture0"
             ))));

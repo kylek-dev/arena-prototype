@@ -86,6 +86,12 @@ some!(
     AIRS, embed_airs, "/air.wesl": "hoarfrost-creep" "levin-edge" "thunder-vein" "wandering-moons"
 );
 
+some!(
+    /// The shaders of those that can be set into a weapon's carving
+    /// ([`super::carved`]), by infusion.
+    CARVED, embed_carved, "/carved.wesl": "ember-temper"
+);
+
 /// The infusion of the glow `id`, among [`KINDS`].
 pub(crate) fn kind(id: &str) -> Option<u8> {
     let id = id.strip_prefix("glow-")?;
@@ -93,7 +99,7 @@ pub(crate) fn kind(id: &str) -> Option<u8> {
 }
 
 /// The shaders, for the pipelines: a material names its infusion in its key.
-static SHADERS: OnceLock<Vec<[Option<Handle<Shader>>; 4]>> = OnceLock::new();
+static SHADERS: OnceLock<Vec<[Option<Handle<Shader>>; 5]>> = OnceLock::new();
 
 /// Which of an infusion's shaders.
 #[derive(Clone, Copy)]
@@ -102,6 +108,7 @@ pub(super) enum Of {
     Fringe,
     Air,
     Coil,
+    Carved,
 }
 
 /// How many cards `coat` has of the infusion `kind`: none without a shader to
@@ -126,7 +133,9 @@ pub(super) fn plugin(app: &mut App) {
     embed(app);
     embed_coils(app);
     embed_airs(app);
+    embed_carved(app);
     bevy::shader::load_shader_library!(app, "light.wesl");
+    bevy::shader::load_shader_library!(app, "carving.wesl");
     app.add_plugins((
         MaterialPlugin::<Painted>::default(),
         MaterialPlugin::<Fringe>::default(),
@@ -144,11 +153,11 @@ fn load_shaders(server: Option<Res<AssetServer>>) {
                 .iter()
                 .map(|kind| {
                     let [blade, fringe] = [0, 1].map(|k| Some(server.load(kind.texts[k].embedded)));
-                    let [air, coil] = [AIRS, COILS].map(|all| {
+                    let [air, coil, carved] = [AIRS, COILS, CARVED].map(|all| {
                         let own = all.iter().find(|(id, _)| *id == kind.id);
                         own.map(|(_, text)| server.load(text.embedded))
                     });
-                    [blade, fringe, air, coil]
+                    [blade, fringe, air, coil, carved]
                 })
                 .collect()
         });
