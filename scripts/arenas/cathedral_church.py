@@ -87,21 +87,26 @@ def toned(mesh, loops, shade):
 FOOT_SHADE = (0.3, 1.0)  # heights at which upright stone is cut for it
 
 
-def shade_feet(obj):
+FOOT_FALL = ((-1, 0.42), (0, 0.45), (0.3, 0.66), (1.0, 0.88), (2.0, 1.0))
+
+
+def shade_feet(obj, cuts=FOOT_SHADE, fall=FOOT_FALL):
     """Stone darkens toward the wet floor: 0.45 at it, all its light from
     2 m up. The faces are cut where the shade bends, but not a shaft's."""
     bm = bmesh.new()
     bm.from_mesh(obj.data)
     block = bm.faces.layers.int["block"]
-    for z in FOOT_SHADE:
+    for z in cuts:
         faces = [f for f in bm.faces if f[block] not in ROUND and abs(f.normal.z) < 0.5 and min(v.co.z for v in f.verts) < z - 0.02 and max(v.co.z for v in f.verts) > z + 0.02]
         geometry = list(dict.fromkeys([*faces, *(e for f in faces for e in f.edges), *(v for f in faces for v in f.verts)]))
         if faces:
             bmesh.ops.bisect_plane(bm, geom=geometry, plane_co=(0, 0, z), plane_no=(0, 0, 1), dist=1e-4)
+    # Slivers the cuts and booleans left.
+    bmesh.ops.dissolve_degenerate(bm, dist=1e-4, edges=bm.edges[:])
     bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
     bm.to_mesh(obj.data)
     bm.free()
-    fall = lerp([(-1, 0.42), (0, 0.45), (0.3, 0.66), (1.0, 0.88), (2.0, 1.0)])
+    fall = lerp(fall)
     toned(obj.data, range(len(obj.data.loops)), lambda co: fall(co.z))
 
 
@@ -994,8 +999,30 @@ def lay_west(obj, rows):
 
 # ------------------------------------------------------------------- ruins
 
+# The towers that stand in the flood: centre and half their width.
+TOWERS = ((-84.0, 25.0, 6.0), (-150.0, -46.0, 5.0), (-30.0, 128.0, 5.5))
+
+
+def mound(b, x, y, half, rng):
+    """What fell off a tower, heaped round its foot and out into the water."""
+    slope = [(0.3, 1.5), (2.0, 0.6), (3.6, -0.6)]
+    b.ring([(x - half, y - half), (x + half, y - half), (x + half, y + half), (x - half, y + half)],
+           [(-0.05, -0.6), *reversed(slope), (-0.05, 1.7)], WALL)
+    ground = lerp(slope)
+    for k in range(64):
+        side, along = k % 4, rng.uniform(-half - 2.0, half + 2.0)
+        d = 0.4 + 4.4 * rng.random() ** 1.3
+        size = (rng.uniform(1.3, 3.0), rng.uniform(1.0, 2.0), rng.uniform(0.8, 1.5))
+        out = half + d
+        px, py = ((out, along), (along, out), (-out, along), (along, -out))[side]
+        stone(b, (x + px, y + py, max(ground(d), -0.3) + 0.25 * size[2]), size,
+              (rng.uniform(-0.5, 0.5), rng.uniform(-0.5, 0.5), rng.uniform(-3, 3)), rng.choice((WALL, WALL, DRESSED)), 0)
+
+
 def lay_ruins(obj, rows):
     lay_round(obj, rows)
+    # Wet and black where the flood reaches, with a hard tide line.
+    shade_feet(obj, (2.4, 3.3), ((-1, 0.22), (0, 0.24), (2.4, 0.4), (3.3, 1.0)))
     unseen(obj)
 
 
@@ -1025,7 +1052,7 @@ def ruins():
     stump(4, south, -58, -30, [(-58, 9), (-46, 15), (-37, 22), (-30, 10)], 1.8, [(-39, 2.8, 8, 14.5)])
     stump(5, south, -6, 14, [(-6, 7), (2, 17), (8, 13), (14, 6)], 1.8, [(3, 2.4, 6, 11)])
     # The tower the bell hung in: two walls high, two fallen in.
-    cx, cy, h = -84.0, 25.0, 6.0
+    cx, cy, h = TOWERS[0]
     faces = (Facade((cx, cy - h, 0), X, -Y), Facade((cx + h, cy, 0), Y, X), Facade((cx, cy + h, 0), -X, Y), Facade((cx - h, cy, 0), -Y, -X))
     lines = ([(-6, 47), (-1, 45), (6, 31)], [(-6, 31), (0, 24), (6, 36)], [(-6, 36), (6, 49)], [(-6, 49), (6, 47)])
     for k, (f, line) in enumerate(zip(faces, lines)):
@@ -1035,54 +1062,130 @@ def ruins():
         b.ring([(cx - h, cy - h), (cx + h, cy - h), (cx + h, cy + h), (cx - h, cy + h)],
                [(-0.05, z - 0.2), (0.1, z - 0.2), (0.3, z), (0.3, z + 0.15), (0.0, z + 0.4), (-0.05, z + 0.4)], DRESSED)
     # Two more towers far out, for the fog to take.
-    for k, (x, y, half, peaks) in enumerate(((-150, -46, 5.0, (33, 24, 30, 37)), (-30, 128, 5.5, (27, 38, 34, 22)))):
+    for k, (x, y, half, peaks) in enumerate(((*TOWERS[1], (33, 24, 30, 37)), (*TOWERS[2], (27, 38, 34, 22)))):
         faces = (Facade((x, y - half, 0), X, -Y), Facade((x + half, y, 0), Y, X), Facade((x, y + half, 0), -X, Y), Facade((x - half, y, 0), -Y, -X))
         for n, f in enumerate(faces):
             reach = half if n % 2 == 0 else half - 1.62
             stump(20 + 4 * k + n, f, -reach, reach, [(-reach, peaks[n]), (reach, peaks[(n + 1) % 4])], 1.6)
+    for k, tower in enumerate(TOWERS):
+        mound(b, *tower, random.Random(90 + k))
     return b, solids, 0.0
 
 
 HOLE = (-47.0, -44.5, 47.0, 44.5)
 
 
+# Rings of the flood. Up to OPAQUE it is solid; then it thins out to nothing,
+# before its edge, and the sky's pale foot shows in its place.
+RINGS = (68, 80, 92, 104, 116, 124, 132, 142, 152, 166, 185, 210, 245, 290, 340)
+OPAQUE = 132
+SECTORS = 8
+
+
+def flood_angles():
+    """Even steps, the hole's corners and more at each tower, whose
+    reflection the corners carry."""
+    x0, y0, x1, y1 = HOLE
+    out = {round(2 * math.pi * k / 32, 5) for k in range(32)}
+    keep = [math.atan2(y, x) for x in (x0, x1) for y in (y0, y1)]
+    for x, y, half in TOWERS:
+        a, wide = math.atan2(y, x), half / math.hypot(x, y)
+        keep += [a + wide * k for k in (-2.4, -1.2, -0.6, 0, 0.6, 1.2, 2.4)]
+    return sorted(out | {round(a % (2 * math.pi), 5) for a in keep})
+
+
+def on_hole(a):
+    x0, y0, x1, y1 = HOLE
+    c, s = math.cos(a), math.sin(a)
+    return min(((x1 if c > 0 else x0) / c) if abs(c) > 1e-9 else 1e9, ((y1 if s > 0 else y0) / s) if abs(s) > 1e-9 else 1e9)
+
+
+def flood_ring(bm, radii, angles, close, lift=0.02):
+    """Quads between circles; a radius of None is the hole's edge."""
+    at = lambda a, r: bm.verts.new((*(Vector((math.cos(a), math.sin(a))) * (r or on_hole(a))), lift))
+    grid = [[at(a, r) for a in angles] for r in radii]
+    n = len(angles)
+    return [bm.faces.new((low[k], high[k], high[(k + 1) % n], low[(k + 1) % n]))
+            for low, high in zip(grid, grid[1:]) for k in range(n if close else n - 1)]
+
+
 def horizon():
     """The flood beyond the walls, out into the fog: a sheet with a hole
     where the church stands. A model of its own, so that its size does not
-    take the ruins' share of their baked shading."""
+    take the ruins' share of their baked shading. `lay_flood` adds the far
+    part that fades."""
     b = Builder()
     b.count += 1
-    x0, y0, x1, y1 = HOLE
-    far = 420.0
-    z = 0.02
-    corners = [[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [(-far, -far), (far, -far), (far, far), (-far, far)]]
-    inner, outer = ([b.bm.verts.new((x, y, z)) for x, y in loop] for loop in corners)
-    faces = [b.bm.faces.new((outer[k], outer[(k + 1) % 4], inner[(k + 1) % 4], inner[k])) for k in range(4)]
-    b.tag(faces, GLASS)
+    b.tag(flood_ring(b.bm, (None, *(r for r in RINGS if r <= OPAQUE)), flood_angles(), True), GLASS)
     return b, [], 0.0
 
 
+def flood_tone(co):
+    """Broad patches, and the towers standing on their heads in the water,
+    drawn out toward the church."""
+    tone = 0.86 + 0.16 * mnoise.noise(Vector((co.x * 0.016, co.y * 0.016, 4.0)))
+    away = math.hypot(co.x, co.y)
+    for x, y, half in TOWERS:
+        far = math.hypot(x, y)
+        off = (math.atan2(co.y, co.x) - math.atan2(y, x) + math.pi) % (2 * math.pi) - math.pi
+        across = lerp([(0, 1.0), (1.2, 0.9), (2.4, 0.0)])(min(2.4, abs(off) * far / half))
+        along = lerp([(-60, 0.0), (-14, 0.85), (0, 1.0), (10, 0.8), (22, 0.0)])(min(22, max(-60, away - far)))
+        tone *= 1 - 0.75 * across * along
+    return tone
+
+
 def lay_flood(obj, rows):
-    mesh = obj.data
-    uv = mesh.uv_layers["UVMap"]
-    for loop in mesh.loops:
-        co = mesh.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv = (co.x / 24, co.y / 24)
+    """Its tones, and the far part: opaque at OPAQUE, gone at the last ring.
+    That is cut into sectors, so that each is sorted by its own distance and
+    a spell in the church is drawn over it."""
+    material = obj.data.materials[GLASS]
+    bsdf = next(n for n in material.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    bsdf.inputs["Roughness"].default_value = 0.9
+    bsdf.inputs["Specular IOR Level"].default_value = 0.15
+    fading = material.copy()
+    fading.name = f"{material.name}-far"
+    tree = fading.node_tree
+    tone = tree.nodes.new("ShaderNodeVertexColor")
+    tone.layer_name = "Col"
+    tree.links.new(tone.outputs["Alpha"], next(n for n in tree.nodes if n.type == "BSDF_PRINCIPLED").inputs["Alpha"])
+    fading.surface_render_method = "BLENDED"
+    sheets = [obj.data]
+    angles = flood_angles()
+    for k in range(SECTORS):
+        a0, a1 = (2 * math.pi * j / SECTORS for j in (k, k + 1))
+        bm = bmesh.new()
+        flood_ring(bm, [r for r in RINGS if r >= OPAQUE], [a0, *(a for a in angles if a0 + 1e-3 < a < a1 - 1e-3), a1], False)
+        mesh = bpy.data.meshes.new(f"horizon-far-{k}")
+        bm.to_mesh(mesh)
+        bm.free()
+        mesh.uv_layers.new(name="UVMap")
+        mesh.color_attributes.new("Col", "BYTE_COLOR", "CORNER")
+        # The exporter writes only the active one.
+        mesh.color_attributes.active_color_index = mesh.color_attributes.render_color_index = 0
+        mesh.materials.append(fading)
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new(mesh.name, mesh))
+        sheets.append(mesh)
+    for mesh in sheets:
+        uv, colours = mesh.uv_layers["UVMap"].data, mesh.color_attributes["Col"].data
+        for loop in mesh.loops:
+            co = mesh.vertices[loop.vertex_index].co
+            uv[loop.index].uv = (co.x / 170, co.y / 170)
+            share = min(1.0, max(0.0, (RINGS[-1] - math.hypot(co.x, co.y)) / (RINGS[-1] - OPAQUE)))
+            tone = flood_tone(co)
+            colours[loop.index].color = (tone, tone, tone, share * share * (3 - 2 * share) if mesh is not obj.data else 1.0)
 
 
-def grey_flood(target=None, size=512, seed=6):
-    """Still grey water, tiling: hardly any colour, long low ripples."""
+def grey_flood(target=None, size=256, seed=6):
+    """Still dark water, tiling: broad soft patches and no ripples, which
+    would flicker from afar."""
     rng = np.random.default_rng(seed)
     v, u = (np.mgrid[0:size, 0:size] + 0.5) / size * 2 * np.pi
     height = sum(rng.uniform(0.4, 1.0) / np.hypot(a, c) * np.sin(a * u + c * v + rng.uniform(0, 6.3))
-                 for a, c in rng.integers(-14, 15, (60, 2)) if (a, c) != (0, 0))
+                 for a, c in rng.integers(-4, 5, (24, 2)) if (a, c) != (0, 0))
     height /= height.std()
-    dy, dx = np.gradient(height)
-    normal = np.dstack((-dx * 1.2, -dy * 1.2, np.ones_like(dx)))
-    normal /= np.linalg.norm(normal, axis=2, keepdims=True)
     pixels, normals = np.ones((size, size, 4)), np.ones((size, size, 4))
-    pixels[..., :3] = hub.linear_to_srgb(np.array([0.018, 0.022, 0.027]) * (1 + 0.12 * height)[..., None])
-    normals[..., :3] = normal * 0.5 + 0.5
+    pixels[..., :3] = hub.linear_to_srgb(np.array([0.019, 0.023, 0.028]) * (1 + 0.1 * np.clip(height, -2, 2))[..., None])
+    normals[..., :3] = (0.5, 0.5, 1.0)
     return pixels, normals
 
 

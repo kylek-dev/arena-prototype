@@ -2,6 +2,7 @@
 what stops a body is what is drawn, and nothing else stands in the way.
 Needs NumPy (scripts/check.sh brings it with uv); skipped without."""
 
+import json
 import math
 import sys
 import unittest
@@ -24,7 +25,7 @@ PLACED += [("basket", (x, 0, math.copysign(12.83, z)), 180 if z > 0 else 0) for 
 PLACED += [(name, (0, 0, 0), 0) for name in ("arches", "aisles", "window-wall", "west", "ruins", "horizon")]
 # Triangles in the file, and how often each is drawn.
 MOST = {"column": 7_500, "basket": 2_500, "arches": 16_000, "arches-shadow": 1_500, "aisles": 91_000, "aisles-shadow": 1_000, "window-wall": 56_000,
-        "west": 16_000, "ruins": 24_000, "horizon": 50}
+        "west": 16_000, "ruins": 24_000, "horizon": 2_500}
 
 
 def triangles(name):

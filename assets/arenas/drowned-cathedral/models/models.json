@@ -5,12 +5,12 @@
       17.926,
       88.04
     ],
-    "triangles": 90446,
+    "triangles": 89984,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
         "dressed": 51296,
-        "wall": 36602,
+        "wall": 36140,
         "iron": 1232,
         "plaster": 1152,
         "waterline": 164
@@ -254,12 +254,12 @@
       36.058,
       4.346
     ],
-    "triangles": 7308,
+    "triangles": 7286,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "wall": 1576,
-        "dressed": 5720,
+        "wall": 1562,
+        "dressed": 5712,
         "waterline": 12
       },
       "palette": "minster",
@@ -332,15 +332,15 @@
   },
   "horizon": {
     "size": [
-      840.0,
+      264.0,
       0.0,
-      840.0
+      264.0
     ],
-    "triangles": 8,
+    "triangles": 798,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "glass": 8
+        "glass": 798
       },
       "palette": "minster",
       "texture_sets": {
@@ -355,22 +355,22 @@
     },
     "occlusion": {
       "size": 64,
-      "mean": 1.0
+      "mean": 0.91
     },
     "front": 0.0
   },
   "ruins": {
     "size": [
-      215.0,
-      50.082,
-      191.3
+      220.846,
+      50.775,
+      197.267
     ],
-    "triangles": 20012,
+    "triangles": 22544,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "wall": 8534,
-        "dressed": 11478
+        "dressed": 12094,
+        "wall": 10450
       },
       "palette": "minster",
       "texture_sets": {
@@ -392,7 +392,7 @@
     },
     "occlusion": {
       "size": 512,
-      "mean": 0.765
+      "mean": 0.701
     },
     "front": 0.0
   },
@@ -447,12 +447,12 @@
       37.75,
       69.2
     ],
-    "triangles": 45652,
+    "triangles": 45316,
     "procedural": {
       "script": "scripts/hub/build_procedural_building.py",
       "triangles_by_material": {
-        "dressed": 30438,
         "glass": 151,
+        "dressed": 30102,
         "wall": 14983,
         "waterline": 80
       },
@@ -483,7 +483,7 @@
     },
     "occlusion": {
       "size": 1024,
-      "mean": 0.51
+      "mean": 0.507
     },
     "front": 0.0
   }
