@@ -21,6 +21,7 @@ _rows = PchipInterpolator(np.arange(1, 8), np.vstack([BOWS[1:], 2 * BOWS[6] - BO
 _behind = PchipInterpolator(np.arange(1, 8), np.r_[form.BEHIND[1:], 2 * form.BEHIND[6] - form.BEHIND[5]])
 DOME, PLATES = "guard_dome", ["guard_plate_1", "guard_plate_2", "guard_plate_3"]
 GAP = .0062                   # from a plate's face down to the face of the plate it covers
+TUCK = .0024                  # and its hidden top lies this much deeper, to stay under when the plates slide
 
 
 def rows(sig):
@@ -61,17 +62,28 @@ def sunk(sig, t, depth, pad=0.0):
 HALF = k.RIM_WIDTH / 2
 # and the dome's front and back edges run straight from the ridge to the corner, not hollow
 STRAIGHT = .013
-dome = k.grown(k.Sheet(lambda s, t: surface(3 * s, 2 * t - 1, STRAIGHT * np.sin(np.pi * np.clip((3 * s - 1) / 2, 0, 1) ** 1.7))), HALF)
+
+
+def _dome(s, t):
+    """The ridge runs down to nothing at both its ends, so its rim meets the one of the front (and back) edge there."""
+    s, t = np.broadcast_arrays(np.asarray(s, float), np.asarray(t, float))
+    u = 2 * t - 1
+    s0 = .31 * np.clip((np.abs(u) - .70) / .30, 0, 1.1) ** 2.4
+    sig = 3 * (s0 + (1 - s0) * s)
+    return surface(sig, u, STRAIGHT * np.sin(np.pi * np.clip((sig - 1) / 2, 0, 1) ** 1.7))
+
+
+dome = k.grown(k.Sheet(_dome), HALF)
 
 
 def _plate(i):
-    top, end = 1.55 + i + (.12 if i == 1 else 0), 3.0 + i
+    top, end = 1.70 + i, 3.0 + i
     lap = (2.0 + i - top) / (end - top)
 
     def at(s, t):
         sig = top + s * (end - top)
         wide = .95 + .05 * smooth(s, lap, 1)
-        return sunk(sig, (2 * t - 1) * wide, GAP * (1 - np.clip((s - lap) / (1 - lap), 0, None)))
+        return sunk(sig, (2 * t - 1) * wide, GAP * (1 - np.clip((s - lap) / (1 - lap), 0, None)) + TUCK * np.clip(1 - s / lap, 0, 1))
     sh = k.grown(k.Sheet(at), HALF, top=False)
     sh.lap = lap
     return sh
@@ -79,7 +91,7 @@ def _plate(i):
 
 plates = [_plate(i) for i in (1, 2, 3)]
 LEATHER_FROM, LEATHER_TO = 1.95, 6.62
-_leather_depth = lambda sig: np.interp(sig, [1.95, 2.8, 5.6, 6.0, 6.6], [.0066, .0118, .0118, .0095, .0080])
+_leather_depth = lambda sig: np.interp(sig, [1.95, 2.6, 2.8, 5.6, 6.0, 6.6], [.0066, .0124, .0128, .0128, .0098, .0080])
 
 
 def _backing(s, t):
@@ -187,7 +199,7 @@ def steel_relief(seed, marks, cut=False):
     def relief(p, n, s, t):
         big = fbm(p, .055, 3, 3)
         e = .65 * dents(p, .024, 5) + .35 * dents(p, .011, 6)
-        h = .0011 * big + .0015 * (e - .6) + .00006 * fbm(p, .007, 7, 2)
+        h = .0011 * big + .0015 * (e - .6) + .00016 * (dents(p, .0068, 8) - .6) + .00016 * fbm(p, .009, 7, 3)
         nick, fresh = gouges(p, n, seed, marks)
         h = h + nick
         a = dict(nick=fresh, dish=e, cut=np.zeros(h.shape), lip=np.zeros(h.shape))
@@ -444,17 +456,17 @@ def guard(dense):
     if dense:
         rows_, cols = lin(560), lin(640)
     else:
-        rows_, cols = np.array([0, .14, .26, .33, .40, .49, .58, .67, .76, .85, .93, 1.]), lin(29)
+        rows_, cols = np.array([0, .14, .26, .33, .40, .49, .58, .67, .76, .85, .93, 1.]), np.r_[0, .012, .035, lin(31)[2:-2], .965, .988, 1]
     out.append(k.plate("dome", dome, rows_, cols, relief=steel_relief(1, 26, True) if dense else None,
-                       inner_rows=lin(80) if dense else np.array([0, .3, .5, .75, 1.])))
-    out.append(k.rim("dome_rim", dome, ("back", "bottom", "front", "top"), lin(380) if dense else rows_[[0, 2, 3, 4, 6, 8, 10, 11]],
+                       inner_rows=lin(80) if dense else np.array([0, .14, .26, .33, .40, .55, .76, 1.])))
+    out.append(k.rim("dome_rim", dome, ("back", "bottom", "front", "top"), lin(380) if dense else rows_[[0, 2, 3, 4, 6, 8, 9, 10, 11]],
                      lin(440) if dense else cols, CORNER_DENSE if dense else CORNER_LOW, around=56 if dense else None,
                      relief=bronze_relief if dense else None, pieces=1 if dense else 4))
     for p in out:
         p.carry = {DOME: np.ones(len(p.v))}
     for i, sh in enumerate(plates):
         r = lin(170) if dense else np.array([0, sh.lap, (1 + sh.lap) / 2, 1.])
-        c = lin(620) if dense else lin(23)
+        c = lin(620) if dense else lin(25)
         a = k.plate(f"plate_{i + 1}", sh, r, c, relief=steel_relief(5 + i, 7) if dense else None,
                     inner_rows=lin(30) if dense else np.array([0, 1.]), shown=(sh.lap * .75, 1))
         b = k.rim(f"plate_{i + 1}_rim", sh, ("back", "bottom", "front"), lin(160) if dense else r[1:] * 1.0, lin(430) if dense else c,

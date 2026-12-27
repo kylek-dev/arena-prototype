@@ -16,6 +16,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kitpose
+from gearlib import use_gpu
 from kitpose import Kit, G2B
 
 job = json.load(open(sys.argv[sys.argv.index("--") + 1]))
@@ -174,7 +175,7 @@ def worn(d, M):
 def stage():
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.device = "CPU"
+    use_gpu(sc)
     sc.cycles.samples = job.get("samples", 48)
     sc.cycles.use_denoising = True
     sc.cycles.denoiser = "OPENIMAGEDENOISE"

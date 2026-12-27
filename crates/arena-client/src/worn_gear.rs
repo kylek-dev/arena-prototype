@@ -44,8 +44,9 @@ struct Extras {
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 struct Follow {
     bone: String,
-    /// Its share of the bone's swing round the model's axes.
-    gains: Vec3,
+    /// Its share of the bone's swing round the model's axes: three for turns
+    /// the positive way, three for the other.
+    gains: [f32; 6],
     /// From and to how many degrees of swing it comes to take all of it.
     whole: Option<[f32; 2]>,
     /// The bone's rotation at rest and its length's direction, in its space.
@@ -73,22 +74,23 @@ pub(crate) struct Follower {
 }
 
 impl Follow {
-    /// Its share of a swing of `angle` radians round each axis: a raised arm
+    /// Its share of a `swing` in the model's axes round each: a raised arm
     /// takes its plates along whole (`shared` in scripts/gear/kitpose.py).
-    fn share(&self, angle: f32) -> Vec3 {
+    fn share(&self, swing: Vec3) -> Vec3 {
+        let [x, y, z, nx, ny, nz] = self.gains;
+        let gains = Vec3::select(swing.cmpge(Vec3::ZERO), Vec3::new(x, y, z), Vec3::new(nx, ny, nz));
         let Some([from, to]) = self.whole else {
-            return self.gains;
+            return gains;
         };
-        let x = ((angle.to_degrees() - from) / (to - from)).clamp(0.0, 1.0);
-        self.gains
-            .lerp(self.gains.max(Vec3::ONE), x * x * (3.0 - 2.0 * x))
+        let x = ((swing.length().to_degrees() - from) / (to - from)).clamp(0.0, 1.0);
+        gains.lerp(gains.max(Vec3::ONE), x * x * (3.0 - 2.0 * x))
     }
 
     /// The joint's rotation in the bone's parent when the bone stands at
     /// `now` there.
     fn rotation(&self, now: Quat) -> Quat {
         let swing = swing(self.rest, now, self.axis);
-        let turn = Quat::from_scaled_axis(self.basis * swing * self.share(swing.length()));
+        let turn = Quat::from_scaled_axis(self.basis * swing * self.share(self.basis * swing));
         (self.basis.inverse() * turn).normalize()
     }
 }
@@ -252,10 +254,10 @@ mod tests {
         a.angle_between(b) < 1e-3
     }
 
-    fn arm(gains: Vec3) -> Follow {
+    fn arm(there: Vec3, back: Vec3) -> Follow {
         Follow {
             bone: "upperarm_r".into(),
-            gains,
+            gains: [there.x, there.y, there.z, back.x, back.y, back.z],
             whole: Some([95.0, 135.0]),
             rest: Quat::from_rotation_y(0.3) * Quat::from_rotation_x(0.8),
             axis: Vec3::Y,
@@ -272,7 +274,7 @@ mod tests {
 
     #[test]
     fn a_plate_does_not_roll_with_the_arm() {
-        let plate = arm(Vec3::ONE);
+        let plate = arm(Vec3::ONE, Vec3::ONE);
         let rolled = plate.rest * Quat::from_axis_angle(plate.axis, 1.4);
         assert!(near(plate.rotation(rolled), plate.basis.inverse()));
         assert!(near(plate.rotation(-plate.rest), plate.basis.inverse()));
@@ -280,7 +282,8 @@ mod tests {
 
     #[test]
     fn a_plate_takes_its_share_of_the_swing_round_each_axis_of_the_model() {
-        let plate = arm(Vec3::new(0.5, 1.0, 0.0));
+        let there = Vec3::new(0.5, 1.0, 0.0);
+        let plate = arm(there, there);
         // The arm swings forward by 0.6 round the model's x axis, then sideways.
         for (axis, share) in [(Vec3::X, 0.5), (Vec3::Z, 0.0)] {
             // An axis square to the arm, so that all of it is swing.
@@ -288,16 +291,17 @@ mod tests {
             let square = axis.reject_from(along).normalize();
             let turn = plate.basis.inverse() * Quat::from_axis_angle(square, 0.6) * plate.basis;
             let model = plate.basis * plate.rotation(turn * plate.rest);
-            let wanted = Quat::from_scaled_axis(square * 0.6 * plate.gains);
+            let wanted = Quat::from_scaled_axis(square * 0.6 * there);
             assert!(near(model, wanted), "{axis} {share}: {model} {wanted}");
         }
     }
 
     #[test]
     fn a_raised_arm_takes_its_plate_along() {
-        let plate = arm(Vec3::splat(0.5));
-        assert_eq!(plate.share(1.0), Vec3::splat(0.5));
-        assert_eq!(plate.share(2.5), Vec3::ONE);
+        let plate = arm(Vec3::splat(0.5), Vec3::splat(0.2));
+        assert_eq!(plate.share(Vec3::X), Vec3::splat(0.5));
+        assert_eq!(plate.share(Vec3::NEG_X), Vec3::new(0.2, 0.5, 0.5));
+        assert_eq!(plate.share(Vec3::X * 2.5), Vec3::ONE);
     }
 
     /// The shipped files hold what `fit` needs, for each kit named here.

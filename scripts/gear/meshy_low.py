@@ -11,6 +11,9 @@ import sys
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gearlib import use_gpu
+
 ap = argparse.ArgumentParser()
 ap.add_argument("model"); ap.add_argument("out")
 ap.add_argument("--tris", type=int, required=True)
@@ -43,7 +46,8 @@ bpy.ops.object.modifier_apply(modifier="d")
 low.data.shade_smooth()
 print("low", tris(low))
 sc = bpy.context.scene
-sc.render.engine, sc.cycles.device = "CYCLES", "CPU"
+sc.render.engine = "CYCLES"
+use_gpu(sc)
 sc.cycles.use_denoising = False
 sc.world = bpy.data.worlds.new("w")
 src = dense.data.materials[0]

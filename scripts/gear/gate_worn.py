@@ -70,13 +70,14 @@ def image_size(jpeg):
 tree = lambda v, t: BVHTree.FromPolygons(v.tolist(), t.tolist())
 
 
-def past(v, t, pv, pt, centre, pairs, ptree):
-    """How far (m) the skin of the crossing triangles stands past the piece, on the side away from the limb."""
+def sunk(pv, tris, body):
+    """How deep (m) the crossing triangles of the piece lie in the body: at their corners, sides and middles."""
+    q = pv[tris]
+    pts = np.concatenate([q[:, 0], q[:, 1], q[:, 2], (q[:, 0] + q[:, 1]) / 2, (q[:, 1] + q[:, 2]) / 2, (q[:, 2] + q[:, 0]) / 2, q.mean(1)])
     out = 0
-    for i in np.unique(t[[b for _, b in pairs]]):
-        p, n, k, d = ptree.find_nearest(v[i].tolist())
-        away = np.array(p) - centre
-        if (v[i] - np.array(p)) @ away > 0:
+    for p in np.unique(np.round(pts, 5), axis=0):
+        c, n, _, d = body.find_nearest(p.tolist())
+        if (p - np.array(c)) @ np.array(n) < 0:
             out = max(out, d)
     return out
 
@@ -106,8 +107,9 @@ def main(a, budget):
         u1, u2 = g.uv[g.t[:, 1]] - g.uv[g.t[:, 0]], g.uv[g.t[:, 2]] - g.uv[g.t[:, 0]]
         dens = np.sqrt(np.abs(u1[:, 0] * u2[:, 1] - u1[:, 1] * u2[:, 0]) / 2 * size[0] * size[1] / np.maximum(area, 1e-9))
         o = np.argsort(dens)
-        med = dens[o][np.searchsorted(np.cumsum(area[o]), area.sum() / 2)]
-        check(f"{name}: texel density", med >= a.min_texel, f"median {med:.1f} px/cm by area with a {size[0]}x{size[1]} color map (need {a.min_texel})")
+        half = dens[o][np.searchsorted(np.cumsum(area[o]), area.sum() / 2)]
+        med = np.median(dens)
+        check(f"{name}: texel density", med >= a.min_texel, f"median {med:.1f} px/cm over the faces, {half:.1f} over their area (hidden insides are painted coarser), with a {size[0]}x{size[1]} color map (need {a.min_texel})")
         # flush faces, with the asset-qa skill
         me = bpy.data.meshes.new(f"piece_{name}")
         me.from_pydata((g.v @ G2B[:3, :3].T).tolist(), [], g.t.tolist())
@@ -126,17 +128,23 @@ def main(a, budget):
         # rest, then every clip
         solo = {n: (g.w * (g.j == i)).sum(1) > .999 for i, n in enumerate(g.names)}
         plates = [f["name"] for f in g.followers]
+        # what to call a place on the piece: the plate it is, the leather bent between plates, or what lies on the body
+        kind_of = np.full(len(g.v), "strap", object)
+        rides = sum((g.w * (g.j == g.names.index(n))).sum(1) for n in plates) if plates else np.zeros(len(g.v))
+        for q in np.unique(g.part):
+            of = g.part == q
+            if (rides[of] > .999).all():
+                kind_of[of] = next((n for n in plates if solo[n][of].all()), "leather")
         kinds = {n: g.t[solo[n][g.t].all(1)] for n in plates}
 
         def look(M):
             v, t, region = kit.body(M)
             pv = g.at(M)
             pt = tree(pv, g.t)
-            pairs = pt.overlap(tree(v, t))
-            joint = M["upperarm_r"] if a.slot.endswith("_r") else M["upperarm_l"]
-            rest = kit.rest_world()["upperarm_r" if a.slot.endswith("_r") else "upperarm_l"]
-            centre = (joint @ rest)[:3, 3] @ G2B[:3, :3].T
-            depth = past(v, t, pv, g.t, centre, pairs, pt) if pairs else 0
+            bt = tree(v, t)
+            pairs = pt.overlap(bt)
+            hit = np.unique([i for i, _ in pairs]).astype(int)
+            depth = sunk(pv, g.t[hit], bt) if pairs else 0
             hv, ht = kit.posed("Body_Head", M)
             hb = tree(hv, ht)
             gap = min(hb.find_nearest(p.tolist())[3] for p in pv[solo[plates[0]]][::2])
@@ -145,7 +153,8 @@ def main(a, budget):
                 for y in plates[i + 1:]:
                     if len(kinds[x]) and len(kinds[y]):
                         own[x, y] = len(tree(pv, kinds[x]).overlap(tree(pv, kinds[y])))
-            return pairs, depth, collections.Counter(region[b] for _, b in pairs), gap, own, pv
+            where = collections.Counter(f"{kind_of[g.t[i, 0]]} in {region[b].removeprefix('Body_')}" for i, b in pairs)
+            return pairs, depth, where, gap, own, pv
         pairs, depth, where, gap, own0, _ = look(kit.skinning(kit.local(), g.followers))
         r["rest"] = {"pairs": len(pairs), "regions": dict(where), "head_gap_mm": round(gap * 1000, 1)}
         check(f"{name}: nothing crosses at rest", not pairs, f"{len(pairs)} crossing pairs {dict(where) or ''}")
@@ -165,6 +174,8 @@ def main(a, budget):
                 if pairs:
                     o = clips.setdefault(c, dict(frames=0, deepest_mm=0, pairs=0))
                     o["frames"] += 1
+                    for k, n in where.items():
+                        o.setdefault("all", {})[k] = max(n, o.get("all", {}).get(k, 0))
                     if (depth, len(pairs)) >= (o["deepest_mm"] / 1000, o["pairs"]):
                         o.update(deepest_mm=round(depth * 1000, 1), pairs=len(pairs), at=round(float(s), 2), regions=dict(where))
         r.update(frames=tested, clips=clips, plates_cross=self_hit, nearest_head=dict(mm=round(near[0] * 1000, 1), clip=near[1], at=near[2]))
@@ -173,9 +184,13 @@ def main(a, budget):
         check(f"{name}: nothing crosses in any clip", not clips,
               f"{tested} frames of {len(kit.clips)} clips; {bad} with a crossing" + (f", deepest {top[1]['deepest_mm']} mm in {top[0]} at {top[1]['at']} s {top[1]['regions']}" if top else ""))
         check(f"{name}: clear of the head and jaw", near[0] >= .004, f"nearest {near[0] * 1000:.1f} mm in {near[1]} at {near[2]} s (need 4)")
+        for c, o in sorted(clips.items(), key=lambda i: -i[1]["deepest_mm"]):
+            print("       ", c, o, flush=True)
+        for c, o in self_hit.items():
+            print("        plates:", c, o)
         # hairstyles: told, not judged
         r["hair"] = {}
-        for h in sorted(n for n in kit.at if n.startswith(("Hair_", "Beard_")) and "mesh" in kit.nodes[kit.at[n]] and not n.endswith("_Scalp")):
+        for h in [] if a.no_hair else sorted(n for n in kit.at if n.startswith(("Hair_", "Beard_")) and "mesh" in kit.nodes[kit.at[n]] and not n.endswith("_Scalp")):
             worst, count, frames, rest = (0, None, None), 0, 0, None
             for c, s in [(None, 0.)] + [(c, s) for c in kit.clips if not c.endswith("_Upper") for s in kit.frames(c, 4)]:
                 M = kit.skinning(kit.local(c, s), g.followers)

@@ -300,7 +300,7 @@ def rim(name, sheet, sides, s_at, t_at, corner, section=None, around=None, thick
     """The bronze band over a plate's edge: `section` low (RIM_LOW), or `around` points of a rounded one."""
     st = rim_path(sheet, sides, s_at, t_at, corner)
     ring = len(sides) == 4
-    under = -thick - .0011
+    under = -thick - .0018
     if around is None:
         prof = np.array([(a * width, under if b is None else b * proud) for a, b in RIM_LOW])
     else:
@@ -373,8 +373,8 @@ def basis(n, up=(0, 0, 1)):
 def rivet(name, p, n, across, sides=10, rings=None, carry=None, relief=None, mat=BRONZE):
     """A domed rivet head standing on a face."""
     r = across / 2
-    prof = [(1.0, -.12), (.95, .22), (.62, .50)] if rings is None else \
-        [(1.0, -.12)] + [(np.cos(a) ** .8, .04 + .54 * np.sin(a)) for a in np.linspace(0, np.pi / 2, rings)[:-1]]
+    prof = [(1.0, -.10), (.95, .22), (.62, .50)] if rings is None else \
+        [(1.0, -.10)] + [(np.cos(a) ** .8, .04 + .54 * np.sin(a)) for a in np.linspace(0, np.pi / 2, rings)[:-1]]
     x, y, n = basis(n)
     a = np.linspace(0, 2 * np.pi, sides, endpoint=False)
     m = Mesh()
@@ -390,7 +390,7 @@ def rivet(name, p, n, across, sides=10, rings=None, carry=None, relief=None, mat
         P, top = allp[:-1].reshape(P.shape), allp[-1]
     i = m.add(P, **{k: v[:-1] for k, v in attr.items()}).reshape(len(prof), sides)
     c = m.add(top, **{k: v[-1:] for k, v in attr.items()})[0]
-    b = m.add(p - n * r * .3)[0]
+    b = m.add(p - n * .0009)[0]                   # its foot ends inside the plate
     flat = r * np.r_[1.25, 1.05, [q for q, _ in prof[2:]]]
     A = np.r_[a, 2 * np.pi]
     uv = flat[:, None, None] * np.stack([np.cos(A), np.sin(A)], -1)

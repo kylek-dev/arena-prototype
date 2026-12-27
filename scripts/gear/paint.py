@@ -55,16 +55,16 @@ def steel(c):
     broad, mid, fine = fbm(p, .06, 101, 3), fbm(p, .018, 102, 4), fbm(p, .004, 103, 3)
     # planishing: a faint sheen that runs round the limb
     sheen = noise(p, (.0011, .03, .0013), 104) * .5 + noise(p, (.0006, .016, .0007), 105) * .5
-    grey = .17 * (1 + .42 * broad + .26 * mid + .10 * fine + .13 * sheen)
+    grey = .17 * (1 + .25 * broad + .42 * mid + .34 * fine + .30 * sheen)
     col = np.clip(grey, .05, .6)[:, None] * np.array([1.0, .975, .945])
-    rough = .36 + .10 * mid - .07 * broad + .05 * sheen + .05 * fine
+    rough = .39 + .14 * mid - .05 * broad + .09 * sheen + .10 * fine
     metal = np.full(n, .92)
-    h = .000012 * sheen + .000010 * fine
+    h = .000016 * sheen + .000022 * fine
     # heat and soot left from the forge, deepest in the hollows and by the bronze
     by = np.exp(-c["near_bronze"] / .0036)
-    soot = np.clip(1.1 * by * (.75 + .6 * mid) + 1.5 * (1 - c["ao"]) + .75 * smooth(broad + .6 * mid, -.02, .42)
+    soot = np.clip(1.1 * by * (.75 + .6 * mid) + 1.5 * (1 - c["ao"]) + .55 * smooth(.7 * broad + mid + .5 * fine, .0, .42)
                    + .45 * (1 - smooth(c["dish"], .25, .75)) - .06, 0, 1)
-    s1 = strokes(p, 120, 34, .012, .00022)
+    s1 = strokes(p, 120, 26, .008, .00018) * smooth(fbm(p, .04, 121, 2), -.1, .25)
     soot *= 1 - .6 * s1
     col = mix(col, lin(30, 27, 25), .9 * soot)
     rough, metal = rough + .26 * soot, metal - .22 * soot
@@ -74,7 +74,7 @@ def steel(c):
                      smooth(noise(p, .0010, 113), .52, .64) * smooth(fbm(p, .05, 114, 2), -.05, .3) * .8)
     col, rough, h = mix(col, lin(30, 27, 25), .85 * pit), rough + .28 * pit, h - .00009 * pit
     # scratches: bright and shallow
-    col, rough, h = mix(col, np.array([.50, .49, .47]), .42 * s1), rough - .06 * s1, h - .000020 * s1
+    col, rough, h = mix(col, np.array([.42, .41, .39]), .34 * s1), rough - .06 * s1, h - .000020 * s1
     # worn high spots and fresh nicks
     ridge = smooth(c["dish"], .7, 1) * smooth(mid + .3 * broad, -.05, .45)
     col, rough = mix(col, np.array([.46, .455, .44]), .5 * ridge * (1 - soot)), rough - .09 * ridge
@@ -105,7 +105,7 @@ def bronze(c):
     # brown skin left in the hollows of the blows, some much darker
     hollow = 1 - smooth(e, .02, .36)
     some = smooth(noise(p, .0095, 204), -.12, .28)
-    pat = np.clip(hollow * (.45 + .85 * some) + .45 * smooth(mid + .5 * broad, .18, .6) + 1.3 * (1 - c["ao"]) - .10, 0, 1)
+    pat = np.clip(hollow * (.45 + .85 * some) + .6 * smooth(mid + .5 * broad, .1, .5) + 1.3 * (1 - c["ao"]) - .10, 0, 1)
     col = mix(col, lin(48, 33, 25), .92 * pat)
     rough, metal = rough + .22 * pat, metal - .25 * pat
     # rubbed bright on the ridges and along the outer edge
@@ -130,8 +130,8 @@ def oxblood(c):
     broad, mid, fine = fbm(p, .045, 301, 3), fbm(p, .013, 302, 4), fbm(p, .003, 303, 3)
     g = .6 * hide(p, .0024, 304) + .4 * hide(p, .0012, 305)
     wr = 1 - smooth(np.abs(noise(p, (.016, .005, .010), 306) + .4 * noise(p, .005, 307)), 0, .10)
-    wr = wr * smooth(broad, -.15, .35)
-    col = np.tile(lin(98, 16, 20), (len(p), 1)) * (1 + .34 * broad + .30 * mid + .10 * fine)[:, None]
+    wr = wr * smooth(broad, -.3, .2)
+    col = np.tile(lin(90, 12, 16), (len(p), 1)) * (1 + .34 * broad + .30 * mid + .10 * fine)[:, None]
     col = mix(col, lin(52, 13, 16), .7 * g + .6 * wr)
     # handled leather goes pale and dry where it bends and at its edge
     worn = np.clip(.9 * c["edge"] * (.45 + mid) + .7 * smooth(mid + .6 * broad, .22, .62) * (1 - g), 0, 1)
@@ -147,12 +147,12 @@ def brown(c):
     p, q = c["p"], c["strap"]                     # q: along, across, lift (metres)
     broad, mid, fine = fbm(p, .05, 401, 3), fbm(p, .012, 402, 4), fbm(p, .003, 403, 3)
     fib = .6 * noise(q, (.022, .0011, .01), 404) + .4 * noise(q, (.010, .0006, .01), 405)
-    crack = (1 - smooth(np.abs(noise(q, (.0035, .012, .01), 406) + .3 * noise(q, .003, 407)), 0, .09)) * smooth(broad + .4 * mid, 0, .4)
+    crack = (1 - smooth(np.abs(noise(q, (.0035, .012, .01), 406) + .3 * noise(q, .003, 407)), 0, .09)) * smooth(broad + .4 * mid, -.15, .25)
     g = hide(p, .0016, 408)
-    col = np.tile(lin(74, 43, 31), (len(p), 1)) * (1 + .55 * broad + .45 * mid + .42 * fib + .1 * fine)[:, None]
+    col = np.tile(lin(70, 32, 19), (len(p), 1)) * (1 + .55 * broad + .45 * mid + .42 * fib + .1 * fine)[:, None]
     worn = np.clip(smooth(mid + .5 * broad + .3 * fib, .08, .55) + .35 * c["edge"] * (.3 + mid), 0, 1)
-    col = mix(col, lin(118, 70, 47), .5 * worn)
-    dark = np.clip(.95 * c["edge"] * (.7 + .8 * noise(p, .008, 409)) + .30 * g + .65 * crack + 1.5 * (1 - c["ao"])
+    col = mix(col, lin(116, 58, 34), .5 * worn)
+    dark = np.clip(.95 * c["edge"] * (.7 + .8 * noise(p, .008, 409)) + .45 * g + .85 * crack + 1.5 * (1 - c["ao"])
                    + .55 * np.exp(-c["near_iron"] / .003) - .12, 0, 1)
     col = mix(col, lin(36, 23, 18), .82 * dark)
     col = mix(col, lin(12, 8, 6), c["hole"])
@@ -215,6 +215,8 @@ def main():
         d, _ = cKDTree(q).query(P, distance_upper_bound=top, workers=-1)
         return np.minimum(d, top).astype(np.float32)
     A["near_bronze"], A["near_iron"] = far(M == BRONZE), far(M == IRON)
+    # what a sliding plate uncovers must not be black: steel is never shaded below this
+    A["ao"] = np.where(M == STEEL, .42 + .58 * A["ao"], np.where(M == BRONZE, .3 + .7 * A["ao"], A["ao"]))
     A["near_cut"] = far((M == STEEL) & (A["cut"] > .5))
     line, out = low["strap"] * [-1, 1, 1]
     al = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
@@ -243,6 +245,7 @@ def main():
     H, pos = sheet(h), sheet(P)
     step = lambda ax: np.clip(np.linalg.norm(np.roll(pos, -1, ax) - np.roll(pos, 1, ax), axis=-1) / 2, .3 / b["density"], 4 / b["density"])
     n = b["normal"].astype(np.float32)[tuple(fill)]
+    n[n[..., 2] < .25] = 0, 0, 1                 # the dense surface folds back there: a flat face looks better than a hole
     n[..., 0] -= (np.roll(H, -1, 1) - np.roll(H, 1, 1)) / (2 * step(1))
     n[..., 1] += (np.roll(H, -1, 0) - np.roll(H, 1, 0)) / (2 * step(0))
     n /= np.linalg.norm(n, axis=-1)[..., None]

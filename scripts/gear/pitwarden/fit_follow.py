@@ -3,7 +3,7 @@
     python fit_follow.py [--check]        (numpy, scipy)
 
 All plates turn about one place, so they slide under one another as they were made to; each has its own share of the
-arm's swing round the model's three axes (forward and back, across, out to the side). The search lessens how far the
+arm's swing round the model's three axes, and one for each way (an arm swung back is not one swung forward). The search lessens how far the
 skin comes within 2 mm of the leather, over every clip of the source body, and asks neighbours not to part."""
 import json
 import os
@@ -64,9 +64,36 @@ def moments(kit, fps=10):
 from kitpose import shared, turned
 
 
+def tops():
+    """For each pair of neighbours: the lower plate's covered part, and the inner face of the plate over it."""
+    out, turn = [], lambda p: (p * [-1, 1, 1]).reshape(-1, 3) @ B2G[:3, :3].T
+    for i, sh in enumerate(d.plates):
+        s, t = np.meshgrid(np.linspace(0, sh.lap, 7), np.linspace(.03, .97, 26), indexing="ij")
+        over = np.meshgrid(np.linspace(i + 1.6, i + 3.0, 40), np.linspace(-1, 1, 80), indexing="ij")
+        p, q = d.sunk(*over, d.k.PLATE), d.sunk(*over, d.k.PLATE + .001)
+        out.append((turn(sh.at(s, t)), cKDTree(turn(p)), turn(p), turn(p - q) / .001))
+    return out
+
+
+def poke(x, seen, under):
+    """How far the hidden top of each lower plate comes up into the plate over it: a row a moment, metres."""
+    pivot, gains = x[:3], x[3:].reshape(4, 6)
+    out = np.zeros((len(seen), 3))
+    for i, (_, _, _, s) in enumerate(seen):
+        R = [turned(shared(s, gains[q], WHOLE[q])) for q in range(4)]
+        for q, (top, tree, p, n) in enumerate(under):
+            u = (top - pivot) @ R[q + 1].T @ R[q] + pivot
+            g, k = tree.query(u)
+            r = u - p[k]
+            h = (r * n[k]).sum(1)
+            side = np.linalg.norm(r - h[:, None] * n[k], axis=1)
+            out[i, q] = max(0, np.where(side < .006, h, 0).max())
+    return out
+
+
 def depth(x, seen, lin):
     """How far skin comes through (or nearer than 2 mm to) each plate: a row a moment, metres."""
-    pivot, gains = x[:3], x[3:].reshape(4, 3)
+    pivot, gains = x[:3], x[3:].reshape(4, 6)
     out = np.zeros((len(seen), 4))
     for i, (_, _, v, s) in enumerate(seen):
         for q, (tree, p, n, edge) in enumerate(lin):
@@ -84,43 +111,45 @@ def depth(x, seen, lin):
     return out
 
 
-def cost(x, seen, lin):
-    e = depth(x, seen, lin)
-    g = x[3:].reshape(4, 3)
+def cost(x, seen, lin, under):
+    e = np.c_[depth(x, seen, lin), .7 * poke(x, seen, under)]
+    g = x[3:].reshape(4, 6)
     order = np.maximum(0, g[:-1] - g[1:]).sum() + np.maximum(0, np.abs(np.diff(g, axis=0)) - .27).sum()
-    return (e ** 2).sum() * 1e4 / len(seen) * 50 + 3 * order + .15 * (g ** 2).sum() * .1 + np.maximum(0, np.abs(x[:3] - START[:3]) - .035).sum() * 100
+    return (e ** 2).sum() * 1e4 / len(seen) * 50 + 1.5 * order + .008 * (g ** 2).sum() + .1 * np.abs(g[:, :3] - g[:, 3:]).sum() + np.maximum(0, np.abs(x[:3] - START[:3]) - .035).sum() * 100
 
 
-START = np.r_[-.195, 1.441, -.039, .73, .14, .47, .77, .43, .48, .84, .69, .75, .91, .90, .90]
+START = np.r_[-.183, 1.428, -.038, np.repeat([[.67, .305, .504], [.892, .58, .72], [.922, .758, .776], [.944, .838, .813]], 2, 0).ravel()]
 
 
 def save(x):
     rows = [{"name": n, "bone": BONE, "pivot": np.round(x[:3], 4).tolist(), "gains": np.round(g, 3).tolist(),
-             **({"whole": w} if w else {})} for n, g, w in zip(NAMES, x[3:].reshape(4, 3), WHOLE)]
+             **({"whole": w} if w else {})} for n, g, w in zip(NAMES, x[3:].reshape(4, 6), WHOLE)]
     with open(os.path.join(HERE, "follow.json"), "w") as f:
         f.write('{\n "joints": [\n  ' + ",\n  ".join(json.dumps(r) for r in rows) + "\n ]\n}\n")
 
 
 if __name__ == "__main__":
-    kit, lin = Kit("human-female"), lining()
+    kit, lin, under = Kit("human-female"), lining(), tops()
     seen = moments(kit)
     print(len(seen), "moments")
     x = START
     if "--check" in sys.argv:
         q = json.load(open(os.path.join(HERE, "follow.json")))["joints"]
         x = np.r_[q[0]["pivot"], np.ravel([r["gains"] for r in q])]
-    print("start", round(cost(x, seen, lin), 3))
+    print("start", round(cost(x, seen, lin, under), 3))
     if "--check" not in sys.argv:
-        few = seen[::4]
+        # the moments that are hard to clear, and some of all the others
+        e = np.c_[depth(x, seen, lin), poke(x, seen, under)].max(1)
+        few = [seen[i] for i in sorted({*np.argsort(-e)[:90].tolist(), *range(0, len(seen), 11)})]
         for _ in range(2):
-            r = minimize(cost, x, (few, lin), method="Powell", options=dict(maxiter=2, xtol=2e-3, ftol=1e-3, maxfev=700))
+            r = minimize(cost, x, (few, lin, under), method="Powell", options=dict(maxiter=2, xtol=2e-3, ftol=1e-3, maxfev=650))
             x = r.x
             print("cost", round(r.fun, 3), np.round(x, 3), flush=True)
         save(x)
-    e = depth(x, seen, lin) * 1000
+    e = np.c_[depth(x, seen, lin), poke(x, seen, under)] * 1000
     clips = {}
     for (c, t, *_), row in zip(seen, e):
         if c not in clips or row.max() > clips[c][1].max():
             clips[c] = (t, row)
     for c, (t, row) in sorted(clips.items(), key=lambda i: -i[1][1].max()):
-        print(f"{c:32s} {t:5.2f} s  dome {row[0]:5.1f}  plates {row[1]:5.1f} {row[2]:5.1f} {row[3]:5.1f} mm")
+        print(f"{c:32s} {t:5.2f} s  dome {row[0]:5.1f}  plates {row[1]:5.1f} {row[2]:5.1f} {row[3]:5.1f}  under each other {row[4]:5.1f} {row[5]:5.1f} {row[6]:5.1f} mm")

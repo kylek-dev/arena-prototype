@@ -13,6 +13,9 @@ import time
 import bpy
 import numpy as np
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from gearlib import use_gpu
+
 ap = argparse.ArgumentParser()
 ap.add_argument("work")
 ap.add_argument("--size", type=int, default=0)
@@ -20,12 +23,13 @@ ap.add_argument("--ao-samples", type=int, default=96)
 a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
 low = np.load(os.path.join(a.work, "low.npz"))
 size = a.size or int(low["size"])
-REACH = {"backing": .0045, "dome": .0030, "stitches": .0012, "staples": .0012, "rivets": .0014, "pin": .0010, "buckle": .0014}
+REACH = {"backing": .0045, "dome": .0034, **{f"plate_{i}": .0030 for i in (1, 2, 3)},
+         **{f"{p}_rim": .0038 for p in ("dome", "plate_1", "plate_2", "plate_3")}, "stitches": .0012, "staples": .0012, "rivets": .0014, "pin": .0010, "buckle": .0014}
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = "CYCLES"
-sc.cycles.device = "CPU"
+use_gpu(sc)
 sc.cycles.use_denoising = False
 sc.world = bpy.data.worlds.new("w")
 sc.world.light_settings.distance = .06            # how far away a neighbour still shades
@@ -162,5 +166,10 @@ out["attr"], out["mat"] = attrs[..., :len(keys)], np.round(attrs[..., 8] * 8).as
 x = bake("AO", size // 2, a.ao_samples, everything=True, blank=(1, 1, 1, 0))
 out["ao"] = x[..., 0].astype(np.float16)
 out["ao_cover"] = x[..., 3] > .5
+# where no ray met the dense surface there is nothing to paint: the texels beside it are used
+missed = out["cover"] & (out["position"].min(-1) < -1.9)
+print(f"missed {missed.sum()} of {out['cover'].sum()} texels")
+out["cover"] &= ~missed
+out["ao_cover"] &= ~missed.reshape(size // 2, 2, size // 2, 2).any((1, 3))
 print("ao", round(time.time() - t0), "s", flush=True)
 np.savez(os.path.join(a.work, "baked.npz"), keys=keys, density=low["density"] * size / float(low["size"]), **out)

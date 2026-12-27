@@ -22,6 +22,7 @@ ap.add_argument("--bodies", default=",".join(available_bodies()), help="the firs
 ap.add_argument("--transfer", choices=["warp", "affine"], help="default: warp for head pieces, affine for others")
 ap.add_argument("--frames", type=int, default=6, help="frames checked per clip")
 ap.add_argument("--fps", type=float, default=15, help="frames a second checked of every clip, for worn pieces")
+ap.add_argument("--no-hair", action="store_true", help="leave the hairstyles out, for a quick look at a worn piece")
 ap.add_argument("--clips", default="", help="comma list; default all clips")
 ap.add_argument("--clearance", type=float, default=0.002, help="smallest allowed gap to covered skin in rest (m)")
 ap.add_argument("--min-texel", type=float, default=10.24, help="px per cm")

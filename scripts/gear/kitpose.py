@@ -94,9 +94,10 @@ def swing(rest, now, axis):
 
 
 def shared(v, gains, whole=None):
-    """A follower's part of its bone's swing `v`: `gains` of it round each axis, and from `whole[0]` to `whole[1]`
+    """A follower's part of its bone's swing `v`: `gains` of it round each axis (three for turns the positive way, three
+    for the other), and from `whole[0]` to `whole[1]`
     degrees of swing more and more of all of it, so that a raised arm takes its plates along."""
-    g = np.asarray(gains, float)
+    g = np.where(np.asarray(v) >= 0, gains[:3], gains[-3:])
     if whole:
         x = np.clip((np.degrees(np.linalg.norm(v)) - whole[0]) / (whole[1] - whole[0]), 0, 1)
         g = g + (np.maximum(g, 1) - g) * x * x * (3 - 2 * x)
@@ -218,7 +219,7 @@ class Kit:
     def skinning(self, L, followers=()):
         """Rest-to-now matrix of every joint by name (glTF space). `followers` are the joints a piece brings: each
         {name, bone, pivot, gains, whole} hangs on its bone's parent at `pivot` (rest, model space) and turns by its bone's
-        swing times `gains`, one for each of the model's axes (`shared`)."""
+        swing times `gains`, one for each of the model's axes and ways (`shared`)."""
         world, rest = self.world(L), self.rest_world()
         M = {n: world[n] @ b for n, b in self.bind.items()}
         for f in followers:

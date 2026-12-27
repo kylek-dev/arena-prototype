@@ -62,7 +62,12 @@ for yaw in np.radians([-40, -20, 0, 20, 40]):
             best = (e, s, R, t, np.degrees(yaw), np.degrees(pitch))
 e, s, R, t, *start = best
 print(f"error {e * 1000:.1f} mm, size {s:.4f}, from start {start}")
-np.savez(os.path.join(out, "low.npz"), v=s * d["v"] @ R.T + t, f=d["f"], st=d["st"], mat=d["mat"])
+# it moves as ours does: each place takes the joints of the nearest places on ours
+v = s * d["v"] @ R.T + t
+far, k = cKDTree(o["v"]).query(v, 6)
+w = 1 / np.maximum(far, .003) ** 2
+carry = np.einsum("nk,nkj->nj", w / w.sum(1, keepdims=True), o["carry"][k])
+np.savez(os.path.join(out, "low.npz"), v=v, f=d["f"], st=d["st"], mat=d["mat"], carry=carry, joints=o["joints"])
 m = np.load(os.path.join(low_dir, "maps.npz"))
 for k in ("color", "normal", "orm"):
     x = m[k]

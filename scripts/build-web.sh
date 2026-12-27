@@ -14,6 +14,10 @@ mkdir -p web/public/assets/licenses
 cp assets/animations/LICENSE.txt web/public/assets/licenses/universal-strafes-MIT.txt
 cp crates/arena-client/src/spell_vfx/fx/slashfx-LICENSE.txt web/public/assets/licenses/slashfx-MIT.txt
 python3 scripts/prepare_weapon.py
+# Armor on trial, one file a body (scripts/gear/export.py, ADR 0208); worn only with ?gear=.
+rm -rf web/public/assets/gear
+mkdir -p web/public/assets/gear
+cp -R assets/gear/. web/public/assets/gear/
 # Prepared CC0 textures are tracked; regenerate them with scripts/fetch_textures.py.
 rm -rf web/public/assets/textures
 mkdir -p web/public/assets/textures
