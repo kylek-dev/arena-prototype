@@ -10,7 +10,7 @@ from common import *
 
 # Hair is not handled: what a head of hair does under a helmet is an open question for the whole game.
 CALM = .35
-HIDES = {}
+HIDES = {"body": ["Hair_*"]}                              # no style fits under it
 
 MID, SEAM, UP, ARC = .014, 1.708, .086, .134        # the skull's middle (y), the bowl's edge (z), its height, crown to edge
 _z = [1.52, 1.545, 1.60, 1.655, 1.708, 1.73]

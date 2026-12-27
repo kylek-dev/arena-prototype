@@ -655,7 +655,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 // A held weapon's glow once its model is in (ADR 0150).
                 (held_weapon::attach, weapon_glow::dress).chain(),
                 // Armor on the body, a development switch (ADR 0208).
-                (worn_gear::attach, worn_gear::fit).chain(),
+                (worn_gear::attach, worn_gear::fit, worn_gear::dress).chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -711,7 +711,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                         // shoulders follow the arms.
                         (leap::find, leap::follow).chain(),
                         (shoulders::find, shoulders::follow).chain(),
-                        worn_gear::follow,
+                        (worn_gear::follow, worn_gear::hang),
                     )
                         .chain(),
                     (face::find, face::express).chain(),
@@ -3891,7 +3891,7 @@ mod platform {
     extern "C" {
         fn arena_gear() -> Option<String>;
     }
-    /// The page's `?gear=<piece>[,<piece>]`: armor every fighter wears
+    /// The page's `?gear=gladiator[,-<slot>]`: armor every fighter wears
     /// (`worn_gear`), a development switch.
     pub fn gear_request() -> Option<String> {
         arena_gear().filter(|what| !what.is_empty())
@@ -7237,7 +7237,8 @@ mod platform {
             .ok()
             .filter(|text| !text.is_empty())
     }
-    /// The armor to wear natively: `ARENA_GEAR=<piece>[,<piece>]`.
+    /// The armor to wear natively: `ARENA_GEAR=gladiator[,-<slot>][,@<fighter>]`
+    /// (`worn_gear::Wearing`).
     pub fn gear_request() -> Option<String> {
         std::env::var("ARENA_GEAR")
             .ok()

@@ -9,14 +9,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FOLLOW = os.path.join(HERE, "../pitwarden/follow.json")
 SET = ["shirt", "pants", "boots", "chest", "belt", "bracers", "gloves", "helmet", "shoulders"]
 # middle of the piece, width of the picture (metres), the close view's direction
+sys.path[:0] = [HERE]
+from ship import TEX  # noqa: E402
+
 AT = {"shirt": ([0, .05, 1.27], 1.0, (-.5, -1)), "pants": ([0, .05, .74], .75, (-.6, -1)), "boots": ([0, 0, .32], .72, (.8, -1)),
       "chest": ([0, .04, 1.33], .62, (-.6, -1)), "belt": ([0, .03, .88], .72, (.6, -1)), "bracers": ([.37, .08, 1.08], .42, (.9, -.7)),
       "gloves": ([.45, .02, .90], .36, (.9, -.6)), "helmet": ([0, .01, 1.63], .42, (-.7, -1)), "shoulders": ([0, .04, 1.40], .86, (.7, -1))}
 at, wide, near = AT[piece]
-# the size a piece ships at: 1024, or what keeps it over 10.24 px a cm
-TEX = {"shirt": 1280, "pants": 1280, "belt": 1280, "boots": 1280}
 one = lambda n: dict(mesh=f"{root}/{n}/low.npz", follow=FOLLOW, **(dict(maps=f"{root}/{n}/maps", tag=f"_{TEX.get(n, 1024)}") if os.path.exists(f"{root}/{n}/maps/color_{TEX.get(n, 1024)}.png") else {}))
-sys.path.insert(0, HERE)
 # what a piece covers: HIDES = {"body": [kit nodes], "<piece>": [names its parts start with]} in the piece's file
 hides = {n: getattr(importlib.import_module(n), "HIDES", {}) for n in SET if os.path.exists(f"{HERE}/{n}.py")}
 def seen(names):

@@ -165,9 +165,11 @@ fn is_character_asset(path: &bevy::asset::AssetPath) -> bool {
 }
 
 /// Whether an asset path belongs to a hub model (`hub/models/*.glb`) or to
-/// an arena map's own art (`arenas/<map>/`), made and seen in the same way.
+/// an arena map's own art (`arenas/<map>/`) or armor (`gear/`), made and seen in the same way.
 fn is_scenery_model(path: &bevy::asset::AssetPath) -> bool {
-    path.path().starts_with("hub/models") || path.path().starts_with("arenas")
+    ["hub/models", "arenas", "gear"]
+        .iter()
+        .any(|folder| path.path().starts_with(folder))
 }
 
 /// Give textures of character and hub glTFs the same mip chain as arena
