@@ -75,3 +75,9 @@ From reviewing the other fifteen in their first form. Some of what it names (ray
 - After ten rounds of guessing: "lets discuss what we should do first and come up with a mockup?" When a round misses twice, stop building and go back to a picture.
 - When they say not to ask at each step, the check against the target and the blind judge stand in for them. The bar does not drop.
 - Tell them plainly what differs from the picture.
+
+## Evening of 2026-12-26
+
+- **Thunder Vein:** "is good". Accepted: leave it alone.
+- **Levin Edge**, dark steel with a white middle and a blue charge: "I liked it better with … covering the whole blade like a lightsaber … more green. And less blue … a light green." Made so; verdict awaited.
+- Say "ready to test, reload" first, as soon as something is on 8443.
