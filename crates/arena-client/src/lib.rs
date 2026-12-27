@@ -1,12 +1,12 @@
 //! Bevy presentation adapter for the shared arena rules. DOM integration is
 //! isolated in `platform`; rules remain usable in native headless tests.
 mod aiming;
-mod arena_scene;
 mod anchor_markers;
 mod animation;
 mod animation_lod;
 mod animation_masks;
 mod appearance;
+mod arena_scene;
 mod audio;
 mod bond_tether;
 pub mod builder;
