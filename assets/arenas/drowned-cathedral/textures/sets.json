@@ -1,0 +1,764 @@
+{
+  "drowned-floor": {
+    "colour": "drowned-floor.jpg",
+    "normal": "drowned-floor-normal.jpg",
+    "data": "drowned-floor-data.jpg",
+    "kind": "ground",
+    "metres": [
+      5.0,
+      5.0
+    ],
+    "size": [
+      2048,
+      2048
+    ],
+    "note": "worn, broken slabs under old water, silt in the joints; the cathedral's floor",
+    "roughness": 0.55,
+    "metallic": 0.0
+  },
+  "drowned-window": {
+    "colour": "drowned-window.jpg",
+    "normal": "drowned-window-normal.jpg",
+    "kind": "glass",
+    "metres": [
+      1.0,
+      2.6933
+    ],
+    "size": [
+      900,
+      2424
+    ],
+    "note": "the moon over drowned light, one picture, lit from behind by its own colours; not a tiling set",
+    "roughness": 0.3,
+    "metallic": 0.0,
+    "glass": {
+      "outline": [
+        [
+          0.0,
+          0.00083
+        ],
+        [
+          1.0,
+          0.00083
+        ],
+        [
+          1.0,
+          0.68771
+        ],
+        [
+          0.99904,
+          0.70358
+        ],
+        [
+          0.99618,
+          0.71941
+        ],
+        [
+          0.9914,
+          0.73519
+        ],
+        [
+          0.98474,
+          0.75087
+        ],
+        [
+          0.97619,
+          0.76642
+        ],
+        [
+          0.96577,
+          0.78181
+        ],
+        [
+          0.95351,
+          0.79702
+        ],
+        [
+          0.93943,
+          0.81201
+        ],
+        [
+          0.92356,
+          0.82675
+        ],
+        [
+          0.90593,
+          0.84121
+        ],
+        [
+          0.88658,
+          0.85536
+        ],
+        [
+          0.86554,
+          0.86918
+        ],
+        [
+          0.84286,
+          0.88263
+        ],
+        [
+          0.81857,
+          0.8957
+        ],
+        [
+          0.79274,
+          0.90834
+        ],
+        [
+          0.76541,
+          0.92055
+        ],
+        [
+          0.73664,
+          0.93229
+        ],
+        [
+          0.70648,
+          0.94354
+        ],
+        [
+          0.675,
+          0.95428
+        ],
+        [
+          0.64226,
+          0.96449
+        ],
+        [
+          0.60831,
+          0.97414
+        ],
+        [
+          0.57324,
+          0.98321
+        ],
+        [
+          0.53712,
+          0.9917
+        ],
+        [
+          0.5,
+          0.99958
+        ],
+        [
+          0.46288,
+          0.9917
+        ],
+        [
+          0.42676,
+          0.98321
+        ],
+        [
+          0.39169,
+          0.97414
+        ],
+        [
+          0.35774,
+          0.96449
+        ],
+        [
+          0.325,
+          0.95428
+        ],
+        [
+          0.29352,
+          0.94354
+        ],
+        [
+          0.26336,
+          0.93229
+        ],
+        [
+          0.23459,
+          0.92055
+        ],
+        [
+          0.20726,
+          0.90834
+        ],
+        [
+          0.18143,
+          0.8957
+        ],
+        [
+          0.15714,
+          0.88263
+        ],
+        [
+          0.13446,
+          0.86918
+        ],
+        [
+          0.11342,
+          0.85536
+        ],
+        [
+          0.09407,
+          0.84121
+        ],
+        [
+          0.07644,
+          0.82675
+        ],
+        [
+          0.06057,
+          0.81201
+        ],
+        [
+          0.04649,
+          0.79702
+        ],
+        [
+          0.03423,
+          0.78181
+        ],
+        [
+          0.02381,
+          0.76642
+        ],
+        [
+          0.01526,
+          0.75087
+        ],
+        [
+          0.0086,
+          0.73519
+        ],
+        [
+          0.00382,
+          0.71941
+        ],
+        [
+          0.00096,
+          0.70358
+        ],
+        [
+          0.0,
+          0.68771
+        ]
+      ],
+      "aspect": 0.37129
+    }
+  },
+  "bell-bronze": {
+    "colour": "bell-bronze.jpg",
+    "normal": "bell-bronze-normal.jpg",
+    "data": "bell-bronze-data.jpg",
+    "kind": "metal",
+    "metres": [
+      3.4,
+      3.4
+    ],
+    "size": [
+      1536,
+      1536
+    ],
+    "note": "cast bronze under green-black patina, pitted and streaked; the fallen bell",
+    "roughness": 0.6,
+    "metallic": 0.35
+  },
+  "bell-band": {
+    "colour": "bell-band.jpg",
+    "normal": "bell-band-normal.jpg",
+    "data": "bell-band-data.jpg",
+    "kind": "band",
+    "metres": [
+      2.0,
+      0.7344
+    ],
+    "size": [
+      2048,
+      752
+    ],
+    "note": "cast waves and stars between the bell's rims; repeats left to right only",
+    "roughness": 0.55,
+    "metallic": 0.45
+  },
+  "waterline": {
+    "colour": "waterline.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "tide": {
+        "rect": [
+          3,
+          3,
+          509,
+          338
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "algae": {
+        "rect": [
+          515,
+          3,
+          1021,
+          338
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "crust": {
+        "rect": [
+          3,
+          344,
+          509,
+          679
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "drips": {
+        "rect": [
+          515,
+          344,
+          1021,
+          679
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "damp": {
+        "rect": [
+          3,
+          685,
+          509,
+          1020
+        ],
+        "soft": true,
+        "width": 2.4
+      },
+      "mud": {
+        "rect": [
+          515,
+          685,
+          1021,
+          1020
+        ],
+        "soft": true,
+        "width": 2.4
+      }
+    },
+    "note": "what standing water left on stone, each fading at its ends; the line is a little above the middle",
+    "roughness": 0.7,
+    "metallic": 0.0
+  },
+  "weed": {
+    "colour": "weed.png",
+    "kind": "decals",
+    "size": [
+      1024,
+      1024
+    ],
+    "pieces": {
+      "strand-1": {
+        "rect": [
+          3,
+          3,
+          167,
+          138
+        ],
+        "soft": false,
+        "width": 0.379
+      },
+      "leaf-1": {
+        "rect": [
+          173,
+          3,
+          337,
+          135
+        ],
+        "soft": false,
+        "width": 0.274
+      },
+      "root-1": {
+        "rect": [
+          343,
+          3,
+          507,
+          120
+        ],
+        "soft": false,
+        "width": 0.382
+      },
+      "moss-1": {
+        "rect": [
+          513,
+          3,
+          677,
+          105
+        ],
+        "soft": false,
+        "width": 0.325
+      },
+      "leaf-2": {
+        "rect": [
+          683,
+          3,
+          847,
+          132
+        ],
+        "soft": false,
+        "width": 0.312
+      },
+      "strand-2": {
+        "rect": [
+          853,
+          3,
+          1012,
+          143
+        ],
+        "soft": false,
+        "width": 0.389
+      },
+      "leaf-3": {
+        "rect": [
+          3,
+          149,
+          167,
+          262
+        ],
+        "soft": false,
+        "width": 0.338
+      },
+      "root-2": {
+        "rect": [
+          173,
+          149,
+          325,
+          289
+        ],
+        "soft": false,
+        "width": 0.308
+      },
+      "moss-2": {
+        "rect": [
+          343,
+          149,
+          507,
+          247
+        ],
+        "soft": false,
+        "width": 0.368
+      },
+      "leaf-4": {
+        "rect": [
+          513,
+          149,
+          677,
+          262
+        ],
+        "soft": false,
+        "width": 0.373
+      },
+      "root-3": {
+        "rect": [
+          683,
+          149,
+          847,
+          278
+        ],
+        "soft": false,
+        "width": 0.363
+      },
+      "leaf-5": {
+        "rect": [
+          853,
+          149,
+          1017,
+          256
+        ],
+        "soft": false,
+        "width": 0.388
+      },
+      "strand-3": {
+        "rect": [
+          3,
+          295,
+          164,
+          435
+        ],
+        "soft": false,
+        "width": 0.379
+      },
+      "leaf-6": {
+        "rect": [
+          173,
+          295,
+          337,
+          423
+        ],
+        "soft": false,
+        "width": 0.29
+      },
+      "moss-3": {
+        "rect": [
+          343,
+          295,
+          501,
+          435
+        ],
+        "soft": false,
+        "width": 0.277
+      },
+      "strand-4": {
+        "rect": [
+          513,
+          295,
+          677,
+          418
+        ],
+        "soft": false,
+        "width": 0.286
+      },
+      "leaf-7": {
+        "rect": [
+          683,
+          295,
+          847,
+          419
+        ],
+        "soft": false,
+        "width": 0.328
+      },
+      "root-4": {
+        "rect": [
+          853,
+          295,
+          1011,
+          435
+        ],
+        "soft": false,
+        "width": 0.383
+      },
+      "moss-4": {
+        "rect": [
+          3,
+          441,
+          167,
+          567
+        ],
+        "soft": false,
+        "width": 0.335
+      },
+      "leaf-8": {
+        "rect": [
+          173,
+          441,
+          337,
+          572
+        ],
+        "soft": false,
+        "width": 0.32
+      },
+      "strand-5": {
+        "rect": [
+          343,
+          441,
+          491,
+          581
+        ],
+        "soft": false,
+        "width": 0.397
+      },
+      "leaf-9": {
+        "rect": [
+          513,
+          441,
+          673,
+          581
+        ],
+        "soft": false,
+        "width": 0.313
+      },
+      "moss-5": {
+        "rect": [
+          683,
+          441,
+          835,
+          581
+        ],
+        "soft": false,
+        "width": 0.335
+      },
+      "leaf-10": {
+        "rect": [
+          853,
+          441,
+          1006,
+          581
+        ],
+        "soft": false,
+        "width": 0.349
+      },
+      "root-5": {
+        "rect": [
+          3,
+          587,
+          147,
+          727
+        ],
+        "soft": false,
+        "width": 0.366
+      },
+      "leaf-11": {
+        "rect": [
+          173,
+          587,
+          337,
+          725
+        ],
+        "soft": false,
+        "width": 0.351
+      },
+      "strand-6": {
+        "rect": [
+          343,
+          587,
+          490,
+          727
+        ],
+        "soft": false,
+        "width": 0.374
+      },
+      "leaf-12": {
+        "rect": [
+          513,
+          587,
+          654,
+          727
+        ],
+        "soft": false,
+        "width": 0.307
+      },
+      "root-6": {
+        "rect": [
+          683,
+          587,
+          819,
+          727
+        ],
+        "soft": false,
+        "width": 0.35
+      },
+      "leaf-13": {
+        "rect": [
+          853,
+          587,
+          1017,
+          719
+        ],
+        "soft": false,
+        "width": 0.338
+      },
+      "moss-6": {
+        "rect": [
+          3,
+          733,
+          167,
+          871
+        ],
+        "soft": false,
+        "width": 0.347
+      },
+      "strand-7": {
+        "rect": [
+          173,
+          733,
+          315,
+          873
+        ],
+        "soft": false,
+        "width": 0.384
+      },
+      "leaf-14": {
+        "rect": [
+          343,
+          733,
+          507,
+          870
+        ],
+        "soft": false,
+        "width": 0.289
+      },
+      "root-7": {
+        "rect": [
+          513,
+          733,
+          656,
+          873
+        ],
+        "soft": false,
+        "width": 0.366
+      },
+      "leaf-15": {
+        "rect": [
+          683,
+          733,
+          843,
+          873
+        ],
+        "soft": false,
+        "width": 0.321
+      },
+      "leaf-16": {
+        "rect": [
+          853,
+          733,
+          990,
+          873
+        ],
+        "soft": false,
+        "width": 0.245
+      },
+      "root-8": {
+        "rect": [
+          3,
+          879,
+          148,
+          1019
+        ],
+        "soft": false,
+        "width": 0.346
+      },
+      "strand-8": {
+        "rect": [
+          173,
+          879,
+          318,
+          1019
+        ],
+        "soft": false,
+        "width": 0.326
+      },
+      "leaf-17": {
+        "rect": [
+          343,
+          879,
+          504,
+          1019
+        ],
+        "soft": false,
+        "width": 0.254
+      },
+      "strand-9": {
+        "rect": [
+          513,
+          879,
+          663,
+          1019
+        ],
+        "soft": false,
+        "width": 0.348
+      }
+    },
+    "note": "drowned weed, roots, moss and rotten leaves, one by one, for the floor and the ledges",
+    "roughness": 0.6,
+    "metallic": 0.0
+  }
+}

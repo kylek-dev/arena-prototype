@@ -37,6 +37,9 @@ pub struct Settings {
     /// Characters' light in shade; its `blacks` the share of what the
     /// contrast cuts from the darkest tones that they keep.
     character: CharacterLight,
+    /// How much of the fill comes from all round where there is no fill
+    /// light: the hub's look and a map's scene say, the preset has none.
+    fill_around: f32,
 }
 
 impl Default for Settings {
@@ -87,6 +90,7 @@ impl Default for Settings {
                     rim: read("characterRim"),
                     blacks: read("characterBlacks"),
                 },
+                fill_around: 0.0,
             }
         })
     }
@@ -96,11 +100,19 @@ impl Settings {
     /// The most a character's shade is lifted: past it, a point facing up
     /// with more light could be drawn darker than one with less.
     pub(crate) const MAX_LIFT: f32 = 1.2;
+    /// What the ACES curve takes from the darkest tones besides: it shows
+    /// 0.02 as 0.003. With `characterBlacks` of it given back, the darkest
+    /// skin in a dark map's shade is as clear as in the hub's (ADR 0186),
+    /// and black cloth no lighter than there.
+    const ACES_TOE: f32 = 0.018;
     /// The light characters get in shade (`character_light`).
     pub(crate) fn character(self) -> CharacterLight {
         // Contrast turns about 0.5 in linear light, so over 1 it takes this
         // much from every tone before it is shown (0.0146 at 1.03).
-        let cut = (0.5 * (self.contrast - 1.0) / self.contrast).max(0.0);
+        let mut cut = (0.5 * (self.contrast - 1.0) / self.contrast).max(0.0);
+        if tonemapping(self.tonemapping) == Tonemapping::AcesFitted {
+            cut += Self::ACES_TOE;
+        }
         CharacterLight {
             blacks: self.character.blacks * cut,
             ..self.character
@@ -110,15 +122,15 @@ impl Settings {
     pub(crate) fn contrast(self) -> f32 {
         self.contrast
     }
-    /// The ambient light's colour. Without a fill light (`lone_key`) the
-    /// hub's cool sky comes from all round: linear light over 1, since the
+    /// The ambient light's colour. Without a fill light (`lone_key`) its
+    /// cool light comes from all round: linear light over 1, since the
     /// brightness stays the setting's.
     fn around(self, lone_key: bool) -> Color {
         let plain = GlobalAmbientLight::default().color;
-        if !lone_key || self.ambient <= 0.0 {
+        if !lone_key || self.ambient <= 0.0 || self.fill_around <= 0.0 {
             return plain;
         }
-        let share = self.fill * crate::hub::Look::get().fill_around / self.ambient;
+        let share = self.fill * self.fill_around / self.ambient;
         let [red, green, blue] = self.fill_color;
         let fill = Color::srgb(red, green, blue).to_linear() * share;
         (plain.to_linear() + fill).into()
@@ -144,6 +156,40 @@ impl Settings {
             sky: look.sky_light,
             exposure: self.hub_exposure,
             contrast: look.contrast,
+            fill_around: look.fill_around,
+            ..self
+        }
+    }
+    /// The settings over a map with a scene of its own, which lights it.
+    pub(crate) fn in_scene(self, scene: &crate::arena_scene::Scene) -> Self {
+        let light = scene.light;
+        Self {
+            ambient: light.ambient,
+            key: light.key_light,
+            key_color: light.key_color,
+            key_angles: light.key_angles,
+            fill: light.fill_light,
+            fill_color: light.fill_color,
+            fill_angles: light.fill_angles,
+            sky: light.sky_light,
+            exposure: light.exposure,
+            contrast: light.contrast,
+            fill_around: light.fill_around,
+            tonemapping: light.tonemapping.unwrap_or(self.tonemapping),
+            gamma: light.gamma.unwrap_or(self.gamma),
+            saturation: light.saturation.unwrap_or(self.saturation),
+            bloom_intensity: light.bloom_intensity.unwrap_or(self.bloom_intensity),
+            bloom_threshold: light.bloom_threshold.unwrap_or(self.bloom_threshold),
+            bloom_spread: light.bloom_spread.unwrap_or(self.bloom_spread),
+            character: CharacterLight {
+                rim: light.character_rim.unwrap_or(self.character.rim),
+                lift: light
+                    .character_lift
+                    .unwrap_or(self.character.lift)
+                    .min(Self::MAX_LIFT),
+                until: light.character_lift_until.unwrap_or(self.character.until),
+                ..self.character
+            },
             ..self
         }
     }
@@ -193,6 +239,7 @@ impl Settings {
                 rim: read(33, defaults.character.rim, 0.0, 2.0),
                 blacks: read(34, defaults.character.blacks, 0.0, 1.0),
             },
+            fill_around: defaults.fill_around,
         }
     }
 }
@@ -231,10 +278,11 @@ pub(crate) fn shines(angles: [f32; 2]) -> Vec3 {
     turned(angles) * Vec3::NEG_Z
 }
 
-#[allow(clippy::type_complexity)]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub fn apply(
     In(settings): In<Settings>,
     hub: Option<Res<crate::hub::Hub>>,
+    front: Option<Res<crate::arena_scene::Front>>,
     mut background: ResMut<ClearColor>,
     mut ambient: ResMut<GlobalAmbientLight>,
     character: Option<ResMut<CharacterLight>>,
@@ -251,7 +299,11 @@ pub fn apply(
     >,
 ) {
     let in_hub = hub.as_deref().is_some_and(crate::hub::Hub::active);
-    let settings = if in_hub { settings.in_hub() } else { settings };
+    let settings = match front.and_then(|front| front.0) {
+        _ if in_hub => settings.in_hub(),
+        Some(scene) => settings.in_scene(scene),
+        None => settings,
+    };
     let color = Color::srgb(
         settings.background[0],
         settings.background[1],
@@ -260,7 +312,7 @@ pub fn apply(
     if background.0 != color {
         background.0 = color;
     }
-    let around = settings.around(in_hub && crate::graphics::one_directional_light());
+    let around = settings.around(crate::graphics::one_directional_light());
     if ambient.brightness != settings.ambient || ambient.color != around {
         ambient.brightness = settings.ambient;
         ambient.color = around;
@@ -344,6 +396,86 @@ mod tests {
         assert_eq!(hub.around(false), Color::WHITE);
         let around = hub.around(true).to_linear();
         assert!(around.red > 1.0 && around.blue > around.red);
+    }
+
+    /// A scene lights its map, and the preset is back to the last number
+    /// when the map leaves for the Colosseum or the hub.
+    #[test]
+    fn a_scenes_light_comes_and_goes_with_it() {
+        use crate::arena_scene::{Front, Scene};
+        let mut world = World::new();
+        world.insert_resource(ClearColor::default());
+        world.insert_resource(GlobalAmbientLight::default());
+        for role in [ArenaLight::Key, ArenaLight::Fill] {
+            world.spawn((role, DirectionalLight::default(), Transform::default()));
+        }
+        world.insert_resource(CharacterLight::default());
+        world.spawn((
+            Camera3d::default(),
+            Exposure::default(),
+            ColorGrading::default(),
+            Tonemapping::Reinhard,
+            super::super::graphics::weapon_bloom(),
+        ));
+        let mut lit = |scene: Option<&'static Scene>, hub: bool| {
+            world.insert_resource(Front(scene));
+            world.insert_resource(if hub {
+                crate::hub::Hub::standing()
+            } else {
+                crate::hub::Hub::default()
+            });
+            world
+                .run_system_once_with(apply, Settings::default())
+                .unwrap();
+            let ambient = world.resource::<GlobalAmbientLight>().clone();
+            let mut lights = world.query::<(&DirectionalLight, &Transform)>();
+            let lights: Vec<_> = lights
+                .iter(&world)
+                .map(|(light, at)| (light.illuminance, light.color, at.rotation))
+                .collect();
+            let character = *world.resource::<CharacterLight>();
+            let mut cameras = world.query::<(&Exposure, &ColorGrading, &Tonemapping, &Bloom)>();
+            let (exposure, grading, curve, bloom) = cameras.single(&world).unwrap();
+            let glow = (
+                bloom.intensity,
+                bloom.prefilter.threshold,
+                bloom.low_frequency_boost,
+            );
+            format!(
+                "{} {:?} {lights:?} {} {grading:?} {curve:?} {glow:?} {character:?}",
+                ambient.brightness, ambient.color, exposure.ev100
+            )
+        };
+        let scene = Scene::of("drowned-cathedral");
+        let (plain, hub) = (lit(None, false), lit(None, true));
+        let own = lit(scene, false);
+        assert!(own != plain && own != hub);
+        assert_eq!(lit(scene, true), hub, "the hub is in front of it");
+        assert_eq!(lit(None, false), plain);
+        assert!(own.contains("AcesFitted") && own.contains("(0.3, 1.0, 0.55)"));
+        for other in [&plain, &hub] {
+            assert!(other.contains("Reinhard") && other.contains("(0.22, 0.8, 0.4)"));
+        }
+        // A scene that says nothing of the picture keeps the preset's.
+        let mut quiet = scene.unwrap().clone();
+        quiet.light.tonemapping = None;
+        quiet.light.gamma = None;
+        quiet.light.character_rim = None;
+        quiet.light.character_lift_until = None;
+        quiet.light.bloom_spread = None;
+        let (preset, quiet) = (Settings::default(), Settings::default().in_scene(&quiet));
+        assert_eq!(quiet.tonemapping, preset.tonemapping);
+        assert_eq!(quiet.gamma, preset.gamma);
+        assert_eq!(quiet.bloom_spread, preset.bloom_spread);
+        assert_eq!(quiet.character.rim, preset.character.rim);
+        assert_eq!(quiet.character.until, preset.character.until);
+        // WebGL2 has no fill light: part of it comes from all round.
+        let settings = Settings::default().in_scene(scene.unwrap());
+        assert_eq!(settings.exposure, scene.unwrap().light.exposure);
+        assert_eq!(settings.around(false), Color::WHITE);
+        let around = settings.around(true).to_linear();
+        assert!(around.blue > around.red && around.red > 1.0);
+        assert_eq!(Settings::default().around(true), Color::WHITE);
     }
 
     #[test]

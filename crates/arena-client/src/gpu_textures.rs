@@ -33,14 +33,17 @@ fn has_copy(path: &Path) -> bool {
     let image = path
         .extension()
         .is_some_and(|e| e == "jpg" || e == "jpeg" || e == "png");
-    let folder = ["characters", "hub", "props", "textures"]
+    let folder = ["arenas", "characters", "hub", "props", "textures"]
         .iter()
         .any(|folder| path.starts_with(folder));
     image
         && folder
-        && ![crate::sky::PATH, crate::sky::DUSK_PATH]
-            .map(Path::new)
-            .contains(&path)
+        // Every sky (`textures/sky.png`, `textures/sky-….png`) is read here
+        // for its light.
+        && !(path.starts_with("textures")
+            && path
+                .file_stem()
+                .is_some_and(|name| name == "sky" || name.to_string_lossy().starts_with("sky-")))
 }
 
 /// `a/b.jpg` to `a/b.jpg.ktx2`.
@@ -335,6 +338,8 @@ mod tests {
     fn the_sky_and_the_spell_sheets_have_no_copy() {
         for (path, copy) in [
             ("hub/models/textures/a.jpg", true),
+            ("arenas/a/models/textures/a.jpg", true),
+            ("textures/sky-storm.png", false),
             ("characters/kits/images/b.png", true),
             ("textures/sky.png", false),
             ("vfx/sheets.png", false),

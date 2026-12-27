@@ -1,5 +1,5 @@
-# How scripts/audio/ambience_sounds.py makes the hub's ambience (ADR 0199)
-# from private recordings: `library` is a Sonniss GDC 2026 recording, `take`
+# How scripts/audio/ambience_sounds.py makes the hub's ambience and an arena's
+# weather (ADR 0199) from private recordings: `library` is a Sonniss GDC 2026 recording, `take`
 # an ElevenLabs one. The alternatives are numbered from 1; `use` is the one
 # in the game.
 #
@@ -79,6 +79,58 @@ use = 1
 alternatives = [
   { take = "church-1", from = 0.9, to = 5.7, pieces = 3.6, low = 90, high = 4000, even = 0.9 },
   { take = "church-2", from = 0.9, to = 4.3, pieces = 3.0, low = 90, high = 4000, even = 0.9 },
+]
+
+# The Drowned Cathedral's (`[arenas]` in ambience.toml).
+[loops.rain]
+seconds = 33
+use = 1
+stereo = true
+# Cut low: the first was recorded in a city.
+alternatives = [
+  { library = "city-rain", from = 38, low = 280, high = 9000, even = 0.8 },
+  { library = "garden-storm", from = 60, low = 350, high = 9000, even = 0.8 },
+]
+
+[loops.lapping]
+seconds = 31
+use = 1
+alternatives = [
+  { library = "glacial-lake", from = 50, low = 150, high = 5000, even = 0.9 },
+]
+
+# Heard once: `rise` and `fall` are the fades at its ends (s).
+[shots.thunder-1]
+seconds = 17
+fall = 5
+use = 1
+alternatives = [{ library = "thunder-rumble", from = 0, low = 35, high = 320, rise = 1.5 }]
+
+[shots.thunder-2]
+seconds = 14
+fall = 5
+use = 1
+alternatives = [{ library = "texas-thunder", from = 42.5, low = 35, high = 260, rise = 1.2 }]
+
+[shots.thunder-3]
+seconds = 11
+fall = 4
+use = 1
+alternatives = [{ library = "texas-thunder", from = 98, low = 35, high = 260, rise = 1.2 }]
+
+# Synthesis. `partials` are each a multiple of the hum (Hz), its loudness and
+# how long it takes to fall by 60 dB (s): the ratios measured on a church bell
+# (Ivo Vicic, Church Bells 04, which is not itself used), which rings with
+# others and far too high.
+[shots.toll]
+seconds = 15
+fall = 6
+use = 1
+alternatives = [
+  { hum = 73, knock = 0.5, attack = 0.006, walls = 0.35, partials = [
+    [1.0, 0.8, 26], [1.866, 1.0, 17], [2.239, 0.75, 13], [3.057, 0.4, 9], [3.75, 0.55, 8],
+    [5.063, 0.28, 5.5], [5.6, 0.25, 4.5], [7.713, 0.14, 3], [10.03, 0.06, 2],
+  ] },
 ]
 
 # Steps: each foot of a take cut out by itself.

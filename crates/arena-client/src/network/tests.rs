@@ -2742,15 +2742,15 @@ fn a_welcome_names_the_map_and_an_unknown_one_ends_the_session() {
         };
         ServerMessage::Welcome(Welcome { map, ..welcome }).encode()
     };
-    let cathedral = arena_map::built_in("drowned-cathedral").unwrap();
-    let mut session = Session::default();
-    session.receive(
-        &feed(1, vec![named(cathedral.hash)]),
-        0.0,
-        &cathedral.map.layout,
-    );
-    assert_eq!(session.map_hash(), Some(cathedral.hash));
-    assert_eq!(session.map_differs(), Some(false));
+    for map in arena_map::built_ins() {
+        let feed = feed(1, vec![named(map.hash)]);
+        let found = welcomed_map(&feed).and_then(arena_map::built_in_by_hash);
+        assert_eq!(found.unwrap().id, map.id);
+        let mut session = Session::default();
+        session.receive(&feed, 0.0, &map.map.layout);
+        assert_eq!(session.map_hash(), Some(map.hash));
+        assert_eq!(session.map_differs(), Some(false));
+    }
     let mut session = Session::default();
     session.receive(&feed(1, vec![named(7)]), 0.0, &layout());
     assert_eq!(session.phase, Phase::Closed(ErrorCode::VersionMismatch));

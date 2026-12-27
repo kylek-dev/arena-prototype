@@ -10,7 +10,11 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{FighterVisual, Practice, palette};
+use crate::{
+    FighterVisual, Practice,
+    arena_scene::ground::{self, Ground},
+    palette,
+};
 
 /// Half the bracketed square's side, the arm length and the arm width (m).
 const HALF: f32 = 0.62;
@@ -124,7 +128,7 @@ fn sorted(a: f32, b: f32) -> (f32, f32) {
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(crate) fn place(
     practice: Res<Practice>,
-    time: Res<Time>,
+    (time, ground): (Res<Time>, Option<Res<Ground>>),
     material: Option<Res<MarkerMaterial>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     visuals: Query<(&FighterVisual, &Transform), Without<TargetMarker>>,
@@ -165,7 +169,8 @@ pub(crate) fn place(
     let snap = 1.0 - (1.0 - snap) * (1.0 - snap);
     let scale = (SNAP_FROM + (1.0 - SNAP_FROM) * snap)
         * (1.0 + BREATH * (elapsed * BREATH_HZ * std::f32::consts::TAU).sin());
-    *transform = Transform::from_xyz(at.x, LIFT, at.z)
+    let floor = ground::under(ground).mark(at, HALF * std::f32::consts::SQRT_2);
+    *transform = Transform::from_xyz(at.x, floor + LIFT, at.z)
         .with_rotation(Quat::from_rotation_y(elapsed * SPIN))
         .with_scale(Vec3::new(scale, 1.0, scale));
     *visibility = Visibility::Inherited;

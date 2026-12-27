@@ -68,12 +68,21 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'assets/character.json',
          'assets/weapons/gladiator-greatsword.glb',
          'assets/weapons/moonlit-voidblade.glb',
+         'assets/weapons/sunwarden-hammer.glb',
          'assets/textures/stone-floor.png',
          'assets/textures/stone-bricks.png', 'assets/textures/stone-wall.png',
          'assets/textures/stone-granite.png',
          'assets/textures/wood-planks.png', 'assets/textures/metal-grate.png',
          'assets/textures/metal-panels.png', 'assets/textures/sky.png',
          'assets/textures/sky-dusk.png',
+         *sorted({f"assets/{json.loads(scene.read_text())['sky']}"
+                  for scene in (ROOT / 'assets/arenas').glob('*/scene.json')}),
+         # What each arena map's scene places, and every texture beside it.
+         *sorted({f"assets/arenas/{scene.parent.name}/models/{placed['file']}.glb"
+                  for scene in (ROOT / 'assets/arenas').glob('*/scene.json')
+                  for placed in json.loads(scene.read_text())['models']}),
+         *sorted(str(texture.relative_to(ROOT))
+                 for texture in (ROOT / 'assets/arenas').glob('*/models/textures/*')),
          'assets/textures/ground-sand.png', 'assets/textures/ground-snow.png',
          'assets/textures/ground-grass.png', 'assets/maps/colosseum.json',
          'assets/maps/index.json', 'assets/props/catalog.json',

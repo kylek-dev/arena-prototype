@@ -179,12 +179,29 @@ it("hosts a custom lobby from the game menu, controls teams/settings/host, and s
     settings: { version: 1, map: "colosseum", round_seconds: 1200, allow_spectators: false },
   });
 
+  // Every map open to players is offered by its name.
+  const maps = within(dialog).getByLabelText("Arena map");
+  expect([...maps.querySelectorAll("option")].map((option) => option.textContent)).toEqual([
+    "Colosseum",
+    "The Drowned Cathedral",
+  ]);
+  fireEvent.change(maps, { target: { value: "drowned-cathedral" } });
+  expect(fake.sent().at(-1)).toEqual({
+    type: "set_lobby_settings",
+    settings: {
+      version: 1,
+      map: "drowned-cathedral",
+      round_seconds: 1200,
+      allow_spectators: true,
+    },
+  });
+
   // Second player arrives -> lobby is now full and startable.
   fake.say({
     type: "lobby",
     code: "K7P2QX",
     mode: "1v1",
-    settings: { version: 1, map: "colosseum", round_seconds: 300 },
+    settings: { version: 1, map: "drowned-cathedral", round_seconds: 300 },
     spectator_slots: 4,
     you: 1,
     host: true,

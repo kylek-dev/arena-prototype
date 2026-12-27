@@ -25,7 +25,7 @@ use crate::spell_vfx::glows::{Coat, Plasma};
 const STRIP: f32 = 2400.0 / 768.0;
 const DRAWN_OUT: f32 = 1.9;
 /// How far the ice stands off the steel (m).
-const OFF: f32 = 0.0009;
+pub(super) const OFF: f32 = 0.0009;
 /// How far the ice runs on down into the guard (m), and how much of the blade
 /// from the heel up its foot can take: the guard's own surface then cuts it in
 /// a clean line, whatever the triangles there are like.
@@ -46,12 +46,34 @@ pub(crate) struct SurfaceUniform {
     plasma: [Vec4; 7],
 }
 
+impl SurfaceUniform {
+    pub(super) fn plain(look: Vec4, extra: Vec4) -> Self {
+        Self {
+            look,
+            extra,
+            plasma: Plasma::uniform(None),
+        }
+    }
+}
+
+/// On a [`Surface`]'s kind: set into a weapon's carving ([`super::carved`]).
+const CARVED: u8 = 0x80;
+
 #[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
 #[bind_group_data(Which)]
 pub(crate) struct Surface {
     #[uniform(100)]
     look: SurfaceUniform,
     kind: u8,
+}
+
+impl Surface {
+    pub(super) fn carved(kind: u8, look: SurfaceUniform) -> Self {
+        Self {
+            look,
+            kind: kind | CARVED,
+        }
+    }
 }
 
 impl From<&Surface> for Which {
@@ -75,10 +97,15 @@ impl MaterialExtension for Surface {
         _layout: &MeshVertexBufferLayoutRef,
         key: MaterialExtensionKey<Self>,
     ) -> Result<(), SpecializedMeshPipelineError> {
-        if let (Some(fragment), Some(shader)) = (
-            &mut descriptor.fragment,
-            coat::shader(key.bind_group_data.0, Of::Blade),
-        ) {
+        let kind = key.bind_group_data.0;
+        let of = if kind & CARVED == 0 {
+            Of::Blade
+        } else {
+            Of::Carved
+        };
+        if let (Some(fragment), Some(shader)) =
+            (&mut descriptor.fragment, coat::shader(kind & !CARVED, of))
+        {
             fragment.shader = shader;
         }
         Ok(())

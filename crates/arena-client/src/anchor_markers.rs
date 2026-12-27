@@ -31,6 +31,7 @@ use bevy::{
 
 use crate::{
     Practice,
+    arena_scene::ground::{self, Ground},
     audio::{AnchorEdge, Moment, note},
     palette,
     spell_vfx::registry::{AnchorBurst, Look, Registry},
@@ -630,7 +631,7 @@ fn load(
 #[allow(clippy::type_complexity, clippy::too_many_arguments)]
 pub(crate) fn place(
     mut practice: ResMut<Practice>,
-    time: Res<Time>,
+    (time, ground): (Res<Time>, Option<Res<Ground>>),
     startup: Option<Res<crate::startup::State>>,
     cameras: Query<&Transform, (With<Camera3d>, Without<MarkerPart>)>,
     assets: Option<ResMut<MarkerAssets>>,
@@ -641,6 +642,7 @@ pub(crate) fn place(
     let Some(mut assets) = assets else {
         return;
     };
+    let ground = ground::under(ground);
     let markers = markers(&practice.arena);
     if !markers.is_empty() || !practice.vfx.rifts.rifts.is_empty() {
         let practice = &mut *practice;
@@ -671,17 +673,18 @@ pub(crate) fn place(
             }
             continue;
         };
+        let floor = ground.mark(rift.at, FLOOR_REACH);
         if part.shards {
             // Thrown out as it opens, then drifting round it; drawn in as
             // it shuts.
             let spread = rift.stance().width.clamp(0.01, 1.25);
             *transform = Transform::from_translation(
-                rift.at + Vec3::Y * (LIFT + 0.03 * (rift.age * 0.9).sin()),
+                rift.at + Vec3::Y * (floor + LIFT + 0.03 * (rift.age * 0.9).sin()),
             )
             .with_rotation(Quat::from_rotation_y(rift.age * 0.14))
             .with_scale(Vec3::new(spread, 0.4 + 0.6 * spread.min(1.0), spread));
         } else {
-            transform.set_if_neq(Transform::from_translation(rift.at));
+            transform.set_if_neq(Transform::from_translation(rift.at + Vec3::Y * floor));
         }
         visibility.set_if_neq(Visibility::Inherited);
     }

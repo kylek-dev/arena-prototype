@@ -14,6 +14,7 @@ use std::collections::HashMap;
 
 use arena_sim::{arena::Combatant, classes::Class};
 use bevy::prelude::*;
+use serde::Deserialize;
 
 use crate::{
     appearance::KitInstance, character_animation::Controller, network::Session,
@@ -49,17 +50,19 @@ pub const BACK_SOCKET: &str = "socket_back";
 
 /// How a sheathed weapon lies, from the back socket (glTF axes: +X the
 /// character's left, +Y up, +Z front).
-#[derive(Clone, Copy, Debug)]
-struct BackPose {
+#[derive(Clone, Copy, Debug, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct BackPose {
     /// Degrees from vertical: hilt over its own hand's shoulder, tip towards
     /// the other hip.
-    tilt: f32,
+    pub tilt: f32,
     /// Degrees the tip leans in towards the back.
-    lean: f32,
+    pub lean: f32,
     /// Degrees turned about its own length, to lie along the shoulder blade.
-    roll: f32,
+    #[serde(default)]
+    pub roll: f32,
     /// Where the grip sits; X counts out from the spine to its own side.
-    grip: Vec3,
+    pub grip: [f32; 3],
 }
 
 /// A weapon alone (the greatsword): right of the spine, above the shoulder
@@ -68,7 +71,7 @@ const BACK_SINGLE: BackPose = BackPose {
     tilt: 25.0,
     lean: 0.0,
     roll: 0.0,
-    grip: Vec3::new(0.12, 0.20, -0.055),
+    grip: [0.12, 0.20, -0.055],
 };
 /// A pair, right then left: crossed, each resting on the back. Fitted to the
 /// daggers on both bodies' skinned backs, standing and moving: 4 mm from the
@@ -78,13 +81,13 @@ const BACK_PAIR: [BackPose; 2] = [
         tilt: 24.8,
         lean: 6.5,
         roll: -15.0,
-        grip: Vec3::new(0.098, 0.182, -0.0297),
+        grip: [0.098, 0.182, -0.0297],
     },
     BackPose {
         tilt: 23.9,
         lean: -3.1,
         roll: 1.3,
-        grip: Vec3::new(0.139, 0.183, -0.008),
+        grip: [0.139, 0.183, -0.008],
     },
 ];
 
@@ -196,10 +199,14 @@ pub fn carry(actor: usize, sheathed: bool, engaged: bool, has_back: bool) -> Car
     }
 }
 
-/// The sword's transform in the back socket: its flat against the back.
-pub fn back_transform(side: Hand, paired: bool) -> Transform {
+/// The transform in the back socket of the weapon `model`: its flat against
+/// the back, in the pose its `[weapons.<name>]` names or in everybody's.
+fn back_transform(model: &str, side: Hand, paired: bool) -> Transform {
     let (pose, out) = match side {
-        Hand::Right if !paired => (BACK_SINGLE, -1.0),
+        Hand::Right if !paired => (
+            Registry::embedded().back_pose(model).unwrap_or(BACK_SINGLE),
+            -1.0,
+        ),
         Hand::Right => (BACK_PAIR[0], -1.0),
         Hand::Left => (BACK_PAIR[1], 1.0),
     };
@@ -211,7 +218,7 @@ pub fn back_transform(side: Hand, paired: bool) -> Transform {
     let flat = Vec3::NEG_Z.reject_from_normalized(tip).normalize();
     let hung = Mat3::from_cols(flat, tip, flat.cross(tip));
     let roll = Mat3::from_rotation_y(out * pose.roll.to_radians());
-    Transform::from_translation(pose.grip * Vec3::new(out, 1.0, 1.0))
+    Transform::from_translation(Vec3::from(pose.grip) * Vec3::new(out, 1.0, 1.0))
         .with_rotation(Quat::from_mat3(&(hung * roll)))
 }
 
@@ -400,7 +407,7 @@ pub(crate) fn place(
         let (socket, wanted) = match carried {
             Carry::Back => (
                 weapon.back.unwrap_or(weapon.hand),
-                back_transform(weapon.side, weapon.paired),
+                back_transform(&weapon.model, weapon.side, weapon.paired),
             ),
             Carry::Hand => (weapon.hand, weapon.seat),
         };
@@ -416,6 +423,8 @@ pub(crate) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const SWORD: &str = "weapons/gladiator-greatsword.glb";
 
     #[test]
     fn the_gladiator_holds_its_greatsword_and_the_model_ships() {
@@ -456,10 +465,11 @@ mod tests {
             model(registry, Some(Class::Nightblade), Hand::Left)
         );
         assert!(registry.swing(Class::Nightblade).is_some());
-        // The Sunwarden's forge hammer (and its chain) are not made yet:
-        // empty-handed until they are, its swings drawing their hot-iron arcs.
-        assert_eq!(file.classes["sunwarden"].weapon, None);
-        assert_eq!(model(registry, Some(Class::Sunwarden), Hand::Right), None);
+        // The Sunwarden holds its forge hammer; its chain is not made yet.
+        assert_eq!(
+            model(registry, Some(Class::Sunwarden), Hand::Right),
+            Some("weapons/sunwarden-hammer.glb")
+        );
         assert!(registry.swing(Class::Sunwarden).is_some());
         // The Necromancer is a caster with no weapon of its own: it holds
         // nothing and never swings (its Ghouls claw in their own look).
@@ -614,7 +624,7 @@ mod tests {
 
     #[test]
     fn sheathed_sword_hangs_from_the_right_shoulder_to_the_left_hip() {
-        let t = back_transform(Hand::Right, false);
+        let t = back_transform(SWORD, Hand::Right, false);
         let tip = t.transform_point(Vec3::Y); // a point towards the tip
         assert!(tip.y < t.translation.y && tip.x > t.translation.x, "{tip}");
         assert!(t.translation.x < 0.0 && t.translation.z < 0.0); // right of the spine, behind the back
@@ -624,8 +634,22 @@ mod tests {
     }
 
     #[test]
+    fn a_sheathed_hammer_has_its_haft_over_the_right_shoulder() {
+        let t = back_transform("weapons/sunwarden-hammer.glb", Hand::Right, false);
+        let sword = back_transform(SWORD, Hand::Right, false);
+        let pommel = t.transform_point(Vec3::Y * -0.48);
+        let head = t.transform_point(Vec3::Y * 0.45);
+        assert!(pommel.y > 0.3 && pommel.x < 0.0, "{pommel}");
+        assert!(head.y < 0.0 && head.x > 0.0, "{head}");
+        // Its thick head keeps further off the back than a sword's flat.
+        assert!(t.translation.z < sword.translation.z);
+        assert!((Mat3::from_quat(t.rotation).determinant() - 1.0).abs() < 1e-5);
+    }
+
+    #[test]
     fn a_sheathed_pair_crosses_against_the_back() {
-        let [right, left] = Hand::BOTH.map(|side| back_transform(side, true));
+        let [right, left] =
+            Hand::BOTH.map(|side| back_transform("weapons/moonlit-voidblade.glb", side, true));
         for (pose, out) in [(right, -1.0), (left, 1.0)] {
             let along = pose.rotation * Vec3::Y;
             assert!(pose.translation.x * out > 0.0, "over its own shoulder");
@@ -635,7 +659,7 @@ mod tests {
             );
             assert!((Mat3::from_quat(pose.rotation).determinant() - 1.0).abs() < 1e-5);
             // Closer than a weapon alone, whose thicker guard needs the room.
-            assert!(pose.translation.z > back_transform(Hand::Right, false).translation.z);
+            assert!(pose.translation.z > back_transform(SWORD, Hand::Right, false).translation.z);
         }
         // The fitted poses, as measured on the bodies: where each tip ends
         // and which way its flat faces.

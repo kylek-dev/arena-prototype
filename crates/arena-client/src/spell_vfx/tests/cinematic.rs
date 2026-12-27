@@ -414,6 +414,7 @@ fn drawn_once(registry: &Registry, list: &[u16], ctx: &Ctx, age: f32, run: Run) 
         eye: Vec3::new(8.0, 5.0, 0.0),
         right: Vec3::NEG_Z,
         up: Vec3::Y,
+        ground: Default::default(),
     };
     fx.write(registry, &fx::Shapes::default(), &view, age, &mut out);
     out
@@ -617,6 +618,7 @@ fn what_covers_is_drawn_back_to_front_before_what_only_adds() {
         eye: Vec3::new(0.0, 1.0, 20.0),
         right: Vec3::X,
         up: Vec3::Y,
+        ground: Default::default(),
     };
     fx.write(&registry, &fx::Shapes::default(), &view, 0.1, &mut out);
     let order: Vec<(f32, f32)> = out
@@ -827,6 +829,7 @@ fn a_warp_is_drawn_apart_from_the_rest_or_faintly_where_nothing_can_bend() {
         eye: Vec3::new(0.0, 1.0, 9.0),
         right: Vec3::X,
         up: Vec3::Y,
+        ground: Default::default(),
     };
     let frame = |fx: &mut Fx| {
         fx.run(&registry, &list, &ctx, (0.0, 0.1), Run::Once);
@@ -988,6 +991,7 @@ fn steady_play_of_the_new_kinds_reuses_its_buffers() {
         eye: Vec3::new(8.0, 5.0, 0.0),
         right: Vec3::NEG_Z,
         up: Vec3::Y,
+        ground: Default::default(),
     };
     let mut warm = None;
     // A blow a second by eight units at once, more lights than the pool.

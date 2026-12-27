@@ -40,6 +40,9 @@ if command -v uv >/dev/null 2>&1; then
   # And the search for faces that flicker in the hub (ADR 0195).
   PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with numpy==2.2.6 \
     python -m unittest discover -s tests/unit -p 'test_hub_flush.py'
+  # And the Drowned Cathedral's models against the rules' shapes (ADR 0203).
+  PYTHONDONTWRITEBYTECODE=1 uv run --quiet --no-project --with numpy==2.2.6 \
+    python -m unittest discover -s tests/unit -p 'test_cathedral_models.py'
 fi
 # The hub town plan the rules compile in matches its sources (ADR 0081).
 python3 scripts/hub/build_town_plan.py --check

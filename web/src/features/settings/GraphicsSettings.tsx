@@ -5,12 +5,14 @@ import {
   type GraphicsPreferences,
   type GraphicsPreset,
   type ShadowQuality,
+  type Weather,
   cameraShakePercent,
   defaultGraphics,
   fieldOfViewDegrees,
   graphicsPresetOf,
   presetGraphics,
   supportsAntialiasing,
+  weatherOf,
 } from "../../domain/graphics";
 import {
   graphics,
@@ -35,6 +37,11 @@ const shadowOptions: { value: ShadowQuality; label: string }[] = [
   { value: "medium", label: "Medium" },
   { value: "high", label: "High (recommended)" },
   { value: "ultra", label: "Ultra" },
+];
+
+const weatherOptions: { value: Weather; label: string }[] = [
+  { value: "full", label: "Full" },
+  { value: "reduced", label: "Reduced" },
 ];
 
 const presetLabels: Record<GraphicsPreset | "custom", string> = {
@@ -115,6 +122,18 @@ export function GraphicsSettings() {
           checked={preferences.bloom}
           onChange={(bloom) => updateGraphics({ bloom })}
         />
+        <Row label="Weather" hint="Reduced shows less rain.">
+          <select
+            value={weatherOf(preferences, prefersReducedMotion())}
+            onChange={(e) => updateGraphics({ weather: e.target.value as Weather })}
+          >
+            {weatherOptions.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Row>
         <Row label="Camera shake" value={`${shake}%`}>
           <input
             type="range"
@@ -143,7 +162,12 @@ export function GraphicsSettings() {
           className="kit-button"
           type="button"
           onClick={() =>
-            updateGraphics({ ...defaultGraphics, cameraShake: undefined, fieldOfView: undefined })
+            updateGraphics({
+              ...defaultGraphics,
+              cameraShake: undefined,
+              fieldOfView: undefined,
+              weather: undefined,
+            })
           }
         >
           Reset graphics
