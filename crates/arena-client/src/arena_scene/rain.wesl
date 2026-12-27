@@ -47,7 +47,7 @@ const BAND: f32 = 26.0;
 const HOUR: f32 = 3600.0;
 // Metres to a side for each it falls, and half a streak's width (m).
 const SLANT: vec2<f32> = vec2(0.13, 0.05);
-const HALF_WIDTH: f32 = 0.006;
+const HALF_WIDTH: f32 = 0.009;
 
 // 0 to 1, in whole numbers: steady however long the clock has run.
 fn hash(streak: i32, turn: i32, which: i32) -> f32 {
@@ -126,17 +126,19 @@ fn vertex(in: Vertex) -> VertexOutput {
     }
 
     let back = normalize(vec3(-slant.x, 1.0, -slant.y));
-    let tail = at + back * (0.35 + 0.3 * hash(streak, 0, 5));
+    // Those beyond the walls are far off: larger, or they would not be seen.
+    let size = select(1.0, 2.5, reduced);
+    let tail = at + back * size * (0.5 + 0.4 * hash(streak, 0, 5));
     let near = from_streak(eye, at, tail);
     let away = max(dot(at - eye, ahead), 0.1);
     // Never thinner than a pixel, which would shimmer: fainter instead.
     let pixel = 2.0 * away / (view.viewport.w * view.clip_from_view[1][1]);
-    let half_width = max(HALF_WIDTH, 0.6 * pixel);
+    let half_width = max(HALF_WIDTH * size, 0.6 * pixel);
     let to_eye = eye - 0.5 * (at + tail);
     let side = cross(back, to_eye);
     let world = mix(at, tail, in.corner.y) + side / max(length(side), 0.001) * in.corner.x * half_width;
 
-    var cover = rain.colour.a * (0.55 + 0.45 * hash(streak, 0, 6)) * HALF_WIDTH / half_width;
+    var cover = rain.colour.a * (0.55 + 0.45 * hash(streak, 0, 6)) * HALF_WIDTH * size / half_width;
     cover *= smoothstep(rain.place.x, rain.place.x + 2.5, near) * (1.0 - smoothstep(0.75, 1.0, edge));
     let gone = rain.fog.a * length(to_eye);
     out.look = vec2(cover, 1.0 - exp(-gone * gone));

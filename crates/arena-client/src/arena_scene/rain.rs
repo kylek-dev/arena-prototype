@@ -171,7 +171,7 @@ fn look(scene: &Scene, map: &arena_map::MapFile, weather: Weather) -> (u32, Rain
         scene.rain.streaks
     };
     // Lit by the sky, whose colour the key light has.
-    let colour = Vec3::from(scene.light.key_color) * 0.62;
+    let colour = Vec3::from(scene.light.key_color);
     let uniform = RainUniform {
         colour: colour.extend(scene.rain.opacity),
         fog: Vec3::from(scene.fog.color).extend(scene.fog.density),
