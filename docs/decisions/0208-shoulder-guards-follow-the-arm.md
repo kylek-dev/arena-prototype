@@ -48,9 +48,20 @@ on the upper arm drives its ridge into the neck and spins with every roll.
   does, over every clip library. What shows more than 6 mm through the layer over it fails, unless somebody has looked at
   that place: `scripts/gear/gladiator/reviewed.json` lists each one by layers, point, depth and reason, and a new place
   or a deeper one still fails.
+- **The gate looks through solid plates** (since 2026-12-27). It first asked what lies over each point of cloth, met the
+  plate's *inner* wall and took it for something the cloth lies against, so it never watched any cloth under a solid
+  plate. The user then saw the Nightblade's sleeve come through her shoulder plates when she shrugs. Now it passes inner
+  walls, watches the plates of one file against each other, and also takes moments halfway from a standing clip, at its
+  highest and lowest shoulders, into every clip that can follow. A place counts when the two layers cut each other more
+  than 10 mm inside the cover's edge, the cover still lies below the point, and a third of all sides can see the cut.
 - **A second set, the Nightblade's Hushed Hide** (`scripts/gear/nightblade`, human female only so far): leather and cloth
   from the same kit, its mask leaves the hair free. `cover.py` finds which cloth another piece hides in every moment of
-  every clip, so that it need not be drawn; `fit_follow.py` fits the plates' shares and lets the hood give with them.
+  every clip, so that it need not be drawn; `fit_follow.py` fits the plates' shares and the lower plates' pivot.
+- **What lies under a leather plate goes with it.** Her plates first turned at the Gladiator's pivot, 75 mm inside the arm's
+  joint. In a shrug the collarbone lifts the shoulder and the arm swings about 20 degrees against it, so the plate sank
+  onto the shoulder while the cloth stayed. The lower plates now have a pivot of their own, and cloth under
+  a plate is weighted to that plate's joint (`under` in `mantle.py`), as is the lower plate's own end under
+  the upper one; the upper plate's end under the hood takes the hood's weights (`beneath_hood`). This holds for any motion, not only for the clips we have.
 - **A lowered hood holds the hair, and weapons lie over it.** The user chose daggers on the back over a flatter hood. A
   file can carry `tuck`: hair behind the neck is pressed in to a line of heights and depths and ends below the rim. The
   client makes that copy of each hair mesh once and gives the whole hair back when the chest is hidden, so every
