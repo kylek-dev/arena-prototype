@@ -20,8 +20,9 @@ Measured over 19 successful runs of each workflow, 2026-12-23 to 28 (median, sec
 
 ## Decision
 
-- **Parts side by side.** `rust` becomes a gate over `rules`, `world` and `server`. `client-build` stays a gate, now over `tools`, `lint`, `native` and `wasm`. A gate passes only if every part passed.
+- **Parts side by side.** `rust` becomes a gate over `rules`, `world` and `server`. `client-build` stays a gate, now over `tools`, `lint`, `native`, `engine` and `wasm`. A gate passes only if every part passed.
 - **Nothing twice in one pull request.** `native` no longer runs the tests that `rust` and `browser` run on the same commit; all three are required. `scripts/test-client-build-needed.py` fails when `check.sh` has a command that no workflow runs.
+- **The two engines on two machines** (`engine`, a matrix), handed to `wasm` as artifacts, which adds the assets and the page. `scripts/build-engine.sh` takes `ARENA_ENGINES` for this; unset, it builds both as before.
 - **Main trusts a proof, not a guess.** When everything passed, a pull request leaves an artifact named after the tree it tested. After the merge, main skips the parts whose tree has one. It runs in full if the tree differs, if GitHub does not answer, if the artifact came from a fork, or if the push changed a cache key (Cargo files, toolchain, workflows). A pull request never skips by proof.
 - **Main in full every night**, to fill the caches and to notice what changed outside the repository.
 - **Only main saves caches.** The root `Cargo.toml` joins their keys: the action leaves it out, so a changed profile would have compiled every crate again in every run without ever being saved.
@@ -34,7 +35,7 @@ Measured over 19 successful runs of each workflow, 2026-12-23 to 28 (median, sec
 | | Before | After (estimate) |
 |---|---|---|
 | CI, pull request | 8 min | 3.5 to 4.5 min |
-| Full client build, pull request | 12 min | 6 to 7 min |
+| Full client build, pull request | 12 min | 5 to 6 min |
 | Main after a merge | 8 and 12 min | 1.5 min, if proved |
 | Offline scripts only: client build | 12 min | 1.5 min |
 
