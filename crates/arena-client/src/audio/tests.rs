@@ -795,17 +795,31 @@ fn lasting() -> &'static Sounds {
 }
 
 /// The shipped data with only the cues `list` names (what, its sound), and
-/// one that plays every sound, as each must be used.
+/// some that play every sound, as each must be used.
 fn own_cues(list: &[(&str, &str)]) -> String {
     let spells = EMBEDDED.find("\n[spells.").unwrap();
-    let names = &sounds().names;
-    let layers: String = names
-        .chunks(16)
-        .map(|names| format!("{{ sounds = {names:?}, gain = 0.5 }},"))
+    // A cue holds 8 layers of 16 sounds.
+    let every: Vec<_> = sounds().names.chunks(8 * 16).collect();
+    let hits = [
+        "sundering_lance",
+        "sweeping_cut",
+        "anvil_blow",
+        "decapitate",
+    ];
+    assert!(every.len() <= hits.len(), "name another ability's hit here");
+    let every: String = hits
+        .iter()
+        .zip(every)
+        .map(|(spell, names)| {
+            let layers: String = names
+                .chunks(16)
+                .map(|names| format!("{{ sounds = {names:?}, gain = 0.5 }},"))
+                .collect();
+            format!(
+                "\n[spells.{spell}.hit]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{layers}]\n"
+            )
+        })
         .collect();
-    let every = format!(
-        "\n[spells.sundering_lance.hit]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{layers}]\n"
-    );
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
