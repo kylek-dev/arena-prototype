@@ -37,3 +37,4 @@ What a person tries in the browser, by topic. **A new one goes at the end of its
 | Bloodbinder | [scenarios/class-bloodbinder.md](scenarios/class-bloodbinder.md) | 103, 141–142 |
 | Nightblade | [scenarios/class-nightblade.md](scenarios/class-nightblade.md) | 148 |
 | Gladiator | [scenarios/class-gladiator.md](scenarios/class-gladiator.md) | 154 |
+| Sunwarden | [scenarios/class-sunwarden.md](scenarios/class-sunwarden.md) | 155 |

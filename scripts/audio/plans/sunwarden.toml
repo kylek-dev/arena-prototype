@@ -1,0 +1,326 @@
+# The Sunwarden's sounds (spell-sounds skill). What its spells share is a
+# forge: heavy dull iron with leather and earth under it, dry and close, and
+# after it hot metal cooling. The hammer and the chain are physical (recorded
+# foley: heavy and quick, no clang that rings, no bell); fire, slag and buried
+# sunlight are half magic, half real cracking and hiss. Frames are of films
+# that begin 0.3 s in. Under the hammer's five hits lies a real heavy thud from
+# the Sonniss recordings, a `blend` in recipes.toml written by hand after
+# `apply`: applying the swing, Anvil Blow, Crucible Blow, Sundown or Anvilfall
+# again takes it away.
+budget = 4000  # the user's cap for the class, retakes included, 2026-12-28
+
+# The hammer connecting, every 3 s.
+[swing.hit]
+weight = "small"
+louder_db = 2
+seconds = 0.8
+frame = [8]
+prompts = [
+  "A heavy two-handed iron war hammer slammed into a man in padded leather armor: one deep dull crunching thud, dead at once.",
+  "A heavy two-handed iron war hammer slammed into a man in padded leather armor: one deep dull crunching thud, dead at once.",
+  "A heavy two-handed iron war hammer slammed into a man in padded leather armor: one deep dull crunching thud, dead at once.",
+]
+
+[spells.anvil_blow.hit]
+physical = true
+weight = "medium"
+seconds = 0.8
+frame = 8
+prompts = [
+  "A heavy iron hammer smashes a thick breastplate into a chest: one dense dull crunch of bending plate over a deep thud, dead at once.",
+  "One heavy sledgehammer blow on a thick slab of hot iron lying on sand: short, dull, dense, dead, with a tiny spit of sparks.",
+  "A blacksmith's hammer beats a dent in thick iron plate held against leather: one flat hard smack, no ring, a short crackle of scale.",
+]
+
+# The rush over the floor as it is thrown, then the catch as it lands.
+[spells.chainsweep.release]
+physical = true
+weight = "small"
+seconds = 0.6
+frame = 8
+prompts = [
+  "Heavy iron chain whipped fast and low across cobblestones: one gritty rush of scraping links from the first instant, half a second, gone.",
+  "A thick rusty chain dragged at great speed over rough stone in one sweep, dense and scraping, immediate, cut short.",
+  "Many heavy links racing over a stone floor, a coarse grinding slide, loud at once, over in half a second.",
+]
+
+[spells.chainsweep.hit]
+physical = true
+weight = "medium"
+seconds = 0.7
+frame = 13
+prompts = [
+  "A heavy chain slaps tight round leather boots: one hard dull smack of iron links, a short clatter, dead.",
+  "Iron links snap closed round a man's ankles: an immediate chunky thwack on leather, brief dull jangle.",
+  "One thick chain jerked taut against a booted shin, immediate dense clunk, links settling at once.",
+]
+
+[spells.searbrand.hit]
+weight = "medium"
+seconds = 1.3
+frame = 8
+prompts = [
+  "A white-hot iron pressed into leather and flesh: an immediate dull thud, then a fierce crackling sizzle that dies into a thin smoking hiss.",
+  "One heavy blow and at once a burst of searing heat, hot metal hissing on wet hide, spitting, then fading steam.",
+  "A blunt thump with a short roar of fire inside it, then dry crackling skin and a slow hiss of smoke.",
+]
+
+[spells.molten_vigil.release]
+weight = "heavy"
+seconds = 1.8
+frame = 8
+prompts = [
+  "A furnace door thrown open: an immediate deep rush of fire, thick molten metal rolling and crackling, then a warm steady glow of low flame fading.",
+  "One immediate surge of molten iron over stone, dense bubbling crackle and a hot breath of air, slowly settling.",
+  "A great ember bed blown awake at once, a rough roar of coals and splitting stone, then soft ticking heat.",
+]
+
+[spells.crucible_blow.hit]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 8
+prompts = [
+  "A huge hammer crushes red-hot armor on a body: one massive dull crunch, soft metal giving way, then thick molten drops spitting and hissing.",
+  "One massive sledgehammer blow into soft hot iron: deep dead thud, a wet heavy splash of molten metal, short crackling hiss.",
+  "Heavy hammer breaks a clay crucible: one deep cracking smash, thick shards, a pour of hot slag sizzling out.",
+]
+
+[spells.sundown.hit]
+weight = "finisher"
+seconds = 2.2
+frame = 8
+prompts = [
+  "A giant hammer blow with a roar of fire in it, immediate, then all the heat sinks down through the body into the floor and is smothered out in a deep dull hush.",
+  "One immense immediate crushing blow, stone splitting under it, flames sucked downward with a falling groan, the last embers crackle and go dead.",
+  "An immediate thunderous crunch of iron and fire, then a heavy sinking rush falling lower and lower into earth, one last coal hissing out.",
+]
+
+[spells.chainbite.release]
+physical = true
+weight = "medium"
+seconds = 0.7
+frame = 8
+prompts = [
+  "An iron hook on a short chain cracked out like a whip and biting shut: a fast rattle, one hard dull snap, a choked stop.",
+  "A quick jerk of iron links flying out, then steel jaws snapping closed on leather, short and dead.",
+  "One fast whip of a heavy chain ending in a hard iron bite, cut short at once.",
+]
+
+[spells.anvilfall.hit]
+physical = true
+weight = "heavy"
+seconds = 1.6
+frame = 8
+prompts = [
+  "An anvil dropped from high onto a man and a stone floor: one enormous dull thud, flagstones cracking, rubble settling, no ring.",
+  "One gigantic hammer blow straight down drives a body into the ground: deep crushing thump, stone splitting, thick slag crackling as it sets.",
+  "A massive iron block slams down on stone slabs: heavy dead boom, slabs breaking, grit and pebbles falling back.",
+]
+
+[spells.anvilfall.aura_end]
+physical = true
+weight = "small"
+seconds = 0.9
+frame = 98
+prompts = [
+  "A crust of brittle slag breaking apart and crumbling onto stone, one quick dry crack and falling pieces.",
+  "Dry stone and cinder snapping loose from boots, a short crunch and small rubble.",
+  "One dull crack of cooled lava rock, pieces dropping on a stone floor.",
+]
+
+[spells.kiln_flash.charge]
+weight = "small"
+seconds = 1.0
+frame = 20
+prompts = [
+  "Furnace air drawn in through hot coals for one second, crackling faster and rougher, rising.",
+  "Bellows filling a kiln for one second, a rough breath through embers growing hotter.",
+  "Dry heat building in a stone oven for one second, ticking and hissing thicker and thicker.",
+]
+
+[spells.kiln_flash.release]
+weight = "heavy"
+seconds = 1.3
+frame = 20
+prompts = [
+  "A kiln bursts open at once: a blinding rush of hot air, a hard crack of baked clay, then dry ash hissing outward.",
+  "One immediate blast of furnace breath, wide and rough, stones popping in it, dying into thin sizzling air.",
+  "An immediate thick whump of igniting fire with grit thrown outward, then a dull muffled aftermath.",
+]
+
+[spells.shackle_wrap.hit]
+physical = true
+weight = "medium"
+seconds = 1.0
+frame = 11
+prompts = [
+  "A heavy iron chain coils fast round a forearm and a weapon grip, links clacking, then pulls tight with a dull iron lock.",
+  "Thick chain wrapped three quick turns round a wooden haft, rattling, then one hard clamp of a shackle on leather.",
+  "Iron links slapping round an arm in armor and cinching shut with a heavy clunk.",
+]
+
+[spells.hobbling_chain.hit]
+physical = true
+weight = "small"
+seconds = 0.9
+frame = 12
+prompts = [
+  "A length of chain thrown at someone's shins, wrapping with a quick rattle, its weight dropping on stone.",
+  "Short iron chain slaps round boots and drags once on the floor, dull and gritty.",
+  "Loose heavy links hit leather boots and tumble tight in a brief clatter.",
+]
+
+[spells.chain_haul.release]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 8
+prompts = [
+  "A long heavy iron chain shoots out, a hook thuds into leather, the chain snaps taut and hauls a body fast over stone, grit scraping.",
+  "Heavy chain paid out at great speed, a dull hooking thump, then hard fast pulling, links grinding, boots plowing through gravel.",
+  "An iron hook and chain thrown hard, bite, jerk tight, a quick heavy drag across flagstones ending in a stop.",
+]
+
+[spells.chain_haul.aura_end]
+physical = true
+weight = "faint"
+seconds = 0.8
+frame = 47
+prompts = [
+  "A coil of iron chain falling loose onto stone, one short dull clatter.",
+  "Heavy links slipping off a boot and dropping in a small heap.",
+  "A shackle opening and chain slumping to the floor, brief and dull.",
+]
+
+[spells.slagskin.release]
+weight = "heavy"
+seconds = 1.8
+frame = 8
+prompts = [
+  "Skin turning to burning rock: an immediate gush of fire climbing upward, stone crust cracking and sealing over it, coarse and close.",
+  "One immediate eruption of lava cooling as it rises, thick crackling plates of slag locking together, low flames flapping.",
+  "A body catching fire inside a shell of stone: immediate whump, grinding brittle rock, ragged flame settling.",
+]
+
+[spells.slagskin.aura_end]
+weight = "small"
+seconds = 1.2
+frame = 252
+prompts = [
+  "A burnt crust of rock flaking off and falling, immediate dry crumble, then a long tired hiss of steam.",
+  "Cooling slag splitting and dropping away in pieces, steam sighing out of it.",
+  "Dead coals collapsing at once, light gritty rubble and one last breath of smoke.",
+]
+
+[spells.tempered_hide.release]
+weight = "medium"
+seconds = 1.2
+frame = 8
+prompts = [
+  "Hot steel plunged into oil and leather: an immediate thick quench, bubbling hiss, closing into a firm dull tightening of hide.",
+  "One immediate short sizzle of hot iron quenched under water, then heavy leather drawn tight and firm.",
+  "A dense gulp of steam closing round a body at once, then a solid creak of hardened hide.",
+]
+
+[spells.ember_mend.charge]
+weight = "faint"
+seconds = 1.8
+frame = 53
+prompts = [
+  "A small ember breathed on in cupped hands for a second and a half, soft crackle warming and brightening.",
+  "Gentle warm coals stirred slowly for a second and a half, a soft glow of fire growing.",
+  "A quiet hearth flame coaxed up for a second and a half, light dry ticking, warm air rising.",
+]
+
+[spells.ember_mend.hit]
+weight = "small"
+seconds = 1.3
+frame = 56
+prompts = [
+  "Warm embers poured gently over a wound, immediate soft crackle, then a calm breath of hearth heat fading.",
+  "One immediate soft puff of warm fire settling into cloth and skin, kind and close, with tiny ticking coals.",
+  "A soft hot breath closing over a cut at once, faint sizzle, then comfortable quiet warmth.",
+]
+
+[spells.chainvault.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 8
+prompts = [
+  "Iron hook and chain thrown out, biting, then a fighter yanked forward fast along it, links ratcheting, boots skidding to a heavy landing.",
+  "A chain snaps taut and reels a heavy body in at speed, fast rattling links, cloth rushing, one solid thump of boots.",
+  "Quick throw of heavy chain, a hard bite, a rush of air and grinding links, then two boots slamming down.",
+]
+
+[spells.kindled_stride.release]
+weight = "small"
+seconds = 1.2
+frame = 8
+prompts = [
+  "Two fast heavy footfalls each lighting a burst of flame, immediate, then fire fluttering away behind a runner.",
+  "An immediate lick of fire catching under boots, quick crackling rush speeding off.",
+  "One immediate kick of sparks and hot air from a stone floor, flames streaming back and thinning out.",
+]
+
+[spells.slagburn.hit]
+weight = "medium"
+seconds = 1.2
+frame = 8
+prompts = [
+  "A shovel of hot slag thrown on a body: an immediate thick heavy splat, then greedy sizzling and brittle cracks sticking on.",
+  "One immediate blunt wet slap of molten stone on leather, spitting and frying, crust snapping as it sets.",
+  "Heavy lumps of burning slag hit and cling, immediate, rough crackle and a dirty hiss.",
+]
+
+[spells.scour.hit]
+weight = "medium"
+seconds = 1.1
+frame = 9
+prompts = [
+  "A lash of white fire strips a hard shell off a body: an immediate tearing roar, brittle pieces cracking away, ash drifting.",
+  "One immediate rasp of sand and flame scraping something clean, coarse and quick, flakes scattering.",
+  "An immediate dry blast of heat peeling old varnish off wood, splitting and curling, gone fast.",
+]
+
+[spells.burn_clean.hit]
+weight = "small"
+seconds = 1.1
+frame = 9
+prompts = [
+  "A dirty web of rot caught by clean fire: an immediate quick crackling flare, burnt away, then fresh still air.",
+  "One immediate soft whoosh of flame running over dry straw and gone, light ash falling.",
+  "An immediate brief sizzle as filth burns off skin, brightening, then a relieved warm breath.",
+]
+
+[spells.rescue_chain.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 8
+prompts = [
+  "A heavy chain loops round a man's waist and pulls him in quickly, links clinking dull on leather, boots sliding, chain settling over armor.",
+  "Iron chain thrown and caught round a belt, one firm tug, a quick slide over stone, then heavy links draped on shoulders.",
+  "Chain wraps a leather coat with a soft rattle, draws tight, hauls smoothly, and comes to rest with a dull heavy jingle.",
+]
+
+[spells.hearthring.ground_open]
+weight = "medium"
+seconds = 1.8
+frame = 8
+prompts = [
+  "A wide ring of hearth coals catching one after another round a floor, soft crackle spreading outward, warm and sheltering.",
+  "Warm fire spreading low in a great circle, ember after ember, growing into a calm steady hearth.",
+  "Banked coals raked wide over stone, waking slowly into a broad gentle bed of heat.",
+]
+
+[spells.hearthring.ground_end]
+weight = "faint"
+seconds = 1.0
+frame = 250
+prompts = [
+  "A bed of coals dying down at once into soft ash, a few last ticks.",
+  "Hearth embers covered with ash, one soft smothering sigh and quiet.",
+  "Low fire going out, a thin breath of smoke, small coals settling.",
+]

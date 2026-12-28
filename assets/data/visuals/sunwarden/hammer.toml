@@ -1,0 +1,735 @@
+# >>> Sunwarden hammer
+
+# Anvil Blow: the hammer's face left in the chest, a dent of beaten iron
+# that is white with heat for a moment, then red, then black. Pressed all
+# the time: small, and gone in under a second.
+[fx.anvil-blow]
+role = "damage"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["anvil-hit", "anvil-dent", "anvil-heat", "anvil-sparks", "anvil-scale"], duration_ms = 900 }
+
+[emitters.anvil-hit]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.05, -0.05]
+nearer = 0.42
+life = [0.07, 0.07]
+size = [0.4, 0.75]
+color = ["gold-6"]
+hot = "white"
+brightness = [6, 2]
+alpha = [1, 0.2]
+cover = 0.5
+
+[emitters.anvil-dent]
+kind = "sprite"
+sprite = "scorch-round"
+align = "upright"
+blend = "alpha"
+offset = [0, 0.03, 0]
+nearer = 0.36
+life = [0.85, 0.85]
+size = [0.6]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [2, 0.6, 0.2]
+alpha = [1, 1, 0.9, 0]
+dissolve = [0.1, 0.15, 0.3, 0.6]
+
+[emitters.anvil-heat]
+kind = "sprite"
+sprite = "ember"
+align = "upright"
+offset = [0, 0.03, 0]
+nearer = 0.38
+life = [0.7, 0.7]
+size = [0.36, 0.42, 0.42]
+color = ["gold-4", "gold-2", "ember-2"]
+hot = "gold-5"
+brightness = [9, 5, 2, 0]
+alpha = [1, 1, 0.8, 0]
+dissolve = [0, 0.1, 0.35, 0.8]
+edge = 1.0
+cover = 0.6
+
+[emitters.anvil-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 9
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.03, -0.25]
+
+[emitters.anvil-scale]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 5
+shape = "sphere"
+radius = 0.2
+direction = "out"
+cone = 60.0
+life = [0.35, 0.6]
+speed = [0.8, 2.4]
+gravity = 9.0
+spin = [-7.0, 7.0]
+size = [0.16, 0.12]
+size_jitter = 0.6
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [4.0, 0.8]
+alpha = [1.0, 1.0, 0.0]
+offset = [0, 0.03, -0.2]
+
+# Searbrand: a brand burnt into the chest. The mark is pressed on white,
+# burns gold and red, and is left black and smoking after the hammer has
+# gone.
+[fx.searbrand]
+role = "damage"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["brand-press", "brand-scar", "brand-mark", "brand-heart", "brand-sparks", "brand-smoke", "brand-drip", "brand-light"], duration_ms = 2000, shake = 0.1, hit_pause_ms = 40 }
+
+# The press: a white frame, then the mark cools in its own black scar.
+[emitters.brand-press]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.06, -0.05]
+nearer = 0.42
+life = [0.08, 0.08]
+size = [0.42, 0.7]
+color = ["gold-6"]
+hot = "white"
+brightness = [9, 3]
+alpha = [1, 0.3]
+cover = 0.6
+
+[emitters.brand-scar]
+kind = "sprite"
+sprite = "scorch-round"
+align = "upright"
+blend = "alpha"
+offset = [0, 0.06, 0]
+nearer = 0.36
+life = [1.9, 1.9]
+size = [0.78, 0.82]
+color = ["obsidian-1"]
+hot = "gold-2"
+brightness = [3, 1, 0.2]
+alpha = [0.95, 0.95, 0.9, 0]
+
+[emitters.brand-mark]
+kind = "sprite"
+sprite = "burst-streaks"
+align = "upright"
+offset = [0, 0.06, 0]
+nearer = 0.38
+tilt = 11.0
+life = [1.7, 1.7]
+size = [0.7, 0.66, 0.66]
+color = ["gold-2", "gold-2", "ember-2"]
+hot = "gold-5"
+brightness = [16, 11, 5, 0]
+alpha = [1, 1, 1, 0]
+dissolve = [0, 0, 0.1, 0.6]
+edge = 0.8
+cover = 0.8
+
+[emitters.brand-heart]
+kind = "sprite"
+sprite = "ember"
+align = "upright"
+offset = [0, 0.06, 0]
+nearer = 0.4
+life = [1.4, 1.4]
+size = [0.26, 0.22, 0.2]
+color = ["gold-3", "gold-2", "ember-2"]
+hot = "gold-4"
+brightness = [8, 7, 3, 0]
+alpha = [1, 1, 1, 0]
+dissolve = [0, 0.1, 0.3, 0.8]
+edge = 1.0
+cover = 0.8
+
+[emitters.brand-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 14
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.0, 6.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.06, -0.25]
+
+[emitters.brand-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.18, 0.5, 0.95]
+size_jitter = 0.4
+color = ["obsidian-6", "obsidian-9"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.75, 0.4, 0.0]
+offset = [0, 0.1, -0.12]
+delay_ms = 90
+burst = 3
+rate = 13
+emit_ms = 950
+nearer = 0.05
+
+[emitters.brand-drip]
+kind = "particles"
+sprite = "gobs"
+at = "chest"
+offset = [0, -0.02, -0.15]
+delay_ms = 80
+rate = 9
+emit_ms = 500
+shape = "sphere"
+radius = 0.14
+direction = "down"
+life = [0.4, 0.6]
+speed = [0.1, 0.4]
+gravity = 7.0
+size = [0.14, 0.08]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [5, 2]
+alpha = [1, 1, 0]
+cover = 0.5
+
+[emitters.brand-light]
+kind = "light"
+offset = [0, 0.2, -0.9]
+life = [0.9, 0.9]
+size = [4.5]
+color = ["gold-2"]
+brightness = [0.32, 0.14, 0.05, 0]
+
+# Crucible Blow: the armor is beaten soft. Where the hammer fell the chest
+# glows like metal in the fire and sags in drops, for as long as the target
+# takes more damage; then it sets.
+[fx.crucible-blow]
+role = "damage"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["crucible-hit", "crucible-splash", "crucible-sparks", "crucible-puff", "crucible-flare"], duration_ms = 900, shake = 0.14, hit_pause_ms = 50 }
+aura = { emit = ["crucible-char", "crucible-runs", "crucible-melt", "crucible-drops", "crucible-fume", "crucible-light"] }
+aura_end = { emit = ["crucible-set", "crucible-crust", "crucible-last"], duration_ms = 900 }
+
+# The blow: a white frame and a splash of melt.
+[emitters.crucible-hit]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.05, -0.05]
+nearer = 0.42
+life = [0.08, 0.08]
+size = [0.45, 0.75]
+color = ["gold-6"]
+hot = "white"
+brightness = [8, 3]
+alpha = [1, 0.2]
+cover = 0.6
+
+[emitters.crucible-splash]
+kind = "particles"
+sprite = "gobs"
+offset = [0, 0.05, -0.2]
+burst = 9
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 70.0
+life = [0.45, 0.8]
+speed = [1.2, 3.2]
+gravity = 9.0
+spin = [-3, 3]
+size = [0.28, 0.16]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [6, 2]
+alpha = [1, 1, 0]
+cover = 0.6
+
+[emitters.crucible-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 10
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.05, -0.25]
+
+[emitters.crucible-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.2, 0.5, 0.85]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.7, 0.35, 0.0]
+offset = [0, 0.1, -0.1]
+burst = 3
+
+[emitters.crucible-flare]
+kind = "light"
+offset = [0, 0.2, -0.9]
+life = [0.5, 0.5]
+size = [4.5]
+color = ["gold-2"]
+brightness = [0.35, 0.12, 0]
+
+# The soft place, breathing slowly; it hides neither face nor hands.
+[emitters.crucible-char]
+kind = "sprite"
+sprite = "scorch-round"
+at = "chest"
+align = "upright"
+blend = "alpha"
+offset = [0, 0.02, 0]
+nearer = 0.34
+life = [5, 5]
+size = [0.66]
+color = ["obsidian-1"]
+hot = "gold-2"
+brightness = [3.0]
+alpha = [0.9]
+
+[emitters.crucible-runs]
+kind = "sprite"
+sprite = "drag"
+at = "chest"
+align = "upright"
+offset = [0, -0.07, 0]
+nearer = 0.37
+life = [2.6, 2.6]
+size = [0.5, 0.54, 0.5]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [12, 16, 12]
+alpha = [1]
+dissolve = [0.15, 0.05, 0.15]
+edge = 0.8
+scroll = [0, -0.1]
+cover = 0.7
+
+[emitters.crucible-melt]
+kind = "sprite"
+sprite = "ember"
+at = "chest"
+align = "upright"
+offset = [0, 0.06, 0]
+nearer = 0.36
+life = [2.2, 2.2]
+size = [0.34, 0.38, 0.34]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [9, 13, 9]
+alpha = [1]
+dissolve = [0.36, 0.26, 0.36]
+edge = 0.8
+distort = 0.06
+noise_scale = 1.4
+scroll = [0, 0.12]
+cover = 0.65
+
+[emitters.crucible-drops]
+kind = "particles"
+sprite = "gobs"
+at = "chest"
+offset = [0, -0.08, 0.2]
+rate = 3.2
+shape = "sphere"
+radius = 0.13
+direction = "down"
+life = [0.5, 0.7]
+speed = [0, 0.15]
+gravity = 5.5
+size = [0.1, 0.17, 0.1]
+size_jitter = 0.4
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [5, 2]
+alpha = [0.6, 1, 0]
+cover = 0.6
+
+[emitters.crucible-fume]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.2, 0.5, 0.85]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.35, 0.15, 0.0]
+offset = [0, 0.12, 0.1]
+rate = 2.2
+
+[emitters.crucible-light]
+kind = "light"
+at = "chest"
+offset = [0, 0.1, 0.8]
+life = [2.2, 2.2]
+size = [3.2]
+color = ["gold-2"]
+brightness = [0.08, 0.13, 0.08]
+
+# It sets: black, and a last thread of smoke.
+[emitters.crucible-set]
+kind = "sprite"
+sprite = "ember"
+at = "chest"
+align = "upright"
+offset = [0, 0.02, 0]
+nearer = 0.36
+life = [0.8, 0.8]
+size = [0.42, 0.38]
+color = ["gold-2", "ember-2", "ember-1"]
+hot = "gold-4"
+brightness = [4, 1.5, 0]
+alpha = [1, 0.8, 0]
+dissolve = [0.1, 0.4, 0.9]
+edge = 0.8
+cover = 0.6
+
+[emitters.crucible-crust]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 6
+shape = "sphere"
+radius = 0.2
+direction = "down"
+cone = 60.0
+life = [0.35, 0.6]
+speed = [0.2, 0.8]
+gravity = 9.0
+spin = [-7.0, 7.0]
+size = [0.16, 0.12]
+size_jitter = 0.6
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [4.0, 0.8]
+alpha = [1.0, 1.0, 0.0]
+at = "chest"
+offset = [0, 0, 0.1]
+delay_ms = 250
+
+[emitters.crucible-last]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.6, 0.85]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.2, 0.5, 0.85]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.7, 0.35, 0.0]
+offset = [0, 0.05, 0.1]
+burst = 3
+
+# Sundown: the last light goes down through the one struck. It lands white
+# on the shoulders, sinks through the body with everything it lights,
+# spreads on the floor as a red sun going under, closes and is out. The
+# heaviest blow of the kit.
+[fx.sundown]
+role = "damage"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["sundown-white", "sundown-torn", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100 }
+
+# It lands on the shoulders and sinks through the body.
+[emitters.sundown-white]
+kind = "sprite"
+sprite = "flash"
+offset = [0, 0.3, -0.1]
+nearer = 0.4
+life = [0.09, 0.09]
+size = [0.5, 0.8]
+color = ["gold-6"]
+hot = "white"
+brightness = [12, 4]
+alpha = [1, 0.3]
+cover = 0.7
+
+[emitters.sundown-torn]
+kind = "sprite"
+sprite = "burst-streaks"
+align = "upright"
+offset = [0, 0.3, -0.05]
+nearer = 0.42
+tilt = 70.0
+life = [0.11, 0.11]
+size = [0.7, 1.05]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [8, 4]
+alpha = [1, 0.8, 0]
+cover = 0.6
+
+[emitters.sundown-sun]
+kind = "particles"
+sprite = "ember"
+offset = [0, 0.4, 0]
+nearer = 0.45
+burst = 1
+delay_ms = 40
+direction = "down"
+cone = 0.0
+life = [0.5, 0.5]
+speed = [1.6, 1.6]
+gravity = 5.0
+spin = [0.6, 0.6]
+size = [0.7, 0.85, 0.65]
+color = ["gold-4", "gold-3", "gold-2"]
+hot = "white"
+brightness = [9, 7, 7]
+alpha = [1, 1, 1]
+cover = 0.75
+distort = 0.08
+
+[emitters.sundown-fall]
+kind = "particles"
+sprite = "gobs"
+offset = [0, 0.3, 0]
+delay_ms = 60
+burst = 10
+rate = 40
+emit_ms = 260
+shape = "sphere"
+radius = 0.28
+direction = "down"
+cone = 20.0
+life = [0.35, 0.6]
+speed = [0.5, 1.8]
+gravity = 9.0
+size = [0.26, 0.12]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [7, 3]
+alpha = [1, 1, 0]
+cover = 0.6
+
+[emitters.sundown-dusk]
+kind = "particles"
+sprite = "coal-billow"
+blend = "alpha"
+offset = [0, 0.5, 0]
+delay_ms = 130
+burst = 5
+shape = "sphere"
+radius = 0.3
+direction = "down"
+cone = 40.0
+life = [0.7, 1.1]
+speed = [0.8, 1.6]
+drag = 1.0
+spin = [-0.5, 0.5]
+size = [0.6, 1.1]
+size_jitter = 0.3
+color = ["obsidian-1", "obsidian-2"]
+hot = "ember-2"
+wash = 0.4
+alpha = [0.0, 0.75, 0.4, 0.0]
+
+# On the floor: it spreads, burns red, closes on itself and goes out.
+[emitters.sundown-night]
+kind = "sprite"
+sprite = "scorch-round"
+blend = "alpha"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.03, 0]
+delay_ms = 330
+life = [1.6, 1.6]
+size = [1.6, 3.4, 3.4, 3.2]
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0, 0.4, 0]
+alpha = [0.95, 0.95, 0.8, 0]
+
+[emitters.sundown-set]
+kind = "sprite"
+sprite = "scorch-round"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.05, 0]
+delay_ms = 350
+life = [1.15, 1.15]
+size = [1.0, 2.9, 1.8, 0.2]
+spin = [0.5, 0.5]
+color = ["gold-2", "gold-2", "gold-2", "ember-2"]
+hot = "gold-4"
+brightness = [12, 9, 5, 2]
+alpha = [1, 1, 1, 0.6]
+cover = 0.85
+
+[emitters.sundown-heart]
+kind = "sprite"
+sprite = "ember"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.07, 0]
+delay_ms = 350
+life = [1.2, 1.2]
+size = [0.9, 1.3, 0.7, 0.05]
+color = ["gold-2", "gold-2", "ember-2"]
+hot = "gold-4"
+brightness = [10, 8, 5, 2.5]
+alpha = [1, 1, 1, 1]
+cover = 0.85
+
+[emitters.sundown-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 9
+shape = "ring"
+radius = 0.5
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [1.8, 3.6]
+drag = 3.5
+size = [0.4, 1.1]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+delay_ms = 340
+
+[emitters.sundown-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 16
+shape = "ring"
+radius = 0.4
+direction = "up"
+cone = 65.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.15, 0]
+delay_ms = 340
+
+[emitters.sundown-high]
+kind = "light"
+offset = [0, 0.7, -0.8]
+life = [0.35, 0.35]
+size = [6.5]
+color = ["gold-2"]
+brightness = [0.7, 0.35, 0]
+
+[emitters.sundown-low]
+kind = "light"
+at = "feet"
+offset = [0, 0.45, -0.6]
+delay_ms = 300
+life = [1.2, 1.2]
+size = [6.0]
+color = ["gold-2"]
+brightness = [0.6, 0.35, 0.15, 0]
+
+# <<< Sunwarden hammer

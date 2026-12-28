@@ -7,6 +7,7 @@ use bevy::prelude::*;
 use registry::{ClipName, EMBEDDED};
 
 use crate::Practice;
+use crate::spell_vfx::fx_data::{At, Emitter, Kind};
 use crate::spell_vfx::tests::{SHARED, applied, apply, frame, hit, not_brown, registry, spell};
 
 // --- the Sunwarden's looks, swings and clips (Phase 3 step e, ADR 0127) ---
@@ -51,8 +52,7 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
             glow: file.schools[&ability.school].glow.clone(),
         });
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
-        // Hammer and chain at an enemy play the strike: an arc in melee, a
-        // thrown chain from range; Radiant self arts and heals gesture;
+        // Hammer and chain at an enemy play the strike; Radiant self arts and heals gesture;
         // the passives and the sprint play none.
         let parts = &look.parts;
         let at_enemy = ability.target_type == arena_sim::data::TargetType::Enemy;
@@ -62,7 +62,12 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
             }
             _ if ability.weapon => {
                 assert_eq!(parts.clip, Some(ClipName::Attack), "{id}");
-                assert!(parts.swing.is_some() || parts.projectile.is_some(), "{id}");
+                // What it does shows on the one it lands on, or flies there
+                // (ADR 0220): never an arc along the hammer's stroke.
+                let shown = look.fx.as_ref().map_or(parts.projectile.is_some(), |fx| {
+                    !fx.impact.is_empty() || fx.tows
+                });
+                assert!(shown && parts.swing.is_none(), "{id}");
             }
             _ if at_enemy => assert_eq!(parts.clip, Some(ClipName::Attack), "{id}"),
             _ => assert_eq!(parts.clip, Some(ClipName::Cast), "{id}"),
@@ -86,52 +91,21 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     let look = |id: &str| registry().look(spell(id)).clone();
     let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow)).unwrap();
     // The chain is cold iron with an orange edge; every chain throw flies.
-    for id in [
-        "chainbite",
-        "shackle_wrap",
-        "chain_haul",
-        "chainvault",
-        "hobbling_chain",
-    ] {
+    for id in ["chainbite", "shackle_wrap", "hobbling_chain"] {
         let (core, glow) = tint(id);
         assert!(core.starts_with("night-"), "{id}: {core}");
         assert!(glow.starts_with("ember-"), "{id}: {glow}");
         assert!(look(id).parts.projectile.is_some(), "{id}");
     }
     // Radiant arts are white heat and gold, molten ones ember.
-    for id in [
-        "searbrand",
-        "kiln_flash",
-        "scour",
-        "burn_clean",
-        "white_heat",
-    ] {
+    for id in ["kiln_flash", "scour", "burn_clean", "white_heat"] {
         assert_eq!(tint(id).0, "sand-8", "{id}");
     }
     assert!(tint("molten_vigil").0.starts_with("ember-"));
     // Molten Vigil: the molten glow about the hammer and arms, its tell.
     let vigil = look("molten_vigil").parts.aura.unwrap();
     assert!(vigil.motes >= 8 && (1.0..=1.4).contains(&vigil.height));
-    // Chainsweep whips low; Anvilfall and Sundown fall from overhead, and
-    // Anvilfall's stun turns sparks over the head.
-    let sweep = look("chainsweep").parts.swing.unwrap();
-    assert!(sweep.height <= 0.5 && sweep.tilt.abs() < 10.0);
-    assert!(look("anvilfall").parts.swing.unwrap().tilt >= 80.0);
-    assert!(look("anvilfall").parts.aura.unwrap().height >= 1.8);
-    let sundown = look("sundown").parts;
-    assert!(sundown.swing.unwrap().tilt >= 80.0);
-    for id in ["anvil_blow", "searbrand", "crucible_blow"] {
-        assert!(
-            sundown.impact.unwrap().shards > look(id).parts.impact.unwrap().shards,
-            "{id}"
-        );
-    }
-    // The pulls leave a ribbon; the root and the slow stay at the feet;
-    // the disarm coils the weapon hand.
-    for id in ["chain_haul", "chainvault", "rescue_chain"] {
-        assert!(look(id).parts.trail.is_some(), "{id}");
-    }
-    assert!(look("chain_haul").parts.aura.unwrap().height <= 0.2);
+    // The slow stays at the feet; the disarm coils the weapon hand.
     assert!(look("hobbling_chain").parts.aura.unwrap().height <= 0.2);
     let coil = look("shackle_wrap").parts.aura.unwrap();
     assert!((1.0..=1.5).contains(&coil.height) && coil.radius <= 0.3);
@@ -141,7 +115,7 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     assert!(flash.aura.unwrap().height >= 1.6);
     // Slagskin burns the whole body to slag from the feet, black over fire,
     // with flames off it, and nothing else of the class does; it has an end
-    // of its own. Slagburn ticks burst.
+    // of its own.
     let burnt = look("slagskin");
     let slag = burnt.fx.as_ref().unwrap();
     let skin = slag.skin.unwrap();
@@ -164,7 +138,6 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     );
     assert_ne!(tint("chainbite"), tint("shackle_wrap"));
     assert!(bite.size < wrap.size && bite.speed > wrap.speed && bite.brightness > wrap.brightness);
-    assert!(look("slagburn").parts.impact.unwrap().periodic > 0.0);
     // Kindled Stride's footprints and Hearthring's ring on the ground.
     assert!(look("kindled_stride").parts.aura.unwrap().height <= 0.1);
     assert!(look("hearthring").parts.ground.is_some());
@@ -178,15 +151,148 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     assert!((1.2..=1.4).contains(&glow.height) && glow.radius <= 0.3);
 }
 
+/// The new looks (ADR 0220), what each promises and where it shows it.
 #[test]
-fn a_sunwarden_swing_and_hammer_blow_sweep_hot_iron_and_ask_the_strike_clip() {
+fn the_sunwardens_hammer_and_chain_show_what_they_do_where_they_do_it() {
+    let named = |list: &[u16]| -> Vec<Emitter> {
+        list.iter()
+            .map(|&at| registry().emitters()[usize::from(at)])
+            .collect()
+    };
+    let fx = |id: &str| registry().look(spell(id)).fx.clone().expect("a new look");
+    let chains = |list: &[u16]| -> Vec<Emitter> {
+        let mut found = named(list);
+        found.retain(|e| e.kind == Kind::Chain);
+        found
+    };
+    // The chain is links, and the thrown ones run between the two bodies.
+    for id in ["chain_haul", "chainvault", "rescue_chain"] {
+        let look = fx(id);
+        assert!(look.tows && chains(&look.trail).len() == 1, "{id}");
+        assert!(
+            look.projectile.is_empty(),
+            "{id}: one chain, not a shard too"
+        );
+    }
+    // Chainsweep whips along the floor and catches the ankles.
+    let sweep = registry()
+        .look(spell("chainsweep"))
+        .parts
+        .projectile
+        .unwrap();
+    assert!(sweep.sweep.abs() >= 1.5 && sweep.max_flight_ms <= 300);
+    assert!(!chains(&fx("chainsweep").projectile).is_empty());
+    assert!(
+        chains(&fx("chainsweep").impact)
+            .iter()
+            .any(|e| e.at == At::Feet && e.arc != 0.0)
+    );
+    // The root and the stun hold the feet, for as long as they last, and
+    // let go with an end of their own; the stun holds the whole body still.
+    for id in ["chain_haul", "anvilfall"] {
+        let look = fx(id);
+        assert!(!look.aura.is_empty(), "{id}");
+        assert!(
+            named(&look.aura).iter().all(|e| e.at == At::Feet),
+            "{id} holds the feet"
+        );
+        assert!(!look.aura_end.emit.is_empty(), "{id}");
+        assert_eq!(look.still, id == "anvilfall", "{id}");
+    }
+    // The armour's soft place, the slag and the guard lie on the body.
+    for id in ["crucible_blow", "slagburn", "rescue_chain"] {
+        let look = fx(id);
+        assert!(
+            named(&look.aura).iter().all(|e| e.at == At::Chest),
+            "{id} is worn"
+        );
+        assert!(!look.aura_end.emit.is_empty(), "{id}");
+    }
+    assert_eq!(
+        chains(&fx("rescue_chain").aura).len(),
+        3,
+        "crossed, and round"
+    );
+    // Slagburn flares at each pulse of the burn.
+    let pulse = registry().look(spell("slagburn")).parts.impact.unwrap();
+    assert!(pulse.periodic > 0.0);
+    // Sundown goes down: it ends on the floor, and is the heaviest blow.
+    let sundown = fx("sundown");
+    assert!(
+        named(&sundown.impact)
+            .iter()
+            .any(|e| e.at == At::Feet && e.delay > 0.2)
+    );
+    for id in ["anvil_blow", "searbrand", "crucible_blow", "chainsweep"] {
+        assert!(sundown.impact_shake > fx(id).impact_shake, "{id}");
+        assert!(sundown.hit_pause > fx(id).hit_pause, "{id}");
+    }
+}
+
+/// Whether the thrown chain of `id` was drawn this frame.
+fn chain_drawn(practice: &Practice, id: &str) -> bool {
+    let trail = &registry().look(spell(id)).fx.as_ref().unwrap().trail;
+    practice
+        .vfx
+        .fx
+        .drawn_emitters()
+        .any(|at| trail.contains(&at) && registry().emitters()[usize::from(at)].kind == Kind::Chain)
+}
+
+#[test]
+fn a_chain_runs_between_two_seen_bodies_once_and_never_from_a_hidden_one() {
+    let thrown = |practice: &mut Practice, id: &str, from: usize, to: usize| {
+        apply(
+            practice,
+            vec![ArenaEvent::CastCompleted {
+                actor: from,
+                spell: spell(id),
+                target: Some(to),
+            }],
+        );
+    };
+    // Two units are drawn, so the rescued one stands second here too.
+    for (id, to) in [("chain_haul", 1), ("chainvault", 1), ("rescue_chain", 1)] {
+        let mut practice = sunwardens(2);
+        thrown(&mut practice, id, 0, to);
+        assert_eq!(practice.vfx.tows.len(), 1, "{id}");
+        assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
+        // Drawn whether or not the unit gives way (a post does not).
+        frame(&mut practice, 0.1, 0.1);
+        assert!(chain_drawn(&practice, id), "{id}");
+        assert_eq!(practice.vfx.tows.len(), 1, "{id}");
+        frame(&mut practice, 3.0, 0.1);
+        assert!(practice.vfx.tows.is_empty(), "{id}: it ends");
+        // A hidden end: no chain, or it would show where that one is.
+        for hidden in [0, to] {
+            let mut practice = sunwardens(2);
+            practice.hidden = (0..4).map(|unit| unit == hidden).collect();
+            thrown(&mut practice, id, 0, to);
+            assert!(practice.vfx.tows.is_empty(), "{id}: {hidden} hidden");
+        }
+        // One that hides while it is out takes it along.
+        let mut practice = sunwardens(2);
+        thrown(&mut practice, id, 0, to);
+        practice.hidden = (0..4).map(|unit| unit == to).collect();
+        frame(&mut practice, 0.1, 0.1);
+        assert!(practice.vfx.tows.is_empty(), "{id}: gone with its unit");
+    }
+    // No other chain of the class is a tow.
+    let mut practice = sunwardens(2);
+    thrown(&mut practice, "chainsweep", 0, 1);
+    assert!(practice.vfx.tows.is_empty());
+}
+
+#[test]
+fn a_sunwarden_swing_and_hammer_blow_land_on_the_body_and_ask_the_strike_clip() {
     // No arc beside it for a swing: its wake follows the hammer's head.
     let mut practice = sunwardens(1);
     apply(&mut practice, vec![hit(0, 1, Source::AutoAttack)]);
     assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
-    // Anvilfall: one chop and one clip for its blow and its stun.
+    // Anvilfall: one landing and one clip for its blow and its stun, and no
+    // arc in the air.
     let mut practice = sunwardens(1);
     let anvilfall = spell("anvilfall");
     apply(
@@ -203,7 +309,7 @@ fn a_sunwarden_swing_and_hammer_blow_sweep_hot_iron_and_ask_the_strike_clip() {
             applied(0, 1, anvilfall),
         ],
     );
-    assert_eq!(practice.vfx.swings.len(), 1);
+    assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // A chain throw flies its shard and bursts on arrival.

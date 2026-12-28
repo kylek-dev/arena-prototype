@@ -11,6 +11,7 @@ use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 use serde::Deserialize;
 
+use super::fx::chain::{self, Chain, ChainFile};
 use super::registry::{
     AuraPart, CastPart, ClipName, GroundPart, ImpactPart, Launch, PATH, Parts, ProjectilePart,
     ProjectileShape, SwingPart, TrailPart,
@@ -234,6 +235,10 @@ pub(crate) struct ProjectileMoment {
     pub arc: f32,
     #[serde(default)]
     pub returns: bool,
+    /// Degrees it comes in from the caster's right by, low over the floor to
+    /// the target's ankles, instead of flying at its chest.
+    #[serde(default)]
+    pub sweep: f32,
     /// Where it leaves from: `"hand"` (the body's fixed point, the
     /// default) or `"palm"` (the caster's real palm as it lets go).
     #[serde(default)]
@@ -345,6 +350,9 @@ pub(crate) enum Kind {
     /// flight's from its head back, a blow's, a streak's) or, with an
     /// `arc`, swept round its point.
     Ribbon,
+    /// Iron links along its moment's line or, with an `arc`, wrapped round
+    /// its point ([`super::fx::chain`]); `size` is a link's length.
+    Chain,
     /// A point light on what stands round it, with no shadows: `size` its
     /// range in metres, `brightness` its intensity (1 is about
     /// two thirds of the arena's sun at 4 m). Draws nothing itself.
@@ -805,6 +813,9 @@ pub(crate) struct EmitterFile {
     /// blade, which is not to hide it.
     #[serde(default)]
     pub nearer: f32,
+    /// How a chain hangs, and how hot it is.
+    #[serde(default)]
+    pub chain: Option<ChainFile>,
 }
 
 impl EmitterFile {
@@ -995,6 +1006,7 @@ pub(crate) struct Emitter {
     pub crumble: bool,
     pub solid: bool,
     pub nearer: f32,
+    pub chain: Option<Chain>,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
 }
@@ -1008,7 +1020,7 @@ impl Emitter {
 
     /// Whether it lies along its moment's line rather than at its point.
     pub(crate) fn along_line(&self) -> bool {
-        (self.kind == Kind::Ribbon && self.arc == 0.0)
+        (matches!(self.kind, Kind::Ribbon | Kind::Chain) && self.arc == 0.0)
             || (self.kind == Kind::Mesh && self.orient == Orient::Path)
             || (self.kind == Kind::Sprite && self.align == Align::Path)
     }
@@ -1067,6 +1079,8 @@ pub(crate) struct Moments {
     pub ground_open: Burst,
     pub ground_end: Burst,
     pub trail: Vec<u16>,
+    /// Whether its trail is a chain between two units ([`super::tow`]).
+    pub tows: bool,
     pub swing: Vec<u16>,
     pub wake: Vec<u16>,
     pub blade: [f32; 2],
@@ -1114,6 +1128,7 @@ pub(crate) fn parts_of(look: &FxLook) -> Parts {
             tail: 0.0,
             brightness: 1.0,
             returns: p.returns,
+            sweep: p.sweep.to_radians(),
             from: p.from,
         }),
         beam: None,
@@ -1237,6 +1252,7 @@ pub(crate) fn resolve_emitters(
             crumble: e.crumble,
             solid: e.solid,
             nearer: e.nearer,
+            chain: e.chain.as_ref().map(ChainFile::resolve),
             bend: e
                 .bend
                 .as_ref()
@@ -1301,6 +1317,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .as_ref()
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
+        tows: false,
         swing: look
             .swing
             .as_ref()
@@ -1344,7 +1361,7 @@ pub(crate) fn pair(errors: &mut Vec<String>, at: &str, value: [f32; 2], min: f32
     }
 }
 
-fn curve(errors: &mut Vec<String>, at: &str, keys: &[f32], min: f32, max: f32) {
+pub(crate) fn curve(errors: &mut Vec<String>, at: &str, keys: &[f32], min: f32, max: f32) {
     if keys.is_empty() || keys.len() > MAX_KEYS {
         errors.push(format!(
             "{PATH}: `{at}` has {} keys; a curve has 1 to {MAX_KEYS}",
@@ -1482,9 +1499,9 @@ pub(crate) fn check_emitter(
         (Kind::Mesh, None) => {
             errors.push(format!("{PATH}: `{at}`: a mesh emitter names its `mesh`"))
         }
-        (Kind::Particles | Kind::Sprite | Kind::Ribbon, Some(_)) => errors.push(format!(
-            "{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"
-        )),
+        (Kind::Particles | Kind::Sprite | Kind::Ribbon | Kind::Chain, Some(_)) => errors.push(
+            format!("{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"),
+        ),
         _ => {}
     }
     if e.align == Align::Path && (e.kind != Kind::Sprite || e.at != At::Origin) {
@@ -1492,7 +1509,8 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: `align = \"path\"` lays a sprite along its moment's line; only a sprite, with no `at`"
         ));
     }
-    if e.kind == Kind::Ribbon {
+    chain::check(&at, e, errors);
+    if matches!(e.kind, Kind::Ribbon | Kind::Chain) {
         if e.arc != 0.0 && e.radius <= 0.0 {
             errors.push(format!("{PATH}: `{at}`: an `arc` needs a `radius`"));
         }
@@ -1802,6 +1820,13 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
+        range(
+            errors,
+            &format!("{at}.projectile.sweep"),
+            p.sweep,
+            -180.0,
+            180.0,
+        );
         lists.push(("projectile.emit", &p.emit, None));
     }
     if let Some(impact) = &look.impact {
@@ -1995,7 +2020,8 @@ pub(crate) fn check_look(
 /// Checks that an element lying along its moment's line runs in a moment
 /// that has one.
 fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
-    let lies = (e.kind == Kind::Ribbon && e.arc == 0.0) || e.align == Align::Path;
+    let lies =
+        (matches!(e.kind, Kind::Ribbon | Kind::Chain) && e.arc == 0.0) || e.align == Align::Path;
     if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
         errors.push(format!(
             "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
