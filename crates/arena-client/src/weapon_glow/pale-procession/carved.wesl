@@ -3,7 +3,7 @@
 // slowly up through the carving and the cracks.
 // `extra`: how far the cracks are awake (1 as made), how fast it changes, how
 // much of the steel it takes over; the last unused.
-import arena_client::weapon_glow::carving::{place, finish, cloud, crack, awake};
+import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -24,8 +24,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let grain = cloud(p.here * vec3<f32>(120.0, 34.0, 120.0));
     let stain = cloud(p.here * 19.0);
     let bone = mix(vec3<f32>(0.200, 0.180, 0.128), vec3<f32>(0.060, 0.047, 0.029), smoothstep(0.42, 0.68, stain)) * (0.62 + 0.6 * grain);
-    let hollow = max(max(p.full, p.groove), crack(p.split, 0.30, p.blur));
-    let turned = clamp(inside.extra.z, 0.0, 1.0);
+    let hollow = max(p.full, max(p.groove, crack(p.split, 0.30, p.blur)) * p.hold);
+    let turned = clamp(inside.extra.z, 0.0, 1.0) * p.hold;
     pbr.material.base_color = vec4<f32>(mix(p.steel, bone, turned * 0.93) * (1.0 - 0.92 * hollow), 1.0);
     pbr.material.metallic *= 1.0 - turned;
     pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.74, turned);
@@ -37,6 +37,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let light = dead * (p.full * (0.75 + 0.8 * drift + 0.9 * wave) + vein * (0.22 + 1.1 * wave));
     let spill = vec3<f32>(0.045, 0.18, 0.085) * (p.close + 0.5 * crack(p.split, 0.9, p.blur) * live * wave) * (0.5 + wave);
     var out: FragmentOutput;
-    out.color = finish(pbr, light * inside.look.x + spill * inside.look.y);
+    out.color = finish(pbr, currents(p, light) * inside.look.x + spill * inside.look.y);
     return out;
 }

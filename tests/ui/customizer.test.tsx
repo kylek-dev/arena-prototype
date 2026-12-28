@@ -12,6 +12,7 @@ import {
   customizerVisible,
   ownLookLive,
   preview,
+  loadAppearance,
   readAppearance,
   readPreview,
   initialPreview,
@@ -329,4 +330,30 @@ it("in a hub world the player's own fighter takes a body change at once, a match
   // A match shows the look the seat locked on joining.
   ownLookLive.set(false);
   expect(kits()).toEqual(["characters/kits/human-male.glb", "characters/kits/human-male.glb"]);
+});
+
+it("hides and shows armor by slot, keeps it through Randomize, and tells the engine", () => {
+  history.replaceState(null, "", "/?gear=gladiator");
+  characterKits.set([finishedKit()]);
+  appearance.set({ ...defaultAppearance, ancestry: "human", body: "male" });
+  customizerVisible.set(true);
+  render(<Customizer />);
+  fireEvent.click(screen.getByRole("tab", { name: "Outfit" }));
+  // The head is chosen first; another socket shows its piece in its place.
+  expect(screen.getByRole("heading", { name: "Pitwarden Helm" })).toBeTruthy();
+  const sent = () => JSON.parse((readAppearance() as [number, string])[1]).hidden_gear;
+  fireEvent.click(screen.getByRole("button", { name: "Hide" }));
+  fireEvent.click(screen.getByRole("button", { name: "Hide waist" }));
+  fireEvent.click(screen.getByRole("button", { name: "Waist: Pitwarden War Belt" }));
+  expect(screen.getByRole("heading", { name: "Pitwarden War Belt" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Show" })).toBeTruthy();
+  expect(sent()).toEqual(["head", "waist"]);
+  expect(loadAppearance(localStorage).hiddenArmor).toEqual(["head", "waist"]);
+  fireEvent.click(screen.getByRole("button", { name: "Randomize" }));
+  expect(sent()).toEqual(["head", "waist"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+  expect(sent()).toEqual([]);
+  fireEvent.click(screen.getByRole("button", { name: "Hide all" }));
+  expect(sent()).toHaveLength(9);
+  history.replaceState(null, "", "/");
 });

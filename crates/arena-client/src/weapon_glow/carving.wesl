@@ -54,9 +54,36 @@ struct Place {
     close: f32,
     // Uneven, slow to change: where cracks are awake.
     uneven: f32,
+    // 1 where the carved place is a broad one, not an emblem.
+    broad: f32,
+    // How much of the weapon the infusion has taken over here: 1, but on a
+    // weapon covered from head to foot ever less, in torn patches.
+    hold: f32,
     // Seconds, another beginning for each weapon.
     t: f32,
 };
+
+// `Place::hold`, `far` from the emblem. A whole weapon's map gives how thin
+// the infusion has become as that distance (0.25: at its foot).
+fn held(here: vec3<f32>, far: f32, whole: f32) -> f32 {
+    if (whole >= 0.0) {
+        return 1.0;
+    }
+    let torn = (cloud(here * vec3<f32>(17.0, 7.0, 17.0)) - 0.5) * 1.7 + (cloud(here * vec3<f32>(75.0, 30.0, 75.0) + 5.3) - 0.5) * 0.9;
+    // Never quite gone: where it was, bare wood began at a line.
+    return mix(0.68, 1.0, smoothstep(-0.35, 1.0, 1.75 - far * 6.4 + torn));
+}
+
+// The weapon's own color where an infusion darkens it. On a whole weapon pale
+// wood comes down toward the dark rope beside it: else the rope's end shows as
+// the infusion's end.
+fn evened(steel: vec3<f32>, hold: f32, whole: f32) -> vec3<f32> {
+    if (whole >= 0.0) {
+        return steel;
+    }
+    let pale = max(dot(steel, vec3<f32>(0.3, 0.6, 0.1)), 0.001);
+    return steel * mix(1.0, min(1.0, pow(0.07 / pale, 0.6)), hold);
+}
 
 fn place(in: VertexOutput) -> Place {
     let map = textureSample(emissive_texture, emissive_sampler, in.uv);
@@ -70,6 +97,8 @@ fn place(in: VertexOutput) -> Place {
     p.groove = smoothstep(0.08, 0.35, map.r) * (1.0 - p.full);
     p.close = smoothstep(0.024, 0.0, p.far) * (1.0 - p.full);
     p.t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
+    p.broad = min(1.0 - in.color.w, 1.0);
+    p.hold = held(p.here, p.far, in.color.w);
     p.uneven = cloud(p.here * 13.0 + vec3<f32>(0.0, p.t * 0.035, 0.0));
     return p;
 }
@@ -88,6 +117,21 @@ fn raised(in: VertexOutput, n: vec3<f32>, height: f32) -> vec3<f32> {
     let area = dot(dx, r1);
     let slope = (dpdx(height) * r1 + dpdy(height) * r2) * sign(area);
     return normalize(max(abs(area), 1e-9) * n - slope);
+}
+
+// Of a broad place's light: thin bright currents in it and dark between them,
+// so that it is matter with depths and not a lamp. An emblem's stays whole.
+fn currents(p: Place, light: vec3<f32>) -> vec3<f32> {
+    let bend = cloud(p.here * 21.0 + vec3<f32>(0.0, -p.t * 0.05, p.t * 0.03)) - 0.5;
+    let flow = cloud(p.here * 58.0 + bend * vec3<f32>(2.2, -1.6, 1.9) + vec3<f32>(p.t * 0.05, -p.t * 0.09, 0.0));
+    let wisp = cloud(p.here * 96.0 - bend * vec3<f32>(3.1, 2.4, -2.7) + vec3<f32>(9.1, -p.t * 0.16, 3.3));
+    let thread = pow(1.0 - clamp(abs(wisp - 0.5) * 5.0, 0.0, 1.0), 3.0);
+    let deep = smoothstep(0.32, 0.74, flow);
+    let depth = 0.07 + 0.42 * deep * deep + 0.55 * thread * (0.25 + deep);
+    // Pale only where it is brightest.
+    let peak = max(max(light.r, light.g), max(light.b, 0.001));
+    let deeper = mix(light * light / peak, light, smoothstep(0.45, 0.95, depth)) * depth;
+    return mix(light, deeper, p.broad * p.full);
 }
 
 fn finish(pbr: PbrInput, light: vec3<f32>) -> vec4<f32> {

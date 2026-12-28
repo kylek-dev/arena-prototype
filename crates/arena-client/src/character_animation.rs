@@ -769,6 +769,11 @@ impl Controller {
         self.stance.map(|_| self.standing.hands())
     }
 
+    /// How far each weapon on its back has settled there.
+    pub(crate) fn settled(&self) -> [f32; 2] {
+        self.stance.map_or([1.0; 2], |_| self.standing.settled())
+    }
+
     /// The share of its pose that comes from clips whose hands grip by
     /// themselves ([`Clip::grips`]), as `player` blends them.
     pub(crate) fn grips(&self, player: &AnimationPlayer) -> f32 {

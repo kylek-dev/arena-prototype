@@ -3,7 +3,7 @@
 // then a hard glint runs over it. No other light of its own.
 // `extra`: how far the cracks are awake (1 as made), how fast it changes, how
 // much of the steel it takes over; the last unused.
-import arena_client::weapon_glow::carving::{place, finish, cloud, crack, awake};
+import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -23,10 +23,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let live = awake(p, inside.extra.x);
     // Scores all one way, each its own depth.
     let score = cloud(p.here * vec3<f32>(24.0, 330.0, 24.0));
-    let oil = smoothstep(0.55, 0.72, cloud(p.here * 15.0));
-    let ground = clamp(inside.extra.z, 0.0, 1.0) * smoothstep(0.30, 0.52, cloud(p.here * 27.0) + 0.18) * (1.0 - oil * 0.6);
+    let oil = p.hold * smoothstep(0.55, 0.72, cloud(p.here * 15.0));
+    let ground = p.hold * clamp(inside.extra.z, 0.0, 1.0) * smoothstep(0.30, 0.52, cloud(p.here * 27.0) + 0.18) * (1.0 - oil * 0.6);
     let bare = vec3<f32>(0.27, 0.275, 0.285) * (0.40 + 1.1 * score);
-    pbr.material.base_color = vec4<f32>(mix(p.steel * (0.62 - 0.25 * oil), bare, max(ground * 0.75, p.full)), 1.0);
+    pbr.material.base_color = vec4<f32>(mix(p.steel * (mix(1.0, 0.62, p.hold) - 0.25 * oil), bare, max(ground * 0.75, p.full)), 1.0);
     pbr.material.metallic = mix(pbr.material.metallic, 0.92, max(ground, p.full));
     pbr.material.perceptual_roughness = mix(mix(pbr.material.perceptual_roughness, 0.18, oil), 0.30 + 0.22 * score, max(ground, p.full));
     pbr.N = normalize(pbr.N + vec3<f32>(0.0, (score - 0.5) * 0.22 * ground, 0.0));
@@ -37,6 +37,6 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let light = vec3<f32>(1.0, 0.97, 0.90) * (glint * (p.full * 2.4 + ground * score * 0.95 + crack(p.split, 0.10, p.blur) * live * 0.8) + steady);
     let spill = vec3<f32>(0.0);
     var out: FragmentOutput;
-    out.color = finish(pbr, light * inside.look.x + spill * inside.look.y);
+    out.color = finish(pbr, currents(p, light) * inside.look.x + spill * inside.look.y);
     return out;
 }

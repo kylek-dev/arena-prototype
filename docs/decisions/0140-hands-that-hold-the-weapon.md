@@ -31,3 +31,7 @@ Only the Nightblade's daggers have a hold; the Gladiator's greatsword still lies
 - `motion_clips.py`, on every run: both blades against the skinned body, standing and over five gaits; the feet.
 - `weapon_hold` tests: both bodies, both hands, every finger; a hand is turned once, not again each frame; a sheathed weapon gives the clip its hand back.
 - The user, watching it in Blender and then in the game ("perfect! accepted").
+
+## Amended 2026-12-27
+
+The six casters' weapons have holds too, on both human bodies (`scripts/finished_kit/weapon_hold.py`). A shaft that is square, carved or wrapped is taken as a round bar of the size it has under the hand.

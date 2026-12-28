@@ -147,8 +147,8 @@ with the faster recipe (2026-12-14). What is implemented:
     splinters hang about it and dust drifts in. Every viewer sees every
     Tear.
   Every spell plays the Cast clip but Stepthrough and Frictionless (no
-  clip; the run plays from the movement). The Riftcaller holds nothing (a
-  caster with no weapon of its own). **Flux's bar marks 80** (Brimming's
+  clip; the run plays from the movement). The Riftcaller holds its
+  split staff and never swings it. **Flux's bar marks 80** (Brimming's
   threshold). Try them in the VFX lab: `?vfxlab=riftcaller` on the web
   build, or `cargo run -p arena-proclab -- --vfx-lab riftcaller --window`;
   `--vfx-lab sundering-lance --film DIR` films one look (ADR 0130).

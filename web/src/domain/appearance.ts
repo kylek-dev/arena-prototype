@@ -3,6 +3,7 @@
 // the engine applies: visible part nodes, material tints/textures, a morph.
 // Presentation only: nothing here affects combat.
 
+import { parseHiddenArmor, type ArmorSlot } from "./armor";
 import { palette, type PaletteId } from "./palette";
 
 export interface KitOption {
@@ -282,6 +283,8 @@ export interface Appearance {
   build: number;
   /** Muscle in percent, a whole number 0..100 (ADR 0181): 0 is the body as built. */
   muscle: number;
+  /** Armor slots whose piece is worn but not seen (ADR 0207). Kept on this device: nobody else sees armor yet, so a relayed look has none. */
+  hiddenArmor?: readonly ArmorSlot[];
 }
 
 // The finished human male (ADR 0053) with its swept-back hair. The outfit ids
@@ -310,6 +313,7 @@ export const defaultAppearance: Appearance = {
   variants: {},
   build: 0,
   muscle: 0,
+  hiddenArmor: [],
 };
 
 /** Muscle as a look holds it: whole and within its range; 0 for anything that is no number. */
@@ -362,6 +366,7 @@ export function parseAppearance(value: unknown): Appearance | null {
     variants,
     build: Math.min(1, Math.max(0, v.build)),
     muscle: boundedMuscle(v.muscle),
+    hiddenArmor: parseHiddenArmor(v.hiddenArmor),
   };
 }
 
@@ -435,6 +440,7 @@ export interface RenderSpec {
   morphs: { node: string; weights: number[] }[];
   /** Single morph targets set beside those (the muscle): the node's others are left alone. */
   shapes: { node: string; target: number; weight: number }[];
+  hidden_gear: readonly ArmorSlot[];
 }
 
 export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
@@ -480,6 +486,7 @@ export function renderSpec(kit: Kit, appearance: Appearance): RenderSpec {
       target,
       weight: boundedMuscle(appearance.muscle) / 100,
     })),
+    hidden_gear: appearance.hiddenArmor ?? [],
   };
 }
 
@@ -592,6 +599,7 @@ export function randomAppearance(kits: Kit[], random = Math.random): Appearance 
     variants,
     build: kit.morph ? Math.round(random() * 10) / 10 : 0,
     muscle: muscleTargets(kit).length ? Math.round(random() * 20) * 5 : 0,
+    hiddenArmor: [],
   };
 }
 

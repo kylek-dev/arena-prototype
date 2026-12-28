@@ -23,10 +23,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let live = awake(p, inside.extra.x);
     let grain = cloud(p.here * 170.0);
     let broad = cloud(p.here * 22.0);
-    let burnt = clamp(inside.extra.z * (0.62 + 0.5 * broad), 0.0, 1.0);
+    let burnt = p.hold * clamp(inside.extra.z * (0.62 + 0.5 * broad), 0.0, 1.0);
     let ash = smoothstep(0.34, 0.86, cloud(p.here * 60.0) * 0.6 + grain * 0.4 + 0.05 * smoothstep(0.3, 0.9, p.split)) * (1.0 - p.full);
     let coal = vec3<f32>(dot(p.steel, vec3<f32>(0.333))) * vec3<f32>(0.11, 0.107, 0.105) * (0.4 + 0.9 * grain);
-    let deep = crack(p.split, 0.22, p.blur);
+    let deep = crack(p.split, 0.22, p.blur) * p.hold;
     pbr.material.base_color = vec4<f32>(mix(mix(p.steel, coal, burnt), vec3<f32>(0.17, 0.168, 0.162) * (0.5 + 0.7 * grain), ash * burnt * 0.55) * (1.0 - 0.85 * max(p.full, deep)), 1.0);
     pbr.material.metallic *= 1.0 - 0.9 * burnt;
     pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.95, burnt);

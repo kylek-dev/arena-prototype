@@ -190,14 +190,20 @@ the start.
      to `RULES` in `scripts/weapons/mark_glow.py` and run it (headless
      Blender, through `scripts/with-lock.sh`): it splits the faces off with
      nothing copied or moved. (A weapon built from separate pieces marks its
-     own, as `scripts/weapons/build_sunwarden_hammer.py` does.) Check
+     own, as `scripts/weapons/build_sunwarden_hammer.py` does; a new Meshy
+     weapon gets a function in `scripts/weapons/build_class_weapons.py`, on the
+     shared steps of `weapon_parts.py`, and is looked at with
+     `weapon_stills.py`, and in her closed hand with `weapon_in_hand.py` and
+     `hold_of.py`. Keep the concept's proportion of shaft to head; only the
+     grip narrows, to about 52 mm.) Check
      a still with the part highlighted from at least two sides, and run
      `blender-asset-qa`'s `qa_check`. The game never works out where a blade
      is: a weapon without a `Glow` part shows no glow, `prepare_weapon.py`
      refuses to ship it, and the client's and `test_prepare_weapon.py`'s
      tests fail.
    - **A thick weapon also gets a map of its carving** ([ADR 0209](decisions/0209-infusions-set-into-a-carving.md)): run
-     `scripts/weapons/carve_map.py` on its high and low models, and set
+     `scripts/weapons/carve_map.py` on its high and low models (a weapon
+     without an emblem names the place its infusion starts from, `--seat`), and set
      `carved = true` in its `[weapons.<name>]` in `visuals.toml`. Every
      infusion then sits in its emblem and cracks instead of lying over it.
      Thin blades do without.
@@ -468,7 +474,7 @@ its look with `vfx_id` in its class file
   the air, white-blue light with a violet rim, about 2 m tall; palette
   colours, no brown) could be a procedural mesh or an effect, not a model;
   a Meshy model would be a paid generation: **ask the user first**. The
-  Riftcaller itself holds nothing: a caster with no weapon of its own.
+  Riftcaller itself holds its split staff (2026-12-27).
 - **The Necromancer's Ghoul** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0110](decisions/0110-summons-and-pet-ai.md)). The Ghoul is drawn as
   the placeholder summon body (its team's colour at 0.75 scale) with two
@@ -476,36 +482,32 @@ its look with `vfx_id` in its class file
   model of its own (a crouched, starved, pale ghoul, ribs showing, palette
   greys and bone, no brown; rigged to the kits' skeleton or its own) would
   be a paid Meshy generation and rig: **ask the user first**. The
-  Necromancer itself holds nothing: a caster with no weapon of its own.
-- **The Bloodbinder holds nothing** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  Its kit names no weapon or held item (docs/classes/bloodbinder.md): a
-  caster with no weapon of its own, empty-handed. Its bond is the shared
-  link tether (a side-coloured line, `bond_tether.rs`) with crimson pulses
-  along it. If a held item is wanted, the nearest existing CC0 sources are
-  the repository's Quaternius props `Chalice` (a blood chalice) and
-  `Table_Knife` (a bloodletting knife) in
-  `assets/quaternius/props/Exports/glTF/`, through the finished-weapon
-  build recoloured to palette swatches (metal in `stone`/`obsidian`, blood
-  in `ember-2`/`-3`, no brown), pending the user's choice; no Meshy
-  generation without asking.
-- **The Tidesinger holds nothing** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  Its kit names no weapon or held item (docs/classes/tidesinger.md): a
-  caster singing the water into motion, empty-handed. Its signature tells
-  are effects, not models: the beat's ring of pearl droplets under her
-  (`tempo.beat`), Floodtide Canticle's turning column of water,
-  Dragging Eddy's whirlpool glyph and the cast footprints of Brimwater and
-  Rolling Breaker (`ground_areas.rs`). Proposed, not made: a **water
+  Necromancer itself holds its scythe (2026-12-27).
+- **The casters' weapons** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  Since 2026-12-27 each caster holds one and never swings it: the
+  Necromancer a scythe, the Tidesinger a bell staff, the Wildkeeper a crook,
+  the PlagueDoctor a vial cane, the Bloodbinder a needle and the Riftcaller a
+  split staff (`scripts/weapons/build_class_weapons.py`). They stand up in the
+  hand over clips posed with empty hands (`staff_carry.rs`). Wanted, not made:
+  a **staff idle, run and strafe** with the second hand on the shaft at times,
+  a **cast with a staff** (raised, and its foot set on the ground), a **jump
+  and landing** that keep it clear, a **scythe sweep** for Reaper's Crescent
+  (it plays the unarmed Attack punch), and **drawing and putting away** over
+  the shoulder.
+- **The Tidesinger's water** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  Its signature tells are effects, not models: the beat's ring of pearl
+  droplets under her (`tempo.beat`), Floodtide Canticle's turning column of
+  water, Dragging Eddy's whirlpool glyph and the cast footprints of Brimwater
+  and Rolling Breaker (`ground_areas.rs`). Proposed, not made: a **water
   surface for Sink Beneath** (a flat rippling disc of the deep sea,
   `cerulean-1` under foam, about 1.5 m across, a procedural mesh or
   shader, not a model) and a **curling wave** for Wavecrest Glide and
   Hollow of the Wave (a procedural sheet of water, palette colours, no
-  brown); a held item, if wanted, could be a conch or a pearl-strung
-  charm, which no existing prop provides: a Meshy model would be a paid
-  generation, so **ask the user first**.
+  brown).
 - **The Nightblade's shade** needs no model: since 2026-12-18 it is its
   owner's own body drawn as a shadow ([ADR 0111](decisions/0111-companion-relays-and-mirror.md),
   amended).
-- **The Wildkeeper's Rootbound Hound and empty hands** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
+- **The Wildkeeper's Rootbound Hound** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0111](decisions/0111-companion-relays-and-mirror.md)). The hound
   is drawn as the placeholder summon body (its team's colour at 0.75
   scale) with two lichen-green eye motes, low (`[units.rootbound_hound]`
@@ -517,13 +519,12 @@ its look with `vfx_id` in its class file
   bark, `leaf-1` to `-3` for the moss, `leaf-6` eyes, no brown), four-legged
   and rigged to its own skeleton (the kits' skeleton is a biped), with
   the clips above. A Meshy model and rig would be a paid generation:
-  **ask the user first**. The Wildkeeper itself names no weapon or held
-  item: empty-handed (a staff of living wood, if wanted, would also be a
-  new model).
+  **ask the user first**. The Wildkeeper itself holds its crook
+  (2026-12-27).
 - **The PlagueDoctor's flask, censer and bell** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The kit throws flasks, swings a brass censer and rings a hand bell
-  (docs/classes/plaguedoctor.md); no such held model is shipped, so it
-  goes **empty-handed**. Without Meshy, the nearest existing source is
+  (docs/classes/plaguedoctor.md); no such model is shipped: it
+  holds its vial cane (2026-12-27). Without Meshy, the nearest existing source is
   the repository's CC0 Quaternius props: `Potion_1` and `Potion_4`
   (`assets/quaternius/props/Exports/glTF/`) could become a held flask
   through the finished-weapon build (`scripts/finished_kit/weapon_build.py`,
