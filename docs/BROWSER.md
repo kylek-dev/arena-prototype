@@ -230,11 +230,13 @@ CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unkn
 cargo run -p arena-headless
 ```
 
-CI runs Rust rules/headless linting/tests and workspace formatting. Its required `browser` job installs pinned npm packages and checks frontend typechecking, lint, formatting, input/domain/DOM tests and a frontend production build. Neither automatic fast job compiles Bevy/WASM or installs a browser. See [ADR 0007](decisions/0007-react-combat-ui.md).
+The `CI` workflow runs the Rust rules, protocol, server, bot and headless tests, lints and formatting (required check `rust`), and installs pinned npm packages to check frontend typechecking, lint, formatting, input/domain/DOM tests and a frontend production build (required check `browser`). Neither compiles Bevy/WASM or installs a browser. See [ADR 0007](decisions/0007-react-combat-ui.md).
 
-The separate `Full client build` workflow checks changed files on every PR and main push. Changes to Rust crates, Cargo manifests/locks, the Rust toolchain, `.cargo` configuration, assets, scripts, or workflow files trigger full native workspace checks, WASM Clippy, and the web build, uploading `browser-build`. Docs-only and JavaScript-only changes skip those expensive jobs. The required `client-build` check passes only when both builds succeed or change detection confirms neither is needed; detection failures block it too. It does not install or launch a browser.
+The separate `Full client build` workflow checks changed files on every PR and main push. Changes to Rust crates, Cargo manifests/locks, the Rust toolchain, `.cargo` configuration, assets, workflow files, the files client tests read, or scripts other than the offline tools listed in `scripts/client-build-needed.sh` trigger workspace and WASM Clippy, the client tests, and the web build, uploading `browser-build`. Other changes skip those expensive jobs; the Python tool tests always run. The required `client-build` check passes only when every part succeeds or change detection confirms the builds are not needed; detection failures block it too. It does not install or launch a browser.
 
-Before release, or to check any branch on demand, run the complete local checks above or dispatch `gh workflow run client-build.yml --ref YOUR_BRANCH`, which always requests full builds. A successful `client-build` check on an unrelated change means compilation was intentionally skipped, not observed to pass. Record human review separately. See [ADR 0006](decisions/0006-selective-client-builds.md).
+After a merge, main skips what the pull request already passed on exactly the same files, and runs in full every night ([ADR 0211](decisions/0211-side-by-side-checks.md), proposed).
+
+Before release, or to check any branch on demand, run the complete local checks above or dispatch both `gh workflow run ci.yml --ref YOUR_BRANCH` and `gh workflow run client-build.yml --ref YOUR_BRANCH`, which always run in full. A successful `client-build` check on an unrelated change means compilation was intentionally skipped, not observed to pass. Record human review separately. See [ADR 0006](decisions/0006-selective-client-builds.md).
 
 ## Manual E2E acceptance
 
