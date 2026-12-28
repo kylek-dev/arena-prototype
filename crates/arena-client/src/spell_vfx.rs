@@ -78,5 +78,8 @@ pub(crate) use events::{
 pub(crate) use frame_build::circle;
 use frame_build::{aura_seed, borne_salt, ground_seed, on, phase_light, place_seed};
 
+/// How far ground glyphs sit above the floor: over the ground areas'
+/// decals (ADR 0102), under the reticle.
+const GLYPH_LIFT: f32 = 0.018;
 /// Points a movement trail keeps (one sampled per few centimetres moved).
 const TRAIL_POINTS: usize = 16;

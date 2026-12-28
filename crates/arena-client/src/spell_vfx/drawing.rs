@@ -16,12 +16,8 @@ use crate::spell_vfx::effects::{Cue, Of};
 use crate::spell_vfx::frame_build::{build, hash};
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{fx, palms};
+use crate::spell_vfx::{GLYPH_LIFT, fx, palms};
 use crate::{FighterVisual, Practice};
-
-/// How far ground glyphs sit above the floor: over the ground areas'
-/// decals (ADR 0102), under the reticle.
-pub(super) const GLYPH_LIFT: f32 = 0.018;
 
 /// The one mesh every spell visual is drawn into.
 #[derive(Component)]
