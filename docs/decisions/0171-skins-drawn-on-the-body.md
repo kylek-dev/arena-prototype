@@ -10,7 +10,7 @@ The effects of ADR 0130 only place particles, sprites, ribbons and shapes at a b
 
 ## Decision
 
-- **A look may carry a `skin`**: drawn on the bearer's own body for as long as the look's `aura` lasts (it needs one). It is data in `[fx.<id>]` of `assets/data/visuals.toml`, checked when the registry loads (`fx_data::SkinFile`, every problem listed):
+- **A look may carry a `skin`**: drawn on the bearer's own body for as long as the look's `aura` lasts (it needs one). It is data in `[fx.<id>]` of `assets/data/visuals/`, checked when the registry loads (`fx_data::SkinFile`, every problem listed):
   - `regions`, the body regions it lies on: the character kits' region nodes (`head`, `neck`, `chest`, `abdomen`, `shoulders`, `upper_arms`, `forearms`, `hands`, `knees`, `calves`, `shins`, `feet`, `trunks`), or `arms`, `legs`, `torso` and `body` (everything but the head). The only field that must be given.
   - `pattern`: `crust` (glossy plates of set blood, wet crimson cracks between them), `veins` (branching raised veins with a pulse in them, the skin about them stained and hardened) or `plain` (an even film: a tint).
   - `color`, `deep` and `edge`: its lit colour, its colour in the dark and its wet edge's glow, each `core`, `glow`, `accent`, `white` or a palette swatch.

@@ -75,8 +75,22 @@ class WriteLooks(unittest.TestCase):
         once = writer.merge(FILE, 'Blades', self.looks)
         self.assertEqual(writer.merge(once, 'Blades', self.looks), once)
 
-    def test_the_shipped_file_keeps_every_emitter_in_use(self):
-        data = tomllib.loads(writer.VISUALS.read_text())
+    def test_a_group_goes_to_its_file_and_its_old_looks_leave_the_others(self):
+        texts = {'a.toml': FILE, 'b.toml': '[vfx.more]\nbrightness = 1.0\n'}
+        made = writer.merge_files(texts, 'Blades', self.looks, 'class/new.toml')
+        self.assertEqual(sorted(made), ['a.toml', 'class/new.toml'])
+        self.assertNotIn('twin-cut', made['a.toml'])
+        self.assertTrue(made['class/new.toml'].startswith('# >>> Blades\n'))
+        # Known from then on; the same again changes no file.
+        self.assertEqual(writer.merge_files(texts | made, 'Blades', self.looks), {})
+        with self.assertRaisesRegex(SystemExit, 'in no file yet'):
+            writer.merge_files(texts, 'Blades', self.looks)
+        twice = {name: '# >>> Blades\n# <<< Blades\n' for name in ('a.toml', 'b.toml')}
+        with self.assertRaisesRegex(SystemExit, 'a.toml, b.toml'):
+            writer.merge_files(twice, 'Blades', self.looks)
+
+    def test_the_shipped_files_keep_every_emitter_in_use(self):
+        data = writer.visual_files.load()
         self.assertEqual(set(data['emitters']) - writer.users(data), set())
 
 

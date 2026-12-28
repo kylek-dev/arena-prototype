@@ -3,7 +3,7 @@
 //! judged and tuned in the real client. Open it with `?vfxlab=<class or
 //! look id>` on the web build, or natively with `cargo run -p
 //! arena-proclab -- --vfx-lab <id> --window` (which also reloads
-//! assets/data/visuals.toml and the effect textures when they change on
+//! assets/data/visuals/ and the effect textures when they change on
 //! disk, or the file `ARENA_VISUALS` names). `--out sheet.png` takes frames
 //! of every look offscreen into a contact sheet instead, and `--film DIR` draws one whole loop of a look
 //! frame by frame, with a strip of its moments ([`film`]). The native lab's
@@ -996,7 +996,10 @@ mod reload {
 
     use bevy::prelude::*;
 
-    use crate::spell_vfx::registry::Registry;
+    use crate::spell_vfx::{
+        registry::{PATH, Registry},
+        visual_files::join::joined,
+    };
 
     /// The source files the lab watches, and when each last changed.
     #[derive(Default)]
@@ -1005,26 +1008,36 @@ mod reload {
         next: f32,
     }
 
-    /// The looks the lab reads: assets/data/visuals.toml, or the file
-    /// `ARENA_VISUALS` names, to try looks without editing the shipped
-    /// ones.
+    /// The looks the lab reads: assets/data/visuals/, or the folder (or the
+    /// one file with all of them) `ARENA_VISUALS` names, to try looks
+    /// without editing the shipped ones.
     fn visuals() -> PathBuf {
         std::env::var_os("ARENA_VISUALS").map_or_else(
             || {
                 PathBuf::from(concat!(
                     env!("CARGO_MANIFEST_DIR"),
-                    "/../../assets/data/visuals.toml"
+                    "/../../assets/data/visuals"
                 ))
             },
             PathBuf::from,
         )
     }
 
+    /// The text of the looks at `path`.
+    fn read(path: &std::path::Path) -> std::io::Result<String> {
+        if !path.is_dir() {
+            return std::fs::read_to_string(path);
+        }
+        // Errors name the shipped files from the repository's root.
+        let own = std::env::var_os("ARENA_VISUALS").map(|_| path.display().to_string());
+        joined(path, own.as_deref().unwrap_or(PATH))
+    }
+
     /// Reads the looks as they are on disk now, over those built in, so a
     /// tuning edit needs no rebuild.
     pub(super) fn begin() {
         let path = visuals();
-        if let Ok(text) = std::fs::read_to_string(&path) {
+        if let Ok(text) = read(&path) {
             replace(&path, &text);
         }
     }
@@ -1057,11 +1070,16 @@ mod reload {
         ]
     }
 
+    /// When `path`, or anything in it if it is a folder, last changed.
     fn modified(path: &PathBuf) -> Option<SystemTime> {
-        std::fs::metadata(path).and_then(|m| m.modified()).ok()
+        let inside = std::fs::read_dir(path).into_iter().flatten().flatten();
+        inside
+            .filter_map(|entry| modified(&entry.path()))
+            .chain(std::fs::metadata(path).and_then(|m| m.modified()))
+            .max()
     }
 
-    /// Twice a second: an edited visuals.toml replaces the registry (an
+    /// Twice a second: an edited file of the looks replaces the registry (an
     /// invalid one is reported and ignored); an edited effects.png or
     /// sheets.png is copied where the client serves it from and reloaded.
     /// The files `[fx_assets]` names and their sizes are read once, as the
@@ -1094,8 +1112,8 @@ mod reload {
                 continue;
             }
             watched.times[i].1 = now;
-            if path.extension().is_some_and(|e| e == "toml") {
-                let Ok(text) = std::fs::read_to_string(&path) else {
+            if i == 0 {
+                let Ok(text) = read(&path) else {
                     continue;
                 };
                 if replace(&path, &text) {

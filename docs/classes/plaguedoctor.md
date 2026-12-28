@@ -44,7 +44,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Necromancer. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  [`assets/data/visuals/plaguedoctor.toml`](../../assets/data/visuals/plaguedoctor.toml) (the
   PlagueDoctor section): poison in sickly green (pale `leaf` cores over
   deep `leaf` glows, bile yellow `gold-5` for the darts and spores),
   alchemy in amber over green (`gold-4` over `leaf-2`); no brown, none of

@@ -1,5 +1,5 @@
 //! Spell visuals (ADR 0122): every spell's look comes from the registry
-//! (`assets/data/visuals.toml`, [`registry`]) by its data `vfx_id`, or its
+//! (`assets/data/visuals/`, [`registry`]) by its data `vfx_id`, or its
 //! school's default. Presentation only: the rules have already resolved
 //! everything drawn here, and nothing feeds back into the simulation.
 //!
@@ -57,6 +57,7 @@ pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
+pub(crate) mod visual_files;
 pub(crate) mod weapon_tint;
 
 use arena_sim::{

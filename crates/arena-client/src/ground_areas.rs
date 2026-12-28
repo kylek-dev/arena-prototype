@@ -9,7 +9,7 @@
 //! (the line from the caster toward its target): the warning ADR 0102
 //! gives a telegraph, for a cast's own time (the Tidesinger's kit file).
 //! Unlit, just above the floor and under the reticle, palette colours.
-//! A spell whose look asks for `decal = "outline"` (visuals.toml) draws no
+//! A spell whose look asks for `decal = "outline"` (assets/data/visuals/) draws no
 //! fill in any phase, and its zone's ring as a thin, soft line, so the
 //! look's own pool fills the circle; its telegraph and warning rings stay
 //! as every area's, so the danger still reads.

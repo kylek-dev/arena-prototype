@@ -1,5 +1,5 @@
 //! How tall each unit is drawn (ADR 0040, amended 2026-12-21). A kit's race
-//! and sex name its height in `[body.heights]` of assets/data/visuals.toml
+//! and sex name its height in `[body.heights]` of assets/data/visuals/
 //! (a man 1.83 m, a woman 1.73 m); everything drawn on or about a unit at a
 //! height follows it: its spell effects, its nameplate and combat text, the
 //! hover box, and the camera's eyes when it is the one followed.

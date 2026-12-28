@@ -204,7 +204,7 @@ the start.
    - **A thick weapon also gets a map of its carving** ([ADR 0209](decisions/0209-infusions-set-into-a-carving.md)): run
      `scripts/weapons/carve_map.py` on its high and low models (a weapon
      without an emblem names the place its infusion starts from, `--seat`), and set
-     `carved = true` in its `[weapons.<name>]` in `visuals.toml`. Every
+     `carved = true` in its `[weapons.<name>]` in `assets/data/visuals/`. Every
      infusion then sits in its emblem and cracks instead of lying over it.
      Thin blades do without.
    - **How it lies on a back** is `back` in the same section; without it, as a
@@ -349,7 +349,7 @@ repository). Regenerate when any holds:
 ## Spell visuals
 
 Every spell's look in the arena comes from one registry,
-[`assets/data/visuals.toml`](../assets/data/visuals.toml)
+[`assets/data/visuals/`](../assets/data/visuals/)
 ([ADR 0122](decisions/0122-spell-visuals-registry.md); status: proposed,
 pending the user's review in [UI-REVIEW.md](UI-REVIEW.md)). An ability names
 its look with `vfx_id` in its class file
@@ -470,7 +470,7 @@ its look with `vfx_id` in its class file
   [ADR 0117](decisions/0117-ground-anchors.md)). A Tear is drawn as the
   shared anchor sliver (its edge in the viewer's side colour) with a
   white-blue core and a few drifting sparks (`[anchors.tear]` in
-  `assets/data/visuals.toml`). A seam of its own (a hanging vertical rip in
+  `assets/data/visuals/`). A seam of its own (a hanging vertical rip in
   the air, white-blue light with a violet rim, about 2 m tall; palette
   colours, no brown) could be a procedural mesh or an effect, not a model;
   a Meshy model would be a paid generation: **ask the user first**. The
@@ -478,7 +478,7 @@ its look with `vfx_id` in its class file
 - **The Necromancer's Ghoul** ([ADR 0127](decisions/0127-class-weapons-swings-tints-and-clips.md),
   [ADR 0110](decisions/0110-summons-and-pet-ai.md)). The Ghoul is drawn as
   the placeholder summon body (its team's colour at 0.75 scale) with two
-  faint teal eye motes (`[units.ghoul]` in `assets/data/visuals.toml`). A
+  faint teal eye motes (`[units.ghoul]` in `assets/data/visuals/`). A
   model of its own (a crouched, starved, pale ghoul, ribs showing, palette
   greys and bone, no brown; rigged to the kits' skeleton or its own) would
   be a paid Meshy generation and rig: **ask the user first**. The
@@ -511,7 +511,7 @@ its look with `vfx_id` in its class file
   [ADR 0111](decisions/0111-companion-relays-and-mirror.md)). The hound
   is drawn as the placeholder summon body (its team's colour at 0.75
   scale) with two lichen-green eye motes, low (`[units.rootbound_hound]`
-  in `assets/data/visuals.toml`); its bite, leaps, regrowth, the order
+  in `assets/data/visuals/`); its bite, leaps, regrowth, the order
   signs above it and the order marks its keeper sees are effects (shield
   and fang icons over it would replace the signs). Proposed, not made: **a hound
   model**, a long-legged hound of black bark and moss with lichen-green

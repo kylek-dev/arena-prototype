@@ -31,7 +31,7 @@ FILES = {
     'crates/arena-sim/Cargo.toml': '[package]\nname = "arena-sim"\ndescription = "rules"\n',
     'crates/arena-sim/src/data.rs': 'const A: &str = include_str!("../../../assets/data/classes/alpha.toml");\n',
     'crates/arena-client/Cargo.toml': '[package]\nname = "arena-client"\n',
-    'crates/arena-client/src/vfx.rs': 'pub const PATH: &str = "assets/data/visuals.toml";\n',
+    'crates/arena-client/src/vfx.rs': 'pub const PATH: &str = "assets/data/visuals";\n',
     'assets/data/combat.toml': '''
         melee_reach_mm = 5_000
         [[schools]]
@@ -138,7 +138,7 @@ FILES = {
         ability = "firebolt"
         when = [{ type = "TargetHasAura", ability = "kindling", own = true }]
     ''',
-    'assets/data/visuals.toml': '''
+    'assets/data/visuals/shared.toml': '''
         [schools]
         Fire = { core = "ember-1", glow = "ember-2", fallback = "bolt" }
         [classes.alpha]
@@ -148,6 +148,8 @@ FILES = {
         [emitters.fire-glow]
         kind = "sprite"
         sprite = "glow"
+    ''',
+    'assets/data/visuals/warlock/alpha.toml': '''
         [vfx.bolt]
         impact = { shards = 3 }
         [vfx.imp-eyes]
@@ -193,7 +195,7 @@ FILES = {
 
         ## Decision
 
-        Looks live in `assets/data/visuals.toml`, read by arena-client. The Alpha uses them.
+        Looks live in `assets/data/visuals/shared.toml`, read by arena-client. The Alpha uses them.
     ''',
     'assets/README.md': '''
         # Asset provenance
@@ -220,7 +222,7 @@ FILES = {
         ## Inbox
 
         - [ ] (Lane B) Give the Alpha its own swing look (ADR 0002),
-          see `assets/data/visuals.toml`.
+          see `assets/data/visuals/shared.toml`.
         - [x] Done thing.
     ''',
 }
@@ -304,7 +306,7 @@ class ParseTests(Fixture):
         self.assertEqual((a.props['status'], a.props['date'], a.name), ('proposed', '2026-12-01', 'Visuals'))
         self.assertEqual(self.node('adr:0001').props['status'], 'accepted')
         self.assertTrue(self.edges('SUPERSEDES', 'adr:0002', 'adr:0001'))
-        gov = self.edges('GOVERNS', 'adr:0002', 'file:assets/data/visuals.toml')
+        gov = self.edges('GOVERNS', 'adr:0002', 'file:assets/data/visuals/shared.toml')
         self.assertEqual(gov[0].props['section'], 'Decision')
         self.assertTrue(self.edges('GOVERNS', 'adr:0002', 'component:arena-client'))
         self.assertTrue(self.edges('MENTIONS', 'adr:0002', 'class:alpha'))
@@ -332,11 +334,13 @@ class ParseTests(Fixture):
         self.assertFalse(task.props['done'])
         self.assertTrue(self.edges('MENTIONS', task.id, 'adr:0002'))
         self.assertTrue(self.edges('MENTIONS', task.id, 'class:alpha'))
-        self.assertTrue(self.edges('MENTIONS', task.id, 'file:assets/data/visuals.toml'), 'continuation line')
+        self.assertTrue(self.edges('MENTIONS', task.id, 'file:assets/data/visuals/shared.toml'), 'continuation line')
         self.assertTrue(self.node('task:planning/BACKLOG.md:7').props['done'])
         embed = self.edges('LOADED_BY', 'file:assets/data/classes/alpha.toml', 'component:arena-sim')
         self.assertEqual(embed[0].props['how'], 'embed')
-        self.assertEqual(self.edges('LOADED_BY', 'file:assets/data/visuals.toml', 'component:arena-client')[0].props['how'], 'path')
+        for part in ('shared.toml', 'warlock/alpha.toml'):
+            loaded = self.edges('LOADED_BY', f'file:assets/data/visuals/{part}', 'component:arena-client')
+            self.assertEqual(loaded[0].props['how'], 'path')
         self.assertTrue(self.edges('DOCUMENTED_IN', 'class:alpha', 'file:docs/classes/alpha.md'))
         self.assertTrue(self.edges('DEFINED_IN', 'ability:alpha/firebolt', 'file:assets/data/classes/alpha.toml'))
 
@@ -353,16 +357,17 @@ class FreshnessTests(unittest.TestCase):
             root = Path(tmp)
             make_checkout(root)
             snap = sources.snapshot(root)
-            self.assertIn('assets/data/visuals.toml', snap)
+            self.assertIn('assets/data/visuals/shared.toml', snap)
+            self.assertIn('assets/data/visuals/warlock/alpha.toml', snap)
             self.assertIn('assets/icons/spells/', snap, 'the icon folder listing counts')
-            target = root / 'assets/data/visuals.toml'
+            target = root / 'assets/data/visuals/shared.toml'
             later = time.time() + 5
             os.utime(target, (later, later))
             changed, snap2 = sources.changes(root, snap)
             self.assertEqual(changed, [])
             target.write_text(target.read_text() + '\n# edited\n')
             changed, _ = sources.changes(root, snap2)
-            self.assertEqual(changed, ['assets/data/visuals.toml'])
+            self.assertEqual(changed, ['assets/data/visuals/shared.toml'])
             (root / 'assets/icons/spells/new-icon-128.webp').write_text('')
             changed, _ = sources.changes(root, snap2)
             self.assertIn('assets/icons/spells/', changed)

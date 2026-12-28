@@ -3,13 +3,13 @@
 # heavy-job lock, then encodes each film.
 #
 # Usage: scripts/vfx/film_looks.sh [--assets] [--foe] LOOK[:CAM[,CAM...]]...
-#   LOOK      a look's id in assets/data/visuals.toml
+#   LOOK      a look's id in assets/data/visuals/
 #   CAM       game, close, impact or around (default game,impact)
 #   --assets  first prepare the textures and shapes the lab reads; needed once
 #             a checkout, and after effects.png or shapes.glb changed
 #   --foe     as an enemy's spell (films go to LOOK-CAM-foe)
 # Writes target/vfx-review/film/LOOK-CAM/{frame_####.png,film.mp4}.
-# ARENA_VISUALS=FILE tries looks from another file.
+# ARENA_VISUALS=FOLDER tries the looks of another folder (a changed copy).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 assets=0 foe=()

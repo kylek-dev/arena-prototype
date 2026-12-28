@@ -8,7 +8,7 @@ An infusion's coat ([ADR 0200](0200-each-infusion-its-own-shape.md)) is painted 
 
 ## Decision
 
-- **The steel stays steel.** On a weapon with `carved = true` in its `[weapons.<name>]` (`visuals.toml`), the infusion fills the carved emblem, runs from it through cracks to the rims, and changes the metal round them only as far as its matter would. Swords and daggers keep their coats unchanged.
+- **The steel stays steel.** On a weapon with `carved = true` in its `[weapons.<name>]` (`assets/data/visuals/weapons.toml`), the infusion fills the carved emblem, runs from it through cracks to the rims, and changes the metal round them only as far as its matter would. Swords and daggers keep their coats unchanged.
 - **One map per weapon**, `assets/textures/infusions/carved-<name>.png`, baked by `scripts/weapons/carve_map.py`: red how deep a place is carved, green its distance from the emblem (1 is 0.25 m), blue its distance from the nearest crack (1 is 12 mm). So a new weapon needs a map and no new shader.
 - **One shader per infusion**, `weapon_glow/<id>/carved.wesl`, on the shared `carving.wesl`. Its numbers are the infusion's `carved = { light, edge, relief, depth, extra, air, shed }`, on one line, since the lab rereads one infusion's own section only.
 - **What it sheds** (`shed`) fits a head: flames and light smoke rise from the top, fog and fumes fall from below. `air` is for the infusion's own small things with a fixed place: bolts, moons.

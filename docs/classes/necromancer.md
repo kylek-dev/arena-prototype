@@ -39,7 +39,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Sunwarden. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml): Shadow arts
+  [`assets/data/visuals/necromancer.toml`](../../assets/data/visuals/necromancer.toml): Shadow arts
   in bone over grave violet (greyer than the Nightblade's violet), Necromancy
   in soul-light teal, Rend the Ward in the pale gold of the ward it tears.
   Reaper's Crescent sweeps a scythe through its cone and plays the Attack

@@ -1,5 +1,5 @@
 //! Where the blade of a weapon swing has been (ADR 0144), for the wake its
-//! look draws behind it (`wake` in visuals.toml).
+//! look draws behind it (`wake` in assets/data/visuals/).
 //!
 //! It follows the weapon as it is drawn, so the wake lies where the blade
 //! went whatever clip swung it, on the run as standing. Only while the clip

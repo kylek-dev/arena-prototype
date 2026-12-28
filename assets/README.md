@@ -585,7 +585,7 @@ downloaded or third-party assets.
     `crack.png` `6014d2b9c546431458ec69f8b7b7591f61e621ad231cfe1ee32c4882b76500fc`.
   - Prepared by the script: resized to 512 px, brightness as coverage and
     its brightest part as heat; colour comes only from palette swatches in
-    `assets/data/visuals.toml` at draw time.
+    `assets/data/visuals/` at draw time.
 - **Style references** for the flipbooks and new layers were pictures the
   user supplied, kept outside the repository and used only to judge the way
   light is drawn (fine streaks, solid silhouettes); nothing was copied or

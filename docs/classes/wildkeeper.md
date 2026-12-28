@@ -34,7 +34,7 @@ faster recipe. What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Necromancer. The class is playable.
 - **Looks and clips** (step e): every ability and Harry's bite draws a look
-  of its own in [`assets/data/visuals.toml`](../../assets/data/visuals.toml)
+  of its own in [`assets/data/visuals/wildkeeper.toml`](../../assets/data/visuals/wildkeeper.toml)
   (its Wildkeeper section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in the deep woods' colours: a pale lichen (`leaf-6`, `-7`), pollen and
   sap gold (`gold-5`, `-6`) or pale heartwood (`sand-7`) core over a deep

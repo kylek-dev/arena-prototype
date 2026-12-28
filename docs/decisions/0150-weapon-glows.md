@@ -24,7 +24,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
   - Both use premultiplied alpha with real cover, so they read on the pale floor (the spell-vfx taste rule). Both are cheap: no shadows, no prepass, and one material per glow and pass, shared by everyone.
 - **A trail while the blade moves.** The glowing part's heel and tip are recorded while the tip moves faster than a data speed. They feed the same wake ribbons that blade swings and spells use (ADR 0144, `spell_vfx/fx/wake.rs`), scaled by the blade's length. A glow names its trail emitters, usually a dark smoke under a thin line of its own light. A still weapon has no trail.
 - **Seen in both builds.** The shader uses only what WebGL2 has. It was filmed on the GL backend natively; neither browser build has been looked at yet.
-- **Every number is data.** The looks are `[glows.<id>]` in `assets/data/visuals.toml`, beside the emitters their trails use. That file holds the colour swatches (from `docs/palette.json`), the brightness of body, edge, rim and halo, the halo's width in metres, cover, how torn the edge is, flow, pulse, trail emitters and speed. Where it glows is not data there: it is the weapon model's `Glow` part. The registry checks all of it when it loads:
+- **Every number is data.** The looks are `[glows.<id>]` in `assets/data/visuals/infusions/`, a file each, beside the emitters their trails use. That folder holds the colour swatches (from `docs/palette.json`), the brightness of body, edge, rim and halo, the halo's width in metres, cover, how torn the edge is, flow, pulse, trail emitters and speed. Where it glows is not data there: it is the weapon model's `Glow` part. The registry checks all of it when it loads:
   - swatches exist;
   - values are in range;
   - trail emitters are ribbons that die within the wake's life.
@@ -71,7 +71,7 @@ The economy (ADR 0090) already has owned cosmetic items, drops by rarity and dup
 
 ## Amendment (2026-12-21): every weapon marks the part that glows
 
-In the game the glow did not cover the whole blade: it was cut at a guard height per weapon (`[blades]` in `visuals.toml`) and faded in over the first tenth above it. The user does not want the blade worked out at all. Their decision, the pattern for every weapon from now on:
+In the game the glow did not cover the whole blade: it was cut at a guard height per weapon (`[blades]` in `assets/data/visuals/`) and faded in over the first tenth above it. The user does not want the blade worked out at all. Their decision, the pattern for every weapon from now on:
 
 - **Every weapon model marks the part that glows as its own named part.** For a blade that is the whole blade, tip to guard. A staff marks the part that shows where to glow: its head, crystal or the like, judged per staff.
 - **The glow draws exactly that part**, all of it, and nothing else. There is no guard height and no calculation of where the blade is.
@@ -99,7 +99,7 @@ Players call weapon glows **infusions**; the renaming of the page's words belong
 
 ### Things that leave the blade, from our own effects
 
-All four are emitters of `visuals.toml` run by the CPU effect system (`spell_vfx/fx.rs`), the same in both builds (no GPU compute, so no bevy_hanabi):
+All four are emitters of `assets/data/visuals/` run by the CPU effect system (`spell_vfx/fx.rs`), the same in both builds (no GPU compute, so no bevy_hanabi):
 
 - **`shed`**: particle emitters born anywhere on the blade's line (`from`/`to`, 0 the heel, 1 the tip) at their `rate` for a 0.6 m blade, more on a longer one. `Spawn::Line` gained a `radius`: a particle starts that far off the line and, with `direction = "in"`, is pulled back to it (motes drawn into the blade). Sparks, embers, cinders, ash, drops, glints, wisps, motes and smoke.
 - **`studs`**: `count` mesh or sprite pieces on the blade's two edges, sides in turn, unevenly apart, leaning toward the tip, each where the marked part is as wide as it is there (Geodeheart's crystals).
@@ -137,7 +137,7 @@ The first four keep their names and colours and gain a light, a surge and what t
 | `glow-starless-maw` | Starless Maw | legendary | a black blade that eats the light inside a bright torn outline, darkness pooling, motes pulled in |
 | `glow-vigil-dawn` | Vigil Dawn | legendary | warm near-white radiance, rays, a band of light climbing, gold motes; the brightest light |
 
-Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/visuals.toml`; the format comment at the top of the glows explains each key.
+Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/visuals/`; the format comment in `infusions/about.toml` there explains each key.
 
 ### Icons
 
@@ -182,7 +182,7 @@ Every visual number is in `[glows.*]` and the `gw-*` emitters of `assets/data/vi
 Built while the user slept, with display names and titles ([ADR 0151](0151-display-names-titles-and-names-over-heads.md)), which needed the same path. This replaces the design under "What is missing" 1: the glows do not travel in `WireAppearance.groups`.
 
 - **Signed, not sent by the page.** The door reads the account's worn glows (only items of kind `weapon_glow` in its catalogue) and signs them into the ticket with its display name and title, as `Cosmetics.glows`: `(class, off hand, glow id)`, at most one per class and hand. A seat's ticket carries only the glows of the class it plays; a hub ticket every class's. The world relays them as signed (protocol 51: `ServerMessage::Cosmetics` in a match, `Member.cosmetics` in a hub world) and never takes them from a client.
-- **Ids, not looks.** A glow is its catalogue id, a few bytes. The client draws it from its own `[glows.*]` looks; an id it does not know shows nothing. No glow id is written into the protocol, the door or the page: any glow added to the catalogue and to `visuals.toml` travels without a change here.
+- **Ids, not looks.** A glow is its catalogue id, a few bytes. The client draws it from its own `[glows.*]` looks; an id it does not know shows nothing. No glow id is written into the protocol, the door or the page: any glow added to the catalogue and to `assets/data/visuals/` travels without a change here.
 - **Into each fighter's render spec.** The page puts each other fighter's relayed glows in its spec, by `<class id>.<hand>`, as it put the player's own; the player's own still come from the inventory, at once.
 - **At once in the hub.** Wearing or taking off a glow at the door sends a player in a hub world a fresh ticket the world relays (`restyle`). A match shows what each seat wore when it joined.
 - **Hidden stays hidden.** A unit in shadow or hidden in stealth shows no glow (unchanged), and the relay says nothing of where anyone is.

@@ -106,7 +106,7 @@ male kits stood about 1.93 m and the female ones 1.89 m, almost the same. A
 man is now drawn **6 ft (1.83 m)** and a woman **5 ft 8 in (1.73 m)**, sole to
 bare crown, and the undead as tall as the living of their sex.
 
-- **Heights are data.** `[body.heights]` in `assets/data/visuals.toml` gives
+- **Heights are data.** `[body.heights]` in `assets/data/visuals/shared.toml` gives
   each race (a kit's `ancestry`) a `male` and a `female` height; a race without
   an entry (the blood and night elves to come, until they get theirs) is drawn
   as tall as a human. `[body] stature = 1.9` names the body every other height

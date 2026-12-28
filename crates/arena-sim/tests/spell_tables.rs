@@ -1489,7 +1489,7 @@ fn table(data: &CombatData) -> String {
     // The hands a class holds a weapon in come from the client's visuals
     // (ADR 0127): the page offers a glow for each (ADR 0150).
     let visuals: toml::Table =
-        toml::from_str(include_str!("../../../assets/data/visuals.toml")).unwrap();
+        toml::from_str(include_str!("../../../assets/data/visuals/weapons.toml")).unwrap();
     let held = |id: &str| -> Vec<String> {
         let class = visuals.get("classes").and_then(|classes| classes.get(id));
         [("weapon", "main"), ("weapon_left", "off")]

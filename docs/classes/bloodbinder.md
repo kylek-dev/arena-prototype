@@ -53,7 +53,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ally-only abilities, Crimson Font and Communion of Blood among them, in
   2v2). The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/bloodbinder/`](../../assets/data/visuals/bloodbinder/) (its
   Bloodbinder section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in crimson and dark garnet with bone-white highlights (`ember-1` to `-3`
   and `ember-6`, `obsidian-12`; never the Sunwarden's orange embers).

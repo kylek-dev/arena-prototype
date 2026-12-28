@@ -40,7 +40,7 @@ The second answer, the one below, was accepted with changes (2026-12-23): "I do 
 
 ## Consequences
 
-- `[glows.*]` needs `outer`, and may give `veil` and `heart`; `halo` and `halo_width` mean the aura. The comment above the glows in `visuals.toml` is the reference.
+- `[glows.*]` needs `outer`, and may give `veil` and `heart`; `halo` and `halo_width` mean the aura. The comment in `assets/data/visuals/infusions/about.toml` is the reference.
 - The tints are mirrored in the page (`INFUSION_TINTS` in `web/src/domain/item-icons.ts`), with a test. The painted icons are not made from them and stay.
 - The VFX lab films every infusion in one run: `arena-proclab --vfx-lab <class> --infusions [--ground pale|dark] --camera blade|across|game --film DIR [--female]`. `across` is the game's own distance from the front, where a weapon can be seen.
 

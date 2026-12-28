@@ -8,7 +8,7 @@
 
 Writes one PNG: LAYER_SIZE-pixel square layers stacked top to bottom, in the
 order of `LAYERS` (which must match `[fx_assets].layers` in
-assets/data/visuals.toml; the client's tests compare them). The PNG is data,
+assets/data/visuals/shared.toml; the client's tests compare them). The PNG is data,
 not colour (the client loads it linear):
 
 - red: heat, where the effect's hot colour shows through its body colour;

@@ -48,7 +48,7 @@ The curves are 16-bit normalized quaternions with keys dropped where a straight 
 ## Consequences
 
 - Two authored times (hold, length) exist twice, in the keys and in `SPELL_CLIPS`; a Rust test reads the shipped libraries and fails if they differ.
-- The effects sit at these hands: the points measured in [assets/animations/casting/README.md](../../assets/animations/casting/README.md) are `[body.hands]` in `visuals.toml`, held and striking ([ADR 0132](0132-cinematic-spell-vfx.md)).
+- The effects sit at these hands: the points measured in [assets/animations/casting/README.md](../../assets/animations/casting/README.md) are `[body.hands]` in `assets/data/visuals/shared.toml`, held and striking ([ADR 0132](0132-cinematic-spell-vfx.md)).
 
 ## Evidence
 

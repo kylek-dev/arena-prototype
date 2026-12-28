@@ -43,7 +43,7 @@ as the pilot (2026-12-13). What is implemented:
   ([assets/README.md](../../assets/README.md), part 3). Pending human
   review.
 - **Looks** (step e): every ability and the swings have a look of their own
-  in `assets/data/visuals.toml`, and the Gladiator alone holds its
+  in `assets/data/visuals/gladiator.toml`, and the Gladiator alone holds its
   greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
   The clips are placeholders: strikes and swings play the kits' unarmed
   Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.

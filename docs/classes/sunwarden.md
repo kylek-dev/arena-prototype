@@ -42,7 +42,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Nightblade. The class is playable.
 - **Looks and clips** (step e): every ability, both passives and the
   hammer swings draw a look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (hot-iron
+  [`assets/data/visuals/sunwarden.toml`](../../assets/data/visuals/sunwarden.toml) (hot-iron
   hammer arcs, cold-iron chain throws with an orange edge, white-heat and
   gold Radiant arts, a molten glow for Molten Vigil, Sun Tithe's thread
   to the shielded ally, White Heat's white hammer glow); hammer blows and

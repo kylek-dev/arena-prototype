@@ -17,7 +17,7 @@ from .store import GameGraph
 
 INSTRUCTIONS = (
     "Pitborn's game knowledge graph, generated from the repository's own files (class and bot data, "
-    "visuals.toml, icons, character kits, ADRs, assets/README.md provenance, planning checkboxes, and "
+    "visuals, icons, character kits, ADRs, assets/README.md provenance, planning checkboxes, and "
     "which code loads which data file). Use it to see what exists, how things connect, where an asset "
     "came from, and what a change would touch; then read the source file and line it names before "
     "relying on a detail. Read-only: facts live in the source files, so edit those, never the graph. "
@@ -31,7 +31,7 @@ TOOLS = [
                        "Labels include Class, Ability, Passive, Icon, VfxLook, Emitter, School, Swatch, Bot, Unit, "
                        "Kit, KitOption, ADR, Provenance, MeshyTask, Asset, File, Component, Task.",
         "inputSchema": {"type": "object", "properties": {
-            "text": {"type": "string", "description": "Text to look for, e.g. 'sundering' or 'visuals.toml'"},
+            "text": {"type": "string", "description": "Text to look for, e.g. 'sundering' or 'combat.toml'"},
             "label": {"type": "string", "description": "Only this node label, e.g. 'Ability'"},
             "limit": {"type": "integer", "default": 25}}, "required": ["text"]},
     },

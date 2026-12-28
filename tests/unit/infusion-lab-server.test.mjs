@@ -6,6 +6,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { visuals } from '../../scripts/live-data-server.mjs';
 import {
   SOURCES,
   changed,
@@ -20,12 +21,13 @@ const repository = path.resolve(import.meta.dirname, '../..');
 test('serves the tracked weapons and pictures, and nothing beside them', () => {
   assert.equal(tracked('/assets/weapons/moonlit-voidblade.glb').file, 'assets/weapons/moonlit-voidblade/moonlit-voidblade.glb');
   assert.equal(tracked('/assets/textures/infusions/ice-data.png').file, 'assets/textures/infusions/ice-data.png');
-  for (const no of ['/assets/textures/../../deploy/.env', '/assets/data/visuals.toml', '/assets/textures/sky.png.ktx2', '/assets/vfx/', '/assets/weapons/%2e%2e/x.glb'])
+  for (const no of ['/assets/textures/../../deploy/.env', '/assets/data/visuals/shared.toml', '/assets/textures/sky.png.ktx2', '/assets/vfx/', '/assets/weapons/%2e%2e/x.glb'])
     assert.equal(tracked(no), undefined, no);
 });
 
 test('knows which saved files the engine can take', () => {
-  assert.deepEqual(changed('assets/data/visuals.toml'), { source: 'assets/data/visuals.toml' });
+  assert.deepEqual(changed('assets/data/visuals/infusions/ember-temper.toml'), { source: 'assets/data/visuals' });
+  assert.deepEqual(changed(SOURCES[1]), { source: SOURCES[1] });
   assert.deepEqual(changed('assets/textures/infusions/ice-data.png'), { asset: 'textures/infusions/ice-data.png' });
   assert.equal(changed('crates/arena-client/src/water.wesl'), undefined);
   assert.equal(changed('assets/textures/sky.png'), undefined);
@@ -54,7 +56,8 @@ test('tells the page its weapons, infusions and sources', async (t) => {
   assert.deepEqual(setup.infusions.find((each) => each.id === 'glow-crimson-oath'), { id: 'glow-crimson-oath', name: 'Crimson Oath', rarity: 'epic' });
   const sources = await (await get('/__infusion-lab/sources')).json();
   assert.deepEqual(Object.keys(sources), SOURCES.filter((file) => existsSync(path.join(repository, file))));
-  assert.equal(sources[SOURCES[0]], await readFile(path.join(repository, SOURCES[0]), 'utf8'));
+  assert.equal(sources[SOURCES[0]], await visuals(repository));
+  assert.equal(sources[SOURCES[1]], await readFile(path.join(repository, SOURCES[1]), 'utf8'));
   const weapon = await get('/assets/weapons/moonlit-voidblade.glb');
   assert.equal(weapon.headers.get('content-type'), 'model/gltf-binary');
   assert.equal((await get('/assets/textures/none.png')).status, 404);
@@ -64,9 +67,9 @@ test('tells the page its weapons, infusions and sources', async (t) => {
 test('sends a saved source whole, never an emptied one, and only when asked for', async (t) => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'infusion-lab-'));
   t.after(() => rm(root, { recursive: true, force: true }));
-  const file = path.join(root, SOURCES[0]);
+  const file = path.join(root, SOURCES[1]);
   await mkdir(path.dirname(file), { recursive: true });
-  await copyFile(path.join(repository, SOURCES[0]), file);
+  await copyFile(path.join(repository, SOURCES[1]), file);
   const watched = [];
   const start = (env) => {
     const sent = [];
@@ -100,5 +103,5 @@ test('sends a saved source whole, never an emptied one, and only when asked for'
   await save('edited');
   assert.equal(sent.length, 1);
   assert.equal(sent[0].event, 'infusion-lab:saved');
-  assert.deepEqual([sent[0].data.source, sent[0].data.text], [SOURCES[0], 'edited']);
+  assert.deepEqual([sent[0].data.source, sent[0].data.text], [SOURCES[1], 'edited']);
 });

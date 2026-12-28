@@ -2,7 +2,7 @@
 
   python scripts/weapons/weapon_clear.py WEAPON [--back] [--kit KIT] [--clips A,B]
 As the game places it: the hold of assets/data/weapon_holds.toml in the hand socket with the hand turned, or the `back` of
-assets/data/visuals.toml in the back socket. For each clip: the way up the grip points at the start, the lowest point
+assets/data/visuals/weapons.toml in the back socket. For each clip: the way up the grip points at the start, the lowest point
 of the weapon over the sole, and the deepest it goes into the skin away from the hand (and when).
 """
 import json
@@ -196,7 +196,7 @@ def main():
     option = lambda k, d: args[args.index(k) + 1] if k in args else d
     name, back = args[0], '--back' in args
     holds = tomllib.loads((ROOT / 'assets/data/weapon_holds.toml').read_text())
-    visuals = tomllib.loads((ROOT / 'assets/data/visuals.toml').read_text())
+    visuals = tomllib.loads((ROOT / 'assets/data/visuals/weapons.toml').read_text())
     points = weapon_points(name)
     for kit in map(Kit, option('--kit', ','.join(KITS)).split(',')):
         if back:

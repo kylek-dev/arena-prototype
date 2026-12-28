@@ -37,7 +37,7 @@ with the faster recipe (2026-12-14). What is implemented:
 - **Looks and clips** (step e; redrawn 2026-12-17 as the pilot of the
   second-generation spell visuals, [ADR 0130](../decisions/0130-spell-vfx-v2.md)):
   every ability, Brimming and the Tear draw a look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/riftcaller/`](../../assets/data/visuals/riftcaller/) (its
   Riftcaller section: `[fx.*]` looks running `[emitters.rc-*]`), made of
   painted sprites, particles and mesh effects. Colours follow the icons
   (`/home/kskel/dev/pitborn-gen/icons/riftcaller/PROMPTS.md`): rifts are cold

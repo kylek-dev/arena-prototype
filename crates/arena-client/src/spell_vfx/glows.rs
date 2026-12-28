@@ -1,7 +1,7 @@
 //! Weapon glows in the visuals registry (ADR 0150): `[glows.<id>]`, how an
 //! enchanted blade shines, what trails behind it, the light it throws and
 //! what it sheds. Players call them infusions; the code keeps "glow". Checked and resolved
-//! with the rest of `visuals.toml`; `weapon_glow` draws them over the part
+//! with the rest of `assets/data/visuals/`; `weapon_glow` draws them over the part
 //! each weapon model marks as its `Glow`, so nothing here says where a
 //! blade is. Which glow a
 //! player owns and wears is the economy's (its catalogue names the same
