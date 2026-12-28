@@ -27,3 +27,12 @@ inherits = "release"
 opt-level = "s"
 lto = "thin"
 strip = "debuginfo"
+
+# For trying a change in the browser: the same optimization of each function,
+# but nothing is optimized across crates and only what changed is compiled
+# again (ARENA_WEB_PROFILE=quick). Never shipped.
+[profile.quick]
+inherits = "web"
+lto = "off"
+codegen-units = 256
+incremental = true
