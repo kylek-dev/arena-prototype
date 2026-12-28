@@ -139,12 +139,18 @@ def top(tris, rect, fallback: float) -> float:
     """The block's top (metres): the highest point of any triangle over
     `rect` that starts below head height; `fallback` when there is none."""
     best = -math.inf
+    x0, z0, x1, z1 = rect
     for triangle in tris:
-        low = min(p[1] for p in triangle)
-        if low >= HEADROOM:
+        (ax, a, az), (bx, b, bz), (cx, c, cz) = triangle
+        # Written out, for there are millions: over heads, no higher than
+        # what was found, or past one side of the ground rectangle.
+        if a >= HEADROOM and b >= HEADROOM and c >= HEADROOM or a <= best and b <= best and c <= best:
             continue
-        high = max(p[1] for p in triangle)
-        if high > best and _overlaps(triangle, rect):
+        if (ax < x0 and bx < x0 and cx < x0 or ax > x1 and bx > x1 and cx > x1
+                or az < z0 and bz < z0 and cz < z0 or az > z1 and bz > z1 and cz > z1):
+            continue
+        high = max(a, b, c)
+        if _overlaps(triangle, rect):
             best = high
     return fallback if best == -math.inf else best
 
@@ -174,8 +180,15 @@ def surfaces(tris, rect, level=0.0) -> list[tuple[list[float], float]]:
     # answer as measuring them all, in a fraction of the time.
     near = [[[] for _ in range(nx)] for _ in range(nz)]
     wide, deep = (x1 - x0) / nx, (z1 - z0) / nz
+    # Farther than this no cell's bounds reach.
+    left, right, front, back = x0 - 2 * wide, x1 + 2 * wide, z0 - 2 * deep, z1 + 2 * deep
     for triangle in tris:
-        px, pz = [p[0] for p in triangle], [p[2] for p in triangle]
+        (ax, a, az), (bx, b, bz), (cx, c, cz) = triangle
+        if (a >= HEADROOM and b >= HEADROOM and c >= HEADROOM
+                or ax < left and bx < left and cx < left or ax > right and bx > right and cx > right
+                or az < front and bz < front and cz < front or az > back and bz > back and cz > back):
+            continue
+        px, pz = (ax, bx, cx), (az, bz, cz)
         # One cell more on each side than the bounds touch, for rounding.
         i0 = max(0, math.floor((min(px) - x0) / wide) - 1)
         i1 = min(nx - 1, math.floor((max(px) - x0) / wide) + 1)
