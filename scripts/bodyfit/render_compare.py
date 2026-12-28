@@ -6,7 +6,7 @@ import bpy, json, math, sys
 from mathutils import Matrix, Vector
 a = json.loads(sys.argv[sys.argv.index('--') + 1])
 sys.path.insert(0, a['finished_kit'])
-from cycles_gpu import use_gpu                                              # noqa: E402  (Cycles on CUDA, never CPU)
+from cycles_gpu import use_gpu                                              # noqa: E402  (Cycles on the GPU, never CPU)
 
 
 def fresh():

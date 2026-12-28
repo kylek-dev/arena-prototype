@@ -62,7 +62,7 @@ female kit.
 | Shape keys | each face preset at 1.0: flips and self-intersections | 0 new |
 | Clip frames | self-intersections between body parts that are not neighbours, 4 frames of each clip | no more than the shipped male kit at the same frames + 25 % |
 | Neck seam (head hook) | head refitted to a separate target and blended over the neck band; run as a no-op on the same sculpt | head moves <= 0.2 mm; seam gap <= 0.1 mm |
-| Review sheet | front, side, back, face renders (Cycles on CUDA) | rendered; read by a person only after the numbers pass |
+| Review sheet | front, side, back, face renders (Cycles on the GPU) | rendered; read by a person only after the numbers pass |
 
 ### Calibration (decided before the first run)
 

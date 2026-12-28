@@ -2,7 +2,7 @@
   - self-intersections of the welded body (Body_* pieces) in the rest pose, split into near the mouth corners / elsewhere
   - each face preset (Body_Head shape key) at 1.0: new self-intersections and flipped triangles against the rest pose
   - clip frames: intersections between body parts that are not neighbours, N frames of every clip
-  - review renders (front, side, back, face; Cycles on CUDA) unless --no-render
+  - review renders (front, side, back, face; Cycles on the GPU) unless --no-render
 blender -b --factory-startup -P gates_blender.py -- KIT.glb OUT_DIR ARGS_JSON
 ARGS_JSON: {"mouth_corners": [[x,y,z],[x,y,z]], "frames": 4, "height": H}  -> OUT_DIR/blender_gates.json, OUT_DIR/review_*.png"""
 import bpy, json, os, sys

@@ -1,6 +1,6 @@
 """Deformation review: import the kit GLB (what the game loads) and render frames of every clip.
 blender -b --factory-startup -P clip_sheet.py -- KIT.glb OUT_DIR [frames_per_clip] [view: front|side|34|back] [--show NODE,NODE]
-Hairstyles and beards are hidden except those named with --show. --gpu renders with Cycles on the GPU (CUDA)
+Hairstyles and beards are hidden except those named with --show. --gpu renders with Cycles on the GPU
 and a plain sun instead of the Workbench preview."""
 import bpy, sys, os
 from mathutils import Vector
