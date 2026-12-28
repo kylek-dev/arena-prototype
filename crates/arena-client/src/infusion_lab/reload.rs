@@ -722,13 +722,13 @@ mod tests {
 
     #[test]
     fn a_weapon_read_alone_is_as_the_whole_file_has_it() {
-        let from = "carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }";
+        let from = "carved = true\nback = { tilt = 28.0, lean = -3.0, grip = [0.12, 0.25, -0.08] }";
         assert_eq!(EMBEDDED.matches(from).count(), 1);
         let with = |section: &str| EMBEDDED.replacen(from, section, 1);
         let hammer = "weapons/sunwarden-hammer.glb";
         let mut looks = Looks::default();
         for section in [
-            "carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.16, -0.09] }",
+            "carved = true\nback = { tilt = 28.0, lean = -3.0, grip = [0.12, 0.28, -0.08] }",
             "carved = false",
             "swing = { core = \"night-12\", glow = \"night-10\" }",
         ] {
@@ -746,9 +746,9 @@ mod tests {
             );
         }
         let raised =
-            with("carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.16, -0.09] }");
+            with("carved = true\nback = { tilt = 28.0, lean = -3.0, grip = [0.12, 0.28, -0.08] }");
         let raised = looks.read(&raised).unwrap().unwrap();
-        assert_eq!(raised.back_pose(hammer).unwrap().grip[1], 0.16);
+        assert_eq!(raised.back_pose(hammer).unwrap().grip[1], 0.28);
         assert!(!differs(Registry::embedded(), &raised), "it moves as it is");
         // Out of range, and no such key.
         for bad in [

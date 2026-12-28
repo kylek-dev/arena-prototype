@@ -31,6 +31,7 @@ layout differs.
 | `pitwarden/` | The Gladiator's large shoulder guard: `form.py` and `fit_concept.py` (its shape, fitted to lines traced from the concept), `design.py` (all its parts), `build.py` (meshes and texture layout), `fit_follow.py` (how far each plate turns with the arm), `follow.json` (what every moving joint of the set follows). |
 | `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). `views.py` and `make.sh` (pictures). |
 | `nightblade/` | The Nightblade's starting set, Hushed Hide, sewn with the same tools: `leather.py` (panels, flat bindings, straps on any surface), a script a piece, `make_set.py` (meshes), `paint_hide.py` and `tone.json` (its own materials), `pictures.py` and `daggers.py` (pictures, with her daggers), `check_clips.py` (what shows through what over whole clips), `cover.py` (cloth no clip ever shows, run after `make_set.py`), `fit_follow.py` (how far the plates turn, and where the lower ones do), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). |
+| `sunwarden/` | The Sunwarden's starting set, Ashen Penitent: a script a piece, `rings.py` (mail as rings laid in real space, for the bake), `reliefs.py` (folds, seams, hammer marks), `make_set.py` (meshes), `paint_ash.py` and `tone.json` (its materials), `cover.py` (faces no clip shows; run after `make_set.py`), `carry_over.py` (the man's body; lifts cloth off his fuller arm and shin), `pictures.py` (`--hammer`, `--male`, `--without PIECE`), `reviewed.json`, `ship.py`. |
 | `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
@@ -53,7 +54,8 @@ Heavy steps go through the machine's lock (`scripts/with-lock.sh`). A new weight
 `build.py --low-only` and `ship.py --no-textures`. The gate calls a layer that slides out from under another a failure too:
 look at each place it names (`NEW` in its output). Mend what a player can see; what is right as it is goes into
 `gladiator/reviewed.json` with its reason, one entry a place, never by raising the limit. `never_played` in that file names
-clips the class has no ability for, with the reason; the gate prints that it left them out. `inside_mm` says how far inside
+clips the class has no ability for, with the reason; the gate prints that it left them out. `opened` allows a piece a number of
+open edges, with the reason: where hidden faces were taken away on purpose. `inside_mm` says how far inside
 the cover's edge the two layers cut each other: a small number is a hem, a large one a hole in the middle of a plate.
 Weight cloth under a stiff piece to that piece's joint, as `under` in `nightblade/mantle.py` does, rather than fit shares
 until it stays below.
