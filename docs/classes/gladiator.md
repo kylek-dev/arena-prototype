@@ -40,7 +40,7 @@ as the pilot (2026-12-13). What is implemented:
   7 (Vaulting Strike, Serrated Draw, Guardbreaker, Champion's Challenge,
   Spectacle, the emblem and a reworked Champion's Guard) were made by the
   user in the Gemini web app from the same prompts and references
-  ([assets/README.md](../../assets/README.md), part 3). Pending human
+  ([assets/provenance/icons-gladiator.md](../../assets/provenance/icons-gladiator.md), part 3). Pending human
   review.
 - **Looks** (step e): every ability and the swings have a look of their own
   in `assets/data/visuals.toml`, and the Gladiator alone holds its
@@ -621,7 +621,7 @@ Found while building (2026-12-13), open for the user:
   obstacles to clear yet, [ADR 0106](../decisions/0106-movement.md)), and
   it plays the run clip with no arc.
 - **Icons:** all 22 are painted; the open points are for review
-  ([UI-REVIEW.md](../UI-REVIEW.md)): Two-Handed Arc and Sweeping Cut look
+  ([ui-review/class-gladiator.md](../ui-review/class-gladiator.md)): Two-Handed Arc and Sweeping Cut look
   alike at 40 px, the greatsword is painted short in most icons, and
   Vaulting Strike, Champion's Challenge and the emblem share an upright
   planted sword.

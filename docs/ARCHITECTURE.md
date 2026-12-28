@@ -151,7 +151,7 @@ Keep simulation time separate from rendering and transport. Browser prediction m
 
 A future development bridge should expose structured state and command injection for browser automation and screenshots. Keep debug capabilities out of public competitive sessions. Do not require editor interaction or an external AI service to run tests.
 
-Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](UI-REVIEW.md#subsequent-changes).
+Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](ui-review/2026-11.md#subsequent-changes).
 
 [ADR 0031](decisions/0031-colosseum-venue-and-larger-arena.md) triples the arena and pillar layout, raises movement to 7.2 m/s and adds presentation-only venue geometry (`venue.rs`: one pure box list for pit wall, textured stands, outer building, gates and 48 m pillars), painted heraldic banners and pennants (`heraldry.rs`) and an offline-painted 6×1024² cubemap sky loaded by `sky.rs`. The orbit camera now takes an unobstructed boom position directly, so it cannot wedge in concave venue corners. Every unit spawns facing the opposing team. Rules remain integer and graphics-free. Human rendered review is pending.
 

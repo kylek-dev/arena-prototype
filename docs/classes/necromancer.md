@@ -69,7 +69,7 @@ with the faster recipe (2026-12-14). What is implemented:
   guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), Necromancer icons). Pending
+  ([assets/provenance/icons-necromancer.md](../../assets/provenance/icons-necromancer.md), Necromancer icons). Pending
   human review.
 
 Not built: a Ghoul model (the Ghoul is the smaller placeholder body with

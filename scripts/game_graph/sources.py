@@ -23,11 +23,11 @@ SOURCE_GLOBS = [
     "assets/characters/kits/*/kit.json",
     "assets/hub/models/models.json",
     "assets/README.md",
+    "assets/provenance/*.md",
     "docs/palette.json",
     "docs/decisions/*.md",
     "docs/classes/*.md",
-    "docs/*.md",
-    "planning/*.md",
+    *(folder + "/*.md" for folder in parse.TASK_DIRS),
     "crates/*/Cargo.toml",
 ]
 # Folders whose file names (not contents) the graph depends on.

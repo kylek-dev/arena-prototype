@@ -383,7 +383,7 @@ that accepts Grafana's webhook JSON. Unset, they go to a discard address.
 `/api/telemetry` on its own origin, which Caddy routes to the door. Reports
 cover uncaught errors, rejections, WASM panics, WebGL context loss, startup
 time, and one network and performance summary per finished match
-([PROTOCOL.md](PROTOCOL.md#browser-telemetry)). The door logs each as one
+([PROTOCOL.md](protocol/news-and-telemetry.md#browser-telemetry)). The door logs each as one
 line: `{service_name="door"} | json | target="arena_door::browser"`. It also
 counts them in `arena_door_browser_reports_total{kind}`, shown on the Front
 Door dashboard. Nothing is stored beyond the logs. Client addresses are used

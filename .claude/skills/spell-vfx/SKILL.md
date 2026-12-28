@@ -74,7 +74,7 @@ Anything that lasts needs `aura_end` or `ground_end` (broken pieces, ≤1.2 s) a
 
 - Tests beside the old ones in `crates/arena-client/src/spell_vfx/tests.rs`. Tests that name parts of the old `[vfx.*]` looks must be rewritten to check the same promise on the new look, never deleted.
 - Once, after the last edit: `./scripts/check.sh` (it includes the client tests; while working, run only the `spell_vfx` ones), then the WASM Clippy for WebGL2 and WebGPU and `./scripts/build-web.sh`, `npm run build`, each under `scripts/with-lock.sh`.
-- Update the class's doc, `docs/UI-REVIEW.md` and the browser scenario in `docs/BROWSER.md`.
+- Update the class's doc, `docs/ui-review/class-<class>.md` and the browser scenario in `docs/scenarios/class-<class>.md`.
 - Cost, for a spell with many parts: `arena-proclab --bench`.
 - Copy the finished films' sheets to `~/dev/pitborn-gen/vfx-approved/` only **after the user approves**. That folder is the standard; a draft in it lowers the bar for every later class.
 

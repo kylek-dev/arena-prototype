@@ -508,15 +508,16 @@ def enter(recipes, data, spell, lines):
 
 
 def record():
-    """The README's table, from the private folder's provenance."""
+    """The provenance file's table, from the private folder's provenance."""
     made = json.loads((private_folder() / 'audio/provenance.json').read_text())
     used = tomllib.loads((ROOT / 'assets/data/sounds.toml').read_text())['sounds']
-    path = ROOT / 'assets/README.md'
+    path = ROOT / 'assets/provenance/spell-sounds.md'
     text = path.read_text()
     head = text.index('| Sound | Take (MP3)')
     start = text.index('\n', text.index('\n', head) + 1) + 1
     rows = [f"| `{k}` | `{v['take_sha256']}` | `{v['sha256']}` |" for k, v in sorted(made.items()) if k in used]
-    path.write_text(text[:start] + '\n'.join(rows) + text[text.index('\n\n', start):])
+    end = text.find('\n\n', start)  # the table may end the file
+    path.write_text(text[:start] + '\n'.join(rows) + (text[end:] if end >= 0 else '\n'))
     wrong = [k for k in used if k not in made or abs(made[k]['length_ms'] - used[k]['length_ms']) > 2]
     print(f'{len(used)} sounds in the data' + (f'; WRONG LENGTH OR MISSING: {wrong}' if wrong else ''))
 

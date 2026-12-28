@@ -214,6 +214,18 @@ FILES = {
         `assets/characters/kits/k1/`: the `Hair_Bob` style, Meshy (Pro plan)
         (task `01a21076-4c0e-70e4-9cfd-b76e2b93895c`), 36 credits in all.
     ''',
+    'assets/provenance/sounds.md': '''
+        # Asset provenance: sounds
+
+        ## Alpha sounds (2026-12-17)
+
+        See [the table](../../assets/data/visuals.toml), 3 credits in all.
+    ''',
+    'planning/backlog/2026-12-18-notes.md': '''
+        # Backlog: notes
+
+        - [ ] (Lane A) The Alpha again (ADR 0002).
+    ''',
     'planning/BACKLOG.md': '''
         # Backlog
 
@@ -334,6 +346,10 @@ class ParseTests(Fixture):
         self.assertTrue(self.edges('MENTIONS', task.id, 'class:alpha'))
         self.assertTrue(self.edges('MENTIONS', task.id, 'file:assets/data/visuals.toml'), 'continuation line')
         self.assertTrue(self.node('task:planning/BACKLOG.md:7').props['done'])
+        self.assertEqual(self.node('task:planning/backlog/2026-12-18-notes.md:3').props['section'], 'Backlog: notes')
+        sounds = self.node('prov:alpha-sounds-2026-12-17')
+        self.assertEqual((sounds.source, sounds.props['credits']), ('assets/provenance/sounds.md', 3))
+        self.assertTrue(self.edges('COVERS', sounds.id, 'file:assets/data/visuals.toml'), 'link from the topic file')
         embed = self.edges('LOADED_BY', 'file:assets/data/classes/alpha.toml', 'component:arena-sim')
         self.assertEqual(embed[0].props['how'], 'embed')
         self.assertEqual(self.edges('LOADED_BY', 'file:assets/data/visuals.toml', 'component:arena-client')[0].props['how'], 'path')

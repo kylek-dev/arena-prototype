@@ -82,7 +82,7 @@ Accepted ones to learn from: `prompts.json` in each spell's folder under `~/dev/
 2. **Across the class**: `choose` prints every score; two spells with the same prompt shape will sound alike. Change one.
 3. **Hiding**: nothing of a unit hidden from the viewer may sound. The client does this for every cue; do not add a cue that would give away where it went.
 4. `cargo test -p arena-client --lib --locked audio` and `./scripts/check.sh`; `npm run build` and `./scripts/build-web.sh` pack the sounds.
-5. `assets/README.md` has a row for each sound (`apply` writes the table); add the class to the paragraph above it: what was made, when, who chose.
+5. `assets/provenance/spell-sounds.md` has a row for each sound (`apply` writes the table); add the class to the paragraph above it: what was made, when, who chose.
 
 ### What the user gets
 

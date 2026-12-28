@@ -82,7 +82,7 @@ faster recipe. What is implemented:
   image-to-image (nano-banana-2-1) from prompts written to the style
   brief, with the same three style references as the other classes'
   icons; Trade Ground and Stand Over were remade once from tightened
-  prompts ([assets/README.md](../../assets/README.md), Wildkeeper icons).
+  prompts ([assets/provenance/icons-wildkeeper.md](../../assets/provenance/icons-wildkeeper.md), Wildkeeper icons).
   Pending human review.
 
 Not built: the hound's model (a grey placeholder body at three quarters of

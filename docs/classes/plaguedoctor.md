@@ -80,7 +80,7 @@ with the faster recipe (2026-12-14). What is implemented:
   and the guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), PlagueDoctor icons). Pending
+  ([assets/provenance/icons-plaguedoctor.md](../../assets/provenance/icons-plaguedoctor.md), PlagueDoctor icons). Pending
   human review.
 
 Not built: the faint 5 m ground ring under infected enemies and the

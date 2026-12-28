@@ -2,7 +2,7 @@
 
 Date: 2026-11-08. **Status: accepted for the local browser prototype.** Addresses the user's observed walking/targeting choppiness. Human review of the correction remains pending.
 
-**Human acceptance update (2026-11-08):** after testing the updated production 3v3 scene, the user confirmed “yep that worked its great now”. The walking/targeting choppiness correction is accepted; pending subjective-review statements below are superseded. This does not claim exhaustive scenario coverage or a controlled performance benchmark. See [human review record](../UI-REVIEW.md#subsequent-changes).
+**Human acceptance update (2026-11-08):** after testing the updated production 3v3 scene, the user confirmed “yep that worked its great now”. The walking/targeting choppiness correction is accepted; pending subjective-review statements below are superseded. This does not claim exhaustive scenario coverage or a controlled performance benchmark. See [human review record](../ui-review/2026-11.md#subsequent-changes).
 
 ## Evidence
 

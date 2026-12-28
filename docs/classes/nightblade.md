@@ -58,7 +58,7 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   weapon attack (Paired Blades), the passive From the Dark and the class
   emblem, which the class picker and the guide header now show. The user
   made them in the Gemini web app from prompts written to the style brief
-  ([assets/README.md](../../assets/README.md), Nightblade icons). Pending
+  ([assets/provenance/icons-nightblade.md](../../assets/provenance/icons-nightblade.md), Nightblade icons). Pending
   human review.
 - **Looks and clips** (step e): every ability and the weapon swings draw a
   look of their own in
@@ -755,7 +755,7 @@ mini-burst.
 ## Open questions
 
 Decided by the user (2026-12-13), built in the data
-([BACKLOG](../../planning/BACKLOG.md), the Nightblade's decisions):
+([BACKLOG](../../planning/backlog/2026-12-12-class-kits.md), the Nightblade's decisions):
 
 - ~~Which ability is the ambush, and which ambushes build Dread?~~ Whichever
   ability breaks the Veil: every one deals 50% more, but the 40 Dread goes

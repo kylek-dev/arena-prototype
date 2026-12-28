@@ -1,0 +1,137 @@
+# Asset provenance: spell sounds
+
+## Spell sounds (2026-12-17, not in this repository)
+
+The sounds that `assets/data/sounds.toml` names
+([ADR 0135](../../docs/decisions/0135-game-audio.md)). **They are stored
+privately and must never be committed, encoded copies included**: their terms
+allow them inside the game but not as separate audio files, and this
+repository is public. They are read from `$PITBORN_PRIVATE_ASSETS/audio/`, by
+default `../pitborn-assets/audio/` beside the repository.
+
+- **Tool:** ElevenLabs sound effects, model `eleven_text_to_sound_v3`, prompt
+  influence 0.5, generated on 2026-12-17 on a paid plan; original prompts, no
+  source recordings. The user chose the lance's takes by ear on 2026-12-17
+  (version 1 with the rotating grit and crack layers), and those of Rift Bolt
+  (version 1), Fold Shut (version 3), Seam Collapse (version 3) and Seamrend
+  (version 1), generated on 2026-12-18, that day. Of the Riftcaller's other
+  spells, generated the same day, the user chose Score the Air, Stepthrough
+  (version 1), Ashfall Breach (2), Soundless Rift, Repulse Seam, Interstice,
+  Warp Mantle, Reknit, Frictionless, Bent Haven, Brimming, Pocket Fold and
+  Unthread (3), Elsewhere, Stretched Mile, Misplace, Pare Away and Crossing
+  Seam (2); the number in a sound's name is that of its take, 4 to 6 for the
+  second round's versions 1 to 3. The Nightblade's 28 sounds for its 22
+  spells were generated on 2026-12-18 from the original prompts in
+  `scripts/audio/plans/nightblade.toml` (1,466 credits, the user's cap being
+  3,000) and chosen by `scripts/audio/spell_sounds.py` from measurements;
+  Draw the Veil's was the agent's pick. Its daggers' two hits were made and
+  chosen the same way that evening (30 credits). On 2026-12-19 the user chose
+  new sounds by ear for Repulse Seam, Hollow Rend and Twinfang Cut, from takes
+  made that day (305 credits for all that were tried), each laid over the
+  others it names in `recipes.toml`. On 2026-12-20 they chose Quiet Severance,
+  Hiltfall, Crescent Toss and Twilight Reel the same way (276 credits for the
+  takes of six abilities), then Dusk Verdict and Severed Word from a second
+  round (101 credits). The sound every interrupt shares was made that day too
+  (67 credits for three options), and Moonless Hour, Nightburst, Pinned
+  Shadows and Become the Dark (433 credits for the takes of six spells), then
+  Feast of Fear and Shade Pact from the next round.
+  The daggers' hit (`nightblade-swing/slice-1` to `-6`, the user's pick of
+  2026-12-20) is not generated: six slices made by layering recordings of the
+  Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
+  allowed, no credit required; its licence forbids using them to train AI),
+  to a recipe measured from reference hits the user likes, which are not used
+  in them. The recordings stay private with the takes.
+  Gloomscar, Crossed Blades and Moonrun were layered from the same
+  recordings the same day (`gloomscar/hit-rend`, `crossed-blades/release-steel`,
+  `moonrun/release-rush`), the user's picks. **No person has judged the
+  rest of the Nightblade's one by one.**
+- **Made ready** by `scripts/audio/prepare_sounds.py` as
+  `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
+  as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).
+
+| Sound | Take (MP3), SHA-256 | Game-ready (Ogg), SHA-256 |
+| --- | --- | --- |
+| `ashfall-breach/hit-5` | `78c5bd262f8b8e090bbf22f9b5d9a643803fdba90ce94e801ec2f693f6dac2ab` | `387a9057940b1a8de76e8fb74cd5f446836785b412fd86be995b3805eb01075f` |
+| `ashfall-breach/open-5` | `e5617a982b3697b0d18e0be58a9f4f0e8557ebbdf92de014a9cb5b5df46d08ac` | `b4a3056ccbaf099eb81234f9807a3443d37ef7544ae82c493dbd7cd78494949b` |
+| `become-the-dark/aura-end-tar` | `794a3e3084f4efa4a0611c7392b4c3766af567c3b193dc40e93a185dbfaadfd2` | `e3e0500386db384f21cf36999019084cf942e48f87966079f4f67af34cac84fb` |
+| `become-the-dark/release-tar` | `4618dc2b8cfeaa316f25daad75a7c0f78b0be8bdc443caf71b41f4de795ee8f5` | `8b50c3d4f0988a3b4d87cad2c6624daebeb7511bcc1462971fde71554ff04120` |
+| `bent-haven/end-3` | `6bf389b6e342b36be309ae8098b96c02706291456047fcefebaefc47c4b0e00a` | `6075584142c7caca03aea216b46821e5352cf0ce1a95da43832936b58f3ae4c2` |
+| `bent-haven/open-3` | `9a117d9dceb2b7e6905d9ec5e559387ff6be517433806f8befb9c54595e0de3b` | `8bb204d6dab881d6a5c8c1a2e16f9eb5b4c2b660dcaa4b096d84ae09868ee4a3` |
+| `brimming/start-3` | `f953ca10ed925dade0b7d5c3e8e2ec3d44839dc6aeabb6ad90f6797b2cd2cab8` | `0d40a4308302a3a1c8d5f82a6f79d1d8904a4d58781bcb841446b6320994c60c` |
+| `crescent-toss/hit-thunk` | `eb3bf92506dbc131f1e270c57b243c3ece643e678f62676b5a484cf55e1c61d0` | `822492407071eb215c7cc0f902763977af5c08e997e5fd5a014be40e160627bd` |
+| `crescent-toss/release-whip` | `285f93b56e18c1b308d711ba1a29b51d59de6c2ec27518537d59a6b13cfc1fcd` | `eabcb4fe8450077c34ed914d0272d8cd282490958ce63d0255e48885b524c6cf` |
+| `crossed-blades/release-steel` | `cfe7d7f240eb6180354406e70c156e5df74f3bb2cf175cee5537ca7ba1a7deb6` | `d723dad8cbb75d57b4bc8df6423a507244b9231928f46c74d9a62644cc9d3c8d` |
+| `crossing-seam/arrive-5` | `8c7de6052f1bd6261e2ee783875f50fb73cb96cbebd8403362f0e4fcd5e99ab8` | `99ea526176f6cab85d3f749e0bafb1cee2d267aff2726f2c7c2361908de3049b` |
+| `draw-the-veil/release-1` | `0ef56ad44f037adc6f8d38ddc71db8270722b94245fa8509a0e06a01a781bd7b` | `a4d2d8cd82fb6f688b334664653613a542115125dfae9f0bd291ce7863c85e82` |
+| `dusk-verdict/hit-wrench` | `529c95aff8db9733e9347642a40017a6a01a1464c31edfdc606537372a5a3ba8 + 79473b6a0a8edac7066d67f3ba9eaddc6e8e651014e4df6e10d0763a1edc6a05 + 7a4a9c2e7e16f74cb935f562f3215871136a8121e3d41f09e3272afe36ebb4e6` | `6105d0ce4b2704327245a39d2d3b427f1972a6feb9cc2bd000d19490715d9b19` |
+| `elsewhere/charge-5` | `86bdea01abb0325638f47860dfd1d8b04a52c0e02394a81281e10e21bc0c4cd7` | `5fc92116f87782290faf83850fb290bd3bfefa54b542fa8bbc5c26bf6a42575c` |
+| `elsewhere/hit-5` | `d388d70b460fe2fb32636bc149811034433d54f91627deaa6402ea4eb4ba3d0e` | `250cd252b6793001a0dc3b90660a2280cef94ac91aa149967cac8630177915cf` |
+| `feast-of-fear/release-oil` | `a4c5ef4041d007180f46a8ee858479761e06956f9e29133bf2bd4f4bd9464332 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676` | `76d82c49beb35b30463778b9a733025fe112be0d20e048e7d4eca51312d73846` |
+| `fold-shut/aftermath-3` | `a6663a0289b3dd7290aff27bf6c93c76dd84c618952ddc72be48c23b8e1d4c09` | `c6528a9eaa7c53f56300bd3fecce80489bb533325e0010ca0aacc749fb520a96` |
+| `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
+| `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
+| `frictionless/release-3` | `7feb27f5f2babd727f20a6e9faa2088da00d0ea22df1dfd4c560a0259a33b452` | `c969280a051092c49e9f1518012717a77adf8d5bf7dc015158154925f44ef64c` |
+| `gloomscar/hit-rend` | `e2bb196f6261e03a4aae5a6dde509e963921f3d50ff9ca1ca43a96daeccc792e` | `6a2f02d859c742e227ac46b187a4acee835f2d27d4cce3eb1b31be9368370e5e` |
+| `hiltfall/hit-hammer` | `3be25b35204d21852ae0096bdaf2ec97b6fa95d8848932c8fd568c5862013936 + 9286829794bddf03a3b22cb14812028bb39137ace0865180b63e26068097fc6d` | `0216820d4726933a4d17f94242f5409784fde239486614f0e5dbbebbdc831fe8` |
+| `hollow-rend/hit-slash` | `b5372859e4a0cf9bb716625e16fa7b138f204ef23003478ee0eec30d7adda172` | `fabeaec2c3890ced24a76a1b4df63967fd58f0ffd675adf44c2581c57f14f161` |
+| `interrupts/release-shut` | `c97b38b4d38b8f0efb9c2ad24b6369d1e3c1f57636a3a240374f0b77f4c8c805 + da81ee115a9dc982a81e298c6452cf595f0b93552a63e62155ad51573fcd895c + 039d0efde0ef918c109cd57f09e2bb1d3d10589dd0ce0bc2c8219b016b76d617 + adbc02123f7ea1714098296a29da20b0d4e7ea7e7f052309e81d856d61527a69` | `a70aaaf6ee9b2f65413a0fc734df80cd728e19bcaca3dc2e7a344166873fa5c8` |
+| `interstice/end-3` | `bd3e7f4982254007cb06e64bffe4531f5526ce89ffca495ce6ee69b50fecbb72` | `8eb811b2544dfceb1a2b25ef1cef0dc53003b81dec0b47cecef44e6b350f1340` |
+| `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
+| `misplace/hit-5` | `2476853d9654ccc57c35e5a2e30069cc3940ce54026994463c1d0766225977e1` | `32d7c3c55059b8ad9d60c6efd4ccb94ddf4e03d8112d5bcc81e8df9d4bce6fbe` |
+| `misplace/leave-5` | `bc70b4dbfda37fb1cbbee8f3e2c081594e92d827f448afd90cc09d5c43f05c92` | `e724e85f43dbf256936b5f39d9985ad7815faa09d28287bc764876f5c2157ef9` |
+| `moonless-hour/aura-end-lid` | `f44dc0f9c782c491566f4ab923d15a51433d91f1e95aba241b5a062f718b41b5 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `f39b3d8d25c5badecbd400a33e8fe0c8075ebd7af23db4adf66271b7a4fcf880` |
+| `moonless-hour/release-lid` | `2ffd55bdc034a174155b6db52d0f8f97a69d2b79f41683dfda83283c44cebe6c + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 2419192620f56405829f015b958d700f8c3d45502915298f8076cbf21ad1aab5` | `8a14721dc2efee90a93ac375735b27781097d73cd77cc3cd9f60e25b2dd2fce3` |
+| `moonrun/release-rush` | `6b95d2302e17f7d9c8442176817e379c4ca0ecee8277044ef292761ce3cb6a28` | `dd37d3b0d913817e3ead87887837009b7ff283f4ba553857980a8ea55a0b2a2d` |
+| `nightblade-swing/slice-1` | `76d424c0349c06f3118e32fe10b3270107348bad61dd72715beff8ab5c6b236b` | `1a887d02ad26789056432201ae66c42d1cd0517e2716032614a2b14b56fa1988` |
+| `nightblade-swing/slice-2` | `41c26b4f4b0e3a5cff97fda8ee97fdee0b3ebdca28a82785a6a0d0bbfe3f2ff6` | `e6ef6397e57c1fa11e44e2f6b824a280b30bff381f8b8a783c0ee29dc1a43172` |
+| `nightblade-swing/slice-3` | `19e670d230753b04b68bcd6c5f9187fa54d11ce14d373bc32445a2750743897c` | `88cfa7ddbc9ce80c058d1a88245824b8305994c73402c20caeea88905dd4cfb3` |
+| `nightblade-swing/slice-4` | `5433f3880f50f153b3e31e62a80c784a279bb9052aeca9d2e75f5ba4e1aed8dd` | `b7eca8ffe2158ac8ffef7086f5d7739acc3f69171ea8b195fa70ddd14d842c6b` |
+| `nightblade-swing/slice-5` | `35b2455af5b43f6d9e9f5f668a4db4563014c2e6d12db97d72213b096425b370` | `40e13a5e3ab43bd9cc6f8fd5fdc5148b320ae89644cf6caaaaa0915c86bff5b0` |
+| `nightblade-swing/slice-6` | `ef5f52535df315769544e0adea7e6ca5258cbc560d615d3c32e369c6563622cd` | `7a3ce7ff178d23b9aaf56356cc62a6c00abba1294bb62f863cd37a259c083de3` |
+| `nightburst/release-banners` | `17839e3599c74499faf6d012688d1ada58201b0582badfca661ac12ea5644283 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57 + 164797e79029c4bed65ff8a1bfdcb172d4432665ccdb7710d28bd90e057b8a57` | `5d4994ae1bfb4695480902f167d3cb1005681e1a0cfea2f18ac739ebc9668aab` |
+| `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
+| `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
+| `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
+| `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
+| `pinned-shadows/hit-stake` | `bfb5da46c5974b6b3bc615fe0d7e5ed0f0a54b9a85c3503f50e4b977e5fc8c1b + 4769629f10c476f826f6d87a9705d883942a1ad1150b1000df0a38e29ce08e70` | `ed5a03787fa9ccf288d9ca202ce162ab387abc5c2faef63f4114088fad36826a` |
+| `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
+| `quiet-severance/hit-leather` | `f51d601389979e8f37ce0d25032241ee0f80d99aae11f63da7789e18da8bc608 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676 + bce2d630e23f6652dce3bb034fb9fdbb528b5f04843d359ad356ddb910ff0874` | `2d73afdf9a9b5f2b97f886d46278ff09f26429147528f86b6a06cee84982118f` |
+| `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
+| `repulse-seam/release-lance` | `3d7a520fed86162efe0dbfb00d923bc8b46d56b1e9ffca37309f1d51fc5d3099 + fdcbd56c6c1fe74aefa7b285a978d8a3934b27cd597214d407fa2b6c870d9e3b` | `f0999dda2b653f32acc7fcb786530094e2ce8619934574266f7fdfb24255a35e` |
+| `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
+| `rift-bolt/hit-1` | `9a2981b531d4895273180f2385a4e44ad44786b0314d7f432031287ef6cca414` | `2b35096650ebe5115c6a4017f37352b0c1f9a390e963288bd8087539b3f82bb9` |
+| `rift-bolt/release-1` | `61bfa64dbb078577aca2da2e428774cba010be48d36cce2ec0cf13b5e8338182` | `1e519e22b96324f7e80ee8b3697e0c33fe0cba14194a427c4f0275400a2a1ba6` |
+| `score-the-air/close-2` | `ed7ba41b4cc71bdd3f252fa0cd888b2bc38f1b0a95406e33e4118fafc3a5b7ab` | `42b3609edd5b71984b747520259f6862683cad943d34ef32401ad1802afac1b6` |
+| `score-the-air/open-4` | `a8cf027f8c3ea90ce8e1ff71e19e1beafd09db502c4a2ffdbe2da6424449b385` | `b96c85c1f7f73a81ad7121e373d783d92037c0e27ab65dccba1e59bd7bd7567b` |
+| `score-the-air/release-4` | `28b9e2e965d280bbb51ef36ce0ab736e6aa5775d957fd90d8fd78a4346d09ace` | `309253cbe7514427e37ceff8b4ec6940f0351f0b3f1f89dd7385387aaf1a90af` |
+| `seam-collapse/crush-3` | `f2ec276b12d1e122610a6ffdb92b71159885284b3b2fd8a354826b9566214582` | `dc943c77f6b6ae1a6c2b67accb4227111b3e248021d8bfaad83d506657551882` |
+| `seam-collapse/flare-3` | `7a99f13386a758027b691908e6ef2e77fb10e77c1cfb14cb9c9ff310981b695c` | `0737a605fd587d6fb6df21c737229392a333eb852e33f98abd7f25e1dc1da353` |
+| `seamrend/release-1` | `cbcf2bbca50f4b10235e0392d4a7c4ce3c2eae3c02b3303601e3dbf90a910ccc` | `2a38e8c1e1e164aee468072c923d9d9249985a6efce2c629e18f95be394af024` |
+| `severed-word/hit-snip` | `83db8fb8c96e439e74ba16fe182ff50434c2297771410af6c38675951b4e2b2d + 5bfa8b5abed46f0b0043b781e21213ecac0fcbd3600e41457fef50a8143d13b3` | `7b93e237789e6f42e2f3e1ec59952ba08fc1b4c47cfe942cefa57b18c4883b4a` |
+| `shade-pact/release-anchor` | `bd6609c36ccebe95b571275e504db8e428e5b2b8bcf932c5a11f45802ee0a24f + 4769629f10c476f826f6d87a9705d883942a1ad1150b1000df0a38e29ce08e70` | `fe24ab82d60e46215e7847f0b993a723d2b5dbea4cbf2ef3e9ad19fa5407ddc2` |
+| `shadeslip/arrive-2` | `7ee495c6d73066c14d0f465a35fe4cf94d49957922aed121a1fff2bcc2222e7b` | `42e8266fcbfaae897c72261763595a703565265cda1554e75225c8a7598ba913` |
+| `shadeslip/leave-2` | `056f5153e20a5f9e855ea5b51339114449a32f2f224a7114f1f4e167e9f3f02e` | `f694a66b000c2e50cc9113e1965f2ed0b0fb3bcf1f4e7044ae85205e3b4c9da1` |
+| `shroud-the-eyes/charge-1` | `a24393caf3c62655ca083bc04bf5bdb3f0f80fa301a3b9ca7c8c99bf66f6dbd6` | `04bb53805386545c8f9fa3b69b9f7472bf5d5977c61d60dac4f7600dddea827a` |
+| `shroud-the-eyes/hit-1` | `7d9a9d35dad6552d42dcc138a77e241ce4d2ead4755746bcdb629d71f992714c` | `e42cd7b7bbd5328d36bbb7b8c890cb0aa364558dca7fd4805edb03286a6a3583` |
+| `soundless-rift/hit-3` | `a4145bd960a1799706fcab2d31d7d48df0d9d18d60ab999f75359eace7be32aa` | `a4823e3ddef98135a774e79a2e07e0898627d90736eda687e4af4e140b49bade` |
+| `stepthrough/arrive-1` | `2b8910ac89c81bf9e371d3c4625000cf21b4552e6013162de2add250e3ae6ff6` | `487502450e1511467950bf9ad0bf48dee37068645b89c5c01d2d240df630f0ef` |
+| `stepthrough/leave-1` | `3e630d7891294b9c6141ba11c1c9f1f5974c3c7442fb5b5827e2f4e84cf52b88` | `bae9fe16e62498772abf91d03e23db0fc35ae1572a158edfaaba30106d4a6410` |
+| `stretched-mile/hit-5` | `cdbb69a1b4939347d4effbff4ae9bfa59e12fe7c8a91f648539f7be7e86a3e15` | `f9ea595561ca9855066b97da57ff55a902f7e49c2279bbdb04e53af61f0c1784` |
+| `stretched-mile/release-5` | `7c7f58ec2df2963a495e5dc20a349e06a8da576224fd704ee789102bfa828e6e` | `009dd0ac578dc13cd4951d93d1a357b79d1ca6bf439be1f82787bb91b1ad79cd` |
+| `sundering-lance/aftermath-1` | `36fd9a4ff455db79d9fa1531fae0912fce43d794c75b6a44e8b007ef2af8bbdc` | `cb44698efd186b0944e9e836f53fbaa993f766725457d538fcb55239cb449c72` |
+| `sundering-lance/charge-1` | `ec305052d0074517be19088921a9c1f82c956ab3ba08f14cde8e1a39382ed436` | `098485f1036251fb21f31ad93057f647c0c2f679bfc74f66803ec37b182ee9d0` |
+| `sundering-lance/charge-grit-1` | `9a311be2f7b18dd04cc52176c47d02f0cf4dbdbb8e93e3b8a20bd157ff39f725` | `0a7c637a96eaad21f300e2af4bf89c222b60e91682519adc3652feb4596fbfdf` |
+| `sundering-lance/charge-grit-2` | `349af26472766c1ee6a5c3c8b261fd1ef78e9e48880d48965d603d15b1480362` | `7dea9456506cc9e33d2682f3c53e41e3dc0a7bb2547007fc9f806b0372982f2d` |
+| `sundering-lance/charge-grit-3` | `be943daeb66ad49fdd50f4ff81d7e989562f9a12dba9d4fbbc32144a3315382d` | `a648e528ee2350609e06dfbbbbb70e4e5ec80f95518efc39f85eb0d924ae2e0b` |
+| `sundering-lance/hit-1` | `605811ddb6d4f2e409cc8c3ede7677af083f28f96e5945f79e6f257abbc5f322` | `827dc7ddea1c59a91e8163cd9f757032ff854dd92aa6e84c462b3f344d7a600d` |
+| `sundering-lance/hit-crack-1` | `47aadfc446db2b78bb49540b0d5b12c81f9d60ae686f06d0b9cb90b9aca9f97c` | `16c4f048034b16e25ac5a3d566baf0a2d0754ac7570a8afe99cac7e23d96501f` |
+| `sundering-lance/hit-crack-2` | `c9da01abdcff0c813b1c2464c6bb297834e7606be3f54ea96cd877a37dad66f5` | `7f9c9ea6632be4b27b741367f5512ac97b7301aa5f09fbabfe60b26e4b5171d9` |
+| `sundering-lance/hit-crack-3` | `ff3ccff83e7ee58323b402ec807a7fe3c95b2ed58f050acb7f69c566a8632563` | `79d7ba83c469f5a46ba095fb4f60b18ea9e77ee54fbc76cfdd22cd68a3084a49` |
+| `sundering-lance/release-1` | `cd4bebf4167ec98b0cda903c5dd0548a6a92a873c1e200ec923f2e5725a298da` | `57db50600415674ec2d6da044e2b45b95c298627b7a6021aa9e1da2600d25915` |
+| `twilight-reel/release-rip` | `434970d968a93e07660cf2b5b406e90bcb23e6c2b2e15de6024eac06b395631c + 411e8744616150e063f65b64e40b849150ac2b5dd74d094f84a3ec45eba05e75` | `82fc3c989fb04c6aac90427ca754bf8043a58f4a26b6b0823dbe400f2cc71af3` |
+| `twinfang-cut/hit-steel` | `653d93a580cb3bd7f6dff976c1f31c8dfb8bf57cbf0da3088a50a4c45001b1cb + a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02 + 0896b7342d47b9d3c20212a229960a469f0d419096aafaf4ff9c36eaa02d0bb7 + b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `b9443f022692b8ae72e5254783a1b76b391c436795c835eb66bcada11f971e90` |
+| `umbral-double/release-2` | `02870cca004dc6c90a8dbfcb80d7096ffcbb8d4103519988463ad7f25627003f` | `21f0f121defd70d2fd034112db0d9ad8c90d92776198de541c25b184dc818911` |
+| `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
+| `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |
+| `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
+| `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |

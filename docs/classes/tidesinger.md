@@ -83,7 +83,7 @@ with the faster recipe (2026-12-14). What is implemented:
   a mother-of-pearl mouth), which the class picker and the guide header
   show. All were made with Meshy's image-to-image (nano-banana-2-1) from
   prompts written to the style brief, with the same three style references
-  as the other classes' icons ([assets/README.md](../../assets/README.md),
+  as the other classes' icons ([assets/provenance/icons-tidesinger.md](../../assets/provenance/icons-tidesinger.md),
   Tidesinger icons); Hollow of the Wave was remade once. Pending human
   review.
 
@@ -716,7 +716,7 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 ### Slice 3 proposed defaults (2026-12-14, to confirm)
 
 Taken while the user slept, each proposed and for the user to confirm or
-change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+change ([ui-review/class-tidesinger.md](../ui-review/class-tidesinger.md) lists where to see them):
 
 - *Palette.* The sea: glows deep cerulean (`cerulean-1`, the main one),
   slate (`stone-1`) or abyss (`teal-1`); cores foam white (`night-12`),

@@ -66,7 +66,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Tithe and the class emblem (an anvil under a plume of sunfire), which the
   class picker and the guide header show. Thirteen were made with `agy` and
   thirteen by the user in the Gemini web app, all from prompts written to
-  the style brief ([assets/README.md](../../assets/README.md), Sunwarden
+  the style brief ([assets/provenance/icons-sunwarden.md](../../assets/provenance/icons-sunwarden.md), Sunwarden
   icons). Pending human review.
 
 Not built: a hammer and chain model (the Sunwarden is empty-handed) and
