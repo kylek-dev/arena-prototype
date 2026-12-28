@@ -722,7 +722,7 @@ fn a_mark_left_behind_lies_on_the_floor_though_its_unit_was_in_the_air() {
 #[test]
 fn a_long_mark_neither_starves_new_impacts_nor_is_cut_short_by_them() {
     let cap = registry().limits.impacts;
-    let of = single_target(|look| look.parts.impact.is_some());
+    let of = single_target(|look| look.parts.impact.is_some() && look.parts.projectile.is_none());
     let life = registry().look(of).parts.impact.unwrap().duration_ms as f32 / 1000.0;
     let mut practice = Practice::new(&arena_map::colosseum(), 1);
     apply(&mut practice, vec![hit(0, 1, Source::Spell(of))]);

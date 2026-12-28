@@ -76,12 +76,6 @@ fn every_gladiator_ability_has_its_own_look_in_palette_colours_without_brown() {
 fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
     use riftcaller::{emitters_of, fx};
     let look = |id: &str| registry().look(spell(id)).clone();
-    let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow));
-    // Roar of the Stands: a gold dust aura, wide and many-moted.
-    let roar = look("roar_of_the_stands");
-    let dust = roar.parts.aura.unwrap();
-    assert!(dust.motes >= 8 && dust.radius >= 0.8);
-    assert!(tint("roar_of_the_stands").unwrap().0.starts_with("gold-"));
     // The told looks: steel, stone, dust and blood, and no light of magic.
     let told = [
         "sweeping_cut",
@@ -96,6 +90,13 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
         "vaulting_strike",
         "serrated_draw",
         "guardbreaker",
+        "roar_of_the_stands",
+        "fistful_of_sand",
+        "champions_guard",
+        "grit",
+        "victors_draught",
+        "unchained",
+        "champions_challenge",
     ];
     let file = riftcaller::file();
     for id in told {
@@ -163,13 +164,46 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
     }
     let vault = fx("vaulting_strike");
     assert!(vault.ground.is_some() && vault.ground_end.is_some() && vault.impact.is_some());
-    // Champion's Guard: glints before the chest and a glint on each parry.
-    let guard = look("champions_guard").parts;
-    assert!(guard.aura.is_some() && guard.impact.is_some());
-    // Fistful of Sand: a pale sand toss and grit about the eyes.
-    let sand = look("fistful_of_sand").parts;
-    assert!(sand.projectile.is_some() && sand.aura.unwrap().height >= 1.6);
-    assert!(tint("fistful_of_sand").unwrap().0.starts_with("sand-"));
+    // The stances, the shout, the sand and the challenge show for as long as
+    // they last and say when they are over.
+    let lasts = |id: &str| -> Vec<&fx_data::EmitterFile> {
+        let look = fx(id);
+        assert!(look.aura_end.is_some(), "{id}");
+        let aura = look.aura.unwrap().emit;
+        aura.iter().map(|name| &file.emitters[name]).collect()
+    };
+    // Roar of the Stands: dust, wide and thick, and gold struck off the
+    // floor, for the enemy to see; none of it born over the face.
+    let roar = lasts("roar_of_the_stands");
+    let wide = |e: &&&fx_data::EmitterFile| e.radius >= 0.8 && e.at == fx_data::At::Feet;
+    assert!(roar.iter().filter(wide).map(|e| e.rate).sum::<f32>() >= 40.0);
+    let gold = |e: &&fx_data::EmitterFile| e.color.iter().any(|c| c.starts_with("gold-"));
+    assert!(roar.iter().any(gold));
+    // Champion's Guard: it stands before him, where blows are parried, and
+    // nowhere behind; each parry has its burst.
+    assert!(lasts("champions_guard").iter().all(|e| e.offset[2] >= 0.0));
+    assert!(fx("champions_guard").impact.is_some());
+    // Fistful of Sand flies, and stays about the eyes.
+    let sand = lasts("fistful_of_sand");
+    assert!(fx("fistful_of_sand").projectile.is_some());
+    assert!(sand.iter().all(|e| e.at == fx_data::At::Head));
+    // Grit is worn; Champion's Challenge hangs over the one called out.
+    lasts("grit");
+    assert!(fx("grit").skin.is_some());
+    let called = lasts("champions_challenge");
+    let over = |e: &&fx_data::EmitterFile| e.at == fx_data::At::Head && e.offset[1] >= 0.3;
+    assert!(called.iter().all(over));
+    // Unchained: iron at the ankles, in links, left where it broke.
+    lasts("unchained");
+    let burst = fx("unchained").cast.unwrap().flash.unwrap();
+    let left = |name: &String| {
+        let e = &file.emitters[name];
+        e.kind == fx_data::Kind::Chain && e.pin
+    };
+    assert!(burst.iter().any(left));
+    // Victor's Draught shows again with each second's healing.
+    lasts("victors_draught");
+    assert!(impact("victors_draught").periodic > 0.0);
 }
 
 #[test]
@@ -431,21 +465,21 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     let errors = refused(right, "[classes.nightblade]\n");
     mentions(&errors, &["classes.nightblade.weapon_left", "right hand"]);
     let errors = refused(
-        "tint = { core = \"gold-6\", glow = \"leaf-4\" }",
-        "tint = { core = \"gold-6\", glow = \"lime\" }",
+        "tint = { core = \"gold-4\", glow = \"leaf-4\" }",
+        "tint = { core = \"gold-4\", glow = \"lime\" }",
     );
-    mentions(&errors, &["vfx.victors-draught.tint.glow", "lime"]);
+    mentions(&errors, &["vfx.theriac.tint.glow", "lime"]);
     // A look that sweeps an arc of its own keeps to its bounds.
-    let guard = "[vfx.champions-guard]\n";
+    let coat = "[vfx.mithridate]\n";
     let sweep = |arc: &str, spin: &str| {
         format!(
-            "{guard}swing = {{ arc = {arc}, radius = 1.8, width = 0.5, height = 1.0, tilt = 4.0, spin = {spin}, duration_ms = 300, brightness = 2.0 }}\n"
+            "{coat}swing = {{ arc = {arc}, radius = 1.8, width = 0.5, height = 1.0, tilt = 4.0, spin = {spin}, duration_ms = 300, brightness = 2.0 }}\n"
         )
     };
-    let errors = refused(guard, &sweep("720.0", "-1.6"));
-    mentions(&errors, &["vfx.champions-guard.swing.arc"]);
-    let errors = refused(guard, &sweep("220.0", "-16.0"));
-    mentions(&errors, &["vfx.champions-guard.swing.spin"]);
+    let errors = refused(coat, &sweep("720.0", "-1.6"));
+    mentions(&errors, &["vfx.mithridate.swing.arc"]);
+    let errors = refused(coat, &sweep("220.0", "-16.0"));
+    mentions(&errors, &["vfx.mithridate.swing.spin"]);
     let errors = refused("swings = 16", "swings = 0");
     mentions(&errors, &["limits.swings"]);
     // A tint or a clip alone draws nothing: no look.
@@ -455,8 +489,8 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     );
     mentions(&errors, &["vfx.veil", "no parts"]);
     let errors = refused(
-        "clip = \"cast\"\ncast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }",
-        "clip = \"lunge\"\ncast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }",
+        "[vfx.plague-bell]\ntint = { core = \"leaf-5\", glow = \"leaf-2\" }\nclip = \"cast\"",
+        "[vfx.plague-bell]\ntint = { core = \"leaf-5\", glow = \"leaf-2\" }\nclip = \"lunge\"",
     );
     mentions(&errors, &["lunge"]);
     // A summoned unit's looks (the Necromancer's step e): the unit must be

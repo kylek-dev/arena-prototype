@@ -704,3 +704,38 @@ blend = [
   { take = "sunwarden-swing/hit-3.mp3", lead_ms = 12, gain = 1.0 },
   { take = "library-pieces/swinghit-13.wav", lead_ms = 12, gain = 0.7 },
 ]
+
+# roar-of-the-stands: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."roar-of-the-stands/release-1"]
+take = "roar-of-the-stands/release-1.mp3"
+onset = true
+
+# fistful-of-sand: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."fistful-of-sand/hit-1"]
+take = "fistful-of-sand/hit-1.mp3"
+onset = true
+
+# champions-guard: version 2, the agent's pick among the well measured, not yet heard by the user.
+[sounds."champions-guard/release-2"]
+take = "champions-guard/release-2.mp3"
+onset = true
+
+# grit: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."grit/release-1"]
+take = "grit/release-1.mp3"
+onset = true
+
+# victors-draught: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."victors-draught/release-1"]
+take = "victors-draught/release-1.mp3"
+onset = true
+
+# unchained: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."unchained/release-1"]
+take = "unchained/release-1.mp3"
+onset = true
+
+# champions-challenge: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."champions-challenge/hit-1"]
+take = "champions-challenge/hit-1.mp3"
+onset = true

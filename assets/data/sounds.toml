@@ -211,6 +211,13 @@ pause_ms = 120
 "sunwarden-swing/hit-iron1" = { length_ms = 704 }
 "sunwarden-swing/hit-iron2" = { length_ms = 800 }
 "sunwarden-swing/hit-iron3" = { length_ms = 782 }
+"roar-of-the-stands/release-1" = { length_ms = 2487 }
+"fistful-of-sand/hit-1" = { length_ms = 718 }
+"champions-guard/release-2" = { length_ms = 964 }
+"grit/release-1" = { length_ms = 983 }
+"victors-draught/release-1" = { length_ms = 1174 }
+"unchained/release-1" = { length_ms = 985 }
+"champions-challenge/hit-1" = { length_ms = 877 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1396,4 +1403,74 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["sunwarden-swing/hit-iron1", "sunwarden-swing/hit-iron2", "sunwarden-swing/hit-iron3"], gain = 0.50, pitch = 0.05, volume_db = 1.0 },
+]
+
+# roar-of-the-stands, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.roar_of_the_stands.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["roar-of-the-stands/release-1"], gain = 0.32, pitch = 0.03, volume_db = 0.5 },
+]
+
+# fistful-of-sand, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.fistful_of_sand.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["fistful-of-sand/hit-1"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+]
+
+# champions-guard, version 2 (the agent's pick among the well measured, not yet heard by the user).
+[spells.champions_guard.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["champions-guard/release-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
+]
+
+# grit, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.grit.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["grit/release-1"], gain = 0.62, pitch = 0.04, volume_db = 0.5 },
+]
+
+# victors-draught, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.victors_draught.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["victors-draught/release-1"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
+]
+
+# unchained, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.unchained.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["unchained/release-1"], gain = 1.03, pitch = 0.04, volume_db = 0.5 },
+]
+
+# champions-challenge, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.champions_challenge.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["champions-challenge/hit-1"], gain = 0.63, pitch = 0.04, volume_db = 0.5 },
 ]

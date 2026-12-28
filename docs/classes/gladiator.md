@@ -45,12 +45,16 @@ as the pilot (2026-12-13). What is implemented:
 - **Looks** (step e): every ability and the swings have a look of their own
   in `assets/data/visuals/gladiator/`, and the Gladiator alone holds its
   greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  Since 2026-12-28 the 12 abilities that drew a swept arc or a streak show
-  what they do instead: blood, dust, sparks and broken floor on the one
-  struck, no sweep and no glow. Crowd-Pleaser on a stunned target, Guardbreaker
+  Since 2026-12-28 every ability shows what it does: blood, dust, sparks
+  and broken floor on the one struck, no sweep and no glow (these 12
+  approved by the user that day). Crowd-Pleaser on a stunned target, Guardbreaker
   on a shield and Pommel Crack on a cast show more, and only then
   ([ADR 0219](../decisions/0219-a-blow-shows-what-else-it-did.md)). The other
-  7 (the shouts, the stances, the draught, the sand) keep their first looks.
+  7 followed the same day and wait for the user's look: petals and jumping
+  dust for Roar of the Stands, sand in the eyes, a half circle of broken
+  floor before Champion's Guard, a cracked stone crust for Grit, spilled
+  wine and steam for Victor's Draught, burst irons for Unchained, and a
+  greatsword hung over the one challenged.
   The clips are placeholders: strikes and swings play the kits' unarmed
   Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
@@ -176,8 +180,8 @@ what plays.
 - **Range / target:** Self
 - **Area:** single target (unlocks Vaulting Strike's landing damage)
 - **Effects:** buff for 12 s: +20% damage done; Momentum gains doubled;
-  Vaulting Strike deals area damage on landing while the buff lasts. A
-  visible gold dust aura and a crowd roar mark it.
+  Vaulting Strike deals area damage on landing while the buff lasts. Dust
+  and sparks jumping off the floor, thrown petals and a crowd roar mark it.
 - **Use:** the team's main attack window; open it after the enemy healer is
   controlled or a major defensive is spent.
 - **Icon brief:** a raised greatsword above a roaring crowd of tiny
@@ -315,7 +319,7 @@ what plays.
 - **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** 6 s guard stance, visible as the blade held crosswise: weapon
+- **Effects:** 6 s guard stance, visible as a half circle of broken floor in front: weapon
   blows and melee abilities from enemies in front (180°) are parried and
   deal no damage; all other damage taken is reduced by 30%. Each parry
   grants 10 Momentum.
@@ -432,8 +436,8 @@ what plays.
 - **Cost:** none
 - **Range / target:** 20 m, Enemy
 - **Area:** single target
-- **Effects:** debuff for 6 s, shown above the target as a crossed-swords
-  marker: the target deals 30% less damage to everyone except the
+- **Effects:** debuff for 6 s, shown above the target as a greatsword hung
+  point down: the target deals 30% less damage to everyone except the
   Gladiator. Each of its hits on the Gladiator grants 5 Momentum. The
   challenged enemy qualifies for Millwheel.
 - **Dispel:** None (a martial debuff is never dispellable).
