@@ -793,7 +793,7 @@ impl Stage {
             .add_systems(
                 PreUpdate,
                 (
-                    crate::network_receive,
+                    crate::network::receive::network_receive,
                     arrive,
                     crate::hub::venue,
                     make_ink,

@@ -221,11 +221,11 @@ mod tests {
             target: Some(0),
         }]);
         let hound = arena.fighters().len() - 1;
-        let tags = crate::unit_tags(&arena);
+        let tags = crate::targeting::unit_tags(&arena);
         assert_eq!(tags[hound], format!("Summon{hound}"));
-        assert!(crate::actor_selectable(&arena, hound));
+        assert!(crate::targeting::actor_selectable(&arena, hound));
         let mut json = String::new();
-        crate::write_summons_json(&mut json, &arena, &tags);
+        crate::publish::units::write_summons_json(&mut json, &arena, &tags);
         assert!(json.starts_with(r#","summons":[{"actor":"#), "{json}");
         assert!(json.contains(r#""kind":"test_hound""#), "{json}");
         assert!(
@@ -238,11 +238,11 @@ mod tests {
         fighters[hound].unit.as_mut().unwrap().expires = arena.tick() + 30;
         let arena =
             Arena::restore(arena_map::colosseum().layout, arena.tick(), fighters, None).unwrap();
-        let tags = crate::unit_tags(&arena);
+        let tags = crate::targeting::unit_tags(&arena);
         assert!(tags[hound].is_empty());
-        assert!(!crate::actor_selectable(&arena, hound));
+        assert!(!crate::targeting::actor_selectable(&arena, hound));
         let mut json = String::new();
-        crate::write_summons_json(&mut json, &arena, &tags);
+        crate::publish::units::write_summons_json(&mut json, &arena, &tags);
         assert!(json.contains(r#""regrowMs":1000"#), "{json}");
     }
 }
