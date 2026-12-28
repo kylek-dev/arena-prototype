@@ -1,5 +1,7 @@
 """The trousers: ash gray wool, full over the thigh and gathered above the boots, and on each knee a steel frame filled with
 mail, held by two straps behind."""
+from matplotlib.path import Path as MplPath
+
 from base import *
 
 HIDES = {"body": ["Trunks", "Body_Knees", "Body_Calves"]}
@@ -48,8 +50,15 @@ def parts(dense, b):
     s, g = shell(), cloth()
     if dense:
         raise NotImplementedError
-    out = [s.part("trousers", CLOTH)]
+    from hauberk import without
     q = g.trace(KC + SHIELD, off=.008)
+    inside = MplPath(g.trace(KC + SHIELD * [.80, .82], off=.008))
+
+    def behind(p):                                                       # never seen, and it would come through when she kneels
+        l = np.c_[np.abs(p[:, 0]), p[:, 1:]]
+        a = np.arctan2(l[:, 0] - np.interp(l[:, 2], [.40, .44, .56, .68], [.129, .128, .115, .114]), -(l[:, 1] - .030))
+        return inside.contains_points(np.c_[a * g.R, l[:, 2]])
+    out = [covered(without(s.part("trousers", CLOTH), behind), {1: lambda p: p[:, 2] > .765})]
     knee = {"calf_l": 1 - KNEE, "thigh_l": KNEE}
     r = [.006, .02, .012, .02, .02, .02, .02, .006, .02, .02, .02, .02, .012, .02]
     f = binding("knee_frame", g, q, dense, knee_face, thick=.0040, r=r, step=.022, width=.0135, proud=.0026, pieces=2)
@@ -57,8 +66,11 @@ def parts(dense, b):
     side = [panel("knee_mail", g, q, dense, MAIL, knee_face, thick=.0040, r=r, step=.022), f]
     side += studs("knee_stud", g, [g.trace([KC + p], off=.008)[0] for p in ((0, 7.55), (0, -7.4))], dense, lambda u, v: knee_face(u, v) + .0022, .0095)
     side = ride(side, knee)
+    near = lambda p: smooth(np.hypot((np.abs(p[:, 0]) - .124) / .080, (p[:, 2] - .506) / .088), 1.55, 1.05) * smooth(p[:, 1], .075, .020)
+    for s_, sg in (("l", 1), ("r", -1)):                                 # cloth and straps at the guard's edge go with it
+        held(out[0], {f"calf_{s_}": 1 - KNEE, f"thigh_{s_}": KNEE}, lambda p, sg=sg: near(p) * (p[:, 0] * sg > 0))
     for i, z in enumerate((.548, .478)):
-        a, e = g.by_x(.170, z), g.by_x(.078, z) + 2 * np.pi * g.R
-        side += ride([ribbon(f"knee_strap_{i}", g, lambda x, a=a, e=e, z=z: np.c_[a + (e - a) * np.asarray(x, float), z - .008 * np.sin(np.pi * np.asarray(x, float))], .024, dense, LEATHER, .0050, low=13, pieces=1)],
-                     lambda p: skinned(p, b, ["Trunks", "Body_Knees", "Body_Calves"]))
+        a, e = g.by_x(.188, z), g.by_x(.060, z) + 2 * np.pi * g.R
+        side += ride([ribbon(f"knee_strap_{i}", g, lambda x, a=a, e=e, z=z: np.c_[a + (e - a) * np.asarray(x, float), z - .008 * np.sin(np.pi * np.asarray(x, float))], .024, dense, LEATHER, .0066, low=13, pieces=1)],
+                     lambda p: held(skinned(p, b, ["Trunks", "Body_Knees", "Body_Calves"]), knee, near))
     return out + side + mirrored(side)

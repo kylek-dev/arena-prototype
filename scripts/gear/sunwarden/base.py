@@ -7,6 +7,8 @@ comes through the other. Space as in bodywrap.py: Z up, metres, she faces -Y, he
 import os
 import sys
 
+from scipy.ndimage import gaussian_filter, map_coordinates
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.append(os.path.join(HERE, "..", "nightblade"))
 from forms import *                                              # noqa: F401,F403  (puts the shared folders on the path)
@@ -15,7 +17,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))                # (leather.py b
 sys.path.insert(0, HERE)                                         # this folder's own ship.py and make_set.py come first
 STEEL, RIM, CLOTH, LEATHER, IRON, ROPE, TABARD, MAIL = range(8)
 RIVET = .0125
-SHIRT, MAILED, BELTED = .0036, .0052, .0128                      # the faces at the waist, off her outline
+SHIRT, MAILED, BELTED = .0016, .0032, .0066                      # the faces at the waist, off her outline
 TOPZ, HEM = 1.60, .712                                           # where heights count from; the mail skirt's hem
 GRIP = 1.088                                                     # the belt's middle
 
@@ -37,7 +39,7 @@ def fall():
     R[i] = np.maximum.accumulate(R[i], 0)
     a = np.linspace(-np.pi, np.pi, w.na, endpoint=False)
     side = np.sin(a) ** 2
-    flare = np.interp(-z, [-1.03, -.95, -.88, -.71, -.56], [0, .006, .013, .036, .046])
+    flare = np.interp(-z, [-1.03, -.95, -.88, -.71, -.56], [0, .004, .013, .037, .046])
     front = np.interp(-z, [-1.03, -.95, -.88, -.71, -.56], [0, .006, .010, .022, .028])
     w.R = R + flare[:, None] * side + front[:, None] * (1 - side)
     return Round(w, .17, 1.20)
@@ -45,14 +47,14 @@ def fall():
 
 def belly(v):
     """How far the mail stands off her at a height: blousing over the belt, close under it."""
-    return np.interp(v, [1.04, 1.138, 1.160, 1.20, 1.30, 1.40], [MAILED, MAILED, .0260, .0310, .0215, .0125])
+    return np.interp(v, [1.04, 1.138, 1.160, 1.20, 1.30, 1.40], [MAILED, MAILED, .0345, .0350, .0215, .0125])
 
 
 def skirt_off(u, v):
     """The mail's face off `fall`, with a few soft folds towards the hem."""
     a = u / .17
     f = smooth(v, 1.00, .78)
-    return MAILED - .0016 + .0070 * smooth(v, 1.062, 1.018) + f * (.0050 * np.sin(8 * a + .8) * np.sin(a) ** 2)
+    return MAILED - .0010 + .0040 * smooth(v, 1.062, 1.018) + f * (.0050 * np.sin(8 * a + .8) * np.sin(a) ** 2)
 
 
 # ---- motion ----
@@ -79,9 +81,23 @@ def drape(p, top=1.030, full=.900):
 SLEEVED = ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms", "Trunks"]
 
 
+@lru_cache(None)
+def _ridden():
+    """What the robe rides, by where on it: the skin beneath, evened over a few centimetres so that no two layers part."""
+    g = robe()
+    a, z = np.meshgrid(np.linspace(-np.pi, np.pi, 144, endpoint=False), np.arange(1.05, 1.51, .005), indexing="ij")
+    c = body().carry(g.at(a * g.R, z, 0.).reshape(-1, 3), SLEEVED, near=30, keep=6)
+    return {n: gaussian_filter(w.reshape(a.shape), (6.0, 6.0), mode=("wrap", "nearest")) for n, w in c.items()}
+
+
 def trunk_ride(p):
     """What every layer on her trunk rides above the belt: the skin beneath, evened out; the pelvis under the belt."""
-    c = body().carry(p, SLEEVED, near=30, keep=3)
+    i = (np.arctan2(p[:, 0], .045 - p[:, 1]) + np.pi) / (2 * np.pi) * 144
+    at = [i % 144, (p[:, 2] - 1.05) / .005]
+    c = {n: map_coordinates(np.concatenate([w, w[:2]]), at, order=1, mode="nearest") for n, w in _ridden().items()}
+    W = np.stack(list(c.values()), 1)
+    W = np.clip(W - np.sort(W, 1)[:, -5][:, None], 0, None)          # at most four, and none that jumps in
+    c = dict(zip(c, (W / W.sum(1, keepdims=True)).T))
     x = smooth(p[:, 2], 1.165, 1.115)
     return {n: w * (1 - x) for n, w in c.items()} | {"pelvis": c.get("pelvis", 0) * (1 - x) + x}
 
@@ -122,10 +138,10 @@ def evened(s, r, rounds=12):
 
 
 # ---- parts ----
-def cord(name, path, r, dense, joints=None, sides=6, closed=False):
+def cord(name, path, r, dense, joints=None, sides=6, closed=False, step=.020):
     """A laid rope along a path: three strands show as slanting ridges."""
     p = np.asarray(path, float)
-    n = max(int(np.linalg.norm(np.diff(p, axis=0), axis=1).sum() / (.0009 if dense else .020)), 4)
+    n = max(int(np.linalg.norm(np.diff(p, axis=0), axis=1).sum() / (.0009 if dense else step)), 4)
     p = curve(p, n + 1, closed)
     up = np.tile([0., 0, 1], (len(p), 1))
     t = np.gradient(p, axis=0)

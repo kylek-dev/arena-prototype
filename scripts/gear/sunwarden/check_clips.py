@@ -16,7 +16,7 @@ c.ORDER = [("cowl:band_front", 6), ("cowl:band", 9), ("cowl:hood", 8), ("cowl:co
            ("splints:cuff", 3), ("splints:wrap", 4), ("splints:strap", 5), ("splints:", 6), ("handwraps:", 2), ("breeches:trousers", 1), ("breeches:knee_strap", 2), ("breeches:", 3),
            ("highboots:foot", 1.5), ("highboots:", 2), ("tunic:", 1)]
 c.HIDES = {"tunic": ["Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms"], "breeches": ["Trunks", "Body_Knees", "Body_Calves"],
-           "highboots": ["Body_Feet", "Body_Shins"], "splints": ["Body_Forearms"]}
-c.UNDER = []
+           "highboots": ["Body_Feet", "Body_Shins"], "splints": ["Body_Forearms"], "cowl": ["Body_Neck"]}
+c.UNDER = [("hauberk", ("tunic", 1)), ("cowl", ("tunic", 2)), ("hauberk", ("breeches", 1))]
 if __name__ == "__main__":
     c.main()

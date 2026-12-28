@@ -1,8 +1,12 @@
 """Pictures of the Sunwarden's set: nightblade/pictures.py with this set's pieces, joints and rough colors.
 
-    python sunwarden/pictures.py WORK_ROOT job|tile NAME VIEW[;VIEW...] [the same options]"""
+    python sunwarden/pictures.py WORK_ROOT job|tile NAME VIEW[;VIEW...] [the same options] [--hammer]
+
+--hammer hangs the Sunface Hammer on her back as this set holds it (hammer.py writes it first)."""
 import importlib.util
+import json
 import os
+import sys
 
 import base
 
@@ -14,4 +18,16 @@ night.HERE = base.HERE
 #            steel              rim                cloth              leather            iron               rope               tabard             mail
 night.CLAY = [(.16, .16, .165), (.20, .20, .205), (.115, .125, .130), (.075, .046, .030), (.10, .10, .10), (.22, .17, .105), (.36, .085, .030), (.050, .050, .052)]
 if __name__ == "__main__":
+    hammer = "--hammer" in sys.argv
+    if hammer:
+        sys.argv.remove("--hammer")
     night.main()
+    if hammer and sys.argv[2] == "job":
+        path = f"{sys.argv[1]}/{sys.argv[3]}.json"
+        job = json.load(open(path))
+        for s in job["shots"]:
+            s["view"]["from"][2] += .13                              # its haft stands over her head
+            s["view"]["at"][2] += .13
+            s["view"]["lens"] *= .88
+            s["extra"].append(dict(mesh=f"{sys.argv[1]}/hammer_back/over.npz", maps=f"{sys.argv[1]}/hammer_back/maps"))
+        json.dump(job, open(path, "w"))

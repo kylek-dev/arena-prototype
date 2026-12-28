@@ -1,21 +1,21 @@
 """The head: a gray cloth hood with a rolled edge, under it a mail coif that leaves the face open, and one riveted steel
 band, worn over the coif in front and over the hood behind."""
-from scipy.interpolate import PchipInterpolator
+from scipy.spatial import cKDTree
 
 from base import *
 
-HIDES = {"body": ["Hair_*"]}
+HIDES = {"body": ["Hair_*", "Body_Neck with:shirt"], "tunic": [":2"]}
 BAND = 1.703
 # the left half, from the bottom (0) up to the crown's middle line (1): the rim, two places round the side, the seam behind
 PH = np.array([0, .2, .4, .6, .79, .91, 1.])
 NET = np.array([
-    [(0, -.078, 1.452), (.086, -.040, 1.502), (.132, .050, 1.516), (.092, .132, 1.500), (0, .160, 1.492)],
-    [(.066, -.082, 1.492), (.124, -.040, 1.532), (.140, .050, 1.546), (.095, .132, 1.540), (0, .156, 1.532)],
-    [(.096, -.076, 1.560), (.122, -.030, 1.592), (.124, .055, 1.604), (.082, .122, 1.600), (0, .144, 1.594)],
-    [(.088, -.080, 1.648), (.108, -.028, 1.668), (.107, .050, 1.674), (.074, .114, 1.672), (0, .137, 1.668)],
-    [(.070, -.090, 1.718), (.088, -.030, 1.732), (.086, .036, 1.736), (.060, .090, 1.732), (0, .118, 1.728)],
-    [(.044, -.094, 1.757), (.056, -.036, 1.774), (.055, .022, 1.777), (.038, .066, 1.769), (0, .092, 1.760)],
-    [(0, -.094, 1.772), (0, -.040, 1.792), (0, .010, 1.796), (0, .046, 1.788), (0, .076, 1.776)]])
+    [(0, -.080, 1.462), (.088, -.048, 1.502), (.132, .048, 1.516), (.098, .146, 1.503), (0, .170, 1.494)],
+    [(.070, -.076, 1.494), (.126, -.044, 1.530), (.141, .048, 1.543), (.099, .138, 1.536), (0, .164, 1.528)],
+    [(.093, -.066, 1.560), (.122, -.034, 1.590), (.124, .046, 1.602), (.078, .110, 1.600), (0, .122, 1.594)],
+    [(.086, -.068, 1.648), (.107, -.030, 1.666), (.106, .046, 1.672), (.072, .106, 1.670), (0, .127, 1.668)],
+    [(.068, -.079, 1.716), (.087, -.032, 1.730), (.086, .034, 1.734), (.062, .095, 1.728), (0, .119, 1.722)],
+    [(.040, -.088, 1.752), (.052, -.036, 1.768), (.052, .018, 1.771), (.040, .070, 1.764), (0, .097, 1.756)],
+    [(0, -.084, 1.768), (0, -.038, 1.787), (0, .010, 1.796), (0, .050, 1.790), (0, .080, 1.774)]])
 S = np.array([0, .30, .58, .84, 1.])
 
 
@@ -36,6 +36,11 @@ def net(ph, s):
     return out
 
 
+def coif_low(p):
+    """How low the coif reaches."""
+    return np.interp(np.abs(angle(p, .05)), [0, .7, 1.4, np.pi], [1.462, 1.478, 1.498, 1.494])
+
+
 @lru_cache(None)
 def coif_shell():
     b = body()
@@ -46,9 +51,7 @@ def coif_shell():
         # the face's opening: an upright oval, only on the front of the head
         r = np.sqrt((x / .057) ** 2 + ((z - 1.628) / np.where(z > 1.628, .062, .073)) ** 2)
         face = np.where(p[:, 1] < .012, (r - 1) * .057, 9.)
-        a = np.abs(angle(p, .05))
-        low = np.interp(a, [0, .7, 1.4, np.pi], [1.462, 1.478, 1.498, 1.494])
-        return np.minimum.reduce([face, z - low, .16 - np.abs(x)])
+        return np.minimum.reduce([face, z - coif_low(p), .16 - np.abs(x)])
     t = Wrap(b.cloud(["Body_Head"]), [[0, .012, 1.775], [0, .012, 1.53]], hull=True, soft=(.008, .10))
 
     def off(p):
@@ -57,21 +60,42 @@ def coif_shell():
     return Shell(b, ["Body_Head", "Body_Neck", "Body_Chest"], keep, off, ease=6)
 
 
-def head_ride(p, low=1.500, high=1.590):
-    c = body().carry(p, ["Body_Neck", "Body_Chest", "Body_Shoulders"], near=30, keep=3)
+def head_ride(p, low=1.525, high=1.620):
+    c = body().carry(p, ["Body_Neck", "Body_Chest", "Body_Shoulders"], near=90, keep=3)
     x = smooth(p[:, 2], low, high)
     return {n: w * (1 - x) for n, w in c.items() if n != "Head"} | {"Head": c.get("Head", 0) * (1 - x) + x}
 
 
 def hooded(dense):
-    ph = np.linspace(-1, 1, 33)
-    s = np.array([0, .09, .20, .32, .45, .58, .71, .84, 1.])
+    s = np.array([0, .08, .17, .26, .35, .44, .53, .62, .71, .80, .90, 1.])
     # one grid from the left rim round behind to the right rim: rows by height, columns round
-    t = np.linspace(0, 1, 15)[:-1]
+    t = np.linspace(0, 1, 18)[:-1]
     t = np.r_[t, .996]
     col = np.r_[s, 2 - s[-2::-1]]
     P = net(np.repeat((1 - t)[:, None], len(col), 1) + 1e-6, np.repeat(col[None], len(t), 0))
-    return P
+    # below the band it falls in a few large folds that run down and forward from the seam, over the mail on her shoulders
+    G = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+    G /= np.maximum(np.linalg.norm(G, axis=-1), 1e-9)[..., None]
+    G *= np.sign((G[5] * (P[5] - [0, .03, 1.62])).sum(-1).mean())
+    x, z = np.minimum(col, 2 - col)[None], P[..., 2]
+    f = smooth(z, 1.672, 1.575) * smooth(x, .10, .30)
+    P = P + G * (f * .0150 * (.5 * np.sin(2 * np.pi * (2.5 * x + (1.60 - z) * 4.0) + .4) - .30))[..., None]
+    P = P - G * (.0030 * np.exp(-((1 - x) / .05) ** 2) * smooth(z, 1.775, 1.74))[..., None]             # the seam behind
+    mid = np.array([0, .010, 1.655])                                                                    # clear of the coif
+    c = cloud_of(coif_shell(), lambda p: p[:, 2] > 1.56) - mid
+    r = np.linalg.norm(c, axis=1)
+    d = P - mid
+    rp = np.linalg.norm(d, axis=-1)
+    i = cKDTree(c / r[:, None]).query(d / rp[..., None], 12)[1]
+    P = P + d / rp[..., None] * (np.clip(r[i].max(-1) + .0095 - rp, 0, None) * (z > 1.59) * smooth(x, .02, .25))[..., None]
+    import hauberk
+    for _ in range(2):                                                                                  # clear of the mantle
+        a, up, r, lo = hauberk.seen(P)
+        need = np.linalg.norm(hauberk.mantle_at(a, up) - hauberk.MID, axis=-1) + .0095
+        lack = np.where((z < 1.60) & (up > lo - .05), np.clip(need - r, 0, None), 0)
+        P = P + (P - hauberk.MID) / r[..., None] * lack[..., None]
+    # its lower edge turns under
+    return np.concatenate([(P[0] - G[0] * .011 + [0, 0, .0035])[None], P])
 
 
 def parts(dense, b):
@@ -80,7 +104,7 @@ def parts(dense, b):
     out = []
     c = coif_shell()
     q = c.part("coif", MAIL)
-    q.carry = head_ride(q.v)
+    q.carry = b.carry(q.v, ["Body_Head", "Body_Neck", "Body_Chest", "Body_Shoulders"], near=40, keep=4)
     out.append(q)
     P = hooded(dense)
     top = P[-1].mean(0)
@@ -109,7 +133,6 @@ def parts(dense, b):
     out.append(q)
     # its edge, turned back and rolled
     rim = net(np.linspace(-1, 1, 41), 0 * np.linspace(-1, 1, 41))
-    rim = np.concatenate([rim])
     mid = np.array([0, -.03, 1.635])
     inn = net(np.linspace(-1, 1, 41), 0 * np.linspace(-1, 1, 41) + .12) - rim
     inn /= np.linalg.norm(inn, axis=1)[:, None]

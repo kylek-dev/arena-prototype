@@ -21,7 +21,7 @@ def shell():
         x, d = np.abs(p[:, 0]), down(p)
         sleeve = smooth(x, .20, .245)
         full = np.interp(d, [-.24, -.17, -.09, -.02, .025, .060, .10, .165], [.0050, .0085, .0125, .0155, .0150, .0060, .0040, .0036])
-        return SHIRT * (1 - sleeve) + sleeve * full - .0012 * smooth(p[:, 2], 1.20, 1.13) * (x < .2)
+        return np.where(p[:, 2] < 1.18, SHIRT, .0036) * (1 - sleeve) + sleeve * full
     s = Shell(b, ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms", "Body_Forearms", "Trunks"], keep, off, ease=3)
     f = _shirt.folds(b)
     j, e = b.rest["upperarm_l"], b.rest["lowerarm_l"]
@@ -39,8 +39,11 @@ def parts(dense, b):
             q = bind_edge("neck", s, r, dense, .010, .0012)
             q.mat = CLOTH
             out.append(skinned(q, b, ["Body_Neck", "Body_Chest"]))
-    p = out[0]
-    g = smooth(np.abs(p.v[:, 0]), .225, .190)
+    import cowl
+    p = covered(out[0], {1: lambda p: (np.abs(p[:, 0]) < .20) & (p[:, 2] < 1.30) | (np.abs(p[:, 0]) < .162) & (p[:, 2] < 1.40) | (np.abs(p[:, 0]) < .105) & (p[:, 2] < 1.484), 2: lambda p: p[:, 2] > cowl.coif_low(p) + .005})
+    for q in out[1:]:
+        covered(q, {2: lambda p: p[:, 2] > 0})
+    g = smooth(np.abs(p.v[:, 0]), .200, .165)
     w = trunk_ride(p.v)
     p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
     for s_ in "lr":

@@ -23,7 +23,7 @@ CAP = [(1.12, .070), (1.24, .120), (1.18, .168), (.60, .214), (0, .247), (-.60, 
 
 
 def cap_off(u, v):
-    return .0200 + .0020 * np.cos(u / _mantle.R) + .0045 * smooth(v, .100, .060) + .0190 * smooth(v, .130, .245)
+    return .0230 + .0020 * np.cos(u / _mantle.R) + .0045 * smooth(v, .100, .060) + .0190 * smooth(v, .130, .245)
 
 
 def steel(dense):

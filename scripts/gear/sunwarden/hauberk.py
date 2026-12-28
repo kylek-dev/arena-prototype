@@ -2,7 +2,11 @@
 the coat the burnt orange tabard with its black sun, front and back."""
 from base import *
 
+from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.spatial import cKDTree
+
 HIDES = {"body": ["Body_Chest with:shirt"], "tunic": [":1"], "breeches": [":1"]}
+TELLS = {"behind": .075}                         # how far the hammer on her back stands off it
 
 
 @lru_cache(None)
@@ -25,28 +29,93 @@ def shell():
     return Shell(b, ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"], keep, off, ease=3)
 
 
+# ---- the mantle: mail over the shoulders, above the tabard ----
+MID = np.array([0, .045, 1.36])                  # it is measured from here: round her, and up from the level
+DROP = ([0, .35, .7, 1.05, 1.5, 2.0, 2.5, 2.85, np.pi], [1.374, 1.379, 1.400, 1.425, 1.430, 1.430, 1.420, 1.408, 1.403])
+REACH = .178                                     # and no further out over the shoulder than this
+NA, UP = 144, np.radians(np.arange(-24, 86, 2.))
+
+
 @lru_cache(None)
-def collar_shell():
-    def keep(p):
-        a = np.abs(angle(p))
-        low = np.interp(a, [0, .35, .7, 1.1, 1.5, 2.2, 2.7, np.pi], [1.378, 1.384, 1.402, 1.425, 1.430, 1.425, 1.408, 1.398])
-        high = np.interp(a, [0, .6, 1.4, np.pi], [1.490, 1.505, 1.520, 1.522])
-        return np.minimum.reduce([p[:, 2] - low, high - p[:, 2], .176 - np.abs(p[:, 0])])
-
+def mantle():
+    """How far from MID its face lies, by angle round her and up; and the angle up at which it ends below and at the neck."""
+    import tunic
     g = robe()
+    c = [cloud_of(s, lambda p: (p[:, 2] > 1.26) & (np.abs(p[:, 0]) < .22)) for s in (shell(), tunic.shell())]
+    for o, back in ((FRONT, False), (BACK, True)):
+        x, z = np.meshgrid(np.linspace(-15.4, 15.4, 60), np.linspace(126, 146, 50))
+        c.append(g.at(g.by_x(x[0] / 100, np.full(60, 1.34), back)[None] + 0 * z, z / 100, .0094).reshape(-1, 3))
+    d = np.concatenate(c) - MID
+    r = np.linalg.norm(d, axis=1)
+    a = np.linspace(-np.pi, np.pi, NA, endpoint=False)
+    u = np.stack([np.sin(a)[:, None] * np.cos(UP), -np.cos(a)[:, None] * np.cos(UP), 0 * a[:, None] + np.sin(UP)], -1)
+    t = cKDTree(d / r[:, None])
+    R = np.array([[r[i].max() if i else np.nan for i in row] for row in t.query_ball_point(u, .030)])
+    for i in range(NA):
+        ok = np.isfinite(R[i])
+        R[i] = np.interp(UP, UP[ok], R[i][ok])
+    R = np.maximum(gaussian_filter(R, (3, 1.6), mode=("wrap", "nearest")), gaussian_filter(R, (1.2, .8), mode=("wrap", "nearest"))) + .0092
+    z, out = MID[2] + R * np.sin(UP), R * np.cos(UP)
+    low = np.interp(np.abs(a), *DROP)
+    lo = np.array([max(UP[np.flatnonzero(z[i] < low[i])[-1]] if (z[i] < low[i]).any() else UP[0], UP[np.flatnonzero(out[i] > REACH)[-1]] if (out[i] > REACH).any() else UP[0]) for i in range(NA)])
+    high = np.interp(np.abs(a), [0, .6, 1.4, np.pi], [1.488, 1.500, 1.512, 1.518])
+    hi = np.array([UP[np.flatnonzero(z[i] < high[i])[-1]] for i in range(NA)])
+    return R, gaussian_filter(lo, 3.5, mode="wrap"), gaussian_filter(hi, 3, mode="wrap")
 
-    def off(p):                                                          # over the tabard's shoulders, close at the neck
-        r = p - [0, .045, 0]
-        have, a = np.hypot(r[:, 0], r[:, 1]), np.arctan2(r[:, 0], -r[:, 1])
-        lift = (g.w.r(TOPZ - p[:, 2], a) + .0145 - have) * .92
-        x = smooth(p[:, 2], 1.468, 1.435)
-        return np.clip(lift, .0155, .045) * x + (1 - x) * (.0165 + .0030 * smooth(p[:, 2], 1.49, 1.52))
-    s = Shell(body(), ["Body_Neck", "Body_Chest", "Body_Shoulders"], keep, off, ease=8)
-    return evened(s, min(s.rims(), key=lambda r: s.v[r][:, 2].mean()), 40)
+
+def mantle_at(a, up, off=0.):
+    a, up = np.broadcast_arrays(np.asarray(a, float), np.asarray(up, float))
+    i = (a + np.pi) / (2 * np.pi) * NA % NA
+    R = mantle()[0]
+    r = map_coordinates(np.r_[R, R[:2]], [i.ravel(), ((up - UP[0]) / (UP[1] - UP[0])).ravel()], order=1, mode="nearest").reshape(a.shape) + off
+    return MID + r[..., None] * np.stack([np.sin(a) * np.cos(up), -np.cos(a) * np.cos(up), np.sin(up)], -1)
 
 
-def ring_ride(p):
-    return body().carry(p, SLEEVED, near=30, keep=4)
+def seen(p):
+    """Points as the mantle measures them: round, up, out; and the angle up at which it ends there."""
+    d = p - MID
+    r = np.linalg.norm(d, axis=-1)
+    a, up = np.arctan2(d[..., 0], -d[..., 1]), np.arcsin(np.clip(d[..., 2] / r, -1, 1))
+    lo = mantle()[1]
+    return a, up, r, np.interp((a + np.pi) / (2 * np.pi) * NA, np.arange(NA + 1), np.r_[lo, lo[:1]])
+
+
+def under_mantle(p, margin=.020):
+    a, up, r, lo = seen(p)
+    return (up - lo) * r > margin
+
+
+def mantle_parts(b):
+    n, rows = 60, 9
+    a = np.linspace(-np.pi, np.pi, n, endpoint=False)
+    _, lo, hi = mantle()
+    g = lambda q: np.interp((a + np.pi) / (2 * np.pi) * NA, np.arange(NA + 1), np.r_[q, q[:1]])
+    lo, hi = g(lo), g(hi)
+    y = np.linspace(0, 1, rows)[:, None]
+    P = mantle_at(a[None], lo + (hi - lo) * y)
+    I = mantle_at(a[None], lo + (hi - lo) * y[:3], -.0042)
+    m = k.Mesh()
+    o, i = m.add(P).reshape(rows, n), m.add(I).reshape(3, n)
+    ring = lambda q, L: np.stack(np.meshgrid(np.linspace(0, 1.05, n + 1), L), -1)
+    c = lambda q: np.c_[q, q[:, :1]]
+    m.quads(c(o), ring(P, k.lengths(P, 0)[:, 0] if np.ndim(k.lengths(P, 0)) > 1 else k.lengths(P, 0)), 0)
+    m.quads(c(i), ring(I, np.linspace(0, .04, 3)), 1, flip=True)
+    m.quads(c(np.stack([i[0], o[0]])), ring(None, [0, .0042]), 2)
+    face = m.part("collar", MAIL, {1: .2, 2: .5})
+    v = face.v[face.f]
+    if (np.cross(v[:, 2] - v[:, 0], v[:, 3] - v[:, 1]) * (v.mean(1) - MID)).sum(1)[:n * 4].mean() < 0:
+        face.f, face.uv = face.f[:, ::-1], face.uv[:, ::-1]
+    # its hem behind, bound in leather; in front the last row of rings is the edge
+    from helmet import loop_bar
+    sec = np.array([(.0120, .0006), (.0105, .0022), (-.0016, .0014), (-.0016, -.0056), (.0080, -.0056)])
+    r = np.linalg.norm(P[0] - MID, axis=1)
+    Q = np.stack([mantle_at(a, lo + x / r, y_) for x, y_ in sec], 1)
+    e = loop_bar("collar_edge", Q, sec, False, 3, mat=LEATHER)
+    e = without(e, lambda p: p[:, 1] < .020)
+    out = [face, e]
+    for p in out:
+        p.carry = b.carry(p.v, SLEEVED, near=90, keep=4)
+    return out
 
 
 FRONT = [(-15.2, 145.8), (-15.6, 134), (-15.0, 124), (-12.9, 113), (-12.6, 104), (-13.4, 85), (-14.0, 59.4), (-9.0, 58.9), (-6.7, 60.3), (-5.7, 59.0),
@@ -59,7 +128,7 @@ def tabard_off(u, v):
     """The cloth lies on the mail; below the belt it hangs in a few long folds."""
     a = u / .15
     f = smooth(v, 1.03, .80)
-    return .0056 + f * (.0040 + .0036 * np.sin(11 * a + .5)) - .0034 * smooth(np.abs(v - GRIP), .062, .044)
+    return .0056 + .0030 * smooth(v, 1.16, 1.24) + f * (.0040 + .0036 * np.sin(11 * a + .5)) - .0034 * smooth(np.abs(v - GRIP), .062, .044)
 
 
 def beneath():
@@ -68,7 +137,7 @@ def beneath():
         back = p[:, 1] > .045
         x, z = np.abs(p[:, 0]), p[:, 2]
         wide = np.where(back, np.interp(z, [1.04, 1.12, 1.22, 1.34], [.128, .128, .146, .158]), np.interp(z, [1.04, 1.13, 1.24, 1.34], [.126, .129, .150, .155]))
-        return (x < wide - .022) & (z < 1.415)
+        return (x < wide - np.where(back & (z > 1.26), -.006, .006)) & (z < 1.415) | under_mantle(p)
     return test
 
 
@@ -95,15 +164,10 @@ def parts(dense, b):
             q = bind_edge(f"armhole_{i}", s, r, dense, .012, .0014)
             q.mat = LEATHER
             out.append(robed(q))
-    c = collar_shell()
-    q = [c.part("collar", MAIL)] + [bind_edge(f"collar_edge_{i}", c, r, dense, .0100, .0016, off=.0030) for i, r in enumerate(sorted(c.rims(), key=lambda r: c.v[r][:, 2].mean())[:1])]
-    for p in q:
-        p.mat = MAIL
-        p.carry = ring_ride(p.v)
-    out += q
+    out += mantle_parts(b)
     g = robe()
     for n, o, back in (("tabard", FRONT, False), ("tabard_back", BACK, True)):
         o = g.trace(o, back)
         r = [.004] * len(o)
-        out.append(robed(panel(n, g, o, dense, TABARD, tabard_off, thick=.0022, r=0, step=.026, inner=.35)))
+        out.append(robed(without(panel(n, g, o, dense, TABARD, tabard_off, thick=.0022, r=0, step=.019, inner=.35), lambda p: under_mantle(p, .013))))
     return out
