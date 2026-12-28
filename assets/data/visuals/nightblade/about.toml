@@ -1,0 +1,13 @@
+# ---- The Nightblade (docs/classes/nightblade.md, How it looks) ---------
+#
+# Its looks are second-generation ones (ADR 0132): the Nightblade group of
+# `[fx.*]` and `[emitters.*]` further down, written by
+# scripts/vfx/write_looks.py. Blades are strands of cold steel, shadow is
+# torn black ink lit violet along its edge, painted so that it covers.
+# Strikes and throws play the shared strike and shadow techniques the cast
+# gesture, until it has good clips of its own (ADR 0138); Shadeslip and
+# Moonrun play none (no blink or sprint clip; the run plays from the
+# movement).
+# Nothing in them changes who sees what: a unit hidden from a viewer draws
+# no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).

@@ -1,0 +1,27 @@
+# ---- The Riftcaller (Phase 3 step e; docs/classes/riftcaller.md) -------
+#
+# The first class drawn in the second-generation form (ADR 0130): every
+# look below is a `[fx.<id>]` whose moments run `[emitters.rc-*]`
+# (particles, painted sprites and mesh effects, further down).
+# Rifts are cold seams of white-blue light: a white core (sky-7, sky-8)
+# over a deep sky-blue glow (sky-2 to -4), colder and bluer than the
+# Nightblade's violet moonlight and the Necromancer's bone. Its arcane fire
+# burns along those seams: the damage arts (Rift Bolt, Sundering Lance,
+# Seam Collapse, Fold Shut), Seamrend and Brimming keep a white core over
+# an ember glow (ember-4) with gold sparks, and Ashfall Breach rains ember
+# over amber (ember-5 over gold-3). Violet shows only inside a Tear (its
+# anchor, below).
+# The roles read apart by their shapes as much as their colours:
+# - damage burns: ember fire, sparks flying, flames licking, flares;
+# - control binds the target: seams cracking about it, rings, shells and
+#   veils closing on it, motes held still;
+# - defensive wraps the Riftcaller: slow shells, panes and swirls, cool;
+# - mobility streaks: a beam of light from where it was to where it is,
+#   a seam at each end, motes skating at the feet;
+# - utility marks the ground or the ally: circles, domes, panes, a shatter.
+# Every spell plays the cast gesture, but Rift Bolt, Sundering Lance and
+# Fold Shut, each a performance of its own (ADR 0134); Stepthrough and
+# Frictionless play none (the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Nothing here changes who sees what (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).

@@ -1,0 +1,182 @@
+# Hoarfrost Creep (rare): the blade has gone to clear ice, lit from inside,
+# and great crystals have grown out of one edge of it, in a cluster below its
+# middle. Cold fog sinks off it. A swing draws a breath of powder behind.
+[glows.glow-hoarfrost-creep]
+tint = { core = "sky-7", glow = "stone-6", accent = "night-2" }
+lean = { toward = "cerulean-1", by = 0.35 }
+outer = "cerulean-1"
+pattern = "frost"
+body = 1.0
+edge = 0.5
+rim = 0.3
+veil = 0.96
+heart = 0.9
+grime = 0.4
+halo = 0.0
+halo_width = 0.25
+rag = 0.95
+coat = { light = 2.0, edge = 1.7, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0 }
+# In a carving `extra` is how far the rime has crept, how bright the frozen
+# cracks are and how cold the steel looks.
+carved = { light = 1.0, extra = [1.0, 1.0, 0.8, 0.0], shed = [{ emit = ["gw-forge-mist"], fog = true, at = 0.12, spread = 0.75 }, { emit = ["gw-rime-dust"], fog = true, at = 0.45, spread = 1.1 }, { emit = ["gw-rime-glints"], at = 0.5, spread = 0.9 }] }
+cover = 0.85
+torn = 0.8
+flow = 0.0
+pulse = [0.2, 0.4]
+dark = 0.1
+shed = [{ emit = ["gw-rime-fog-well", "gw-rime-fog-curl", "gw-rime-fog-veil"], fog = true }, { emit = ["gw-rime-dust"], fog = true }, { emit = ["gw-rime-glints"] }]
+trail = { emit = ["gw-frost-wake"], speed = 7.5 }
+light = { brightness = 0.012, range = 2.4, flicker = 0.2, flicker_rate = 0.6 }
+
+[emitters.gw-forge-mist]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "down"
+cone = 35.0
+rate = 24
+life = [0.65, 0.9]
+speed = [0.08, 0.2]
+gravity = 0.3
+drag = 0.5
+align = "upright"
+size = [0.16, 0.27, 0.36]
+size_jitter = 0.4
+color = ["sky-5", "sky-6", "sky-7"]
+hot = "sky-4"
+wash = 0.45
+brightness = [1.7, 1.4, 1.0]
+alpha = [0.0, 0.7, 0.55, 0.0]
+nearer = -0.12
+
+# Cold fog that wells off the frozen blade, sinks and thins (ADR 0200): two
+# clouds solved in Blender (scripts/vfx/sim_fog.py). Lit blue where it leaves
+# the ice, grey as it goes.
+[emitters.gw-rime-fog-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 40.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.35
+color = ["sky-6", "sky-7", "stone-7"]
+hot = "sky-4"
+wash = 0.5
+brightness = [2.4, 1.9, 1.3]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+[emitters.gw-rime-fog-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 40.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.35
+color = ["sky-6", "sky-7", "stone-7"]
+hot = "sky-4"
+wash = 0.5
+brightness = [2.4, 1.9, 1.3]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+# A little of it before the blade, thin enough to see the ice through.
+[emitters.gw-rime-fog-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 40.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.35
+color = ["sky-6", "sky-7", "stone-7"]
+hot = "sky-4"
+wash = 0.5
+brightness = [2.4, 1.8, 1.2]
+alpha = [0.0, 0.35, 0.3, 0.0]
+nearer = 0.03
+
+# Ice dust in the fog (ADR 0200): specks a millimetre or two across that hang,
+# turn and catch the light once or twice before they are gone.
+[emitters.gw-rime-dust]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.095
+direction = "random"
+rate = 30
+life = [0.5, 0.9]
+speed = [0.02, 0.12]
+drag = 0.6
+gravity = 0.15
+spin = [-0.6, 0.6]
+size = [0.0055, 0.0045]
+size_jitter = 0.7
+color = ["sky-6"]
+hot = "white"
+brightness = [0.0, 4.5, 1.0, 3.0]
+alpha = [1.0, 1.0, 0.8, 0.0]
+nearer = 0.02
+
+# A crystal of the frost flashing where the light finds it.
+[emitters.gw-rime-glints]
+kind = "particles"
+sprite = "mote"
+shape = "line"
+radius = 0.045
+direction = "random"
+rate = 8
+life = [0.12, 0.28]
+speed = [0.0, 0.0]
+size = [0.006, 0.026, 0.005]
+size_jitter = 0.6
+color = ["sky-5"]
+hot = "white"
+brightness = [0.0, 6.0, 0.0]
+nearer = 0.04
+
+# Powder and cold breath drawn out behind a swing.
+[emitters.gw-frost-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.18, 0.0]
+life = [0.16, 0.16]
+size = [0.36, 0.36, 0.3]
+tip = 0.15
+uv_metres = 0.5
+color = ["sky-7"]
+hot = "stone-7"
+brightness = [0.9]
+alpha = [0.2, 0.14, 0.0]
+dissolve = [0.38, 0.58, 0.96]
+noise_scale = 4.5
+tail_dissolve = 0.6

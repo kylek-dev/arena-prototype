@@ -1,0 +1,1572 @@
+# The Bloodbinder: Leaden Veins and Congealing Pool. Colors, shapes and
+# rules of the class: about.toml.
+
+# >>> Bloodbinder controls
+# Leaden Veins: the 6 s slow. The fist clenches and a torn thread snaps to
+# the target; its blood drops through it like lead and lands at the shins
+# with one white thud and a dark splat. For the whole slow heavy black-red
+# clot sheathes both legs from knee to foot, swelling unevenly, dripping,
+# and smearing a dark drag on the floor behind the feet; at the end it
+# cracks off and falls within a second.
+[fx.leaden-veins]
+role = "control"
+tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
+clip = "cast"
+cast = { flash = ["lv-fist-crumbs", "lv-fist-clot", "lv-fist-pinch"], flash_ms = 220 }
+impact = { emit = ["lv-thread", "lv-thread-two", "lv-core", "lv-streaks", "lv-sink", "lv-thud", "lv-land-veins", "lv-splat"], duration_ms = 900, shake = 0.1 }
+aura = { emit = ["lv-bead-0", "lv-bead-1", "lv-bead-2", "lv-bead-3", "lv-bead-4", "lv-bead-5", "lv-shackle-low", "lv-shackle-high", "lv-veins", "lv-sheen", "lv-creep", "lv-drip", "lv-drag"] }
+aura_end = { emit = ["lv-crack-l", "lv-crack-r", "lv-drop", "lv-shed"], duration_ms = 700 }
+
+# The fist closes.
+[emitters.lv-fist-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+burst = 14
+shape = "sphere"
+radius = 0.42
+direction = "in"
+life = [0.12, 0.2]
+speed = [1.6, 3.0]
+spin = [-6.0, 6.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 1.0]
+
+[emitters.lv-fist-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 90
+life = [0.22, 0.22]
+size = [0.14, 0.24, 0.16]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.5, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.lv-fist-pinch]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+delay_ms = 110
+life = [0.07, 0.07]
+size = [0.24, 0.12]
+color = ["ember-3"]
+hot = "white"
+brightness = [3.0, 0.6]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+# The thread, the blood dropping like lead, a white thud at the shins.
+[emitters.lv-thread]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+life = [0.15, 0.15]
+size = [0.09, 0.13, 0.05]
+uv_metres = 0.9
+wobble = 0.14
+wobble_speed = 3.0
+tail_dissolve = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.25, 0.9]
+edge = 1.4
+
+[emitters.lv-thread-two]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+delay_ms = 20
+life = [0.12, 0.12]
+size = [0.05, 0.07, 0.03]
+uv_metres = 0.6
+wobble = 0.22
+wobble_speed = 4.0
+tail_dissolve = 0.7
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.8, 1.0]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.05, 0.35, 0.95]
+edge = 1.4
+
+[emitters.lv-core]
+kind = "sprite"
+sprite = "flash"
+at = "feet"
+offset = [0.0, 0.28, -0.22]
+delay_ms = 0
+life = [0.07, 0.07]
+size = [0.66, 0.9900000000000001]
+color = ["white"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.lv-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "feet"
+offset = [0.0, 0.28, -0.22]
+delay_ms = 0
+life = [0.09, 0.09]
+size = [0.77, 1.375]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.lv-sink]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+burst = 9
+shape = "sphere"
+radius = 0.2
+direction = "down"
+cone = 10.0
+life = [0.22, 0.26]
+speed = [2.0, 3.0]
+gravity = 18.0
+align = "velocity"
+stretch = 0.14
+size = [0.32, 0.38]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.lv-thud]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+delay_ms = 220
+burst = 14
+shape = "ring"
+radius = 0.2
+offset = [0.0, 0.1, 0.0]
+direction = "out"
+cone = 40.0
+life = [0.3, 0.45]
+speed = [1.0, 2.2]
+gravity = 9.0
+size = [0.16, 0.1]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.lv-land-veins]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.28, -0.24]
+delay_ms = 200
+life = [0.4, 0.4]
+size = [0.3, 0.75, 0.6]
+spin = [0.4, 0.4]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.5, 2.0, 0.8]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.lv-splat]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+delay_ms = 220
+burst = 1
+offset = [0.0, 0.015, 0.0]
+align = "ground"
+life = [0.6, 0.6]
+size = [0.4, 1.5, 1.6]
+spin = [0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0]
+alpha = [1.0, 0.9, 0.0]
+
+# The weight: heavy black-red clot on both legs from knee to foot, dripping,
+# dragging a dark smear behind the feet.
+[emitters.lv-bead-0]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.15, 0.16, 0.1]
+life = [0.9, 0.9]
+size = [0.306, 0.44999999999999996, 0.34199999999999997, 0.306]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-bead-1]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [-0.15, 0.36, 0.1]
+life = [1.11, 1.11]
+size = [0.29579999999999995, 0.43499999999999994, 0.33059999999999995, 0.29579999999999995]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-bead-2]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.15, 0.36, -0.1]
+life = [1.32, 1.32]
+size = [0.28559999999999997, 0.41999999999999993, 0.31919999999999993, 0.28559999999999997]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-bead-3]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [-0.15, 0.16, -0.1]
+life = [1.53, 1.53]
+size = [0.2754, 0.4049999999999999, 0.30779999999999996, 0.2754]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-bead-4]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [-0.15, 0.18, 0.1]
+life = [1.74, 1.74]
+size = [0.2652, 0.39, 0.2964, 0.2652]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-bead-5]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.15, 0.38, 0.1]
+life = [1.9500000000000002, 1.9500000000000002]
+size = [0.255, 0.375, 0.285, 0.255]
+spin = [0.15, 0.15]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [0.8, 1.5, 1.0, 0.8]
+alpha = [1.0]
+dissolve = [0.12]
+edge = 1.6
+
+[emitters.lv-shackle-low]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+life = [1.3, 1.3]
+size = [1.0, 1.1, 0.94, 1.0]
+scale = [0.52, 0.22, 0.52]
+tilt = 7.0
+turn = 0.12
+uv_tile = [4.0, 1.0]
+facet = 1.0
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.4]
+alpha = [1.0]
+
+[emitters.lv-shackle-high]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.44, 0.0]
+life = [1.7, 1.7]
+size = [1.0, 1.1, 0.94, 1.0]
+scale = [0.48, 0.22, 0.48]
+tilt = -9.0
+turn = -0.09
+uv_tile = [4.0, 1.0]
+facet = 1.0
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.4]
+alpha = [1.0]
+
+[emitters.lv-veins]
+kind = "particles"
+sprite = "crack"
+blend = "alpha"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.15
+offset = [0.0, 0.28, 0.0]
+rate = 6.0
+life = [0.5, 0.7]
+spin = [-0.5, 0.5]
+size = [0.2, 0.42, 0.3]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.2, 3.0, 1.0]
+alpha = [0.0, 1.0, 0.0]
+
+[emitters.lv-sheen]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.2
+offset = [0.0, 0.5, 0.0]
+direction = "down"
+cone = 5.0
+rate = 10.0
+life = [0.5, 0.7]
+speed = [0.5, 0.7]
+align = "velocity"
+stretch = 0.08
+size = [0.04, 0.11, 0.04]
+size_jitter = 0.3
+color = ["obsidian-12"]
+hot = "white"
+brightness = [0.6, 1.8, 0.4]
+alpha = [0.0, 1.0, 0.0]
+cover = 0.35
+
+[emitters.lv-creep]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+space = "local"
+rate = 10.0
+shape = "ring"
+radius = 0.14
+offset = [0.0, 0.42, 0.0]
+direction = "down"
+cone = 6.0
+life = [0.7, 0.9]
+speed = [0.3, 0.45]
+align = "velocity"
+stretch = 0.22
+size = [0.2, 0.32, 0.3]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.8, 1.2, 0.8]
+alpha = [0.0, 1.0, 0.0]
+
+[emitters.lv-drip]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+rate = 8.0
+shape = "ring"
+radius = 0.16
+offset = [0.0, 0.12, 0.0]
+direction = "down"
+cone = 8.0
+life = [0.15, 0.22]
+speed = [0.3, 0.6]
+gravity = 9.8
+align = "velocity"
+stretch = 0.08
+size = [0.13, 0.1]
+size_jitter = 0.3
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0]
+
+[emitters.lv-drag]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+rate = 6.0
+shape = "disc"
+radius = 0.15
+offset = [0.0, 0.012, -0.3]
+align = "ground"
+spin = [-0.3, 0.3]
+life = [0.8, 1.0]
+size = [0.3, 0.6, 0.6]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0]
+alpha = [0.9, 0.8, 0.0]
+
+# The weight lets go: the clot cracks off both legs and falls.
+[emitters.lv-crack-l]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [-0.18, 0.25, 0.05]
+life = [0.5, 0.5]
+size = [0.55, 0.6]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.0, 1.0]
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.lv-crack-r]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.18, 0.25, 0.05]
+life = [0.5, 0.5]
+size = [0.55, 0.6]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.0, 1.0]
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.lv-drop]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+burst = 10
+shape = "ring"
+radius = 0.15
+offset = [0.0, 0.3, 0.0]
+direction = "down"
+life = [0.25, 0.3]
+speed = [0.3, 0.8]
+gravity = 12.0
+align = "velocity"
+stretch = 0.08
+size = [0.22, 0.18]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0]
+
+[emitters.lv-shed]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+delay_ms = 250
+burst = 5
+shape = "disc"
+radius = 0.3
+offset = [0.0, 0.015, 0.0]
+align = "ground"
+spin = [-1.0, 1.0]
+life = [0.4, 0.4]
+size = [0.3, 0.5, 0.5]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-1"
+alpha = [1.0, 0.8, 0.0]
+
+# Congealing Pool: the root. A dark glossy puddle spreads unevenly through
+# the circle for its 1 s warning, wet crimson at its torn edges; then it
+# sets with one white crack: a dark crust cracked with crimson lies over it
+# for the zone. On each enemy rooted, one white frame and jagged spikes of
+# clot stab up round the ankles and hold for the 3 s, then crumble. When the
+# zone ends the crust cracks, breaks up and is gone. The ring stays the
+# rules' own.
+[fx.congealing-pool]
+role = "control"
+tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
+clip = "cast"
+decal = "outline"
+cast = { flash = ["cp-fist-crumbs", "cp-fist-clot", "cp-fist-pinch", "cp-wrung"], flash_ms = 240 }
+ground = { emit = ["cp-puddle", "cp-wet", "cp-swirl", "cp-swirl-in", "cp-well", "cp-gloss", "cp-grasp", "cp-seep"], phases = [1.0, 1.3, 0.9] }
+ground_open = { emit = ["cp-set-white", "cp-set-crack", "cp-crust-base", "cp-crust", "cp-cracks", "cp-set-flecks"], duration_ms = 500 }
+ground_end = { emit = ["cp-end-crust", "cp-end-cracks", "cp-break"], duration_ms = 900 }
+impact = { emit = ["cp-core", "cp-streaks", "cp-stab-0", "cp-stab-1", "cp-stab-2", "cp-stab-3", "cp-stab-4", "cp-stab-5", "cp-snap-bits"], duration_ms = 700, periodic = 1.0, shake = 0.1 }
+aura = { emit = ["cp-hold-0", "cp-hold-0-glow", "cp-hold-1", "cp-hold-1-glow", "cp-hold-2", "cp-hold-2-glow", "cp-hold-3", "cp-hold-3-glow", "cp-hold-4", "cp-hold-4-glow", "cp-hold-5", "cp-hold-5-glow", "cp-hold-grasp", "cp-hold-drip", "cp-hold-lump"] }
+aura_end = { emit = ["cp-free-0", "cp-free-1", "cp-free-2", "cp-free-3", "cp-free-4", "cp-free-5", "cp-free-bits"], duration_ms = 800 }
+
+# The fist squeezes: a gout of dark blood wrung out of it.
+[emitters.cp-fist-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+burst = 14
+shape = "sphere"
+radius = 0.42
+direction = "in"
+life = [0.12, 0.2]
+speed = [1.6, 3.0]
+spin = [-6.0, 6.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 1.0]
+
+[emitters.cp-fist-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 90
+life = [0.22, 0.22]
+size = [0.14, 0.24, 0.16]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.5, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cp-fist-pinch]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+delay_ms = 110
+life = [0.07, 0.07]
+size = [0.24, 0.12]
+color = ["ember-3"]
+hot = "white"
+brightness = [3.0, 0.6]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.cp-wrung]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 60
+burst = 6
+shape = "sphere"
+radius = 0.08
+direction = "down"
+cone = 40.0
+life = [0.4, 0.55]
+speed = [0.3, 1.2]
+gravity = 12.0
+align = "velocity"
+stretch = 0.04
+size = [0.12, 0.08]
+size_jitter = 0.4
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+# The puddle: dark blood spreading unevenly, glossy, wet crimson at its torn
+# edges; under the crust once it sets. Short-lived pieces, so it is gone
+# soon after the zone.
+[emitters.cp-puddle]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.58
+offset = [0.0, 0.004, 0.0]
+rate = 72.0
+align = "ground"
+spin = [-0.2, 0.2]
+life = [0.55, 0.65]
+size = [0.42, 0.78, 0.8, 0.8]
+size_jitter = 0.35
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0]
+alpha = [0.0, 0.92, 0.92, 0.0]
+
+[emitters.cp-wet]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.75
+offset = [0.0, 0.006, 0.0]
+rate = 22.0
+align = "ground"
+spin = [-0.4, 0.4]
+life = [0.5, 0.65]
+size = [0.1, 0.3, 0.32]
+size_jitter = 0.5
+color = ["ember-1", "ember-2"]
+hot = "ember-3"
+brightness = [1.6, 1.2]
+alpha = [0.0, 0.9, 0.0]
+
+[emitters.cp-swirl]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+fit = true
+offset = [0.0, 0.006, 0.0]
+arc = 230.0
+radius = 0.55
+tilt = 0.0
+turn = 0.12
+life = [2.6, 2.6]
+size = [0.06, 0.1, 0.03]
+uv_metres = 1.6
+wobble = 0.08
+wobble_speed = 0.6
+tail_dissolve = 0.6
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.2]
+alpha = [0.0, 0.9, 0.9, 0.0]
+dissolve = [0.4, 0.15, 0.2, 0.8]
+edge = 1.2
+
+[emitters.cp-swirl-in]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+fit = true
+offset = [0.0, 0.007, 0.0]
+arc = 200.0
+radius = 0.3
+tilt = 0.0
+turn = -0.18
+life = [1.9, 1.9]
+size = [0.05, 0.08, 0.02]
+uv_metres = 1.2
+wobble = 0.06
+wobble_speed = 0.8
+tail_dissolve = 0.6
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.8, 1.2]
+alpha = [0.0, 0.9, 0.9, 0.0]
+dissolve = [0.4, 0.15, 0.2, 0.8]
+edge = 1.2
+
+[emitters.cp-well]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.7
+offset = [0.0, 0.006, 0.0]
+rate = 16.0
+life = [0.5, 0.8]
+size = [0.01, 0.05, 0.06, 0.02]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4, 2.2, 1.6, 2.5]
+alpha = [0.0, 1.0, 1.0, 0.0]
+dissolve = [0.2, 0.0, 0.1, 0.8]
+edge = 1.6
+
+[emitters.cp-gloss]
+kind = "particles"
+sprite = "streak"
+fit = true
+shape = "disc"
+radius = 0.75
+offset = [0.0, 0.01, 0.0]
+rate = 14.0
+align = "ground"
+swirl = 0.06
+spin = [-0.3, 0.3]
+life = [0.7, 1.0]
+size = [0.03, 0.09, 0.03]
+size_jitter = 0.4
+color = ["ember-3"]
+hot = "white"
+brightness = [0.0, 1.4, 0.0]
+alpha = [1.0]
+cover = 0.3
+
+[emitters.cp-grasp]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.8
+offset = [0.0, 0.02, 0.0]
+direction = "up"
+cone = 15.0
+rate = 10.0
+life = [0.45, 0.65]
+speed = [0.5, 1.0]
+drag = 1.5
+align = "velocity"
+size = [0.02, 0.07, 0.04]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.0]
+alpha = [0.0, 1.0, 0.0]
+dissolve = [0.3, 0.1, 0.7]
+edge = 1.0
+
+[emitters.cp-seep]
+kind = "particles"
+sprite = "crack"
+blend = "alpha"
+fit = true
+shape = "disc"
+radius = 0.65
+offset = [0.0, 0.014, 0.0]
+rate = 5.0
+align = "ground"
+spin = [-0.2, 0.2]
+life = [0.8, 1.1]
+size = [0.08, 0.16, 0.12]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.0, 3.2, 1.0]
+alpha = [0.0, 1.0, 0.0]
+
+# It sets: one white crack runs through it, and a cracked crust lies over it
+# for the zone.
+[emitters.cp-set-white]
+kind = "sprite"
+sprite = "crack"
+align = "ground"
+fit = true
+offset = [0.0, 0.016, 0.0]
+life = [0.08, 0.08]
+size = [1.1, 1.25]
+color = ["white"]
+hot = "white"
+brightness = [3.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.cp-set-crack]
+kind = "sprite"
+sprite = "scorch-round"
+blend = "alpha"
+align = "ground"
+fit = true
+offset = [0.0, 0.012, 0.0]
+life = [0.45, 0.45]
+size = [1.5, 1.75, 1.8]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.2, 1.4, 0.6]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.2, 0.3, 0.9]
+edge = 1.0
+
+[emitters.cp-crust-base]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+fit = true
+burst = 13
+shape = "disc"
+radius = 0.56
+offset = [0.0, 0.006, 0.0]
+align = "ground"
+life = [3.9, 3.9]
+size = [0.5, 0.58, 0.58, 0.58]
+size_jitter = 0.3
+spin = [-0.05, 0.05]
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0]
+alpha = [1.0, 0.97, 0.97, 0.0]
+
+[emitters.cp-crust]
+kind = "particles"
+sprite = "scorch-round"
+blend = "alpha"
+fit = true
+burst = 8
+shape = "disc"
+radius = 0.52
+offset = [0.0, 0.008, 0.0]
+align = "ground"
+life = [3.9, 3.9]
+size = [0.7, 0.8, 0.8, 0.8]
+size_jitter = 0.25
+spin = [-0.05, 0.05]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.3, 0.9, 0.85, 0.6]
+alpha = [1.0, 0.95, 0.95, 0.0]
+
+[emitters.cp-cracks]
+kind = "particles"
+sprite = "crack"
+blend = "alpha"
+fit = true
+burst = 9
+shape = "disc"
+radius = 0.6
+offset = [0.0, 0.012, 0.0]
+align = "ground"
+life = [3.9, 3.9]
+spin = [-3.0, 3.0]
+size = [0.35, 0.4, 0.4, 0.4]
+size_jitter = 0.35
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.0, 1.6, 1.4, 1.0]
+alpha = [1.0, 0.9, 0.9, 0.0]
+
+[emitters.cp-set-flecks]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+fit = true
+burst = 20
+shape = "disc"
+radius = 0.8
+offset = [0.0, 0.05, 0.0]
+direction = "up"
+cone = 20.0
+life = [0.3, 0.5]
+speed = [1.0, 2.5]
+gravity = 9.0
+spin = [-4.0, 4.0]
+size = [0.03, 0.02]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+# It ends: the crust cracks crimson, breaks into pieces that crumble away,
+# chips thrown up; gone within the second.
+[emitters.cp-end-crust]
+kind = "particles"
+sprite = "scorch-round"
+blend = "alpha"
+fit = true
+burst = 9
+shape = "disc"
+radius = 0.45
+offset = [0.0, 0.01, 0.0]
+align = "ground"
+life = [0.45, 0.6]
+size = [0.72, 0.75]
+size_jitter = 0.25
+spin = [-0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4, 1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.45, 1.0]
+edge = 1.3
+
+[emitters.cp-end-cracks]
+kind = "particles"
+sprite = "crack"
+blend = "alpha"
+fit = true
+burst = 10
+shape = "disc"
+radius = 0.6
+offset = [0.0, 0.014, 0.0]
+align = "ground"
+life = [0.4, 0.5]
+spin = [-3.0, 3.0]
+size = [0.4, 0.45]
+size_jitter = 0.35
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.5, 1.0]
+alpha = [1.0, 0.0]
+
+[emitters.cp-break]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+fit = true
+burst = 36
+shape = "disc"
+radius = 0.75
+offset = [0.0, 0.03, 0.0]
+direction = "up"
+cone = 25.0
+life = [0.45, 0.7]
+speed = [1.2, 3.0]
+gravity = 9.0
+spin = [-5.0, 5.0]
+size = [0.09, 0.06]
+size_jitter = 0.5
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+# Rooted: one white frame and jagged spikes of clot stab up round the
+# ankles.
+[emitters.cp-core]
+kind = "sprite"
+sprite = "flash"
+at = "feet"
+offset = [0.0, 0.25, -0.25]
+delay_ms = 0
+life = [0.07, 0.07]
+size = [0.6, 0.9]
+color = ["white"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.cp-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "feet"
+offset = [0.0, 0.25, -0.25]
+delay_ms = 0
+life = [0.09, 0.09]
+size = [0.7, 1.25]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.cp-stab-0]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.0
+tilt = 18.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-stab-1]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.16666666666666666
+tilt = -12.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-stab-2]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.3333333333333333
+tilt = 22.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-stab-3]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.5
+tilt = 18.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-stab-4]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.6666666666666666
+tilt = -12.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-stab-5]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.8333333333333334
+tilt = 22.0
+life = [0.25, 0.25]
+size = [0.08, 0.38, 0.32]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [4.0, 2.4, 1.6]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-snap-bits]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+delay_ms = 40
+burst = 14
+shape = "ring"
+radius = 0.3
+offset = [0.0, 0.2, 0.0]
+direction = "up"
+cone = 40.0
+life = [0.3, 0.45]
+speed = [1.2, 2.4]
+gravity = 9.0
+size = [0.12, 0.08]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+# Held: the spikes stand round the ankles over a dark clot.
+[emitters.cp-hold-0]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.0
+tilt = 18.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-0-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.0
+tilt = 18.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 1.95, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-1]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.16666666666666666
+tilt = -12.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-1-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.16666666666666666
+tilt = -12.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 1.56, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-2]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.3333333333333333
+tilt = 22.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-2-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.3333333333333333
+tilt = 22.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 2.2424999999999997, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-3]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.5
+tilt = 18.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-3-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.5
+tilt = 18.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 1.95, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-4]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.6666666666666666
+tilt = -12.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-4-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.6666666666666666
+tilt = -12.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 1.56, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-5]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.8333333333333334
+tilt = 22.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+
+[emitters.cp-hold-5-glow]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "add"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.8333333333333334
+tilt = 22.0
+life = [1.4, 1.4]
+size = [0.34, 0.41, 0.36, 0.34]
+scale = [0.58, 2.2424999999999997, 0.76]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+cover = 0.4
+
+[emitters.cp-hold-grasp]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "feet"
+space = "local"
+shape = "ring"
+radius = 0.32
+offset = [0.0, 0.05, 0.0]
+direction = "up"
+cone = 20.0
+rate = 10.0
+life = [0.35, 0.5]
+speed = [0.8, 1.3]
+drag = 2.0
+align = "velocity"
+size = [0.12, 0.3, 0.16]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.0]
+alpha = [0.0, 1.0, 0.0]
+dissolve = [0.3, 0.1, 0.7]
+edge = 1.0
+
+[emitters.cp-hold-drip]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+shape = "ring"
+radius = 0.28
+offset = [0.0, 0.5, 0.0]
+direction = "down"
+cone = 8.0
+rate = 7.0
+life = [0.3, 0.4]
+speed = [0.2, 0.5]
+gravity = 9.0
+align = "velocity"
+stretch = 0.04
+size = [0.08, 0.05]
+size_jitter = 0.4
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cp-hold-lump]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.1, 0.1]
+life = [1.4, 1.4]
+size = [0.6, 0.66, 0.6]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.0, 1.6, 1.0]
+spin = [0.1, 0.1]
+alpha = [1.0]
+dissolve = [0.1]
+edge = 1.6
+
+# Let go: the spikes crumble off the ankles.
+[emitters.cp-free-0]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.0
+tilt = 18.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-1]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.16666666666666666
+tilt = -12.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-2]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.3333333333333333
+tilt = 22.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-3]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.5
+tilt = 18.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 1.9, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-4]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.6666666666666666
+tilt = -12.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 1.52, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-5]
+kind = "mesh"
+mesh = "blade"
+sprite = "rough-glass"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.16, 0.0]
+phase = 0.8333333333333334
+tilt = 22.0
+life = [0.6, 0.6]
+size = [0.36]
+scale = [0.55, 2.1849999999999996, 0.75]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [3.0]
+alpha = [1.0]
+facet = 1.0
+uv_tile = [1.5, 1.5]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.0
+
+[emitters.cp-free-bits]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+burst = 14
+shape = "ring"
+radius = 0.3
+offset = [0.0, 0.2, 0.0]
+direction = "out"
+life = [0.35, 0.5]
+speed = [0.6, 1.5]
+gravity = 9.0
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+# <<< Bloodbinder controls

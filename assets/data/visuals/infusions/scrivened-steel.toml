@@ -1,0 +1,156 @@
+# Scrivened Steel (rare): blackened steel with signs cut deep into it by a bad
+# hand. They light up in turn, as if being written, and die; ink curls round it
+# as in water, with burning signs that rise in it. `extra`: seconds from row to row, rows
+# from one pen to the next, seconds from white to red.
+[glows.glow-scrivened-steel]
+tint = { core = "gold-6", glow = "gold-4", accent = "obsidian-3" }
+lean = { toward = "gold-5", by = 0.3 }
+outer = "gold-4"
+pattern = "runes"
+body = 1.0
+edge = 0.45
+rim = 0.25
+veil = 0.92
+heart = 1.4
+grime = 0.75
+halo = 0.0
+halo_width = 0.17
+rag = 0.6
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0, extra = [0.6, 9.0, 2.2, 0.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-ink-curl"], fog = true, at = 0.6, spread = 0.7 }, { emit = ["gw-script-signs"], fog = true, at = 0.75, spread = 0.8 }, { emit = ["gw-script-embers"], at = 0.6, spread = 0.9 }] }
+cover = 0.45
+torn = 0.85
+pulse = [0.35, 1.0]
+trail = { emit = ["gw-script-wake"], speed = 7.5 }
+light = { brightness = 0.01, range = 2.2, flicker = 0.35, flicker_rate = 1.2 }
+shed = [{ emit = ["gw-ink-well", "gw-ink-curl", "gw-ink-veil"], fog = true }, { emit = ["gw-script-signs"], fog = true }, { emit = ["gw-script-embers"] }]
+
+# Sparks the size of a pinhead off the sign being cut.
+[emitters.gw-script-embers]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 70.0
+rate = 14
+life = [0.35, 0.9]
+speed = [0.04, 0.2]
+drag = 0.6
+gravity = -0.1
+spin = [-2.0, 2.0]
+size = [0.004, 0.002]
+size_jitter = 0.7
+color = ["gold-4", "ember-3"]
+hot = "gold-6"
+brightness = [5.0, 2.5, 0.4]
+nearer = 0.02
+
+# Scrivened Steel's swing: a faint sheet close behind the blade, no arc.
+[emitters.gw-script-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.04, 0.04]
+size = [0.42, 0.4]
+tip = 0.14
+uv_metres = 0.5
+color = ["obsidian-2"]
+hot = "gold-4"
+brightness = [1.0, 0.7]
+alpha = [0.2, 0.0]
+dissolve = [0.2, 0.9]
+noise_scale = 2.4
+tail_dissolve = 0.7
+
+# Scrivened Steel: ink let into water.
+[emitters.gw-ink-well]
+kind = "particles"
+sprite = "ink-billow"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.19, 0.29, 0.35]
+size_jitter = 0.4
+color = ["night-3", "night-2"]
+hot = "night-4"
+wash = 0.35
+brightness = [1.4, 1.0, 0.7]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-ink-curl]
+kind = "particles"
+sprite = "ink-billow"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.19, 0.29, 0.35]
+size_jitter = 0.4
+color = ["arcane-1", "night-2", "night-1"]
+hot = "night-4"
+wash = 0.22
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-ink-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["night-3", "night-2"]
+hot = "night-4"
+wash = 0.35
+brightness = [1.9, 1.4, 0.9]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Burning signs that rise in the ink.
+[emitters.gw-script-signs]
+kind = "particles"
+sprite = "signs"
+shape = "line"
+radius = 0.08
+direction = "up"
+rate = 5
+life = [0.7, 0.9]
+speed = [0.05, 0.15]
+gravity = 0.0
+size = [0.13, 0.14, 0.14]
+size_jitter = 0.7
+color = ["gold-3"]
+hot = "gold-4"
+brightness = [1.6]
+
+# Cinder Fissure: oily black smoke, lit red from under.
+align = "upright"
+alpha = [1.0, 1.0, 1.0, 0.6]

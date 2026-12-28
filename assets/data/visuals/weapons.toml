@@ -1,0 +1,243 @@
+# Per weapon model (`weapons/<name>.glb`): `swing`, the three swatches its
+# swings are drawn in, `core` the edge, `glow` the body, `accent` the dark
+# behind. Weapons are interchangeable, so a swing's look names no colour of
+# its own; an infusion on the blade brings its `tint` instead
+# (spell_vfx/weapon_tint.rs).
+[weapons.moonlit-voidblade]
+swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
+
+# `carved`: it has a map of its carving (`textures/infusions/carved-<name>.png`,
+# scripts/weapons/carve_map.py), and an infusion with a `carved` of its own is
+# set into that instead of lying over the whole part.
+# `back`: how it lies put away, when not as a sword does: `tilt` degrees from
+# vertical, `lean` degrees its tip comes in, `grip` where the grip sits from the
+# upper back (out from the spine, up, forward). Fitted to both human bodies: 3 cm
+# off them standing; at a run its head sinks up to 2.5 cm in, out of sight.
+# A staff: place it by its middle, not its grip. From behind, the middle between
+# its head's top and its foot lies on the spine or up to 6 cm to the bearer's left,
+# between the shoulder blades and mid-back. Then clear hands and calves
+# (weapon_clear.py NAME --back), and look at head and hair: they are not in it.
+[weapons.sunwarden-hammer]
+carved = true
+back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
+
+# The casters' weapons: held, never swung. `carry`: how the hand stands one up
+# over clips posed with empty hands (`staff_carry.rs`; degrees up, out to the
+# right and the furthest the wrist turns; `foot`, how far it reaches below the
+# grip in metres). `back` with a `tilt` past 180 hangs it head up, as a staff is
+# worn. Scythe, needle and split staff are thin: an infusion coats them as a
+# blade, so they are not `carved`.
+# `glow`: what an infusion must know of a part that is no sword's blade
+# (GlowShape in weapon_tint.rs): which edge cuts, two prongs, a broad filled
+# place, the line that fire and smoke are born on (m, grip's frame), and
+# `whole`, a staff that is covered from its head down, thinning to the foot
+# (its map must be made so: carve_map.py, `whole=`; its place is `broad` too).
+[weapons.tidesinger-bell-staff]
+carved = true
+carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 1.129 }
+back = { tilt = 214.0, lean = 3.5, roll = -27.0, grip = [0.152, 0.155, -0.044] }
+glow = { whole = true, vent = [[0.0, 0.37, 0.085], [0.0, 0.37, 0.18]] }
+
+[weapons.wildkeeper-crook]
+carved = true
+carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.598 }
+back = { tilt = 218.0, lean = 0.0, roll = -3.0, grip = [-0.095, -0.12, -0.052] }
+glow = { whole = true, vent = [[0.0, 0.621, -0.115], [0.0, 0.737, -0.023]] }
+
+[weapons.plaguedoctor-vial-cane]
+carved = true
+carry = { rise = 55.0, out = 0.0, wrist = 45.0, foot = 0.758 }
+back = { tilt = 221.5, lean = -2.5, roll = -8.5, grip = [0.14, 0.125, -0.05] }
+glow = { broad = true, vent = [[0.0, 0.16, 0.0], [0.0, 0.29, 0.0]] }
+
+[weapons.necromancer-scythe]
+carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.698 }
+back = { tilt = 213.5, lean = 11.5, roll = -178.0, grip = [-0.051, -0.043, -0.048] }
+glow = { low_edge = true, clear = 0.25 }
+
+[weapons.bloodbinder-needle]
+carry = { rise = 45.0, out = -10.0, wrist = 45.0, foot = 0.376 }
+back = { tilt = 37.5, lean = 3.5, roll = -123.5, grip = [0.135, 0.14, -0.045] }
+
+[weapons.riftcaller-split-staff]
+carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 0.619 }
+back = { tilt = 220.5, lean = 11.5, roll = 10.0, grip = [-0.013, 0.02, -0.048] }
+glow = { prongs = true }
+
+# Per class (ADR 0127): `weapon`, the model in hand (served path, built in
+# the hand socket's frame); `swing`, the look each weapon swing (its auto
+# attack, ADR 0099) draws, for a class whose weapon swings; `stance`, how
+# its body stands with them, drawn or on the back (ADR 0143).
+[classes.gladiator]
+weapon = "weapons/gladiator-greatsword.glb"
+swing = "gladiator-arc"
+
+# The Nightblade holds a pair: the same dagger in each hand (both grip
+# sockets share their axes).
+[classes.nightblade]
+weapon = "weapons/moonlit-voidblade.glb"
+weapon_left = "weapons/moonlit-voidblade.glb"
+swing = "nightblade-blades"
+stance = "daggers"
+
+# The Sunwarden's two-handed hammer. Its chain has no model yet
+# (docs/ART-PRODUCTION.md).
+[classes.sunwarden]
+weapon = "weapons/sunwarden-hammer.glb"
+swing = "sunwarden-hammer"
+
+[classes.necromancer]
+weapon = "weapons/necromancer-scythe.glb"
+
+[classes.tidesinger]
+weapon = "weapons/tidesinger-bell-staff.glb"
+
+[classes.wildkeeper]
+weapon = "weapons/wildkeeper-crook.glb"
+
+[classes.plaguedoctor]
+weapon = "weapons/plaguedoctor-vial-cane.glb"
+
+[classes.bloodbinder]
+weapon = "weapons/bloodbinder-needle.glb"
+
+[classes.riftcaller]
+weapon = "weapons/riftcaller-split-staff.glb"
+
+# Weapon swings (auto attacks): one a second for a whole fight, so they stay
+# out of the abilities' way: a short thin trace, just enough to follow the
+# blade, and a fleck or two where it lands. No `tint` and no swatch in any of
+# them: `core`, `glow` and `accent` are the weapon's in hand.
+#
+# The Nightblade's still stop both bodies for a blink and kick the view when
+# they are the player's own (ADR 0144).
+[fx.nightblade-blades]
+role = "damage"
+clip = "dagger_slash"
+wake = { emit = ["sg-dark", "sg-edge"], blade = [0.08, 0.43] }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260, shake = 0.42, hit_pause_ms = 60 }
+
+# The Gladiator's greatsword.
+[fx.gladiator-arc]
+role = "damage"
+clip = "attack"
+wake = { emit = ["sg-dark-long", "sg-edge-long"], blade = [0.11, 1.04] }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
+
+# The Sunwarden's hammer: the wake of its head.
+[fx.sunwarden-hammer]
+role = "damage"
+clip = "attack"
+wake = { emit = ["sg-dark-long", "sg-edge-long"], blade = [0.29, 0.56] }
+impact = { emit = ["sg-nick", "sg-flecks"], duration_ms = 260 }
+
+# A breath of the blade's own dark.
+[emitters.sg-dark]
+kind = "ribbon"
+sprite = "ribbon-ink"
+paint = "torn"
+blend = "alpha"
+offset = [0.0, -0.1, 0.0]
+life = [0.12, 0.12]
+size = [0.34, 0.3, 0.2]
+profile = 1.0
+streaks = 0.7
+tail_dissolve = 0.5
+color = ["accent"]
+hot = "glow"
+brightness = [1.2, 0.9, 0.5]
+alpha = [0.5, 0.35, 0.0]
+dissolve = [0.1, 0.3, 1.0]
+edge = 0.5
+
+[emitters.sg-dark-long]
+kind = "ribbon"
+sprite = "ribbon-ink"
+paint = "torn"
+blend = "alpha"
+offset = [0.0, -0.08, 0.0]
+life = [0.22, 0.22]
+size = [0.24, 0.2, 0.1]
+profile = 1.0
+streaks = 0.7
+tail_dissolve = 0.5
+color = ["accent"]
+hot = "glow"
+brightness = [2.0, 1.4, 0.7]
+alpha = [0.5, 0.35, 0.0]
+dissolve = [0.1, 0.3, 1.0]
+edge = 0.5
+
+# A hair of light on the line the tip took.
+[emitters.sg-edge]
+kind = "ribbon"
+sprite = "ribbon-energy"
+paint = "torn"
+offset = [0.0, 0.02, 0.0]
+life = [0.1, 0.1]
+size = [0.09, 0.07, 0.03]
+profile = 0.8
+tail_dissolve = 0.6
+streaks = 0.5
+noise_scale = 1.6
+color = ["glow"]
+hot = "core"
+lip = 1.0
+brightness = [1.8, 1.1, 0.3]
+dissolve = [0.05, 0.3, 0.95]
+cover = 0.3
+
+# The same off a long blade, which moves slower for its length: a longer
+# memory of it, or nothing would be seen.
+[emitters.sg-edge-long]
+kind = "ribbon"
+sprite = "ribbon-energy"
+paint = "torn"
+offset = [0.0, 0.02, 0.0]
+life = [0.3, 0.3]
+size = [0.12, 0.1, 0.04]
+profile = 0.8
+tail_dissolve = 0.6
+streaks = 0.5
+noise_scale = 1.6
+color = ["glow"]
+hot = "core"
+lip = 1.0
+brightness = [2.6, 1.5, 0.4]
+dissolve = [0.05, 0.3, 0.95]
+cover = 0.3
+
+# Where it lands: a nick, and grit off it.
+[emitters.sg-nick]
+kind = "sprite"
+sprite = "rift-cut"
+align = "upright"
+tilt = -140.0
+offset = [0.0, 0.05, -0.4]
+life = [0.09, 0.09]
+size = [0.4, 0.5]
+color = ["glow"]
+hot = "core"
+brightness = [2.5, 0.8]
+dissolve = [0.0, 0.6]
+cover = 0.4
+
+[emitters.sg-flecks]
+kind = "particles"
+sprite = "spark-streak"
+burst = 3
+shape = "sphere"
+radius = 0.08
+direction = "out"
+life = [0.1, 0.24]
+speed = [1.5, 3.5]
+drag = 3.0
+gravity = 8.0
+align = "velocity"
+stretch = 0.03
+size = [0.07, 0.02]
+size_jitter = 0.5
+color = ["glow"]
+hot = "core"
+brightness = [3.0, 1.0, 0.3]
+cover = 0.3

@@ -1,0 +1,162 @@
+# Ashen Shroud (rare): a blade burnt to charcoal, checked and ash
+# white on its high places, the fire nearly out and alive only down in the
+# cracks; thick ash smoke climbs off it with flakes of ash.
+[glows.glow-ashen-shroud]
+tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
+outer = "ember-3"
+pattern = "smoke"
+body = 1.7
+edge = 0.5
+rim = 0.2
+veil = 0.96
+heart = 1.2
+grime = 0.9
+trail = { emit = ["gw-ashen-wake"], speed = 7.5 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.9, reach = 1.0, tall = 0.5, long = 3.2, open = 0.5, from = 0.03, cards = 0, air = 1.5 }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-ash-curl"], fog = true, at = 0.8, spread = 0.6 }, { emit = ["gw-ash-flakes"], fog = true, at = 0.6, spread = 1.0 }, { emit = ["gw-ashen-dust"], at = 0.7, spread = 0.9 }] }
+halo = 0.0
+halo_width = 0.25
+rag = 1.0
+cover = 0.95
+torn = 0.9
+flow = 0.03
+pulse = [0.5, 0.8]
+dark = 0.9
+drift = 0.25
+light = { brightness = 0.0025, range = 1.4, flicker = 0.4, flicker_rate = 0.5 }
+shed = [{ emit = ["gw-ash-well", "gw-ash-curl", "gw-ash-veil"], fog = true }, { emit = ["gw-ash-flakes"], fog = true }, { emit = ["gw-ashen-dust"] }]
+
+# Charcoal smoke, thick and slow, behind the blade.
+
+# Ash as fine as dust hanging in it; it gives no light.
+
+[emitters.gw-ashen-dust]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "up"
+cone = 90.0
+rate = 22
+life = [0.6, 0.9]
+speed = [0.02, 0.12]
+gravity = -0.12
+drag = 0.6
+spin = [-2.0, 2.0]
+size = [0.006, 0.0045]
+size_jitter = 0.8
+color = ["hair-dark-grey", "hair-dark-grey"]
+hot = "hair-dark-grey"
+brightness = [1.3]
+alpha = [0.0, 0.9, 0.7, 0.0]
+nearer = 0.02
+
+# What a swing leaves: a puff of ash. It fades before it tears into threads.
+
+[emitters.gw-ashen-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.14, 0.0]
+life = [0.06, 0.06]
+size = [0.32, 0.28, 0.24]
+tip = 0.12
+uv_metres = 0.7
+color = ["hair-dark-grey"]
+hot = "hair-dark-grey"
+brightness = [0.9, 0.8, 0.7]
+alpha = [0.07, 0.03, 0.0]
+dissolve = [0.2, 0.3, 0.45]
+noise_scale = 3.0
+tail_dissolve = 0.35
+
+# Ashen Shroud: thick ash smoke that climbs.
+[emitters.gw-ash-well]
+kind = "particles"
+sprite = "coal-billow"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 11
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.2, 0.29, 0.35]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [0.9, 0.75, 0.6]
+alpha = [0.0, 0.75, 0.6, 0.0]
+nearer = -0.07
+
+[emitters.gw-ash-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 11
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.19, 0.26, 0.31]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 1.0, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-ash-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 30.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = -0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["eye-grey", "hair-dark-grey"]
+hot = "eye-grey"
+wash = 0.4
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Flakes of ash, tumbling.
+[emitters.gw-ash-flakes]
+kind = "particles"
+sprite = "fleck"
+shape = "line"
+radius = 0.1
+direction = "up"
+rate = 34
+life = [0.4, 0.9]
+speed = [0.02, 0.12]
+gravity = -0.1
+size = [0.012, 0.01]
+size_jitter = 0.7
+color = ["stone-6", "stone-4"]
+hot = "stone-6"
+brightness = [1.0]
+blend = "alpha"
+alpha = [0.0, 0.95, 0.85, 0.0]
+spin = [-4.0, 4.0]
