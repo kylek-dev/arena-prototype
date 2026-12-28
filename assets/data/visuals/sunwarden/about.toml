@@ -1,0 +1,16 @@
+# ---- The Sunwarden (docs/classes/sunwarden.md) ------------------------
+#
+# Iron, slag, chain and buried sunlight (ADR 0220): heat that cools from
+# white through gold and red to black, smoke, and real links. No holy
+# crosses, no clean yellow beams, no colour along the weapon's stroke: each
+# effect is what the ability does to the one it lands on.
+#
+#   hammer.toml  what the hammer leaves: Anvil Blow, Searbrand, Crucible
+#                Blow, Sundown.
+#   slag.toml    what sticks and sets: Anvilfall, Slagburn.
+#   chain.toml   what the chain does (`kind = "chain"`, links of iron):
+#                Chainsweep, Chain Haul, Chainvault, Rescue Chain.
+#   arts.toml    the rest: Slagskin, and the looks of the first form.
+#
+# Nothing here changes who sees what (ADR 0109, 0112). Proposed, pending
+# the user's review (docs/UI-REVIEW.md).

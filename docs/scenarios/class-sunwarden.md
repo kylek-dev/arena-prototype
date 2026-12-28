@@ -1,0 +1,5 @@
+# Scenarios: Sunwarden
+
+### Scenario 155
+
+155. **What the Sunwarden's abilities show, and their sounds (pending human review, docs/UI-REVIEW.md):** rebuild the client and open `?vfxlab=sunwarden` in both `&renderer=webgpu` and `&renderer=webgl2`. No ability draws a sweep beside the body; each of the 10 in planning/ABILITY-EFFECTS.md matches its line there. In a match or the Proving Ground: Chain Haul's chain runs from the caster's hand to the enemy's chest and shortens as the enemy comes, whose heels leave one furrow; Chainvault's shortens as the caster goes; Rescue Chain's stays wound round the ally for its 4 seconds and falls off when they end. Crucible Blow glows for 6 seconds, Anvilfall holds the feet for 3, Slagburn flares every 2 seconds for 12, and each stops when its effect does. No chain is drawn to or from someone you cannot see. With sound on (the private sound files must be present, scenario 89): every ability and the hammer's hit make a sound at the moment they land, and Chainbite adds the common interrupt sound when it stops a cast.

@@ -9,7 +9,7 @@ use bevy::prelude::*;
 use crate::spell_vfx::effects::{Effects, Flash, Of, Projectile, Streak, push_capped};
 use crate::spell_vfx::frame_build::hash;
 use crate::spell_vfx::registry::{Look, Registry};
-use crate::spell_vfx::skin;
+use crate::spell_vfx::{skin, tow};
 use crate::{Practice, lightning, world};
 
 /// What a hit or heal from `source` on `target` draws (ADR 0122): the
@@ -432,6 +432,7 @@ pub(crate) fn on_completed(
             throw(practice, actor, target, spell, true);
         }
         through_post(practice, actor, target, spell);
+        tow::throw(practice, actor, target, spell);
     }
     loose(practice, actor, spell);
     release(practice, actor, spell);

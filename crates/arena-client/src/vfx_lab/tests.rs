@@ -141,7 +141,7 @@ fn refused(class: &str) -> Vec<String> {
 
 #[test]
 fn the_lab_stands_a_caster_where_each_of_its_spells_is_allowed() {
-    for class in ["riftcaller", "nightblade", "bloodbinder"] {
+    for class in ["riftcaller", "nightblade", "bloodbinder", "sunwarden"] {
         assert_eq!(refused(class), Vec::<String>::new(), "{class}");
     }
 }

@@ -211,6 +211,8 @@ pub(crate) struct Effects {
     pub(crate) impacts: Vec<Impact>,
     pub(crate) streaks: Vec<Streak>,
     pub(crate) trails: Vec<Trail>,
+    /// The chains out between two units ([`super::tow`]).
+    pub(crate) tows: Vec<super::tow::Tow>,
     pub(crate) flashes: Vec<Flash>,
     pub(crate) swings: Vec<Swing>,
     /// The latest clip asked of each unit's character, by actor.
@@ -368,6 +370,7 @@ impl Effects {
             impacts: Vec::with_capacity(limits.impacts),
             streaks: Vec::with_capacity(limits.trails),
             trails: Vec::with_capacity(limits.trails),
+            tows: Vec::with_capacity(limits.trails),
             flashes: Vec::with_capacity(limits.flashes),
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
@@ -490,6 +493,7 @@ impl Effects {
             && self.impacts.is_empty()
             && self.streaks.is_empty()
             && self.trails.is_empty()
+            && self.tows.is_empty()
             && self.flashes.is_empty()
             && self.swings.is_empty()
     }
@@ -511,6 +515,8 @@ impl Effects {
         self.impacts.retain(|impact| impact.unit != actor);
         self.streaks.retain(|streak| streak.unit != actor);
         self.trails.retain(|trail| trail.unit != actor);
+        self.tows
+            .retain(|tow| tow.caster != actor && tow.hooked != actor);
         self.flashes.retain(|flash| flash.unit != actor);
         self.swings.retain(|swing| swing.unit != actor);
         self.fx.forget(actor);

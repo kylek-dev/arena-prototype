@@ -16,7 +16,7 @@ use crate::spell_vfx::fx::{Ctx, Fx, Run};
 use crate::spell_vfx::fx_data::At;
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, weapon_tint};
+use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, tow, weapon_tint};
 use crate::{Practice, world};
 /// Share of a swing's life its leading edge takes to cross the arc.
 const SWING_SWEEP: f32 = 0.45;
@@ -964,6 +964,10 @@ fn build_rest(
         }
         let point = unit.translation() + Vec3::Y * part.height * drawn.stature(actor);
         if let Some(moments) = &look.fx {
+            // A chain is drawn from its cast on (`tow`).
+            if moments.tows {
+                continue;
+            }
             // Streamed from the unit while it moves; the particles are the
             // trail (ADR 0130).
             let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
@@ -1005,6 +1009,9 @@ fn build_rest(
             }
         }
     }
+    tow::play(&mut effects.tows, fx, (registry, drawn), dt, |unit| {
+        fighters.get(unit)?.motion.map(|motion| motion.spell)
+    });
     effects.trails.retain_mut(|trail| {
         let look = registry.look(trail.spell);
         let Some(part) = look.parts.trail else {
@@ -1122,6 +1129,12 @@ fn build_rest(
         } else {
             (hand(&body, caster), chest(&struck, target))
         };
+        // A lash comes in at the ankles.
+        let to = if part.sweep != 0.0 {
+            target.translation() + Vec3::Y * 0.12
+        } else {
+            to
+        };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
         });
@@ -1161,6 +1174,7 @@ fn build_rest(
             to,
             arc: part.arc,
             at: t,
+            sweep: part.sweep,
         };
         let along = |t: f32| flight.point(t);
         let head = along(t);

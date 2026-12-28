@@ -412,6 +412,14 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the
 #               floor and others.
+#               "chain": iron links along the moment's line or, with `arc`
+#               and `radius`, wrapped round its point (ADR 0220). `size` is a
+#               link's length; `chain = { sag, heat, heated, throw_ms, hook }`:
+#               metres it hangs and how hot it is (0 to 1) over its life,
+#               metres from its head the heat dies over, how long it takes to
+#               fly out, and whether it ends in a hook. In a `trail` it runs
+#               from the caster's hand to the spell's target. A `projectile`
+#               with `sweep` (degrees) lashes it in along the floor.
 #   align       "path": a sprite laid on the floor along the moment's line.
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).

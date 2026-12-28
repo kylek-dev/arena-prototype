@@ -456,6 +456,7 @@ fn a_ribbon_follows_its_flights_arc_back_from_the_head() {
         from: Vec3::new(0.0, 1.0, 4.0),
         to: Vec3::new(0.0, 1.0, -4.0),
         arc: 1.5,
+        sweep: 0.0,
         at: 0.5,
     };
     let mut ctx = Ctx::at(flight.point(0.5), [Vec3::ONE; 3], 3);

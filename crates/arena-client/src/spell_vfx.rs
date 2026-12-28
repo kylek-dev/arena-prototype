@@ -61,6 +61,7 @@ pub(crate) mod registry;
 pub(crate) mod skin;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tow;
 pub(crate) mod visual_files;
 pub(crate) mod weapon_tint;
 

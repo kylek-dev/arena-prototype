@@ -14,6 +14,7 @@
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
 //! [`torn`] is a second paint for ribbons and wakes.
+pub(crate) mod chain;
 mod layers;
 #[cfg(test)]
 mod sheet_tests;
@@ -154,6 +155,9 @@ pub(crate) struct Ctx {
     /// A flight under way, whose line bends; `path` runs straight from its
     /// start to its head.
     pub flight: Option<Flight>,
+    /// The way its unit was dragged along the floor: what lies along the
+    /// moment's line there (`align = "path"`) lies along this instead.
+    pub drag: Option<(Vec3, Vec3)>,
     /// What its particle emitters' rates are multiplied by: 1, but more
     /// along a longer glowing blade (ADR 0150).
     pub density: f32,
@@ -196,12 +200,26 @@ pub(crate) struct Flight {
     pub arc: f32,
     /// Its head's share of the way, 0 to 1.
     pub at: f32,
+    /// Radians it comes in from the side by, low over the floor (a lash).
+    pub sweep: f32,
 }
 
 impl Flight {
     /// The point `t` of the way along it.
     pub(crate) fn point(&self, t: f32) -> Vec3 {
+        if self.sweep != 0.0 {
+            return self.swept(t, 1.0);
+        }
         self.from.lerp(self.to, t) + Vec3::Y * self.arc * (t * std::f32::consts::PI).sin()
+    }
+
+    /// `share` of the way out to a lash's head, `t` of the way round.
+    fn swept(&self, t: f32, share: f32) -> Vec3 {
+        let reach = Vec3::new(self.to.x - self.from.x, 0.0, self.to.z - self.from.z);
+        let out = (0.7 + 0.5 * t).min(1.0) * share;
+        let left = 1.0 - t;
+        let level = Quat::from_rotation_y(-self.sweep * left * (0.4 + 0.6 * left)) * reach * out;
+        Vec3::new(self.from.x + level.x, self.to.y, self.from.z + level.z)
     }
 }
 
@@ -238,6 +256,7 @@ impl Ctx {
             stature: 1.0,
             pin: None,
             flight: None,
+            drag: None,
             density: 1.0,
             fog: None,
             worn: None,
@@ -731,7 +750,7 @@ impl Fx {
             };
             match e.kind {
                 Kind::Particles => self.emit(registry, index, e, ctx, (t0, t1), run),
-                Kind::Sprite | Kind::Mesh | Kind::Ribbon | Kind::Light => {
+                Kind::Sprite | Kind::Mesh | Kind::Ribbon | Kind::Chain | Kind::Light => {
                     self.queue(registry, index, e, ctx, t1, run)
                 }
             }
@@ -969,11 +988,15 @@ impl Fx {
             (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
         let at = ctx.point(e.at, &registry.body) + offset;
         // A ribbon's or a scar's offset moves its whole line.
-        let shift = if e.kind == Kind::Ribbon || e.align == Align::Path {
+        let shift = if matches!(e.kind, Kind::Ribbon | Kind::Chain) || e.align == Align::Path {
             offset
         } else {
             Vec3::ZERO
         };
+        let path = ctx
+            .drag
+            .filter(|_| e.align == Align::Path)
+            .unwrap_or(ctx.path);
         let draw = Draw {
             emitter: index,
             at,
@@ -983,7 +1006,7 @@ impl Fx {
                 at
             },
             forward: ctx.forward,
-            path: (ctx.path.0 + shift, ctx.path.1 + shift),
+            path: (path.0 + shift, path.1 + shift),
             flight: ctx.flight.map(|flight| Flight {
                 from: flight.from + shift,
                 to: flight.to + shift,
@@ -1009,7 +1032,7 @@ impl Fx {
             return;
         }
         let (list, cap) = match e.kind {
-            Kind::Mesh | Kind::Ribbon => (&mut self.meshes, self.caps.1),
+            Kind::Mesh | Kind::Ribbon | Kind::Chain => (&mut self.meshes, self.caps.1),
             _ => (&mut self.sprites, self.caps.0),
         };
         let cap = if self.sparing { cap * 2 / 3 } else { cap };
@@ -1133,6 +1156,8 @@ impl Fx {
             let e = emitter(d.emitter);
             if e.kind == Kind::Ribbon {
                 ribbon(out, e, d, view, now);
+            } else if e.kind == Kind::Chain {
+                chain::draw(out, e, d, view, now);
             } else if let Some(shape) = e.mesh.and_then(|name| shapes.get(name)) {
                 mesh_effect(out, e, d, shape, view, now);
             }

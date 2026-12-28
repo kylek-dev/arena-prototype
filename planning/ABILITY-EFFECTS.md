@@ -126,6 +126,9 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Sunwarden
 
+Built 2026-12-28 as the last column says (`assets/data/visuals/sunwarden/`);
+waits for the user's look. "Draws today" is what each drew before.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Anvil Blow | 1,500; +20 resource | swept arc 110° | a hammer-face dent of heat on the victim that cools from white to black |

@@ -40,17 +40,17 @@ with the faster recipe (2026-12-13). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof that every active ability is used in 1v1 and 2v2 against the
   Nightblade. The class is playable.
-- **Looks and clips** (step e): every ability, both passives and the
-  hammer swings draw a look of their own in
-  [`assets/data/visuals/sunwarden.toml`](../../assets/data/visuals/sunwarden.toml) (hot-iron
-  hammer arcs, cold-iron chain throws with an orange edge, white-heat and
-  gold Radiant arts, a molten glow for Molten Vigil, Sun Tithe's thread
-  to the shielded ally, White Heat's white hammer glow); hammer blows and
+- **Looks and clips** (step e, redone 2026-12-28): every ability, both
+  passives and the hammer swings draw a look of their own in
+  `assets/data/visuals/sunwarden/`; see [Looks](#looks). Hammer blows and
   chain throws play the Attack clip, Radiant self arts and heals the Cast
-  clip ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  No hammer or chain model exists yet, so the Sunwarden goes empty-handed;
-  its missing clips are listed in [ART-PRODUCTION.md](../ART-PRODUCTION.md).
+  clip ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
+  the missing clips are listed in [ART-PRODUCTION.md](../ART-PRODUCTION.md).
   Pending human review.
+- **Sounds** (2026-12-28): every ability and the hammer's hit, planned in
+  `scripts/audio/plans/sunwarden.toml`
+  ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement; no
+  person has heard them yet.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (five placeholders added for
   Sun Tithe's proc and Molten Vigil's splash,
@@ -69,9 +69,27 @@ with the faster recipe (2026-12-13). What is implemented:
   the style brief ([assets/provenance/icons-sunwarden.md](../../assets/provenance/icons-sunwarden.md), Sunwarden
   icons). Pending human review.
 
-Not built: a hammer and chain model (the Sunwarden is empty-handed) and
-its own clips, and a few words that stay without a number (see Open
-questions).
+Not built: clips of its own, and a few words that stay without a number (see
+Open questions). The hammer is a model since 2026-12-27; the chain is drawn by
+the effects, only while an ability uses it.
+
+## Looks
+
+Iron, slag, chain and buried sunlight: heat that cools from white to black,
+smoke and links. No cross, no clean beam, no sweep along the hammer.
+
+| File | Looks |
+|---|---|
+| `hammer.toml` | Anvil Blow, Searbrand, Crucible Blow, Sundown |
+| `slag.toml` | Anvilfall, Slagburn |
+| `chain.toml` | Chainsweep, Chain Haul, Chainvault, Rescue Chain |
+| `arts.toml` | the other abilities, the passives and the swings, unchanged |
+
+The chain is an emitter of real links between the two bodies
+([ADR 0220](../decisions/0220-links-of-iron.md)). Chainbite, Shackle Wrap and
+Hobbling Chain still throw the old shard and could take it.
+
+The cost of a frame is measured below.
 
 ## Identity
 

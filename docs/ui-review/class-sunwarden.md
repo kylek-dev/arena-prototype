@@ -1,5 +1,15 @@
 # UI review: Sunwarden
 
+2026-12-28: **pending the user's look.** The effects of 10 abilities ([ADR 0220](../decisions/0220-links-of-iron.md); the wanted picture of each is in [planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md)) and the first sounds of the whole class. Play the Sunwarden against a bot and check, from the normal camera:
+
+- **Pressed often:** Anvil Blow's dent goes from white to black and is gone in under a second.
+- **The brands:** Searbrand's mark stays in the chest and smokes; Crucible Blow's soft armor glows for its 6 s without hiding the body; the two are told apart.
+- **Sundown:** the light goes down through the body into the floor and goes out. The heaviest blow of the kit?
+- **The chain:** Chain Haul, Chainvault and Rescue Chain join the two bodies with real links. The chain leaves the left palm; the hands do not close on it, for there is no clip for that. Chainsweep comes in low from the right and catches the ankles.
+- **What lasts:** Anvilfall's slag round the feet for the 3 s stun, Slagburn's on the body for 12 s with a flare each 2 s, Rescue Chain's links on the ally for 4 s. Each stops when the effect does.
+- **Sounds:** chosen by measurement, not heard by anyone. Hammer and chain are meant to be real iron, heavy and short, with no ring; fire and slag half magic, half crackle and hiss. Which ones are wrong?
+- **Not done:** Chainbite, Shackle Wrap and Hobbling Chain still throw the old shard; Slagskin, Molten Vigil, Hearthring, the heals and the rest keep their looks.
+
 2026-12-13: **pending human review (Lane B).** The Sunwarden's spell looks, swings and clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Sunwarden section; Phase 3 Sunwarden step e; every look proposed, palette colours only, no browns, no lights). Each of its 22 abilities, its two passives and its hammer swings draw a look of their own (`assets/data/visuals.toml`, the Sunwarden section). Where to see it: the Sunwarden is playable, so pick **Sunwarden** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=1&classes=sunwarden,sunwarden` (`sunwarden,nightblade` to watch from the other side; `team_size=2&classes=sunwarden,sunwarden,sunwarden,sunwarden` for Sun Tithe, Rescue Chain, Hearthring, Kiln Flash and the Vigil's splash with allies and several enemies). Bots play the whole kit (ADR 0126), so watching a bot Sunwarden shows every look. What to check, in both the WebGPU and WebGL2 builds:
 
 - **Swings (auto attack, forge hammer).** A short hot-iron arc (pale stone into gold) every second with a few sparks on the target, and the strike clip.
