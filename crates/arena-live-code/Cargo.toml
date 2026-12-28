@@ -1,0 +1,31 @@
+# The game with a socket for changed Rust code (ADR 0216): development only.
+# Not a member of the repository's workspace, so neither its Cargo.lock nor
+# any other build knows these dependencies. scripts/live-code.sh puts this
+# crate and the client's into a workspace of their own (target/live-code/).
+[package]
+name = "arena-live-code"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[features]
+webgl2 = ["arena-client/webgl2"]
+webgpu = ["arena-client/webgpu"]
+
+[dependencies]
+arena-client = { path = "../arena-client", default-features = false, features = ["live-code"] }
+# Not used here: dx watches only the crates named here.
+arena-map = { path = "../arena-map" }
+arena-palette = { path = "../arena-palette" }
+arena-protocol = { path = "../arena-protocol" }
+arena-sim = { path = "../arena-sim" }
+bevy = { version = "=0.20.1", default-features = false, features = ["hotpatching"] }
+# The patching itself (MIT or Apache-2.0, github.com/DioxusLabs/dioxus): the
+# version Bevy 0.20.1 asks for.
+dioxus-devtools = "=0.7.10"
+serde_json = "=1.0.157"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.122"

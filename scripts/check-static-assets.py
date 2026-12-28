@@ -37,10 +37,15 @@ class QuietHandler(SimpleHTTPRequestHandler):
 # A quick build (scripts/build-quick.sh) is for trying a change on this machine.
 if (DIST / 'pkg/QUICK').exists() and os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
     raise SystemExit('dist/ holds a quick engine build, which is never shipped: run scripts/build-web.sh')
-# The engine's line to saved data files (ADR 0210) is for development alone.
+# The engine's lines to saved data files (ADR 0210) and changed code (ADR 0216,
+# whose feature brings the first along) are for development alone.
 if os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
     engine = [path for path in (DIST / 'pkg').rglob('*.js') if 'live_data_' in path.read_text()]
     assert not engine, f'The shipped engine was built with `live-data`: {engine}'
+    engine = [path for path in (DIST / 'pkg').rglob('*.js') if 'live_code_' in path.read_text()]
+    assert not engine, f'The shipped engine takes changed code, see scripts/live-code.sh: {engine}'
+    page = [path for path in DIST.rglob('*.js') if '__live-code' in path.read_text() or '__live-data' in path.read_text()]
+    assert not page, f'The shipped page has a development module: {page}'
 
 parser = References()
 parser.feed((DIST / 'index.html').read_text())

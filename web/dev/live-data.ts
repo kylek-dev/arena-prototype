@@ -36,10 +36,18 @@ function show() {
 }
 
 let clearing = 0;
-function say(text: string, stay = false) {
+export function say(text: string, stay = false) {
   note = text;
   clearTimeout(clearing);
   if (!stay) clearing = window.setTimeout(() => say("", true), 4000);
+  show();
+}
+
+/** Something wrong that stays until it is put right (`why` undefined). */
+export function fault(what: string, why?: string) {
+  if (why === undefined) wrong.delete(what);
+  else wrong.set(what, why);
+  if (why !== undefined) note = "";
   show();
 }
 

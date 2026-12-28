@@ -128,18 +128,24 @@ test('the shipped page has none of it', async () => {
   });
   const code = output.map((file) => file.code ?? '').join('\n');
   assert.match(code, /assets\/character\.json/, 'the loader is there');
-  assert.doesNotMatch(code, /live-data|liveData/);
+  assert.doesNotMatch(code, /live-data|liveData|live-code|liveCode/);
 });
 
 test('the shipped engine is built without it', async () => {
   const manifest = await readFile(path.join(repository, 'crates/arena-client/Cargo.toml'), 'utf8');
   assert.match(manifest, /^default = \["webgl2"\]$/m);
   assert.match(manifest, /^live-data = \[\]$/m);
-  // Nothing turns it on by the way.
-  assert.equal(manifest.match(/"live-data"/g), null);
+  // Nothing turns it on by the way but the engine that takes changed code,
+  // which is a program of its own (ADR 0216).
+  assert.match(manifest, /^live-code = \["live-data"\]$/m);
+  assert.equal(manifest.match(/"live-data"/g).length, 1);
+  assert.equal(manifest.match(/"live-code"/g), null);
   // Nor the module over it, which only passes it on.
   const module = await readFile(path.join(repository, 'crates/arena-web/Cargo.toml'), 'utf8');
   assert.match(module, /^default = \["webgl2"\]$/m);
   assert.match(module, /^live-data = \["arena-client\/live-data"\]$/m);
   assert.equal(module.match(/live-data"/g).length, 1);
+  assert.doesNotMatch(module, /live-code/);
+  const workspace = await readFile(path.join(repository, 'Cargo.toml'), 'utf8');
+  assert.match(workspace, /^exclude = \["crates\/arena-live-code"\]$/m);
 });

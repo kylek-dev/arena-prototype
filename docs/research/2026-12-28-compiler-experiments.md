@@ -155,6 +155,8 @@ loop gains nothing. It could halve a cold Clippy run.
 
 ## Hot patching
 
+Made a tool since: [ADR 0216](../decisions/0216-rust-code-taken-while-the-game-runs.md).
+
 Bevy 0.20.1 has a `hotpatching` feature built on Dioxus's `subsecond`. From the
 sources:
 
