@@ -24,7 +24,7 @@ trap 'rm -rf "$logs"' EXIT
 ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh >"$logs/art" 2>&1 &
 art=$!
 # Types are checked by `npm run typecheck`, not on every try.
-npx vite build --logLevel error >"$logs/page" 2>&1 &
+npx vite build --mode quick --logLevel error >"$logs/page" 2>&1 &
 page=$!
 status=0
 if [[ "$engine" == 1 ]]; then

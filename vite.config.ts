@@ -3,7 +3,7 @@ import { fontLicences } from "./scripts/font-licences.mjs";
 import { infusionLabServer } from "./scripts/infusion-lab-server.mjs";
 import { mapEditorServer } from "./scripts/map-editor-server.mjs";
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   root: "web",
   // Local-only map loading and saving for the in-game editor (dev/preview),
   // and the infusion lab when its script starts it (dev).
@@ -15,7 +15,7 @@ export default defineConfig({
     emptyOutDir: true,
     // Hundreds of megabytes of art: a quick build links them in instead
     // (scripts/build-quick.sh).
-    copyPublicDir: process.env.ARENA_WEB_PROFILE !== "quick",
+    copyPublicDir: mode !== "quick",
     rollupOptions: {
       // The game, and the privacy notice that Play online links to.
       // Relative to the package root, where npm runs every script.
@@ -42,4 +42,4 @@ export default defineConfig({
     // Preview uses the same proxy.
     proxy: { "/api": { target: "http://127.0.0.1:8090", ws: true } },
   },
-});
+}));
