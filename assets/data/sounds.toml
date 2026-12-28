@@ -166,10 +166,10 @@ pause_ms = 120
 "sweeping-cut/hit-1" = { length_ms = 488 }
 "crowd-pleaser/hit-3" = { length_ms = 1059 }
 "millwheel/hit-2" = { length_ms = 499 }
-"decapitate/hit-1" = { length_ms = 1329 }
+"decapitate/hit-1" = { length_ms = 1331 }
 "pommel-crack/hit-2" = { length_ms = 567 }
 "skull-ringer/hit-1" = { length_ms = 1215 }
-"heel-cutter/hit-1" = { length_ms = 570 }
+"heel-cutter/hit-1" = { length_ms = 635 }
 "broadside/release-3" = { length_ms = 1098 }
 "headlong/release-3" = { length_ms = 1048 }
 "vaulting-strike/release-1" = { length_ms = 543 }
@@ -964,14 +964,14 @@ layers = [
   { sounds = ["millwheel/hit-2"], gain = 0.47, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# decapitate, version 1 (chosen by measurement, not yet heard by the user).
+# decapitate, version 1 (the agent's pick among the well measured, not yet heard by the user).
 [spells.decapitate.hit]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["decapitate/hit-1"], gain = 0.72, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["decapitate/hit-1"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
 ]
 
 # pommel-crack, version 2 (chosen by measurement, not yet heard by the user).
@@ -1001,7 +1001,7 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["heel-cutter/hit-1"], gain = 0.35, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["heel-cutter/hit-1"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
 ]
 
 # broadside, version 3 (chosen by measurement, not yet heard by the user).

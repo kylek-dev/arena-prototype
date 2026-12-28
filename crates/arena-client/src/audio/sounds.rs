@@ -320,7 +320,12 @@ fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
             let none = leaves.iter().all(|effect| effect.aura_duration().is_none());
             (none, "lays no aura")
         }
-        Kind::GroundOpen | Kind::GroundEnd => {
+        // A marker alone ends as its blow lands (Vaulting Strike).
+        Kind::GroundEnd => {
+            let marks = def.area.as_ref().is_some_and(|area| area.lingers());
+            (!marks, "has no lasting area")
+        }
+        Kind::GroundOpen => {
             let zone = def.area.as_ref().and_then(|area| area.zone.as_ref());
             (zone.is_none(), "has no lasting area")
         }

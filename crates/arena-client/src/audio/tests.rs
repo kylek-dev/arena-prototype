@@ -844,6 +844,8 @@ fn a_cue_for_a_moment_its_ability_never_has_is_refused() {
     for (key, wanted) in [
         ("spells.stretched_mile.leave", "neither teleports nor swaps"),
         ("spells.unthread.ground_open", "has no lasting area"),
+        ("spells.unthread.ground_end", "has no lasting area"),
+        ("spells.vaulting_strike.ground_open", "has no lasting area"),
         ("spells.misplace.aura_end", ""),
         ("spells.pare_away.aura_start", "lays no aura"),
         ("spells.misplace.flare", "makes no anchor flare"),

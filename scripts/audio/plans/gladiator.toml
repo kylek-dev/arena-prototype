@@ -10,7 +10,7 @@ budget = 4000  # the user's cap for the class, retakes included, 2026-12-28
 louder_db = -1.5
 weight = "small"
 seconds = 0.8
-frame = [6, 40, 74]
+frame = [5, 95]
 prompts = [
   "A heavy two-handed greatsword chopping into a padded leather coat on a body: a short dense thud with the edge biting in.",
   "A heavy two-handed greatsword chopping into a padded leather coat on a body: a short dense thud with the edge biting in.",

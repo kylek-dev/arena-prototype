@@ -469,7 +469,7 @@ onset = true
 take = "millwheel/hit-2.mp3"
 onset = true
 
-# decapitate: version 1, chosen by measurement, not yet heard by the user.
+# decapitate: version 1, the agent's pick among the well measured, not yet heard by the user.
 [sounds."decapitate/hit-1"]
 take = "decapitate/hit-1.mp3"
 onset = true
