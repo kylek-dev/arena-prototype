@@ -9205,5 +9205,4 @@ fn validate_trigger(
 }
 
 #[cfg(test)]
-#[path = "data_tests.rs"]
 mod tests;

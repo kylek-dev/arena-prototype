@@ -15,10 +15,10 @@ const FIXTURE_PATHS: [&str; 2] = [
 ];
 
 /// The fixture's text: the rules file, then the class files.
-const FIXTURE_COMBAT: &str = include_str!("../tests/fixtures/combat-data-0.2/combat.toml");
+const FIXTURE_COMBAT: &str = include_str!("../../tests/fixtures/combat-data-0.2/combat.toml");
 const FIXTURE_CLASSES: [&str; 2] = [
-    include_str!("../tests/fixtures/combat-data-0.2/classes/plaguedoctor.toml"),
-    include_str!("../tests/fixtures/combat-data-0.2/classes/test.toml"),
+    include_str!("../../tests/fixtures/combat-data-0.2/classes/plaguedoctor.toml"),
+    include_str!("../../tests/fixtures/combat-data-0.2/classes/test.toml"),
 ];
 
 /// The fixture, parsed.
@@ -8453,7 +8453,7 @@ fn the_gladiator_guide_matches_its_data() {
 /// The Gladiator's kit file (Phase 3a): the abilities and passives named
 /// under `## Abilities` and `## Passives` in docs/classes/gladiator.md
 /// (each a `###` heading followed by its `**Category:**`).
-const GLADIATOR_KIT: &str = include_str!("../../../docs/classes/gladiator.md");
+const GLADIATOR_KIT: &str = include_str!("../../../../docs/classes/gladiator.md");
 
 /// The names of a kit file's abilities (`## Abilities`) and passives
 /// (`## Passives`), in order.
@@ -8559,7 +8559,7 @@ fn the_gladiator_data_holds_its_kit_file() {
 }
 
 /// The Nightblade's kit file (Phase 3a).
-const NIGHTBLADE_KIT: &str = include_str!("../../../docs/classes/nightblade.md");
+const NIGHTBLADE_KIT: &str = include_str!("../../../../docs/classes/nightblade.md");
 
 /// The Nightblade's data holds every ability and passive of its kit file
 /// by name and nothing else (Phase 3 step a), and carries the user's
@@ -8922,7 +8922,7 @@ fn the_nightblade_guide_matches_its_data() {
     }
 }
 
-const SUNWARDEN_KIT: &str = include_str!("../../../docs/classes/sunwarden.md");
+const SUNWARDEN_KIT: &str = include_str!("../../../../docs/classes/sunwarden.md");
 
 /// The Sunwarden's guide (ADR 0124, step f) against its data: every Zeal
 /// gain its Resource line lists, the decay, the opener's Zeal, the burst's
@@ -9282,7 +9282,7 @@ fn the_sunwarden_data_holds_its_kit_file() {
     assert!(file.guide.checked);
 }
 
-const NECROMANCER_KIT: &str = include_str!("../../../docs/classes/necromancer.md");
+const NECROMANCER_KIT: &str = include_str!("../../../../docs/classes/necromancer.md");
 
 /// The Necromancer's data holds every ability and passive of its kit file
 /// by name and nothing else (Phase 3 step a), in the kit file's order, and
@@ -9456,7 +9456,7 @@ fn the_necromancer_data_holds_its_kit_file() {
 }
 
 /// The Riftcaller's kit file (Phase 3a).
-const RIFTCALLER_KIT: &str = include_str!("../../../docs/classes/riftcaller.md");
+const RIFTCALLER_KIT: &str = include_str!("../../../../docs/classes/riftcaller.md");
 
 /// The Riftcaller's data holds every ability and passive of its kit file
 /// by name and nothing else: Arcane or Rift, an icon and a tooltip each,
@@ -9644,7 +9644,7 @@ fn the_riftcaller_data_holds_its_kit_file() {
 }
 
 /// The Bloodbinder's kit file (Phase 3a).
-const BLOODBINDER_KIT: &str = include_str!("../../../docs/classes/bloodbinder.md");
+const BLOODBINDER_KIT: &str = include_str!("../../../../docs/classes/bloodbinder.md");
 
 /// The Bloodbinder's data holds every ability and passive of its kit file
 /// by name and nothing else (Phase 3 slice 1): an icon and a tooltip each,
@@ -9875,7 +9875,7 @@ fn the_bloodbinder_data_holds_its_kit_file() {
 }
 
 /// The Tidesinger's kit file (Phase 3a).
-const TIDESINGER_KIT: &str = include_str!("../../../docs/classes/tidesinger.md");
+const TIDESINGER_KIT: &str = include_str!("../../../../docs/classes/tidesinger.md");
 
 /// The Tidesinger's data holds every ability and passive of its kit file
 /// by name and nothing else (Phase 3 slice 1): an icon and a tooltip each,
@@ -11476,7 +11476,7 @@ fn the_tidesinger_guide_matches_its_data() {
 }
 
 /// The Wildkeeper's kit file (Phase 3a).
-const WILDKEEPER_KIT: &str = include_str!("../../../docs/classes/wildkeeper.md");
+const WILDKEEPER_KIT: &str = include_str!("../../../../docs/classes/wildkeeper.md");
 
 /// The Wildkeeper's data holds every ability and passive of its kit file
 /// by name and nothing else: Nature or Beast (the hound commands), an icon
@@ -11593,7 +11593,7 @@ fn the_wildkeeper_data_holds_its_kit_file() {
 fn wildkeeper_with(from: &str, to: &str) -> Result<CombatData, Vec<String>> {
     let path = "assets/data/classes/wildkeeper.toml";
     let edited = edit(
-        include_str!("../../../assets/data/classes/wildkeeper.toml"),
+        include_str!("../../../../assets/data/classes/wildkeeper.toml"),
         from,
         to,
     );

@@ -13887,173 +13887,129 @@ mod tests {
     const GOLDEN_STATE_HASH: u64 = 17_826_154_611_072_404_010;
 }
 
-#[path = "arena_zones.rs"]
 mod zone_step;
 
-#[path = "arena_anchors.rs"]
 mod anchor_step;
 
-#[path = "arena_procs.rs"]
 mod proc_step;
 
-#[path = "arena_spread.rs"]
 mod spread_step;
 
-#[path = "arena_sandbox.rs"]
 pub mod sandbox;
 
-#[path = "arena_preview.rs"]
 mod preview;
 pub use preview::Preview;
 
 #[cfg(test)]
-#[path = "arena_sandbox_tests.rs"]
 mod sandbox_tests;
 
 #[cfg(test)]
-#[path = "arena_effects_tests.rs"]
 mod effects_tests;
 
 #[cfg(test)]
-#[path = "arena_spread_tests.rs"]
 mod spread_tests;
 
 #[cfg(test)]
-#[path = "arena_events_tests.rs"]
 mod events_tests;
 
 #[cfg(test)]
-#[path = "arena_mechanics_tests.rs"]
 mod mechanics_tests;
 
 #[cfg(test)]
-#[path = "arena_auto_attack_tests.rs"]
 mod auto_attack_tests;
 
 #[cfg(test)]
-#[path = "arena_area_tests.rs"]
 mod area_tests;
 
 #[cfg(test)]
-#[path = "arena_ground_tests.rs"]
 mod ground_tests;
 
 #[cfg(test)]
-#[path = "arena_zone_tests.rs"]
 mod zone_tests;
 
 #[cfg(test)]
-#[path = "arena_shield_tests.rs"]
 mod shield_tests;
 
 #[cfg(test)]
-#[path = "arena_immunity_tests.rs"]
 mod immunity_tests;
 
 #[cfg(test)]
-#[path = "arena_dispel_tests.rs"]
 mod dispel_tests;
 
 #[cfg(test)]
-#[path = "arena_movement_tests.rs"]
 mod movement_tests;
 
 #[cfg(test)]
-#[path = "arena_ledge_tests.rs"]
 mod ledge_tests;
 
 #[cfg(test)]
-#[path = "arena_school_tests.rs"]
 mod school_tests;
 
 #[cfg(test)]
-#[path = "arena_regen_tests.rs"]
 mod regen_tests;
 
 #[cfg(test)]
-#[path = "arena_resource_tests.rs"]
 mod resource_tests;
 
 #[cfg(test)]
-#[path = "arena_summon_tests.rs"]
 mod summon_tests;
 
 #[cfg(test)]
-#[path = "arena_companion_tests.rs"]
 mod companion_tests;
 
 #[cfg(test)]
-#[path = "arena_stealth_tests.rs"]
 mod stealth_tests;
 
 #[cfg(test)]
-#[path = "arena_link_tests.rs"]
 mod link_tests;
 
 #[cfg(test)]
-#[path = "arena_proc_tests.rs"]
 mod proc_tests;
 
 #[cfg(test)]
-#[path = "arena_channel_tests.rs"]
 mod channel_tests;
 
 #[cfg(test)]
-#[path = "arena_anchor_tests.rs"]
 mod anchor_tests;
 
 #[cfg(test)]
-#[path = "arena_control_tests.rs"]
 mod control_tests;
 
 #[cfg(test)]
-#[path = "arena_preparation_tests.rs"]
 mod preparation_tests;
 
 #[cfg(test)]
-#[path = "arena_gladiator_tests.rs"]
 mod gladiator_tests;
 
 #[cfg(test)]
-#[path = "arena_nightblade_tests.rs"]
 mod nightblade_tests;
 
 #[cfg(test)]
-#[path = "arena_sunwarden_tests.rs"]
 mod sunwarden_tests;
 
 #[cfg(test)]
-#[path = "arena_necromancer_tests.rs"]
 mod necromancer_tests;
 
 #[cfg(test)]
-#[path = "arena_plaguedoctor_tests.rs"]
 mod plaguedoctor_tests;
 
 #[cfg(test)]
-#[path = "arena_riftcaller_tests.rs"]
 mod riftcaller_tests;
 
 #[cfg(test)]
-#[path = "arena_bloodbinder_tests.rs"]
 mod bloodbinder_tests;
 
 #[cfg(test)]
-#[path = "arena_tidesinger_tests.rs"]
 mod tidesinger_tests;
 
 #[cfg(test)]
-#[path = "arena_wildkeeper_tests.rs"]
 mod wildkeeper_tests;
 
 #[cfg(test)]
-#[path = "arena_class_change_tests.rs"]
 mod class_change_tests;
 
 #[cfg(test)]
-#[path = "arena_cancel_tests.rs"]
 mod cancel_tests;
 
 #[cfg(test)]
-#[path = "arena_stat_tests.rs"]
 mod stat_tests;
