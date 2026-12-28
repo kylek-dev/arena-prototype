@@ -24,8 +24,11 @@ The client reads all three from what the server already sends. The protocol and 
 
 A unit's `trail` also runs along the way the unit goes. It used to run the way the unit faces, which is wrong for one that is shoved.
 
+An area that only marks a place until its blow lands (Vaulting Strike) may have a `ground_end` sound, as it already had a look for that moment ([ADR 0135](0135-game-audio.md)).
+
 ## Limits
 
 - `shield_broken` means any absorb that ended on the target in that tick. If another fighter's blow drains a shield in the very tick Guardbreaker lands, Guardbreaker shows the plates.
+- Sounds do not know what a blow found. A broken shield, a broken floor and a stopped cast are only seen; an interrupt has its shared sound.
 - A blow that travels as a projectile finds nothing on arrival. No such ability asks for it yet.
 - The effects lab (`arena-proclab --vfx-lab`) seats the enemy stunned, shielded or casting for an ability that asks for it. `--plain` films it without.
