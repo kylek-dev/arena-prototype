@@ -25,6 +25,9 @@ credits were spent on the models. The shirt, jacket, pants, boots and gloves are
 - **Reference only:** the design's picture (`~/pitborn-art/gear/nightblade-set/set-1-final-mask.png`) stays outside Git.
   Lines and widths were read off it by hand.
 
+`icons/armor/*-256.webp`: the pictures of these pieces at the mirror, rendered from the GLB files above in Blender
+(`scripts/gear/icons.py`, `scripts/gear/pack_icons.py`). No other source, no generation, no credits.
+
 ## Spell sounds (2026-12-17, not in this repository)
 
 The sounds that `assets/data/sounds.toml` names

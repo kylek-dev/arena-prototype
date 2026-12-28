@@ -36,6 +36,7 @@ import { enterGame } from "../../runtime/hub";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
 import { ancestryNames, bodyNames, describe, optionName, variantName } from "./labels";
+import { ArmorSlots } from "./ArmorSlots";
 import "./customizer.css";
 
 type Tab = "body" | "head" | "outfit";
@@ -323,18 +324,16 @@ function HeadTab({ kit, look, set }: TabProps) {
 
 function OutfitTab({ kit, look, set }: TabProps) {
   const slots = outfitSlots.filter((slot) => kit.groups[slot]);
-  if (!slots.length)
-    return (
-      <Section>
-        <p className="customizer-note">No outfits for this ancestry yet.</p>
-      </Section>
-    );
+  const armor = <ArmorSlots kit={kit} look={look} set={set} />;
+  // The finished kits wear armor; only the older ones have outfits of their own.
+  if (!slots.length) return armor;
   const sets = unique(
     slots.flatMap((slot) => kit.groups[slot].map((o) => o.id)).filter((id) => id !== "none"),
   );
   const variants = sets.filter((name) => (kit.materials[name]?.variants?.length ?? 0) > 1);
   return (
     <Section>
+      {armor}
       <div className="customizer-sets">
         {sets.map((name) => (
           <Button
@@ -561,7 +560,9 @@ export function Customizer() {
             className="action-button"
             variant="surface"
             color="gray"
-            onClick={() => updateAppearance(randomAppearance(kits))}
+            onClick={() =>
+              updateAppearance({ ...randomAppearance(kits), hiddenArmor: look.hiddenArmor })
+            }
           >
             Randomize
           </Button>

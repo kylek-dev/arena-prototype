@@ -129,7 +129,7 @@ Without an account or Materials, to try one on your own fighter in practice, add
 
 ## Armor on trial
 
-No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator`; the Nightblade's, Hushed Hide, is `?gear=nightblade` and fits only the human female so far ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR` to the same. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`.
+No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator`; the Nightblade's, Hushed Hide, is `?gear=nightblade` and fits only the human female so far ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR` to the same. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. A player hides slots at the mirror (Appearance, tab Outfit); `/dev/mirror.html?gear=gladiator&hide=head` in `npm run dev` shows that window alone. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`.
 
 ## Inventory, bags and the Character window
 
