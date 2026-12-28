@@ -3,8 +3,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/unit/*.test.mjs && vitest run",
+    "test": "npm run test:input && npm run test:web",
     "test:input": "node --test tests/unit/*.test.mjs",
+    "test:web": "vitest run",
     "test:watch": "node scripts/watch-tests.mjs",
     "test:input:watch": "node --test --watch tests/unit/*.test.mjs",
     "typecheck": "tsc --noEmit",
