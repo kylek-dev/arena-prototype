@@ -20,17 +20,28 @@ def shell():
     finally:
         _wraps.END = keep
 
-    def turns(p):
-        a = np.arctan2(p[:, 0] - h[0], -(p[:, 1] - h[1]))
-        z = ((p - h) @ d + .010 * np.sin(a + .8)) / .021
-        return .0018 * (1 - np.abs(2 * (z % 1) - 1))
-    return s.fold(turns), h, d
+    return s.fold(lambda p: .0018 * (1 - np.abs(2 * (turn(p, h, d) % 1) - 1))), h, d
+
+
+def turn(p, h, d):
+    """Which turn of the band a point lies on, counted up the hand."""
+    a = np.arctan2(p[:, 0] - h[0], -(p[:, 1] - h[1]))
+    return ((p - h) @ d + .010 * np.sin(a + .8)) / .021
+
+
+def band(p, n, h, d):
+    t = (turn(p, h, d) + .04 * noise(p, .02, 551)) % 1
+    x = np.minimum(t, 1 - t) * .021                                      # metres from where one turn ends on the next
+    g = np.exp(-(x / .0011) ** 2)
+    e, c = hide_relief(552, .7, .030, edge=0)(p, n, x)
+    return e - .0014 * g + .0008 * smooth(t, .95, .55), dict(edge=np.clip(c["edge"] + np.exp(-((x - .0025) / .0016) ** 2) * (t < .5), 0, 1), pull=np.clip(c["pull"] + g, 0, 1), hole=0 * e)
 
 
 def parts(dense, b):
     s, h, d = shell()
     if dense:
-        raise NotImplementedError
+        q = s.dense("wrap", LEATHER, lambda p, n: band(p, n, h, d), 4)
+        return [q] + mirrored([q])
     out = [_gloves.thinned(s, 1100).part("wrap", LEATHER, tuck=.0012)]
     out[0] = held(out[0], {"lowerarm_l": 1.}, lambda p: smooth(-((p - h) @ d), .004, .024))
     return out + mirrored(out)

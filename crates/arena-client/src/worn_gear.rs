@@ -105,9 +105,10 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 2] = [
+const SETS: [(&str, &[&str]); 3] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
+    ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
 ];
 
 /// One piece of a set.

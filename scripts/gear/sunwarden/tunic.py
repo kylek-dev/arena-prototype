@@ -1,5 +1,6 @@
 """The shirt: ash gray wool with a round neck, its sleeves full to the elbow and gathered into the bracers."""
 from base import *
+import reliefs
 import shirt as _shirt
 from undershirt import along
 
@@ -29,18 +30,28 @@ def shell():
     return s.fold(lambda p: 1.1 * f(p)[0] * (1 - smooth(down(p), .030, .055)) * (1 - np.exp(-((on(p) - STRAP) / .022) ** 2)))
 
 
+def relief(b):
+    big = _shirt.relief(b)
+
+    def f(p, n):
+        h, a = big(p, n)
+        g, c = reliefs.wool(p, n)
+        return h + .6 * g, dict(edge=np.clip(.8 * a["edge"] + .5 * c["edge"], 0, 1), pull=np.clip(a["pull"] + c["pull"], 0, 1), hole=0 * g)
+    return f
+
+
 def parts(dense, b):
     s = shell()
-    if dense:
-        raise NotImplementedError
-    out = [s.part("shirt", CLOTH)]
+    out = [s.dense("shirt", CLOTH, relief(b), 4) if dense else s.part("shirt", CLOTH)]
     for i, r in enumerate(s.rims()):
         if s.v[r][:, 2].mean() > 1.45:
             q = bind_edge("neck", s, r, dense, .010, .0012)
             q.mat = CLOTH
             out.append(skinned(q, b, ["Body_Neck", "Body_Chest"]))
+    if dense:
+        return out
     import cowl
-    p = covered(out[0], {1: lambda p: (np.abs(p[:, 0]) < .20) & (p[:, 2] < 1.30) | (np.abs(p[:, 0]) < .162) & (p[:, 2] < 1.40) | (np.abs(p[:, 0]) < .105) & (p[:, 2] < 1.484), 2: lambda p: p[:, 2] > cowl.coif_low(p) + .005})
+    p = covered(out[0], {1: lambda p: (np.abs(p[:, 0]) < .20) & (p[:, 2] < 1.30) | (np.abs(p[:, 0]) < .162) & (p[:, 2] < 1.40) | (np.abs(p[:, 0]) < .105) & (p[:, 2] < 1.484), 2: lambda p: p[:, 2] > cowl.coif_low(p) - .006})
     for q in out[1:]:
         covered(q, {2: lambda p: p[:, 2] > 0})
     g = smooth(np.abs(p.v[:, 0]), .200, .165)

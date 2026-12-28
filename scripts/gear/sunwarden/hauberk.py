@@ -1,12 +1,13 @@
 """The chest: a sleeveless coat of soot-dark mail to the middle of the thigh, a mail collar over the shoulders, and over
 the coat the burnt orange tabard with its black sun, front and back."""
 from base import *
+import reliefs
 
-from scipy.ndimage import gaussian_filter, map_coordinates
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
 HIDES = {"body": ["Body_Chest with:shirt"], "tunic": [":1"], "breeches": [":1"]}
-TELLS = {"behind": .075}                         # how far the hammer on her back stands off it
+TELLS = {"behind": .025}                         # how far the hammer on her back stands off it
 
 
 @lru_cache(None)
@@ -85,15 +86,22 @@ def under_mantle(p, margin=.020):
     return (up - lo) * r > margin
 
 
-def mantle_parts(b):
-    n, rows = 60, 9
+def bound_edge(P, n, *_):
+    h, a = strap_relief(P, n, np.full(P.shape[:2], .02))
+    st = np.exp(-((np.arange(P.shape[1]) / P.shape[1] - .02) / .025) ** 2) * np.ones(P.shape[:2])       # sewn on along its upper side
+    return h - .0005 * st, dict(edge=np.clip(.35 + fbm(P, .03, 531, 3), 0, 1), pull=.6 * st, hole=0 * h)
+
+
+def mantle_parts(b, dense=False):
+    n, rows = (900, 160) if dense else (60, 9)
     a = np.linspace(-np.pi, np.pi, n, endpoint=False)
     _, lo, hi = mantle()
     g = lambda q: np.interp((a + np.pi) / (2 * np.pi) * NA, np.arange(NA + 1), np.r_[q, q[:1]])
     lo, hi = g(lo), g(hi)
     y = np.linspace(0, 1, rows)[:, None]
     P = mantle_at(a[None], lo + (hi - lo) * y)
-    I = mantle_at(a[None], lo + (hi - lo) * y[:3], -.0042)
+    in_ = np.linspace(0, .25, 3)[:, None]
+    I = mantle_at(a[None], lo + (hi - lo) * in_, -.0042)
     m = k.Mesh()
     o, i = m.add(P).reshape(rows, n), m.add(I).reshape(3, n)
     ring = lambda q, L: np.stack(np.meshgrid(np.linspace(0, 1.05, n + 1), L), -1)
@@ -108,13 +116,20 @@ def mantle_parts(b):
     # its hem behind, bound in leather; in front the last row of rings is the edge
     from helmet import loop_bar
     sec = np.array([(.0120, .0006), (.0105, .0022), (-.0016, .0014), (-.0016, -.0056), (.0080, -.0056)])
+    if dense:                                                           # the same section, its corners rounded
+        t = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[sec, sec[:1]], axis=0), axis=1))]
+        sec = np.stack([gaussian_filter1d(np.interp(np.linspace(0, t[-1], 40, endpoint=False), t, np.r_[sec, sec[:1]][:, c]), 1.0, mode="wrap") for c in (0, 1)], 1)
     r = np.linalg.norm(P[0] - MID, axis=1)
     Q = np.stack([mantle_at(a, lo + x / r, y_) for x, y_ in sec], 1)
-    e = loop_bar("collar_edge", Q, sec, False, 3, mat=LEATHER)
+    e = loop_bar("collar_edge", Q, sec, dense, 1 if dense else 3, mat=LEATHER, relief=bound_edge)
     e = without(e, lambda p: p[:, 1] < .020)
     out = [face, e]
-    for p in out:
-        p.carry = b.carry(p.v, SLEEVED, near=90, keep=4)
+    for p in [] if dense else out:
+        # along its edge it goes with the tabard under it, higher up with her shoulders
+        _, up, r, low = seen(p.v)
+        x = smooth((up - low) * r, .055, .010)
+        own, robe_ = b.carry(p.v, SLEEVED, near=90, keep=4), trunk_ride(p.v)
+        p.carry = {n: own.get(n, 0) * (1 - x) + robe_.get(n, 0) * x for n in set(own) | set(robe_)}
     return out
 
 
@@ -141,6 +156,13 @@ def beneath():
     return test
 
 
+def under_tabard(p):
+    """The skirt's front and back under the tabard, which swing with it."""
+    x, z = np.abs(p[:, 0]), p[:, 2]
+    wide = np.where(p[:, 1] > .045, np.interp(z, [.60, .84, 1.04], [.166, .146, .128]), np.interp(z, [.59, .85, 1.04], [.140, .134, .126]))
+    return x < wide - .022
+
+
 def without(part, gone):
     """The part less the faces whose corners all lie where `gone` says."""
     keep = ~gone(part.v)[part.f].all(1)
@@ -151,23 +173,20 @@ def without(part, gone):
 def parts(dense, b):
     out = []
     s, f = shell(), fall()
-    if dense:
-        raise NotImplementedError
-    m = s.part("mail", MAIL)
-    out.append(robed(without(m, beneath())))
+    out.append(s.dense("mail", MAIL, reliefs.EVEN, 3) if dense else robed(without(s.part("mail", MAIL), beneath())))
     ring = lambda x: np.c_[2 * np.pi * np.asarray(x, float) * f.R, np.full(np.shape(x), (1.102 + HEM) / 2)]
     skirt = ribbon("mail_skirt", f, ring, 1.102 - HEM, dense, MAIL, lambda x, y: skirt_off(2 * np.pi * x * f.R, (1.102 + HEM) / 2 + y * (1.102 - HEM) / 2),
-                   thick=.0030, low=40, across=9, closed=True, pieces=2)
-    out.append(robed(skirt))
+                   thick=.0030, low=40, across=9, closed=True, pieces=2, relief=reliefs.EVEN)
+    out.append(robed(skirt if dense else without(skirt, under_tabard)))
     for i, r in enumerate(s.rims()):
         if abs(s.v[r][:, 0].mean()) > .1:
             q = bind_edge(f"armhole_{i}", s, r, dense, .012, .0014)
             q.mat = LEATHER
             out.append(robed(q))
-    out += mantle_parts(b)
+    out += mantle_parts(b, dense)
     g = robe()
     for n, o, back in (("tabard", FRONT, False), ("tabard_back", BACK, True)):
         o = g.trace(o, back)
-        r = [.004] * len(o)
-        out.append(robed(without(panel(n, g, o, dense, TABARD, tabard_off, thick=.0022, r=0, step=.019, inner=.35), lambda p: under_mantle(p, .013))))
+        wide = .183 / abs(np.diff(g.trace([(-9, 118), (9, 118)], back)[:, 0])[0])          # as wide on the sheet as it is
+        out.append(robed(without(panel(n, g, o, dense, TABARD, tabard_off, thick=.0022, r=0, step=.019, inner=.35, uv=lambda q, w=wide: q * [w, 1], relief=reliefs.tabard(back)), lambda p: under_mantle(p, .013))))
     return out

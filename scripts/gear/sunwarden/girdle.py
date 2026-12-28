@@ -17,7 +17,7 @@ def parts(dense, b):
         on = np.where(np.abs(w.at(u, v, 0 * np.asarray(u, float))[..., 0]) < .135, 1, .15)          # the tabard is not at her sides
         return np.maximum(BELTED, g.w.r(TOPZ - v, a) + on * hauberk.tabard_off(a * g.R, v) + .0034 - w.w.r(1.20 - v, a))
     ring = lambda x: np.c_[2 * np.pi * np.asarray(x, float) * w.R, GRIP + .004 * np.cos(2 * np.pi * np.asarray(x, float))]
-    out = [ribbon("belt", w, ring, HIGH, dense, LEATHER, lambda x, y: face(2 * np.pi * x * w.R, GRIP + .004 * np.cos(2 * np.pi * x) + y * HIGH / 2), thick=.0036, low=40, across=4, closed=True, pieces=3)]
+    out = [ribbon("belt", w, ring, HIGH, dense, LEATHER, lambda x, y: face(2 * np.pi * x * w.R, GRIP + .004 * np.cos(2 * np.pi * x) + y * HIGH / 2), thick=.0036, low=40, across=4, closed=True, pieces=3, relief=strap_relief)]
     # its end, laid over in front
     u = w.by_x(np.array([-.022, .024]), np.array([GRIP, GRIP]))
     out.append(panel("belt_end", w, [(u[0], GRIP - .030), (u[1], GRIP - .034), (u[1], GRIP + .040), (u[0], GRIP + .036), (u[0] - .012, GRIP + .004)], dense, LEATHER,

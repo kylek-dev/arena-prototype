@@ -1,6 +1,8 @@
 """The shoulders, uneven on purpose: on her right a steel dome with a high ridge and two plates, on her left one cap of
 brown leather. Both follow the arm by shares (follow.json, ADR 0208); a strap round each arm holds them."""
 from base import *
+import marks
+import reliefs
 import mantle as _mantle
 from tunic import STRAP
 
@@ -8,7 +10,7 @@ HERE_ = os.path.join(HERE, "..", "pitwarden")
 sys.path.append(HERE_)
 import design as d
 
-HIDES = {}
+HIDES = {"tunic": [":3"], "hauberk": [":1"]}                                 # what cover.py found them to hide in every clip
 PLATES = ["steel_dome", "steel_plate_1", "steel_plate_2"]
 # each bow's highest line (x out, z up), alpha, h, w, reach to the front and the back
 _b = np.array([[x - h * np.sin(a), z - h * np.cos(a), a, h, w, f, r] for x, z, a, h, w, f, r in [
@@ -30,8 +32,11 @@ def steel(dense):
     out = []
 
     def one(name, sheet, r, c, ri, sides, joint, shown=None):
-        a = k.plate(name, sheet, r, c, inner_rows=ri, shown=shown, mat=STEEL)
-        e = k.rim(name + "_rim", sheet, sides, r if len(sides) == 4 or dense else r[1:], c, d.CORNER_LOW, mat=RIM, pieces=3)
+        if dense:
+            r, c, ri = lin(300) if name == "dome" else lin(150), lin(480), lin(40)
+        a = k.plate(name, sheet, r, c, inner_rows=ri, shown=shown, mat=STEEL, relief=marks.steel_relief(31 + len(name) + len(out), 16) if dense else None)
+        e = k.rim(name + "_rim", sheet, sides, r if len(sides) == 4 or dense else r[1:], c, d.CORNER_DENSE if dense else d.CORNER_LOW, mat=RIM, pieces=1 if dense else 3,
+                  around=40 if dense else None, relief=marks.bronze_relief if dense else None)
         out.extend(rigid(p, joint) for p in (a, e))
     one("dome", FORM.dome, np.array([0, .14, .26, .34, .42, .52, .64, .76, .88, 1.]), np.r_[0, .02, lin(23)[1:-1], .98, 1], np.array([0, .26, .5, .76, 1.]), ("back", "bottom", "front", "top"), PLATES[0])
     for i, sh in enumerate(FORM.plates):
@@ -53,13 +58,11 @@ def arm_strap(b, name, at, dense):
 
 
 def parts(dense, b):
-    if dense:
-        raise NotImplementedError
     right = [mirrored([p])[0] for p in steel(dense) + [arm_strap(b, "arm_strap", STRAP, dense)]]
     s = _mantle.droop()
     q = np.array(CAP) * [_mantle.R, 1]
     r = [.010, .03, .016, .05, .05, .05, .016, .03, .010, .05, .05, .05]
-    cap = [panel("cap", s, q, dense, LEATHER, cap_off, thick=.0044, r=r, step=.015),
+    cap = [panel("cap", s, q, dense, LEATHER, cap_off, thick=.0044, r=r, step=.015, relief=reliefs.scuffed(33, creased=.7, size=.06)),
            binding("cap_edge", s, q, dense, cap_off, thick=.0044, r=r, step=.015, width=.0085, proud=.0012, pieces=3)]
     cap[1].mat = LEATHER
     cap += studs("cap_stud", s, [(1.00 * _mantle.R, .086), (-1.02 * _mantle.R, .086)], dense, cap_off, .0105)

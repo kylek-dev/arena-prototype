@@ -1,8 +1,10 @@
 """The head: a gray cloth hood with a rolled edge, under it a mail coif that leaves the face open, and one riveted steel
 band, worn over the coif in front and over the hood behind."""
+from scipy.interpolate import RectBivariateSpline
 from scipy.spatial import cKDTree
 
 from base import *
+import reliefs
 
 HIDES = {"body": ["Hair_*", "Body_Neck with:shirt"], "tunic": [":2"]}
 BAND = 1.703
@@ -60,13 +62,20 @@ def coif_shell():
     return Shell(b, ["Body_Head", "Body_Neck", "Body_Chest"], keep, off, ease=6)
 
 
+def closed_curve(q, n):
+    """A section's corners as a round closed line."""
+    t = np.arange(len(q) + 1)
+    return CubicSpline(t, np.r_[q, q[:1]], axis=0, bc_type="periodic")(np.linspace(0, len(q), n, endpoint=False))
+
+
 def head_ride(p, low=1.525, high=1.620):
     c = body().carry(p, ["Body_Neck", "Body_Chest", "Body_Shoulders"], near=90, keep=3)
     x = smooth(p[:, 2], low, high)
     return {n: w * (1 - x) for n, w in c.items() if n != "Head"} | {"Head": c.get("Head", 0) * (1 - x) + x}
 
 
-def hooded(dense):
+def hooded():
+    """The hood's face as a grid, the turned-under hem first, and how far round to the seam behind each column lies."""
     s = np.array([0, .08, .17, .26, .35, .44, .53, .62, .71, .80, .90, 1.])
     # one grid from the left rim round behind to the right rim: rows by height, columns round
     t = np.linspace(0, 1, 18)[:-1]
@@ -95,24 +104,32 @@ def hooded(dense):
         lack = np.where((z < 1.60) & (up > lo - .05), np.clip(need - r, 0, None), 0)
         P = P + (P - hauberk.MID) / r[..., None] * lack[..., None]
     # its lower edge turns under
-    return np.concatenate([(P[0] - G[0] * .011 + [0, 0, .0035])[None], P])
+    return np.concatenate([(P[0] - G[0] * .011 + [0, 0, .0035])[None], P]), np.minimum(col, 2 - col)
 
 
 def parts(dense, b):
-    if dense:
-        raise NotImplementedError
     out = []
     c = coif_shell()
-    q = c.part("coif", MAIL)
-    q.carry = b.carry(q.v, ["Body_Head", "Body_Neck", "Body_Chest", "Body_Shoulders"], near=40, keep=4)
+    q = c.dense("coif", MAIL, reliefs.EVEN, 3) if dense else c.part("coif", MAIL)
+    q.carry = {} if dense else b.carry(q.v, ["Body_Head", "Body_Neck", "Body_Chest", "Body_Shoulders"], near=40, keep=4)
     out.append(q)
-    P = hooded(dense)
-    top = P[-1].mean(0)
+    P, x = hooded()
+    coarse, attr = P, {}
+    if dense:                                                            # the same grid, finer and rounded
+        g = [np.linspace(0, n - 1, m_) for n, m_ in zip(P.shape[:2], (360, 720))]
+        P = np.stack([RectBivariateSpline(*map(np.arange, P.shape[:2]), P[..., i], s=0)(*g) for i in range(3)], -1)
+        x = np.interp(g[1], np.arange(len(x)), x)
+        N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
+        N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-9)[..., None]
+        N *= np.sign((N[100] * (P[100] - [0, .03, 1.62])).sum(-1).mean())
+        h, attr = reliefs.felt(P, N, np.broadcast_to(x, P.shape[:2]), P[..., 2])
+        P = P + N * h[..., None]
     G = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
     G /= np.maximum(np.linalg.norm(G, axis=-1), 1e-9)[..., None]
-    G *= np.sign((G[5] * (P[5] - [0, .03, 1.62])).sum(-1).mean())
+    row = len(P) // 4
+    G *= np.sign((G[row] * (P[row] - [0, .03, 1.62])).sum(-1).mean())
     m = k.Mesh()
-    o = m.add(P).reshape(P.shape[:2])
+    o = m.add(P, **{n_: np.ravel(w) for n_, w in attr.items()}).reshape(P.shape[:2])
     i = m.add(P - G * .0038).reshape(P.shape[:2])
     uv = np.stack(np.meshgrid(k.lengths(P, 1), k.lengths(P, 0)), -1)
     m.quads(o, uv, 0)
@@ -129,7 +146,7 @@ def parts(dense, b):
     e = np.stack([o[-1, 0], o[-1, -1], i[-1, -1], i[-1, 0]])
     m.f.append(e[None]); m.uv.append(np.zeros((1, 4, 2)) + [[0, 0], [.004, 0], [.004, .004], [0, .004]]); m.chart.append(np.full(1, 5))
     q = k.outward(m.part("hood", CLOTH, {1: .3, 2: .4}))
-    q.carry = head_ride(q.v)
+    q.carry = {} if dense else head_ride(q.v)
     out.append(q)
     # its edge, turned back and rolled
     rim = net(np.linspace(-1, 1, 41), 0 * np.linspace(-1, 1, 41))
@@ -143,18 +160,22 @@ def parts(dense, b):
     sec = [(.022, .0014), (.004, .0050), (-.008, .0020), (-.011, -.0060), (-.004, -.0150), (.012, -.0140), (.022, -.0060)]
     Q = np.array([[r + y * n_ + x * i_ for x, y in sec] for r, i_, n_ in zip(rim, inn, outw)])
     from helmet import loop_bar
-    q = loop_bar("hood_roll", Q, np.array(sec), dense, 3, ring=False, mat=CLOTH)
-    q.carry = head_ride(q.v)
+    if dense:
+        sec = closed_curve(np.array(sec), 60)
+        y = np.linspace(0, len(Q) - 1, 900)
+        Q = CubicSpline(np.arange(len(Q)), np.stack([closed_curve(q_, 60) for q_ in Q]), axis=0)(y)
+    q = loop_bar("hood_roll", Q, np.array(sec), dense, 1 if dense else 3, ring=False, mat=CLOTH, relief=lambda P, n, *_: reliefs.wool(P, n, seed=545, size=.03, deep=.0012))
+    q.carry = {} if dense else head_ride(q.v)
     out.append(q)
     # the band: over the coif in front, over the hood behind
     ring = Surf(None)
     cc = cloud_of(c, lambda p: p[:, 2] > 1.66)
     front = Round(Wrap(cc, [[0, .012, 1.775], [0, .012, 1.66]], hull=True, soft=(.006, .08)), .09, 1.775)
-    hh = np.concatenate([P.reshape(-1, 3)] + [P[:-1].reshape(-1, 3) * f + P[1:].reshape(-1, 3) * (1 - f) for f in np.linspace(.1, .9, 9)])
+    hh = np.concatenate([coarse.reshape(-1, 3)] + [coarse[:-1].reshape(-1, 3) * f + coarse[1:].reshape(-1, 3) * (1 - f) for f in np.linspace(.1, .9, 9)])
     back = Round(Wrap(hh, [[0, .012, 1.80], [0, .012, 1.62]], hull=True, soft=(.006, .06)), .10, 1.80)
     for n_, s_, a0, a1, o_ in (("band_front", front, -1.25, 1.25, .0036), ("band_back", back, .98, 2 * np.pi - .98, .0040)):
         line = lambda x, s_=s_, a0=a0, a1=a1: np.c_[(a0 + (a1 - a0) * np.asarray(x, float)) * s_.R, np.full(np.shape(x), BAND)]
-        out.append(rigid(ribbon(n_, s_, line, .0285, dense, STEEL, o_, thick=.0030, low=16 if n_ == "band_front" else 25, pieces=2), "Head"))
+        out.append(rigid(ribbon(n_, s_, line, .0285, dense, STEEL, o_, thick=.0030, low=16 if n_ == "band_front" else 25, pieces=2, relief=reliefs.blows(43, 6)), "Head"))
     out += ride(studs("band_stud", front, [(a * front.R, BAND) for a in (-.62, .62)], dense, .0036, .0085)
                 + studs("band_stud_b", back, [(a * back.R, BAND) for a in (1.35, 2.62, 2 * np.pi - 2.62, 2 * np.pi - 1.35)], dense, .0040, .0085), {"Head": 1.})
     return out

@@ -1,0 +1,15 @@
+{
+ "never_played": {
+  "casting/": "The long charged casts belong to four of the Riftcaller's spells (assets/data/visuals.toml); the Sunwarden has no ability that plays them.",
+  "pairs/": "Two daggers: the Nightblade's.",
+  "weapons/": "A dagger's slash: the Nightblade's. The hammer's blow is kit/Attack.",
+  "runs/Dagger_": "Runs and jumps with daggers in the hands: the Nightblade's (stances.rs).",
+  "stances/Dagger_Out": "With daggers in the hands. Of the stances everybody has only Dagger_Away, the rest with the weapon put away.",
+  "stances/Dagger_Ready": "With daggers in the hands.",
+  "stances/Dagger_To": "With daggers in the hands.",
+  "stances/Dagger_Draw": "Draws the daggers.",
+  "stances/Dagger_Stow": "Puts the daggers away."
+ },
+ "human-female": [],
+ "human-male": []
+}
