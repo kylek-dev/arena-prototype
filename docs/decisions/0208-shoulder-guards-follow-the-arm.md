@@ -2,7 +2,7 @@
 
 Date: 2026-12-27. **Status: accepted** for the design, the female and how the set looks in the game (the user, 2026-12-27: "gladiator and nightblade armor look correct"). The user chose the design (the Gladiator's starting set, with the large
 "Pitwarden" shoulder guard), the female body first, hand-built parts over generated models, and approved how the finished
-set looks on her. The male version, and the screen that hides pieces, still await the user's look. Builds on
+set looks on her. The screen that hides pieces is accepted too. The male version still awaits the user's look. Builds on
 [ADR 0129](0129-gear-fits-every-body.md) and [ADR 0145](0145-both-hands-and-a-shoulder-that-holds.md).
 
 ## Context
@@ -43,7 +43,8 @@ on the upper arm drives its ridge into the neck and spins with every roll.
 - **The mirror hides them:** Appearance, tab Outfit (`ArmorSlots.tsx`). The user asked for it there on 2026-12-27, as
   something nicer than a list of checkboxes that can later change the piece in a slot. The nine slots are sockets down
   both sides of the chosen piece; an eye on the socket, or the button under the large picture, hides it. The choice is
-  saved with the look on this device, as `hiddenArmor`. Status: proposed, the user's look is pending. The names of the
+  saved with the look on this device, as `hiddenArmor`. Status: accepted by the user in the game on
+  2026-12-27. The names of the
   pieces are working names. Below is the place for a slot's list of pieces to change to.
 - **Another body** gets the set from `gladiator/carry_over.py`. The bodies share their skin vertices one for one, so the
   skin near a point says how that point moves. A guard, a rivet and the helmet move as one and keep their form; cloth
