@@ -1,0 +1,251 @@
+//! Auras that end or act by a rule of their own: cancelled buffs, stealth
+//! breaks (ADR 0112), immunities, leashes and thresholds.
+
+use super::*;
+
+impl Arena {
+    /// Puts on and takes off each living fighter's threshold auras
+    /// (ADR 0108): while its resource is at the threshold or above, the
+    /// passive ability's auras stay on (one about to run out starts over
+    /// without an event); below it they come off (`AuraRemoved`,
+    /// `Expired`). Runs before the tick's aura countdown.
+    /// Each leashed link (ADR 0113, M49) on a standing unit: its `amount`
+    /// counts the ticks its bearer has stood farther than the leash from
+    /// its caster (where the tick's moves left them), back to 0 within it;
+    /// at the break time, or with its caster down, it breaks
+    /// (`AuraRemoved`, `Broken`).
+    pub(super) fn hold_leashes(&mut self, events: &mut Vec<ArenaEvent>) {
+        let places: Vec<Option<Position>> = self
+            .fighters
+            .iter()
+            .map(|fighter| (fighter.health > 0).then_some(fighter.position))
+            .collect();
+        for (bearer, fighter) in self.fighters.iter_mut().enumerate() {
+            if fighter.health == 0 {
+                continue;
+            }
+            let at = fighter.position;
+            for slot in 0..fighter.auras.len() {
+                let Some(aura) = fighter.auras.get_mut(slot) else {
+                    continue;
+                };
+                let Some(crate::links::Link {
+                    leash: Some((range, break_ticks)),
+                    ..
+                }) = crate::links::link_of(aura)
+                else {
+                    continue;
+                };
+                aura.amount = match places.get(aura.caster).copied().flatten() {
+                    None => break_ticks,
+                    Some(caster) if caster.distance_squared(at) > i64::from(range).pow(2) => {
+                        aura.amount.saturating_add(1)
+                    }
+                    Some(_) => 0,
+                };
+            }
+            let mut broken = Vec::new();
+            fighter.auras.remove_where(|aura| {
+                let breaks = crate::links::link_of(aura)
+                    .and_then(|link| link.leash)
+                    .is_some_and(|(_, break_ticks)| aura.amount >= break_ticks);
+                if breaks {
+                    broken.push(*aura);
+                }
+                breaks
+            });
+            for aura in broken {
+                events.push(ArenaEvent::AuraRemoved {
+                    actor: aura.caster,
+                    target: bearer,
+                    spell: aura.spell,
+                    effect: aura.effect,
+                    reason: AuraRemoval::Broken,
+                });
+            }
+        }
+    }
+
+    pub(super) fn hold_thresholds(&mut self, events: &mut Vec<ArenaEvent>) {
+        for (unit, fighter) in self.fighters.iter_mut().enumerate() {
+            if fighter.health == 0 {
+                continue;
+            }
+            for threshold in &fighter.class_kit().thresholds {
+                let held = fighter
+                    .resources
+                    .as_slice()
+                    .get(threshold.slot)
+                    .is_some_and(|&value| value >= threshold.at_least);
+                let spell = threshold.spell;
+                let mine = |aura: &Aura| aura.spell == spell && aura.caster == unit;
+                if !held {
+                    cancel_like_expiry(fighter, unit, mine, events);
+                    continue;
+                }
+                for (index, effect) in spell.spell().leaves().into_iter().enumerate() {
+                    let Some(spec) = crate::auras::spec_of(effect) else {
+                        continue;
+                    };
+                    let index = index as u8;
+                    // Auras are packed, so a position is a slot.
+                    let slot = fighter.auras.iter().position(|aura| {
+                        aura.spell == spell && aura.caster == unit && aura.effect == index
+                    });
+                    match slot.and_then(|slot| fighter.auras.get_mut(slot)) {
+                        // One aura count-down from its end goes round
+                        // again: it reads its full duration after this
+                        // tick's countdown.
+                        Some(aura) => {
+                            if aura.remaining_ticks <= 1 {
+                                aura.remaining_ticks = spec.duration_ticks + 1;
+                            }
+                        }
+                        None => {
+                            let aura = Aura {
+                                spell,
+                                effect: index,
+                                caster: unit,
+                                remaining_ticks: spec.duration_ticks + 1,
+                                amount: 0,
+                            };
+                            let landed = fighter.auras.apply(aura);
+                            push_landed(
+                                events,
+                                unit,
+                                Aura {
+                                    remaining_ticks: spec.duration_ticks,
+                                    ..aura
+                                },
+                                landed,
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Takes `bearer`'s auras that `pick` chooses off as if their time ran out
+/// (`AuraRemoved`, `Expired`): a threshold no longer met (ADR 0108).
+fn cancel_like_expiry(
+    fighter: &mut Combatant,
+    bearer: usize,
+    pick: impl Fn(&Aura) -> bool,
+    events: &mut Vec<ArenaEvent>,
+) {
+    let mut gone = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let take = pick(aura);
+        if take {
+            gone.push(*aura);
+        }
+        take
+    });
+    for aura in gone {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Expired,
+        });
+    }
+}
+
+/// Ends `bearer`'s auras that `pick` chooses early (ADR 0104), each with
+/// an `AuraRemoved` (`Cancelled`).
+pub(super) fn cancel_auras(
+    fighter: &mut Combatant,
+    bearer: usize,
+    pick: impl Fn(&Aura) -> bool,
+    events: &mut Vec<ArenaEvent>,
+) {
+    let mut ended = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let ends = pick(aura);
+        if ends {
+            ended.push(*aura);
+        }
+        ends
+    });
+    for aura in ended {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Cancelled,
+        });
+    }
+}
+
+/// How long `fighter` (actor `actor`) has borne its own stealth of `spell`
+/// (ADR 0146), in ticks; `None` without one.
+pub(super) fn own_stealth_age(fighter: &Combatant, actor: usize, spell: SpellId) -> Option<u32> {
+    fighter.auras.iter().find_map(|aura| {
+        (aura.spell == spell
+            && aura.caster == actor
+            && matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Stealth(_))
+            ))
+        .then(|| aura.amount.saturating_sub(aura.remaining_ticks))
+    })
+}
+
+/// `bearer` acted with hostility (ADR 0104): each immunity of its that ends
+/// on a hostile action ends, with every other aura its caster's spell left
+/// on the bearer (a quickening that came with it).
+pub(super) fn end_on_hostile(fighter: &mut Combatant, bearer: usize, events: &mut Vec<ArenaEvent>) {
+    let ending: Vec<(SpellId, usize)> = fighter
+        .auras
+        .iter()
+        .filter(|aura| {
+            matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Immunity(immunity)) if immunity.ends_on_hostile
+            )
+        })
+        .map(|aura| (aura.spell, aura.caster))
+        .collect();
+    if !ending.is_empty() {
+        cancel_auras(
+            fighter,
+            bearer,
+            |aura| ending.contains(&(aura.spell, aura.caster)),
+            events,
+        );
+    }
+}
+
+/// Ends `bearer`'s stealth (ADR 0112), each stealth aura with an
+/// `AuraRemoved` (`Broken`). Says whether it was stealthed.
+pub(super) fn break_stealth(
+    fighter: &mut Combatant,
+    bearer: usize,
+    events: &mut Vec<ArenaEvent>,
+) -> bool {
+    let mut broken = Vec::new();
+    fighter.auras.remove_where(|aura| {
+        let stealth = matches!(
+            aura.spec().map(|spec| spec.effect),
+            Some(AuraEffect::Stealth(_))
+        );
+        if stealth {
+            broken.push(*aura);
+        }
+        stealth
+    });
+    for aura in &broken {
+        events.push(ArenaEvent::AuraRemoved {
+            actor: aura.caster,
+            target: bearer,
+            spell: aura.spell,
+            effect: aura.effect,
+            reason: AuraRemoval::Broken,
+        });
+    }
+    !broken.is_empty()
+}
