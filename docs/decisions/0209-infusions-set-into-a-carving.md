@@ -34,7 +34,7 @@ Bell staff, crook and vial cane are carved; scythe, needle and split staff are t
 
 The cane keeps its glass alone, and the hammer, cane and thin weapons are drawn as before: for them `hold` is 1 and their maps are untouched.
 
-The six were first seen by the user on 2026-12-27; the two staffs covered whole have not been. Not measured in a fight: they draw the whole staff twice, about 5,000 triangles more each.
+The user accepted this in the game on 2026-12-27, with the crook's smaller curl (39 cm wide). Not measured in a fight: they draw the whole staff twice, about 5,000 triangles more each.
 
 ## Limits
 

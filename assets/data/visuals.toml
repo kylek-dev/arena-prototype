@@ -307,6 +307,10 @@ swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 # vertical, `lean` degrees its tip comes in, `grip` where the grip sits from the
 # upper back (out from the spine, up, forward). Fitted to both human bodies: 3 cm
 # off them standing; at a run its head sinks up to 2.5 cm in, out of sight.
+# A staff: place it by its middle, not its grip. From behind, the middle between
+# its head's top and its foot lies on the spine or up to 6 cm to the bearer's left,
+# between the shoulder blades and mid-back. Then clear hands and calves
+# (weapon_clear.py NAME --back), and look at head and hair: they are not in it.
 [weapons.sunwarden-hammer]
 carved = true
 back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
@@ -325,7 +329,7 @@ back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
 [weapons.tidesinger-bell-staff]
 carved = true
 carry = { rise = 62.0, out = -10.0, wrist = 45.0, foot = 1.129 }
-back = { tilt = 220.0, lean = 3.5, roll = -27.0, grip = [0.01, 0.025, -0.048] }
+back = { tilt = 214.0, lean = 3.5, roll = -27.0, grip = [0.152, 0.155, -0.044] }
 glow = { whole = true, vent = [[0.0, 0.37, 0.085], [0.0, 0.37, 0.18]] }
 
 [weapons.wildkeeper-crook]

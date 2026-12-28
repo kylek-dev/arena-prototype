@@ -1428,7 +1428,7 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     mentions(&errors, &["classes.gladiator.swing", "`tint`"]);
     // A staff may hang head up, but no weapon turns right round, and a wrist
     // goes only so far.
-    let errors = refused("back = { tilt = 220.0,", "back = { tilt = 300.0,");
+    let errors = refused("back = { tilt = 214.0,", "back = { tilt = 300.0,");
     mentions(&errors, &["weapons.tidesinger-bell-staff.back", "300"]);
     let errors = refused("wrist = 45.0, foot = 1.129", "wrist = 95.0, foot = 1.129");
     mentions(&errors, &["weapons.tidesinger-bell-staff.carry", "95"]);
