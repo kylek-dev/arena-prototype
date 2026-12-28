@@ -43,3 +43,7 @@ Reusable repo invariants, canonical helpers, and CI traps promoted across iterat
 See [.agents/skills/iterate-game/references/pr-and-log-templates.md](../.agents/skills/iterate-game/references/pr-and-log-templates.md).
 
 ---
+
+## Entries
+
+**A new entry is a file of its own**, `planning/iteration-log/YYYY-MM-DD-slug.md` ([ADR 0212](../docs/decisions/0212-documents-by-topic.md)); this page changes only when a pattern above does. `ls planning/iteration-log` lists them. Older entries: [November 2026](iteration-log/archive-2026-11.md), [December 2026, class kits](iteration-log/archive-2026-12-class-kits.md), [December 2026, the rest](iteration-log/archive-2026-12.md).

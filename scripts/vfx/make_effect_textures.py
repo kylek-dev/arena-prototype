@@ -39,7 +39,7 @@ steps and no outlines: the user judged those cartoony.
 
 Two layers (`wisp`, `crack`) are still painted: greyscale-on-black masters in
 `assets/vfx/source/` (gitignored; made with Meshy's image editor, provenance
-and hashes in assets/README.md), their brightness becoming coverage and their
+and hashes in assets/provenance/spell-effects.md), their brightness becoming coverage and their
 brightest parts heat. A master that is missing falls back to the procedural
 layer, with a warning. `--paint NAME=PATH` names another master for a layer.
 """

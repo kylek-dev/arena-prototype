@@ -81,7 +81,7 @@ setting up the character, keybinds and spells before queueing.
   `hello` within 5 s. Messages are parsed strictly. Refusals such as
   `not_leader`, `party_too_big`, `party_full`, `party_busy` and
   `no_such_party` keep the connection open; errors close it.
-- **Protocol.** The message protocol is in [PROTOCOL.md](../PROTOCOL.md#queues-and-parties).
+- **Protocol.** The message protocol is in [PROTOCOL.md](../protocol/tickets-and-queues.md#queues-and-parties).
 
 ### Browser
 

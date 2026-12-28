@@ -53,7 +53,7 @@ If no blocking issues exist, state "No Critical or Important findings."
 | Severity | Meaning | Required Action |
 | --- | --- | --- |
 | **Critical** | Correctness bug, exploit/authority bypass, determinism break, missing hard invariant, or broken check | Must fix and run the focused tests for it; the full gates follow in Step 7. |
-| **Important** | Missing boundary/negative test, duplicated canonical helper, misleading docs, or scope creep | Fix before commit unless explicitly out of scope (in which case queue in `planning/BACKLOG.md`). |
+| **Important** | Missing boundary/negative test, duplicated canonical helper, misleading docs, or scope creep | Fix before commit unless explicitly out of scope (in which case queue in `planning/backlog/`). |
 | **Minor** | Style polish, naming tweak, or nice-to-have cleanup | Fix if trivial and safe; otherwise ignore to avoid churn. |
 
 ---

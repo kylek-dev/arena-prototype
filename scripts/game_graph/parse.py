@@ -160,7 +160,9 @@ class Ctx:
 
     def resolve_path(self, token: str, base: str | None = None) -> list[str]:
         """Repository paths an in-text reference names (existing files or dirs only)."""
-        token = token.strip().strip(".,;:")
+        token = token.strip().rstrip(".,;:")
+        if not token.startswith("../"):
+            token = token.lstrip(".,;:")
         token = re.sub(r"#.*$", "", token)
         token = re.sub(r":\d+(-\d+)?$", "", token)
         if not token or " " in token or "*" in token or token.startswith(("http:", "https:", "mailto:")):
@@ -788,9 +790,13 @@ def credits_of(body: str, tasks: int) -> tuple[int | None, str | None, list[str]
 
 
 def parse_provenance(ctx: Ctx) -> None:
-    path = ctx.root / "assets/README.md"
-    if not path.exists():
-        return
+    """The `## ` sections of assets/README.md (an index) and of the topic files in assets/provenance/."""
+    for path in [ctx.root / "assets/README.md", *sorted((ctx.root / "assets/provenance").glob("*.md"))]:
+        if path.exists():
+            parse_provenance_file(ctx, path)
+
+
+def parse_provenance_file(ctx: Ctx, path: Path) -> None:
     g = ctx.g
     text, src = read(path), rel(ctx.root, path)
     heads = list(re.finditer(r"^## (.+)$", text, re.M))
@@ -837,7 +843,7 @@ def parse_provenance(ctx: Ctx) -> None:
             val = m.group(1) or m.group(2)
             if "adr:" + val in g.nodes:
                 g.link("CITES", pid, "adr:" + val)
-        link_paths(ctx, pid, body, "assets", "COVERS", line - 1, other_type="CITES_FILE")
+        link_paths(ctx, pid, body, os.path.dirname(src), "COVERS", line - 1, other_type="CITES_FILE")
         for m in BACKTICK.finditer(body):
             tok = m.group(1).strip()
             if tok in hub_models:
@@ -870,13 +876,16 @@ def parse_provenance(ctx: Ctx) -> None:
 
 # ---------------------------------------------------------------- planning checkboxes and class docs
 
+# Folders whose Markdown files may hold checkboxes (not their subfolders).
+TASK_DIRS = ["planning", "planning/backlog", "planning/iteration-log", "docs", "docs/abilities", "docs/browser",
+             "docs/protocol", "docs/scenarios", "docs/ui-review"]
 CHECKBOX = re.compile(r"^(\s*)- \[([ xX])\]\s+(.*)$")
 
 
 def parse_tasks(ctx: Ctx) -> None:
     g = ctx.g
     mentions = mention_targets(ctx)
-    files = sorted((ctx.root / "planning").glob("*.md")) + sorted((ctx.root / "docs").glob("*.md"))
+    files = [p for folder in TASK_DIRS for p in sorted((ctx.root / folder).glob("*.md"))]
     for path in files:
         text, src = read(path), rel(ctx.root, path)
         lines = text.splitlines()

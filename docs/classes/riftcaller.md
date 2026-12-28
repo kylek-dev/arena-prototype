@@ -169,7 +169,7 @@ with the faster recipe (2026-12-14). What is implemented:
   the guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), Riftcaller icons). Pending
+  ([assets/provenance/icons-riftcaller.md](../../assets/provenance/icons-riftcaller.md), Riftcaller icons). Pending
   human review.
 
 Not built: the Riftcaller's own clips, and
@@ -838,7 +838,7 @@ confirm:
 ### Slice 3 proposed defaults (2026-12-14, to confirm)
 
 Taken while the user slept, each proposed and for the user to confirm or
-change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+change ([ui-review/class-riftcaller.md](../ui-review/class-riftcaller.md) lists where to see them):
 
 - *Palette.* Rifts are cold white-blue (`sky-7`/`-8` over `sky-1` to
   `-4`) and its arcane fire white or ember over ember (`ember-3` to `-5`);

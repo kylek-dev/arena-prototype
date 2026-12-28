@@ -50,7 +50,7 @@ Observed pointer-drag revision frontend output: approximately 703 KB CSS (84 KB 
 
 - [x] User confirmed all pending implemented UI changes are verified, including earlier revisions.
 
-The checklist below is retained as a future regression template, not outstanding approval work or an individual scenario log. Browser/version, OS/device/GPU, viewport and console results were not supplied. Use `npm run serve` and [docs/BROWSER.md](../docs/BROWSER.md#manual-e2e-acceptance) for subsequent reviews:
+The checklist below is retained as a future regression template, not outstanding approval work or an individual scenario log. Browser/version, OS/device/GPU, viewport and console results were not supplied. Use `npm run serve` and [docs/BROWSER.md](../docs/browser/checks.md#manual-e2e-acceptance) for subsequent reviews:
 
 - [ ] Startup, procedural fallback, optional-model failure and actionable errors.
 - [ ] Four-hit practice loop; unchanged character-relative movement and camera gestures.

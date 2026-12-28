@@ -54,14 +54,20 @@ if command -v gh >/dev/null 2>&1; then
   fi
 fi
 
-if [[ -f planning/BACKLOG.md ]]; then
+if [[ -d planning/backlog ]]; then
   echo ""
   echo "=== BACKLOG (Playtest Inbox & Lane A) ==="
+  # Dated files of notes, newest first; `queues.md` and `completed-*.md` are not notes.
+  find planning/backlog -name '20*.md' | sort -r | while IFS= read -r file; do
+    echo "--- $file"
+    cat "$file"
+    echo ""
+  done
   awk '
-    /^## Playtest Inbox/ { show=1 }
+    /^## Lane A/ { show=1 }
     /^## Lane B/ { show=0 }
     show { print }
-  ' planning/BACKLOG.md
+  ' planning/backlog/queues.md
 fi
 
 if [[ -f planning/ITERATION-LOG.md ]]; then
@@ -72,12 +78,21 @@ if [[ -f planning/ITERATION-LOG.md ]]; then
     show && /^## / { show=0 }
     show { print }
   ' planning/ITERATION-LOG.md
+fi
 
+if [[ -d planning/iteration-log ]]; then
   echo ""
   echo "=== LATEST ITERATION LOG ENTRY ==="
-  awk '
-    /^## [0-9]{4}-[0-9]{2}-[0-9]{2}/ { buf = $0 "\n"; seen = 1; next }
-    seen { buf = buf $0 "\n" }
-    END { if (seen) printf "%s", buf; else print "(none)" }
-  ' planning/ITERATION-LOG.md
+  # An entry is a file named by its date; of one day's, the one committed last.
+  day="$(find planning/iteration-log -name '20*.md' -printf '%f\n' | sort | tail -n 1 | cut -c1-10)"
+  if [[ -n "$day" ]]; then
+    latest="$(for file in planning/iteration-log/"$day"*.md; do
+      when="$(git log -1 --format=%ct -- "$file" 2>/dev/null)"
+      printf '%s %s\n' "${when:-9999999999}" "$file"
+    done | sort -n | tail -n 1 | cut -d' ' -f2-)"
+    echo "--- $latest"
+    cat "$latest"
+  else
+    echo "(none)"
+  fi
 fi

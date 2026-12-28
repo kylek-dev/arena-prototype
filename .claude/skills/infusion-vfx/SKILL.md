@@ -149,7 +149,7 @@ Five agents made fifteen in a day: one family each (fire, liquid, spirit, stone,
 
 - The rules of `references/taste.md`, one by one, against the pictures: nothing large that turns to the camera, nothing solid as a flat picture off the blade, no needles or hairs, no bubble, nothing on the tip, no body parts, the weapon not bulky, gritty and not anime.
 - Tests for `weapon_glow` and `spell_vfx`, Clippy native and both WASM builds (as in AGENTS.md), `scripts/vfx/check_sheets.py` if a sheet changed.
-- `assets/README.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
+- `assets/provenance/infusions.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
 - One joined film a finished infusion for the user, and a line on what differs from the target.
 - `scripts/infusion/checkout.sh thunder --remove` once merged.
 - What they say goes into `references/taste.md`, in their words.

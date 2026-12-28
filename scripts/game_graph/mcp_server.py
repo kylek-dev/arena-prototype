@@ -17,7 +17,7 @@ from .store import GameGraph
 
 INSTRUCTIONS = (
     "Pitborn's game knowledge graph, generated from the repository's own files (class and bot data, "
-    "visuals.toml, icons, character kits, ADRs, assets/README.md provenance, planning checkboxes, and "
+    "visuals.toml, icons, character kits, ADRs, assets/provenance, planning checkboxes, and "
     "which code loads which data file). Use it to see what exists, how things connect, where an asset "
     "came from, and what a change would touch; then read the source file and line it names before "
     "relying on a detail. Read-only: facts live in the source files, so edit those, never the graph. "

@@ -29,7 +29,7 @@ All project rules in [AGENTS.md](../../../AGENTS.md) remain binding.
    `Arena::hash_state`) rather than duplicating logic.
 4. **Clean state handoff:** Every completed or circuit-broken iteration must leave a
    clean, merge-ready working tree and an up-to-date on-disk record in
-   `planning/ITERATION-LOG.md` so the next stateless session can resume immediately.
+   `planning/iteration-log/` so the next stateless session can resume immediately.
 
 ## Iteration Modes
 
@@ -39,7 +39,8 @@ All project rules in [AGENTS.md](../../../AGENTS.md) remain binding.
   branch), and log.
 - **Critic audit mode:** When asked to audit or when no clear task is queued, run
   [run-critics.sh](./scripts/run-critics.sh), inspect codebase/roadmap gaps, and add
-  concrete, actionable items to [planning/BACKLOG.md](../../../planning/BACKLOG.md)
+  concrete, actionable items to a file in `planning/backlog/`
+  (how: [planning/BACKLOG.md](../../../planning/BACKLOG.md))
   without editing production code.
 - **Experiment / Perf mode:** For measurable sim/server/bot optimizations, define an
   immutable baseline command before editing, measure before and after on the same
@@ -53,7 +54,8 @@ All project rules in [AGENTS.md](../../../AGENTS.md) remain binding.
 ### 1. Orient & Enforce Budgets
 1. Run [orient.sh](./scripts/orient.sh) to inspect working-tree cleanliness, branch
    state, open `auto/*` PRs, `## Codebase Patterns` at the top of
-   [planning/ITERATION-LOG.md](../../../planning/ITERATION-LOG.md), and the top of
+   [planning/ITERATION-LOG.md](../../../planning/ITERATION-LOG.md), the latest entry in
+   `planning/iteration-log/`, and the notes listed in
    [planning/BACKLOG.md](../../../planning/BACKLOG.md).
 2. If uncommitted edits from an unrelated task exist, stop and report them rather
    than mixing changes.
@@ -61,7 +63,7 @@ All project rules in [AGENTS.md](../../../AGENTS.md) remain binding.
 
 ### 2. Select & Classify Exactly One Bounded Task
 Pick the highest-priority task in this order:
-1. **User playtest notes** in `planning/BACKLOG.md` under `## Playtest Inbox`.
+1. **User playtest notes** in `planning/backlog/` (dated files, newest first).
 2. **Next roadmap issue** in `planning/ROADMAP.md` (`planning/issues/*.md`).
 3. **Critic discovery:** Run [run-critics.sh](./scripts/run-critics.sh) and pick the
    highest-severity defect, missing exploit/boundary test (`arena-sim` /
@@ -74,10 +76,11 @@ Classify and right-size before editing:
   tests, static asset/palette checks, harness/CI hardening.
 - **Lane B (Human-Reviewed Output):** `arena-client` rendering, camera, animations,
   lighting, HUD layout/visuals, combat feel. Build and verify locally, then append a
-  dated **pending human review** entry to [docs/UI-REVIEW.md](../../../docs/UI-REVIEW.md).
+  dated **pending human review** entry to its topic's file
+  in `docs/ui-review/` ([docs/UI-REVIEW.md](../../../docs/UI-REVIEW.md) lists them).
 - **Right-sizing check:** The slice must fit comfortably in one focused PR. If an
   issue spans both core rules/protocol and rendered UI, ship Lane A first and queue
-  the Lane B follow-up in `planning/BACKLOG.md`.
+  the Lane B follow-up in `planning/backlog/`.
 
 ### 3. Branch Isolation (Standalone or Stacked)
 - Never commit or push directly to `main`.
@@ -122,7 +125,7 @@ Before editing code:
   - Cap review-fix cycles in Step 6 at **2 rounds**.
   - On trip: revert or stash only the broken uncommitted edits cleanly (never run
     destructive resets over unrelated work), confirm a clean tree, record the exact
-    error, hypotheses tried, and blocker in `planning/ITERATION-LOG.md`, and halt.
+    error, hypotheses tried, and blocker in `planning/iteration-log/`, and halt.
 
 ### 6. Two-Stage Fresh-Eyes Adversarial Review
 Once the focused tests for the change pass, and before the full gates, invoke a read-only `research` subagent (fresh context) using the
@@ -169,11 +172,12 @@ Exact gate matrix (matches `.github/workflows/ci.yml` & `client-build.yml`):
 
 ### 8. Checkpoint, Open PR & Log (Clean State Handoff)
 Use the templates in [references/pr-and-log-templates.md](./references/pr-and-log-templates.md):
-1. Update `planning/BACKLOG.md` (check off completed item, add discovered follow-ups)
+1. Update the file in `planning/backlog/` (check off completed item, add discovered follow-ups)
    and `planning/ROADMAP.md` if an issue status changed.
-2. If Lane B, add a dated `pending human review` note to `docs/UI-REVIEW.md`.
-3. Append a structured entry to `planning/ITERATION-LOG.md` and promote any
-   generally reusable repo discovery into `## Codebase Patterns` at the top.
+2. If Lane B, add a dated `pending human review` note to its topic's file in `docs/ui-review/`.
+3. Write a structured entry as a new file `planning/iteration-log/YYYY-MM-DD-<slug>.md` and
+   promote any generally reusable repo discovery into `## Codebase Patterns` in
+   `planning/ITERATION-LOG.md`.
 4. Stage only task-scoped files and commit atomically on `auto/<slug>`.
 5. Push the branch and open (or update) the PR targeting `main` (or the parent
    `auto/<parent>` branch for stacked PRs):
@@ -184,5 +188,5 @@ Use the templates in [references/pr-and-log-templates.md](./references/pr-and-lo
    - Leave the PR open for required human review and GitHub Actions checks (`rust`,
      `browser`, `client-build`); never merge directly or bypass branch protections.
    - If push or `gh pr create` fails (offline/auth), keep the local commit intact,
-     record the blocker honestly in `planning/ITERATION-LOG.md`, and report it.
+     record the blocker honestly in `planning/iteration-log/`, and report it.
 6. Confirm `git status --short` is clean before ending the iteration.
