@@ -1122,8 +1122,9 @@ mod tests {
                     }
                 }
                 // The Gladiator's seven plates and six strips; the Nightblade's
-                // four plates, and the two of them its hood goes along with.
-                let moving = if set == "gladiator" { 13 } else { 6 };
+                // four plates, which the shirt and the jacket under them bring
+                // too: cloth under a plate goes along with it.
+                let moving = if set == "gladiator" { 13 } else { 12 };
                 assert_eq!(own, moving, "{set} on {kit}");
             }
         }

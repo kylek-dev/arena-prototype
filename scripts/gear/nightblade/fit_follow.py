@@ -1,16 +1,18 @@
-"""Fits how far the shoulder plates turn with the arm, and how the cloth beside them gives, over every clip (follow.json).
+"""Fits how far the shoulder plates turn with the arm, and where the lower ones turn, over every clip (follow.json).
 
     python nightblade/fit_follow.py WORK_ROOT [--fit] [--fps 6]        (numpy, scipy)
 
 Measures as the gate does, for the layers at the shoulders only and all moments at once: a point that a layer covers at rest,
 and how far it stands out past that layer later. It leaves out the gate's question whether the point is then seen, so it finds
-somewhat more. Prints the depth for each pair of parts; --fit looks for better shares and prints them."""
+somewhat more. Prints the depth for each pair of parts; --fit looks for better shares and a better pivot of the lower plates
+and prints them. It holds the plates where follow.json now has them while she stands: that look is approved."""
 import argparse
 import json
 import os
 import sys
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..")]
@@ -18,6 +20,8 @@ from kitpose import G2B, Kit
 
 PIECES = ("undershirt", "jacket", "mantle")
 B = G2B[:3, :3]
+ASIDE = .035                                         # what slid farther along its cover came out from under it
+PLATES, HOLD = 3., 1.                                # what a plate through a plate costs beside cloth; a mm² of shift while standing
 
 
 def cast(o, d, v, t, far):
@@ -90,10 +94,11 @@ class Fit:
         used = np.unique(t)
         used = used[(v[used, 2] > 1.26) & (np.abs(v[used, 0]) < .34)]
         side = np.array([p.startswith("guard") for p in self.part]); hood = np.array([p.startswith("hood") for p in self.part]); shirt = np.arange(len(v)) < self.start["jacket"]
-        kind = np.where(side, 2, np.where(shirt, 0, 1))                 # the file it is in
+        top = np.array([p.startswith(("guard_top", "guard_stud")) for p in self.part])
+        kind = np.where(top, 3, np.where(side, 2, np.where(shirt, 0, 1)))   # shirt, jacket, lower plates, upper plates
         tk = kind[t[:, 0]]
         out = []
-        for a, b in ((0, 1), (0, 2), (1, 2), (2, 1), (2, 0), (1, 0)):
+        for a, b in ((0, 2), (0, 3), (1, 2), (1, 3), (2, 3)):
             i = used[kind[used] == a]; f = t[tk == b]
             h, d = cast(v[i] + vn[i] * 1e-5, vn[i], v, f, .040)
             ok = h >= 0
@@ -137,7 +142,33 @@ class Fit:
         n = np.cross(q[:, :, 1] - q[:, :, 0], q[:, :, 2] - q[:, :, 0]); n /= np.maximum(np.linalg.norm(n, axis=-1), 1e-12)[..., None]
         o = ((x - over) * n).sum(-1)
         aside = np.linalg.norm(x - over - o[..., None] * n, axis=-1)
-        return np.where((o > .001) & (aside < .015), o, 0)
+        return np.where((o > .001) & (aside < ASIDE), o, 0)
+
+    def ridden(self, M):
+        """(moments, points): how far the left lower plate stands above the upper one's face, anywhere, also where it lay
+        free of it at rest. The right one is its mirror image."""
+        if not hasattr(self, "face"):
+            import mantle
+            u, v = [x.ravel() for x in np.meshgrid(np.linspace(-1.2, 1.2, 60) * mantle.R, np.linspace(-.01, .125, 50))]
+            q, up = [mantle.cap().at(u, v, mantle.top(u, v) + h).reshape(-1, 3) for h in (0, .001)]
+            near, inside = mantle._faces()["top"]
+            keep = inside[near.query(q)[1]] > .004
+            self.face = cKDTree(q[keep]), q[keep], (up - q)[keep] / .001
+            self.free = np.flatnonzero(self.part == "guard_low")
+            t = self.t[np.isin(self.t[:, 0], self.free)]
+            n = np.cross(self.v[t[:, 1]] - self.v[t[:, 0]], self.v[t[:, 2]] - self.v[t[:, 0]])
+            mid = self.v[self.free].mean(0) - [.06, 0, .06]
+            self.free = np.unique(t[(n * (self.v[t].mean(1) - mid)).sum(1) > 0])
+        tree, q, up = self.face
+        p = self.v[self.free]; h = np.c_[p @ B, np.ones(len(p))]
+        full = lambda m: np.concatenate([m, np.tile([[[0, 0, 0, 1.]]], (len(m), 1, 1))], 1)
+        rel = (np.linalg.inv(full(M["guard_top_l"])) @ full(M["guard_low_l"]))[:, :3]
+        w = self.w[self.free, self.joints.index("guard_low_l")][None, :, None]
+        x = ((h @ rel.transpose(0, 2, 1)) * w + (p @ B) * (1 - w)) @ B.T
+        d, i = tree.query(x.reshape(-1, 3), distance_upper_bound=.030)
+        ok = np.isfinite(d); o = np.zeros(len(d)); y = x.reshape(-1, 3)[ok] - q[i[ok]]
+        o[ok] = np.clip((y * up[i[ok]]).sum(1), 0, None) * (np.abs((y * up[i[ok]]).sum(1)) > .8 * d[ok])
+        return o.reshape(x.shape[:2])
 
     def tell(self, o):
         for p in sorted(set(self.pair), key=lambda p: -o[:, self.pair == p].sum()):
@@ -157,11 +188,32 @@ if __name__ == "__main__":
     f = Fit(a.root, a.fps)
     print(len(f.when), "moments,", len(f.i), "points")
     o = f.out(f.matrices()); print("cost", round(f.cost(o), 1)); f.tell(o)
+    o = f.ridden(f.matrices()); m = np.unravel_index(o.argmax(), o.shape)[0]
+    print(f"lower plate over the upper: cost {f.cost(o + .002):.1f}, {o.max() * 1000:.1f} mm in {f.when[m][0]} {f.when[m][1]:.2f}, over 3 mm in {(o > .003).any(1).mean() * 100:.0f}% of moments")
     if a.fit:
         from scipy.optimize import minimize
         flip = lambda g: [g[0], g[4], g[5], g[3], g[1], g[2]]                      # the other side's
-        shares = lambda x: {"guard_top_l": x[:6], "guard_top_r": flip(x[:6]), "guard_low_l": x[6:], "guard_low_r": flip(x[6:])}
-        x0 = np.r_[f.follow[0]["gains"], f.follow[1]["gains"]]
-        cost = lambda x: f.cost(f.out(f.matrices(shares(x)))) + 20 * ((x - x0) ** 2).sum()
-        r = minimize(cost, x0, method="Powell", options=dict(maxiter=2, xtol=.03, ftol=.01), bounds=[(0, 1.2)] * 12)
-        print("fitted", round(r.fun, 1), {n: np.round(g, 2).tolist() for n, g in shares(r.x).items()})
+        by = {j["name"]: j for j in f.follow}
+        heavy = np.where(np.char.startswith(f.pair.astype(str), "guard_low > guard_top"), PLATES, 1.)
+        stands = [m for m, (c, t) in enumerate(f.when) if c in ("stances/Dagger_Away", "stances/Dagger_Out", "stances/Dagger_Ready") and not 4.7 < t < 6 and t < 12.5]
+        own = {n: np.c_[f.v[np.flatnonzero(f.w[:, f.joints.index(n)] > .99)[::7]] @ B, np.ones(len(np.flatnonzero(f.w[:, f.joints.index(n)] > .99)[::7]))] for n in ("guard_top_l", "guard_low_l")}
+        stood = {n: h @ f.follower(by[n], np.array(by[n]["gains"], float))[stands].transpose(0, 2, 1) for n, h in own.items()}
+
+        def joints(x):
+            """x: the left lower plate's pivot and shares, the left upper plate's shares."""
+            out = {}
+            for s, m in (("l", 1), ("r", -1)):
+                g = (lambda g: list(g)) if s == "l" else flip
+                out[f"guard_top_{s}"] = {**by[f"guard_top_{s}"], "gains": g(x[9:])}
+                out[f"guard_low_{s}"] = {**by[f"guard_low_{s}"], "gains": g(x[3:9]), "pivot": [m * x[0], x[1], x[2]]}
+            return out
+
+        def cost(x):
+            M = {**f.M, **{n: f.follower(j, np.array(j["gains"], float)) for n, j in joints(x).items()}}
+            shift = sum(((own[n] @ M[n][stands].transpose(0, 2, 1) - stood[n]) ** 2).sum(-1).mean() for n in own) * 1e6
+            return f.cost(f.out(M) * heavy) + f.cost(f.ridden(M) + .002) + HOLD * shift
+        x0 = np.r_[by["guard_low_l"]["pivot"], by["guard_low_l"]["gains"], by["guard_top_l"]["gains"]]
+        r = minimize(cost, x0, method="Powell", options=dict(maxiter=3, xtol=.02, ftol=.005), bounds=[(.10, .24), (1.36, 1.46), (-.07, .03)] + [(0, 1.3)] * 12)
+        print("fitted", round(r.fun, 1))
+        for j in joints(r.x).values():
+            print(json.dumps({k: np.round(v, 3).tolist() if k in ("gains", "pivot") else v for k, v in j.items()}))

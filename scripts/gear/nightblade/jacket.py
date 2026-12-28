@@ -262,6 +262,8 @@ def hood_ride(p, b):
         q[n] = q.get(n, 0) * (1 - f) + c.get(n, 0) * f
     # and where it lies on the shoulder plates it goes a good part of their way, so they do not come out through it
     g = GIVE * smooth(__import__("mantle").over_shoulder().query(x)[0], .050, .010)
+    # less so at the rim behind her neck: pulled down there in a shrug, it let the hair through
+    g *= smooth(x[:, 2], 1.530, 1.505) * (1 - smooth(np.abs(x[:, 0]), .140, .100) * smooth(x[:, 1], .02, .05))
     q = {n: w * (1 - g) for n, w in q.items()} | {f"guard_top_{s}": g * (x[:, 0] * w > 0) for s, w in (("l", 1), ("r", -1))}
     p.carry = {n: w for n, w in q.items() if np.max(w) > .004}
     return p
@@ -362,6 +364,13 @@ def parts(dense, b):
             skin(w)
             held(w, {n_: float(y[0]) for n_, y in ride_.items()}, lambda v_, c=p[0]: smooth(np.linalg.norm(v_ - c, axis=1), .075, .045))
         out += q
+    if not dense:
+        import mantle
+        for p in out:
+            # not the trunk's side below the armhole: the strap there stays with her ribs
+            own, up = p.carry, smooth(p.v[:, 2], 1.340, 1.375)
+            new = mantle.under(p.v, own)
+            p.carry = {n: own.get(n, 0) * (1 - up) + new.get(n, 0) * up for n in set(own) | set(new)}
     out += [hood_ride(lifted(p), b) for p in hood(dense)]
     f, q = hips()[1], tails()
     _belt_hang = lambda p: swing(__import__("belt").hang(p, b))

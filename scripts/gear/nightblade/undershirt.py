@@ -53,6 +53,7 @@ def parts(dense, b):
             out.append(skinned(bind_edge(f"cuff_{i}", s, r, dense, .008, .0024, pieces=1), b, ["Body_Forearms"]))
     if not dense:
         import jacket
+        import mantle
         import vambraces
         out[0] = covered(out[0], {1: jacket.over(b, out[0]), 2: lambda p, under=vambraces.beneath(): under(p) | (along(b)(p) > .094) & (np.abs(p[:, 0]) > .2)})
         out[1:] = [covered(p, {2: lambda v: np.full(len(v), p.name.startswith("cuff"))}) for p in out[1:]]
@@ -62,5 +63,6 @@ def parts(dense, b):
         out[0].carry = {n: out[0].carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(out[0].carry)}
         for s_ in "lr":
             out = [held(o, {f"lowerarm_{s_}": 1.}, lambda p: smooth(along(b)(p), .050, .085) * (p[:, 0] * (1 if s_ == "l" else -1) > .2)) for o in out]
+        out[0].carry = mantle.under(out[0].v, out[0].carry)
         out[0] = held(out[0], {"pelvis": 1.}, lambda p: .9 * smooth(p[:, 2], 1.165, 1.115) * (np.abs(p[:, 0]) < .2))
     return out
