@@ -24,15 +24,21 @@ if [[ "$webgl2$webgpu" != 00 && "$(wasm-bindgen --version)" != 'wasm-bindgen 0.2
 fi
 profile="${ARENA_WEB_PROFILE:-web}"
 target="${CARGO_TARGET_DIR:-target}"
+# A quick engine takes edited data from the dev server (`npm run dev`, ADR
+# 0210). The shipped one never can: check-static-assets.py looks for it.
+live=()
+if [[ "$profile" == quick ]]; then
+  live=(--features live-data)
+fi
 # Two engine builds (ADR 0067): Bevy 0.20 compiles WebGPU and WebGL2 into
 # separate binaries; the page loads the WebGPU one when the browser has an
 # adapter. Separate target dirs keep each build's artifacts and cache apart.
 if [[ "$webgl2" == 1 ]]; then
-  cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile "$profile"
+  cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile "$profile" ${live[@]+"${live[@]}"}
 fi
 if [[ "$webgpu" == 1 ]]; then
   CARGO_TARGET_DIR="$target/webgpu" cargo build --locked -p arena-client --target wasm32-unknown-unknown \
-    --profile "$profile" --no-default-features --features webgpu
+    --profile "$profile" --no-default-features --features webgpu ${live[@]+"${live[@]}"}
 fi
 bindgen_flags=(--remove-producers-section)
 if [[ "${ARENA_DEBUG_SYMBOLS:-0}" != 1 ]]; then

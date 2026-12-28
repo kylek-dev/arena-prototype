@@ -68,7 +68,7 @@ struct TimingFile {
 }
 
 impl Timing {
-    fn parse(text: &str) -> Result<Self, String> {
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let mut table: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
         let file: TimingFile = table
             .remove("swing")
@@ -104,13 +104,8 @@ impl Timing {
     }
 }
 
-const ANIMATION_TOML: &str = include_str!("../../../assets/data/animation.toml");
-
 pub(crate) fn timing() -> &'static Timing {
-    static TIMING: std::sync::OnceLock<Timing> = std::sync::OnceLock::new();
-    TIMING.get_or_init(|| {
-        Timing::parse(ANIMATION_TOML).expect("assets/data/animation.toml [swing] is valid")
-    })
+    &crate::animation_lod::ANIMATION.get().swing
 }
 
 /// The moves: the right dagger (the guard, the cut, the guard again), the
@@ -892,9 +887,10 @@ mod tests {
 
     #[test]
     fn swing_times_out_of_order_are_refused() {
-        let broken = ANIMATION_TOML.replace("strike_frame = 11", "strike_frame = 13");
+        let text = include_str!("../../../assets/data/animation.toml");
+        let broken = text.replace("strike_frame = 11", "strike_frame = 13");
         assert!(Timing::parse(&broken).unwrap_err().contains("out of order"));
-        let broken = ANIMATION_TOML.replace("turn_frame = 18", "turn_frame = 29");
+        let broken = text.replace("turn_frame = 18", "turn_frame = 29");
         assert!(Timing::parse(&broken).is_err());
     }
 

@@ -8,8 +8,9 @@
 // A saved source or picture is sent to the open pages as the custom event
 // "infusion-lab:saved", so the engine takes it in without a build.
 import { existsSync, readdirSync } from "node:fs";
-import { readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import { whenWritten } from "./live-data-server.mjs";
 import { repositoryRoot } from "./map-editor-server.mjs";
 
 const GLOWS = "crates/arena-client/src/weapon_glow";
@@ -117,30 +118,14 @@ export function infusionLabServer(root = repositoryRoot, env = process.env) {
       // file in the old one's place, and a watch on the old one ends there.
       const folders = new Set([...SOURCES.map(path.dirname), "assets/textures/infusions", "assets/vfx"]);
       server.watcher.add([...folders].map((folder) => path.join(root, folder)));
-      const waiting = new Set();
-      const saved = async (file) => {
-        const what = changed(path.relative(root, file).split(path.sep).join("/"));
-        if (!what || waiting.has(file)) return;
-        waiting.add(file);
-        try {
-          // A big file comes in pieces: until it has not changed for a moment.
-          let now = await stat(file);
-          for (let before; before?.mtimeMs !== now.mtimeMs || before.size !== now.size; ) {
-            before = now;
-            await new Promise((resolve) => setTimeout(resolve, 40));
-            now = await stat(file);
-          }
-          const text = what.source ? await readFile(file, "utf8") : undefined;
-          // Some editors empty a file before they write it.
-          if (text === "") return;
-          // How long ago it was saved: the page's clock may be another's.
-          const ago = Date.now() - now.mtimeMs;
-          server.ws.send({ type: "custom", event: "infusion-lab:saved", data: { ...what, text, ago } });
-        } catch {
-          // Gone again: the next save tells.
-        } finally {
-          waiting.delete(file);
-        }
+      const what = (file) => changed(path.relative(root, file).split(path.sep).join("/"));
+      const written = whenWritten((file, text, ago) => {
+        const { source, asset } = what(file);
+        const data = source ? { source, text, ago } : { asset, ago };
+        server.ws.send({ type: "custom", event: "infusion-lab:saved", data });
+      });
+      const saved = (file) => {
+        if (what(file)) return written(file);
       };
       server.watcher.on("change", saved);
       server.watcher.on("add", saved);

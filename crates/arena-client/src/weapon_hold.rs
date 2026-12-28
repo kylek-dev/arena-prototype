@@ -11,10 +11,7 @@
 //! the stances (ADR 0143) were posed with the weapons, and keep their own
 //! hands: as one of them fades in, the hold lets go.
 //! Presentation only: no combat rules.
-use std::{
-    collections::{BTreeMap, HashMap},
-    sync::LazyLock,
-};
+use std::collections::{BTreeMap, HashMap};
 
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -22,9 +19,8 @@ use serde::Deserialize;
 use crate::{
     character_animation::Controller,
     held_weapon::{Hand, HeldWeapon},
+    live::Data,
 };
-
-const EMBEDDED: &str = include_str!("../../../assets/data/weapon_holds.toml");
 
 /// How one hand of one kit holds one weapon.
 #[derive(Deserialize)]
@@ -41,14 +37,18 @@ pub struct Hold {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Hands {
+pub(crate) struct Hands {
     r: Hold,
     l: Hold,
 }
 
 /// By weapon, then by kit.
-static HOLDS: LazyLock<HashMap<String, HashMap<String, Hands>>> =
-    LazyLock::new(|| toml::from_str(EMBEDDED).expect("assets/data/weapon_holds.toml"));
+pub(crate) static HOLDS: Data<Holds> = Data::new(
+    "assets/data/weapon_holds.toml",
+    include_str!("../../../assets/data/weapon_holds.toml"),
+    |text| toml::from_str(text).map_err(|error| error.to_string()),
+);
+type Holds = HashMap<String, HashMap<String, Hands>>;
 
 /// A path's name without its folders and extension.
 fn stem(path: &str) -> &str {
@@ -69,7 +69,7 @@ fn made_from(kit: &str) -> &str {
 /// How `side` of the kit at `kit` holds the weapon at `model`; `None`: as the
 /// clips and the socket have it.
 pub fn hold(model: &str, kit: &str, side: Hand) -> Option<&'static Hold> {
-    let hands = HOLDS.get(stem(model))?.get(made_from(stem(kit)))?;
+    let hands = HOLDS.get().get(stem(model))?.get(made_from(stem(kit)))?;
     Some(match side {
         Hand::Right => &hands.r,
         Hand::Left => &hands.l,

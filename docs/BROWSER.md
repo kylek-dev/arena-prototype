@@ -24,6 +24,26 @@ Open http://127.0.0.1:8000. The build compiles the engine twice, for WebGPU and 
 
 After one complete build, `npm run dev` provides frontend hot reload using the existing engine. `npm run build` rebuilds only TypeScript/CSS and copies existing engine assets; it cannot make a fresh checkout playable without the complete build. [Frontend boundaries and behavior](FRONTEND.md) documents ownership, profiles and input modes.
 
+### A build in seconds, for trying a change
+
+```sh
+scripts/build-quick.sh          # WebGPU engine, art and page: about 11 to 14 s after a change in the client
+scripts/build-quick.sh --both   # the WebGL2 engine as well
+scripts/build-quick.sh --ui     # the page alone: about 2 s
+```
+
+It compiles only what changed, optimizes nothing across crates (`[profile.quick]`) and links the art into `dist/` instead of copying it. `scripts/check-static-assets.py` refuses to ship it; `scripts/build-web.sh` makes the real build.
+
+### Data and shaders without a build
+
+With a quick engine, the game on `npm run dev` takes data files and shaders as they are saved, in the hub and in a match ([ADR 0210](decisions/0210-saved-data-without-a-build.md)). The Cargo feature behind it, `live-data`, is for development only and is never in the shipped build.
+
+- **At once:** `assets/data/visuals.toml` (weapons' `back`, glows, spell looks), `assets/data/weapon_holds.toml`, `assets/lighting.json`, `assets/hub/look.json` and nearly every shader.
+- **After a page reload:** the other data files of the client: sounds, ambience, animation, shadows, culling, loading, the testing zone, the hub's buildings, models and stations, and the arenas' `scene.json`. The page checks the file when it is saved and says so.
+- **Still a build:** Rust, three shaders the ADR names, and everything the rules read (`combat.toml`, the class files, the maps, `town.json`), which the world server needs too.
+
+A note in the lower left corner says which file is shown and how long after its save, or what is wrong with it; a bad file changes nothing. `?live=0` turns all of it off, and shows the data the engine was built with.
+
 Controls:
 
 - **WASD:** move relative to character facing. W/S move forward/backward; A/D strafe left/right. Movement never turns the character.

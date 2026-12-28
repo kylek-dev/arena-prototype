@@ -1,6 +1,7 @@
 //! Edited looks, shaders and textures, shown as they are saved and without
 //! a build. What is wrong with one is told to the page, and the last one
-//! that worked stays.
+//! that worked stays. The game's own page has the same in a development
+//! session (`live`, ADR 0210).
 use std::collections::BTreeMap;
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 
@@ -17,20 +18,24 @@ use bevy::shader::{Shader, ShaderCacheError};
 use super::page::{self, Message};
 use crate::{
     Practice,
+    held_weapon::HeldWeapon,
     spell_vfx::{
         fx_data::EmitterFile,
         glows::GlowFile,
-        registry::{EMBEDDED, PATH, Registry},
+        registry::{PATH, Registry, WeaponLook},
     },
     textures,
     weapon_glow::coat::{AIRS, CARVED, COILS, KINDS},
 };
 
+#[cfg(feature = "live-data")]
+use crate::live::Taken;
+
 /// Changed files not yet taken in.
 #[derive(Resource, Default)]
-pub(super) struct Inbox(pub Vec<Message>);
+pub(crate) struct Inbox(pub Vec<Message>);
 
-/// A shader the lab takes edits of: where its source is, where the engine
+/// A shader taken edits of: where its source is, where the engine
 /// reads it, and as it was built in.
 struct Source {
     path: String,
@@ -38,6 +43,17 @@ struct Source {
     built: &'static str,
 }
 
+impl Source {
+    fn new(embedded: &'static str, built: &'static str) -> Self {
+        Self {
+            path: embedded.replace("embedded://arena_client", "crates/arena-client/src"),
+            embedded,
+            built,
+        }
+    }
+}
+
+/// The lab's: what draws an infusion.
 static SHADERS: LazyLock<Vec<Source>> = LazyLock::new(|| {
     let both = [
         (
@@ -58,12 +74,28 @@ static SHADERS: LazyLock<Vec<Source>> = LazyLock::new(|| {
     );
     both.into_iter()
         .chain(coats.map(|text| (text.embedded, text.built)))
-        .map(|(embedded, built)| Source {
-            path: embedded.replace("embedded://arena_client", "crates/arena-client/src"),
-            embedded,
-            built,
-        })
+        .map(|(embedded, built)| Source::new(embedded, built))
         .collect()
+});
+
+/// The game's besides those. Not here, so in need of a build: the libraries
+/// others import (`weapon_glow/{light,carving}.wesl`) and
+/// `character_light.wesl`, which is written into Bevy's own.
+#[cfg(any(test, feature = "live-data"))]
+static GAMES: LazyLock<Vec<Source>> = LazyLock::new(|| {
+    macro_rules! shaders {
+        ($($file:literal)+) => {
+            vec![$(Source::new(
+                concat!("embedded://arena_client/", $file),
+                include_str!(concat!("../", $file)),
+            )),+]
+        };
+    }
+    shaders!(
+        "arena_scene/flood.wesl" "arena_scene/rain.wesl" "outline.wesl" "proving/ink.wesl"
+        "rift.wesl" "shade.wesl" "shafts.wesl" "spell_vfx/skin.wesl" "station_glow.wesl"
+        "vapour.wesl" "water.wesl"
+    )
 });
 
 /// Seconds a new shader has to show no fault before it is the one gone back
@@ -77,6 +109,7 @@ const FRAMES: u32 = 4;
 
 /// One shader's last version that worked, and the one being tried.
 struct Kept {
+    source: &'static Source,
     handle: Handle<Shader>,
     good: String,
     trial: Option<Trial>,
@@ -134,11 +167,35 @@ struct Pipelines {
 #[derive(Resource, Default)]
 struct Fault(Option<String>);
 
-pub(super) struct ReloadPlugin;
+/// For which app.
+pub(crate) enum ReloadPlugin {
+    Lab,
+    /// The game, in a development session.
+    #[cfg(feature = "live-data")]
+    Game,
+}
+
+impl ReloadPlugin {
+    fn shaders(&self) -> Vec<&'static Source> {
+        match self {
+            Self::Lab => SHADERS.iter().collect(),
+            #[cfg(feature = "live-data")]
+            Self::Game => SHADERS.iter().chain(GAMES.iter()).collect(),
+        }
+    }
+}
 
 impl Plugin for ReloadPlugin {
     fn build(&self, app: &mut App) {
         let seen = Seen::default();
+        #[cfg(feature = "live-data")]
+        if matches!(self, Self::Game) {
+            app.add_systems(PreUpdate, crate::live::read.before(take));
+        }
+        let shaders = self.shaders();
+        let find = move |mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>| {
+            commands.insert_resource(find(&shaders, &server, &seen));
+        };
         app.init_resource::<Inbox>()
             .init_resource::<Looks>()
             .init_resource::<Fault>()
@@ -170,10 +227,11 @@ fn outlive(
     RenderErrorPolicy::Ignore
 }
 
-fn find(mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>) {
-    let kept: Vec<Kept> = SHADERS
+fn find(sources: &[&'static Source], server: &AssetServer, seen: &Seen) -> Shaders {
+    let kept: Vec<Kept> = sources
         .iter()
-        .map(|source| Kept {
+        .map(|&source| Kept {
+            source,
             handle: server.load(source.embedded),
             good: source.built.to_owned(),
             trial: None,
@@ -185,7 +243,7 @@ fn find(mut commands: Commands, server: Res<AssetServer>, seen: Res<Seen>) {
     for (seen, kept) in seen.iter_mut().zip(&kept) {
         seen.id = Some(kept.handle.id());
     }
-    commands.insert_resource(Shaders(kept));
+    Shaders(kept)
 }
 
 /// Notes how the pipelines of the lab's shaders are doing.
@@ -232,7 +290,7 @@ pub(super) struct Looks {
 impl Default for Looks {
     fn default() -> Self {
         Self {
-            text: EMBEDDED.to_owned(),
+            text: Registry::first_text().to_owned(),
             emitters: None,
         }
     }
@@ -240,8 +298,8 @@ impl Default for Looks {
 
 impl Looks {
     /// The registry `text` makes of the one in use, or everything wrong
-    /// with it; `None` when nothing changed. Where only infusions and what
-    /// they shed did, only those are read: the whole file takes about a
+    /// with it; `None` when nothing changed. Where only infusions, what they
+    /// shed and weapons did, only those are read: the whole file takes about a
     /// second in a browser.
     fn read(&mut self, text: &str) -> Result<Option<Registry>, Vec<String>> {
         if text == self.text {
@@ -265,6 +323,15 @@ impl Looks {
             toml::from_str(edit.body)
                 .map_err(|error| vec![format!("{PATH}, in `{}.{}`: {error}", edit.table, edit.id)])
         }
+        let mut made = Registry::embedded().clone();
+        let (weapons, edits): (Vec<&Edit>, Vec<&Edit>) =
+            edits.iter().partition(|edit| edit.table == "weapons");
+        for edit in weapons {
+            made = made.with_weapon(edit.id, read::<WeaponLook>(edit)?)?;
+        }
+        if edits.is_empty() {
+            return Ok(made);
+        }
         let emitters = match &mut self.emitters {
             Some(emitters) => emitters,
             none => none.insert(emitters(&self.text)?),
@@ -284,9 +351,9 @@ impl Looks {
             before.extend(emitters.insert(id.to_owned(), emitter).map(|was| (id, was)));
         }
         let mut made = if ids.is_empty() {
-            Ok(Registry::embedded().clone())
+            Ok(made)
         } else {
-            Registry::embedded().with_emitters(&ids, emitters)
+            made.with_emitters(&ids, emitters)
         };
         for (id, glow) in glows {
             made = made.and_then(|registry| registry.with_glow(id, glow, emitters));
@@ -315,7 +382,7 @@ fn emitters(text: &str) -> Result<BTreeMap<String, EmitterFile>, Vec<String>> {
 /// A section of a visuals file that differs from the one before.
 #[derive(Debug, PartialEq)]
 struct Edit<'a> {
-    /// `glows` or `emitters`.
+    /// `glows`, `emitters` or `weapons`.
     table: &'a str,
     id: &'a str,
     /// What stands under its heading.
@@ -323,7 +390,7 @@ struct Edit<'a> {
 }
 
 /// The sections that hold all that differs between two visuals files, where
-/// those are infusions and what they shed (`gw-`) and nothing else.
+/// those are infusions, what they shed (`gw-`) and weapons, and nothing else.
 fn edited<'a>(old: &str, new: &'a str) -> Option<Vec<Edit<'a>>> {
     let (mut old, mut new) = (old.split("\n["), new.split("\n["));
     let mut edits = Vec::new();
@@ -341,7 +408,8 @@ fn edited<'a>(old: &str, new: &'a str) -> Option<Vec<Edit<'a>>> {
             return None;
         }
         let (table, id) = heading.trim_end().strip_suffix(']')?.split_once('.')?;
-        let ours = table == "glows" || table == "emitters" && id.starts_with("gw-");
+        let ours =
+            matches!(table, "glows" | "weapons") || table == "emitters" && id.starts_with("gw-");
         // A table within one is read with the whole file.
         if !ours || id.contains('.') {
             return None;
@@ -351,13 +419,16 @@ fn edited<'a>(old: &str, new: &'a str) -> Option<Vec<Edit<'a>>> {
 }
 
 /// Takes in what changed.
+#[allow(clippy::too_many_arguments)]
 fn take(
+    mut commands: Commands,
     mut inbox: ResMut<Inbox>,
     server: Res<AssetServer>,
     mut practice: ResMut<Practice>,
     mut shaders: ResMut<Shaders>,
     mut sources: ResMut<Assets<Shader>>,
-    mut stage: ResMut<super::Stage>,
+    mut stage: Option<ResMut<super::Stage>>,
+    held: Query<Entity, With<HeldWeapon>>,
     mut looks: ResMut<Looks>,
 ) {
     // The engine's own shaders come in after it starts, and would take the
@@ -366,10 +437,20 @@ fn take(
         let Message::Source { path, .. } = message else {
             return false;
         };
-        let k = SHADERS.iter().position(|source| source.path == *path);
-        k.is_some_and(|k| !server.is_loaded(shaders.0[k].handle.id()))
+        let mut kept = shaders.0.iter();
+        kept.find(|kept| kept.source.path == *path)
+            .is_some_and(|kept| !server.is_loaded(kept.handle.id()))
     });
     inbox.0 = early;
+    // A weapon gone from its hand is put there again, dressed anew.
+    let mut redress = || match &mut stage {
+        Some(stage) => stage.built = None,
+        None => {
+            for weapon in &held {
+                commands.entity(weapon).try_despawn();
+            }
+        }
+    };
     for message in ready {
         match message {
             Message::Source { path, text } if path == PATH => match looks.read(&text) {
@@ -378,7 +459,7 @@ fn take(
                     // What is dressed by the old one's halo or light, and
                     // by its numbers, is dressed anew.
                     if differs(Registry::embedded(), &registry) {
-                        stage.built = None;
+                        redress();
                     }
                     // What flies names its emitter by number, and only a
                     // whole file read anew can number them otherwise.
@@ -393,11 +474,29 @@ fn take(
                 Err(errors) => report(&path, &errors),
             },
             Message::Source { path, text } => {
-                let Some(k) = SHADERS.iter().position(|source| source.path == path) else {
-                    report(&path, &["The lab does not know this file.".to_owned()]);
+                let mut all = shaders.0.iter_mut();
+                let Some(kept) = all.find(|kept| kept.source.path == path) else {
+                    #[cfg(feature = "live-data")]
+                    match crate::live::take(&path, &text) {
+                        Some(Ok(taken)) => {
+                            if taken == Taken::Weapons {
+                                redress();
+                            }
+                            let reload = taken == Taken::OnReload;
+                            page::tell(&serde_json::json!({
+                                "source": path, "errors": [], "reload": reload,
+                            }));
+                            continue;
+                        }
+                        Some(Err(error)) => {
+                            report(&path, &[error]);
+                            continue;
+                        }
+                        None => {}
+                    }
+                    report(&path, &["This file needs a build.".to_owned()]);
                     continue;
                 };
-                let kept = &mut shaders.0[k];
                 if kept.trial.is_none() && kept.good == text {
                     kept.refused = None;
                     report(&path, &[]);
@@ -413,7 +512,7 @@ fn take(
                     continue;
                 }
                 kept.refused = None;
-                put(&mut sources, k, kept, &text);
+                put(&mut sources, kept, &text);
                 kept.trial = Some(Trial {
                     text,
                     frames: 0,
@@ -431,15 +530,16 @@ fn take(
     }
 }
 
-fn put(sources: &mut Assets<Shader>, k: usize, kept: &Kept, text: &str) {
-    let shader = Shader::from_wesl(text.to_owned(), SHADERS[k].embedded);
+fn put(sources: &mut Assets<Shader>, kept: &Kept, text: &str) {
+    let shader = Shader::from_wesl(text.to_owned(), kept.source.embedded);
     if let Err(error) = sources.insert(kept.handle.id(), shader) {
-        warn!("{}: {error}", SHADERS[k].path);
+        warn!("{}: {error}", kept.source.path);
     }
 }
 
 /// Whether a weapon dressed by `old` must be dressed again for `new`: an
-/// infusion came or went, or gained or lost its air, its coat or its light.
+/// infusion came or went, or gained or lost its air, its coat or its light,
+/// or a weapon its carving.
 fn differs(old: &Registry, new: &Registry) -> bool {
     let shape = |registry: &Registry| -> Vec<(String, bool, bool, Option<f32>)> {
         registry
@@ -452,7 +552,7 @@ fn differs(old: &Registry, new: &Registry) -> bool {
             })
             .collect()
     };
-    shape(old) != shape(new)
+    shape(old) != shape(new) || !old.carves_as(new)
 }
 
 /// Follows the shaders on trial: kept, or the last good one put back.
@@ -492,7 +592,7 @@ fn settle(
             Verdict::Wait => {}
             Verdict::Works => {
                 trial.told = true;
-                report(&SHADERS[k].path, &[]);
+                report(&kept.source.path, &[]);
             }
             Verdict::Keep => {
                 kept.good = std::mem::take(&mut trial.text);
@@ -504,8 +604,8 @@ fn settle(
                 // What it drew meanwhile still comes in as faults.
                 *quiet = QUIET;
                 let good = kept.good.clone();
-                put(&mut sources, k, kept, &good);
-                report(&SHADERS[k].path, &[error]);
+                put(&mut sources, kept, &good);
+                report(&kept.source.path, &[error]);
             }
         }
     }
@@ -522,6 +622,7 @@ fn report(path: &str, errors: &[String]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::spell_vfx::registry::EMBEDDED;
 
     fn trial(frames: u32, seconds: f32, told: bool) -> Trial {
         Trial {
@@ -616,6 +717,45 @@ mod tests {
     }
 
     #[test]
+    fn a_weapon_read_alone_is_as_the_whole_file_has_it() {
+        let from = "carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }";
+        assert_eq!(EMBEDDED.matches(from).count(), 1);
+        let with = |section: &str| EMBEDDED.replacen(from, section, 1);
+        let hammer = "weapons/sunwarden-hammer.glb";
+        let mut looks = Looks::default();
+        for section in [
+            "carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.16, -0.09] }",
+            "carved = false",
+            "swing = { core = \"night-12\", glow = \"night-10\" }",
+        ] {
+            let text = with(section);
+            let whole = Registry::parse(&text, CombatData::embedded()).unwrap();
+            assert_eq!(edited(EMBEDDED, &text).unwrap().len(), 1);
+            let alone = Looks::default().read(&text).unwrap().unwrap();
+            assert_eq!(alone.back_pose(hammer), whole.back_pose(hammer));
+            assert_eq!(alone.weapon_tints(), whole.weapon_tints());
+            assert!(alone.carves_as(&whole));
+            assert_eq!(
+                differs(Registry::embedded(), &alone),
+                !section.starts_with("carved = true"),
+                "only a weapon that gains or loses its carving is dressed anew"
+            );
+        }
+        let raised =
+            with("carved = true\nback = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.16, -0.09] }");
+        let raised = looks.read(&raised).unwrap().unwrap();
+        assert_eq!(raised.back_pose(hammer).unwrap().grip[1], 0.16);
+        assert!(!differs(Registry::embedded(), &raised), "it moves as it is");
+        // Out of range, and no such key.
+        for bad in [
+            "back = { tilt = 22.0, lean = 12.0, grip = [0.12, 9.0, -0.09] }",
+            "bak = 1",
+        ] {
+            assert!(!looks.read(&with(bad)).unwrap_err().is_empty());
+        }
+    }
+
+    #[test]
     fn edited_smoke_read_alone_is_as_the_whole_file_has_it() {
         let head = EMBEDDED.find("[emitters.gw-thunder-well]").unwrap();
         let at = head + EMBEDDED[head..].find("\nrate = ").unwrap() + 8;
@@ -634,7 +774,7 @@ mod tests {
 
     #[test]
     fn the_shaders_are_where_the_lab_says() {
-        for source in SHADERS.iter() {
+        for source in SHADERS.iter().chain(GAMES.iter()) {
             let name = source.path.trim_start_matches("crates/arena-client/src/");
             assert_eq!(source.embedded, format!("embedded://arena_client/{name}"));
             assert!(!source.built.is_empty());
