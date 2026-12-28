@@ -16,7 +16,11 @@
 //! Presentation only: no combat rules.
 use std::collections::HashMap;
 
-use bevy::{gltf::GltfExtras, mesh::skinning::SkinnedMesh, prelude::*};
+use bevy::{
+    gltf::GltfExtras,
+    mesh::{Indices, VertexAttributeValues, skinning::SkinnedMesh},
+    prelude::*,
+};
 use serde::Deserialize;
 
 use crate::appearance::{Desired, KitInstance};
@@ -159,9 +163,27 @@ struct Extras {
 
 /// What a piece's root tells: the body's parts it covers, by their nodes'
 /// names (`Hair_*`: all that start so).
-#[derive(Deserialize, Debug)]
+#[derive(Deserialize, Default, Debug)]
 struct Covers {
     hides: Vec<String>,
+    tuck: Option<Tuck>,
+    /// How far (m) what lies on the back stands off it over this piece.
+    #[serde(default)]
+    behind: f32,
+}
+
+/// Hair a lowered hood holds (`tucked` in scripts/gear/kitpose.py), measured
+/// on the model at rest: behind `from` it reaches no deeper than `line`
+/// allows at its height, less towards the sides (nothing at `wide`), and ends
+/// at the line's foot.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct Tuck {
+    /// As in [`Covers::hides`].
+    what: String,
+    from: f32,
+    wide: f32,
+    /// Heights and depths behind the model's middle, from the top down.
+    line: Vec<[f32; 2]>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -209,8 +231,7 @@ pub(crate) struct Worn {
     kit: Entity,
     piece: Piece,
     state: Fit,
-    /// The body's parts it covers.
-    hides: Vec<String>,
+    covers: Covers,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -229,7 +250,20 @@ pub(crate) struct Dressed {
     shown: Slots,
     applied: Option<u64>,
     covered: Vec<Entity>,
+    tuck: Option<Tuck>,
+    behind: f32,
 }
+
+impl Dressed {
+    /// How far (m) a weapon on the back stands off it for what is worn there.
+    pub(crate) fn behind(&self) -> f32 {
+        self.behind
+    }
+}
+
+/// Hair drawn tucked in, and its mesh as the kit has it.
+#[derive(Component)]
+pub(crate) struct Tucked(Handle<Mesh>);
 
 /// A joint of a piece that turns with a bone of its wearer.
 #[derive(Component)]
@@ -394,7 +428,7 @@ pub(crate) fn attach(
                     kit,
                     piece,
                     state: Fit::Loading,
-                    hides: Vec::new(),
+                    covers: Covers::default(),
                 },
                 ChildOf(kit),
             ));
@@ -463,11 +497,10 @@ pub(crate) fn fit(
                 *joint = on;
             }
         }
-        worn.hides = children
+        worn.covers = children
             .iter_descendants(root)
             .filter_map(|entity| extras.get(entity).ok())
             .find_map(|extras| serde_json::from_str::<Covers>(&extras.value).ok())
-            .map(|covers| covers.hides)
             .unwrap_or_default();
         worn.state = state;
     }
@@ -584,14 +617,18 @@ pub(crate) fn dress(
         }
         let mut hides: Vec<&str> = Vec::new();
         let mut parts = Vec::new();
+        let (mut tuck, mut behind) = (None, 0.0_f32);
         for (root, worn) in worn.iter().filter(on) {
             let seen = shown.has(worn.piece.slot);
             if let Ok((_, mut visibility)) = nodes.get_mut(root) {
                 visibility.set_if_neq(shows(seen));
             }
             if seen {
+                tuck = tuck.or_else(|| worn.covers.tuck.clone());
+                behind = behind.max(worn.covers.behind);
                 hides.extend(
-                    worn.hides
+                    worn.covers
+                        .hides
                         .iter()
                         .filter_map(|hides| hidden_with(hides, shown)),
                 );
@@ -617,7 +654,103 @@ pub(crate) fn dress(
             shown,
             applied: instance.applied,
             covered,
+            tuck,
+            behind,
         };
+    }
+}
+
+impl Tuck {
+    /// Where a point of the hair goes; `None` below where it ends.
+    fn place(&self, [x, y, z]: [f32; 3]) -> Option<[f32; 3]> {
+        let depth = -z;
+        if depth < self.from || y >= self.line[0][0] {
+            return Some([x, y, z]);
+        }
+        let under = self.line.iter().position(|[height, _]| y >= *height)?;
+        let ([top, above], [foot, below]) = (self.line[under - 1], self.line[under]);
+        let most = below + (above - below) * (y - foot) / (top - foot);
+        let most = most * (1.0 - (x / self.wide).powi(2)).max(0.0).sqrt();
+        Some([x, y, -depth.min(most.max(self.from))])
+    }
+
+    /// A copy of `whole` with its hair tucked in, if it can be read.
+    fn mesh(&self, whole: &Mesh) -> Option<Mesh> {
+        let Some(VertexAttributeValues::Float32x3(points)) =
+            whole.attribute(Mesh::ATTRIBUTE_POSITION)
+        else {
+            return None;
+        };
+        let placed: Vec<_> = points.iter().map(|point| self.place(*point)).collect();
+        let corners: Vec<u32> = whole.indices()?.iter().map(|i| i as u32).collect();
+        let (corners, _) = corners.as_chunks::<3>();
+        let kept = corners
+            .iter()
+            .filter(|corners| corners.iter().all(|i| placed[*i as usize].is_some()));
+        let kept = kept.flatten().copied().collect();
+        let points: Vec<_> = placed
+            .iter()
+            .zip(points)
+            .map(|(placed, point)| placed.unwrap_or(*point))
+            .collect();
+        let mut mesh = whole.clone();
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, points);
+        mesh.insert_indices(Indices::U32(kept));
+        Some(mesh)
+    }
+}
+
+/// A hair mesh, how it is tucked in and its copy that is so.
+type TuckedCopy = (AssetId<Mesh>, Tuck, Handle<Mesh>);
+
+/// Tucks the hair into a hood that is seen, and lets it out again.
+pub(crate) fn tuck(
+    mut commands: Commands,
+    kits: Query<(Entity, &Dressed), Changed<Dressed>>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    mut drawn: Query<(&mut Mesh3d, Option<&Tucked>)>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut made: Local<Vec<TuckedCopy>>,
+) {
+    for (kit, dressed) in &kits {
+        for node in children.iter_descendants(kit) {
+            // A mesh's parts are named after it.
+            let Ok((mut mesh, tucked)) = drawn.get_mut(node) else {
+                continue;
+            };
+            let whole = tucked.map_or_else(|| mesh.0.clone(), |tucked| tucked.0.clone());
+            let of = |tuck: &&Tuck| {
+                names
+                    .get(node)
+                    .is_ok_and(|name| covers(&tuck.what, name.as_str()))
+            };
+            let Some(tuck) = dressed.tuck.as_ref().filter(of) else {
+                if tucked.is_some() {
+                    mesh.0 = whole;
+                    commands.entity(node).remove::<Tucked>();
+                }
+                continue;
+            };
+            let known = made
+                .iter()
+                .find(|(id, by, _)| *id == whole.id() && by == tuck)
+                .map(|(.., mesh)| mesh.clone());
+            let own = known.or_else(|| {
+                let own = tuck.mesh(meshes.get(&whole)?)?;
+                let own = meshes.add(own);
+                made.push((whole.id(), tuck.clone(), own.clone()));
+                Some(own)
+            });
+            let Some(own) = own else {
+                warn!("worn gear: hair that cannot be tucked in");
+                continue;
+            };
+            if mesh.0 != own {
+                mesh.0 = own;
+                commands.entity(node).insert(Tucked(whole));
+            }
+        }
     }
 }
 
@@ -735,7 +868,10 @@ mod tests {
                     slot,
                 },
                 state: Fit::On,
-                hides: hides.iter().map(|&name| name.to_owned()).collect(),
+                covers: Covers {
+                    hides: hides.iter().map(|&name| name.to_owned()).collect(),
+                    ..default()
+                },
             };
             world.spawn((worn, Visibility::Hidden, ChildOf(kit))).id()
         };
@@ -768,6 +904,88 @@ mod tests {
             &[shirt, helmet],
         );
         look(&[], &[shirt, chest, helmet], &[skin, hair, under]);
+    }
+
+    #[test]
+    fn a_hood_holds_the_hair_and_keeps_weapons_off_the_back_while_it_is_seen() {
+        let tuck = Tuck {
+            what: "Hair_*".into(),
+            from: 0.05,
+            wide: 0.2,
+            line: vec![[1.6, 0.3], [1.5, 0.1]],
+        };
+        // Above the line and in front the hair stays; behind it is pressed
+        // in, more at the sides; below the line's foot it ends.
+        assert_eq!(tuck.place([0.0, 1.7, -0.4]), Some([0.0, 1.7, -0.4]));
+        assert_eq!(tuck.place([0.1, 1.2, 0.1]), Some([0.1, 1.2, 0.1]));
+        assert!((tuck.place([0.0, 1.55, -0.4]).unwrap()[2] + 0.2).abs() < 1e-6);
+        assert!(tuck.place([0.1, 1.55, -0.4]).unwrap()[2] > -0.2);
+        assert_eq!(tuck.place([0.0, 1.4, -0.1]), None);
+
+        let mut app = App::new();
+        app.init_resource::<Desired>()
+            .init_resource::<Wearing>()
+            .init_resource::<Assets<Mesh>>()
+            .add_systems(Update, (dress, super::tuck).chain());
+        let points = vec![
+            [0.0, 1.7, -0.1],
+            [0.1, 1.7, -0.1],
+            [0.0, 1.55, -0.4],
+            [0.0, 1.4, -0.1],
+        ];
+        let mut mesh = Mesh::new(
+            bevy::mesh::PrimitiveTopology::TriangleList,
+            bevy::asset::RenderAssetUsages::default(),
+        );
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, points);
+        mesh.insert_indices(Indices::U32(vec![0, 1, 2, 1, 2, 3]));
+        let world = app.world_mut();
+        let whole = world.resource_mut::<Assets<Mesh>>().add(mesh);
+        let mut instance = KitInstance::new_for(0, "characters/kits/a.glb");
+        instance.applied = Some(1);
+        let kit = world
+            .spawn((instance, Dressed::default(), Visibility::Inherited))
+            .id();
+        let hair = world
+            .spawn((
+                Name::new("Hair_Waves.Hair"),
+                Mesh3d(whole.clone()),
+                Visibility::Inherited,
+                ChildOf(kit),
+            ))
+            .id();
+        let covers = Covers {
+            tuck: Some(tuck),
+            behind: 0.03,
+            ..default()
+        };
+        let piece = Piece {
+            set: "nightblade",
+            slot: Slot::Chest,
+        };
+        let state = Fit::On;
+        world.spawn((
+            Worn {
+                kit,
+                piece,
+                state,
+                covers,
+            },
+            Visibility::Hidden,
+            ChildOf(kit),
+        ));
+        app.update();
+        let drawn = |app: &App| app.world().get::<Mesh3d>(hair).unwrap().0.clone();
+        let own = drawn(&app);
+        let meshes = app.world().resource::<Assets<Mesh>>();
+        assert_ne!(own, whole);
+        assert_eq!(meshes.get(&own).unwrap().indices().unwrap().len(), 3);
+        assert_eq!(app.world().get::<Dressed>(kit).unwrap().behind(), 0.03);
+
+        app.world_mut().resource_mut::<Wearing>().hidden = Slots::default().with(Slot::Chest);
+        app.update();
+        assert_eq!(drawn(&app), whole);
+        assert_eq!(app.world().get::<Dressed>(kit).unwrap().behind(), 0.0);
     }
 
     #[test]

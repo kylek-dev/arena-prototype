@@ -71,7 +71,7 @@ def main():
             t = next((t for t in (f"_{x}" for x in a.tag.split(",")) if os.path.exists(f"{a.root}/{p}/maps/color{t}.png")), "")
             q.update(maps=f"{a.root}/{p}/maps", tag=t)
         piece.append(q)
-    knives = lambda w: dict(mesh=f"{a.root}/dagger_{w}/low.npz", **({} if a.clay else {"maps": f"{a.root}/dagger_{w}/maps"}))
+    knives = lambda w: dict(mesh=f"{a.root}/dagger_{w}/{'over' if w == 'back' and 'jacket' in worn else 'low'}.npz", **({} if a.clay else {"maps": f"{a.root}/dagger_{w}/maps"}))
     shots = []
     for i, v in enumerate(a.views.split(";")):
         clip = v.split("@")
@@ -82,6 +82,8 @@ def main():
             s["extra"] = s["extra"] + [knives(a.daggers)]
         if a.hair != "none":
             s["hair"] = a.hair
+        for p in worn:
+            s.update({x: y for x, y in (getattr(importlib.import_module(p), "TELLS", None) or {}).items() if x == "tuck"})
         shots.append(s)
     json.dump(dict(out=f"{a.root}/r", samples=a.samples, world=1.0, clay=CLAY, clay_metal=[0, 4], hair_color=[.75, .75, .77], lights=LIGHTS, shots=shots), open(job, "w"))
     print(job)

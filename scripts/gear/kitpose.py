@@ -110,6 +110,17 @@ def turned(v):
     return quat_mat(np.r_[v * (np.sin(h / 2) / h), np.cos(h / 2)]) if h > 1e-9 else np.eye(3)
 
 
+def tucked(v, t, tuck):
+    """Hair (rest vertices in glTF space, triangles) as a lowered hood holds it; `Tuck` in worn_gear.rs is the same."""
+    line, d = np.array(tuck["line"], float), -v[:, 2]
+    most = np.interp(v[:, 1], line[::-1, 0], line[::-1, 1]) * np.sqrt(np.clip(1 - (v[:, 0] / tuck["wide"]) ** 2, 0, None))
+    under = (d >= tuck["from"]) & (v[:, 1] < line[0, 0])
+    v = v.copy()
+    v[under, 2] = -np.minimum(d, np.maximum(most, tuck["from"]))[under]
+    gone = under & (v[:, 1] < line[-1, 0])
+    return v, t[~gone[t].any(1)]
+
+
 class Kit:
     """One body: its rest shape, its skin and its clips."""
 
@@ -246,9 +257,11 @@ class Kit:
             M[f["name"]] = world[up] @ np.linalg.inv(rest[up]) @ T
         return M
 
-    def posed(self, name, M):
-        """A mesh's vertices now, in Blender's space, and its triangles."""
+    def posed(self, name, M, tuck=None):
+        """A mesh's vertices now, in Blender's space, and its triangles; hair with `tuck` as a hood holds it."""
         v, t, j, w, _ = self.mesh(name)
+        if tuck:
+            v, t = tucked(v, t, tuck)
         A = np.stack([M[n] for n in self.joints])[:, :3]
         h = np.c_[v, np.ones(len(v))]
         p = np.einsum("vk,vkij,vj->vi", w, A[j], h)

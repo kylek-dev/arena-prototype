@@ -56,6 +56,11 @@ def main(root):
         out = os.path.join(root, "dagger_" + name)
         os.makedirs(out + "/maps", exist_ok=True)
         np.savez(out + "/low.npz", v=np.concatenate(v), f=f, st=st, mat=np.full(len(f), 4), joints=joints, carry=np.concatenate(carry), names=["dagger"], part=np.zeros(2 * len(V), int))
+        if name == "back":                             # and as they lie over the hood
+            import jacket
+            d = dict(np.load(out + "/low.npz"))
+            n_ = kit.rest_world()["socket_back"][:3, :3] @ [0, 0, -1.] @ G2B[:3, :3].T
+            np.savez(out + "/over.npz", **{**d, "v": d["v"] + n_ * jacket.TELLS["behind"]})
         for i, n in ((0, "normal"), (1, "color")):
             b = doc["bufferViews"][doc["images"][i]["bufferView"]]
             open(f"{out}/maps/{n}.jpg", "wb").write(blob[b.get("byteOffset", 0):b.get("byteOffset", 0) + b["byteLength"]])

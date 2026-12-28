@@ -18,7 +18,7 @@ use serde::Deserialize;
 
 use crate::{
     appearance::KitInstance, character_animation::Controller, network::Session,
-    spell_vfx::registry::Registry, stances::Posture, weapon_hold,
+    spell_vfx::registry::Registry, stances::Posture, weapon_hold, worn_gear::Dressed,
 };
 
 /// The Gladiator's greatsword: built by scripts/finished_kit/weapon_build.py,
@@ -382,6 +382,7 @@ pub(crate) fn place(
     sheathed: Res<Sheathed>,
     practice: Res<crate::Practice>,
     bodies: Query<&Controller>,
+    dressed: Query<(&KitInstance, &Dressed)>,
     mut weapons: Query<(Entity, &HeldWeapon, &ChildOf, &mut Transform)>,
 ) {
     for (entity, weapon, parent, mut transform) in &mut weapons {
@@ -405,10 +406,20 @@ pub(crate) fn place(
             }
         };
         let (socket, wanted) = match carried {
-            Carry::Back => (
-                weapon.back.unwrap_or(weapon.hand),
-                back_transform(&weapon.model, weapon.side, weapon.paired),
-            ),
+            Carry::Back => {
+                let mut rest = back_transform(&weapon.model, weapon.side, weapon.paired);
+                let worn = dressed
+                    .iter()
+                    .find(|(kit, _)| kit.actor == weapon.actor)
+                    .map_or(0.0, |(_, dressed)| dressed.behind());
+                let [right, left] = arms.map_or([1.0; 2], Controller::settled);
+                let settled = match weapon.side {
+                    Hand::Right => right,
+                    Hand::Left => left,
+                };
+                rest.translation.z -= worn * settled;
+                (weapon.back.unwrap_or(weapon.hand), rest)
+            }
             Carry::Hand => (weapon.hand, weapon.seat),
         };
         if parent.parent() != socket {

@@ -5,6 +5,8 @@ from scipy.interpolate import PchipInterpolator
 from forms import *
 
 HIDES = {"shirt": [":1"], "trousers": [":3"]}
+# the hood holds the hair: heights and how deep behind her it reaches there; and how far the daggers on her back stand off it
+TELLS = {"tuck": {"what": "Hair_*", "from": .045, "wide": .170, "line": [[1.600, .400], [1.512, .162], [1.490, .146], [1.478, .136], [1.455, .118]]}, "behind": .038}
 # the closure: the over flap's edge, down her right side (centimetres, as read off the concept)
 CLOSE = [(-11.9, 145.5), (-10.6, 137), (-9.6, 131), (-7.7, 123.5), (-5.2, 115.5), (-4.0, 110.5)]
 # where the wrapped panels end over one another: front (x, height), then behind
@@ -36,8 +38,7 @@ def shell(b):
         neck = smooth(p[:, 2], 1.49, 1.53)
         z = p[:, 2]
         lift = lift + .0030 * smooth(z, 1.155, 1.19) * smooth(z, 1.30, 1.24) - (lift - .0042) * smooth(z, 1.150, 1.115)      # thin under the sash
-        hair = np.exp(-((np.abs(p[:, 0]) - .100) / .042) ** 2 - ((z - 1.355) / .042) ** 2) * (p[:, 1] > .08)      # room for its tips beside the hood
-        return lift * x + (1 - x) * (.0090 + .0035 * neck) + .0120 * hair
+        return lift * x + (1 - x) * (.0090 + .0035 * neck)
     return Shell(b, ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"], keep, off, ease=3)
 
 
@@ -135,11 +136,11 @@ TRUNK = ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Trunks"]
 # ---- the hood ----
 # stations round the neck (0 in front, growing to her left): the rim, the outer face's middle and foot, the lining's low edge
 A = np.array([0, .10, .20, .31, .42, .55, .70, .85, .93, 1.0]) * np.pi
-RIM = np.array([(0, -.058, 1.4590), (.052, -.056, 1.4730), (.098, -.036, 1.4970), (.138, -.004, 1.5240), (.158, .040, 1.5350), (.156, .095, 1.5340), (.122, .160, 1.5260), (.066, .198, 1.5190), (.032, .206, 1.5150), (0, .209, 1.5110)])
-MID = np.array([(0, -.0615, 1.4530), (.055, -.0615, 1.4650), (.104, -.046, 1.4870), (.154, -.010, 1.5130), (.176, .040, 1.5180), (.174, .105, 1.4900), (.134, .176, 1.4520), (.072, .212, 1.4240), (.035, .222, 1.4120), (0, .226, 1.4040)])
-FOOT = np.array([(0, -.0600, 1.4470), (.056, -.0600, 1.4570), (.108, -.044, 1.4730), (.158, -.004, 1.5000), (.174, .045, 1.5060), (.163, .115, 1.4560), (.128, .163, 1.3660), (.081, .185, 1.3000), (.040, .191, 1.2700), (0, .194, 1.2580)])
-TOE = np.array([(0, -.0520, 1.4460), (.056, -.0490, 1.4540), (.104, -.030, 1.4650), (.148, .002, 1.4930), (.160, .050, 1.5030), (.148, .108, 1.4460), (.116, .142, 1.3620), (.075, .148, 1.3000), (.037, .150, 1.2710), (0, .150, 1.2590)])
-IN = np.array([(0, -.0480, 1.4520), (.046, -.0400, 1.4600), (.074, -.012, 1.4920), (.088, .024, 1.5120), (.092, .060, 1.5140), (.088, .096, 1.5000), (.070, .130, 1.4500), (.038, .148, 1.4350), (.018, .150, 1.4310), (0, .150, 1.4300)])
+RIM = np.array([(0, -.058, 1.4590), (.052, -.056, 1.4730), (.098, -.036, 1.4970), (.138, -.004, 1.5240), (.158, .040, 1.5350), (.1540, .0920, 1.5340), (.1220, .1420, 1.5240), (.0680, .1690, 1.5090), (.0330, .1760, 1.5010), (0, .1780, 1.4970)])
+MID = np.array([(0, -.0615, 1.4530), (.055, -.0615, 1.4650), (.104, -.046, 1.4870), (.154, -.010, 1.5130), (.176, .040, 1.5180), (.1680, .1000, 1.4920), (.1300, .1420, 1.4640), (.0740, .1600, 1.4480), (.0360, .1620, 1.4430), (0, .1630, 1.4390)])
+FOOT = np.array([(0, -.0600, 1.4470), (.056, -.0600, 1.4570), (.108, -.044, 1.4730), (.158, -.004, 1.5000), (.174, .045, 1.5060), (.1610, .1100, 1.4560), (.1300, .1470, 1.3660), (.0830, .1550, 1.3000), (.0410, .1560, 1.2700), (0, .1570, 1.2580)])
+TOE = np.array([(0, -.0520, 1.4460), (.056, -.0490, 1.4540), (.104, -.030, 1.4650), (.148, .002, 1.4930), (.160, .050, 1.5030), (.1480, .1020, 1.4460), (.1170, .1340, 1.3620), (.0760, .1340, 1.3000), (.0370, .1330, 1.2710), (0, .1330, 1.2590)])
+IN = np.array([(0, -.0480, 1.4520), (.046, -.0400, 1.4600), (.074, -.012, 1.4920), (.088, .024, 1.5120), (.092, .060, 1.5140), (.0880, .0920, 1.5000), (.0700, .1240, 1.4600), (.0380, .1380, 1.4480), (.0180, .1420, 1.4460), (0, .1430, 1.4450)])
 
 
 def ring_of(P, a):
@@ -171,9 +172,21 @@ def hood_folds(p, a, s):
     x = p[..., 0]
     z = p[..., 2] - .80 * (np.sqrt(x ** 2 + .035 ** 2) - .035) + .010 * noise(p, .10, 91) + .05 * x * smooth(p[..., 2], 1.36, 1.46)
     y = z + .016 * noise(p * [.5, .5, 1], .085, 93)
-    w = .75 * np.sin(2 * np.pi * y / .083 + .6) + .35 * np.sin(2 * np.pi * y / .047 + 2.0) * noise(p, .09, 94)
-    w = w * np.clip(.62 + .8 * noise(p, .10, 92), .12, 1.2) * (.35 + .65 * smooth(p[..., 2], 1.49, 1.42))
+    # rolls that hang from shoulder to shoulder with a sharp crease between them, each a little different, dying out sideways
+    y = y + .012 * noise(p * [.6, .6, 1], .12, 95)
+    k_ = (1.478 - y) / .050
+    n_ = np.floor(k_)
+    size = np.array([.55, 1., .75, 1.05, .8, .6, .5])[np.clip(n_, 0, 6).astype(int)]
+    roll = np.sqrt(np.abs(np.sin(np.pi * k_)) + 1e-6)
+    w = (roll - .55) * size * np.clip(.75 + .8 * noise(p, .11, 92), .25, 1.2) * smooth(k_, -.3, .3)
+    fan = (np.abs(x) + .30 * (1.50 - p[..., 2]) + .010 * noise(p, .06, 94)) / .030
+    w = w + .40 * (np.sqrt(np.abs(np.sin(np.pi * fan)) + 1e-6) - .6) * smooth(np.abs(x), .02, .05) * smooth(p[..., 2], 1.43, 1.475)
     return back * w, back * np.exp(-(x / .011) ** 2)
+
+
+def back_of(a, s):
+    """How far a place is on the hood's lying part, behind her: there it keeps off the jacket."""
+    return smooth(np.cos(a), .25, -.45) * smooth(s, .55, .66) * (1 - smooth(s, .93, 1.0))
 
 
 def hood(dense):
@@ -189,7 +202,7 @@ def hood(dense):
     outer = SS > .5
     if (N[-ns // 4, na // 2] @ [0, 1, 0]) < 0:
         N = -N
-    P = P + N * (.0125 * w - .0035 * crease)[..., None]
+    P = P + N * (.0150 * w + .0062 * back_of(AA, SS) - .0050 * crease)[..., None]
     m = k.Mesh()
     attr = {}
     if dense:

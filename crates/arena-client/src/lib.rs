@@ -655,7 +655,13 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 // A held weapon's glow once its model is in (ADR 0150).
                 (held_weapon::attach, weapon_glow::dress).chain(),
                 // Armor on the body, a development switch (ADR 0208).
-                (worn_gear::attach, worn_gear::fit, worn_gear::dress).chain(),
+                (
+                    worn_gear::attach,
+                    worn_gear::fit,
+                    worn_gear::dress,
+                    worn_gear::tuck,
+                )
+                    .chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
