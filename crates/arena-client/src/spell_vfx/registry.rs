@@ -15,7 +15,8 @@ use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
-use super::weapon_tint::{self, WeaponLook, WeaponTints};
+pub(crate) use super::weapon_tint::WeaponLook;
+use super::weapon_tint::{self, WeaponTints};
 use crate::{held_weapon::BackPose, palette, stances::Stance};
 
 /// The registry the client ships, embedded at build time.
@@ -673,17 +674,43 @@ pub(crate) struct Registry {
     /// The motes under a fighter whose beat is open, if the file names one.
     beat: Option<Look>,
     held: Option<String>,
-    weapon_tints: WeaponTints,
-    /// The weapon models with a map of their carving.
-    carved: Vec<String>,
-    /// How the models that say so lie on a back.
-    backs: Vec<(String, BackPose)>,
+    weapons: Weapons,
     /// Every emitter of the file, resolved, in id order (ADR 0130).
     emitters: Arc<[Emitter]>,
     /// Where the new form's textures and shapes are served from.
     fx_assets: Option<FxAssets>,
     /// Every weapon glow, in id order (ADR 0150).
     glows: Vec<Glow>,
+}
+
+/// What the file says of weapon models. All of it comes from
+/// [`Weapons::resolve`], so one edited alone is as the whole file has it.
+#[derive(Clone, Debug)]
+struct Weapons {
+    steel: FxTint,
+    looks: BTreeMap<String, WeaponLook>,
+    tints: WeaponTints,
+    /// The models with a map of their carving.
+    carved: Vec<String>,
+    /// How the models that say so lie on a back.
+    backs: Vec<(String, BackPose)>,
+}
+
+impl Weapons {
+    /// Of a checked file.
+    fn resolve(steel: FxTint, looks: BTreeMap<String, WeaponLook>) -> Self {
+        Self {
+            tints: WeaponTints::resolve(&steel, &looks),
+            carved: (looks.iter().filter(|(_, look)| look.carved))
+                .map(|(name, _)| format!("weapons/{name}.glb"))
+                .collect(),
+            backs: (looks.iter())
+                .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.back?)))
+                .collect(),
+            steel,
+            looks,
+        }
+    }
 }
 
 impl Registry {
@@ -715,11 +742,24 @@ impl Registry {
         {
             return current;
         }
-        static REGISTRY: std::sync::OnceLock<Registry> = std::sync::OnceLock::new();
+        &Self::first().0
+    }
+
+    /// The registry started with, and its text where that is not
+    /// [`EMBEDDED`] (`live`).
+    fn first() -> &'static (Self, Option<String>) {
+        static REGISTRY: std::sync::OnceLock<(Registry, Option<String>)> =
+            std::sync::OnceLock::new();
         REGISTRY.get_or_init(|| {
-            Self::parse(EMBEDDED, CombatData::embedded())
-                .unwrap_or_else(|errors| panic!("{PATH} is invalid:\n{}", errors.join("\n")))
+            crate::live::first(PATH, EMBEDDED, |text| {
+                Self::parse(text, CombatData::embedded()).map_err(|errors| errors.join("\n"))
+            })
         })
+    }
+
+    /// The text of the registry started with.
+    pub(crate) fn first_text() -> &'static str {
+        Self::first().1.as_deref().unwrap_or(EMBEDDED)
     }
 
     /// Makes `registry` the one [`Self::embedded`] returns from now on:
@@ -896,13 +936,7 @@ impl Registry {
             health_cost,
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
-            weapon_tints: WeaponTints::resolve(&file.held.swing, &file.weapons),
-            carved: (file.weapons.iter().filter(|(_, look)| look.carved))
-                .map(|(name, _)| format!("weapons/{name}.glb"))
-                .collect(),
-            backs: (file.weapons.iter())
-                .filter_map(|(name, look)| Some((format!("weapons/{name}.glb"), look.back?)))
-                .collect(),
+            weapons: Weapons::resolve(file.held.swing, file.weapons),
             held: file.held.default,
         })
     }
@@ -932,6 +966,26 @@ impl Registry {
         let mut new = self.clone();
         new.glows[usize::from(slot)] = glows::resolve(&one, &index).remove(0);
         Ok(new)
+    }
+
+    /// This registry with the weapon `name` as `look` has it, all of its
+    /// problems if it has any: as [`Self::with_glow`].
+    pub(crate) fn with_weapon(&self, name: &str, look: WeaponLook) -> Result<Self, Vec<String>> {
+        let mut errors = Vec::new();
+        check_weapon_look(name, &look, &mut errors);
+        if !errors.is_empty() {
+            return Err(errors);
+        }
+        let mut looks = self.weapons.looks.clone();
+        looks.insert(name.to_owned(), look);
+        let mut new = self.clone();
+        new.weapons = Weapons::resolve(self.weapons.steel.clone(), looks);
+        Ok(new)
+    }
+
+    /// Whether the same weapon models have a map of their carving in both.
+    pub(crate) fn carves_as(&self, other: &Self) -> bool {
+        self.weapons.carved == other.weapons.carved
     }
 
     /// This registry with the emitters `edited` as `emitters`, the file's,
@@ -1030,12 +1084,12 @@ impl Registry {
 
     /// Whether the weapon model at `path` has a map of its carving.
     pub(crate) fn is_carved(&self, path: &str) -> bool {
-        self.carved.iter().any(|model| model == path)
+        self.weapons.carved.iter().any(|model| model == path)
     }
 
     /// How the weapon model at `path` lies on a back, if it says so.
     pub(crate) fn back_pose(&self, path: &str) -> Option<BackPose> {
-        let mut backs = self.backs.iter();
+        let mut backs = self.weapons.backs.iter();
         backs
             .find(|(model, _)| model == path)
             .map(|(_, pose)| *pose)
@@ -1043,12 +1097,12 @@ impl Registry {
 
     #[cfg(test)]
     pub(crate) fn carved_weapons(&self) -> Vec<String> {
-        self.carved.clone()
+        self.weapons.carved.clone()
     }
 
     /// The colours each weapon swings in.
     pub(crate) fn weapon_tints(&self) -> &WeaponTints {
-        &self.weapon_tints
+        &self.weapons.tints
     }
 
     /// The second model of a pair, in `class`'s left hand, if it has one.
@@ -1299,18 +1353,7 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     }
     weapon_tint::check_tint("held.swing", &file.held.swing, errors);
     for (name, look) in &file.weapons {
-        if let Some(pose) = &look.back {
-            let at = format!("weapons.{name}.back");
-            for (value, most) in [(pose.tilt, 90.0), (pose.lean, 45.0), (pose.roll, 180.0)] {
-                range(errors, &at, value, -most, most);
-            }
-            for value in pose.grip {
-                range(errors, &at, value, -0.6, 0.6);
-            }
-        }
-        if let Some(tint) = &look.swing {
-            weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);
-        }
+        check_weapon_look(name, look, errors);
     }
     for (key, entry) in &file.classes {
         let at = format!("classes.{key}");
@@ -1520,6 +1563,22 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
     }
     for (id, look) in &file.fx {
         fx_data::check_marks(id, look, data, errors);
+    }
+}
+
+/// Checks `[weapons.<name>]`.
+fn check_weapon_look(name: &str, look: &WeaponLook, errors: &mut Vec<String>) {
+    if let Some(pose) = &look.back {
+        let at = format!("weapons.{name}.back");
+        for (value, most) in [(pose.tilt, 90.0), (pose.lean, 45.0), (pose.roll, 180.0)] {
+            range(errors, &at, value, -most, most);
+        }
+        for value in pose.grip {
+            range(errors, &at, value, -0.6, 0.6);
+        }
+    }
+    if let Some(tint) = &look.swing {
+        weapon_tint::check_tint(&format!("weapons.{name}.swing"), tint, errors);
     }
 }
 

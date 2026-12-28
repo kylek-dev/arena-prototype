@@ -36,6 +36,7 @@ mod infusion_lab;
 mod leap;
 mod lighting;
 mod lightning;
+mod live;
 mod loading;
 mod map_package;
 #[cfg(test)]
@@ -514,11 +515,8 @@ pub fn run() {
         app.insert_resource(vfx_lab::LabRequest(what));
     }
     // The infusion lab is an app of its own (ADR 0206).
-    let build = if infusion_lab::asked() {
-        infusion_lab::build
-    } else {
-        build
-    };
+    let lab = infusion_lab::asked();
+    let build = if lab { infusion_lab::build } else { build };
     build(
         &mut app,
         "assets",
@@ -539,6 +537,11 @@ pub fn run() {
                 ..default()
             }),
     );
+    // Saved data without a build (ADR 0210): never in the shipped game.
+    #[cfg(feature = "live-data")]
+    if !lab && live::asked() {
+        app.add_plugins(infusion_lab::reload::ReloadPlugin::Game);
+    }
     app.run();
 }
 

@@ -22,7 +22,7 @@ use bevy::prelude::*;
 
 use arena_sim::hub as rules;
 
-use crate::palette;
+use crate::{live::Data, palette};
 
 /// Whether the plaza stands in for the venue.
 #[derive(Resource, Default)]
@@ -85,7 +85,7 @@ const MODELS_JSON: &str = include_str!("../../../assets/hub/models/models.json")
 pub(crate) struct Model(usize);
 
 /// The manifest, read once.
-struct Manifest {
+pub(crate) struct Manifest {
     ids: Vec<String>,
     sizes: Vec<Vec3>,
     fronts: Vec<Option<f32>>,
@@ -96,11 +96,25 @@ struct Manifest {
     solids: Vec<Option<Vec<[Vec3; 2]>>>,
 }
 
-fn manifest() -> &'static Manifest {
-    static MANIFEST: std::sync::OnceLock<Manifest> = std::sync::OnceLock::new();
-    MANIFEST.get_or_init(|| {
+pub(crate) static MANIFEST: Data<Manifest> =
+    Data::new("assets/hub/models/models.json", MODELS_JSON, |text| {
+        #[derive(serde::Deserialize)]
+        struct Entry {
+            size: [f32; 3],
+            front: Option<f32>,
+            #[serde(default)]
+            plan: Plan,
+        }
+        #[derive(Default, serde::Deserialize)]
+        struct Plan {
+            solids: Option<Vec<[f32; 6]>>,
+        }
+        // As a map first: in the order every reader has numbered them.
         let file: serde_json::Map<String, serde_json::Value> =
-            serde_json::from_str(MODELS_JSON).expect("hub models.json is a JSON object");
+            serde_json::from_str(text).map_err(|error| error.to_string())?;
+        if let Some(gone) = CODE_PLACED.iter().find(|id| !file.contains_key(**id)) {
+            return Err(format!("no `{gone}`, which the hub's code places"));
+        }
         let mut manifest = Manifest {
             ids: Vec::new(),
             sizes: Vec::new(),
@@ -108,30 +122,23 @@ fn manifest() -> &'static Manifest {
             solids: Vec::new(),
         };
         for (id, entry) in file {
-            let size = &entry["size"];
-            manifest.sizes.push(Vec3::new(
-                size[0].as_f64().expect("size across") as f32,
-                size[1].as_f64().expect("size up") as f32,
-                size[2].as_f64().expect("size depth") as f32,
-            ));
-            manifest
-                .fronts
-                .push(entry["front"].as_f64().map(|front| front as f32));
-            manifest
-                .solids
-                .push(entry["plan"]["solids"].as_array().map(|solids| {
-                    solids
-                        .iter()
-                        .map(|solid| {
-                            let n = |i: usize| solid[i].as_f64().expect("a solid's number") as f32;
-                            [Vec3::new(n(0), n(1), n(2)), Vec3::new(n(3), n(4), n(5))]
-                        })
-                        .collect()
-                }));
+            let entry: Entry =
+                serde_json::from_value(entry).map_err(|error| format!("`{id}`: {error}"))?;
+            manifest.sizes.push(entry.size.into());
+            manifest.fronts.push(entry.front);
+            manifest.solids.push(entry.plan.solids.map(|solids| {
+                let boxes = solids.into_iter();
+                boxes
+                    .map(|[a, b, c, d, e, f]| [Vec3::new(a, b, c), Vec3::new(d, e, f)])
+                    .collect()
+            }));
             manifest.ids.push(id);
         }
-        manifest
-    })
+        Ok(manifest)
+    });
+
+fn manifest() -> &'static Manifest {
+    MANIFEST.get()
 }
 
 impl Model {
@@ -228,49 +235,61 @@ const RECESS: f32 = 0.8;
 /// Where each thing in the close stands. One naming a model this build does
 /// not know is skipped (a test rejects such a file).
 pub(crate) fn buildings() -> Vec<(Model, Transform)> {
-    let file: serde_json::Value =
-        serde_json::from_str(BUILDINGS_JSON).expect("hub buildings.json is valid JSON");
-    file["buildings"]
-        .as_array()
-        .expect("hub buildings.json has buildings")
-        .iter()
-        .filter_map(|building| {
-            let id = building["model"]
-                .as_str()
-                .expect("a building names its model");
+    BUILDINGS.get().clone()
+}
+
+pub(crate) static BUILDINGS: Data<Vec<(Model, Transform)>> =
+    Data::new("assets/hub/buildings.json", BUILDINGS_JSON, |text| {
+        #[derive(serde::Deserialize)]
+        struct File {
+            buildings: Vec<Building>,
+        }
+        #[derive(serde::Deserialize)]
+        struct Building {
+            model: String,
+            at: [f32; 2],
+            facing: f32,
+            #[serde(default)]
+            aside: f32,
+            #[serde(default)]
+            turn: f32,
+            #[serde(default)]
+            up: f32,
+            #[serde(default)]
+            centre: bool,
+            scale: Option<f32>,
+        }
+        let file: File = serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let mut placed = Vec::new();
+        for building in file.buildings {
+            let id = &building.model;
             let Some(model) = Model::from_id(id) else {
                 warn!("Hub buildings name an unknown model {id}; skipped");
-                return None;
+                continue;
             };
-            let number = |value: &serde_json::Value| value.as_f64().expect("a number") as f32;
-            let at = Vec2::new(number(&building["at"][0]), number(&building["at"][1]));
-            let facing = number(&building["facing"]);
-            let aside = building.get("aside").map_or(0.0, number);
-            let optional = |key: &str, default: f32| building.get(key).map_or(default, number);
-            let turn = optional("turn", 0.0);
             // The model faces +z with its front face `front` ahead of its
             // origin; the lot's `at` is the middle of that face. What is
             // marked `centre` stands with its origin at `at`.
-            let rotation =
-                Quat::from_rotation_y(std::f32::consts::PI - (facing + turn).to_radians());
-            let at = Vec3::new(at.x, optional("up", 0.0), at.y);
-            let translation = if building["centre"].as_bool().unwrap_or(false) {
+            let bearing = building.facing + building.turn;
+            let rotation = Quat::from_rotation_y(std::f32::consts::PI - bearing.to_radians());
+            let at = Vec3::new(building.at[0], building.up, building.at[1]);
+            let translation = if building.centre {
                 at
             } else {
                 let front = model
                     .front()
-                    .unwrap_or_else(|| panic!("{id} has no front in models.json"));
-                at + rotation * Vec3::new(aside, 0.0, -(front + RECESS))
+                    .ok_or_else(|| format!("{id} has no front in models.json"))?;
+                at + rotation * Vec3::new(building.aside, 0.0, -(front + RECESS))
             };
-            Some((
+            placed.push((
                 model,
                 Transform::from_translation(translation)
                     .with_rotation(rotation)
-                    .with_scale(Vec3::splat(optional("scale", 1.0))),
-            ))
-        })
-        .collect()
-}
+                    .with_scale(Vec3::splat(building.scale.unwrap_or(1.0))),
+            ));
+        }
+        Ok(placed)
+    });
 
 /// Everything placed: the buildings and the stations.
 pub(crate) fn placed_models() -> Vec<(Model, Transform)> {
@@ -615,6 +634,12 @@ pub(crate) struct Look {
     pub vapour: crate::vapour::Air,
 }
 
+pub(crate) static LOOK: Data<Look> = Data::new(
+    "assets/hub/look.json",
+    include_str!("../../../assets/hub/look.json"),
+    |text| serde_json::from_str(text).map_err(|error| error.to_string()),
+);
+
 /// A look a native still tries in place of the hub's (`still`).
 #[cfg(not(target_arch = "wasm32"))]
 static TRIED: std::sync::Mutex<Option<Look>> = std::sync::Mutex::new(None);
@@ -625,11 +650,7 @@ impl Look {
         if let Some(look) = *TRIED.lock().unwrap() {
             return look;
         }
-        static LOOK: std::sync::OnceLock<Look> = std::sync::OnceLock::new();
-        *LOOK.get_or_init(|| {
-            serde_json::from_str(include_str!("../../../assets/hub/look.json"))
-                .expect("assets/hub/look.json holds the hub's look")
-        })
+        *LOOK.get()
     }
 
     /// Shows the look of a file, or with none the hub's own again.

@@ -24,6 +24,23 @@ Open http://127.0.0.1:8000. The build compiles the engine twice, for WebGPU and 
 
 After one complete build, `npm run dev` provides frontend hot reload using the existing engine. `npm run build` rebuilds only TypeScript/CSS and copies existing engine assets; it cannot make a fresh checkout playable without the complete build. [Frontend boundaries and behavior](FRONTEND.md) documents ownership, profiles and input modes.
 
+### Data and shaders without a build
+
+With an engine built with the Cargo feature `live-data`, the game on `npm run dev` takes data files and shaders as they are saved, in the hub and in a match ([ADR 0210](decisions/0210-saved-data-without-a-build.md)). The feature is for development only and is never in the shipped build. For the WebGPU engine:
+
+```sh
+CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-client --target wasm32-unknown-unknown \
+  --profile quick --no-default-features --features webgpu,live-data
+wasm-bindgen --target web --out-dir web/public/pkg --out-name arena_client_webgpu \
+  target/webgpu/wasm32-unknown-unknown/quick/arena_client.wasm
+```
+
+- **At once:** `assets/data/visuals.toml` (weapons' `back`, glows, spell looks), `assets/data/weapon_holds.toml`, `assets/lighting.json`, `assets/hub/look.json` and nearly every shader.
+- **After a page reload:** the other data files of the client: sounds, ambience, animation, shadows, culling, loading, the testing zone, the hub's buildings, models and stations, and the arenas' `scene.json`. The page checks the file when it is saved and says so.
+- **Still a build:** Rust, three shaders the ADR names, and everything the rules read (`combat.toml`, the class files, the maps, `town.json`), which the world server needs too.
+
+A note in the lower left corner says which file is shown and how long after its save, or what is wrong with it; a bad file changes nothing. `?live=0` turns all of it off, and shows the data the engine was built with.
+
 Controls:
 
 - **WASD:** move relative to character facing. W/S move forward/backward; A/D strafe left/right. Movement never turns the character.

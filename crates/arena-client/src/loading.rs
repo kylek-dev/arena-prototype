@@ -40,7 +40,11 @@ use bevy::render::{
     texture::GpuImage,
 };
 
-const LOADING_TOML: &str = include_str!("../../../assets/data/loading.toml");
+pub(crate) static LOADING: crate::live::Data<Settings> = crate::live::Data::new(
+    "assets/data/loading.toml",
+    include_str!("../../../assets/data/loading.toml"),
+    Settings::parse,
+);
 
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -85,9 +89,7 @@ impl Settings {
 
     /// The shipped settings.
     pub(crate) fn get() -> &'static Self {
-        static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
-        SETTINGS
-            .get_or_init(|| Self::parse(LOADING_TOML).expect("assets/data/loading.toml is valid"))
+        LOADING.get()
     }
 
     /// Whether hub models wait for the arena's loading screen to finish.

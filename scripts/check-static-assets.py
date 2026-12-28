@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.request import Request, urlopen
 import json
+import os
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,11 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+
+# The engine's line to saved data files (ADR 0210) is for development alone.
+if os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
+    engine = [path for path in (DIST / 'pkg').rglob('*.js') if 'live_data_' in path.read_text()]
+    assert not engine, f'The shipped engine was built with `live-data`: {engine}'
 
 parser = References()
 parser.feed((DIST / 'index.html').read_text())

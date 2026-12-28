@@ -3,7 +3,6 @@
 //! nothing here knows how a sound is played.
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
-use std::sync::OnceLock;
 
 use arena_sim::anchors::{AnchorKind, flare_ticks};
 use arena_sim::classes::Class;
@@ -13,6 +12,10 @@ use serde::Deserialize;
 /// The registry the client ships, embedded at build time.
 pub(super) const EMBEDDED: &str = include_str!("../../../../assets/data/sounds.toml");
 const PATH: &str = "assets/data/sounds.toml";
+pub(super) static SOUNDS: crate::live::Data<Sounds> =
+    crate::live::Data::new(PATH, EMBEDDED, |text| {
+        Sounds::parse(text).map_err(|errors| errors.join("\n"))
+    });
 
 /// The file as written.
 #[derive(Deserialize)]
@@ -418,11 +421,7 @@ impl Resolver<'_> {
 impl Sounds {
     /// The shipped registry.
     pub(super) fn embedded() -> &'static Self {
-        static SOUNDS: OnceLock<Sounds> = OnceLock::new();
-        SOUNDS.get_or_init(|| {
-            Self::parse(EMBEDDED)
-                .unwrap_or_else(|errors| panic!("{PATH} is invalid:\n{}", errors.join("\n")))
-        })
+        SOUNDS.get()
     }
 
     /// `text` checked and resolved, or everything wrong with it.

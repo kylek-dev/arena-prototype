@@ -10,7 +10,6 @@
 mod arena;
 
 use std::collections::BTreeMap;
-use std::sync::OnceLock;
 
 use bevy::prelude::*;
 use serde::Deserialize;
@@ -24,6 +23,8 @@ use crate::{FighterVisual, Orbit, Practice, hub::Hub, startup};
 const EMBEDDED: &str = include_str!("../../../../assets/data/ambience.toml");
 const PATH: &str = "assets/data/ambience.toml";
 const TOWN_JSON: &str = include_str!("../../../../assets/hub/town.json");
+pub(super) static AMBIENCE: crate::live::Data<Data> =
+    crate::live::Data::new(PATH, EMBEDDED, |text| Data::parse(text, TOWN_JSON));
 
 /// The commands for the page (web/src/domain/ambience.ts), so many numbers
 /// each: which, the voice, the sound, its gain, its side, how far into the
@@ -159,7 +160,7 @@ struct Kind {
 }
 
 /// The data, checked and numbered.
-struct Data {
+pub(super) struct Data {
     file: File,
     /// By number: the name, its length (s) and whether it loops.
     sounds: Vec<(String, f32, bool)>,
@@ -180,10 +181,7 @@ fn factor(db: f32) -> f32 {
 
 impl Data {
     fn embedded() -> &'static Self {
-        static DATA: OnceLock<Data> = OnceLock::new();
-        DATA.get_or_init(|| {
-            Self::parse(EMBEDDED, TOWN_JSON).unwrap_or_else(|why| panic!("{PATH}: {why}"))
-        })
+        AMBIENCE.get()
     }
 
     fn parse(text: &str, town: &str) -> Result<Self, String> {

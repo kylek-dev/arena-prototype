@@ -21,7 +21,25 @@ use bevy::{
 use crate::{Practice, character_animation::Controller};
 
 /// How often characters are posed (`assets/data/animation.toml`).
-const ANIMATION_TOML: &str = include_str!("../../../assets/data/animation.toml");
+/// The whole file: the weapon swings' times (`swing_clip`) and the masks'
+/// table (`animation_masks`) share it, and it is good or bad as one.
+pub(crate) struct File {
+    rates: Settings,
+    pub swing: crate::swing_clip::Timing,
+    pub mask: crate::animation_masks::Settings,
+}
+
+pub(crate) static ANIMATION: crate::live::Data<File> = crate::live::Data::new(
+    "assets/data/animation.toml",
+    include_str!("../../../assets/data/animation.toml"),
+    |text| {
+        Ok(File {
+            rates: Settings::parse(text)?,
+            swing: crate::swing_clip::Timing::parse(text)?,
+            mask: crate::animation_masks::Settings::parse(text)?,
+        })
+    },
+);
 
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -35,24 +53,25 @@ pub(crate) struct Settings {
 
 impl Settings {
     pub(crate) fn embedded() -> Self {
-        // The weapon swings' times (`swing_clip::Timing`) and the masks'
-        // table (`animation_masks::Settings`) share the file.
-        let mut table: toml::Table =
-            toml::from_str(ANIMATION_TOML).expect("assets/data/animation.toml is valid");
+        ANIMATION.get().rates
+    }
+
+    fn parse(text: &str) -> Result<Self, String> {
+        let mut table: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
         table.remove("swing");
         table.remove("mask");
         let settings: Self = table
             .try_into()
-            .expect("assets/data/animation.toml is valid");
-        assert!(
-            settings.near_metres >= 0.0
-                && settings.far_metres >= settings.near_metres
-                && [settings.mid_hz, settings.far_hz, settings.offscreen_hz]
-                    .iter()
-                    .all(|hz| hz.is_finite() && *hz > 0.0),
-            "assets/data/animation.toml: distances ascend and rates are above 0"
-        );
-        settings
+            .map_err(|error: toml::de::Error| error.to_string())?;
+        let good = settings.near_metres >= 0.0
+            && settings.far_metres >= settings.near_metres
+            && [settings.mid_hz, settings.far_hz, settings.offscreen_hz]
+                .iter()
+                .all(|hz| hz.is_finite() && *hz > 0.0);
+        if !good {
+            return Err("distances must ascend and rates be above 0".into());
+        }
+        Ok(settings)
     }
 
     /// Seconds between poses of a character `distance` metres from the
