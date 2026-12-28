@@ -221,7 +221,7 @@ FILES = {
 
         ## Alpha sounds (2026-12-17)
 
-        See [the table](../../assets/data/visuals/weapons.toml), 3 credits in all.
+        See [the table](../../assets/data/visuals/shared.toml), 3 credits in all.
     ''',
     'planning/backlog/2026-12-18-notes.md': '''
         # Backlog: notes
@@ -351,7 +351,7 @@ class ParseTests(Fixture):
         self.assertEqual(self.node('task:planning/backlog/2026-12-18-notes.md:3').props['section'], 'Backlog: notes')
         sounds = self.node('prov:alpha-sounds-2026-12-17')
         self.assertEqual((sounds.source, sounds.props['credits']), ('assets/provenance/sounds.md', 3))
-        self.assertTrue(self.edges('COVERS', sounds.id, 'file:assets/data/visuals/weapons.toml'), 'link from the topic file')
+        self.assertTrue(self.edges('COVERS', sounds.id, 'file:assets/data/visuals/shared.toml'), 'link from the topic file')
         embed = self.edges('LOADED_BY', 'file:assets/data/classes/alpha.toml', 'component:arena-sim')
         self.assertEqual(embed[0].props['how'], 'embed')
         for part in ('shared.toml', 'warlock/alpha.toml'):
