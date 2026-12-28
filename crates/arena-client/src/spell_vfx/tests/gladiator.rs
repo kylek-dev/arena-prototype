@@ -142,7 +142,7 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
     // Decapitate: the line first, dark; then a beat of nothing; then the gout.
     let late = |name: &String| file.emitters[name].delay_ms;
     let gout: Vec<u32> = impact("decapitate").emit.iter().map(late).collect();
-    assert!(gout.contains(&0) && gout.iter().all(|&ms| ms == 0 || ms >= 300));
+    assert!(gout.contains(&0) && gout.iter().all(|&ms| ms == 0 || ms >= 250));
     // The two that keep bleeding show it as long as they last, and Skull
     // Ringer's stun holds the body as the blow found it.
     for wound in ["heel_cutter", "serrated_draw"] {

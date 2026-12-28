@@ -6,7 +6,7 @@
 role = "mobility"
 tint = { core = "sand-8", glow = "obsidian-9", accent = "stone-6" }
 cast = { flash = ["gl-off", "gl-kick", "gl-chips"], flash_ms = 1100, shake = 0.12 }
-trail = { emit = ["gl-crack", "gl-dust", "gl-stones"], duration_ms = 460 }
+trail = { emit = ["gl-crack", "gl-split", "gl-dust", "gl-stones"], duration_ms = 460 }
 
 # The push off.
 [emitters.gl-off]
@@ -75,7 +75,7 @@ sprite = "crater"
 blend = "alpha"
 at = "feet"
 align = "ground"
-rate = 20.0
+rate = 14.0
 shape = "disc"
 radius = 0.28
 offset = [0, 0.03, 0]
@@ -86,6 +86,27 @@ size_jitter = 0.35
 color = ["obsidian-4"]
 hot = "stone-5"
 brightness = [1.0, 0.8]
+alpha = [1, 1, 0]
+
+[emitters.gl-split]
+kind = "particles"
+sprite = "rift-cut"
+blend = "alpha"
+at = "feet"
+align = "velocity"
+rate = 34.0
+shape = "disc"
+radius = 0.2
+offset = [0, 0.03, 0]
+direction = "path"
+cone = 70.0
+life = [1.1, 1.5]
+speed = [0.02, 0.02]
+size = [1.2, 1.35]
+size_jitter = 0.35
+color = ["obsidian-1"]
+hot = "obsidian-6"
+brightness = [1.0]
 alpha = [1, 1, 0]
 
 [emitters.gl-dust]
@@ -101,7 +122,7 @@ dissolve = [0, 0.3, 0.95]
 size_jitter = 0.4
 spin = [-0.6, 0.6]
 at = "feet"
-rate = 60.0
+rate = 95.0
 shape = "disc"
 radius = 0.35
 offset = [0, 0.25, -0.2]
@@ -360,8 +381,8 @@ size = [0.7, 0.9]
 
 [emitters.gv-knock]
 kind = "sprite"
-sprite = "flash"
-life = [0.06, 0.06]
+sprite = "burst-streaks"
+life = [0.07, 0.07]
 size = [0.6, 1.1]
 color = ["sand-8"]
 hot = "white"

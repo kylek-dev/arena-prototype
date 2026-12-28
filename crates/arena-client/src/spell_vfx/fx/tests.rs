@@ -306,8 +306,7 @@ fn particles_on_a_unit_go_when_it_is_no_longer_shown() {
 #[test]
 #[ignore = "a timing to read, not a check"]
 fn cost_of_six_fighters() {
-    let file: File = toml::from_str(EMBEDDED).unwrap();
-    let looks = [
+    let nightblade = [
         "hiltfall",
         "hollow-rend",
         "twinfang-cut",
@@ -321,11 +320,36 @@ fn cost_of_six_fighters() {
         "crossed-blades",
         "moonrun",
     ];
+    let gladiator = [
+        "sweeping-cut",
+        "crowd-pleaser",
+        "millwheel",
+        "decapitate",
+        "pommel-crack",
+        "skull-ringer",
+        "heel-cutter",
+        "broadside",
+        "headlong",
+        "vaulting-strike",
+        "serrated-draw",
+        "guardbreaker",
+    ];
+    cost_of_six("Nightblades", nightblade);
+    cost_of_six("Gladiators", gladiator);
+}
+
+/// What six fighters of a class cost, everything of `looks` on each at once.
+fn cost_of_six(who: &str, looks: [&str; 12]) {
+    let file: File = toml::from_str(EMBEDDED).unwrap();
     let (mut auras, mut blows) = (Vec::new(), Vec::new());
     for look in looks.map(|id| &file.fx[id]) {
         let ids = |names: &[String]| names.iter().map(|n| emitter(n)).collect::<Vec<_>>();
         auras.extend(look.aura.iter().flat_map(|a| ids(&a.emit)));
         blows.extend(look.impact.iter().flat_map(|a| ids(&a.emit)));
+        auras.extend(look.trail.iter().flat_map(|a| ids(&a.emit)));
+        let more = look.impact.iter().filter_map(|a| a.more.as_ref());
+        blows.extend(more.flat_map(|a| ids(&a.emit)));
+        blows.extend(look.ground_end.iter().flat_map(|a| ids(&a.emit)));
     }
     let limits = registry().limits;
     let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
@@ -365,7 +389,7 @@ fn cost_of_six_fighters() {
         }
     }
     println!(
-        "six fighters: {} particles, {:?} sprites and meshes, at most {most} triangles: {:.3} ms a frame, {longest:.3} the longest",
+        "six {who}: {} particles, {:?} sprites and meshes, at most {most} triangles: {:.3} ms a frame, {longest:.3} the longest",
         fx.particle_count(),
         fx.draws(),
         spent / f64::from(frames)

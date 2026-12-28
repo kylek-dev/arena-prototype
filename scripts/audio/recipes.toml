@@ -453,3 +453,85 @@ blend = [
   { take = "interrupt-common/redo/suck-4.mp3", lead_ms = 8, at_ms = 190, gain = 1.0 },
   { take = "interrupt-common/redo/shut.mp3", lead_ms = 8, at_ms = 190, gain = 0.5 },
 ]
+
+# sweeping-cut: version 1, chosen by measurement, not yet heard by the user.
+[sounds."sweeping-cut/hit-1"]
+take = "sweeping-cut/hit-1.mp3"
+onset = true
+
+# crowd-pleaser: version 3, chosen by measurement, not yet heard by the user.
+[sounds."crowd-pleaser/hit-3"]
+take = "crowd-pleaser/hit-3.mp3"
+onset = true
+
+# millwheel: version 2, the agent's pick among the well measured, not yet heard by the user.
+[sounds."millwheel/hit-2"]
+take = "millwheel/hit-2.mp3"
+onset = true
+
+# decapitate: version 1, chosen by measurement, not yet heard by the user.
+[sounds."decapitate/hit-1"]
+take = "decapitate/hit-1.mp3"
+onset = true
+
+# pommel-crack: version 2, chosen by measurement, not yet heard by the user.
+[sounds."pommel-crack/hit-2"]
+take = "pommel-crack/hit-2.mp3"
+onset = true
+
+# skull-ringer: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."skull-ringer/hit-1"]
+take = "skull-ringer/hit-1.mp3"
+onset = true
+
+# heel-cutter: version 1, the agent's pick among the well measured, not yet heard by the user.
+[sounds."heel-cutter/hit-1"]
+take = "heel-cutter/hit-1.mp3"
+onset = true
+
+# broadside: version 3, chosen by measurement, not yet heard by the user.
+[sounds."broadside/release-3"]
+take = "broadside/release-3.mp3"
+onset = true
+
+# headlong: version 3, the agent's pick among the well measured, not yet heard by the user.
+[sounds."headlong/release-3"]
+take = "headlong/release-3.mp3"
+onset = true
+
+# vaulting-strike: version 1, chosen by measurement, not yet heard by the user.
+[sounds."vaulting-strike/release-1"]
+take = "vaulting-strike/release-1.mp3"
+onset = true
+
+[sounds."vaulting-strike/ground-end-1"]
+take = "vaulting-strike/ground-end-1.mp3"
+onset = true
+
+# serrated-draw: version 2, the agent's pick among the well measured, not yet heard by the user.
+[sounds."serrated-draw/hit-2"]
+take = "serrated-draw/hit-2.mp3"
+onset = true
+
+# guardbreaker: version 2, chosen by measurement, not yet heard by the user.
+[sounds."guardbreaker/hit-2"]
+take = "guardbreaker/hit-2.mp3"
+onset = true
+
+# gladiator-swing: version 1, chosen by measurement, not yet heard by the user.
+[sounds."gladiator-swing/hit-1"]
+take = "gladiator-swing/hit-1.mp3"
+onset = true
+level = 1.000
+
+# gladiator-swing: version 2, chosen by measurement, not yet heard by the user.
+[sounds."gladiator-swing/hit-2"]
+take = "gladiator-swing/hit-2.mp3"
+onset = true
+level = 0.863
+
+# gladiator-swing: version 3, chosen by measurement, not yet heard by the user.
+[sounds."gladiator-swing/hit-3"]
+take = "gladiator-swing/hit-3.mp3"
+onset = true
+level = 0.548

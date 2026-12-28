@@ -7,14 +7,14 @@
 role = "control"
 tint = { core = "sand-8", glow = "stone-6", accent = "gold-4" }
 clip = "attack"
-impact = { emit = ["gp-knock", "gp-dust", "gp-spit"], more = { when = "interrupted", emit = ["gp-burst", "gp-scraps", "gp-bits", "gp-out"], shake = 0.18 }, duration_ms = 620, shake = 0.1, hit_pause_ms = 60 }
+impact = { emit = ["gp-knock", "gp-dust", "gp-puff", "gp-spit"], more = { when = "interrupted", emit = ["gp-burst", "gp-scraps", "gp-bits", "gp-out"], shake = 0.18 }, duration_ms = 620, shake = 0.1, hit_pause_ms = 60 }
 
 # The knock.
 [emitters.gp-knock]
 kind = "sprite"
-sprite = "flash"
-life = [0.06, 0.06]
-size = [0.35, 0.65]
+sprite = "burst-streaks"
+life = [0.07, 0.07]
+size = [0.45, 0.8]
 color = ["sand-8"]
 hot = "white"
 brightness = [7, 3]
@@ -45,6 +45,30 @@ speed = [1.2, 2.6]
 drag = 4
 size = [0.25, 0.6]
 
+[emitters.gp-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.95, 0.6, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.4
+spin = [-0.6, 0.6]
+at = "head"
+offset = [0, -0.05, 0]
+burst = 6
+direction = "forward"
+cone = 70.0
+shape = "sphere"
+radius = 0.1
+life = [0.3, 0.5]
+speed = [1.5, 3.2]
+drag = 4
+size = [0.3, 0.7]
+
 [emitters.gp-spit]
 kind = "particles"
 sprite = "gobs"
@@ -59,11 +83,11 @@ alpha = [1, 1, 0]
 dissolve = [0, 0.1, 0.9]
 at = "head"
 offset = [0, -0.1, 0]
-burst = 5
+burst = 8
 direction = "forward"
-cone = 35.0
-life = [0.25, 0.4]
-speed = [2, 4]
+cone = 40.0
+life = [0.3, 0.5]
+speed = [2, 4.5]
 gravity = 8.0
 size = [0.18, 0.3, 0.18]
 
@@ -154,15 +178,15 @@ role = "control"
 tint = { core = "sand-8", glow = "obsidian-9", accent = "stone-6" }
 clip = "attack"
 impact = { emit = ["gk-knock", "gk-wave", "gk-shaken"], duration_ms = 700, shake = 0.3, hit_pause_ms = 80 }
-aura = { emit = ["gk-air", "gk-ring", "gk-dent", "gk-sift"], still = true }
+aura = { emit = ["gk-air", "gk-ring", "gk-dent", "gk-dark", "gk-sift"], still = true }
 aura_end = { emit = ["gk-last"], duration_ms = 700 }
 
 # The stroke of the bell.
 [emitters.gk-knock]
 kind = "sprite"
-sprite = "flash"
-life = [0.06, 0.06]
-size = [0.35, 0.65]
+sprite = "burst-streaks"
+life = [0.08, 0.08]
+size = [0.8, 1.4]
 color = ["sand-8"]
 hot = "white"
 brightness = [7, 3]
@@ -253,14 +277,30 @@ blend = "alpha"
 at = "head"
 offset = [0, 0.1, 0]
 life = [0.8, 0.8]
-size = [0.75, 1.5]
+size = [0.85, 1.65]
 tilt = 14.0
 turn = 0.12
 color = ["stone-3"]
-hot = "stone-6"
-brightness = [1.7, 1.3]
+hot = "stone-7"
+brightness = [1.8, 1.4]
 alpha = [1, 0.95, 0]
 dissolve = [0, 0.2, 0.8]
+
+[emitters.gk-dark]
+kind = "mesh"
+mesh = "mat"
+sprite = "coal-ring"
+blend = "alpha"
+at = "head"
+offset = [0, 0.06, 0]
+life = [1.1, 1.1]
+size = [1.15, 1.5, 1.2]
+tilt = 14.0
+turn = -0.25
+color = ["obsidian-2"]
+hot = "stone-3"
+brightness = [1.0]
+alpha = [0.95]
 
 [emitters.gk-sift]
 kind = "particles"
@@ -276,9 +316,9 @@ cone = 15.0
 life = [0.5, 0.9]
 speed = [0.1, 0.4]
 gravity = 3.0
-size = [0.2, 0.16]
+size = [0.3, 0.24]
 size_jitter = 0.5
-color = ["obsidian-9"]
+color = ["obsidian-5"]
 hot = "sand-8"
 brightness = [1.2]
 alpha = [1, 1, 0]
@@ -347,13 +387,13 @@ alpha = [1, 1, 0]
 dissolve = [0, 0.1, 0.9]
 at = "feet"
 offset = [0, 0.2, 0]
-burst = 12
+burst = 18
 direction = "back"
 cone = 60.0
-life = [0.25, 0.45]
-speed = [1.8, 4.0]
+life = [0.3, 0.55]
+speed = [2.0, 4.6]
 gravity = 8.0
-size = [0.22, 0.42, 0.25]
+size = [0.3, 0.6, 0.35]
 
 [emitters.gh-dust]
 kind = "particles"
@@ -387,10 +427,10 @@ tilt = 16.0
 nearer = 0.4
 offset = [0.08, 0.2, 0]
 life = [1.2, 1.2]
-size = [0.42, 0.46, 0.42]
+size = [0.62, 0.68, 0.62]
 color = ["ember-1"]
 hot = "ember-3"
-brightness = [1.4, 1.9, 1.4]
+brightness = [2.0, 2.6, 2.0]
 alpha = [1]
 
 [emitters.gh-run]
@@ -423,17 +463,17 @@ sprite = "gobs"
 blend = "alpha"
 at = "feet"
 align = "ground"
-rate = 3.2
+rate = 6.0
 shape = "disc"
-radius = 0.22
+radius = 0.4
 offset = [0, 0.03, -0.1]
-life = [1.8, 2.6]
+life = [1.0, 1.4]
 speed = [0, 0]
-size = [0.35, 0.6, 0.62]
+size = [0.45, 0.8, 0.82]
 size_jitter = 0.4
 color = ["ember-1"]
-hot = "ember-2"
-brightness = [1.3, 1.0]
+hot = "ember-3"
+brightness = [1.9, 1.4]
 alpha = [1, 1, 1, 0]
 
 [emitters.gh-smear]
@@ -446,13 +486,13 @@ rate = 2.4
 shape = "disc"
 radius = 0.1
 offset = [0, 0.028, -0.1]
-life = [1.8, 2.6]
+life = [1.0, 1.4]
 speed = [0, 0]
-size = [0.3, 0.62]
+size = [0.45, 0.95]
 size_jitter = 0.4
 color = ["ember-1"]
-hot = "ember-2"
-brightness = [1.0]
+hot = "ember-3"
+brightness = [1.5, 1.2]
 alpha = [0.9, 0.8, 0]
 
 # The last of it.

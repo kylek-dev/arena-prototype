@@ -163,6 +163,22 @@ pause_ms = 120
 "nightblade-swing/slice-5" = { length_ms = 399 }
 "nightblade-swing/slice-6" = { length_ms = 339 }
 "interrupts/release-shut" = { length_ms = 623 }
+"sweeping-cut/hit-1" = { length_ms = 488 }
+"crowd-pleaser/hit-3" = { length_ms = 1059 }
+"millwheel/hit-2" = { length_ms = 499 }
+"decapitate/hit-1" = { length_ms = 1329 }
+"pommel-crack/hit-2" = { length_ms = 567 }
+"skull-ringer/hit-1" = { length_ms = 1215 }
+"heel-cutter/hit-1" = { length_ms = 570 }
+"broadside/release-3" = { length_ms = 1098 }
+"headlong/release-3" = { length_ms = 1048 }
+"vaulting-strike/release-1" = { length_ms = 543 }
+"vaulting-strike/ground-end-1" = { length_ms = 1254 }
+"serrated-draw/hit-2" = { length_ms = 770 }
+"guardbreaker/hit-2" = { length_ms = 1035 }
+"gladiator-swing/hit-1" = { length_ms = 732 }
+"gladiator-swing/hit-2" = { length_ms = 738 }
+"gladiator-swing/hit-3" = { length_ms = 696 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -916,4 +932,143 @@ priority = 60
 voices = 3
 layers = [
   { sounds = ["interrupts/release-shut"], gain = 0.53, pitch = 0.02 },
+]
+
+# sweeping-cut, version 1 (chosen by measurement, not yet heard by the user).
+[spells.sweeping_cut.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["sweeping-cut/hit-1"], gain = 0.42, pitch = 0.05, volume_db = 0.5 },
+]
+
+# crowd-pleaser, version 3 (chosen by measurement, not yet heard by the user).
+[spells.crowd_pleaser.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["crowd-pleaser/hit-3"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
+]
+
+# millwheel, version 2 (the agent's pick among the well measured, not yet heard by the user).
+[spells.millwheel.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["millwheel/hit-2"], gain = 0.47, pitch = 0.05, volume_db = 0.5 },
+]
+
+# decapitate, version 1 (chosen by measurement, not yet heard by the user).
+[spells.decapitate.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["decapitate/hit-1"], gain = 0.72, pitch = 0.02, volume_db = 0.5 },
+]
+
+# pommel-crack, version 2 (chosen by measurement, not yet heard by the user).
+[spells.pommel_crack.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["pommel-crack/hit-2"], gain = 1.02, pitch = 0.04, volume_db = 0.5 },
+]
+
+# skull-ringer, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.skull_ringer.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["skull-ringer/hit-1"], gain = 0.77, pitch = 0.03, volume_db = 0.5 },
+]
+
+# heel-cutter, version 1 (the agent's pick among the well measured, not yet heard by the user).
+[spells.heel_cutter.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["heel-cutter/hit-1"], gain = 0.35, pitch = 0.05, volume_db = 0.5 },
+]
+
+# broadside, version 3 (chosen by measurement, not yet heard by the user).
+[spells.broadside.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["broadside/release-3"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
+]
+
+# headlong, version 3 (the agent's pick among the well measured, not yet heard by the user).
+[spells.headlong.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["headlong/release-3"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+# vaulting-strike, version 1 (chosen by measurement, not yet heard by the user).
+[spells.vaulting_strike.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["vaulting-strike/release-1"], gain = 0.40, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.vaulting_strike.ground_end]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["vaulting-strike/ground-end-1"], gain = 0.76, pitch = 0.03, volume_db = 0.5 },
+]
+
+# serrated-draw, version 2 (the agent's pick among the well measured, not yet heard by the user).
+[spells.serrated_draw.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["serrated-draw/hit-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
+]
+
+# guardbreaker, version 2 (chosen by measurement, not yet heard by the user).
+[spells.guardbreaker.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["guardbreaker/hit-2"], gain = 1.05, pitch = 0.03, volume_db = 0.5 },
+]
+
+# gladiator-swing, version 1 and 2 and 3 in turn (chosen by measurement, not yet heard by the user).
+[swings.gladiator.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["gladiator-swing/hit-1", "gladiator-swing/hit-2", "gladiator-swing/hit-3"], gain = 0.41, pitch = 0.05, volume_db = 1.0 },
 ]

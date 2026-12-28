@@ -1,0 +1,161 @@
+# The Gladiator's sounds (spell-sounds skill). Everything is a real thing
+# struck: a heavy edge in leather and cloth, a blunt blow, boots and stone.
+# No magic and no long ring. Each cue belongs to a look of ADR 0219.
+# Only what an ability always does may sound: a broken shield, a stunned
+# target's floor and a stopped cast show in the picture alone (an interrupt
+# plays `[interrupts.release]` besides).
+budget = 4000  # the user's cap for the class, retakes included, 2026-12-28
+
+[swing.hit]
+louder_db = -1.5
+weight = "small"
+seconds = 0.8
+frame = [6, 40, 74]
+prompts = [
+  "A heavy two-handed greatsword chopping into a padded leather coat on a body: a short dense thud with the edge biting in.",
+  "A heavy two-handed greatsword chopping into a padded leather coat on a body: a short dense thud with the edge biting in.",
+  "A heavy two-handed greatsword chopping into a padded leather coat on a body: a short dense thud with the edge biting in.",
+]
+
+[spells.sweeping_cut.hit]
+physical = true
+weight = "small"
+seconds = 0.7
+frame = 6
+prompts = [
+  "A sharp heavy sword slashing once through thick leather and cloth, quick and clean, the fabric tearing at the end.",
+  "One fast wide greatsword cut: a very short swish, then the edge slicing through a leather jacket.",
+  "A long blade ripping through a padded coat in one quick stroke, crisp edge, short tearing tail.",
+]
+
+[spells.crowd_pleaser.hit]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 6
+prompts = [
+  "A heavy sword smashed down on an iron helmet that splits: one hard short crack of steel, a dense thump under it, small bits of metal dropping.",
+  "An overhead greatsword blow breaking a steel helm: a dull heavy crunch of bending metal, then a few small scraps falling on stone.",
+  "One huge downward chop into armor: a loud blunt metal crack, choked at once, and a deep body thud.",
+]
+
+[spells.millwheel.hit]
+physical = true
+weight = "small"
+seconds = 0.7
+frame = [28, 51, 73]
+prompts = [
+  "One heavy blade whirling past very close and nicking leather: a short thick whoosh with a quick slice in it.",
+  "A greatsword swung round fast: a low chopping swish that ends in a light cut through cloth.",
+  "A single quick turn of a big blade through the air, close, clipping a leather strap.",
+]
+
+[spells.decapitate.hit]
+physical = true
+weight = "finisher"
+seconds = 1.4
+frame = 6
+prompts = [
+  "One perfectly clean razor sharp greatsword cut straight through, a hard slice, then silence for a moment, then a heavy weight dropping to the ground.",
+  "A huge sword cutting hard through thick leather in one stroke, very sharp edge, stopped dead, then a dull soft thump on stone.",
+  "An executioner's blow: a fast deep slice with real weight behind it, immediate, then a body sagging heavily to its knees.",
+]
+
+[spells.pommel_crack.hit]
+physical = true
+weight = "medium"
+seconds = 0.6
+frame = 6
+prompts = [
+  "The steel pommel of a sword knocked hard against a jaw: one short blunt crack, dry, stopped dead.",
+  "A quick hard punch with a metal knob on a leather helmet: a tight knock with a small dense thump.",
+  "One short brutal rap of a sword hilt on a chin strap and skull, dull and solid, no tail.",
+]
+
+[spells.skull_ringer.hit]
+physical = true
+weight = "heavy"
+seconds = 1.3
+frame = 6
+prompts = [
+  "A huge dull blow with the flat of a sword on a padded helmet: one big blunt thump, then heavy staggering boots on stone.",
+  "One massive blunt hit to the head, deep and dull with a hard front, then the scrape of a man reeling in armor.",
+  "The flat of a greatsword slammed on a leather helm: a thick loud whack, then loose straps and buckles shaking.",
+]
+
+[spells.heel_cutter.hit]
+physical = true
+weight = "small"
+seconds = 0.7
+frame = 6
+prompts = [
+  "A quick low sword cut across a leather boot: a sharp short slice and a taut strap snapping.",
+  "A blade flicked low through a boot and its laces, crisp and fast, then one foot dragging on stone.",
+  "One short sharp cut close to the ground, leather splitting, a tight cord giving way.",
+]
+
+[spells.broadside.release]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 7
+prompts = [
+  "The broad flat of a huge sword sweeping a wall of air forward: one immediate thick gust with a hard slap at the front, grit blown along a stone floor.",
+  "A massive flat shove of air and dust, immediate and wide, then heavy boots scraping backwards over stone.",
+  "A heavy plank swung hard and flat into several people at once: one broad blunt whump, then sliding feet and gravel.",
+]
+
+[spells.headlong.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 7
+prompts = [
+  "A heavily armored man bursting into a sprint on stone slabs: a hard first stamp that cracks the stone, then three fast pounding boots.",
+  "One explosive kick off a stone floor, slabs cracking, then very fast heavy running steps with leather and buckles.",
+  "Heavy boots charging at full speed over cracking flagstones, starting at once with the hardest step.",
+]
+
+[spells.vaulting_strike.release]
+physical = true
+weight = "small"
+seconds = 0.7
+frame = 7
+prompts = [
+  "A heavy fighter jumping off a stone floor: one hard stamp and a quick rush of cloth and leather.",
+  "A strong kick off gravel and stone, then clothes snapping in the air, short.",
+  "Two boots pushing off a stone slab at once, grit scattering, a short burst of cloth.",
+]
+
+[spells.vaulting_strike.ground_end]
+physical = true
+weight = "heavy"
+seconds = 1.3
+frame = 24
+prompts = [
+  "A heavy armored man landing from a great height on stone slabs that break: one deep dense crash, then chunks of stone tumbling.",
+  "One huge boom of weight on a stone floor, slabs cracking and jumping, rubble settling quickly.",
+  "Boots and a sword slammed down into flagstones: a hard loud impact with breaking rock, short rubble tail.",
+]
+
+[spells.serrated_draw.hit]
+physical = true
+weight = "medium"
+seconds = 0.9
+frame = 6
+prompts = [
+  "A saw-toothed blade dragged hard through thick leather and cloth: three fast rough rips in one stroke.",
+  "A jagged sword pulled back through a padded coat, coarse and quick, tearing fabric in short catches.",
+  "One rough ripping cut with a notched blade, teeth catching on leather, ending in a hard tug.",
+]
+
+[spells.guardbreaker.hit]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 6
+prompts = [
+  "A greatsword hammered into a thick guard that gives way: one huge dull blow with a hard crack in it, then a heavy settling.",
+  "One massive dull thud of a heavy blade on thick wood and leather, deep and solid, stopped dead.",
+  "A battering blow with all the weight of a big sword: a blunt heavy smash, dense and short, with a creak of straining straps.",
+]
