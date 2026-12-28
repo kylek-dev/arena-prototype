@@ -26,11 +26,17 @@ opt-level = 3
 [profile.web]
 inherits = "release"
 opt-level = "s"
-# Each crate optimizes across its own units, not across crates: what `thin` did
-# while the client was also a cdylib. Real thin LTO: frames 14% faster, twice the
-# time after an edit (docs/research/2026-12-28-compiler-experiments.md).
+# Each crate optimizes across its own units, not across crates. Real thin LTO
+# doubles the time after an edit for less than the dependencies below give.
 lto = false
 strip = "debuginfo"
+
+# The dependencies (Bevy, wgpu and the rest) are optimized fully, each as
+# one unit: 9 to 26% less processor time a frame for a 3% larger download.
+# They are compiled once and cached, so an edit costs what it did (ADR 0217).
+[profile.web.package."*"]
+opt-level = 3
+codegen-units = 1
 
 # For trying a change in the browser: nothing is optimized across crates and
 # only what changed is compiled again (ARENA_WEB_PROFILE=quick). Never shipped.
@@ -39,8 +45,10 @@ strip = "debuginfo"
 # so wasm-bindgen reads it sooner; CARGO_PROFILE_QUICK_STRIP=debuginfo keeps
 # them for a readable stack trace.
 # Numbers: docs/research/2026-12-28-compiler-experiments.md.
+# Not from `web`: its single unit for each dependency would come along.
 [profile.quick]
-inherits = "web"
+inherits = "release"
+opt-level = "s"
 lto = "off"
 codegen-units = 256
 incremental = true

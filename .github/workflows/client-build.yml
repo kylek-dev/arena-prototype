@@ -16,6 +16,11 @@ env:
   # Panics still name file and line; the rest of the debug information only
   # costs compiling, linking and cache space here. Not the web build's profile.
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  # A fetch from GitHub that stalls (one hung for 30 minutes, 2026-12-28): git
+  # gives up after 30 s below 1 kB/s, and actions/checkout tries again, twice.
+  # The time limit on each checkout step is for a hang anywhere else in it.
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000
+  GIT_HTTP_LOW_SPEED_TIME: 30
 jobs:
   changes:
     runs-on: ubuntu-latest
@@ -29,6 +34,7 @@ jobs:
     steps:
       # The whole history without file contents, and only scripts/ on disk.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -56,6 +62,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -77,6 +84,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain and WASM target
@@ -103,6 +111,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
@@ -126,6 +135,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain and WASM target
@@ -163,6 +173,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 3
         with:
           persist-credentials: false
       - name: Install pinned Rust toolchain
@@ -178,7 +189,10 @@ jobs:
       # Compressed textures by content (ADR 0176): only changed ones are made
       # again. The nightly run makes them all afresh and saves them, so copies
       # no longer used do not pile up and an entry (0.8 GB) comes once a day.
+      # A full run of main saves them too when there is no entry at all: making
+      # all of them takes 2.5 minutes, in every pull request until then.
       - name: Restore compressed textures
+        id: textures
         if: github.event_name != 'schedule'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -195,7 +209,9 @@ jobs:
           ARENA_ENGINES: ''
         run: ./scripts/build-web.sh
       - name: Save compressed textures
-        if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+        if: >-
+          ${{ github.ref == 'refs/heads/main'
+          && (github.event_name == 'schedule' || steps.textures.outputs.cache-matched-key == '') }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/pitborn/gpu-textures
@@ -204,6 +220,9 @@ jobs:
         with:
           name: browser-build
           path: dist/
+          # Mostly packed art: zipping its 1.7 GB saves a quarter and took most
+          # of this step's 48 s.
+          compression-level: 0
   # Always report a required check, even when the expensive jobs are skipped.
   client-build:
     needs: [changes, tools, lint, native, engine, wasm]

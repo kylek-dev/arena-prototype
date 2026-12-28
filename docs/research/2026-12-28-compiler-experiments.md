@@ -71,6 +71,8 @@ Code generation is no longer the cost: the size of the crate is.
 
 ## The shipped build
 
+Measured further, in the hub and in fights, and decided in [ADR 0217](../decisions/0217-the-shipped-builds-settings.md) (proposed).
+
 | Option | cold | after an edit | Size MB | gzip MB | Frame ms |
 |---|---|---|---|---|---|
 | `web` today | 116 | 32 | 46.7 | 10.3 | 4.13 |
