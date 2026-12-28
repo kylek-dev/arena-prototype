@@ -36,6 +36,7 @@ mod infusion_lab;
 mod leap;
 mod lighting;
 mod lightning;
+mod live;
 mod loading;
 mod map_package;
 #[cfg(test)]
@@ -496,7 +497,7 @@ struct MapEdits {
 #[derive(Component)]
 struct FighterVisual(usize);
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
+/// The game in the page's canvas; `arena-web` is the module that calls it.
 pub fn run() {
     let mut app = App::new();
     // `?vfxlab=<class or look>` opens the VFX lab (ADR 0130).
@@ -515,11 +516,8 @@ pub fn run() {
         app.insert_resource(vfx_lab::LabRequest(what));
     }
     // The infusion lab is an app of its own (ADR 0206).
-    let build = if infusion_lab::asked() {
-        infusion_lab::build
-    } else {
-        build
-    };
+    let lab = infusion_lab::asked();
+    let build = if lab { infusion_lab::build } else { build };
     build(
         &mut app,
         "assets",
@@ -540,6 +538,11 @@ pub fn run() {
                 ..default()
             }),
     );
+    // Saved data without a build (ADR 0210): never in the shipped game.
+    #[cfg(feature = "live-data")]
+    if !lab && live::asked() {
+        app.add_plugins(infusion_lab::reload::ReloadPlugin::Game);
+    }
     app.run();
 }
 

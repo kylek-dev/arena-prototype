@@ -349,9 +349,10 @@ life = [1.0, 1.0]
     let emitter = &registry.emitters()[usize::from(puff)];
     assert_eq!((emitter.layer, emitter.grid, emitter.frames), (1, 8, 1));
     // Every painted layer's emitter keeps its layer.
-    for (id, e) in &toml::from_str::<registry::File>(&whole).unwrap().emitters {
-        let (_, [index]) = demo(&whole, [id.as_str()]);
-        let resolved = &registry.emitters()[usize::from(index)];
+    let file: registry::File = toml::from_str(&whole).unwrap();
+    assert_eq!(file.emitters.len(), registry.emitters().len());
+    // In the file's order, as `demo` numbers them; read once, not per emitter.
+    for ((id, e), resolved) in file.emitters.iter().zip(registry.emitters()) {
         if !e.sprite.is_empty() && resolved.grid == 0 {
             let layers = &registry.fx_assets().unwrap().layers;
             assert_eq!(layers[usize::from(resolved.layer)], e.sprite, "{id}");

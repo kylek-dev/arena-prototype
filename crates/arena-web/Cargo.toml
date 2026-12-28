@@ -1,0 +1,30 @@
+[package]
+name = "arena-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The browser's engine module: only the entry point over arena-client."
+publish = false
+
+[features]
+# The client's own features, one for one (see its Cargo.toml).
+default = ["webgl2"]
+webgl2 = ["arena-client/webgl2"]
+webgpu = ["arena-client/webgpu"]
+live-data = ["arena-client/live-data"]
+
+# The only crate built as a module. The client is a plain library: Cargo leaves
+# link-time optimization out of a crate that is both, and patching the running
+# game needs a library (docs/research/2026-12-28-compiler-experiments.md).
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+arena-client = { path = "../arena-client", default-features = false }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = "=0.2.122"
+
+[lints]
+workspace = true

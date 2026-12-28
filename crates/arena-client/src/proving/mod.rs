@@ -16,7 +16,7 @@ mod scene;
 #[cfg(test)]
 mod tests;
 
-use std::{collections::BTreeSet, sync::OnceLock};
+use std::collections::BTreeSet;
 
 use arena_sim::{
     area::Shape,
@@ -37,7 +37,11 @@ pub(crate) use drawing::Detail;
 pub(crate) use overlays::Overlays;
 pub(crate) use scene::{ZoneEntity, make_ink, stage};
 
-const PROVING_TOML: &str = include_str!("../../../../assets/data/proving.toml");
+pub(crate) static GROUND: crate::live::Data<Ground> = crate::live::Data::new(
+    "assets/data/proving.toml",
+    include_str!("../../../../assets/data/proving.toml"),
+    Ground::parse,
+);
 
 /// `assets/data/proving.toml`.
 #[derive(Debug, Deserialize)]
@@ -190,10 +194,22 @@ const MOST_UNITS: usize = 44;
 
 impl Ground {
     pub(crate) fn get() -> &'static Self {
-        static GROUND: OnceLock<Ground> = OnceLock::new();
-        GROUND.get_or_init(|| {
-            toml::from_str(PROVING_TOML).expect("assets/data/proving.toml must be valid")
-        })
+        GROUND.get()
+    }
+
+    fn parse(text: &str) -> Result<Self, String> {
+        let ground: Self = toml::from_str(text).map_err(|error| error.to_string())?;
+        for unit in &ground.units {
+            if let Some(class) = &unit.class
+                && Class::from_id(class).is_none()
+            {
+                return Err(format!("`{}`: no class `{class}`", unit.id));
+            }
+        }
+        let arrival = ground.spots.first().ok_or("no spots")?;
+        Arena::testing_zone(ground.layout(), Class::DEFAULT, place(arrival.at), 0)
+            .ok_or("nobody can stand at the first spot")?;
+        Ok(ground)
     }
 
     fn layout(&self) -> Layout {

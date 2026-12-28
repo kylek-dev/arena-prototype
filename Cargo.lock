@@ -356,6 +356,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "arena-web"
+version = "0.1.0"
+dependencies = [
+ "arena-client",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "arena-world"
 version = "0.1.0"
 dependencies = [

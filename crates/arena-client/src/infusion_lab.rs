@@ -28,9 +28,11 @@ use crate::{
 
 mod motion;
 mod page;
-mod reload;
+pub(crate) mod reload;
 
 pub(crate) use page::asked;
+#[cfg(feature = "live-data")]
+pub(crate) use page::parse;
 
 use motion::Motion;
 
@@ -48,7 +50,7 @@ const COLUMNS: usize = 8;
 /// What the page wants to see, all of it each time anything changes.
 #[derive(Resource, Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
-struct Wish {
+pub(crate) struct Wish {
     /// The infusion, or none: the bare weapon.
     glow: Option<String>,
     /// Every infusion at once, in rows.
@@ -202,7 +204,7 @@ pub(crate) fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroup
         weapon_glow::WeaponGlowPlugin,
         crate::character_light::CharacterLightPlugin,
         field_of_view::FieldOfViewPlugin,
-        reload::ReloadPlugin,
+        reload::ReloadPlugin::Lab,
     ))
     .add_systems(Startup, setup)
     .add_systems(

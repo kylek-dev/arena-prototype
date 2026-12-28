@@ -57,22 +57,18 @@ def pairs(tris, group=None, near=NEAR, least=LEAST, cell=0.5):
     key, index = key[order], index[order]
     starts = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
     found = [np.empty((0, 2), dtype=np.int64)]
-    for a, b in zip(starts, np.r_[starts[1:], len(key)]):
-        here = index[a:b]
-        for q in range(0, len(here) if len(here) > 1 else 0, 1500):
-            i, j = np.nonzero(n[here[q:q + 1500]] @ n[here].T > 0.99985)
-            i += q
-            later = i < j
-            i, j = here[i[later]], here[j[later]]
-            if who is not None:
-                other = who[i] != who[j]
-                i, j = i[other], j[other]
-            low, high = np.maximum(lo[i], lo[j]), np.minimum(hi[i], hi[j])
-            middle = (low + high) / 2
-            gap = (d[j] - (n[j] * middle).sum(axis=1)) - (d[i] - (n[i] * middle).sum(axis=1))
-            # Measured again where they overlap; a degree over half a cell.
-            close = (high - low > -near).all(axis=1) & (np.abs(gap) < near + 0.01)
-            found.append(np.stack([np.minimum(i, j)[close], np.maximum(i, j)[close]], axis=1))
+    for i, j in _within(starts, np.diff(np.r_[starts, len(key)])):
+        i, j = index[i], index[j]
+        alike = (n[i] * n[j]).sum(axis=1) > 0.99985
+        if who is not None:
+            alike &= who[i] != who[j]
+        i, j = i[alike], j[alike]
+        low, high = np.maximum(lo[i], lo[j]), np.minimum(hi[i], hi[j])
+        middle = (low + high) / 2
+        gap = (d[j] - (n[j] * middle).sum(axis=1)) - (d[i] - (n[i] * middle).sum(axis=1))
+        # Measured again where they overlap; a degree over half a cell.
+        close = (high - low > -near).all(axis=1) & (np.abs(gap) < near + 0.01)
+        found.append(np.stack([np.minimum(i, j)[close], np.maximum(i, j)[close]], axis=1))
     found = np.unique(np.concatenate(found), axis=0)
     out = []
     if not len(found):
@@ -95,6 +91,23 @@ def pairs(tris, group=None, near=NEAR, least=LEAST, cell=0.5):
         if abs(gap) < near:
             out.append((int(keep[i]), int(keep[j]), size, float(gap), point))
     return out
+
+
+def _within(starts, sizes, most=2_000_000):
+    """Every two places of the same run, for runs of `sizes` from `starts`:
+    (first, second) arrays, some `most` pairs at a time."""
+    # Each place with all that come after it in its run.
+    place = np.arange(sizes.sum())
+    after = np.repeat(starts + sizes, sizes) - place - 1
+    place, after = place[after > 0], after[after > 0]
+    total = np.cumsum(after)
+    a = 0
+    while a < len(place):
+        b = max(a + 1, np.searchsorted(total, (total[a - 1] if a else 0) + most, side="right"))
+        many = after[a:b]
+        first = np.repeat(place[a:b], many)
+        yield first, first + 1 + np.arange(len(first)) - np.repeat(np.cumsum(many) - many, many)
+        a = b
 
 
 def _area(p):

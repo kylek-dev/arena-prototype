@@ -1,9 +1,11 @@
 /target/
+# Local Cargo settings (scripts/new-worktree.sh)
+/.cargo/config.toml
 .env
 .env.*
 !.env.example
 .DS_Store
-/node_modules/
+/node_modules
 /dist/
 /tmp/
 *.log

@@ -369,24 +369,28 @@ mod tests {
     /// the middle of the floor being inside a cover on one of them.
     #[test]
     fn bots_finish_rounds_on_every_map() {
+        let mut work = Vec::new();
         for map in arena_map::built_ins() {
             for team_size in [2, 3] {
                 for class in [Class::Gladiator, Class::Riftcaller] {
-                    let config = HeadlessConfig {
-                        matches: 12,
-                        team_size,
-                        map_name: map.id.into(),
-                        classes: [class; 2],
-                        ..HeadlessConfig::default()
-                    };
-                    let outcomes = run_matches(&map.map.layout, &config).unwrap().outcomes;
-                    let on = format!("{} {team_size} {class:?}: {outcomes:?}", map.id);
-                    assert_eq!(outcomes.time_limit_draws, 0, "{on}");
-                    // Neither side is always the losing one.
-                    assert!(outcomes.team0_wins.min(outcomes.team1_wins) > 0, "{on}");
+                    work.push((map, team_size, class));
                 }
             }
         }
+        crate::bot_proof::side_by_side(&work, |&(map, team_size, class)| {
+            let config = HeadlessConfig {
+                matches: 12,
+                team_size,
+                map_name: map.id.into(),
+                classes: [class; 2],
+                ..HeadlessConfig::default()
+            };
+            let outcomes = run_matches(&map.map.layout, &config).unwrap().outcomes;
+            let on = format!("{} {team_size} {class:?}: {outcomes:?}", map.id);
+            assert_eq!(outcomes.time_limit_draws, 0, "{on}");
+            // Neither side is always the losing one.
+            assert!(outcomes.team0_wins.min(outcomes.team1_wins) > 0, "{on}");
+        });
     }
 
     #[test]

@@ -42,61 +42,68 @@ pub struct Settings {
     fill_around: f32,
 }
 
+/// The preset, `assets/lighting.json`.
+pub(crate) static PRESET: crate::live::Data<Settings> = crate::live::Data::new(
+    "assets/lighting.json",
+    include_str!("../../../assets/lighting.json"),
+    Settings::preset,
+);
+
 impl Default for Settings {
     fn default() -> Self {
-        static PRESET: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
-        *PRESET.get_or_init(|| {
-            let preset: serde_json::Value =
-                serde_json::from_str(include_str!("../../../assets/lighting.json"))
-                    .expect("assets/lighting.json must be valid JSON");
-            let read = |key: &str| {
-                preset[key]
-                    .as_f64()
-                    .filter(|v| v.is_finite())
-                    .expect("lighting preset must contain every numeric control")
-                    as f32
-            };
-            Self {
-                background: [
-                    read("backgroundR"),
-                    read("backgroundG"),
-                    read("backgroundB"),
-                ],
-                ambient: read("ambient"),
-                key: read("keyLight"),
-                fill: read("fillLight"),
-                exposure: read("exposure"),
-                bloom_intensity: read("bloomIntensity"),
-                bloom_threshold: read("bloomThreshold"),
-                bloom_spread: read("bloomSpread"),
-                saturation: read("saturation"),
-                contrast: read("contrast"),
-                gamma: read("gamma"),
-                shadows: read("shadows"),
-                midtones: read("midtones"),
-                highlights: read("highlights"),
-                temperature: read("temperature"),
-                tint: read("tint"),
-                key_color: [read("keyR"), read("keyG"), read("keyB")],
-                fill_color: [read("fillR"), read("fillG"), read("fillB")],
-                key_angles: [read("keyPitch"), read("keyYaw")],
-                fill_angles: [read("fillPitch"), read("fillYaw")],
-                tonemapping: read("tonemapping") as u8,
-                sky: read("skyLight"),
-                hub_exposure: read("hubExposure"),
-                character: CharacterLight {
-                    lift: read("characterLift"),
-                    until: read("characterLiftUntil"),
-                    rim: read("characterRim"),
-                    blacks: read("characterBlacks"),
-                },
-                fill_around: 0.0,
-            }
-        })
+        *PRESET.get()
     }
 }
 
 impl Settings {
+    fn preset(text: &str) -> Result<Self, String> {
+        let preset: serde_json::Value =
+            serde_json::from_str(text).map_err(|error| error.to_string())?;
+        let read = |key: &str| {
+            preset[key]
+                .as_f64()
+                .filter(|value| value.is_finite())
+                .map(|value| value as f32)
+                .ok_or_else(|| format!("`{key}` is missing or no number"))
+        };
+        Ok(Self {
+            background: [
+                read("backgroundR")?,
+                read("backgroundG")?,
+                read("backgroundB")?,
+            ],
+            ambient: read("ambient")?,
+            key: read("keyLight")?,
+            fill: read("fillLight")?,
+            exposure: read("exposure")?,
+            bloom_intensity: read("bloomIntensity")?,
+            bloom_threshold: read("bloomThreshold")?,
+            bloom_spread: read("bloomSpread")?,
+            saturation: read("saturation")?,
+            contrast: read("contrast")?,
+            gamma: read("gamma")?,
+            shadows: read("shadows")?,
+            midtones: read("midtones")?,
+            highlights: read("highlights")?,
+            temperature: read("temperature")?,
+            tint: read("tint")?,
+            key_color: [read("keyR")?, read("keyG")?, read("keyB")?],
+            fill_color: [read("fillR")?, read("fillG")?, read("fillB")?],
+            key_angles: [read("keyPitch")?, read("keyYaw")?],
+            fill_angles: [read("fillPitch")?, read("fillYaw")?],
+            tonemapping: read("tonemapping")? as u8,
+            sky: read("skyLight")?,
+            hub_exposure: read("hubExposure")?,
+            character: CharacterLight {
+                lift: read("characterLift")?,
+                until: read("characterLiftUntil")?,
+                rim: read("characterRim")?,
+                blacks: read("characterBlacks")?,
+            },
+            fill_around: 0.0,
+        })
+    }
+
     /// The most a character's shade is lifted: past it, a point facing up
     /// with more light could be drawn darker than one with less.
     pub(crate) const MAX_LIFT: f32 = 1.2;

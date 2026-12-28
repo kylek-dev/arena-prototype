@@ -13,9 +13,9 @@ rust-version.workspace = true
 default = ["webgl2"]
 webgl2 = ["bevy/webgl2"]
 webgpu = ["bevy/webgpu"]
-
-[lib]
-crate-type = ["cdylib", "rlib"]
+# Development only (ADR 0210): the page from Vite's dev server hands the engine
+# data files and shaders as they are saved. Never in the shipped build.
+live-data = []
 
 [dependencies]
 arena-sim = { path = "../arena-sim" }

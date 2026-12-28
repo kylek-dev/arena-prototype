@@ -153,7 +153,7 @@ Exact gate matrix (matches `.github/workflows/ci.yml` & `client-build.yml`):
 - **When `web/`, `package*.json`, `vite.config.ts`, `tsconfig.json`, or `docs/palette.json` changed:**
   `npm run build` (`--web-build`).
 - **When any `scripts/client-build-needed.sh` input (`crates/**`, `**/Cargo.*`, `rust-toolchain*`, `.cargo/**`, `assets/**`, `scripts/**`, `.github/workflows/**`) changed:**
-  `cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings` (`--wasm`),
+  `cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings` (`--wasm`),
   and `./scripts/build-web.sh` when `arena-client` or `web/` changed. If the WASM
   toolchain is missing in the current environment, record that explicitly rather
   than claiming a pass.

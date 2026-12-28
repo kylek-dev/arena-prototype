@@ -25,6 +25,9 @@ export async function loadEngine() {
   console.info(`Pitborn renderer: ${renderer}`);
   const url = new URL(ENGINE_MODULE[renderer], document.baseURI).href;
   const { default: init } = await import(/* @vite-ignore */ url);
+  // Data files as they are saved, without a build (ADR 0210): only on Vite's
+  // dev server; the build leaves this line and the module out.
+  if (import.meta.env.DEV) await (await import("../../dev/live-data")).begin();
   const wasm = new URL(ENGINE_WASM[renderer], document.baseURI);
   const [response, total] = await Promise.all([fetch(wasm), engineSize(wasm)]);
   if (!response.ok) throw new Error(`The game could not be downloaded (${response.status}).`);

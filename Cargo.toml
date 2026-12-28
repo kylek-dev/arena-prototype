@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-textures", "crates/arena-proclab"]
+members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-web", "crates/arena-textures", "crates/arena-proclab"]
 default-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-headless"]
 
 [workspace.package]
@@ -14,6 +14,7 @@ unsafe_code = "forbid"
 
 [profile.dev]
 opt-level = 1
+lto = "off"
 
 [profile.dev.package."*"]
 opt-level = 3
@@ -25,5 +26,25 @@ opt-level = 3
 [profile.web]
 inherits = "release"
 opt-level = "s"
-lto = "thin"
+# Each crate optimizes across its own units, not across crates: what `thin` did
+# while the client was also a cdylib. Real thin LTO: frames 14% faster, twice the
+# time after an edit (docs/research/2026-12-28-compiler-experiments.md).
+lto = false
 strip = "debuginfo"
+
+# For trying a change in the browser: nothing is optimized across crates and
+# only what changed is compiled again (ARENA_WEB_PROFILE=quick). Never shipped.
+# The dependencies, built once, get the full optimization: it wins back the
+# frame time lost between crates. Without names the module is half the size,
+# so wasm-bindgen reads it sooner; CARGO_PROFILE_QUICK_STRIP=debuginfo keeps
+# them for a readable stack trace.
+# Numbers: docs/research/2026-12-28-compiler-experiments.md.
+[profile.quick]
+inherits = "web"
+lto = "off"
+codegen-units = 256
+incremental = true
+strip = "symbols"
+
+[profile.quick.package."*"]
+opt-level = 3
