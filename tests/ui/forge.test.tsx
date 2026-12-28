@@ -212,23 +212,17 @@ it("says so when infusions are changed too quickly", async () => {
   expect(document.body.textContent).toContain("Too many requests. Try again in a moment.");
 });
 
-it("offers one weapon for a class with one, and none for a caster", () => {
+it.each(["gladiator", "riftcaller"])("offers a %s's one weapon, with no hand to choose", (id) => {
   inventoryTab.set("infusions");
-  classChoice.set("gladiator");
-  const { unmount } = render(<InfusionsView />);
+  classChoice.set(id);
+  render(<InfusionsView />);
   const picker = screen.getByRole("region", { name: "Infusions" });
   // Nothing to choose between.
   expect(within(picker).queryByRole("group")).toBeNull();
-  expect(within(picker).getByRole("button", { name: "None" })).toHaveProperty("disabled", false);
-  unmount();
-  classChoice.set("riftcaller");
-  render(<InfusionsView />);
-  const caster = screen.getByRole("region", { name: "Infusions" });
-  expect(caster.textContent).toContain("has no weapon");
-  expect(within(caster).getByRole("button", { name: "Ember Temper" })).toHaveProperty(
-    "disabled",
-    true,
-  );
+  expect(picker.textContent).not.toContain("has no weapon");
+  for (const name of ["None", "Ember Temper"]) {
+    expect(within(picker).getByRole("button", { name })).toHaveProperty("disabled", false);
+  }
 });
 
 it("shows an infusion's painted icon, or a tile in its own light until it has one", () => {

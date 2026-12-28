@@ -51,7 +51,7 @@ with the faster recipe (2026-12-14). What is implemented:
   the placeholder summon body. Ossuary Mantle draws each Ghoul it eats
   streaking to the Necromancer as bone; a claw that starts Hollow Brand over
   flares the brand small instead of making the Necromancer cast. The
-  Necromancer holds nothing (a caster with no weapon of its own). Pending
+  Necromancer holds its scythe and never swings it. Pending
   human review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (nine placeholders added and `{then}` and

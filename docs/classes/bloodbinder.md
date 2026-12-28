@@ -74,7 +74,7 @@ with the faster recipe (2026-12-14). What is implemented:
   health bar's crimson) and marks 10, the least Blood any
   spell costs (Thinned Blood), lit once Blood reaches it. Every spell
   plays the Cast clip but Threadwalk and Quickened Pulse (no clip; the
-  run plays from the movement). The Bloodbinder holds nothing. Pending
+  run plays from the movement). The Bloodbinder holds a long needle. Pending
   human review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (nine placeholders added for health
@@ -914,9 +914,7 @@ change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
   throw and pull back** (Vein Hook), a **clench** (Heartseize, Curdle), a
   **thread toss** (Kinbond), a **step along the thread** (Threadwalk) and a
   **sprint start** (Quickened Pulse).
-- *Held item.* None: it is empty-handed. The repository's CC0 Quaternius
-  `Chalice` or `Table_Knife` could become a blood chalice or bloodletting
-  knife (recoloured to the palette); no Meshy generation without asking.
+- *Held item.* A long needle since 2026-12-27; it has no clips of its own.
 - *Tooltips.* Communion of Blood reads "up to 3 allies within 30 m of
   you, you included" (it read as four); Opened Artery and Exchanged
   Hearts no longer say "shares its cooldown with …", since the page adds

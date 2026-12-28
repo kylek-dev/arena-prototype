@@ -1414,7 +1414,8 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     };
     let errors = refused("[classes.gladiator]", "[classes.gladiatrix]");
     mentions(&errors, &["classes.gladiatrix", "not a class"]);
-    let errors = refused("[classes.gladiator]", "[classes.plaguedoctor]");
+    let cane = "weapon = \"weapons/plaguedoctor-vial-cane.glb\"\n";
+    let errors = refused(cane, &format!("{cane}swing = \"gladiator-arc\"\n"));
     mentions(&errors, &["classes.plaguedoctor.swing", "no weapon swings"]);
     let errors = refused("swing = \"gladiator-arc\"", "swing = \"gladiator-whirl\"");
     mentions(&errors, &["classes.gladiator.swing", "gladiator-whirl"]);
@@ -1425,6 +1426,19 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
         &format!("{arc}tint = {{ core = \"stone-7\", glow = \"gold-3\" }}\n"),
     );
     mentions(&errors, &["classes.gladiator.swing", "`tint`"]);
+    // A staff may hang head up, but no weapon turns right round, and a wrist
+    // goes only so far.
+    let errors = refused("back = { tilt = 214.0,", "back = { tilt = 300.0,");
+    mentions(&errors, &["weapons.tidesinger-bell-staff.back", "300"]);
+    let errors = refused("wrist = 45.0, foot = 1.129", "wrist = 95.0, foot = 1.129");
+    mentions(&errors, &["weapons.tidesinger-bell-staff.carry", "95"]);
+    // Covered whole it is set into a map of its own.
+    let staff = "[weapons.tidesinger-bell-staff]\n";
+    let errors = refused(&format!("{staff}carved = true\n"), staff);
+    mentions(
+        &errors,
+        &["weapons.tidesinger-bell-staff.glow.whole", "carved"],
+    );
     let edge = "[emitters.sg-edge]\n";
     let at = EMBEDDED.find(edge).unwrap();
     let mut text = EMBEDDED.to_owned();
@@ -2411,10 +2425,10 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
     // eyes are the Ghoul's own, so its aura and procs draw nothing.
     let host = registry().look(spell("hollow_host"));
     assert!(host.fallback && unnamed_passive(registry(), spell("hollow_host")));
-    // Empty-handed and swingless: a caster with no weapon of its own.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(NECROMANCER).is_none());
-    assert!(registry().weapon(NECROMANCER).is_none());
-    assert!(!file.classes.contains_key("necromancer"));
+    let held = registry().weapon(NECROMANCER);
+    assert_eq!(held, Some("weapons/necromancer-scythe.glb"));
     // The Ghoul's own looks, in palette colours, its claw a strike.
     let kind = SummonId::named("ghoul").unwrap();
     let ghoul = registry().unit(kind).unwrap();
@@ -2972,7 +2986,6 @@ fn motes_drawn(practice: &mut Practice) -> u32 {
 fn every_plaguedoctor_ability_has_its_own_look_in_palette_colours_without_brown() {
     let data = CombatData::embedded();
     let class = data.class("plaguedoctor").unwrap();
-    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
     let others: Vec<&str> = data
         .classes()
         .iter()
@@ -3011,10 +3024,10 @@ fn every_plaguedoctor_ability_has_its_own_look_in_palette_colours_without_brown(
     assert_eq!(seen.len(), 21);
     // The passives lay no aura of their own (no hidden ability to name).
     assert_eq!(class.passives.len(), 2);
-    // Empty-handed and swingless: no flask, censer or bell model yet.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(PLAGUEDOCTOR).is_none());
-    assert!(registry().weapon(PLAGUEDOCTOR).is_none());
-    assert!(!file.classes.contains_key("plaguedoctor"));
+    let held = registry().weapon(PLAGUEDOCTOR);
+    assert_eq!(held, Some("weapons/plaguedoctor-vial-cane.glb"));
     // Contaminated, the Shroud's reaction, in its own look and colours.
     let contaminated = registry().proc_look(spell("quarantine_shroud")).unwrap();
     assert_eq!(contaminated.id, "contaminated");

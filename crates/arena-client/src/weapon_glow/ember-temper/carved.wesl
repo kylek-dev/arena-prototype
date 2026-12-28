@@ -4,7 +4,7 @@
 // sooty where it is near. `extra`: how far the cracks run (1 as made), how
 // fast the melt turns over, how sooty the steel is; the last unused.
 import arena_client::weapon_glow::light::lit as lit_by_scene;
-import arena_client::weapon_glow::carving::{cloud, crack};
+import arena_client::weapon_glow::carving::{cloud, crack, evened, held};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
@@ -35,6 +35,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let here = in.color.xyz;
     let t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
     let far = map.g * 0.25;
+    let hold = held(here, far, in.color.w);
 
     // The melt: slow, darker skins drifting on it.
     let turn = t * 0.05 * inside.extra.y;
@@ -56,8 +57,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let close = smoothstep(0.022, 0.0, far) * (1.0 - full);
     let spill = vec3<f32>(0.30, 0.035, 0.002) * (close * (0.35 + 0.5 * rough) + 0.35 * warm * alive) * breath;
 
-    let soot = inside.extra.z * max(0.42 + 0.2 * uneven, max(smoothstep(0.13, 0.0, far) * (0.7 + 0.45 * uneven), warm * alive));
-    pbr.material.base_color = vec4<f32>(steel * (1.0 - 0.72 * clamp(soot, 0.0, 1.0)) * (1.0 - full), 1.0);
+    let soot = hold * inside.extra.z * max(0.42 + 0.2 * uneven, max(smoothstep(0.13, 0.0, far) * (0.7 + 0.45 * uneven), warm * alive));
+    pbr.material.base_color = vec4<f32>(evened(steel, hold, in.color.w) * (1.0 - 0.72 * clamp(soot, 0.0, 1.0)) * (1.0 - full), 1.0);
     let lit = lit_by_scene(pbr);
     let light = melt(heat) * inside.look.x + spill * inside.look.y;
 
