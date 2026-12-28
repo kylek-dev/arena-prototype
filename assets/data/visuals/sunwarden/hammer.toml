@@ -114,7 +114,7 @@ sprite = "flash"
 offset = [0, 0.06, -0.05]
 nearer = 0.42
 life = [0.08, 0.08]
-size = [0.5, 1.0]
+size = [0.42, 0.7]
 color = ["gold-6"]
 hot = "white"
 brightness = [9, 3]
@@ -255,7 +255,7 @@ role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
 impact = { emit = ["crucible-hit", "crucible-splash", "crucible-sparks", "crucible-puff", "crucible-flare"], duration_ms = 900, shake = 0.14, hit_pause_ms = 50 }
-aura = { emit = ["crucible-char", "crucible-melt", "crucible-drops", "crucible-fume", "crucible-light"] }
+aura = { emit = ["crucible-char", "crucible-runs", "crucible-melt", "crucible-drops", "crucible-fume", "crucible-light"] }
 aura_end = { emit = ["crucible-set", "crucible-crust", "crucible-last"], duration_ms = 900 }
 
 # The blow: a white frame and a splash of melt.
@@ -265,7 +265,7 @@ sprite = "flash"
 offset = [0, 0.05, -0.05]
 nearer = 0.42
 life = [0.08, 0.08]
-size = [0.55, 1.0]
+size = [0.45, 0.75]
 color = ["gold-6"]
 hot = "white"
 brightness = [8, 3]
@@ -362,20 +362,38 @@ hot = "gold-2"
 brightness = [3.0]
 alpha = [0.9]
 
+[emitters.crucible-runs]
+kind = "sprite"
+sprite = "drag"
+at = "chest"
+align = "upright"
+offset = [0, -0.07, 0]
+nearer = 0.37
+life = [2.6, 2.6]
+size = [0.5, 0.54, 0.5]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [12, 16, 12]
+alpha = [1]
+dissolve = [0.15, 0.05, 0.15]
+edge = 0.8
+scroll = [0, -0.1]
+cover = 0.7
+
 [emitters.crucible-melt]
 kind = "sprite"
 sprite = "ember"
 at = "chest"
 align = "upright"
-offset = [0, 0.02, 0]
+offset = [0, 0.06, 0]
 nearer = 0.36
 life = [2.2, 2.2]
-size = [0.42, 0.46, 0.42]
+size = [0.34, 0.38, 0.34]
 color = ["gold-2"]
 hot = "gold-4"
-brightness = [4, 7, 4]
+brightness = [9, 13, 9]
 alpha = [1]
-dissolve = [0.12, 0.02, 0.12]
+dissolve = [0.36, 0.26, 0.36]
 edge = 0.8
 distort = 0.06
 noise_scale = 1.4
@@ -502,21 +520,36 @@ burst = 3
 role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
-impact = { emit = ["sundown-white", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100 }
+impact = { emit = ["sundown-white", "sundown-torn", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100 }
 
 # It lands on the shoulders and sinks through the body.
 [emitters.sundown-white]
 kind = "sprite"
 sprite = "flash"
-offset = [0, 0.4, -0.1]
+offset = [0, 0.3, -0.1]
 nearer = 0.4
-life = [0.11, 0.11]
-size = [1.0, 1.8]
+life = [0.09, 0.09]
+size = [0.5, 0.8]
 color = ["gold-6"]
 hot = "white"
 brightness = [12, 4]
 alpha = [1, 0.3]
 cover = 0.7
+
+[emitters.sundown-torn]
+kind = "sprite"
+sprite = "burst-streaks"
+align = "upright"
+offset = [0, 0.3, -0.05]
+nearer = 0.42
+tilt = 70.0
+life = [0.11, 0.11]
+size = [0.7, 1.05]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [8, 4]
+alpha = [1, 0.8, 0]
+cover = 0.6
 
 [emitters.sundown-sun]
 kind = "particles"

@@ -243,6 +243,7 @@ color = ["obsidian-2"]
 hot = "obsidian-7"
 brightness = [1]
 alpha = [1, 1, 0.9, 0]
+dissolve = [0.3, 0.3, 0.4, 0.7]
 
 [emitters.haul-plow]
 kind = "particles"
@@ -588,8 +589,8 @@ offset = [0, 0.12, 0]
 delay_ms = 390
 
 # Rescue Chain: the chain goes round an ally's waist and brings them in;
-# then it lies over them, crossed on the chest, dull iron with warmth still
-# in it, as the guard they have for the 4 s.
+# then it lies over them, crossed on the chest, loose cold iron, as the
+# guard they have for the 4 s.
 [fx.rescue-chain]
 role = "defensive"
 tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
@@ -669,54 +670,54 @@ kind = "chain"
 sprite = "noise"
 at = "chest"
 blend = "alpha"
-color = ["obsidian-6"]
+color = ["obsidian-9"]
 hot = "gold-2"
 offset = [0, -0.26, 0]
 life = [3, 3]
-size = [0.16]
-radius = 0.25
+size = [0.17]
+radius = 0.31
 arc = 400.0
-tilt = 5.0
+tilt = 9.0
 alpha = [1]
 brightness = [6.0]
-chain = { heat = [0.24, 0.38, 0.24] }
+chain = { heat = [0.05, 0.14, 0.05] }
 
 [emitters.rescue-left]
 kind = "chain"
 sprite = "noise"
 at = "chest"
 blend = "alpha"
-color = ["obsidian-6"]
+color = ["obsidian-9"]
 hot = "gold-2"
 offset = [0, 0.05, 0]
 life = [3, 3]
-size = [0.16]
-radius = 0.3
+size = [0.17]
+radius = 0.38
 arc = 360.0
-tilt = 48.0
+tilt = 34.0
 turn = 0.05
 alpha = [1]
 brightness = [6.0]
-chain = { heat = [0.36, 0.2, 0.36] }
+chain = { heat = [0.12, 0.04, 0.12] }
 
 [emitters.rescue-right]
 kind = "chain"
 sprite = "noise"
 at = "chest"
 blend = "alpha"
-color = ["obsidian-6"]
+color = ["obsidian-9"]
 hot = "gold-2"
 offset = [0, 0.05, 0]
 life = [3, 3]
-size = [0.16]
-radius = 0.32
+size = [0.17]
+radius = 0.4
 arc = 360.0
-tilt = -48.0
+tilt = -34.0
 turn = -0.05
 phase = 0.4
 alpha = [1]
 brightness = [6.0]
-chain = { heat = [0.2, 0.36, 0.2] }
+chain = { heat = [0.04, 0.12, 0.04] }
 
 [emitters.rescue-motes]
 kind = "particles"

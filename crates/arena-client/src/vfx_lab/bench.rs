@@ -75,6 +75,8 @@ struct Scene {
     /// its hold and its end are all timed.
     worn: usize,
     skin: &'static str,
+    /// Which of its effects lays that aura.
+    effect: u8,
 }
 
 const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
@@ -87,10 +89,11 @@ const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
         sprites: true,
         worn: 0,
         skin: "slagskin",
+        effect: 0,
     }
 }
 
-const SCENES: [Scene; 11] = [
+const SCENES: [Scene; 13] = [
     scene("no effects", 0, 0),
     Scene {
         worn: 1,
@@ -110,6 +113,17 @@ const SCENES: [Scene; 11] = [
         skin: "coagulant_skin",
         sprites: false,
         ..scene("six coagulant", 0, 0)
+    },
+    Scene {
+        worn: FIGHTERS,
+        skin: "rescue_chain",
+        effect: 1,
+        ..scene("six rescue chains", 0, 0)
+    },
+    Scene {
+        worn: FIGHTERS,
+        skin: "slagburn",
+        ..scene("six slagburns", 0, 0)
     },
     scene("one lance", 1, 1),
     scene("all six", FIGHTERS, 3),
@@ -490,7 +504,7 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
         if scene.worn > 0 {
             let aura = Aura {
                 spell: SpellId::named(scene.skin),
-                effect: 0,
+                effect: scene.effect,
                 caster: i,
                 remaining_ticks: 100,
                 amount: 0,

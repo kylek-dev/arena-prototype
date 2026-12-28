@@ -89,7 +89,12 @@ The chain is an emitter of real links between the two bodies
 ([ADR 0220](../decisions/0220-links-of-iron.md)). Chainbite, Shackle Wrap and
 Hobbling Chain still throw the old shard and could take it.
 
-The cost of a frame is measured below.
+What they cost a frame, timed on 2026-12-28 with `arena-proclab --vfx-lab
+sundering-lance --bench` (1920x1080, an RTX 3070 Ti through WSL's OpenGL),
+against nobody casting: six fighters at once under Rescue Chain's links add
+0.8 ms to the game's own work, 0.4 ms to the renderer's and 0.4 ms to the
+card's; six under Slagburn 0.4, 0.2 and 0.2 ms. The short blows and pulls were
+not timed.
 
 ## Identity
 
