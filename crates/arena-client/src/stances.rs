@@ -101,6 +101,9 @@ const DAGGERS: [Passage; 5] = [
     },
 ];
 
+/// Seconds a weapon let go on the back takes to settle on thick clothes there.
+const SETTLES: f32 = 0.12;
+
 /// Where the two draws of a stance meet. The page clears the sheathing
 /// before its attack reaches the rules, so a draw to [`Posture::Out`] is
 /// often under way when the enemy is engaged: it goes over to the draw to
@@ -401,6 +404,21 @@ impl Standing {
                 takes.map(|take| (time >= take) == (passage.from == Posture::Away))
             }
             _ => [self.posture != Posture::Away; 2],
+        }
+    }
+
+    /// How far the right and the left weapon, on the back, have settled on
+    /// what is worn there: not at all where a hand takes them or lets them
+    /// go, since the clips were made on a bare back.
+    pub fn settled(&self) -> [f32; 2] {
+        match self.passing {
+            Some(Passing { passage, time, .. }) if let Some(takes) = passage.takes => {
+                takes.map(|take| {
+                    let x = ((time - take).abs() / SETTLES).min(1.0);
+                    x * x * (3.0 - 2.0 * x)
+                })
+            }
+            _ => [1.0; 2],
         }
     }
 }
@@ -740,6 +758,25 @@ mod tests {
                 assert!((end - passage.length).abs() < 1e-3, "{clip:?} {end}");
             }
             assert_eq!(passage.upper.is_some(), passage.takes.is_some());
+        }
+    }
+
+    #[test]
+    fn a_weapon_meets_its_hand_on_the_bare_back_and_settles_after_it() {
+        let mut standing = Standing::default();
+        assert_eq!(standing.settled(), [1.0; 2]);
+        for passage in DAGGERS.iter().filter(|passage| passage.takes.is_some()) {
+            let [right, left] = passage.takes.unwrap();
+            let mut at = |time| {
+                standing.passing = Some(Passing {
+                    time,
+                    ..Passing::new(passage)
+                });
+                standing.settled()
+            };
+            assert_eq!((at(right)[0], at(left)[1]), (0.0, 0.0));
+            assert_eq!(at(right + SETTLES)[0], 1.0);
+            assert_eq!(at(0.0), [1.0; 2]);
         }
     }
 }

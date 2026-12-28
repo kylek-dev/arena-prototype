@@ -4,7 +4,7 @@
 // (1 as made), how fast it changes, how dark and blue the steel is; the last
 // unused.
 import arena_client::weapon_glow::light::lit as lit_by_scene;
-import arena_client::weapon_glow::carving::{cloud, crack};
+import arena_client::weapon_glow::carving::{cloud, crack, currents, held, place};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
@@ -52,12 +52,12 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let close = smoothstep(0.024, 0.0, far) * (1.0 - full);
     let spill = violet * (close * 0.34 + halo * power * 0.30) * (1.0 - full) * quiver;
 
-    let dark = mix(vec3<f32>(1.0), vec3<f32>(0.24, 0.26, 0.40), inside.extra.z);
+    let dark = mix(vec3<f32>(1.0), vec3<f32>(0.24, 0.26, 0.40), inside.extra.z * held(here, far, in.color.w));
     pbr.material.base_color = vec4<f32>(steel * dark * (1.0 - full), 1.0);
     let lit = lit_by_scene(pbr);
 
     var out: FragmentOutput;
-    out.color = vec4<f32>(lit.rgb + bright * inside.look.x + spill * inside.look.y, 1.0);
+    out.color = vec4<f32>(lit.rgb + currents(place(in), bright) * inside.look.x + spill * inside.look.y, 1.0);
     out.color = main_pass_post_lighting_processing(pbr, out.color);
     return out;
 }

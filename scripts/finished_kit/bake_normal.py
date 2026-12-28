@@ -1,6 +1,6 @@
 """Bake a tangent-space normal map (MikkTSpace, OpenGL +Y) from the cleaned dense sculpt onto the fitted mesh.
 Texels the rays miss stay neutral.   blender -b --factory-startup -P bake_normal.py -- RES OUT.png
-KIT_CYCLES_DEVICE=CUDA bakes on the GPU (the default, CPU, is what the shipped male kit was baked with)."""
+KIT_CYCLES_DEVICE=GPU (or CUDA, OPTIX) bakes on the GPU (the default, CPU, is what the shipped male kit was baked with)."""
 import bpy, os, sys, numpy as np
 a = sys.argv[sys.argv.index('--') + 1:]; R = int(a[0]); out = a[1]
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,7 +22,7 @@ img.generated_color = (0.5, 0.5, 1.0, 1.0); px = np.tile(np.array([0.5, 0.5, 1.0
 mat = bpy.data.materials.new('bake'); nt = mat.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t; low.data.materials.append(mat)
 hi.data.materials.append(bpy.data.materials.new('hi'))
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
-if os.environ.get('KIT_CYCLES_DEVICE') == 'CUDA':
+if os.environ.get('KIT_CYCLES_DEVICE') in ('GPU', 'CUDA', 'OPTIX'):
     from cycles_gpu import use_gpu
     use_gpu(sc, 1)
 bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = 0.004; bk.max_ray_distance = 0.009; bk.margin = 16; bk.use_clear = False

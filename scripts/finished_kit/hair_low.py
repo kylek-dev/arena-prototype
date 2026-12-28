@@ -3,7 +3,7 @@ wide gutters, and a tangent-space normal map (MikkTSpace, OpenGL +Y) baked from 
 blender -b --factory-startup -P hair_low.py -- DENSE.npz OUT.npz NORMAL.png [--tris N] [--res R] [--centre x,y,z | --by-normal] [--no-split] [--clean MM]
 --reduce stops after the reduction (V, F only); --low FILE.npz takes that mesh, worked on since and with UV and normals
 N of its own, and only bakes: hair_build.py.
-KIT_CYCLES_DEVICE=CUDA bakes on the GPU (the default, CPU, is what the male kit's pieces were baked with).
+KIT_CYCLES_DEVICE=GPU (or CUDA, OPTIX) bakes on the GPU (the default, CPU, is what the male kit's pieces were baked with).
 -> OUT.npz: V, F (triangles), UV per corner (glTF v down)"""
 import bpy, bmesh, os, sys, math, numpy as np
 a = sys.argv[sys.argv.index('--') + 1:]; src, out, nrm_out = a[:3]
@@ -118,7 +118,7 @@ img.pixels.foreach_set(np.tile(np.array([0.5, 0.5, 1.0, 1.0], np.float32), R * R
 mat = bpy.data.materials.new('bake'); nt = mat.node_tree; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img; nt.nodes.active = t; low.data.materials.append(mat)
 hi.data.materials.append(bpy.data.materials.new('hi'))
 sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = 1
-if os.environ.get('KIT_CYCLES_DEVICE') == 'CUDA':
+if os.environ.get('KIT_CYCLES_DEVICE') in ('GPU', 'CUDA', 'OPTIX'):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from cycles_gpu import use_gpu; use_gpu(sc, 1)
 bk = sc.render.bake; bk.use_selected_to_active = True; bk.cage_extrusion = 0.003; bk.max_ray_distance = 0.008; bk.margin = 16; bk.use_clear = False
 bk.normal_space = 'TANGENT'; bk.normal_r, bk.normal_g, bk.normal_b = 'POS_X', 'POS_Y', 'POS_Z'

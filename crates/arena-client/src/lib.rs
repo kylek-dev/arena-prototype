@@ -60,6 +60,7 @@ mod sky;
 mod skylight;
 mod spell_clips;
 mod spell_vfx;
+mod staff_carry;
 mod stances;
 mod startup;
 mod stations;
@@ -574,6 +575,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
+        .init_resource::<staff_carry::Turned>()
         .init_resource::<worn_gear::Wearing>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
@@ -658,7 +660,13 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 // A held weapon's glow once its model is in (ADR 0150).
                 (held_weapon::attach, weapon_glow::dress).chain(),
                 // Armor on the body, a development switch (ADR 0208).
-                (worn_gear::attach, worn_gear::fit, worn_gear::dress).chain(),
+                (
+                    worn_gear::attach,
+                    worn_gear::fit,
+                    worn_gear::dress,
+                    worn_gear::tuck,
+                )
+                    .chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -709,11 +717,16 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 // shoulders follow the arms and the face takes its expression.
                 (
                     (
-                        (weapon_hold::close, (waist::find, waist::turn).chain()),
+                        (
+                            (staff_carry::release, weapon_hold::close).chain(),
+                            (waist::find, waist::turn).chain(),
+                        ),
                         // Over the pose they made of the clips, before the
                         // shoulders follow the arms.
                         (leap::find, leap::follow).chain(),
                         (shoulders::find, shoulders::follow).chain(),
+                        // Long weapons stand up in the hand of the whole pose.
+                        staff_carry::steady,
                         (worn_gear::follow, worn_gear::hang),
                     )
                         .chain(),

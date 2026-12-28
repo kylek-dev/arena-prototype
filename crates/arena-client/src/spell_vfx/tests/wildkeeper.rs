@@ -98,7 +98,6 @@ const COMMANDS: [&str; 6] = [
 fn every_wildkeeper_ability_has_its_own_look_in_woodland_colours_without_brown() {
     let data = CombatData::embedded();
     let class = data.class("wildkeeper").unwrap();
-    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
     let others: Vec<&str> = data
         .classes()
         .iter()
@@ -138,10 +137,10 @@ fn every_wildkeeper_ability_has_its_own_look_in_woodland_colours_without_brown()
         }
     }
     assert_eq!(seen.len(), 22, "21 abilities and Harry's bite");
-    // Empty-handed and swingless: a caster with no weapon of its own.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(WILDKEEPER).is_none());
-    assert!(registry().weapon(WILDKEEPER).is_none());
-    assert!(!file.classes.contains_key("wildkeeper"));
+    let held = registry().weapon(WILDKEEPER);
+    assert_eq!(held, Some("weapons/wildkeeper-crook.glb"));
 }
 
 /// The Wildkeeper's lasting marks are told apart from every other playable

@@ -83,7 +83,7 @@ pub(super) fn air(look: &Glow) -> Option<Coat> {
 
 /// `steel`, a mesh of `part` a hair larger, each corner knowing how far along
 /// and across the part it is, and as its color where it is in the weapon's
-/// space (m).
+/// space (m), and which kind of place it is carved in.
 pub(super) fn mesh(steel: &Mesh, to_weapon: Mat4, part: &Part) -> Option<Mesh> {
     let at = steel
         .attribute(Mesh::ATTRIBUTE_POSITION)?
@@ -95,11 +95,18 @@ pub(super) fn mesh(steel: &Mesh, to_weapon: Mat4, part: &Part) -> Option<Mesh> {
         .zip(normals)
         .map(|(p, n)| (Vec3::from(*p) + Vec3::from(*n) * OFF).to_array())
         .collect();
+    // The shader's `Place::broad` is what this lacks of 1.
+    // Below 0 it is covered from head to foot (`held` in carving.wesl).
+    let whole = match (part.shape.whole, part.shape.broad) {
+        (true, _) => -1.0,
+        (false, true) => 0.0,
+        (false, false) => 1.0,
+    };
     let placed = at
         .iter()
         .map(|p| to_weapon.transform_point3(Vec3::from(*p)));
     let (on_part, here): (Vec<[f32; 2]>, Vec<[f32; 4]>) = placed
-        .map(|p| ([part.along(p), part.side(p)], [p.x, p.y, p.z, 1.0]))
+        .map(|p| ([part.along(p), part.side(p)], [p.x, p.y, p.z, whole]))
         .unzip();
     let mut mesh = steel.clone();
     mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, off);
@@ -136,6 +143,26 @@ mod tests {
                 CARVED.iter().any(|(each, _)| *each == id),
                 "{id}"
             );
+        }
+    }
+
+    #[test]
+    fn a_mesh_tells_the_shader_which_kind_of_place_it_is_carved_in() {
+        let steel = Mesh::from(Cuboid::new(0.1, 0.4, 0.2));
+        let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
+        for (broad, whole, kind) in [(false, false, 1.0), (true, false, 0.0), (false, true, -1.0)] {
+            let part = part.shaped(crate::spell_vfx::weapon_tint::GlowShape {
+                broad,
+                whole,
+                ..default()
+            });
+            let made = mesh(&steel, Mat4::IDENTITY, &part).unwrap();
+            let Some(VertexAttributeValues::Float32x4(here)) =
+                made.attribute(Mesh::ATTRIBUTE_COLOR)
+            else {
+                panic!("no places");
+            };
+            assert!(here.iter().all(|here| here[3] == kind));
         }
     }
 

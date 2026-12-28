@@ -211,7 +211,7 @@ pub(super) fn mesh(steel: &[Vec3], corners: &[u32], part: &Part, coat: &Coat) ->
                 at.push(p.to_array());
                 normals.push(through.to_array());
                 uvs.push([u, v]);
-                shown.push([comes, high * side]);
+                shown.push([comes, high * part.counts(side)]);
             }
             rows += 1;
         }

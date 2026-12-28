@@ -23,7 +23,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let live = awake(p, inside.extra.x);
     let wide = 0.36 * mix(0.35, 1.0, live);
     let gap = max(p.full, smoothstep(wide, wide * 0.55, p.split) * step(0.02, live));
-    let dark = mix(vec3<f32>(1.0), vec3<f32>(0.26, 0.255, 0.25), inside.extra.z);
+    let dark = mix(vec3<f32>(1.0), vec3<f32>(0.26, 0.255, 0.25), inside.extra.z * p.hold);
     pbr.material.base_color = vec4<f32>(p.steel * dark * (1.0 - gap), 1.0);
     pbr.material.metallic *= 1.0 - gap;
     pbr.material.reflectance *= 1.0 - gap;

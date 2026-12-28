@@ -119,12 +119,9 @@ def render():
     scene.collection.objects.link(camera)
     scene.camera = camera
     scene.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "CUDA"
-    prefs.get_devices()
-    for d in prefs.devices:
-        d.use = d.type == "CUDA"
-    scene.cycles.device = "GPU"
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "finished_kit"))
+    from cycles_gpu import pick_device
+    pick_device(scene)
     scene.cycles.samples = 32
     scene.cycles.use_denoising = False
     scene.render.film_transparent = True

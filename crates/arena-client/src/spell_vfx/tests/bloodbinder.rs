@@ -35,7 +35,6 @@ fn blood_swatch(swatch: &str) -> bool {
 fn every_bloodbinder_ability_has_its_own_look_in_blood_colours_without_brown() {
     let data = CombatData::embedded();
     let class = data.class("bloodbinder").unwrap();
-    let file: registry::File = toml::from_str(EMBEDDED).unwrap();
     let others: Vec<&str> = data
         .classes()
         .iter()
@@ -74,10 +73,10 @@ fn every_bloodbinder_ability_has_its_own_look_in_blood_colours_without_brown() {
         24,
         "23 abilities and the passive Arterial Surge"
     );
-    // Empty-handed and swingless: a caster with no weapon of its own.
+    // It holds its weapon and never swings it: a caster.
     assert!(registry().swing(BLOODBINDER).is_none());
-    assert!(registry().weapon(BLOODBINDER).is_none());
-    assert!(!file.classes.contains_key("bloodbinder"));
+    let held = registry().weapon(BLOODBINDER);
+    assert_eq!(held, Some("weapons/bloodbinder-needle.glb"));
     // The health cost's bleed: its own look, a small crimson spurt at the
     // chest whose few drops fall and are gone well within a second (new
     // form, ADR 0130): never a flight, a cast or a lasting mark.

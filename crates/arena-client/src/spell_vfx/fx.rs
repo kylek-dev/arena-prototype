@@ -172,6 +172,9 @@ pub(crate) struct Fog {
     /// Where `path` was a frame ago and how long that is (s), while the
     /// blade swings: the fog is laid over all the way between.
     pub swept: Option<((Vec3, Vec3), f32)>,
+    /// How much farther than its emitter says it is drawn before or behind
+    /// its blade (m).
+    pub clear: f32,
 }
 
 /// How far toward the eye what comes off a worn blade is drawn at least (m). In a
@@ -423,6 +426,8 @@ pub(crate) struct Particle {
     after: Option<Vec3>,
     /// Whether it came off a blade on a back ([`ON_BACK`]).
     worn: bool,
+    /// [`Fog::clear`].
+    clear: f32,
     /// Whether its picture is turned left for right.
     mirrored: bool,
 }
@@ -903,6 +908,7 @@ impl Fx {
             light: ctx.intensity,
             after: ctx.fog.map(|fog| fog.feet),
             worn: false,
+            clear: ctx.fog.map_or(0.0, |fog| fog.clear),
             mirrored: false,
         };
         if let Some(out) = ctx.worn {
@@ -1407,7 +1413,7 @@ fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
         if p.worn {
             e.nearer.max(ON_BACK)
         } else {
-            e.nearer
+            e.nearer + p.clear.copysign(e.nearer)
         },
         p.position(),
         view,

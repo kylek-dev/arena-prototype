@@ -1,4 +1,4 @@
-"""Step 2 (Blender, Cycles on CUDA): render the sculpt from several views for the landmark detectors, twice
+"""Step 2 (Blender, Cycles on the GPU): render the sculpt from several views for the landmark detectors, twice
 each: with its paint ('tex') and plain grey shaded ('plain'), because painted lines fool texture-based
 detectors. Body views go round the body; head views spread over yaw and pitch.
 blender -b --factory-startup -P render_views.py -- SCULPT.glb TRANSFORM.json OUT_DIR VIEWS_JSON

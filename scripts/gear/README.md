@@ -17,7 +17,7 @@ layout differs.
 
 | File | What it does |
 | --- | --- |
-| `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (CUDA). |
+| `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (OptiX, else CUDA). |
 | `helmet_shell.py` | Builds the helmet fit shell outward from the head: the inside surface every helmet must stay outside of, the eye opening where the eyes look out, the face opening and the lowest edge. It fixes fit only; a design's outside shape is free. |
 | `gate.py` | Puts one piece on every body (the transfer below) and runs the checks below; writes `report.json`, `report.md` and the renders, and with `--export DIR` each body's variant as GLB; exits 1 on a failure. |
 | `sheet.py` | Tiles a gate run's renders into `sheet.png` (a row per body) and `compare.png` (the bodies side by side, a row per view). Needs Pillow. |
@@ -29,7 +29,8 @@ layout differs.
 | --- | --- |
 | `smithkit.py` | The parts every piece of the set is made of (plate, rim, rivet, leather, stitch, strap, buckle, staple), each as a game mesh and as a dense twin, and the set's fixed sizes. |
 | `pitwarden/` | The Gladiator's large shoulder guard: `form.py` and `fit_concept.py` (its shape, fitted to lines traced from the concept), `design.py` (all its parts), `build.py` (meshes and texture layout), `fit_follow.py` (how far each plate turns with the arm), `follow.json` (what every moving joint of the set follows). |
-| `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `ship.py` (the game's files), `views.py` and `make.sh` (pictures). |
+| `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). `views.py` and `make.sh` (pictures). |
+| `nightblade/` | The Nightblade's starting set, Hushed Hide, sewn with the same tools: `leather.py` (panels, flat bindings, straps on any surface), a script a piece, `make_set.py` (meshes), `paint_hide.py` and `tone.json` (its own materials), `pictures.py` and `daggers.py` (pictures, with her daggers), `check_clips.py` (what shows through what over whole clips), `cover.py` (cloth no clip ever shows, run after `make_set.py`), `fit_follow.py` (how far the plates turn, and where the lower ones do), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). |
 | `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
@@ -51,7 +52,11 @@ $BL -b --factory-startup -P gate.py -- "../../assets/gear/gladiator/{kit}" --slo
 Heavy steps go through the machine's lock (`scripts/with-lock.sh`). A new weight needs only
 `build.py --low-only` and `ship.py --no-textures`. The gate calls a layer that slides out from under another a failure too:
 look at each place it names (`NEW` in its output). Mend what a player can see; what is right as it is goes into
-`gladiator/reviewed.json` with its reason, one entry a place, never by raising the limit.
+`gladiator/reviewed.json` with its reason, one entry a place, never by raising the limit. `never_played` in that file names
+clips the class has no ability for, with the reason; the gate prints that it left them out. `inside_mm` says how far inside
+the cover's edge the two layers cut each other: a small number is a hem, a large one a hole in the middle of a plate.
+Weight cloth under a stiff piece to that piece's joint, as `under` in `nightblade/mantle.py` does, rather than fit shares
+until it stays below.
 
 ## Bodies
 

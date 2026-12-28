@@ -138,7 +138,13 @@ def surface(check, name, g, a, r):
 
 SET = ["head", "shoulders", "chest", "shirt", "wrists", "hands", "waist", "legs", "feet"]
 STEP, DEEP = .0010, .0060                            # what stands past a layer by less is not seen; the most a set may show
-ASIDE = .015                                         # what slid this far along a layer came out from under it, not through
+UNDER = .040                                         # what lies this near below a layer's outer face is covered by it
+REACH = .040                                         # how far past a layer it is still looked for
+RIM = .010                                           # cloth may go over a layer's edge: a cut counts from this far inside it
+NEAR = .030                                          # what stands out this near a cut belongs to it
+_t = np.arange(16) + .5                              # directions over a half sphere: the ways somebody can look at a point
+_z, _a = 1 - .85 * _t / 16, 2.39996 * _t
+LOOKS = np.c_[np.sqrt(1 - _z ** 2) * np.cos(_a), np.sqrt(1 - _z ** 2) * np.sin(_a), _z]
 FLUSH = .0002                                        # two faces nearer than this, both seen, flicker
 PLACE = .040                                         # what shows through within this of a place at rest belongs to it
 
@@ -170,6 +176,9 @@ def whole_set(a, budget):
         print("  ok  " if ok else "  FAIL", name, "-", detail, flush=True)
     home = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.path.basename(os.path.dirname(a.piece.rstrip("/"))), "reviewed.json")
     reviewed = json.load(open(home)) if os.path.exists(home) else {}
+    skip = reviewed.get("never_played", {})          # clips this class has no ability for; --clips still runs them
+    for c, why in skip.items():
+        print(f"        not run: {c}* - {why}", flush=True)
     for body in a.bodies.split(","):
         kit = Kit(body)
         worn = {s: Worn(os.path.join(a.piece.replace("{kit}", KIT_ID[body]), s + ".glb")) for s in SET}
@@ -188,72 +197,208 @@ def whole_set(a, budget):
         faces = {**{n: kit.mesh(n)[1] for n in skin}, **{s: g.shown(SET) for s, g in worn.items()}}
         rest = pose(kit.skinning(kit.local(), follow))
         trees = {s: tree(rest[s], faces[s]) for s in SET}
-        links = {}                                   # (below, over): vertex below; its cover's corners and weights
+        links = {}                                   # (below, over, which loose part of it): the vertices below
         for n in rest:
             t = faces[n]
             p = rest[n]
-            fn = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
-            vn = np.zeros_like(p)
-            for i in range(3):
-                np.add.at(vn, t[:, i], fn)
-            vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]
+            vn = vertex_normals(p, t)
             for i in np.unique(t):
                 for s in SET:
-                    if s == n:
+                    if s == n and s != "shoulders":  # plates lie over each other in one file, each on its own joint
                         continue
-                    hit, _, f, d = trees[s].ray_cast((p[i] + vn[i] * 1e-5).tolist(), vn[i].tolist(), .030)
-                    if hit is None or np.dot(vn[i], np.cross(*(rest[s][faces[s][f][[1, 2]]] - rest[s][faces[s][f][0]]))) < 0:
-                        continue                     # nothing over it, or only the inside of a piece it lies against
-                    c = faces[s][f]
-                    m = np.linalg.lstsq(np.r_[rest[s][c].T, np.ones((1, 3))], np.r_[np.array(hit), 1], rcond=None)[0]
-                    links.setdefault((n, s), []).append((i, *c, *m))
-        links = {k: np.array(x) for k, x in links.items()}
-        print("        covered at rest:", {f"{n} by {s}": len(x) for (n, s), x in links.items()}, flush=True)
+                    f = cover(trees[s], p[i], vn[i])
+                    if f is None:
+                        continue
+                    q = int(worn[s].part[faces[s][f][0]])
+                    if s == n and q == worn[s].part[i]:
+                        continue
+                    links.setdefault((n, s, q), []).append(i)
+                    links.setdefault(("face", s, q), set()).add(tuple(faces[s][f].tolist()))
+        where = {k: np.unique(x).astype(int) for k, x in links.items() if k[0] != "face"}
+        covered = collections.Counter()
+        for (n, s, _), x in where.items():
+            covered[f"{n} by {s}"] += len(x)
+        print("        covered at rest:", dict(covered), flush=True)
+        own = {(s, q): outside(rest[s], faces[s][worn[s].part[faces[s][:, 0]] == q], links["face", s, q]) for _, s, q in where}
+        # what may cut a cover: in its own file, only the parts that lie under it
+        under = {(n, s, q): faces[n] if n != s else faces[n][np.isin(worn[n].part[faces[n][:, 0]], worn[n].part[i])] for (n, s, q), i in where.items()}
         tested, found = 0, {}
-        for c in kit.clips:
-            if a.clips and c.split("/")[1] not in a.clips.split(","):
-                continue
-            for at in kit.frames(c, a.fps):
-                now = pose(kit.skinning(kit.local(c, at), follow))
-                tested += 1
-                cache = {}
-                for (n, s), x in links.items():
-                    i, co, m = x[:, 0].astype(int), x[:, 1:4].astype(int), x[:, 4:]
-                    q = now[s][co]
-                    over = (q * m[..., None]).sum(1)
-                    nn = np.cross(q[:, 1] - q[:, 0], q[:, 2] - q[:, 0])
-                    nn /= np.maximum(np.linalg.norm(nn, axis=1), 1e-12)[:, None]
-                    out = ((now[n][i] - over) * nn).sum(1)
-                    aside = np.linalg.norm(now[n][i] - over - out[:, None] * nn, axis=1)
-                    for k_ in np.flatnonzero((out > STEP) & (aside < ASIDE)):
-                        # is it really outside every layer, seen from out there?
-                        p = now[n][i[k_]]
-                        if (n, s) not in cache:
-                            cache[n, s] = [tree(now[z], faces[z]) for z in SET if z != n]
-                        hits = [z.ray_cast((p + nn[k_] * .0004).tolist(), nn[k_].tolist(), 1.) for z in cache[n, s]]
-                        if any(h[0] is not None and (h[3] < .06 or h[1].dot(Vector(nn[k_])) > 0) for h in hits):
-                            continue                     # still inside, or under another layer
-                        z, _, _, d = tree_of(cache, now, faces, s).find_nearest(p.tolist())
-                        o = found.setdefault(f"{n} through {s}", {}).setdefault(int(i[k_]), dict(deepest_mm=0, clips=set()))
-                        o["clips"].add(c)
-                        if d * 1000 > o["deepest_mm"]:
-                            o.update(deepest_mm=round(d * 1000, 1), clip=c, at=round(float(at), 2), where=np.round(rest[n][i[k_]], 3).tolist(),
-                                     then=np.round(p, 3).tolist(), out=np.round(nn[k_], 2).tolist())
+        only = [c for c in kit.clips if (c.split("/")[1] in a.clips.split(",") if a.clips else not c.startswith(tuple(skip)))]
+        moments = [(c, round(float(t), 2), lambda c=c, t=t: kit.local(c, t)) for c in only for t in kit.frames(c, a.fps)]
+        blends = [(f"{c} into {d}", round(t, 2), lambda c=c, t=t, d=d: kit.between(kit.local(c, t), kit.local(d, 0.), .5))
+                  for c, t, d in kit.turning() if c in only and not d.startswith(tuple(skip))]
+        for c, at, moment in moments + blends:
+            now = pose(kit.skinning(moment(), follow))
+            tested += 1
+            cache, normals = {}, {}
+            for (n, s, q), i in where.items():
+                if n not in normals:
+                    normals[n] = vertex_normals(now[n], faces[n])
+                outer, rim = own[s, q]
+                if (s, q) not in cache:
+                    cache[s, q] = tree(now[s], outer)
+                over, past = cache[s, q], []
+                for k_ in i:
+                    # past the outer face of what covered it at rest, wherever along that layer it has got to since: the
+                    # nearest of the layer is that face itself, straight below the point, and not its edge
+                    p, up = now[n][k_], normals[n][k_]
+                    h, fn, f, d = over.find_nearest(p.tolist(), REACH)
+                    if h is not None and d >= STEP and up @ np.array(fn) >= .3 and (p - np.array(h)) @ np.array(fn) >= .8 * d:
+                        past.append((k_, d, p, np.array(h), np.array(fn), outer[f]))
+                past = above(past, now[s], rest[s], rim)
+                if not past:
+                    continue
+                # it went over the edge, unless the two cut each other well inside it, where somebody can see that
+                below, one = under[n, s, q], ("one", n, q if n == s else None)
+                if one not in cache:
+                    cache[one] = tree(now[n], below)
+                pairs = np.array(cache[one].overlap(over), int).reshape(-1, 2)
+                at_, home, fn = cuts(now[n], below[pairs[:, 0]], now[s], outer[pairs[:, 1]], rest[s])
+                inside = rim.far(home) if len(home) else np.zeros(0)
+                keep = inside > RIM
+                if not keep.any():
+                    continue
+                if "all" not in cache:
+                    V, T, base = [], [], 0
+                    for z in now:
+                        V.append(now[z]); T.append(faces[z] + base); base += len(now[z])
+                    cache["all"] = tree(np.concatenate(V), np.concatenate(T))
+                # one look for each cubic centimeter of the cut, at its innermost point there
+                looks = {}
+                for x in np.flatnonzero(keep)[np.argsort(-inside[keep])]:
+                    looks.setdefault(tuple((at_[x] // .01).astype(int)), x)
+                open_ = [x for x in looks.values() if seen_from(cache["all"], at_[x], fn[x])]
+                if not open_:
+                    continue
+                for k_, d, p, h, fn, _ in past:
+                    near = np.linalg.norm(at_[open_] - h, axis=1)
+                    if near.min() > NEAR:
+                        continue
+                    o = found.setdefault(f"{n} through {s}", {}).setdefault(int(k_), dict(deepest_mm=0, inside_mm=0, clips=set()))
+                    o["clips"].add(c)
+                    o["inside_mm"] = max(o["inside_mm"], round(min(float(inside[open_][near <= NEAR].max()), .1) * 1000, 1))
+                    if d * 1000 > o["deepest_mm"]:
+                        o.update(deepest_mm=round(d * 1000, 1), clip=c, at=at, where=np.round(rest[n][k_], 3).tolist(),
+                                 then=np.round(p, 3).tolist(), out=np.round(fn, 2).tolist())
         r["through"] = seen = places({k: {i: o for i, o in m.items() if o["deepest_mm"]} for k, m in found.items()}, reviewed.get(body, []))
         deep = [o for o in seen if o["deepest_mm"] > DEEP * 1000]
         new = [o for o in deep if "reviewed" not in o]
         check(f"{body}: nothing shows through over the clips", not new,
-              f"{tested} moments of {len(kit.clips)} clips; {len(seen)} places, {len(deep)} deeper than {DEEP * 1000:.0f} mm, "
+              f"{tested} moments of {len(only)} clips, {len(blends)} of them between two; {len(seen)} places, {len(deep)} deeper than {DEEP * 1000:.0f} mm, "
               f"{len(deep) - len(new)} of them reviewed exceptions")
         for o in deep:
-            print("       ", "reviewed" if "reviewed" in o else "NEW     ", o["what"], {x: o[x] for x in ("deepest_mm", "where", "clip", "at")}, len(o["clips"]), "clips", flush=True)
+            print("       ", "reviewed" if "reviewed" in o else "NEW     ", o["what"], {x: o[x] for x in ("deepest_mm", "inside_mm", "where", "clip", "at")}, len(o["clips"]), "clips", flush=True)
     finish(a, report, checks)
 
 
-def tree_of(cache, now, faces, s):
-    if ("one", s) not in cache:
-        cache["one", s] = tree(now[s], faces[s])
-    return cache["one", s]
+class Points:
+    """How far many points are from the nearest of a few (Blender's Python has no scipy)."""
+
+    def __init__(self, p):
+        self.p = p
+
+    def far(self, x):
+        d = np.concatenate([((x[i:i + 512, None] - self.p[None]) ** 2).sum(-1).min(1) for i in range(0, len(x), 512)])
+        return np.sqrt(d)
+
+
+def outside(v, t, hit):
+    """The outer face of one loose part, spread from the faces that cover something until it turns
+    away from them, at a sharp edge or round a hem: its
+    triangles, and its rim's points."""
+    fn = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+    fn /= np.maximum(np.linalg.norm(fn, axis=1), 1e-12)[:, None]
+    key = [[tuple(x) for x in np.round(v[f], 5).tolist()] for f in t]
+    edges = collections.defaultdict(list)
+    for i, k in enumerate(key):
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            edges[frozenset((k[a], k[b]))].append(i)
+    todo = [i for i, f in enumerate(t.tolist()) if tuple(f) in hit]
+    got = {i: i for i in todo}                       # which covering face each came from
+    while todo:
+        i = todo.pop()
+        for a, b in ((0, 1), (1, 2), (2, 0)):
+            for j in edges[frozenset((key[i][a], key[i][b]))]:
+                if j not in got and fn[got[i]] @ fn[j] > .5:
+                    got[j] = got[i]; todo.append(j)
+    ends = [np.array(p) for e, fs in edges.items() if len(e) == 2 and sum(f in got for f in fs) == 1 for p in (lambda a, b: (a, b, tuple((np.array(a) + b) / 2)))(*e)]
+    rim = Points(np.array(ends) if ends else np.full((1, 3), 9.))
+    return t[sorted(got)], rim
+
+
+def cuts(v, a, w, b, home):
+    """Where the triangles `a` (of v) and `b` (of w), pair by pair, cut each other: the points now, the same points of `b`
+    at rest (`home`), and the way `b` faces."""
+    out = [[], [], []]
+    if not len(a):
+        return (np.zeros((0, 3)),) * 3
+    B = w[b]
+    n = np.cross(B[:, 1] - B[:, 0], B[:, 2] - B[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+
+    def meet(p, q, T):
+        """The segments p-q through the triangles T: which, how far along, and where in T."""
+        e1, e2, d = T[:, 1] - T[:, 0], T[:, 2] - T[:, 0], q - p
+        h = np.cross(d, e2)
+        det = (e1 * h).sum(1)
+        ok = np.abs(det) > 1e-16
+        det = np.where(ok, det, 1)
+        s = p - T[:, 0]
+        u = (s * h).sum(1) / det
+        c = np.cross(s, e1)
+        y, t = (d * c).sum(1) / det, (e2 * c).sum(1) / det
+        return ok & (u >= 0) & (y >= 0) & (u + y <= 1) & (t >= 0) & (t <= 1), t, u, y
+    for i, j in ((0, 1), (1, 2), (2, 0)):
+        ok, t, u, y = meet(v[a[:, i]], v[a[:, j]], B)
+        m = np.stack([1 - u - y, u, y], 1)[ok]
+        out[0].append((B[ok] * m[..., None]).sum(1)); out[1].append((home[b[ok]] * m[..., None]).sum(1)); out[2].append(n[ok])
+        ok, t, _, _ = meet(B[:, i], B[:, j], v[a])
+        t = t[ok][:, None]
+        out[0].append(B[ok, i] * (1 - t) + B[ok, j] * t); out[1].append(home[b[ok, i]] * (1 - t) + home[b[ok, j]] * t); out[2].append(n[ok])
+    return tuple(np.concatenate(x) for x in out)
+
+
+def above(past, now, rest, rim):
+    """Of the points that stand out, those with the layer still under them: their foot on it lies inside its edge."""
+    if not past:
+        return past
+    c = np.array([x[5] for x in past])
+    a, b, e = (now[c[:, i]] for i in range(3))
+    h = np.array([x[3] for x in past])
+    n = np.cross(b - a, e - a)
+    area = np.maximum((n * n).sum(1), 1e-20)
+    u, w = (np.cross(e - b, h - b) * n).sum(1) / area, (np.cross(a - e, h - e) * n).sum(1) / area
+    home = rest[c[:, 0]] * u[:, None] + rest[c[:, 1]] * w[:, None] + rest[c[:, 2]] * (1 - u - w)[:, None]
+    return [x for x, far in zip(past, rim.far(home)) if far > RIM]
+
+
+def seen_from(everything, p, up):
+    """Can somebody look at this point from outside, and not only up an armpit: from a third of all sides?"""
+    x = np.cross(up, [0, 0, 1.] if abs(up[2]) < .9 else [1., 0, 0])
+    x /= np.linalg.norm(x)
+    ways = LOOKS @ np.stack([x, np.cross(up, x), up])
+    return sum(everything.ray_cast((p + up * .0006).tolist(), w.tolist(), 1.)[0] is None for w in ways) >= 5
+
+
+def cover(over, p, up):
+    """The outer face over a point, or None. A plate is solid: its inner wall comes first and is passed."""
+    at, left = p + up * 1e-5, UNDER
+    while left > 0:
+        h, fn, f, d = over.ray_cast(at.tolist(), up.tolist(), left)
+        if h is None:
+            return None
+        if up @ np.array(fn) > 0:
+            return f
+        at, left = np.array(h) + up * 1e-5, left - d - 1e-5
+    return None
+
+
+def vertex_normals(p, t):
+    fn = np.cross(p[t[:, 1]] - p[t[:, 0]], p[t[:, 2]] - p[t[:, 0]])
+    vn = np.zeros_like(p)
+    for i in range(3):
+        np.add.at(vn, t[:, i], fn)
+    return vn / np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None]
 
 
 def finish(a, report, checks):

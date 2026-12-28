@@ -21,14 +21,15 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let p = place(in);
     let t = p.t * inside.extra.y;
     let live = awake(p, inside.extra.x);
+    let taken = clamp(inside.extra.z, 0.0, 1.0) * p.hold;
     let rock = cloud(p.here * 48.0) * 0.6 + cloud(p.here * 160.0) * 0.4;
     let open = max(p.full, smoothstep(0.50, 0.32, p.split) * live);
     let gem = crystal(p.here * 150.0);
-    pbr.N = normalize(mix(raised(in, pbr.N, rock * 0.0022 * inside.look.z), normalize(pbr.N + gem.xyz * 0.75), open));
+    pbr.N = normalize(mix(raised(in, pbr.N, rock * 0.0022 * inside.look.z * p.hold), normalize(pbr.N + gem.xyz * 0.75), open));
     let crust = vec3<f32>(0.088, 0.086, 0.092) * (0.25 + 1.3 * rock) * mix(1.0, 0.45, smoothstep(0.75, 0.5, p.split) * live);
-    pbr.material.base_color = vec4<f32>(mix(mix(p.steel, crust, clamp(inside.extra.z, 0.0, 1.0) * 0.9), vec3<f32>(0.045, 0.010, 0.11), open), 1.0);
-    pbr.material.metallic *= (1.0 - open) * (1.0 - 0.9 * clamp(inside.extra.z, 0.0, 1.0));
-    pbr.material.perceptual_roughness = mix(0.9, 0.16, open);
+    pbr.material.base_color = vec4<f32>(mix(mix(p.steel, crust, taken * 0.9), vec3<f32>(0.045, 0.010, 0.11), open), 1.0);
+    pbr.material.metallic *= (1.0 - open) * (1.0 - 0.9 * taken);
+    pbr.material.perceptual_roughness = mix(mix(pbr.material.perceptual_roughness, 0.9, p.hold), 0.16, open);
     // Each crystal takes the light by how it looks at the eye.
     let turned = abs(dot(gem.xyz, pbr.V));
     let breath = 0.85 + 0.15 * sin(t * 0.8 + p.here.y * 20.0);

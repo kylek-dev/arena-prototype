@@ -110,6 +110,21 @@ def turned(v):
     return quat_mat(np.r_[v * (np.sin(h / 2) / h), np.cos(h / 2)]) if h > 1e-9 else np.eye(3)
 
 
+def tucked(v, t, tuck):
+    """Hair (rest vertices in glTF space, triangles) as a lowered hood holds it; `Tuck` in worn_gear.rs is the same."""
+    line, d = np.array(tuck["line"], float), -v[:, 2]
+    most = np.interp(v[:, 1], line[::-1, 0], line[::-1, 1]) * np.sqrt(np.clip(1 - (v[:, 0] / tuck["wide"]) ** 2, 0, None))
+    under = (d >= tuck["from"]) & (v[:, 1] < line[0, 0])
+    v = v.copy()
+    v[under, 2] = -np.minimum(d, np.maximum(most, tuck["from"]))[under]
+    gone = under & (v[:, 1] < line[-1, 0])
+    return v, t[~gone[t].any(1)]
+
+
+LATER = ("_Release", "_Land", "_Fall", "/Jump")
+STANDS = 5.0                                         # seconds: a clip this long is a stance somebody stands in
+
+
 class Kit:
     """One body: its rest shape, its skin and its clips."""
 
@@ -186,6 +201,30 @@ class Kit:
                     L[f"shoulder_{s}"][1] = slerp(self.rest[f"shoulder_{s}"][1], L[f"upperarm_{s}"][1], 0.5)
         return L
 
+    def between(self, a, b, x):
+        """Two moments of clips (what `local` gives) crossfaded, `x` of the second: what the client draws while one clip
+        takes over from another. The shoulder helpers follow the blended arm, as there."""
+        L = {n: [p[0] + x * (b[n][0] - p[0]), slerp(p[1], b[n][1], x), p[2] + x * (b[n][2] - p[2])] for n, p in a.items()}
+        for s in "lr":
+            if f"shoulder_{s}" in L:
+                L[f"shoulder_{s}"][1] = slerp(self.rest[f"shoulder_{s}"][1], L[f"upperarm_{s}"][1], 0.5)
+        return L
+
+    def turning(self, fps=15):
+        """Moments between two clips: every clip that stands, where its shoulders are farthest up and down, halfway
+        into the start of every other clip that can follow a stance (a release follows its charge, a fall its jump)."""
+        r = self.rest_world()
+        lift = lambda L, w: sum((np.linalg.inv(w["spine_03"]) @ w[f"upperarm_{s}"])[:3, 3] @ (np.linalg.inv(r["spine_03"])[:3, 1]) for s in "lr")
+        out = []
+        for c, (_, length) in self.clips.items():
+            if length < STANDS:
+                continue
+            ts = self.frames(c, fps)
+            up = [lift(L, self.world(L)) for L in (self.local(c, t) for t in ts)]
+            for t in (ts[int(np.argmax(up))], ts[int(np.argmin(up))]):
+                out += [(c, float(t), d) for d in self.clips if d != c and not d.endswith(LATER)]
+        return out
+
     def world(self, L):
         """World matrix (glTF space) of every node."""
         W = {}
@@ -246,9 +285,11 @@ class Kit:
             M[f["name"]] = world[up] @ np.linalg.inv(rest[up]) @ T
         return M
 
-    def posed(self, name, M):
-        """A mesh's vertices now, in Blender's space, and its triangles."""
+    def posed(self, name, M, tuck=None):
+        """A mesh's vertices now, in Blender's space, and its triangles; hair with `tuck` as a hood holds it."""
         v, t, j, w, _ = self.mesh(name)
+        if tuck:
+            v, t = tucked(v, t, tuck)
         A = np.stack([M[n] for n in self.joints])[:, :3]
         h = np.c_[v, np.ones(len(v))]
         p = np.einsum("vk,vkij,vj->vi", w, A[j], h)

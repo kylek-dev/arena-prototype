@@ -10,6 +10,7 @@ import json
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
@@ -115,7 +116,7 @@ def clear():
 bodies = {}
 
 
-def body(name, hair, clip, time, extra):
+def body(name, hair, clip, time, extra, tuck=None):
     """The kit's own meshes and materials, its vertices put where the game would have them."""
     k = kit(name)
     if name not in bodies:
@@ -138,6 +139,14 @@ def body(name, hair, clip, time, extra):
         v, _ = k.posed(part, M)
         assert len(v) == len(me.vertices), (part, len(v), len(me.vertices))
         me = me.copy()
+        if tuck and part.startswith("Hair_"):          # held by a lowered hood
+            v, kept = k.posed(part, M, tuck)
+            kept = {tuple(sorted(x)) for x in kept.tolist()}
+            cut = bmesh.new()
+            cut.from_mesh(me)
+            bmesh.ops.delete(cut, geom=[f for f in cut.faces if tuple(sorted(q.index for q in f.verts)) not in kept], context="FACES_ONLY")
+            cut.to_mesh(me)
+            cut.free()
         if me.shape_keys:
             o = bpy.data.objects.new(part, me)
             o.shape_key_clear()
@@ -255,7 +264,7 @@ for shot in job["shots"]:
     if p and p.get("follow"):
         extra = json.load(open(p["follow"]))["joints"]
     hidden = set(shot.get("hide_body", []))
-    M = body(shot["body"], shot.get("hair"), shot.get("clip"), shot.get("time", 0.), extra) if shot.get("body") else None
+    M = body(shot["body"], shot.get("hair"), shot.get("clip"), shot.get("time", 0.), extra, shot.get("tuck")) if shot.get("body") else None
     for part in hidden:
         if part in bpy.data.objects:
             bpy.data.objects.remove(bpy.data.objects[part])
@@ -280,7 +289,8 @@ for shot in job["shots"]:
                     m = painted_of[key] = painted(*key)
                 mesh_object("piece", v, d["f"], d["st"], [m])
             else:
-                mats = [principled(f"c{i}", c, .42 if i in (0, 1) else .6, .85 if i in (0, 1) else 0)[0] for i, c in enumerate(CLAY)]
+                metal = job.get("clay_metal", (0, 1))
+                mats = [principled(f"c{i}", c, .42 if i in metal else .6, .85 if i in metal else 0)[0] for i, c in enumerate(job.get("clay") or CLAY)]
                 mat = d["mat"] if len(d["mat"]) == len(d["f"]) else d["mat"][d["f"][:, 0]]
                 mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat)
     sc.render.resolution_x, sc.render.resolution_y = shot.get("size", [1024, 1024])

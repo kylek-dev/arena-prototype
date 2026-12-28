@@ -48,7 +48,8 @@ test('tells the page its weapons, infusions and sources', async (t) => {
   t.after(() => server.close());
   const get = (url) => fetch(`http://127.0.0.1:${server.address().port}${url}`);
   const setup = await (await get('/__infusion-lab/setup')).json();
-  assert.deepEqual(setup.weapons, ['gladiator-greatsword', 'moonlit-voidblade', 'sunwarden-hammer']);
+  assert.deepEqual(setup.weapons, ['bloodbinder-needle', 'gladiator-greatsword', 'moonlit-voidblade', 'necromancer-scythe',
+    'plaguedoctor-vial-cane', 'riftcaller-split-staff', 'sunwarden-hammer', 'tidesinger-bell-staff', 'wildkeeper-crook']);
   assert.equal(setup.infusions.length, 17);
   assert.deepEqual(setup.infusions.find((each) => each.id === 'glow-crimson-oath'), { id: 'glow-crimson-oath', name: 'Crimson Oath', rarity: 'epic' });
   const sources = await (await get('/__infusion-lab/sources')).json();

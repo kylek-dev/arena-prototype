@@ -5,7 +5,7 @@ For every style (default: every Hair_* node) and N evenly spaced frames of each 
 inside the body (Body_* pieces; a ray crosses them an odd number of times) deeper than 1 mm and were not inside it in the rest pose (a
 piece's edge is sunk into the scalp on purpose), by body piece, with the deepest; and the piece's triangles that cross
 a body triangle and did not at rest. -> OUT_DIR/hair_clips.json.
---render: Cycles (CUDA) frames of every clip from those views, upper body, brows hidden, hair and skin tinted the
+--render: Cycles (GPU) frames of every clip from those views, upper body, brows hidden, hair and skin tinted the
 way the game does -> OUT_DIR/<style>_<clip>_<view>_<k>.png"""
 import bpy, json, os, sys
 import numpy as np
