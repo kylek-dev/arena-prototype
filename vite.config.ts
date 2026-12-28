@@ -13,6 +13,9 @@ export default defineConfig({
   build: {
     outDir: "../dist",
     emptyOutDir: true,
+    // Hundreds of megabytes of art: a quick build links them in instead
+    // (scripts/build-quick.sh).
+    copyPublicDir: process.env.ARENA_WEB_PROFILE !== "quick",
     rollupOptions: {
       // The game, and the privacy notice that Play online links to.
       // Relative to the package root, where npm runs every script.

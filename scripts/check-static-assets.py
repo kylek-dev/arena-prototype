@@ -8,6 +8,7 @@ from pathlib import Path
 from threading import Thread
 from urllib.request import Request, urlopen
 import json
+import os
 
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -32,6 +33,10 @@ class QuietHandler(SimpleHTTPRequestHandler):
     def log_message(self, *_args):
         pass
 
+
+# A quick build (scripts/build-quick.sh) is for trying a change on this machine.
+if (DIST / 'pkg/QUICK').exists() and os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
+    raise SystemExit('dist/ holds a quick engine build, which is never shipped: run scripts/build-web.sh')
 
 parser = References()
 parser.feed((DIST / 'index.html').read_text())
@@ -94,6 +99,12 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          *[f'assets/hub/models/textures/{texture.name}'
            for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
          *parser.urls]
+if (DIST / 'pkg/QUICK').exists():
+    # It may hold one renderer's engine; the page needs at least that one.
+    built = [name for name in ('arena_client', 'arena_client_webgpu') if (DIST / f'pkg/{name}_bg.wasm').exists()]
+    assert built, 'No engine in dist/pkg'
+    paths = [path for path in paths if not path.startswith('pkg/arena_client')]
+    paths += [f'pkg/{name}{end}' for name in built for end in ('.js', '_bg.wasm')]
 paths.extend(characters)
 # The sound index is always there; its bundle only with the private sounds
 # (ADR 0135).
