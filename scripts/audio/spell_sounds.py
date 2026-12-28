@@ -516,7 +516,8 @@ def record():
     head = text.index('| Sound | Take (MP3)')
     start = text.index('\n', text.index('\n', head) + 1) + 1
     rows = [f"| `{k}` | `{v['take_sha256']}` | `{v['sha256']}` |" for k, v in sorted(made.items()) if k in used]
-    path.write_text(text[:start] + '\n'.join(rows) + text[text.index('\n\n', start):])
+    end = text.find('\n\n', start)  # the table may end the file
+    path.write_text(text[:start] + '\n'.join(rows) + (text[end:] if end >= 0 else '\n'))
     wrong = [k for k in used if k not in made or abs(made[k]['length_ms'] - used[k]['length_ms']) > 2]
     print(f'{len(used)} sounds in the data' + (f'; WRONG LENGTH OR MISSING: {wrong}' if wrong else ''))
 
