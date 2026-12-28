@@ -744,12 +744,20 @@ pub(crate) fn dress(
         if found.is_empty() || found.iter().any(|(_, mesh)| meshes.get(mesh).is_none()) {
             continue;
         }
+        // Of a weapon that an infusion covers whole, what is not its head.
+        let model = weapon.model();
+        let rest: Vec<(Entity, Handle<Mesh>)> = found
+            .iter()
+            .filter(|(part, _)| {
+                registry.glow_shape(model).whole && !is_marked(*part, entity, &names, &placed)
+            })
+            .cloned()
+            .collect();
         let marked: Vec<(Entity, Handle<Mesh>, Mat4)> = found
             .into_iter()
             .filter(|(part, _)| is_marked(*part, entity, &names, &placed))
             .map(|(part, mesh)| (part, mesh, from_part(part, entity, &placed)))
             .collect();
-        let model = weapon.model();
         if !glows.parts.contains_key(model) {
             let measured = marked
                 .iter()
@@ -795,7 +803,12 @@ pub(crate) fn dress(
             glowing.light = Some(lamp);
         }
         let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
-        for (node, source, to_weapon) in marked {
+        // What is worn whole is set in; a coat stays on the head.
+        let rest = rest
+            .into_iter()
+            .filter(|_| look.carved.is_some())
+            .map(|(part, mesh)| (part, mesh, from_part(part, entity, &placed)));
+        for (node, source, to_weapon) in marked.into_iter().chain(rest) {
             let steel = parts.get(node).ok().map(|(_, steel)| &steel.0);
             if let Some(material) = coats.carved(&mut glows, (glowing.glow, look), model, steel)
                 && let Some(mesh) = glows.carvings.get(&source.id()).cloned().or_else(|| {

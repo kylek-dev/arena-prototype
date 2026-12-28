@@ -1342,6 +1342,11 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
                 range(errors, &at, value, least, most);
             }
         }
+        if look.glow.whole && !look.carved {
+            errors.push(format!(
+                "{PATH}: `weapons.{name}.glow.whole` needs `carved` and a map of all of it"
+            ));
+        }
         for value in look.glow.vent.iter().flatten().flatten() {
             range(
                 errors,

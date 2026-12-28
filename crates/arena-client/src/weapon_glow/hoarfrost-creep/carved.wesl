@@ -4,7 +4,7 @@
 // frozen shut. `extra`: how far the rime has crept (1 as made), how bright
 // the frozen cracks are, how cold the steel looks; the last unused.
 import arena_client::weapon_glow::light::lit as lit_by_scene;
-import arena_client::weapon_glow::carving::{cloud, crack};
+import arena_client::weapon_glow::carving::{cloud, crack, held};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     mesh_functions::get_tag,
@@ -29,6 +29,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let here = in.color.xyz;
     let t = globals.time + f32(get_tag(in.instance_index) & 1023u) * 0.731;
     let far = map.g * 0.25;
+    let hold = held(here, far, in.color.w);
 
     let broad = cloud(here * 15.0);
     let ragged = cloud(here * 52.0 + broad * 2.0);
@@ -39,7 +40,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
 
     // The rime: from the emblem out, and ragged where it ends.
     let reach = 0.62 * inside.extra.x - far * 9.5 + (broad - 0.5) * 1.5 + (ragged - 0.5) * 0.9;
-    let rime = max(smoothstep(0.42, 0.95, reach) * 0.8, groove * smoothstep(0.35, 0.6, broad)) * (1.0 - full);
+    let rime = max(smoothstep(0.42, 0.95, reach) * 0.8, groove * hold * smoothstep(0.35, 0.6, broad)) * (1.0 - full);
     let thick = rime * (0.55 + 0.45 * grain);
 
     // It stands up from the steel.
@@ -52,7 +53,7 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let slope = (dpdx(height) * r1 + dpdy(height) * r2) * sign(area);
     pbr.N = normalize(max(abs(area), 1e-9) * pbr.N - slope);
 
-    let chilled = mix(steel, steel * vec3<f32>(0.26, 0.46, 0.62), inside.extra.z);
+    let chilled = mix(steel, steel * vec3<f32>(0.26, 0.46, 0.62), inside.extra.z * hold);
     let frost = mix(vec3<f32>(0.09, 0.22, 0.34), vec3<f32>(0.42, 0.58, 0.68), smoothstep(0.38, 0.72, grain));
     pbr.material.base_color = vec4<f32>(mix(chilled, frost, rime * 0.92) * (1.0 - full * 0.85), 1.0);
     pbr.material.metallic *= 1.0 - rime;

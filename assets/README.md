@@ -3697,16 +3697,19 @@ two models; the cracks are drawn by that script. No other source.
   hook, and the hook's bare belt has its neighbour's wood; the needle's loose loop of cord is made anew, short
   and stiff and with two knots, on the side away from the hand, and its eye made
   whole from one clean quarter; the crook's wrap keeps its full relief, and tufts
-  of moss are raised on its wood; the cane's
+  of moss are raised on its wood, and its curl is drawn together to 68 % (56 cm wide
+  before, 39 cm now, the staff 160 cm and now 143 cm long), its wood there to 76 %; the cane's
   vial is a quarter narrower, for the concept's proportion.
 - **Glow parts** (ADR 0150): scythe blade; hook and bell; the crook's curl; vial
   and cage; the needle's blade; both split blades.
 - **Carving maps** (ADR 0209) `assets/textures/infusions/carved-<id>.png` for the
   three thick ones, by `scripts/weapons/carve_map.py -- WORK.blend HIGH Glow ID`:
   - bell staff, from the bell's mouth band: HIGH `"high+high Glow"`,
-    `--seat about=y,0,0.136,0.085 y=0.345,0.386 floor=1`
+    `--seat about=y,0,0.136,0.085 y=0.345,0.386 floor=1 jag=0.010 whole=1.47`,
+    LOW `tidesinger-bell-staff+Glow`: a map of the whole staff
   - crook, from the inside of the curl: HIGH `high`,
-    `--seat about=x,0.722,-0.004,0.1745 floor=1`
+    `--seat about=x,0.636,-0.0054,0.116 floor=1 jag=0.012 whole=1.15`,
+    LOW `wildkeeper-crook+Glow`: a map of the whole staff
   - cane, from the glass: HIGH `high`,
     `--seat about=y,0,0,0.0536 y=0.100,0.296 floor=1`
 - **Tools:** Blender 5.3 and Python. Anthropic Claude Opus 5.6 (Claude Code)

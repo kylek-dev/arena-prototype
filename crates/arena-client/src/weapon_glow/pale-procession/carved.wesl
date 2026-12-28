@@ -24,8 +24,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let grain = cloud(p.here * vec3<f32>(120.0, 34.0, 120.0));
     let stain = cloud(p.here * 19.0);
     let bone = mix(vec3<f32>(0.200, 0.180, 0.128), vec3<f32>(0.060, 0.047, 0.029), smoothstep(0.42, 0.68, stain)) * (0.62 + 0.6 * grain);
-    let hollow = max(max(p.full, p.groove), crack(p.split, 0.30, p.blur));
-    let turned = clamp(inside.extra.z, 0.0, 1.0);
+    let hollow = max(p.full, max(p.groove, crack(p.split, 0.30, p.blur)) * p.hold);
+    let turned = clamp(inside.extra.z, 0.0, 1.0) * p.hold;
     pbr.material.base_color = vec4<f32>(mix(p.steel, bone, turned * 0.93) * (1.0 - 0.92 * hollow), 1.0);
     pbr.material.metallic *= 1.0 - turned;
     pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 0.74, turned);

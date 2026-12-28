@@ -88,3 +88,8 @@ From reviewing the other fifteen in their first form. Some of what it names (ray
 - Blade coats wrapped round the head: "hold on those infusions look TERRIBLE HAHA". I had called them good.
 - Set into the carving: Ember "looked good"; "frost and thunder are right, do the other 14"; then "all hammer infusions looked good".
 - On her back: "i think the handle should be at the top".
+
+## On the casters' weapons (2026-12-27)
+
+- Crook and bell staff, infusion on the head only: "the infusions need fixing on the wildkeeper staff and tidesinger staff as they have a harsh cutoff on the staff which part is covered by the infusion - lets do the entire thing instead for these since they have no clear spot? or any other idea you have." So: cover the whole staff, strongest at the head, sparser to the foot (`whole`, ADR 0209). A part that ends at no edge of the model's own must not end the infusion either. Verdict awaited.
+- Of the models: "the wildkeeper staff itself is too big, the head of it with the curl"; "The necro weapon sits too high on the back and should be lower."

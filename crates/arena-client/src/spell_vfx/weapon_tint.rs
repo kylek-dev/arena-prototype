@@ -51,6 +51,11 @@ pub(crate) struct GlowShape {
     /// Whether the carved place is a broad one (a bell's mouth, a glass)
     /// rather than an emblem: what fills it then has depths in it.
     pub broad: bool,
+    /// Whether an infusion covers all of it, from the head, where it is
+    /// strongest, thinning to the foot, and not its `Glow` part alone. That
+    /// part still says where the head is. For a carved weapon, whose map then
+    /// is of all of it (`carve_map.py`, `whole=`).
+    pub whole: bool,
     /// The line that what a carved head sheds is born on (m), for a head that
     /// is hollow or bent; across its middle when absent.
     pub vent: Option<[[f32; 3]; 2]>,

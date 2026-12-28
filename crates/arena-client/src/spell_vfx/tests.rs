@@ -1432,6 +1432,13 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     mentions(&errors, &["weapons.tidesinger-bell-staff.back", "300"]);
     let errors = refused("wrist = 45.0, foot = 1.129", "wrist = 95.0, foot = 1.129");
     mentions(&errors, &["weapons.tidesinger-bell-staff.carry", "95"]);
+    // Covered whole it is set into a map of its own.
+    let staff = "[weapons.tidesinger-bell-staff]\n";
+    let errors = refused(&format!("{staff}carved = true\n"), staff);
+    mentions(
+        &errors,
+        &["weapons.tidesinger-bell-staff.glow.whole", "carved"],
+    );
     let edge = "[emitters.sg-edge]\n";
     let at = EMBEDDED.find(edge).unwrap();
     let mut text = EMBEDDED.to_owned();

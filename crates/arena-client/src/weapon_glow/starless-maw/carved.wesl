@@ -3,7 +3,7 @@
 // toward it along the cracks; a thin cold ring of light lies on its brink.
 // `extra`: how far the cracks are awake (1 as made), how fast it changes, how
 // much of the steel it takes over; the last unused.
-import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake};
+import arena_client::weapon_glow::carving::{place, currents, finish, cloud, crack, awake, evened};
 import bevy_pbr::render::{
     forward_io::{VertexOutput, FragmentOutput},
     pbr_fragment::pbr_input_from_standard_material,
@@ -22,10 +22,11 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let t = p.t * inside.extra.y;
     let live = awake(p, inside.extra.x);
     let near = smoothstep(0.13, 0.0, p.far);
-    let gray = vec3<f32>(dot(p.steel, vec3<f32>(0.3, 0.6, 0.1))) * vec3<f32>(0.94, 0.98, 1.06);
-    let drained = clamp(inside.extra.z * (0.45 + 0.55 * near), 0.0, 1.0);
+    let steel = evened(p.steel, p.hold, in.color.w);
+    let gray = vec3<f32>(dot(steel, vec3<f32>(0.3, 0.6, 0.1))) * vec3<f32>(0.94, 0.98, 1.06);
+    let drained = p.hold * clamp(inside.extra.z * (0.45 + 0.55 * near), 0.0, 1.0);
     let gap = max(p.full, crack(p.split, 0.26, p.blur) * live);
-    pbr.material.base_color = vec4<f32>(mix(p.steel, gray * mix(0.50, 0.13, near), drained) * (1.0 - gap), 1.0);
+    pbr.material.base_color = vec4<f32>(mix(steel, gray * mix(0.50, 0.13, near), drained) * (1.0 - gap), 1.0);
     pbr.material.metallic *= 1.0 - gap;
     pbr.material.reflectance *= 1.0 - gap;
     pbr.material.perceptual_roughness = mix(pbr.material.perceptual_roughness, 1.0, gap);

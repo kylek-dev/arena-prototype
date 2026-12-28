@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from weapon_parts import Dense, bridge, close, cord, cut, finish, join, keep_relief, largest, mirror, piece, plate, reduce, resample, skirt, slim, smooth, tufts  # noqa: E402
+from weapon_parts import Dense, bridge, close, cord, cut, finish, join, keep_relief, largest, mirror, nearest, piece, plate, reduce, resample, skirt, slim, smooth, tufts  # noqa: E402
 
 
 def turned(p, angle, about=(0, 0)):
@@ -138,8 +138,10 @@ def bell_staff(raw, out, work):
 
 
 def crook(raw, out, work):
-    """The Wildkeeper's: the curl opens to +Z. Drawn in along its line in the leather."""
-    SCALE = 0.84
+    """The Wildkeeper's: the curl opens to +Z. Drawn in along its line in the leather. The model's curl, as large as the
+    concept's, was too large in the game (the user, 2026-12-27): from the bend on it is drawn together by HEAD about that
+    bend, its wood by WOOD only, so that it stays a stout piece of the same shaft."""
+    SCALE, HEAD, WOOD = 0.84, 0.68, 0.76
     d = Dense(raw)
     line = resample([(x, y, 0.0) for x, y in (
         (-1.0, .019), (-.88, .018), (-.76, .008), (-.66, .0), (-.58, .010), (-.46, .015), (-.34, .010), (-.22, .010), (-.10, .009),
@@ -153,15 +155,23 @@ def crook(raw, out, work):
     p = slim(d.co, line, f, 0.055 + 0.03 * smooth(x, 0, .3))
     q = d.co[:, 0]
     p = keep_relief(p, d.co, line, f, smooth(q, -.405, -.39) * (1 - smooth(q, -.085, -.07)))
+    # The smaller curl: its line drawn together, and what lies round the line set round the new one.
+    bend = np.array([0.30, 0.0, 0.0])
+    middle, along = nearest(d.co, line)
+    past = along > np.argmin(np.linalg.norm(line - bend, axis=1))
+    run = np.linalg.norm(middle - bend, axis=1)
+    small = lambda v: bend + (v - bend) * HEAD
+    stout = 1 - (1 - WOOD) * smooth(run, 0, 0.30)
+    p[past] = (small(middle) + (p - middle) * stout[:, None])[past]
     p = tufts(p, d, d.tint[:, 1] > 1.02 * d.tint[:, 0], 0.004)
     hand = np.array([-0.24, 0.010, 0.0])
     lay = lambda v: socket(v, hand, SCALE, (1, 1))
     high = piece('high', d, np.ones(len(d.tri), bool), lay(p))
     low = reduce(high, 4720, 'rest')
     # The curl begins past the amber.
-    foot, way = lay(np.array([[0.462, -0.178, 0.0]]))[0], np.array([0, 0.70, -0.71])
+    foot, way = lay(small(np.array([[0.462, -0.178, 0.0]])))[0], np.array([0, 0.70, -0.71])
     cut(low, foot, way)
-    lit = lambda c: ((c - foot) @ way > 0) | ((c[:, 2] > 0.10) & (c[:, 1] > 0.52))
+    lit = lambda c: ((c - foot) @ way > 0) | ((c[:, 2] > 0.065) & (c[:, 1] > 0.499))
     finish('wildkeeper-crook', d, [(high, low, 0.006)], {'rest': lit}, out, work)
 
 

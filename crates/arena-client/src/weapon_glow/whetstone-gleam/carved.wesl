@@ -23,10 +23,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let live = awake(p, inside.extra.x);
     // Scores all one way, each its own depth.
     let score = cloud(p.here * vec3<f32>(24.0, 330.0, 24.0));
-    let oil = smoothstep(0.55, 0.72, cloud(p.here * 15.0));
-    let ground = clamp(inside.extra.z, 0.0, 1.0) * smoothstep(0.30, 0.52, cloud(p.here * 27.0) + 0.18) * (1.0 - oil * 0.6);
+    let oil = p.hold * smoothstep(0.55, 0.72, cloud(p.here * 15.0));
+    let ground = p.hold * clamp(inside.extra.z, 0.0, 1.0) * smoothstep(0.30, 0.52, cloud(p.here * 27.0) + 0.18) * (1.0 - oil * 0.6);
     let bare = vec3<f32>(0.27, 0.275, 0.285) * (0.40 + 1.1 * score);
-    pbr.material.base_color = vec4<f32>(mix(p.steel * (0.62 - 0.25 * oil), bare, max(ground * 0.75, p.full)), 1.0);
+    pbr.material.base_color = vec4<f32>(mix(p.steel * (mix(1.0, 0.62, p.hold) - 0.25 * oil), bare, max(ground * 0.75, p.full)), 1.0);
     pbr.material.metallic = mix(pbr.material.metallic, 0.92, max(ground, p.full));
     pbr.material.perceptual_roughness = mix(mix(pbr.material.perceptual_roughness, 0.18, oil), 0.30 + 0.22 * score, max(ground, p.full));
     pbr.N = normalize(pbr.N + vec3<f32>(0.0, (score - 0.5) * 0.22 * ground, 0.0));

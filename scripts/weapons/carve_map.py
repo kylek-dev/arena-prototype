@@ -10,8 +10,14 @@ writes assets/textures/infusions/carved-NAME.png. The emblem is looked for on th
 A weapon without an emblem names the place its infusion starts from instead of EMBLEM_RADIUS (socket frame, metres):
   --seat [about=x|y|z,A,B,R] [x=LO,HI] [y=LO,HI] [z=LO,HI] [floor=F]
 is what lies within R of the line along that axis through A, B (its other two coordinates, in order) and between the
-limits given. HIGH may be several, joined with +. Its carving counts as the emblem; with floor=1 so does its smooth surface, as a bell's band or a glass.
+limits given. HIGH and LOW may be several, joined with +. Its carving counts as the emblem; with floor=1 so does its smooth surface, as a bell's band or a glass.
+  [jag=J]  its limits stray by up to J (m), so that what fills it ends as matter does and not along a line
+  [whole=D]  for a weapon covered from head to foot (`whole` in its `[weapons.<name>] glow`): LOW is all of it. G is then
+no distance in metres but how thin the infusion has become: true close to the seat, 1 at D (m) from it. The cracks run
+along the shaft there, as wood splits, and grooves are carved less the thinner it is.
+Bakes on the graphics card with KIT_CYCLES_DEVICE=CUDA, else on the processor.
 """
+import os
 import sys
 from pathlib import Path
 
@@ -24,6 +30,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'scripts/finished_kit'))
 from cycles_gpu import use_gpu  # noqa: E402
 
+options = dict(part.split('=') for part in sys.argv if part.startswith(('jag=', 'whole=')))
+WHOLE, STRAY = float(options.get('whole', 0)), float(options.get('jag', 0))
 work, high_name, low_name, name, radius, *seat = sys.argv[sys.argv.index('--') + 1:]
 radius = None if radius == '--seat' else float(radius)
 SIZE = 1024
@@ -34,8 +42,19 @@ FAR, NEAR = 0.25, 0.012
 
 bpy.ops.wm.open_mainfile(filepath=work)
 scene = bpy.context.scene
-highs, low = [bpy.data.objects[n] for n in high_name.split('+')], bpy.data.objects[low_name]
-use_gpu(scene, 48)
+highs, lows = [[bpy.data.objects[n] for n in names.split('+')] for names in (high_name, low_name)]
+if len(lows) > 1:
+    # The parts of one weapon share one sheet.
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in lows:
+        o.hide_set(False); o.select_set(True)
+    bpy.context.view_layer.objects.active = lows[0]
+    bpy.ops.object.join()
+low = lows[0]
+if os.environ.get('KIT_CYCLES_DEVICE') == 'CUDA':
+    use_gpu(scene, 48)
+else:
+    scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 48
 for o in scene.objects:
     o.hide_render = o not in (*highs, low)
 image = bpy.data.images.new('map', SIZE, SIZE, float_buffer=True)
@@ -93,7 +112,14 @@ def seat_of():
     # The socket's X, Y, Z from Blender's; soft for 4 mm at its limits.
     here = [at[..., 0], at[..., 2], -at[..., 1]]
     within, floor = inside.astype(float), 0.0
+    if STRAY:
+        stray = np.zeros((SIZE, SIZE, 3))
+        for y, x in np.argwhere(inside):
+            stray[y, x] = noise.turbulence_vector(at[y, x] * 22.0, 4, False)
+        here = [v + stray[..., k] * STRAY for k, v in enumerate(here)]
     for part in seat:
+        if part.split('=')[0] in options:
+            continue
         key, values = part.split('=')
         if key == 'about':
             axis, a, b, r = values.split(',')
@@ -124,9 +150,21 @@ def tree_of(points):
     return kd
 
 
+def warped(p):
+    """Below the head the fields lie long and slim down the shaft."""
+    if not WHOLE:
+        return p
+    p = np.asarray(p, float)
+    down = np.clip(SHAFT - p[..., 2], 0, None)
+    slim = 1 + 1.2 * smooth(0, 0.20, down)
+    return np.stack([p[..., 0] * slim, p[..., 1] * slim, p[..., 2] + 0.62 * down], -1)
+
+
+SHAFT = at[emblem > 0.5][:, 2].min() - 0.02
 places = np.argwhere(inside)
 emblem_tree = tree_of(seeds[:: max(1, len(seeds) // 20000)])
-low_at, high_at = at[inside].min(0) - 0.15, at[inside].max(0) + 0.15
+spread = warped(at[inside])
+low_at, high_at = spread.min(0) - 0.15, spread.max(0) + 0.15
 random = np.random.default_rng(7)
 count = int(np.prod((high_at - low_at) * FIELDS))
 fields = random.uniform(low_at, high_at, (count, 3))
@@ -135,8 +173,25 @@ reach = np.ones((SIZE, SIZE), np.float32); crack = np.ones((SIZE, SIZE), np.floa
 field = np.full((SIZE, SIZE), -1)
 for y, x in places:
     p = at[y, x]
-    reach[y, x] = min(emblem_tree.find(p)[2] / FAR, 1)
-    field[y, x] = field_tree.find(p + np.array(noise.turbulence_vector(p * FIELDS * 1.6, 4, False)) * JAG * 0.5)[1]
+    reach[y, x] = min(emblem_tree.find(p)[2] / (WHOLE or FAR), 1)
+    strayed = np.array(noise.turbulence_vector(p * FIELDS * 1.6, 4, False)) * JAG * 0.5
+    field[y, x] = field_tree.find(warped(p) + strayed)[1]
+if WHOLE:
+    # As far as it is for the first centimetre, then slowly, the whole way down.
+    far = reach * WHOLE
+    thin = 0.012 * (1 - np.exp(-far / 0.012)) + (FAR - 0.012) * reach ** 1.7
+    reach = np.where(inside, np.clip(thin / FAR, 0, 1), 1).astype(np.float32)
+    groove = groove * smooth(0.75, 0.15, reach)
+if WHOLE:
+    # A scrap of one field inside another made a small ring of its own: each place goes with most of those round it.
+    some = places[random.permutation(len(places))[: len(places) // 5]]
+    near = tree_of([at[y, x] for y, x in some])
+    of = [int(field[y, x]) for y, x in some]
+    settled = field.copy()
+    for y, x in places:
+        round_it = [of[i] for _, i, _ in near.find_n(at[y, x], 44)]
+        settled[y, x] = max(set(round_it), key=round_it.count)
+    field = settled
 # A crack is where two fields meet, and every place knows how far it truly is from one: so all are as thin.
 lines = []
 for axis in (0, 1):

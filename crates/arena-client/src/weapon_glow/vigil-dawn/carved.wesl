@@ -24,10 +24,10 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let fine = cloud(p.here * 130.0);
     let scorch = smoothstep(0.40, 0.56, cloud(p.here * 24.0) * 0.75 + fine * 0.25);
     let gold = vec3<f32>(0.46, 0.255, 0.070) * (0.40 + 0.8 * fine) * (0.45 + 1.2 * dot(p.steel, vec3<f32>(0.333)));
-    let leaf = clamp(inside.extra.z, 0.0, 1.0) * (1.0 - scorch * 0.88);
-    pbr.material.base_color = vec4<f32>(mix(p.steel * vec3<f32>(0.16, 0.12, 0.09), gold, leaf) * (1.0 - p.full), 1.0);
+    let leaf = p.hold * clamp(inside.extra.z, 0.0, 1.0) * (1.0 - scorch * 0.88);
+    pbr.material.base_color = vec4<f32>(mix(p.steel * mix(vec3<f32>(1.0), vec3<f32>(0.16, 0.12, 0.09), p.hold), gold, leaf) * (1.0 - p.full), 1.0);
     pbr.material.metallic = mix(pbr.material.metallic, 0.95, leaf);
-    pbr.material.perceptual_roughness = mix(0.8, 0.36, leaf);
+    pbr.material.perceptual_roughness = mix(mix(pbr.material.perceptual_roughness, 0.8, p.hold), 0.36, leaf);
     let swell = 0.78 + 0.30 * sin(t * 0.9 - p.far * 14.0);
     let drift = cloud(p.here * 40.0 + vec3<f32>(0.0, -t * 0.14, t * 0.08));
     let line = crack(p.split, 0.17, p.blur) * live;
