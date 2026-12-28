@@ -14,7 +14,7 @@ Where every asset came from, by topic. This page is an index ([ADR 0212](../docs
 | Animations | [provenance/animations.md](provenance/animations.md) |
 | Hub, arenas, building and scenery textures, lighting | [provenance/hub-and-maps.md](provenance/hub-and-maps.md) |
 | Interface: cursor, frames, stone kit, item icons | [provenance/interface.md](provenance/interface.md) |
-| Spell and weapon sounds | [provenance/sounds-spells.md](provenance/sounds-spells.md) |
-| Interface sounds | [provenance/sounds-interface.md](provenance/sounds-interface.md) |
-| Ambience, footsteps, weather | [provenance/sounds-ambience.md](provenance/sounds-ambience.md) |
+| Spell and weapon sounds | [provenance/spell-sounds.md](provenance/spell-sounds.md) |
+| Interface sounds | [provenance/interface-sounds.md](provenance/interface-sounds.md) |
+| Ambience, footsteps, weather | [provenance/ambience-sounds.md](provenance/ambience-sounds.md) |
 | Procedural humanoids, fonts, ported effect code | [provenance/made-from-code.md](provenance/made-from-code.md) |

@@ -511,7 +511,7 @@ def record():
     """The provenance file's table, from the private folder's provenance."""
     made = json.loads((private_folder() / 'audio/provenance.json').read_text())
     used = tomllib.loads((ROOT / 'assets/data/sounds.toml').read_text())['sounds']
-    path = ROOT / 'assets/provenance/sounds-spells.md'
+    path = ROOT / 'assets/provenance/spell-sounds.md'
     text = path.read_text()
     head = text.index('| Sound | Take (MP3)')
     start = text.index('\n', text.index('\n', head) + 1) + 1
