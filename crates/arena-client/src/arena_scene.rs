@@ -5,6 +5,8 @@
 use bevy::prelude::*;
 use serde::Deserialize;
 
+use crate::live::Data;
+
 pub(crate) mod flood;
 pub(crate) mod ground;
 pub(crate) mod models;
@@ -150,16 +152,18 @@ pub(crate) struct Rain {
 }
 
 /// Every scene file, by map id.
-const FILES: [(&str, &str); 1] = [(
+pub(crate) static SCENES: [(&str, Data<Scene>); 1] = [(
     "drowned-cathedral",
-    include_str!("../../../assets/arenas/drowned-cathedral/scene.json"),
+    Data::new(
+        "assets/arenas/drowned-cathedral/scene.json",
+        include_str!("../../../assets/arenas/drowned-cathedral/scene.json"),
+        |text| serde_json::from_str(text).map_err(|error| error.to_string()),
+    ),
 )];
 
 impl Scene {
     /// The scene of the built-in map with this id, if it has one.
     pub(crate) fn of(id: &str) -> Option<&'static Scene> {
-        use std::sync::OnceLock;
-        static SCENES: OnceLock<Vec<(&str, Scene)>> = OnceLock::new();
         #[cfg(not(target_arch = "wasm32"))]
         if let Some((tried, scene)) = *TRIED.lock().unwrap()
             && tried == id
@@ -167,18 +171,9 @@ impl Scene {
             return Some(scene);
         }
         SCENES
-            .get_or_init(|| {
-                FILES
-                    .iter()
-                    .map(|&(id, json)| {
-                        let scene = serde_json::from_str(json);
-                        (id, scene.unwrap_or_else(|error| panic!("{id}: {error}")))
-                    })
-                    .collect()
-            })
             .iter()
             .find(|(known, _)| *known == id)
-            .map(|(_, scene)| scene)
+            .map(|(_, scene)| scene.get())
     }
 
     /// Whether a model takes the place of this part of the grey layout.
@@ -263,7 +258,7 @@ mod tests {
 
     #[test]
     fn every_scene_file_reads_and_belongs_to_a_map() {
-        for (id, _) in FILES {
+        for (id, _) in &SCENES {
             assert!(Scene::of(id).is_some());
             assert!(arena_map::built_in(id).is_some(), "{id}");
         }
@@ -274,7 +269,7 @@ mod tests {
     /// high, its fill from the east.
     #[test]
     fn a_scenes_lights_shine_down_from_where_they_are_meant_to() {
-        for (id, _) in FILES {
+        for (id, _) in &SCENES {
             let light = Scene::of(id).unwrap().light;
             for angles in [light.key_angles, light.fill_angles] {
                 assert!(crate::lighting::shines(angles).y < -0.2, "{id} {angles:?}");

@@ -3,6 +3,7 @@
 // (crates/arena-client/src/infusion_lab/page.rs) and what the engine tells
 // back, and sends it each source and picture its own dev server sees saved.
 import { ENGINE_MODULE, ENGINE_WASM, chooseRenderer, type GpuProbe } from "../src/domain/renderer";
+import { hearShaderFaults } from "./shader-faults";
 import { LOOKS, type FromView, type ToView, isLocal } from "./infusion-looks";
 
 const waiting: string[] = [];
@@ -60,25 +61,7 @@ console.error = (...what) => {
 };
 addEventListener("unhandledrejection", (event) => fail(event.reason));
 
-// WebGPU says what is wrong with a shader only when asked.
-const heard = new Set<string>();
-const device = typeof GPUDevice === "undefined" ? undefined : GPUDevice.prototype;
-if (device) {
-  const make = device.createShaderModule;
-  device.createShaderModule = function (from) {
-    const module = make.call(this, from);
-    module.getCompilationInfo().then(({ messages }) => {
-      for (const { type, message, lineNum } of messages) {
-        const text = `${message}\n${from.code.split("\n")[lineNum - 1]?.trim() ?? ""}`;
-        if (type !== "error" || heard.has(text)) continue;
-        heard.add(text);
-        setTimeout(() => heard.delete(text), 1000);
-        fail(text);
-      }
-    });
-    return module;
-  };
-}
+hearShaderFaults(fail);
 
 import.meta.hot?.on(
   "infusion-lab:saved",

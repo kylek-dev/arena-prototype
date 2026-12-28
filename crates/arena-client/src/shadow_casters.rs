@@ -20,9 +20,12 @@ use bevy::mesh::skinning::SkinnedMesh;
 use bevy::prelude::*;
 
 use crate::hub::Plaza;
+use crate::live::Data;
 use crate::venue::VenueEntity;
 
 const SHADOWS_TOML: &str = include_str!("../../../assets/data/shadows.toml");
+pub(crate) static SHADOWS: Data<Settings> =
+    Data::new("assets/data/shadows.toml", SHADOWS_TOML, Settings::parse);
 
 #[derive(serde::Deserialize, Debug, Clone, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -169,18 +172,22 @@ impl Settings {
     }
 
     pub(crate) fn get() -> &'static Self {
-        static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
-        SETTINGS.get_or_init(|| {
-            // Native stills can measure another file without a rebuild
-            // (`ARENA_SHADOWS=path`); never in the web build.
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(path) = std::env::var_os("ARENA_SHADOWS") {
+        // Native stills can measure another file without a rebuild
+        // (`ARENA_SHADOWS=path`); never in the web build.
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            static TRIED: std::sync::OnceLock<Option<Settings>> = std::sync::OnceLock::new();
+            let tried = TRIED.get_or_init(|| {
+                let path = std::env::var_os("ARENA_SHADOWS")?;
                 let text =
                     std::fs::read_to_string(&path).expect("ARENA_SHADOWS names a readable file");
-                return Self::parse(&text).expect("ARENA_SHADOWS is a valid shadows file");
+                Some(Self::parse(&text).expect("ARENA_SHADOWS is a valid shadows file"))
+            });
+            if let Some(tried) = tried {
+                return tried;
             }
-            Self::parse(SHADOWS_TOML).expect("assets/data/shadows.toml is valid")
-        })
+        }
+        SHADOWS.get()
     }
 }
 

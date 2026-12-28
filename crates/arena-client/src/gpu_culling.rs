@@ -10,6 +10,8 @@ use bevy::prelude::*;
 use bevy::render::occlusion_culling::OcclusionCulling;
 
 const CULLING_TOML: &str = include_str!("../../../assets/data/culling.toml");
+pub(crate) static CULLING: crate::live::Data<Settings> =
+    crate::live::Data::new("assets/data/culling.toml", CULLING_TOML, Settings::parse);
 
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -31,9 +33,7 @@ impl Settings {
                 occlusion_culling: value == "1",
             };
         }
-        static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
-        *SETTINGS
-            .get_or_init(|| Self::parse(CULLING_TOML).expect("assets/data/culling.toml is valid"))
+        *CULLING.get()
     }
 
     /// Whether this build culls: asked for, and never on WebGL2.

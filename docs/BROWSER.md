@@ -24,6 +24,26 @@ Open http://127.0.0.1:8000. The build compiles the engine twice, for WebGPU and 
 
 After one complete build, `npm run dev` provides frontend hot reload using the existing engine. `npm run build` rebuilds only TypeScript/CSS and copies existing engine assets; it cannot make a fresh checkout playable without the complete build. [Frontend boundaries and behavior](FRONTEND.md) documents ownership, profiles and input modes.
 
+### A build in seconds, for trying a change
+
+```sh
+scripts/build-quick.sh          # WebGPU engine, art and page: about 11 to 14 s after a change in the client
+scripts/build-quick.sh --both   # the WebGL2 engine as well
+scripts/build-quick.sh --ui     # the page alone: about 2 s
+```
+
+It compiles only what changed, optimizes nothing across crates (`[profile.quick]`) and links the art into `dist/` instead of copying it. `scripts/check-static-assets.py` refuses to ship it; `scripts/build-web.sh` makes the real build.
+
+### Data and shaders without a build
+
+With a quick engine, the game on `npm run dev` takes data files and shaders as they are saved, in the hub and in a match ([ADR 0210](decisions/0210-saved-data-without-a-build.md)). The Cargo feature behind it, `live-data`, is for development only and is never in the shipped build.
+
+- **At once:** `assets/data/visuals.toml` (weapons' `back`, glows, spell looks), `assets/data/weapon_holds.toml`, `assets/lighting.json`, `assets/hub/look.json` and nearly every shader.
+- **After a page reload:** the other data files of the client: sounds, ambience, animation, shadows, culling, loading, the testing zone, the hub's buildings, models and stations, and the arenas' `scene.json`. The page checks the file when it is saved and says so.
+- **Still a build:** Rust, three shaders the ADR names, and everything the rules read (`combat.toml`, the class files, the maps, `town.json`), which the world server needs too.
+
+A note in the lower left corner says which file is shown and how long after its save, or what is wrong with it; a bad file changes nothing. `?live=0` turns all of it off, and shows the data the engine was built with.
+
 Controls:
 
 - **WASD:** move relative to character facing. W/S move forward/backward; A/D strafe left/right. Movement never turns the character.
@@ -129,7 +149,7 @@ Without an account or Materials, to try one on your own fighter in practice, add
 
 ## Armor on trial
 
-No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator` ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR=gladiator`. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`.
+No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator`; the Nightblade's, Hushed Hide, is `?gear=nightblade` and fits only the human female so far ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR` to the same. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. A player hides slots at the mirror (Appearance, tab Outfit); `/dev/mirror.html?gear=gladiator&hide=head` in `npm run dev` shows that window alone. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`. Hushed Hide's lowered hood belongs to `chest`: with it, long hair is tucked into the hood and sheathed daggers lie over it; with `-chest` the hair is whole and the daggers lie on the back as before.
 
 ## Inventory, bags and the Character window
 
@@ -230,11 +250,13 @@ CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unkn
 cargo run -p arena-headless
 ```
 
-CI runs Rust rules/headless linting/tests and workspace formatting. Its required `browser` job installs pinned npm packages and checks frontend typechecking, lint, formatting, input/domain/DOM tests and a frontend production build. Neither automatic fast job compiles Bevy/WASM or installs a browser. See [ADR 0007](decisions/0007-react-combat-ui.md).
+The `CI` workflow runs the Rust rules, protocol, server, bot and headless tests, lints and formatting (required check `rust`), and installs pinned npm packages to check frontend typechecking, lint, formatting, input/domain/DOM tests and a frontend production build (required check `browser`). Neither compiles Bevy/WASM or installs a browser. See [ADR 0007](decisions/0007-react-combat-ui.md).
 
-The separate `Full client build` workflow checks changed files on every PR and main push. Changes to Rust crates, Cargo manifests/locks, the Rust toolchain, `.cargo` configuration, assets, scripts, or workflow files trigger full native workspace checks, WASM Clippy, and the web build, uploading `browser-build`. Docs-only and JavaScript-only changes skip those expensive jobs. The required `client-build` check passes only when both builds succeed or change detection confirms neither is needed; detection failures block it too. It does not install or launch a browser.
+The separate `Full client build` workflow checks changed files on every PR and main push. Changes to Rust crates, Cargo manifests/locks, the Rust toolchain, `.cargo` configuration, assets, workflow files, the files client tests read, or scripts other than the offline tools listed in `scripts/client-build-needed.sh` trigger workspace and WASM Clippy, the client tests, and the web build, uploading `browser-build`. Other changes skip those expensive jobs; the Python tool tests always run. The required `client-build` check passes only when every part succeeds or change detection confirms the builds are not needed; detection failures block it too. It does not install or launch a browser.
 
-Before release, or to check any branch on demand, run the complete local checks above or dispatch `gh workflow run client-build.yml --ref YOUR_BRANCH`, which always requests full builds. A successful `client-build` check on an unrelated change means compilation was intentionally skipped, not observed to pass. Record human review separately. See [ADR 0006](decisions/0006-selective-client-builds.md).
+After a merge, main skips what the pull request already passed on exactly the same files, and runs in full every night ([ADR 0211](decisions/0211-side-by-side-checks.md), proposed).
+
+Before release, or to check any branch on demand, run the complete local checks above or dispatch both `gh workflow run ci.yml --ref YOUR_BRANCH` and `gh workflow run client-build.yml --ref YOUR_BRANCH`, which always run in full. A successful `client-build` check on an unrelated change means compilation was intentionally skipped, not observed to pass. Record human review separately. See [ADR 0006](decisions/0006-selective-client-builds.md).
 
 ## Manual E2E acceptance
 

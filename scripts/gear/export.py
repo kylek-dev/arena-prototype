@@ -54,9 +54,10 @@ def pictures(maps, size, folder, stem, quality=92):
         im.save(os.path.join(folder, f"{stem}-{k}.jpg"), "JPEG", quality=quality, subsampling=0)
 
 
-def write(low, normals, kit, followers, path, textures, faces, hides):
+def write(low, normals, kit, followers, path, textures, faces, hides, more=None):
     """`textures`: their path up to `-color.jpg` from the GLB's folder. `faces`: {condition or "": which quads}.
-    `hides`: the body's nodes it covers (`Hair_*`: every one that starts so)."""
+    `hides`: the body's nodes it covers (`Hair_*`: every one that starts so). `more`: what else the root tells, as
+    `Covers` in worn_gear.rs reads it (`tuck`, `behind`)."""
     v, uv, tri, quad = corners(low)
     p = (low["v"] @ G2B[:3, :3])[v].astype("<f4")
     n = (normals @ G2B[:3, :3])[v].astype("<f4")
@@ -132,7 +133,7 @@ def write(low, normals, kit, followers, path, textures, faces, hides):
         asset=dict(version="2.0", generator="pitborn scripts/gear/export.py"), scene=0,
         scenes=[dict(name=title, nodes=[here + len(meshes)])],
         nodes=nodes + [dict(name=m["name"], mesh=i, skin=0) for i, m in enumerate(meshes)]
-        + [dict(name="gear", children=list(range(here + len(meshes))), extras=dict(hides=hides))],
+        + [dict(name="gear", children=list(range(here + len(meshes))), extras=dict(hides=hides, **(more or {})))],
         meshes=meshes,
         skins=[dict(joints=list(range(here)), inverseBindMatrices=bind)],
         materials=[dict(name="gear", pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1)),

@@ -32,6 +32,19 @@ impl Plugin for AudioPlugin {
     }
 }
 
+/// Whether `text` could take the place of the file at `path`, if that is one
+/// of the two here (`live`).
+#[cfg(any(test, feature = "live-data"))]
+pub(crate) fn check(path: &str, text: &str) -> Option<Result<(), String>> {
+    if path == ambience::AMBIENCE.path {
+        Some(ambience::AMBIENCE.check(text))
+    } else if path == sounds::SOUNDS.path {
+        Some(sounds::SOUNDS.check(text))
+    } else {
+        None
+    }
+}
+
 /// The mixer, the frame it is fed, and the world it last heard.
 struct Player {
     mixer: Mixer,

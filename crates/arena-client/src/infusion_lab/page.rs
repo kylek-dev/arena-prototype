@@ -8,7 +8,7 @@ use super::{Wish, reload};
 /// What the page sends.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(rename_all = "snake_case")]
-pub(super) enum Message {
+pub(crate) enum Message {
     Set(Wish),
     /// A source file's text as it is now, by its path in the repository.
     Source {
@@ -19,7 +19,7 @@ pub(super) enum Message {
     Asset(String),
 }
 
-pub(super) fn parse(text: &str) -> Result<Message, String> {
+pub(crate) fn parse(text: &str) -> Result<Message, String> {
     serde_json::from_str(text).map_err(|error| error.to_string())
 }
 
@@ -42,6 +42,10 @@ pub(crate) fn asked() -> bool {
 }
 
 pub(super) fn tell(what: &serde_json::Value) {
+    #[cfg(feature = "live-data")]
+    if !line::open() {
+        return crate::live::tell(what);
+    }
     line::tell(&what.to_string());
 }
 

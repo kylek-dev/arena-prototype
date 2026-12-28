@@ -20,8 +20,6 @@ use bevy::{
 
 use crate::{Practice, appearance::Preview, hover, hub, outline::Outline, palette};
 
-const STATIONS_JSON: &str = include_str!("../../../assets/hub/stations.json");
-
 /// Half the angle a player faces a station within: a little to its side
 /// still counts, turning away does not.
 const FACING_HALF_ANGLE: f32 = 75.0;
@@ -51,41 +49,48 @@ pub(crate) struct Station {
 /// The stations of a stations file, in its order. The convention for
 /// `facing` is `buildings.json`'s; one naming an unknown model is skipped
 /// (a test rejects such a file).
-fn read(json: &str) -> Vec<Station> {
-    let file: serde_json::Value = serde_json::from_str(json).expect("stations.json is valid JSON");
-    let number = |value: &serde_json::Value| value.as_f64().expect("a number") as f32;
-    file["stations"]
-        .as_array()
-        .expect("stations.json has stations")
-        .iter()
-        .filter_map(|station| {
-            let name = station["model"]
-                .as_str()
-                .expect("a station names its model");
-            let Some(model) = hub::Model::from_id(name) else {
-                warn!("Hub stations name an unknown model {name}; skipped");
-                return None;
-            };
-            let turn = std::f32::consts::PI - number(&station["facing"]).to_radians();
-            Some(Station {
-                id: station["id"].as_str().expect("a station's id").to_owned(),
-                model,
-                transform: Transform::from_xyz(
-                    number(&station["at"][0]),
-                    0.0,
-                    number(&station["at"][1]),
-                )
-                .with_rotation(Quat::from_rotation_y(turn)),
-                reach: number(&station["reach"]),
-            })
+fn read(json: &str) -> Result<Vec<Station>, String> {
+    #[derive(serde::Deserialize)]
+    struct File {
+        stations: Vec<Placed>,
+    }
+    #[derive(serde::Deserialize)]
+    struct Placed {
+        id: String,
+        model: String,
+        at: [f32; 2],
+        facing: f32,
+        reach: f32,
+    }
+    let file: File = serde_json::from_str(json).map_err(|error| error.to_string())?;
+    let stations = file.stations.into_iter().filter_map(|station| {
+        let Some(model) = hub::Model::from_id(&station.model) else {
+            warn!(
+                "Hub stations name an unknown model {}; skipped",
+                station.model
+            );
+            return None;
+        };
+        let turn = std::f32::consts::PI - station.facing.to_radians();
+        let [x, z] = station.at;
+        Some(Station {
+            id: station.id,
+            model,
+            transform: Transform::from_xyz(x, 0.0, z).with_rotation(Quat::from_rotation_y(turn)),
+            reach: station.reach,
         })
-        .collect()
+    });
+    Ok(stations.collect())
 }
 
-static STATIONS: LazyLock<Vec<Station>> = LazyLock::new(|| read(STATIONS_JSON));
+pub(crate) static STATIONS: crate::live::Data<Vec<Station>> = crate::live::Data::new(
+    "assets/hub/stations.json",
+    include_str!("../../../assets/hub/stations.json"),
+    read,
+);
 
 pub(crate) fn stations() -> &'static [Station] {
-    &STATIONS
+    STATIONS.get()
 }
 
 impl Station {
@@ -544,6 +549,7 @@ mod tests {
             r#"{{"version":1,"stations":[{{"id":"forge","model":"soul-forge","at":[{},{}],"facing":{facing},"reach":2.0}}]}}"#,
             at[0], at[1]
         ))
+        .unwrap()
     }
 
     #[test]

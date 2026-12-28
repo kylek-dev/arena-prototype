@@ -64,7 +64,7 @@ faster recipe. What is implemented:
   **Life Essence's bar** is pale lichen (`leaf-6`, its spark the pollen
   `gold-5`) on the first bar, with no notch. Every spell and command plays the cast gesture but Sink to the
   Roots, Trade Ground and Loping Stride (no clip). The Wildkeeper holds
-  nothing. Pending human review.
+  its crook. Pending human review.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (three placeholders added, `{relay}`,
   `{tick_gain}` and `{proc_cooldown}`, and `{guard}` reads Send the
@@ -86,7 +86,7 @@ faster recipe. What is implemented:
   Pending human review.
 
 Not built: the hound's model (a grey placeholder body at three quarters of
-a fighter's size), the Wildkeeper's own clips and a held item (see Open
+a fighter's size), the Wildkeeper's own clips (see Open
 questions).
 
 **Numbers:** the amounts below are the design intent, written as

@@ -4,13 +4,69 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Main in full, once a night (ADR 0211): fills the shared caches again.
+  schedule:
+    - cron: '17 7 * * *'
 permissions:
   contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event_name == 'schedule' }}
   cancel-in-progress: true
+env:
+  # Panics still name file and line; the rest of the debug information only
+  # costs compiling, linking and cache space here.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 jobs:
-  rust:
+  # After a merge only: did a pull request already pass on this very tree?
+  # Skipped, so no wait, for a pull request, which always runs everything.
+  plan:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      proved: ${{ steps.proved.outputs.proved }}
+    steps:
+      # The whole history without file contents, and only scripts/ on disk.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout: scripts
+      - name: Look for a pull request that passed on this tree
+        id: proved
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          WORKFLOW_FILE: ci.yml
+        run: bash scripts/ci-tree-proved.sh >> "$GITHUB_OUTPUT"
+  # The parts of the required check `rust`, side by side.
+  rules:
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.plan.outputs.proved != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          # The action's own key leaves out the profiles in the root manifest.
+          shared-key: rules-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Test rules, protocol and headless runner
+        run: cargo test -p arena-sim -p arena-protocol -p arena-headless --locked
+  world:
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.plan.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     # The world server's Axum/Tokio stack makes cold-cache builds slower.
     timeout-minutes: 20
@@ -37,21 +93,58 @@ jobs:
         run: rustup show active-toolchain
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
-          shared-key: unit
+          shared-key: world-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Test world server and bots
+        run: cargo test -p arena-world -p arena-bot --locked
+  server:
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.plan.outputs.proved != 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: rustup show active-toolchain
       - name: Check formatting
         run: cargo fmt --all -- --check
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: server-${{ hashFiles('Cargo.toml') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Lint rules, protocol, world server, bots and headless runner (no renderer)
         run: cargo clippy -p arena-sim -p arena-protocol -p arena-world -p arena-bot -p arena-headless --all-targets --locked -- -D warnings
-      - name: Test rules, protocol, world server, bots and headless runner
-        run: cargo test -p arena-sim -p arena-protocol -p arena-world -p arena-bot -p arena-headless --locked
       - name: Run headless scenario
         run: cargo run --locked -p arena-headless
       - name: Build world server and bot binaries
         run: cargo build --locked -p arena-world -p arena-bot
       - name: Smoke test server and bots over WebSockets with latency and rejoins
         run: bash scripts/server-smoke.sh debug
+  # The required check: every part passed, or, on main only, was proved.
+  rust:
+    needs: [plan, rules, world, server]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require every part
+        env:
+          PROVED: ${{ github.event_name == 'push' && needs.plan.outputs.proved == 'true' }}
+          RULES_RESULT: ${{ needs.rules.result }}
+          WORLD_RESULT: ${{ needs.world.result }}
+          SERVER_RESULT: ${{ needs.server.result }}
+        run: |
+          want=success
+          if [[ "$PROVED" == true ]]; then want=skipped; fi
+          test "$RULES_RESULT" = "$want"
+          test "$WORLD_RESULT" = "$want"
+          test "$SERVER_RESULT" = "$want"
   # Keep the required check name; test browser input without compiling Bevy.
   browser:
+    needs: plan
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.plan.outputs.proved != 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -71,3 +164,27 @@ jobs:
       - name: Test browser input (no browser or WASM build)
         run: npm test
       - run: npm run build
+  # Leaves a note under the name of the tree that was tested, for `plan`.
+  record:
+    needs: [rust, browser]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && needs.rust.result == 'success' && needs.browser.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Name the tested tree
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]]
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > tree.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proved-ci.yml-${{ steps.tree.outputs.tree }}
+          path: tree.txt
+          retention-days: 14
+          overwrite: true

@@ -18,8 +18,6 @@ use bevy::prelude::*;
 
 use crate::character_animation::{Clip, Controller};
 
-const ANIMATION_TOML: &str = include_str!("../../../assets/data/animation.toml");
-
 /// The mask group of the gait's bones.
 const LOWER: u32 = 0;
 
@@ -48,7 +46,7 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
-    fn parse(text: &str) -> Result<Self, String> {
+    pub(crate) fn parse(text: &str) -> Result<Self, String> {
         let mut table: toml::Table = toml::from_str(text).map_err(|error| error.to_string())?;
         let settings: Self = table
             .remove("mask")
@@ -70,8 +68,7 @@ impl Settings {
         static SETTINGS: std::sync::OnceLock<Settings> = std::sync::OnceLock::new();
         SETTINGS.get_or_init(|| {
             #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
-            let mut settings =
-                Self::parse(ANIMATION_TOML).expect("assets/data/animation.toml [mask] is valid");
+            let mut settings = crate::animation_lod::ANIMATION.get().mask.clone();
             // Native films can switch it without a rebuild
             // (`ARENA_CAST_OVER_GAIT=1`); never in the web build.
             #[cfg(not(target_arch = "wasm32"))]
@@ -195,7 +192,7 @@ mod tests {
 
     #[test]
     fn the_shipped_mask_is_on_and_names_the_gait() {
-        let settings = Settings::parse(ANIMATION_TOML).unwrap();
+        let settings = &crate::animation_lod::ANIMATION.get().mask;
         assert!(settings.cast_over_gait);
         for bone in ["pelvis", "thigh_l", "foot_r"] {
             assert!(settings.lower_bones.iter().any(|b| b == bone), "{bone}");

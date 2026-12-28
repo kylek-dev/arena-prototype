@@ -682,14 +682,11 @@ class SurfaceMap:
         return out
 
 
-# ---- rendering on the GPU (CUDA; OptiX does not start in WSL) ----
+# ---- rendering on the GPU (OptiX, else CUDA) ----
 def use_gpu(scene):
-    p = bpy.context.preferences.addons["cycles"].preferences
-    p.compute_device_type = "CUDA"
-    p.get_devices()
-    for d in p.devices:
-        d.use = d.type == "CUDA"
-    scene.cycles.device = "GPU"
+    sys.path.insert(0, os.path.join(REPO, "scripts", "finished_kit"))
+    from cycles_gpu import pick_device
+    pick_device(scene)
 
 
 def setup_render(res=(700, 700), samples=32):
