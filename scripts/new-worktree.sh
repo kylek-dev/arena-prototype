@@ -124,7 +124,7 @@ case "${1:-}" in
     if git -C "$main" show-ref -q --verify "refs/heads/$branch"; then
       git -C "$main" worktree add "$dir" "$branch"
     else
-      git -C "$main" worktree add --no-track -b "$branch" "$dir" "${3:-origin/main}"
+      git -C "$main" worktree add --no-track -b "$branch" "$dir" "$(git -C "$here" rev-parse --verify "${3:-origin/main}^{commit}")"
     fi
     warm "$dir" ;;
 esac
