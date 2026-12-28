@@ -43,7 +43,8 @@ fn spell(key: &str) -> SpellId {
 
 /// A spell of the shipped data whose look has every part `wanted` asks
 /// for, and no area (so a direct blow flies a projectile) nor a projectile
-/// that flies back.
+/// that flies back. Not a look of emitters, which draws nothing in its
+/// first moment.
 fn single_target(wanted: impl Fn(&Look) -> bool) -> SpellId {
     SpellId::all()
         .iter()
@@ -51,6 +52,7 @@ fn single_target(wanted: impl Fn(&Look) -> bool) -> SpellId {
         .find(|&s| {
             let look = registry().look(s);
             s.spell().area.is_none()
+                && look.fx.is_none()
                 && !look.parts.projectile.is_some_and(|p| p.returns)
                 && wanted(look)
         })

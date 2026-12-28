@@ -159,3 +159,82 @@ prompts = [
   "One massive dull thud of a heavy blade on thick wood and leather, deep and solid, stopped dead.",
   "A battering blow with all the weight of a big sword: a blunt heavy smash, dense and short, with a creak of straining straps.",
 ]
+
+# The seven that are no strikes. A voice of the crowd is a real thing too.
+
+[spells.roar_of_the_stands.release]
+physical = true
+weight = "heavy"
+seconds = 2.6
+frame = 7
+prompts = [
+  "A packed stone arena crowd bursting into one huge roar at once, thousands of rough voices and stamping feet, loud from the very first moment, dying down after two seconds.",
+  "Ancient arena stands erupting: an immediate wall of shouting men and heavy feet stamping on stone, then fading.",
+  "One great savage cheer from a full amphitheater, sudden and deep, with fists and boots pounding on stone benches, short fade.",
+]
+
+[spells.fistful_of_sand.hit]
+physical = true
+weight = "small"
+seconds = 0.8
+frame = 10
+prompts = [
+  "A fistful of coarse sand and gravel thrown hard into a face: one dry sharp spatter, then grains falling on stone.",
+  "Dry sand flung fast from a hand and slapping onto leather, gritty and short, a few grains trickling after.",
+  "A quick harsh burst of grit hitting skin and cloth, hissing and dry, over at once.",
+]
+
+[spells.champions_guard.release]
+physical = true
+weight = "medium"
+seconds = 1.0
+frame = 7
+prompts = [
+  "The point of a heavy greatsword dragged fast and hard across stone slabs in one stroke: a rough grinding scrape, stone chipping, stopped dead.",
+  "Thick steel gouging a line through a flagstone, one short harsh scratch with grit, ending in a firm stamp of a boot.",
+  "A heavy blade scraped once over rock, low and gritty, then planted with a dull knock.",
+]
+
+[spells.grit.release]
+physical = true
+weight = "medium"
+seconds = 1.0
+frame = 7
+prompts = [
+  "Two heavy boots stamped wide and firm on cracking stone, then dust and small pebbles settling.",
+  "A big man planting his feet: one deep hard stamp on a stone floor with gravel crunching under it, leather creaking.",
+  "A dense low stomp into gravel over stone, the slab giving way with a short crunch.",
+]
+
+[spells.victors_draught.release]
+physical = true
+weight = "small"
+seconds = 1.3
+frame = 7
+prompts = [
+  "A man gulping a drink from a clay cup in two big fast swallows, then the cup smashing on a stone floor.",
+  "Two quick deep gulps of ale, liquid spilling, then a small clay mug thrown down and breaking on stone.",
+  "Fast thirsty swallowing close up, a splash, then pottery cracking on flagstones.",
+]
+
+[spells.unchained.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 7
+prompts = [
+  "A thick iron shackle broken open by brute force: one heavy low clunk with a hard crack in it, then a few fat chain links thudding on stone.",
+  "Heavy old anchor chain torn apart, one deep blunt metal crack at once, its thick links dropping dully in a heap on flagstones.",
+  "A massive iron cuff smashed open with a hammer blow, dense and low, then a short thick chain falling on stone and lying still.",
+]
+
+[spells.champions_challenge.hit]
+physical = true
+weight = "medium"
+seconds = 0.9
+frame = 13
+prompts = [
+  "A heavy armored gauntlet thrown down onto a stone floor: one dull metal slap, a short clatter of plates, stopped quickly.",
+  "An iron glove with leather lining slammed on flagstones, dense and blunt, small plates rattling once.",
+  "A steel gauntlet hitting stone hard, a thick low clank choked by leather, then grit.",
+]

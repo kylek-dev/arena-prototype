@@ -1,71 +1,12 @@
 # ---- The Gladiator (Phase 3 step e; docs/classes/gladiator.md) ----------
 #
-# Every Gladiator ability is Martial (sand-7 and gold-3). The strikes, the
-# controls and the two moves are second-generation looks (ADR 0132, 0219)
-# in strikes.toml, control.toml and movement.toml, written by
-# scripts/vfx/write_looks.py: each shows what the ability does to the one
-# it is done to (blood, dust, sparks, broken stone), and none draws a sweep
-# beside the body. Those below, the shouts, the stances, the draught and
-# the sand, are still first-generation ones and play the cast gesture.
+# Every Gladiator ability is Martial (sand-7 and gold-3) and has a
+# second-generation look (ADR 0132, 0219), written by
+# scripts/vfx/write_looks.py: strikes.toml, control.toml, movement.toml,
+# and stances.toml for the shout, the stances, the draught, the sand and
+# the challenge. Each shows what the ability does, in blood, dust, sparks,
+# iron and broken stone; none draws a sweep beside the body.
 # Tints keep to the palette with no browns: sand is the pale sands and
 # golds, blood the embers, steel the stones.
-# Proposed, pending the user's review (docs/ui-review/).
-
-# Fistful of Sand: a low toss of pale sand, a spray on the face, grit
-# hanging about the eyes while the blind lasts.
-[vfx.fistful-of-sand]
-tint = { core = "sand-7", glow = "gold-6" }
-clip = "attack"
-projectile = { shape = "orb", size = 0.1, speed = 22.0, max_flight_ms = 260, arc = 0.15, tail = 1.0, brightness = 1.6 }
-impact = { shards = 12, size = 0.5, duration_ms = 320, brightness = 1.6 }
-aura = { motes = 6, radius = 0.25, height = 1.75, size = 0.04, spin = 0.5, bob = 0.05, brightness = 1.3 }
-
-# Champion's Guard: a steel glint on the hand, two glints crossing before
-# the chest while the parry lasts, and a bright glint each time it turns a
-# blow (its burst, drawn on each parry).
-[vfx.champions-guard]
-tint = { core = "sand-8", glow = "stone-6" }
-clip = "cast"
-cast = { size = 0.22, pulse_hz = 0.0, flash_ms = 240, brightness = 2.4 }
-aura = { motes = 2, radius = 0.32, height = 1.3, size = 0.1, spin = 1.4, bob = 0.02, brightness = 2.0 }
-impact = { shards = 6, size = 0.5, duration_ms = 220, brightness = 3.0 }
-
-# Grit: iron-grey motes, close and slow, while it lasts.
-[vfx.grit]
-tint = { core = "stone-7", glow = "stone-5" }
-clip = "cast"
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 1.6 }
-aura = { motes = 4, radius = 0.5, height = 1.0, size = 0.08, spin = -0.2, bob = 0.06, brightness = 1.3 }
-
-# Roar of the Stands: a burst of gold, then gold dust drifting wide around
-# the Gladiator for the 12 s.
-[vfx.roar-of-the-stands]
-tint = { core = "gold-5", glow = "gold-3" }
-clip = "cast"
-cast = { size = 0.32, pulse_hz = 0.0, flash_ms = 320, brightness = 2.6 }
-aura = { motes = 12, radius = 0.9, height = 1.2, size = 0.05, spin = 0.15, bob = 0.35, brightness = 1.6 }
-
-# Victor's Draught: a pale gold glow and rising motes, a soft burst on
-# each pulse of the heal.
-[vfx.victors-draught]
-tint = { core = "gold-6", glow = "leaf-4" }
-clip = "cast"
-cast = { size = 0.2, pulse_hz = 0.0, flash_ms = 260, brightness = 1.8 }
-impact = { shards = 6, size = 0.6, duration_ms = 420, periodic = 0.5, brightness = 1.6 }
-aura = { motes = 3, radius = 0.45, height = 1.0, size = 0.06, spin = 0.25, bob = 0.22, brightness = 1.4 }
-
-# Unchained: quick pale motes about the feet while it lasts.
-[vfx.unchained]
-tint = { core = "sand-8", glow = "sky-4" }
-clip = "cast"
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 200, brightness = 2.0 }
-aura = { motes = 5, radius = 0.45, height = 0.2, size = 0.06, spin = 1.2, bob = 0.05, brightness = 1.5 }
-
-# Champion's Challenge: a burst on the challenged enemy and an ember mark
-# turning over its head while the challenge lasts.
-[vfx.champions-challenge]
-tint = { core = "ember-5", glow = "gold-4" }
-clip = "cast"
-cast = { size = 0.18, pulse_hz = 0.0, flash_ms = 220, brightness = 2.0 }
-impact = { shards = 6, size = 0.5, duration_ms = 280, brightness = 2.0 }
-aura = { motes = 3, radius = 0.22, height = 2.15, size = 0.08, spin = 0.4, bob = 0.03, brightness = 1.7 }
+# The first three files were approved by the user on 2026-12-28;
+# stances.toml is proposed, pending their look (docs/ui-review/).

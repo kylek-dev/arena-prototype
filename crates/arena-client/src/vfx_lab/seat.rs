@@ -20,12 +20,22 @@ pub(super) const FOLLOW_AT: f32 = 2.2;
 pub(super) const STRIKES: [f32; 5] = [2.6, 3.6, 4.5, 4.9, 6.4];
 
 /// The enemy's blows due between two moments of the loop: Rift Bolts, drawn
-/// as any hit is, that cost nothing (the loop is no fight).
+/// as any hit is, that cost nothing (the loop is no fight); on a player who
+/// parries (Champion's Guard), swings that are turned.
 pub(super) fn strikes(practice: &mut Practice, (before, now): (f32, f32)) {
     let bolt = arena_sim::arena::Source::Spell(SpellId::named("riftcaller_rift_bolt"));
+    let turns = |aura: &Aura| {
+        let effect = aura.spec().map(|spec| spec.effect);
+        matches!(effect, Some(arena_sim::auras::AuraEffect::Parry { .. }))
+    };
     for at in STRIKES {
         if before < at && now >= at {
-            crate::show_hit(practice, 1, 0, 1_800, bolt, false);
+            if practice.arena.fighters()[0].auras.iter().any(turns) {
+                let source = arena_sim::arena::Source::AutoAttack;
+                crate::spell_vfx::on_parried(practice, 1, 0, source);
+            } else {
+                crate::show_hit(practice, 1, 0, 1_800, bolt, false);
+            }
         }
     }
 }

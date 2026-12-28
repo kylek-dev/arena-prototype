@@ -40,6 +40,10 @@ default `../pitborn-assets/audio/` beside the repository.
   prompts in `scripts/audio/plans/gladiator.toml` (541 credits, the user's cap
   being 4,000). They were chosen from measurements, five of them against the
   tool's first choice; nobody had heard them when they were entered.
+  The user approved them the same day ("good"). The sounds of its other seven
+  abilities, one each, followed from the same plan (324 more credits, 865 in
+  all), five of them again against the tool's first choice. **No person has
+  heard these seven yet.**
   The daggers' hit (`nightblade-swing/slice-1` to `-6`, the user's pick of
   2026-12-20) is not generated: six slices made by layering recordings of the
   Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
@@ -81,6 +85,8 @@ default `../pitborn-assets/audio/` beside the repository.
 | `chainsweep/hit-3` | `553355b71ec855448c1ce0260a2fb10e9008f6d21d848096acca6bf82e367133` | `5fe5e09a8800015c213d0b3b84f365e7b9899bbdd03f1400d2e31bd70899e3ac` |
 | `chainsweep/release-3` | `75d6a695599eddca70940041b1970fafbf3f3382f3b97086220c1a7023efdbf2` | `1df0122ade75145bbfd25ca835d446e3e63013a71d2ebce71140956492fd64ca` |
 | `chainvault/release-1` | `8164ced7a8d9441cfcb7941b7893d2e69193edb7752ad8dd305c6ac5f4e58b0b` | `20d93f52ecec80068f37114b21bfe4a67fc10edd43f8855e009312bcb797f1cf` |
+| `champions-challenge/hit-1` | `7243efa40eab2290fd7d7ee687801e95b32fa705292bbc394e73eaf41bff2c08` | `66585ebcf01f3a162140bd68827d92e087cf2a31561879181cb46b5ec14299e4` |
+| `champions-guard/release-2` | `14aeef289f8c31cdd388fc6e70d46856abab47fabd0d5fc32a113e5783a2b2e6` | `318254a1ddbf1a9691347d828e1cba3e34e10531598dabbc789fda848569da43` |
 | `crescent-toss/hit-thunk` | `eb3bf92506dbc131f1e270c57b243c3ece643e678f62676b5a484cf55e1c61d0` | `822492407071eb215c7cc0f902763977af5c08e997e5fd5a014be40e160627bd` |
 | `crescent-toss/release-whip` | `285f93b56e18c1b308d711ba1a29b51d59de6c2ec27518537d59a6b13cfc1fcd` | `eabcb4fe8450077c34ed914d0272d8cd282490958ce63d0255e48885b524c6cf` |
 | `crossed-blades/release-steel` | `cfe7d7f240eb6180354406e70c156e5df74f3bb2cf175cee5537ca7ba1a7deb6` | `d723dad8cbb75d57b4bc8df6423a507244b9231928f46c74d9a62644cc9d3c8d` |
@@ -95,6 +101,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `ember-mend/charge-2` | `1fc03405ff2f77be28832d10de06d7f16b0e1b9e59a6a7c076511a948da2f74d` | `5e75bfc3edbe3808301ead891cdf408cf7ccda1f0bd745f08077535d11ceac26` |
 | `ember-mend/hit-2` | `fdeb0551d953bb8c6818482050548ad6a5a63ae71de8e5f447db1ec733fa5664` | `3c2354d8a62dd4a6be8b736d726992e996eaf915069034980a7fcbd28d42a2c5` |
 | `feast-of-fear/release-oil` | `a4c5ef4041d007180f46a8ee858479761e06956f9e29133bf2bd4f4bd9464332 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676` | `76d82c49beb35b30463778b9a733025fe112be0d20e048e7d4eca51312d73846` |
+| `fistful-of-sand/hit-1` | `0777917f070c0e0fd37d93f162cbeaa1dec9572e59537f7977515ef70656847e` | `6eb59ae83fa95cf0f3f7d53268d1764a031f53cb598456f13292e5ac52fa7b9f` |
 | `fold-shut/aftermath-3` | `a6663a0289b3dd7290aff27bf6c93c76dd84c618952ddc72be48c23b8e1d4c09` | `c6528a9eaa7c53f56300bd3fecce80489bb533325e0010ca0aacc749fb520a96` |
 | `fold-shut/charge-3` | `1ed56b169755f74374411049a6c04daafd8e6ffbd4a175524d8f2d54b78a57bb` | `f2606998d441e63729546fc10562c0acc3c6f5410562ad96693d1695d5cdde62` |
 | `fold-shut/hit-3` | `c061f858608252d26bc15743348d3329e7290f7e40524bfe800c189702eb21b9` | `f231843adef4d3113ed7fdab6cdfaf86b1de49dfcdfb72ca704e294c92695efe` |
@@ -103,6 +110,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `gladiator-swing/hit-2` | `dfe5643496be9dd586ecb79e9698cac950b1d0ce03ccfa2ac9067a15c0ddd9e7` | `ddb6a96550c61dfe3245b4b445746a0039c65929af37f81c9bdf6086d2729dd0` |
 | `gladiator-swing/hit-3` | `ad130a1e700920d33d303680c90dccc6efa6ac1360ce779de95ac7c60f6c79b3` | `c056172eaba9e3f145449facd38971423bada387d1b050ba8f80b0b1c3a40d0f` |
 | `gloomscar/hit-rend` | `e2bb196f6261e03a4aae5a6dde509e963921f3d50ff9ca1ca43a96daeccc792e` | `6a2f02d859c742e227ac46b187a4acee835f2d27d4cce3eb1b31be9368370e5e` |
+| `grit/release-1` | `023114378d3d73c53b019f1bdef0a017cb53a9e180099b22b1a2bdaab7c24da3` | `ff28bd1a0343ce5875764e89ceafead3b51f58d43aeacdf08c0d9daa4f69e643` |
 | `guardbreaker/hit-2` | `288ef1ccffc749767fe1ad56dd4012ccf5389de46000e5d3f308706383813cb3` | `80caeeef0278bb7597f58bf1d44ff60c9d2a2a770b9e9f5ce49935e9c0c25fdc` |
 | `headlong/release-3` | `c88cc0ba3c6889b05d7732af4881882034b20658040e3612ae80cf69aaa19c16` | `31c983d8860d4b7bb0c16a16fb66e999eba0d7b24d7b1bc484a5360c92f413f6` |
 | `hearthring/ground-end-3` | `5f8a77faa5c9f0099ebd6d2d8848170d0f42610609f694feaf906760c30280b6` | `26029f7953b73291f95561e08a7c69b8012c8c823f077763271b34ae14eb43e0` |
@@ -145,6 +153,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `rift-bolt/charge-1` | `ca171f60d84973cd60973afd5964933f4c202671dc82f33cbde85bf9c072cc3f` | `b79bf0c1203e7778bcdc7c59bc9c76e11cbdb25e2d61d22cc43a4df0ef28c3f7` |
 | `rift-bolt/hit-1` | `9a2981b531d4895273180f2385a4e44ad44786b0314d7f432031287ef6cca414` | `2b35096650ebe5115c6a4017f37352b0c1f9a390e963288bd8087539b3f82bb9` |
 | `rift-bolt/release-1` | `61bfa64dbb078577aca2da2e428774cba010be48d36cce2ec0cf13b5e8338182` | `1e519e22b96324f7e80ee8b3697e0c33fe0cba14194a427c4f0275400a2a1ba6` |
+| `roar-of-the-stands/release-1` | `3640e0329efe41ee755d7f1583a0130db83bbc67c8027abf6e9267078c4b0c82` | `edc45c02d0fe2d0c21d36f325df4b54e2c4ae576c5a3f5fb94e3e56676d32bf7` |
 | `score-the-air/close-2` | `ed7ba41b4cc71bdd3f252fa0cd888b2bc38f1b0a95406e33e4118fafc3a5b7ab` | `42b3609edd5b71984b747520259f6862683cad943d34ef32401ad1802afac1b6` |
 | `score-the-air/open-4` | `a8cf027f8c3ea90ce8e1ff71e19e1beafd09db502c4a2ffdbe2da6424449b385` | `b96c85c1f7f73a81ad7121e373d783d92037c0e27ab65dccba1e59bd7bd7567b` |
 | `score-the-air/release-4` | `28b9e2e965d280bbb51ef36ce0ab736e6aa5775d957fd90d8fd78a4346d09ace` | `309253cbe7514427e37ceff8b4ec6940f0351f0b3f1f89dd7385387aaf1a90af` |
@@ -189,9 +198,11 @@ default `../pitborn-assets/audio/` beside the repository.
 | `twilight-reel/release-rip` | `434970d968a93e07660cf2b5b406e90bcb23e6c2b2e15de6024eac06b395631c + 411e8744616150e063f65b64e40b849150ac2b5dd74d094f84a3ec45eba05e75` | `82fc3c989fb04c6aac90427ca754bf8043a58f4a26b6b0823dbe400f2cc71af3` |
 | `twinfang-cut/hit-steel` | `653d93a580cb3bd7f6dff976c1f31c8dfb8bf57cbf0da3088a50a4c45001b1cb + a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02 + 0896b7342d47b9d3c20212a229960a469f0d419096aafaf4ff9c36eaa02d0bb7 + b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `b9443f022692b8ae72e5254783a1b76b391c436795c835eb66bcada11f971e90` |
 | `umbral-double/release-2` | `02870cca004dc6c90a8dbfcb80d7096ffcbb8d4103519988463ad7f25627003f` | `21f0f121defd70d2fd034112db0d9ad8c90d92776198de541c25b184dc818911` |
+| `unchained/release-1` | `d12e8ba51562c0e329b92af5690427587f45ad54de0cd366f801f071c2d768f4` | `ffc4e13267d472a652826a92d26f27a46f630abc7500fd8613f65334eb540919` |
 | `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
 | `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |
 | `vaulting-strike/ground-end-1` | `fdd296b07ce7f7b3b98c858b424b240d22587c0f8d7e1eb7b54d5decf29f8e53` | `ade84b62055c8ac1c18407fe0efed783ec06461d66af899d6be6be444c2f83e7` |
 | `vaulting-strike/release-1` | `e3a8e7f6761697c90154476eb7f605483004bd93ce3a3694976d72ab647d964f` | `8684fc24c0457d18ee3379e48694fbfdaec2c0ff01050ff7d081478fa9b81821` |
+| `victors-draught/release-1` | `078f0e89889c3edf9597cc641c8a8b42d6e77c7076b8d9180c83d4f77dcb9cd8` | `a67fbda72879bbc6ddee4ce6f4354a79518af982258a8f6c2a7be67daaef70fd` |
 | `warp-mantle/end-3` | `7227be9f2a645015d8583b4c4b4229dab3489a6c3a23adb8f168ece3d7a45f56` | `9705a589b46a4faf20147818b027c6f96aade51e6d632c7399d4729fc09ef285` |
 | `warp-mantle/release-3` | `44474f57d2070126289b9c9b74b4cb13776808ec67a583e32c4fa55f2336b361` | `dfdcd613fafb3b80bfe7a8e885dd4295ab25de38db3a54fe809eb30516f48264` |
