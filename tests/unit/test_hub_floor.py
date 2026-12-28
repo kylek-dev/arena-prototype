@@ -113,8 +113,8 @@ class FloorTests(Close):
     def test_every_ground_marker_lies_over_the_floor(self):
         lifts = {}
         for path, name in (("target_marker.rs", "LIFT"), ("ground_reticle.rs", "LIFT"), ("ground_areas.rs", "LIFT"),
-                           ("anchor_markers.rs", "FLOOR_LIFT"), ("spell_vfx.rs", "GLYPH_LIFT"), ("proving/overlays.rs", "LIFT")):
-            lifts[path] = float(re.search(rf"^const {name}: f32 = ([\d.]+);", (CLIENT / path).read_text(), re.M)[1])
+                           ("anchor_markers.rs", "FLOOR_LIFT"), ("spell_vfx/drawing.rs", "GLYPH_LIFT"), ("proving/overlays.rs", "LIFT")):
+            lifts[path] = float(re.search(rf"^(?:pub\S* )?const {name}: f32 = ([\d.]+);", (CLIENT / path).read_text(), re.M)[1])
         lowest = min(lifts.values())
         high = max(self.heights, key=lambda cell: max(self.heights[cell]))
         self.assertLessEqual(max(self.heights[high]), lowest - 0.0025, f"at {high[0] * CELL:.1f}, {high[1] * CELL:.1f}; markers {lifts}")
