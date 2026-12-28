@@ -17,6 +17,7 @@ use bevy::{gltf::GltfMaterialName, mesh::morph::MorphWeights, prelude::*};
 use crate::character::{
     CharacterFallback, CharacterModel, FallbackActor, KitCache, Profile, QUATERNIUS_FEMALE,
 };
+use crate::worn_gear::{Slot, Slots};
 
 /// Manifest id meaning "assemble fighters from customizable kits".
 pub const KITS_MODEL: &str = "quaternius-kits";
@@ -67,6 +68,8 @@ pub struct Spec {
     /// fighter's class picking its own; one the visuals registry does not
     /// know shows nothing.
     pub glows: Vec<(Class, bool, String)>,
+    /// The armor slots whose piece is worn but not seen (ADR 0207).
+    pub(crate) hidden_gear: Slots,
 }
 
 /// Most weapons a spec may name a glow for: both hands of every class.
@@ -181,6 +184,14 @@ impl Spec {
                 })
                 .collect::<Option<Vec<_>>>()?,
         };
+        // `["head", ...]`; what is no slot (a weapon) hides nothing.
+        let hidden_gear = value
+            .get("hidden_gear")
+            .and_then(|slots| slots.as_array())
+            .into_iter()
+            .flatten()
+            .filter_map(|slot| Slot::from_id(slot.as_str()?))
+            .collect();
         // `{"<class id>.main" | "<class id>.off": glow id}`, as the door
         // lists them; a malformed entry is no glow rather than no look.
         let glows = value
@@ -212,6 +223,7 @@ impl Spec {
             morphs,
             shapes,
             glows,
+            hidden_gear,
         })
     }
 
@@ -844,6 +856,18 @@ mod tests {
             vec![(sword, true, "glow-ember-temper".to_owned())]
         );
         assert!(parse("[]").glows.is_empty());
+    }
+
+    #[test]
+    fn a_spec_names_the_armor_slots_it_hides_and_a_weapon_is_none() {
+        let hidden = |json: &str| Spec::parse(json).unwrap().hidden_gear;
+        assert_eq!(hidden(SPEC), Slots::default());
+        let json = SPEC.replacen(
+            "\"morph\":null",
+            "\"morph\":null,\"hidden_gear\":[\"head\",\"waist\",\"weapon\",3]",
+            1,
+        );
+        assert_eq!(hidden(&json), Slots::from_iter([Slot::Head, Slot::Waist]));
     }
 
     #[test]

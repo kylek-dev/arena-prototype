@@ -52,7 +52,7 @@ pub fn wanted(path: &Path) -> bool {
     let image = path
         .extension()
         .is_some_and(|e| e == "jpg" || e == "jpeg" || e == "png");
-    let folder = ["arenas", "characters", "hub", "props", "textures"]
+    let folder = ["arenas", "characters", "gear", "hub", "props", "textures"]
         .iter()
         .any(|folder| path.starts_with(folder));
     image
@@ -432,6 +432,7 @@ mod tests {
             ("arenas/a/models/textures/a.jpg", true),
             ("textures/sky-storm.png", false),
             ("characters/kits/images/b.png", true),
+            ("gear/gladiator/textures/chest-orm.jpg", true),
             ("textures/sky.png", false),
             ("textures/sky-dusk.png", false),
             ("vfx/sheets.png", false),

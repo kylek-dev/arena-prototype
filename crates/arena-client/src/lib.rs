@@ -75,6 +75,7 @@ mod waist;
 mod water;
 mod weapon_glow;
 mod weapon_hold;
+mod worn_gear;
 
 use arena_map::MapFile;
 use arena_sim::TICKS_PER_SECOND;
@@ -570,6 +571,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
+        .init_resource::<worn_gear::Wearing>()
         .init_resource::<character::KitCache>()
         .init_resource::<occlusion::Baked>()
         .init_resource::<sky::Sky>()
@@ -602,7 +604,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(shadow_casters::ShadowCastersPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_plugins(animation_masks::AnimationMasksPlugin)
-        .add_systems(Startup, setup)
+        .add_systems(Startup, (setup, worn_gear::ask))
         .add_systems(
             PreUpdate,
             (
@@ -652,6 +654,8 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                 held_weapon::read,
                 // A held weapon's glow once its model is in (ADR 0150).
                 (held_weapon::attach, weapon_glow::dress).chain(),
+                // Armor on the body, a development switch (ADR 0208).
+                (worn_gear::attach, worn_gear::fit, worn_gear::dress).chain(),
                 // One mip budget a frame: arena textures first, models
                 // take what is left.
                 (
@@ -707,6 +711,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
                         // shoulders follow the arms.
                         (leap::find, leap::follow).chain(),
                         (shoulders::find, shoulders::follow).chain(),
+                        (worn_gear::follow, worn_gear::hang),
                     )
                         .chain(),
                     (face::find, face::express).chain(),
@@ -3879,6 +3884,17 @@ mod platform {
     /// (ADR 0150), a development switch.
     pub fn glow_request() -> Option<String> {
         arena_glow().filter(|what| !what.is_empty())
+    }
+    #[wasm_bindgen(
+        inline_js = "export function arena_gear() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('gear'); return typeof what === 'string' ? what : undefined; }"
+    )]
+    extern "C" {
+        fn arena_gear() -> Option<String>;
+    }
+    /// The page's `?gear=gladiator[,-<slot>]`: armor every fighter wears
+    /// (`worn_gear`), a development switch.
+    pub fn gear_request() -> Option<String> {
+        arena_gear().filter(|what| !what.is_empty())
     }
     /// The VFX lab's picker on the page: a list of `looks` (one per line).
     pub fn lab_picker(looks: &str) {
@@ -7218,6 +7234,13 @@ mod platform {
     /// lab's `--glow` sets them itself).
     pub fn glow_request() -> Option<String> {
         std::env::var("ARENA_GLOW")
+            .ok()
+            .filter(|text| !text.is_empty())
+    }
+    /// The armor to wear natively: `ARENA_GEAR=gladiator[,-<slot>][,@<fighter>]`
+    /// (`worn_gear::Wearing`).
+    pub fn gear_request() -> Option<String> {
+        std::env::var("ARENA_GEAR")
             .ok()
             .filter(|text| !text.is_empty())
     }
