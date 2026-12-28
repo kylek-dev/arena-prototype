@@ -81,6 +81,7 @@ mod stature;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod still;
 mod swing_clip;
+mod systems;
 mod target_marker;
 mod targeting;
 #[cfg(test)]
@@ -97,23 +98,19 @@ mod weapon_glow;
 mod weapon_hold;
 mod worn_gear;
 
-use active_map::{ActiveMap, MapEdits, apply_map_edits, rebuild_venue};
+use active_map::{ActiveMap, MapEdits};
 use arena_sim::TICKS_PER_SECOND;
 #[cfg(not(target_arch = "wasm32"))]
 use arena_sim::stats::StatPoints;
 use bevy::{asset::AssetMetaCheck, prelude::*};
 use controls::read_controls;
 pub(crate) use fighters::MAX_ACTORS;
-use fighters::{
-    FighterVisual, binary_angle, drawn_facing, fighter_world, grow_fighter_visuals, present, world,
-};
-use network::receive::{Net, network_receive};
+use fighters::{FighterVisual, binary_angle, drawn_facing, fighter_world, present, world};
+use network::receive::Net;
 use orbit::{Orbit, SpectatorCamera};
-use practice::catch_up::practice_catch_up;
 use practice::events::{apply_practice_events, show_hit};
-use practice::{Practice, fighter_positions, practice_class, restart, simulate, spawn_facings};
+use practice::{Practice, fighter_positions, practice_class, restart, spawn_facings};
 use publish::{page_tick_rate, publish};
-use scene_setup::setup;
 use targeting::resolve_cast_target;
 
 /// The game in the page's canvas; `arena-web` is the module that calls it.
@@ -227,160 +224,8 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(shadow_casters::ShadowCastersPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
-        .add_plugins(animation_masks::AnimationMasksPlugin)
-        .add_systems(Startup, (setup, worn_gear::ask))
-        .add_systems(
-            PreUpdate,
-            (
-                (
-                    graphics::apply,
-                    lighting::read_settings.pipe(lighting::apply),
-                )
-                    .chain(),
-                (
-                    appearance::read,
-                    // The admin panel's asks and the zone's clock (ADR 0194).
-                    (proving::command, proving::clock).chain(),
-                    // Before `network_receive`, so a frame that ends a match
-                    // never replays a hidden gap into the fresh practice round.
-                    practice_catch_up,
-                    // The VFX lab plays its own practice rounds, never a
-                    // match or the hub (ADR 0130): the feed stays unread.
-                    (network_receive, proving::arrive)
-                        .chain()
-                        .run_if(not(resource_exists::<vfx_lab::Lab>)),
-                    grow_fighter_visuals,
-                    apply_map_edits,
-                    (hub::venue, proving::make_ink, proving::stage).chain(),
-                    hub::dress_training_dummies,
-                    read_controls,
-                )
-                    .chain(),
-            ),
-        )
-        .add_systems(FixedUpdate, simulate)
-        .add_systems(
-            Update,
-            (
-                (
-                    map_package::drive,
-                    rebuild_venue
-                        .run_if(resource_changed::<ActiveMap>)
-                        .run_if(resource_exists::<venue::VenueAssets>),
-                    arena_scene::models::load,
-                    arena_scene::show,
-                )
-                    .chain(),
-                (character::resolve_assets, character::check_loading).chain(),
-                appearance::lend,
-                appearance::switch_kit,
-                (appearance::apply, stature::update).chain(),
-                held_weapon::read,
-                // A held weapon's glow once its model is in (ADR 0150).
-                (held_weapon::attach, weapon_glow::dress).chain(),
-                // Armor on the body, a development switch (ADR 0208).
-                (
-                    worn_gear::attach,
-                    worn_gear::fit,
-                    worn_gear::dress,
-                    worn_gear::tuck,
-                )
-                    .chain(),
-                // One mip budget a frame: arena textures first, models
-                // take what is left.
-                (
-                    textures::attach_arena_textures,
-                    textures::mip_model_textures,
-                )
-                    .chain(),
-                occlusion::apply,
-                sky::attach,
-                (
-                    startup::update,
-                    // The VFX lab never visits the hub.
-                    hub::load_models.run_if(not(resource_exists::<vfx_lab::Lab>)),
-                    map_package::report_loaded,
-                )
-                    .chain(),
-                present,
-                (
-                    target_marker::place,
-                    ground_reticle::place,
-                    ground_areas::place,
-                    anchor_markers::place,
-                    relay_thread::place,
-                    bond_tether::place,
-                ),
-                animation::animate,
-                // Then the weapons, where this frame's arms have them.
-                (character_animation::animate, held_weapon::place).chain(),
-                lightning::tag_hands,
-            )
-                .chain(),
-        )
-        .add_systems(
-            Update,
-            (
-                fire::tag,
-                spell_vfx::palms::find,
-                spell_vfx::flames::find,
-                map_package::list_model_textures,
-            ),
-        )
-        .add_systems(
-            PostUpdate,
-            (
-                // Before the render world sees this frame's new images.
-                textures::hold_until_prepared.after(bevy::asset::AssetEventSystems),
-                // Fingers close on a weapon over this frame's clips, the
-                // shoulders follow the arms and the face takes its expression.
-                (
-                    (
-                        (
-                            (staff_carry::release, weapon_hold::close).chain(),
-                            (waist::find, waist::turn).chain(),
-                        ),
-                        // Over the pose they made of the clips, before the
-                        // shoulders follow the arms.
-                        (leap::find, leap::follow).chain(),
-                        (shoulders::find, shoulders::follow).chain(),
-                        // Long weapons stand up in the hand of the whole pose.
-                        staff_carry::steady,
-                        (worn_gear::follow, worn_gear::hang),
-                    )
-                        .chain(),
-                    (face::find, face::express).chain(),
-                )
-                    .after(bevy::app::AnimationSystems)
-                    .before(bevy::transform::TransformSystems::Propagate),
-                publish
-                    .after(bevy::transform::TransformSystems::Propagate)
-                    .after(bevy::camera::CameraUpdateSystems),
-                // This frame's animated hand, before visibility is resolved.
-                lightning::draw
-                    .after(bevy::transform::TransformSystems::Propagate)
-                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // Effects follow this frame's drawn units (ADR 0122), their
-                // blades and palms, and the trails of glowing ones (ADR 0150).
-                (
-                    spell_vfx::blades::follow,
-                    weapon_glow::follow,
-                    spell_vfx::palms::track,
-                    spell_vfx::flames::track,
-                    spell_vfx::flames::follow,
-                    spell_vfx::draw,
-                )
-                    .chain()
-                    .after(bevy::transform::TransformSystems::Propagate)
-                    .after(bevy::camera::CameraUpdateSystems)
-                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-                // The hub's fires face this frame's camera.
-                fire::draw
-                    .after(bevy::transform::TransformSystems::Propagate)
-                    .after(bevy::camera::CameraUpdateSystems)
-                    .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
-            ),
-        );
+        .add_plugins(animation_masks::AnimationMasksPlugin);
+    systems::add(app);
 }
 
 fn practice_window_settings(browser: bool) -> bevy::winit::WinitSettings {

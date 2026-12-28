@@ -315,7 +315,7 @@ pub(super) fn run(mut app: App, assets: AssetPlugin, size: UVec2) -> AppExit {
         .add_systems(First, |mut bench: ResMut<Bench>| {
             bench.main_began = Instant::now();
         })
-        .add_systems(FixedUpdate, cast.before(crate::simulate))
+        .add_systems(FixedUpdate, cast.before(crate::practice::simulate))
         .add_systems(Update, retarget)
         .add_systems(
             PostUpdate,

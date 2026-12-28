@@ -5,9 +5,32 @@ use crate::controls::Input;
 use bevy::prelude::Vec2;
 use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
-#[wasm_bindgen(
-    inline_js = "export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } export function arena_input() { return globalThis.arenaShell.readInput(); } export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } export function arena_wants_map() { return globalThis.arenaShell.wantsArena?.() !== false; } export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }"
-)]
+#[wasm_bindgen(inline_js = "\
+        export function arena_character() { const id = globalThis.arenaShell.characterModel; return typeof id === 'string' ? id : undefined; } \
+        export function arena_input() { return globalThis.arenaShell.readInput(); } \
+        export function arena_hover() { return globalThis.arenaShell.readHover?.() ?? []; } \
+        export function arena_graphics() { return globalThis.arenaShell.readGraphics?.() ?? []; } \
+        export function arena_sheathed() { return globalThis.arenaShell.readSheathed?.() === true; } \
+        export function arena_lighting() { return globalThis.arenaShell.readLighting?.() ?? []; } \
+        export function arena_interact(tag) { globalThis.arenaShell.onInteractUnit?.(tag); } \
+        export function arena_interact_station(id) { globalThis.arenaShell.onInteractStation?.(id); } \
+        export function arena_state(json) { globalThis.arenaShell.onState(JSON.parse(json)); } \
+        export function arena_wants_map() { return globalThis.arenaShell.wantsArena?.() !== false; } \
+        export function arena_map() { return globalThis.arenaShell.readMap?.() ?? []; } \
+        export function arena_map_status(json) { globalThis.arenaShell.onMapStatus?.(JSON.parse(json)); } \
+        export function arena_appearance() { return globalThis.arenaShell.readAppearance?.() ?? []; } \
+        export function arena_preview() { return globalThis.arenaShell.readPreview?.() ?? []; } \
+        export function arena_network() { return globalThis.arenaShell.readNetwork?.() ?? []; } \
+        export function arena_network_send(frame) { globalThis.arenaShell.sendNetwork?.(frame.slice()); } \
+        export function arena_network_status(json) { globalThis.arenaShell.onNetwork?.(JSON.parse(json)); } \
+        export function arena_network_appearances(json) { globalThis.arenaShell.onAppearances?.(JSON.parse(json)); } \
+        export function arena_network_handles(json) { globalThis.arenaShell.onHandles?.(JSON.parse(json)); } \
+        export function arena_network_tags(json) { globalThis.arenaShell.onTags?.(JSON.parse(json)); } \
+        export function arena_network_cosmetics(json) { globalThis.arenaShell.onCosmetics?.(JSON.parse(json)); } \
+        export function arena_vfx_lab() { const what = new URLSearchParams(globalThis.location?.search ?? '').get('vfxlab'); return typeof what === 'string' ? what : undefined; } \
+        export function arena_vfx_lab_picker(looks) { const select = document.createElement('select'); select.id = 'vfx-lab-picker'; select.setAttribute('aria-label', 'VFX lab look'); select.style.position = 'fixed'; select.style.top = '8px'; select.style.left = '50%'; select.style.transform = 'translateX(-50%)'; select.style.zIndex = '1000'; looks.split('\\n').forEach((look, index) => { const option = document.createElement('option'); option.value = String(index); option.textContent = look; select.appendChild(option); }); select.addEventListener('change', () => { globalThis.arenaVfxLabPick = Number(select.value); }); document.body.appendChild(select); } \
+        export function arena_vfx_lab_pick() { const pick = globalThis.arenaVfxLabPick; globalThis.arenaVfxLabPick = undefined; return typeof pick === 'number' ? pick : undefined; } \
+        export function arena_vfx_lab_show(index) { const select = document.getElementById('vfx-lab-picker'); if (select) select.value = String(index); }")]
 extern "C" {
     fn arena_character() -> Option<String>;
     fn arena_input() -> js_sys::Array;
