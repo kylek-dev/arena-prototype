@@ -2,7 +2,7 @@
 
 Date: 2026-12-27. **Status: accepted** for the design, the female and how the set looks in the game (the user, 2026-12-27: "gladiator and nightblade armor look correct"). The user chose the design (the Gladiator's starting set, with the large
 "Pitwarden" shoulder guard), the female body first, hand-built parts over generated models, and approved how the finished
-set looks on her. The screen that hides pieces is accepted too. The male version still awaits the user's look. Builds on
+set looks on her. The screen that hides pieces is accepted too. The Nightblade's shoulders, mended for the shrug, were accepted in the game on 2026-12-28. The male version still awaits the user's look. Builds on
 [ADR 0129](0129-gear-fits-every-body.md) and [ADR 0145](0145-both-hands-and-a-shoulder-that-holds.md).
 
 ## Context
