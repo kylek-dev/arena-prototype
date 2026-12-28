@@ -683,8 +683,9 @@ impl Tuck {
         };
         let placed: Vec<_> = points.iter().map(|point| self.place(*point)).collect();
         let corners: Vec<u32> = whole.indices()?.iter().map(|i| i as u32).collect();
+        let (corners, _) = corners.as_chunks::<3>();
         let kept = corners
-            .chunks_exact(3)
+            .iter()
             .filter(|corners| corners.iter().all(|i| placed[*i as usize].is_some()));
         let kept = kept.flatten().copied().collect();
         let points: Vec<_> = placed
@@ -699,6 +700,9 @@ impl Tuck {
     }
 }
 
+/// A hair mesh, how it is tucked in and its copy that is so.
+type TuckedCopy = (AssetId<Mesh>, Tuck, Handle<Mesh>);
+
 /// Tucks the hair into a hood that is seen, and lets it out again.
 pub(crate) fn tuck(
     mut commands: Commands,
@@ -707,7 +711,7 @@ pub(crate) fn tuck(
     names: Query<&Name>,
     mut drawn: Query<(&mut Mesh3d, Option<&Tucked>)>,
     mut meshes: ResMut<Assets<Mesh>>,
-    mut made: Local<Vec<(AssetId<Mesh>, Tuck, Handle<Mesh>)>>,
+    mut made: Local<Vec<TuckedCopy>>,
 ) {
     for (kit, dressed) in &kits {
         for node in children.iter_descendants(kit) {
