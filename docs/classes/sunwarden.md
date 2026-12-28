@@ -33,7 +33,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Tithe shielding allies only (never the Sunwarden, so nothing in 1v1),
   Anvilfall's stun 3 s (from 4 s) and Slagskin's reduction halved to 25%.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_sunwarden_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/sunwarden_tests.rs` covers every ability and
   the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/sunwarden.rs`) uses all 22 abilities.
 - **Bots** (step c): [`assets/data/bots/sunwarden.toml`](../../assets/data/bots/sunwarden.toml)

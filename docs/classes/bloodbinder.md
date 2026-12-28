@@ -42,7 +42,7 @@ with the faster recipe (2026-12-14). What is implemented:
   61 (ADR 0113 amended 2026-12-21) an ability with `heals_caster` is
   exempt: Crimson Font heals its caster and gives it a place.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_bloodbinder_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/bloodbinder_tests.rs` covers every ability and
   the slice 1 rules; a scripted headless scenario
   (`crates/arena-headless/src/bloodbinder.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/bloodbinder.toml`](../../assets/data/bots/bloodbinder.toml)

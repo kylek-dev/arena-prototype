@@ -20,7 +20,7 @@ from dagger_run import Rotation, between, cast, poses, unit
 
 STARTS, LANDS = 41, 39                                      # keys, 30 to a second of clip; the game sets the pace
 LANDING = .80                                               # seconds
-SPEED, GRAVITY = 240, 20                                    # the rules' jump, millimetres and ticks (arena.rs)
+SPEED, GRAVITY = 240, 20                                    # the rules' jump, millimetres and ticks (arena/movement.rs)
 AIR = (2 * SPEED // GRAVITY + 1) / 30                       # seconds in the air
 TOP = .54                                                   # when her arms are up, seconds: past the highest point, 0.42
 FALL = 2.5                                                  # seconds of the loop of a long fall

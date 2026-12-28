@@ -38,7 +38,7 @@ with the faster recipe (2026-12-14). What is implemented:
   channel, zone, displacement, cleanse and immunity rules were built in
   Phase 1 with this kit's shapes.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_tidesinger_tests.rs` covers every ability,
+  `crates/arena-sim/src/arena/tidesinger_tests.rs` covers every ability,
   the beat and the decisions; a scripted headless scenario
   (`crates/arena-headless/src/tidesinger.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/tidesinger.toml`](../../assets/data/bots/tidesinger.toml)
