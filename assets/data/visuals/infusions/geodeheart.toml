@@ -1,0 +1,156 @@
+# Geodeheart (epic): grey rock grown over the blade and broken open on raw
+# amethyst, a deep hollow lined with crystals and lit from its bottom; heavy
+# violet dust hangs about it, full of glittering grains, and grit falls.
+[glows.glow-geodeheart]
+tint = { core = "arcane-6", glow = "arcane-4", accent = "obsidian-7" }
+lean = { toward = "arcane-5", by = 0.2 }
+outer = "arcane-3"
+pattern = "crystal"
+body = 1.9
+edge = 0.2
+rim = 0.25
+veil = 0.94
+heart = 1.2
+grime = 0.5
+halo = 0.0
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 0.0, reach = 1.0, cards = 0, air = 1.0 }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-geode-curl"], fog = true, at = 0.4, spread = 0.7 }, { emit = ["gw-geode-glitter"], fog = true, at = 0.5, spread = 1.1 }, { emit = ["gw-stone-grit"], at = 0.15, spread = 0.8 }] }
+halo_width = 0.25
+rag = 0.8
+cover = 0.9
+torn = 0.85
+pulse = [0.3, 0.6]
+dark = 0.15
+trail = { emit = ["gw-geode-wake"], speed = 7.5 }
+light = { brightness = 0.0085, range = 2.2, flicker = 0.25, flicker_rate = 1.0 }
+shed = [{ emit = ["gw-geode-well", "gw-geode-curl", "gw-geode-veil"], fog = true }, { emit = ["gw-geode-glitter"], fog = true }, { emit = ["gw-stone-grit"] }]
+
+# Dust ground off the rock in a swing, a little violet in it.
+[emitters.gw-geode-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.2, 0.0]
+life = [0.04, 0.04]
+size = [0.42, 0.4]
+tip = 0.12
+uv_metres = 0.3
+color = ["stone-6"]
+hot = "glow"
+brightness = [0.75, 0.5]
+alpha = [0.2, 0.0]
+dissolve = [0.4, 0.9]
+noise_scale = 8.0
+tail_dissolve = 0.85
+
+# Ground crystal in it that catches the light, of very unlike size.
+[emitters.gw-geode-glitter]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.12
+direction = "random"
+rate = 90
+life = [0.5, 0.9]
+speed = [0.02, 0.12]
+drag = 0.6
+gravity = 0.02
+spin = [-0.6, 0.6]
+size = [0.0036, 0.003]
+size_jitter = 0.9
+color = ["arcane-6", "stone-7"]
+hot = "arcane-5"
+brightness = [0.0, 6.0, 0.4, 4.0]
+alpha = [1.0, 1.0, 0.8, 0.0]
+nearer = 0.02
+
+# Grit crumbling off the geode's crust.
+[emitters.gw-stone-grit]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 60.0
+rate = 13
+life = [0.25, 0.42]
+speed = [0.02, 0.15]
+gravity = 2.6
+spin = [-4.0, 4.0]
+size = [0.012, 0.010]
+size_jitter = 0.8
+color = ["obsidian-8", "obsidian-6"]
+hot = "obsidian-8"
+brightness = [0.8]
+alpha = [0.95, 0.95, 0.0]
+
+# Geodeheart: ground amethyst, violet dust.
+[emitters.gw-geode-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 11
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.26, 0.31]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 1.0, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-geode-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 10
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 1.0, 0.9, 0.0]
+nearer = -0.07
+
+[emitters.gw-geode-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.12
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["arcane-3", "arcane-2"]
+hot = "arcane-5"
+wash = 0.45
+brightness = [1.5, 1.1, 0.7]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03

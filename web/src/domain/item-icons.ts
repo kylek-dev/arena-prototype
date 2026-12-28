@@ -31,7 +31,7 @@ export function itemIcon(
 }
 
 /** An infusion's light as palette swatches: its `tint` in
- * assets/data/visuals.toml (`[glows.<id>]`); a unit test keeps the two
+ * assets/data/visuals/infusions/ (`[glows.<id>]`); a unit test keeps the two
  * the same. */
 export type InfusionTint = { core: string; glow: string; accent: string };
 export const INFUSION_TINTS: Record<string, InfusionTint> = {

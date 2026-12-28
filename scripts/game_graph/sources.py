@@ -17,6 +17,7 @@ from . import parse
 # Files read by the parsers, relative to the repository root.
 SOURCE_GLOBS = [
     "assets/data/*.toml",
+    "assets/data/visuals/**/*.toml",
     "assets/data/classes/*.toml",
     "assets/data/bots/*.toml",
     "assets/icons/manifest.json",

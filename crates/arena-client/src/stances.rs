@@ -10,7 +10,7 @@ use serde::Deserialize;
 use crate::{character_animation::Clip, swing_clip::Over};
 
 /// How a class carries its weapons, by its `stance` in
-/// `assets/data/visuals.toml`. Another class adds its own here, with its
+/// `assets/data/visuals/`. Another class adds its own here, with its
 /// clips in [`Stance::clip`] and its moves in [`Stance::passages`].
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]

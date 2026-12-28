@@ -1,4 +1,4 @@
-//! The spell visuals registry (ADR 0122): `assets/data/visuals.toml` parsed,
+//! The spell visuals registry (ADR 0122): `assets/data/visuals/` parsed,
 //! checked and resolved into one [`Look`] per spell. Presentation only; the
 //! file is the client's, never part of the hashed combat data.
 use std::collections::BTreeMap;
@@ -15,14 +15,17 @@ use serde::Deserialize;
 
 use super::fx_data::{self, Emitter, EmitterFile, FxAssets, FxLook, FxTint, Moments};
 use super::glows::{self, Glow, GlowFile};
+use super::visual_files;
 pub(crate) use super::weapon_tint::WeaponLook;
 use super::weapon_tint::{self, GlowShape, WeaponTints};
 use crate::{held_weapon::BackPose, palette, staff_carry::Carried, stances::Stance};
 
-/// The registry the client ships, embedded at build time.
-pub(crate) const EMBEDDED: &str = include_str!("../../../../assets/data/visuals.toml");
-/// Where it lives, for error messages.
-pub(crate) const PATH: &str = "assets/data/visuals.toml";
+/// The registry the client ships, embedded at build time: the files of
+/// [`PATH`] put together by `build.rs` (ADR 0213, [`visual_files`]).
+pub(crate) const EMBEDDED: &str = include_str!(concat!(env!("OUT_DIR"), "/visuals.toml"));
+/// The folder they live in. An error of [`Registry::parse`] that starts
+/// with it gets the file and the line it is about.
+pub(crate) const PATH: &str = "assets/data/visuals";
 /// The key the schools table gives schoolless abilities (combat data's
 /// `school = "None"`).
 pub(crate) const NO_SCHOOL: &str = arena_sim::data::NO_SCHOOL;
@@ -725,17 +728,17 @@ impl Weapons {
 }
 
 impl Registry {
-    /// The visuals file with the infusions of `tests/infusions.toml` in place
+    /// The visuals with the infusions of `tests/infusions.toml` in place
     /// of its own.
     #[cfg(test)]
     pub(crate) fn with_old_infusions() -> &'static (String, Self) {
         static OLD: std::sync::LazyLock<(String, Registry)> = std::sync::LazyLock::new(|| {
-            let from = EMBEDDED.find("# Ember Temper (uncommon)").unwrap();
-            let to = EMBEDDED
-                .find("# ---- The Gladiator (Phase 3 step e")
-                .unwrap();
-            let old = include_str!("tests/infusions.toml");
-            let text = format!("{}{old}{}", &EMBEDDED[..from], &EMBEDDED[to..]);
+            let mut text = include_str!("tests/infusions.toml").to_owned();
+            for part in visual_files::parts(EMBEDDED) {
+                if !part.path.contains("/infusions/") {
+                    text += part.text;
+                }
+            }
             let registry = Registry::parse(&text, CombatData::embedded()).unwrap();
             (text, registry)
         });
@@ -818,8 +821,7 @@ impl Registry {
     /// Parses and checks `text` against `data`'s schools and `vfx_id`s;
     /// every problem is reported at once.
     pub(crate) fn parse(text: &str, data: &CombatData) -> Result<Self, Vec<String>> {
-        let mut file: File =
-            toml::from_str(text).map_err(|error| vec![format!("{PATH}: {error}")])?;
+        let mut file: File = visual_files::parse(text).map_err(|error| vec![error])?;
         let mut errors = Vec::new();
         check_fx(&file, &mut errors);
         // A new-form look stands for the 0122 parts it times, so every
@@ -836,7 +838,10 @@ impl Registry {
         check(&file, data, &mut errors);
         glows::check(&file.glows, &file.emitters, &mut errors);
         if !errors.is_empty() {
-            return Err(errors);
+            let placed = errors.into_iter();
+            return Err(placed
+                .map(|error| visual_files::place(text, error))
+                .collect());
         }
         // The accent of a bond without a line is its side's colour, shown
         // as faintly as `links` says.

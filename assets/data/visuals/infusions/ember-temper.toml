@@ -1,0 +1,186 @@
+# Ember Temper (uncommon): steel pulled from the forge too soon, hot in
+# patches, cherry red then black toward the guard, scale cracking off it in
+# flakes. One low simulated flame stands on the hot edge; sparks drop from it
+# and thin dark smoke hangs round it. `extra`: which edge is hot (1 or -1), how
+# often a second the flame's 32 pictures are gone through.
+[glows.glow-ember-temper]
+tint = { core = "gold-5", glow = "ember-4", accent = "obsidian-3" }
+lean = { toward = "gold-3", by = 0.3 }
+outer = "ember-4"
+pattern = "forge"
+body = 1.7
+edge = 0.9
+rim = 0.25
+veil = 0.92
+heart = 1.5
+grime = 0.55
+trail = { emit = ["gw-ember-wake"], speed = 7.5 }
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, fringe = 1.0, reach = 1.0, tall = 3.0, long = 4.96, open = 0.4, from = 0.25, cards = 0, extra = [1.0, 0.94, 0.0, 0.0] }
+halo = 0.0
+halo_width = 0.22
+rag = 0.8
+cover = 0.85
+torn = 0.8
+flow = 0.08
+pulse = [0.45, 1.6]
+light = { brightness = 0.011, range = 2.2, flicker = 0.3, flicker_rate = 5.0, at = 0.7 }
+shed = [{ emit = ["gw-ember-smoke"], fog = true, from = 0.42 }, { emit = ["gw-ember-sparks", "gw-ember-scale"], from = 0.35 }]
+# In a carving `extra` is how far the cracks run, how fast the melt turns over
+# and how sooty the steel is.
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-forge-smoke"], fog = true, at = 0.75, spread = 0.7 }, { emit = ["gw-forge-flames"], at = 0.62, spread = 0.55 }, { emit = ["gw-forge-sparks"], at = 0.6, spread = 1.0 }] }
+
+# Few sparks off hot steel, and scale that flakes away as it cools: thin dark
+# chips, red for a moment.
+
+[emitters.gw-ember-sparks]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.015
+direction = "up"
+cone = 70.0
+rate = 7
+life = [0.25, 0.55]
+speed = [0.25, 0.7]
+gravity = 0.9
+drag = 0.5
+align = "velocity"
+stretch = 0.03
+size = [0.016, 0.006]
+size_jitter = 0.7
+color = ["gold-3", "gold-2"]
+hot = "gold-3"
+brightness = [6.0, 3.0, 0.5]
+
+[emitters.gw-ember-scale]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+rate = 6
+life = [0.4, 0.6]
+speed = [0.03, 0.12]
+gravity = 0.9
+drag = 0.8
+spin = [-7.0, 7.0]
+size = [0.012, 0.01]
+size_jitter = 0.7
+color = ["obsidian-3", "obsidian-2"]
+hot = "gold-2"
+brightness = [1.8, 0.8, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = 0.02
+
+# What has burnt: thin dark smoke. It stays behind a runner and lies along the
+# way of a swing. (The flame itself is on the hot edge, `ember-temper/fringe.wesl`.)
+
+[emitters.gw-ember-smoke]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "up"
+cone = 24.0
+rate = 22
+life = [0.6, 0.9]
+speed = [0.08, 0.22]
+gravity = -0.35
+drag = 0.5
+align = "upright"
+size = [0.12, 0.21, 0.3]
+size_jitter = 0.4
+color = ["stone-4", "stone-5", "stone-5"]
+hot = "stone-6"
+wash = 0.3
+brightness = [0.9, 0.95, 0.9]
+alpha = [0.0, 0.95, 0.75, 0.0]
+nearer = -0.09
+
+# Off a heavy head whose carving is full of it: flames as tall as the head,
+# their smoke, and sparks that rise.
+
+[emitters.gw-forge-flames]
+kind = "particles"
+sprite = "fire-lick"
+fps = 26
+shape = "line"
+radius = 0.06
+direction = "up"
+cone = 12.0
+rate = 52
+life = [0.4, 0.7]
+speed = [0.12, 0.42]
+align = "velocity"
+size = [0.17, 0.3, 0.22]
+size_jitter = 0.45
+color = ["ember-4", "ember-3", "ember-2"]
+hot = "gold-3"
+brightness = [1.7, 1.7, 0.9]
+dissolve = [0.0, 0.1, 0.35]
+cover = 0.7
+alpha = [0.0, 0.85, 0.6, 0.0]
+
+[emitters.gw-forge-smoke]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.06
+direction = "up"
+cone = 24.0
+rate = 18
+life = [0.65, 0.9]
+speed = [0.15, 0.35]
+gravity = -0.4
+drag = 0.5
+align = "upright"
+size = [0.16, 0.28, 0.4]
+size_jitter = 0.4
+color = ["stone-4", "stone-5", "stone-5"]
+hot = "stone-6"
+wash = 0.3
+brightness = [0.9, 0.95, 0.9]
+alpha = [0.0, 0.7, 0.5, 0.0]
+nearer = -0.12
+
+[emitters.gw-forge-sparks]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.08
+direction = "up"
+cone = 40.0
+rate = 16
+life = [0.4, 0.9]
+speed = [0.3, 0.9]
+gravity = -0.25
+drag = 0.5
+align = "velocity"
+stretch = 0.03
+size = [0.016, 0.006]
+size_jitter = 0.7
+color = ["gold-3", "gold-2"]
+hot = "gold-3"
+brightness = [6.0, 3.0, 0.5]
+
+# What a swing leaves: a smear of heat. It fades before it tears into threads.
+
+[emitters.gw-ember-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.14, 0.0]
+life = [0.06, 0.06]
+size = [0.2, 0.17, 0.12]
+tip = 0.12
+uv_metres = 0.7
+color = ["gold-2", "ember-1"]
+hot = "gold-3"
+brightness = [1.5, 0.9, 0.4]
+alpha = [0.07, 0.03, 0.0]
+dissolve = [0.2, 0.3, 0.45]
+noise_scale = 3.0
+tail_dissolve = 0.35

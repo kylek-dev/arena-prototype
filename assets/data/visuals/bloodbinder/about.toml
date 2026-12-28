@@ -1,0 +1,30 @@
+# ---- The Bloodbinder (Phase 3 step e; docs/classes/bloodbinder.md) -----
+#
+# Blood magic in crimson and dark garnet with pale bone-white highlights:
+# its heals, wards and bonds (Lifeblood) a crimson core (ember-3) over a
+# deep garnet glow (ember-1), the brightest heals a pale blood-white core
+# (ember-6) over garnet (ember-2, -3); its damage and control (Blood) dark
+# garnet (ember-2) over the deepest garnet (ember-1), or a bone-white core
+# (obsidian-12) over garnet for the hook, the interrupt, the swoon and the
+# hardened-blood plates. Told apart from the Gladiator's bleeds (ember-3
+# over ember-2, at the feet and the chest) by the garnet glow and its own
+# motion (drops falling at the chest, a thin trickle, heavy still motes at
+# the feet), from the Sunwarden's ember by having no gold or orange
+# (ember-4, -5) at all, and from the Riftcaller's fire by having no sky.
+# Nothing is brown.
+# Its links read to both sides: each shows its side's colour (teal for the
+# viewer's team, ember for the other; bond_tether.rs, ADR 0113); each time a link moves health (Kinbond's share of a blow, a
+# bond's overheal, Communion of Blood's split and echo, Exchanged Hearts'
+# swap) a thin crimson pulse runs along it (the link ability's `trail`,
+# spell_vfx::on_transferred): a share of a blow from the struck unit to
+# the one that takes the share, a heal's echo or a bond's overheal from
+# the unit healed to the one that gains it, the swap from the unit that
+# lost health to the one that gained it. Every spell it pays in health bursts a small
+# crimson bleed at its chest as the cast completes (`costs.health`
+# below, for every class; none while Blood Tithe pays in Blood).
+# Every spell plays the cast gesture; Threadwalk and Quickened Pulse play
+# none (no step or sprint clip; the run plays from the movement). It holds
+# nothing: a caster with no weapon of its own (ADR 0127), and no swings.
+# Nothing here changes who sees what: a unit hidden from a viewer draws
+# no flash, flight, motes, pulse or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/UI-REVIEW.md).

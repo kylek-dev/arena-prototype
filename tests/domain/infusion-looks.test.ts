@@ -16,7 +16,7 @@ import {
   withSmoke,
   withValue,
 } from "../../web/dev/infusion-looks";
-import shipped from "../../assets/data/visuals.toml?raw";
+import { visuals as shipped } from "./visuals";
 
 const text = `# One
 [glows.glow-one]

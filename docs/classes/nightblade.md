@@ -62,7 +62,7 @@ after the Gladiator pilot (2026-12-13). What is implemented:
   human review.
 - **Looks and clips** (step e): every ability and the weapon swings draw a
   look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  [`assets/data/visuals/nightblade/`](../../assets/data/visuals/nightblade/) (the
   Nightblade group: 24 `[fx.*]` looks of the second generation, redone
   2026-12-18,
   [ADR 0132](../decisions/0132-cinematic-spell-vfx.md)); how they are meant

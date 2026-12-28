@@ -18,6 +18,8 @@ const OWN: &str =
 /// Its moments' lists, which the tests' emitters join.
 const IMPACT: &str = "impact = { emit = [\"t-own\"], duration_ms = 320 }";
 const FLIGHT: &str = "projectile = { emit = [";
+/// The same in the whole file, where other looks have flights too.
+const OWN_FLIGHT: &str = "projectile = { emit = [\"t-own\"";
 const FLASH: &str = "flash = [";
 
 /// The shipped file with [`LOOK`] for Rift Bolt, less the emitters only
@@ -325,7 +327,7 @@ fn a_pinned_emitter_stays_where_its_moment_began() {
 /// The shipped file with two sheets named in `[fx_assets]`.
 fn with_sheets(text: &str, sheets: &str) -> String {
     // Once the shipped file names sheets of its own, these replace them.
-    let start = text.find("[fx_assets]").unwrap();
+    let start = text.find("\n[fx_assets]\n").unwrap() + 1;
     let end = start + text[start..].find("\n\n").unwrap();
     // They come last in the table.
     let own = text[start..end].find("sheets = ").unwrap();
@@ -1035,7 +1037,7 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
             "clip = \"cast_throw\"\ncast = { emit = [\"t-own\", \"t-held\"], flash = [\"t-own\", \"t-mark\", \"t-motes\"]",
             1,
         )
-        .replacen(FLIGHT, &format!("{FLIGHT}\"t-line\", "), 1);
+        .replacen(OWN_FLIGHT, &format!("{FLIGHT}\"t-line\", \"t-own\""), 1);
     let names = ["t-mark", "t-held", "t-line", "t-motes"];
     let (registry, [flash, held, line, motes]) = demo(&whole, names);
     let grip = registry.body.grip(Some(ClipName::CastThrow)).unwrap();
@@ -1267,8 +1269,8 @@ fn a_palm_follows_the_casting_hand_and_lets_go_where_it_was() {
             "cast = { emit = [\"t-own\", \"t-bead\", \"t-pull\"], flash = [\"t-own\", \"t-let\"]",
             1,
         )
-        .replacen(FLIGHT, &format!("{FLIGHT}\"t-line\", "), 1)
-        .replacen("arc = 0.1 }", "arc = 0.1, from = \"palm\" }", 1);
+        .replacen(OWN_FLIGHT, &format!("{FLIGHT}\"t-line\", \"t-own\""), 1)
+        .replacen("360, arc = 0.1 }", "360, arc = 0.1, from = \"palm\" }", 1);
     let names = ["t-bead", "t-let", "t-pull", "t-line"];
     let (registry, [bead, let_go, pull, line]) = demo(&whole, names);
     let bolt = spell("riftcaller_rift_bolt");

@@ -114,6 +114,10 @@ def file_kind(path: str) -> str:
     }.get(ext, "file")
 
 
+# The spells' looks: a folder of files read as one.
+VISUALS = "assets/data/visuals/"
+
+
 class Ctx:
     """Shared state while building: the graph, the root and the lookup tables."""
 
@@ -127,10 +131,12 @@ class Ctx:
         self._data_names: dict[str, list[str]] | None = None
 
     def data_by_name(self) -> dict[str, list[str]]:
-        """Data files by base name, for bare names like `visuals.toml` in prose."""
+        """Data files by base name, for bare names like `combat.toml` in prose."""
         if self._data_names is None:
             self._data_names = {}
             for p in data_files(self.root):
+                if p.startswith(VISUALS):
+                    continue  # named as their classes' files are
                 self._data_names.setdefault(os.path.basename(p), []).append(p)
         return self._data_names
 
@@ -439,12 +445,21 @@ def parse_icons(ctx: Ctx) -> None:
 
 
 def parse_visuals(ctx: Ctx, swatches: set[str]) -> None:
-    path = ctx.root / "assets/data/visuals.toml"
-    if not path.exists():
-        return
+    """The looks: many files that count as one (ADR 0213)."""
+    parts = []
+    for name in data_files(ctx.root):
+        if name.startswith(VISUALS):
+            text = read(ctx.root / name)
+            parts.append((name, text, tomllib.loads(text)))
+    emitters = {eid for _, _, d in parts for eid in d.get("emitters", {}) or {}}
+    for src, text, d in parts:
+        parse_looks(ctx, swatches, emitters, src, text, d)
+    for src, text, d in parts:  # once every look is known
+        parse_look_users(ctx, src, text, d)
+
+
+def parse_looks(ctx: Ctx, swatches: set[str], all_emitters: set[str], src: str, text: str, d: dict) -> None:
     g = ctx.g
-    text, src = read(path), rel(ctx.root, path)
-    d = tomllib.loads(text)
     emitters = d.get("emitters", {}) or {}
     e_lines = table_lines(text, "emitters")
     for eid, e in emitters.items():
@@ -467,8 +482,12 @@ def parse_visuals(ctx: Ctx, swatches: set[str]) -> None:
                         continue
                     if v in swatches:
                         g.link("TINTED", nid, "swatch:" + v, role=where)
-                    elif v in emitters:
+                    elif v in all_emitters:
                         g.link("USES_EMITTER", nid, "emitter:" + v, part=str(kpath[0]) if kpath else key)
+
+
+def parse_look_users(ctx: Ctx, src: str, text: str, d: dict) -> None:
+    g = ctx.g
     for school, s in (d.get("schools", {}) or {}).items():
         sid = "school:" + school.lower()
         g.ensure("School", sid, school, src, line_of(text, f"\n{school} = "))
@@ -976,6 +995,7 @@ def parse_loaders(ctx: Ctx) -> None:
     targets: dict[str, list[str]] = {}  # basename -> data paths
     for p in data_files(ctx.root):
         targets.setdefault(os.path.basename(p), []).append(p)
+    visuals = [p for p in data_files(ctx.root) if p.startswith(VISUALS)]
     for path in code_files(ctx.root):
         src = rel(ctx.root, path)
         text = read(path)
@@ -984,6 +1004,10 @@ def parse_loaders(ctx: Ctx) -> None:
         for sm in STRING.finditer(text):
             lit = (sm.group(1) or sm.group(2)).replace("\\", "/")
             base = os.path.basename(lit)
+            if lit.rstrip("/").endswith(VISUALS.rstrip("/")):  # the folder: all its files
+                line = text.count("\n", 0, sm.start()) + 1
+                for data in visuals:
+                    g.link("LOADED_BY", ctx.file(data), owner or ctx.file(src), via=src, line=line, how="path")
             if base not in targets:
                 continue
             for data in targets[base]:

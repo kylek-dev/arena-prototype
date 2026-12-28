@@ -1,0 +1,136 @@
+# ---- Weapon glows (ADR 0150) -------------------------------------------
+#
+# A glow is a cosmetic enchantment on a held weapon's blade: the blade made
+# into another matter under a painted `coat`, and round it a large body of
+# that matter's own smoke, dust or mist, particles that the blade lets go
+# into the world (`shed`, ADR 0200). Behind a real swing, a brief torn rag of
+# ribbons (drawn like a swing's wake, ADR 0144). Players own them (the economy's
+# catalogue names the same ids, with each one's name and rarity) and wear
+# one per hand. `weapon_glow.rs` draws them. The tints are mirrored in the
+# page's INFUSION_TINTS (web/src/domain/item-icons.ts).
+#
+# Light over 1 is white-hot and feeds bloom where the player has it on (the
+# Low preset does not): a look must hold without it. Colours are drawn more
+# saturated than their swatches, for light whitens where it adds up.
+#
+# Every glow has a `coat` and a `halo` of 0 now, so the old shell and aura are
+# not drawn, and their other numbers do nothing: `outer`, `body`, `edge`,
+# `rim`, `veil`, `heart`, `grime`, `halo_width`, `rag`, `cover`, `air`, `torn`,
+# `flow`, `pulse`, `pattern`, `dark` and `drift`. `tint`, `lean` (the color of
+# the light it throws, and of emitters that name `glow`), `trail`, `light` and
+# `shed` still count.
+#
+#   coat        the blade under a painting, and what stands on it
+#               (`Coat` in spell_vfx/glows.rs names every number):
+#               `light`, `edge`, `relief`, `depth` for the blade; `fringe`,
+#               `reach`, `tall`, `long`, `open`, `from` for the sheets on its
+#               edges; `coil` for a liquid. `cards` (0 to 144) and `air`, their
+#               brightness, are for small things with a fixed place in the
+#               blade's own space: Thunder Vein's bolts and Wandering Moons'
+#               moons, no other. Never a cloud: what turns to the camera as one
+#               large picture looks like paper. `extra` is four numbers for
+#               the infusion's own shaders, the blade's and the edges' as well
+#               as the cards': leave it in when the cards go
+#   tint        core: its hottest places; glow: the light's own colour;
+#               accent: its dark, the crust on the blade and the soot in
+#               the air
+#   lean        the blade's colour leant toward a second swatch, `by` 0 to 1
+#   outer       the swatch of the light in the air: deep far out
+#   body        brightness of the light on the blade
+#   edge        brightness of the bare metal along the cutting edge
+#   rim         brightness of the outline where the eye grazes the steel
+#   veil        0 to 1: how far the blade is the infusion's matter rather
+#               than its own steel (default 0.8); it is shaded like steel
+#   heart       brightness of its hottest places (default 1)
+#   grime       0 to 1: how much of it is dark crust rather than light
+#               (default 0.5)
+#   halo        brightness of the aura, the light in the air (0: none, and
+#               one draw less), and `halo_width` how far it reaches from a
+#               dagger's line (m, 0.08 to 0.3; further on a longer blade).
+#               A quad facing the camera, filled with drifting soft lobes,
+#               in slices so a leg or the floor cuts it softly; never
+#               a copy of the blade's shape, which is a bubble
+#   rag         0 to 1: how far smoke rising through that light tears it
+#               into rags and leaves soot in it (default 0.8)
+#   cover       0 to 1: how much the light also covers what is behind it
+#               where it shines, so its colour holds over the pale floor
+#   air         what the light in the air is, `form`: "haze" (the default),
+#               "clots" (blood), "arcs" (lightning), "shards" (ice) or
+#               "maw"; and the room it needs about a dagger, m: `side`,
+#               `down`, `up` (more on a longer blade). The first three of
+#               those four wear a skin from `assets/textures/infusions/`,
+#               on the steel and out into the air, in place of `pattern`:
+#               `skin` how far it stands off at most (m), `at` the one or
+#               two places along the blade where it is thickest (0 to 1),
+#               `wide` how far from there it thins
+#   torn        0 to 1: how broken the edge line is
+#   flow        blade lengths a second the light runs up the blade
+#   pulse       [depth 0 to 1, flickers a second]: it gutters, unevenly
+#   trail       `emit`: ribbon emitters, their `size`, `offset` and `tip`
+#               in blade lengths; drawn while the tip moves at least
+#               `speed` m/s beside its bearer: a swing, never a run
+#   pattern     what the blade is made of: "forge" (the default), "storm",
+#               "frost", "void", "molten", "runes", "venom", "crystal",
+#               "spectral", "gilt", "smoke", "sheen", "ice", "blood",
+#               "rift" or "lunar" (weapon_glow.wesl); `pattern_scale` and `pattern_speed` its
+#               grain and pace (1: its own)
+#   dark        0 to 1: how far the aura is stained darkness in the accent
+#               instead of light
+#   drift       how fast the aura's lobes run toward the tip (m/s; negative:
+#               toward the guard; default 0: each sways in its place)
+#   light       a cone of light without shadows, down and away from the
+#               bearer, on the floor and whoever is there:
+#               `brightness` (1 is an effect light of brightness 1),
+#               `range` m, `flicker` 0 to 1 and `flicker_rate` a second,
+#               `at` 0 (heel) to 1 (tip)
+#   shed        lists of particle emitters born on the blade's line from
+#               `from` to `to` (0 heel, 1 tip; `shape = "line"`), their
+#               `rate` for a 0.6 m blade (more on a longer one); they live
+#               at most 0.9 s and fall at most 0.3 m, so they stay by the
+#               blade and off the legs. With `fog = true` a list is the
+#               infusion's air: larger on a longer blade, laid along the whole
+#               way of a swing, drawn after a runner. Usually three emitters,
+#               `-well` and `-curl` behind the blade and a thin `-veil` before
+#               it, then specks
+#   studs       `count` pieces on its edges from `from` to `to`, sides in
+#               turn, leaning `lean` toward the tip: mesh or sprite
+#               emitters (a mesh with `orient = "path"` points out of the edge)
+#   orbit       `count` orbs circling its line `radius` m out at about
+#               `speed` turns a second, between `from` and `to`: sprite,
+#               mesh and particle emitters at each
+#   strike      every `every` s, by `chance`, a one-off moment along a line
+#               from the tip to the ground up to `reach` m away: ribbons
+#               along it, particles at its end (`at = "to"`)
+#
+# Players call them infusions; the code and this file keep "glow". Each is
+# also a `weapon_glow` item of the economy's catalogue, with its icon at
+# `assets/icons/infusions/<id>-{128,256}.webp`.
+#
+# Where a glow is drawn is not here: every weapon model marks the part that
+# glows as its own mesh nodes, named `Glow` or `Glow.<name>` (the whole
+# blade, or a staff's head; scripts/weapons/mark_glow.py). A model without
+# one shows no glow.
+
+# --- What infusions trail, shed, hold and strike (ADR 0150, 0196). A trail
+# is short, narrow and in rags, and only a real swing makes one: `speed` is
+# the tip's beside its bearer, so running leaves none. A shed emitter is
+# born on the blade's line (`shape = "line"`, within `radius` of it), its
+# `rate` for a blade 0.6 m long; studs and orbs draw at their points every
+# frame; a strike runs once along a line from the tip to the ground. Broken
+# bits with weight, never round motes or twinkling stars.
+
+# Nothing to be seen. A blade tears off more of what it sheds while it
+# swings, and it swings only where it has a trail (`weapon_glow.rs`).
+[emitters.gw-no-wake]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [0.05, 0.05]
+size = [0.01, 0.01]
+tip = 0.1
+uv_metres = 0.5
+color = ["obsidian-6"]
+hot = "obsidian-6"
+brightness = [0.0]
+alpha = [0.0]
+dissolve = [0.99]

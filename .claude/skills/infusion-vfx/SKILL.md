@@ -61,7 +61,7 @@ If the picture has something none of these can carry, say so and build that piec
 
 Each infusion lives in its own files, so several can be made at once:
 
-- `[glows.glow-<id>]` in `assets/data/visuals.toml`, and `[emitters.gw-<short>-*]` in one block beside it
+- `[glows.glow-<id>]` and its `[emitters.gw-<short>-*]` in one file, `assets/data/visuals/infusions/<id>.toml` (a new one needs no list; what each key means: `about.toml` there)
 - `crates/arena-client/src/weapon_glow/<id>/{blade,fringe}.wesl`, `coil.wesl` for a liquid and `air.wesl` for the few that have cards (both listed in `coat.rs`)
 - `assets/textures/infusions/<id>-{color,data,fringe}.png`, and `<id>-air.png` with cards or as the source of a flipbook sheet
 

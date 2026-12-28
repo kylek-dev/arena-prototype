@@ -1,0 +1,1269 @@
+# The Bloodbinder: Kinbond, Exchanged Hearts and Shoulder the Wound. Colors,
+# shapes and rules of the class: about.toml.
+
+# >>> Bloodbinder threads and links
+# Kinbond: the lasting bond to an ally. A bone-white needle point glints at
+# the fingertip and flies to the ally on an arc, stitching a torn crimson
+# thread behind it; a small knot of blood cinches tight at each end with a
+# white frame, the stitched thread frays away, and only the cord of blood
+# rimmed in the side's colour (`tether`) is left. Each time the bond moves health, a torn crimson
+# pulse runs along it to the unit that gains, a bead landing there.
+[fx.kinbond]
+role = "utility"
+tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
+clip = "cast"
+tether = "blood"
+cast = { flash = ["kb-point", "kb-bead"], flash_ms = 240 }
+projectile = { emit = ["kb-thread", "kb-thread-core", "kb-thread-glint", "kb-needle", "kb-beads"], speed = 24.0, max_flight_ms = 380, arc = 0.6 }
+impact = { emit = ["kb-tied", "kb-tied-core", "kb-tied-glint", "kb-knot-ally", "kb-knot-ally-back", "kb-knot-caster", "kb-glow-ally", "kb-glow-caster", "kb-cinch-ally", "kb-cinch-caster", "kb-knot-drops", "kb-knot-drops-caster"], duration_ms = 1000 }
+trail = { emit = ["kb-pulse", "kb-pulse-core", "kb-pulse-glint", "kb-pulse-drops", "kb-pulse-bead", "kb-pulse-glow"], duration_ms = 500, height = 1.15 }
+
+# The needle point glints at the fingertip, a bead of blood on it.
+[emitters.kb-point]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+life = [0.14, 0.14]
+size = [0.1, 0.26, 0.06]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [5.0, 1.0]
+cover = 0.5
+
+[emitters.kb-bead]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+life = [0.26, 0.26]
+size = [0.1, 0.18, 0.08]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.6, 2.2, 1.0]
+alpha = [1.0, 1.0, 0.0]
+
+# The stitch: a bone needle flies on an arc, a torn crimson thread drawn
+# behind it, sagging, broken near the hand.
+[emitters.kb-thread]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [1.0, 1.0]
+size = [0.14, 0.12, 0.06]
+uv_metres = 1.2
+uv_scroll = [-3.0, 0.0]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [1.0]
+dissolve = [0.2]
+tail_dissolve = 0.5
+wobble = 0.12
+wobble_speed = 2.5
+edge = 1.4
+scroll = [1.0, 2.0]
+tip = 0.15
+
+[emitters.kb-thread-core]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [1.0, 1.0]
+size = [0.06, 0.05, 0.02]
+uv_metres = 0.9
+uv_scroll = [-5.0, 0.0]
+color = ["ember-3", "ember-2"]
+hot = "ember-3"
+brightness = [2.2]
+dissolve = [0.3]
+tail_dissolve = 0.6
+wobble = 0.12
+wobble_speed = 2.5
+cover = 0.45
+scroll = [1.0, 2.0]
+tip = 0.15
+
+[emitters.kb-thread-glint]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [1.0, 1.0]
+size = [0.035, 0.02]
+uv_metres = 0.7
+uv_scroll = [-8.0, 0.0]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.5]
+dissolve = [0.5]
+tail_dissolve = 0.8
+wobble = 0.12
+wobble_speed = 2.5
+cover = 0.4
+scroll = [2.0, 1.0]
+tip = 0.15
+
+[emitters.kb-needle]
+kind = "particles"
+sprite = "spark-streak"
+rate = 140
+direction = "forward"
+cone = 2.0
+life = [0.05, 0.05]
+speed = [8.0, 8.0]
+align = "velocity"
+stretch = 0.07
+size = [0.09, 0.05]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [4.0, 2.0]
+cover = 0.6
+
+[emitters.kb-beads]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+rate = 22
+shape = "sphere"
+radius = 0.05
+direction = "random"
+life = [0.3, 0.4]
+speed = [0.2, 0.6]
+gravity = 10.0
+align = "velocity"
+stretch = 0.05
+size = [0.09, 0.06]
+size_jitter = 0.3
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+# Tied: the stitched thread from hand to chest frays away, a knot cinches at
+# each end with a white frame, a few drops fall from each.
+[emitters.kb-tied]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [0.6, 0.6]
+size = [0.14, 0.12, 0.07]
+uv_metres = 1.2
+uv_scroll = [-3.0, 0.0]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.1, 0.35, 1.0]
+tail_dissolve = 0.35
+wobble = 0.18
+wobble_speed = 2.0
+edge = 1.4
+scroll = [1.0, 2.0]
+pin = true
+
+[emitters.kb-tied-core]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.45, 0.45]
+size = [0.06, 0.05, 0.025]
+uv_metres = 0.9
+uv_scroll = [-5.0, 0.0]
+color = ["ember-3", "ember-2"]
+hot = "ember-3"
+brightness = [2.2]
+dissolve = [0.25, 0.5, 1.0]
+tail_dissolve = 0.6
+wobble = 0.18
+wobble_speed = 2.0
+cover = 0.45
+scroll = [1.0, 2.0]
+pin = true
+
+[emitters.kb-tied-glint]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.3, 0.3]
+size = [0.04, 0.025]
+uv_metres = 0.7
+uv_scroll = [10.0, 0.0]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.5]
+dissolve = [0.4, 0.6, 1.0]
+tail_dissolve = 0.8
+wobble = 0.18
+wobble_speed = 2.0
+cover = 0.4
+scroll = [2.0, 1.0]
+pin = true
+
+[emitters.kb-knot-ally]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "origin"
+pin = true
+life = [0.85, 0.85]
+size = [0.2, 0.62, 0.46, 0.0]
+spin = [2.5, 2.5]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.2, 2.8, 1.8, 1.0]
+edge = 1.6
+offset = [0.0, -0.15, -0.2]
+
+[emitters.kb-knot-ally-back]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "origin"
+pin = true
+life = [0.85, 0.85]
+size = [0.2, 0.62, 0.46, 0.0]
+spin = [2.5, 2.5]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.2, 2.8, 1.8, 1.0]
+edge = 1.6
+offset = [0.0, -0.15, 0.2]
+
+[emitters.kb-knot-caster]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "from"
+pin = true
+life = [0.85, 0.85]
+size = [0.14, 0.38, 0.3, 0.0]
+spin = [2.5, 2.5]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.2, 2.8, 1.8, 1.0]
+edge = 1.6
+offset = [0.0, -0.2, 0.0]
+
+[emitters.kb-glow-ally]
+kind = "sprite"
+sprite = "ember"
+at = "origin"
+pin = true
+delay_ms = 40
+life = [0.85, 0.85]
+size = [0.1, 0.34, 0.24, 0.0]
+spin = [-2.0, -2.0]
+color = ["ember-3"]
+hot = "white"
+brightness = [2.4, 4.0, 2.0, 0.5]
+cover = 0.5
+offset = [0.0, -0.15, -0.24]
+
+[emitters.kb-glow-caster]
+kind = "sprite"
+sprite = "ember"
+at = "from"
+pin = true
+delay_ms = 40
+life = [0.85, 0.85]
+size = [0.08, 0.24, 0.18, 0.0]
+spin = [-2.0, -2.0]
+color = ["ember-3"]
+hot = "white"
+brightness = [2.4, 4.0, 2.0, 0.5]
+cover = 0.5
+offset = [0.0, -0.2, 0.02]
+
+[emitters.kb-cinch-ally]
+kind = "sprite"
+sprite = "flash"
+pin = true
+delay_ms = 60
+life = [0.07, 0.07]
+offset = [0.0, -0.15, -0.28]
+size = [0.45, 0.7]
+color = ["ember-3"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.kb-cinch-caster]
+kind = "sprite"
+sprite = "flash"
+at = "from"
+offset = [0.0, -0.2, 0.0]
+pin = true
+delay_ms = 60
+life = [0.07, 0.07]
+size = [0.35, 0.55]
+color = ["ember-3"]
+hot = "white"
+brightness = [5.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.kb-knot-drops]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+pin = true
+delay_ms = 120
+burst = 5
+shape = "sphere"
+radius = 0.1
+offset = [0.0, -0.15, -0.2]
+direction = "down"
+cone = 40.0
+life = [0.4, 0.55]
+speed = [0.3, 1.0]
+gravity = 11.0
+align = "velocity"
+stretch = 0.05
+size = [0.1, 0.07]
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+[emitters.kb-knot-drops-caster]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "from"
+offset = [0.0, -0.2, 0.0]
+pin = true
+delay_ms = 120
+burst = 4
+shape = "sphere"
+radius = 0.08
+direction = "down"
+cone = 40.0
+life = [0.4, 0.55]
+speed = [0.3, 1.0]
+gravity = 11.0
+align = "velocity"
+stretch = 0.05
+size = [0.09, 0.06]
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+# The bond moves health: a torn crimson pulse runs along the link to the
+# unit that gains, shedding drops, a bead landing at its chest.
+[emitters.kb-pulse]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [0.5, 0.5]
+size = [0.22, 0.17, 0.08]
+uv_metres = 1.2
+uv_scroll = [6.0, 0.0]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.4, 1.0, 0.8, 0.0]
+dissolve = [0.35, 0.1, 0.25, 1.0]
+tail_dissolve = 0.6
+wobble = 0.1
+wobble_speed = 4.0
+edge = 1.4
+scroll = [1.0, 2.0]
+
+[emitters.kb-pulse-core]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.45, 0.45]
+size = [0.09, 0.07, 0.025]
+uv_metres = 0.9
+uv_scroll = [9.0, 0.0]
+color = ["ember-3", "ember-2"]
+hot = "ember-3"
+brightness = [2.2]
+dissolve = [0.4, 0.2, 1.0]
+tail_dissolve = 0.6
+wobble = 0.1
+wobble_speed = 4.0
+cover = 0.45
+scroll = [1.0, 2.0]
+alpha = [0.5, 1.0, 0.0]
+
+[emitters.kb-pulse-glint]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.35, 0.35]
+size = [0.045, 0.03]
+uv_metres = 0.7
+uv_scroll = [14.0, 0.0]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.5]
+dissolve = [0.5, 0.6, 1.0]
+tail_dissolve = 0.8
+wobble = 0.1
+wobble_speed = 4.0
+cover = 0.4
+scroll = [2.0, 1.0]
+
+[emitters.kb-pulse-drops]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "line"
+rate = 40
+emit_ms = 300
+direction = "down"
+cone = 30.0
+life = [0.35, 0.5]
+speed = [0.2, 0.8]
+gravity = 10.0
+align = "velocity"
+stretch = 0.04
+size = [0.15, 0.1]
+size_jitter = 0.5
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+[emitters.kb-pulse-bead]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "to"
+delay_ms = 180
+life = [0.36, 0.36]
+size = [0.16, 0.44, 0.3, 0.0]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.6, 2.8, 1.8, 1.0]
+edge = 1.4
+
+[emitters.kb-pulse-glow]
+kind = "sprite"
+sprite = "ember"
+at = "to"
+delay_ms = 190
+life = [0.32, 0.32]
+size = [0.08, 0.26, 0.0]
+color = ["ember-3"]
+hot = "white"
+brightness = [2.6, 4.0, 1.0]
+cover = 0.5
+
+# Exchanged Hearts: the swap of health with an ally. The fist clenches; a
+# heart of dark blood, beating, is drawn out of each chest; two torn ropes
+# of blood twist across between them, streams of drops running both ways,
+# and each heart sinks into the other's chest with a white frame and a last
+# heavy beat; heavy drops fall from the line. Its trail runs from the unit
+# that lost health to the one that gained it.
+[fx.exchanged-hearts]
+role = "utility"
+tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
+clip = "cast"
+cast = { flash = ["eh-squeeze", "eh-squeeze-glow"], flash_ms = 300, shake = 0.12 }
+trail = { emit = ["eh-out-from", "eh-out-to", "eh-glow-from", "eh-glow-to", "eh-rope-on", "eh-rope-back", "eh-rope-core", "eh-flow-on", "eh-flow-back", "eh-in-from", "eh-in-to", "eh-sink-from", "eh-sink-to", "eh-beat-from", "eh-beat-to", "eh-fall"], duration_ms = 1500, height = 1.2 }
+
+# The fist clenches: a dark wet squeeze at the hand.
+[emitters.eh-squeeze]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+life = [0.28, 0.28]
+size = [0.22, 0.4, 0.28]
+color = ["ember-1", "ember-2"]
+hot = "ember-3"
+brightness = [1.6, 1.2]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.2, 0.8]
+
+[emitters.eh-squeeze-glow]
+kind = "sprite"
+sprite = "ember"
+at = "hand"
+life = [0.25, 0.25]
+size = [0.1, 0.22, 0.05]
+color = ["ember-3"]
+hot = "white"
+brightness = [3.0, 2.0]
+cover = 0.45
+
+# Drawn out: a heart of blood swells out of each chest toward the other,
+# beating twice, a crimson glow throbbing in its heart.
+[emitters.eh-out-from]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "from"
+offset = [0.0, 0.05, 0.35]
+delay_ms = 0
+life = [0.66, 0.66]
+size = [0.3, 1.0, 0.74, 1.08]
+spin = [0.8, 0.8]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 2.6, 1.8, 1.2]
+edge = 1.6
+
+[emitters.eh-out-to]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "to"
+offset = [0.0, 0.05, -0.35]
+delay_ms = 0
+life = [0.66, 0.66]
+size = [0.3, 1.0, 0.74, 1.08]
+spin = [0.8, 0.8]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 2.6, 1.8, 1.2]
+edge = 1.6
+
+[emitters.eh-glow-from]
+kind = "sprite"
+sprite = "ember"
+at = "from"
+offset = [0.0, 0.05, 0.38]
+delay_ms = 0
+life = [0.66, 0.66]
+size = [0.1, 0.42, 0.26, 0.46]
+spin = [-1.5, -1.5]
+color = ["ember-3"]
+hot = "white"
+brightness = [1.8, 3.2, 2.0, 3.4]
+cover = 0.45
+
+[emitters.eh-glow-to]
+kind = "sprite"
+sprite = "ember"
+at = "to"
+offset = [0.0, 0.05, -0.38]
+delay_ms = 0
+life = [0.66, 0.66]
+size = [0.1, 0.42, 0.26, 0.46]
+spin = [-1.5, -1.5]
+color = ["ember-3"]
+hot = "white"
+brightness = [1.8, 3.2, 2.0, 3.4]
+cover = 0.45
+
+# The crossing: two torn ropes of blood twisting round each other between
+# them, one running each way; glowing beads race along one, dark clots along
+# the other.
+[emitters.eh-rope-on]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [0.8, 0.8]
+size = [0.36, 0.32, 0.22]
+uv_metres = 1.2
+uv_scroll = [6.0, 0.0]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 0.9, 0.0]
+dissolve = [0.5, 0.15, 0.3, 1.0]
+tail_dissolve = 0.2
+wobble = 0.4
+wobble_speed = 5.0
+edge = 1.4
+scroll = [1.0, 2.0]
+delay_ms = 250
+
+[emitters.eh-rope-back]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+life = [0.8, 0.8]
+size = [0.28, 0.26, 0.18]
+uv_metres = 1.2
+uv_scroll = [-6.0, 0.0]
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 0.9, 0.0]
+dissolve = [0.5, 0.2, 0.35, 1.0]
+tail_dissolve = 0.2
+wobble = 0.4
+wobble_speed = 6.5
+edge = 1.4
+scroll = [1.0, 2.0]
+delay_ms = 290
+
+[emitters.eh-rope-core]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.7, 0.7]
+size = [0.12, 0.1, 0.06]
+uv_metres = 0.9
+uv_scroll = [10.0, 0.0]
+color = ["ember-3", "ember-2"]
+hot = "ember-3"
+brightness = [3.2]
+dissolve = [0.45, 0.25, 1.0]
+tail_dissolve = 0.6
+wobble = 0.4
+wobble_speed = 5.0
+cover = 0.5
+scroll = [1.0, 2.0]
+delay_ms = 280
+alpha = [0.0, 1.0, 0.0]
+
+[emitters.eh-flow-on]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.12
+delay_ms = 250
+rate = 60
+emit_ms = 500
+direction = "path"
+cone = 10.0
+life = [0.25, 0.35]
+speed = [2.0, 3.0]
+gravity = 2.0
+align = "velocity"
+stretch = 0.06
+size = [0.2, 0.12]
+size_jitter = 0.35
+color = ["ember-3"]
+hot = "ember-3"
+brightness = [2.4, 1.2]
+alpha = [0.0, 1.0, 0.0]
+cover = 0.5
+
+[emitters.eh-flow-back]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.12
+delay_ms = 250
+rate = 70
+emit_ms = 500
+direction = "back"
+cone = 10.0
+life = [0.25, 0.35]
+speed = [1.5, 2.5]
+gravity = 2.0
+align = "velocity"
+stretch = 0.06
+size = [0.26, 0.18]
+size_jitter = 0.35
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [0.0, 1.0, 0.0]
+
+# Sunk in: a heart swells into each chest, white for two frames, one last
+# heavy beat that throws a ring of drops out round each chest; heavy drops
+# fall from the line.
+[emitters.eh-in-from]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "from"
+offset = [0.0, 0.05, 0.2]
+delay_ms = 650
+life = [0.6, 0.6]
+size = [1.08, 0.8, 1.0, 0.0]
+spin = [0.8, 0.8]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 2.6, 1.8, 1.2]
+edge = 1.6
+
+[emitters.eh-in-to]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "to"
+offset = [0.0, 0.05, -0.2]
+delay_ms = 650
+life = [0.6, 0.6]
+size = [1.08, 0.8, 1.0, 0.0]
+spin = [0.8, 0.8]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 2.6, 1.8, 1.2]
+edge = 1.6
+
+[emitters.eh-sink-from]
+kind = "sprite"
+sprite = "flash"
+at = "from"
+offset = [0.0, 0.05, 0.25]
+delay_ms = 700
+life = [0.08, 0.08]
+size = [0.7, 1.0]
+color = ["ember-3"]
+hot = "white"
+brightness = [9.0, 2.0]
+alpha = [1.0, 0.0]
+cover = 0.45
+
+[emitters.eh-sink-to]
+kind = "sprite"
+sprite = "flash"
+at = "to"
+offset = [0.0, 0.05, -0.25]
+delay_ms = 700
+life = [0.08, 0.08]
+size = [0.7, 1.0]
+color = ["ember-3"]
+hot = "white"
+brightness = [9.0, 2.0]
+alpha = [1.0, 0.0]
+cover = 0.45
+
+[emitters.eh-beat-from]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "from"
+delay_ms = 720
+burst = 14
+shape = "ring"
+radius = 0.2
+direction = "out"
+cone = 25.0
+life = [0.4, 0.6]
+speed = [1.5, 3.2]
+drag = 0.8
+gravity = 10.0
+align = "velocity"
+stretch = 0.05
+size = [0.16, 0.1]
+size_jitter = 0.45
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.0]
+
+[emitters.eh-beat-to]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "to"
+delay_ms = 720
+burst = 14
+shape = "ring"
+radius = 0.2
+direction = "out"
+cone = 25.0
+life = [0.4, 0.6]
+speed = [1.5, 3.2]
+drag = 0.8
+gravity = 10.0
+align = "velocity"
+stretch = 0.05
+size = [0.16, 0.1]
+size_jitter = 0.45
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.0]
+
+[emitters.eh-fall]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.15
+delay_ms = 600
+burst = 10
+direction = "down"
+cone = 35.0
+life = [0.45, 0.65]
+speed = [0.3, 1.8]
+gravity = 11.0
+align = "velocity"
+stretch = 0.025
+size = [0.26, 0.18]
+size_jitter = 0.6
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+# Shoulder the Wound: moves up to two harmful effects off an ally onto the
+# Bloodbinder. A fine bone-white line flicks out to the ally (nothing red
+# goes out); dark clots crack loose off the ally's wounds and lift, are
+# reeled back along the line, and land on the Bloodbinder's shoulder and
+# chest as torn dark splashes with one white frame (front and back, the head
+# clear), drops falling; the harm then shows on the Bloodbinder in its own
+# looks.
+[fx.shoulder-the-wound]
+role = "defensive"
+tint = { core = "ember-3", glow = "ember-1", accent = "obsidian-12" }
+clip = "cast"
+projectile = { emit = ["sw-cast-line", "sw-cast-barb"], speed = 30.0, max_flight_ms = 150, arc = 0.1 }
+cast = { flash = ["sw-palm", "sw-land-shoulder", "sw-land-chest", "sw-land-back", "sw-land-flash", "sw-land-flash-back", "sw-land-spray", "sw-tear-thigh", "sw-tear-lip", "sw-tear-split", "sw-gush-thigh", "sw-gush-shoulder", "sw-gush-splat", "sw-land-drops"], flash_ms = 1000 }
+impact = { emit = ["sw-thread-glint", "sw-crust", "sw-crust-low", "sw-lift", "sw-crumbs", "sw-stream", "sw-reel-clots", "sw-reel-pair", "sw-reel-last"], duration_ms = 1200 }
+
+# The cast line: a fine bone-white line flicks out to the ally in two
+# frames, a small pale barb at its end, nothing red going out.
+[emitters.sw-cast-line]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.25, 0.25]
+size = [0.035, 0.025]
+uv_metres = 0.7
+uv_scroll = [-10.0, 0.0]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.5]
+dissolve = [0.25, 0.35, 1.0]
+tail_dissolve = 0.5
+wobble = 0.04
+wobble_speed = 3.0
+cover = 0.4
+scroll = [2.0, 1.0]
+
+[emitters.sw-cast-barb]
+kind = "sprite"
+sprite = "flash"
+life = [0.15, 0.15]
+size = [0.06, 0.09]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.0, 1.5]
+cover = 0.4
+
+# The hand opens; then the taken wounds land on the shoulder and chest as
+# torn dark splashes, one white frame, drops falling.
+[emitters.sw-palm]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+life = [0.3, 0.3]
+size = [0.14, 0.26, 0.2]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 2.0, 1.0]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.sw-land-shoulder]
+kind = "sprite"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+offset = [0.2, 0.3, 0.06]
+delay_ms = 680
+life = [0.6, 0.6]
+size = [0.25, 0.6, 0.56, 0.5]
+spin = [0.6, 0.6]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [2.2, 1.6, 1.2, 0.8]
+alpha = [1.0, 1.0, 0.8, 0.0]
+dissolve = [0.0, 0.1, 0.3, 0.9]
+edge = 1.4
+
+[emitters.sw-land-chest]
+kind = "sprite"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+offset = [-0.05, 0.0, 0.22]
+delay_ms = 710
+life = [0.6, 0.6]
+size = [0.25, 0.6, 0.56, 0.5]
+spin = [0.6, 0.6]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [2.2, 1.6, 1.2, 0.8]
+alpha = [1.0, 1.0, 0.8, 0.0]
+dissolve = [0.0, 0.1, 0.3, 0.9]
+edge = 1.4
+
+[emitters.sw-land-back]
+kind = "sprite"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+offset = [0.12, 0.25, -0.22]
+delay_ms = 700
+life = [0.6, 0.6]
+size = [0.25, 0.6, 0.56, 0.5]
+spin = [-0.6, -0.6]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [2.2, 1.6, 1.2, 0.8]
+alpha = [1.0, 1.0, 0.8, 0.0]
+dissolve = [0.0, 0.1, 0.3, 0.9]
+edge = 1.4
+
+[emitters.sw-land-flash]
+kind = "sprite"
+sprite = "flash"
+at = "chest"
+offset = [0.05, -0.05, 0.3]
+delay_ms = 690
+life = [0.07, 0.07]
+size = [0.3, 0.45]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [5.0, 1.2]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.sw-land-flash-back]
+kind = "sprite"
+sprite = "flash"
+at = "chest"
+offset = [0.12, 0.3, -0.3]
+delay_ms = 690
+life = [0.07, 0.07]
+size = [0.28, 0.42]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [5.0, 1.2]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+[emitters.sw-land-spray]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "chest"
+offset = [0.08, 0.15, 0.0]
+delay_ms = 680
+burst = 14
+shape = "sphere"
+radius = 0.25
+direction = "out"
+life = [0.4, 0.6]
+speed = [0.8, 2.0]
+gravity = 10.0
+spin = [-8.0, 8.0]
+size = [0.14, 0.09]
+size_jitter = 0.5
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.sw-tear-thigh]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.2, 0.78, 0.03]
+delay_ms = 700
+life = [0.9, 0.9]
+size = [0.02, 0.26, 0.2, 0.17]
+spin = [0.5, 0.5]
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [2.6, 2.4, 1.8, 1.6]
+alpha = [1.0, 1.0, 1.0, 0.0]
+edge = 1.8
+
+[emitters.sw-tear-lip]
+kind = "sprite"
+sprite = "ember"
+at = "feet"
+offset = [0.2, 0.78, 0.03]
+delay_ms = 700
+life = [0.9, 0.9]
+size = [0.02, 0.17, 0.12, 0.1]
+spin = [-0.8, -0.8]
+color = ["ember-3"]
+hot = "white"
+brightness = [4.0, 2.8, 2.0, 1.4]
+alpha = [1.0, 1.0, 0.8, 0.0]
+cover = 0.45
+
+[emitters.sw-tear-split]
+kind = "sprite"
+sprite = "crack"
+at = "feet"
+offset = [0.2, 0.78, 0.03]
+align = "upright"
+tilt = 75.0
+delay_ms = 690
+life = [0.22, 0.22]
+size = [0.18, 0.34]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [4.0, 0.5]
+alpha = [1.0, 0.0]
+cover = 0.45
+
+[emitters.sw-gush-thigh]
+kind = "particles"
+sprite = "streak"
+blend = "alpha"
+at = "feet"
+offset = [0.2, 0.78, 0.03]
+delay_ms = 710
+rate = 40
+emit_ms = 650
+shape = "sphere"
+radius = 0.03
+direction = "forward"
+cone = 35.0
+life = [0.35, 0.5]
+speed = [0.5, 1.6]
+gravity = 12.0
+align = "velocity"
+stretch = 0.06
+size = [0.09, 0.06]
+size_jitter = 0.4
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.1]
+alpha = [1.0, 0.9, 0.0]
+
+[emitters.sw-gush-shoulder]
+kind = "particles"
+sprite = "streak"
+blend = "alpha"
+at = "chest"
+offset = [0.2, 0.28, 0.1]
+delay_ms = 690
+rate = 30
+emit_ms = 550
+shape = "sphere"
+radius = 0.03
+direction = "out"
+cone = 40.0
+life = [0.35, 0.5]
+speed = [0.4, 1.3]
+gravity = 12.0
+align = "velocity"
+stretch = 0.06
+size = [0.08, 0.055]
+size_jitter = 0.4
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.1]
+alpha = [1.0, 0.9, 0.0]
+
+[emitters.sw-gush-splat]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+delay_ms = 900
+rate = 10
+emit_ms = 500
+shape = "disc"
+radius = 0.25
+offset = [0.12, 0.02, 0.3]
+align = "ground"
+spin = [-1.0, 1.0]
+life = [0.6, 0.8]
+size = [0.08, 0.2, 0.2]
+size_jitter = 0.5
+color = ["ember-2", "ember-1"]
+hot = "ember-2"
+alpha = [0.9, 0.65, 0.0]
+
+[emitters.sw-land-drops]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.1, 0.0, 0.0]
+delay_ms = 760
+burst = 7
+shape = "sphere"
+radius = 0.25
+direction = "down"
+cone = 30.0
+life = [0.45, 0.6]
+speed = [0.3, 1.2]
+gravity = 11.0
+align = "velocity"
+stretch = 0.04
+size = [0.18, 0.12]
+size_jitter = 0.5
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+
+# Reeled in: only a fine, broken bone-white line, its pattern racing back
+# toward the hand; the dark clots ride it (next part). No red thread.
+[emitters.sw-thread-glint]
+kind = "ribbon"
+sprite = "ribbon-ink"
+life = [0.5, 0.5]
+size = [0.05, 0.03]
+uv_metres = 0.7
+uv_scroll = [-20.0, 0.0]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.5]
+dissolve = [0.45, 0.55, 1.0]
+tail_dissolve = 0.8
+wobble = 0.04
+wobble_speed = 5.0
+cover = 0.4
+scroll = [2.0, 1.0]
+pin = true
+
+# Lifted: dark clots crack loose off the ally's wounds and rise.
+[emitters.sw-crust]
+kind = "mesh"
+mesh = "chunk"
+sprite = "rough-glass"
+blend = "alpha"
+pin = true
+offset = [0.05, 0.0, -0.25]
+life = [0.4, 0.4]
+size = [0.36, 0.42]
+scale = [1.0, 0.8, 0.6]
+turn = 0.3
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.3]
+facet = 1.0
+dissolve = [0.0, 0.2, 1.0]
+crumble = true
+edge = 1.2
+
+[emitters.sw-crust-low]
+kind = "mesh"
+mesh = "chunk"
+sprite = "rough-glass"
+blend = "alpha"
+pin = true
+at = "feet"
+offset = [-0.1, 0.65, -0.22]
+life = [0.4, 0.4]
+size = [0.28, 0.32]
+scale = [0.9, 0.7, 0.6]
+turn = -0.4
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.3]
+facet = 1.0
+dissolve = [0.0, 0.25, 1.0]
+crumble = true
+edge = 1.2
+
+[emitters.sw-lift]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+pin = true
+burst = 12
+shape = "sphere"
+radius = 0.4
+offset = [0.0, -0.15, 0.0]
+direction = "up"
+cone = 50.0
+life = [0.35, 0.5]
+speed = [0.8, 1.8]
+drag = 2.5
+gravity = -0.5
+spin = [-3.0, 3.0]
+size = [0.26, 0.3, 0.2]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+edge = 1.2
+
+[emitters.sw-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+pin = true
+burst = 14
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.4, 0.6]
+speed = [0.5, 1.5]
+gravity = 9.0
+spin = [-8.0, 8.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.3]
+alpha = [1.0, 1.0, 0.0]
+
+# Drawn across: the clots stream back along the thread toward the caster.
+[emitters.sw-stream]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "line"
+radius = 0.08
+delay_ms = 150
+rate = 50
+emit_ms = 280
+direction = "back"
+cone = 8.0
+life = [0.25, 0.35]
+speed = [5.0, 7.0]
+align = "velocity"
+stretch = 0.03
+size = [0.3, 0.2]
+size_jitter = 0.5
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.5]
+alpha = [0.0, 1.0, 0.0]
+
+[emitters.sw-reel-clots]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "sphere"
+radius = 0.22
+delay_ms = 120
+burst = 5
+direction = "back"
+cone = 7.0
+life = [0.4, 0.46]
+speed = [5.6, 6.4]
+spin = [-3.0, 3.0]
+size = [0.34, 0.38, 0.22]
+size_jitter = 0.55
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [0.0, 1.0, 1.0, 0.0]
+edge = 1.2
+
+[emitters.sw-reel-pair]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "sphere"
+radius = 0.1
+delay_ms = 185
+burst = 2
+direction = "back"
+cone = 7.0
+life = [0.4, 0.46]
+speed = [5.6, 6.4]
+spin = [-3.0, 3.0]
+size = [0.22, 0.26, 0.16]
+size_jitter = 0.55
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [0.0, 1.0, 1.0, 0.0]
+edge = 1.2
+
+[emitters.sw-reel-last]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "sphere"
+radius = 0.18
+delay_ms = 250
+burst = 4
+direction = "back"
+cone = 7.0
+life = [0.4, 0.46]
+speed = [5.6, 6.4]
+spin = [-3.0, 3.0]
+size = [0.28, 0.32, 0.2]
+size_jitter = 0.55
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [0.0, 1.0, 1.0, 0.0]
+edge = 1.2
+# <<< Bloodbinder threads and links

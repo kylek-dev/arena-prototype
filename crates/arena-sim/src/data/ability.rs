@@ -264,7 +264,7 @@ pub struct AbilityData {
     pub area: Option<AreaData>,
     /// Its spell visual (ADR 0122; presentation only, the rules never read
     /// it): a key of the client's visuals registry
-    /// (`assets/data/visuals.toml`), in the icon id's form (lowercase words
+    /// (`assets/data/visuals/`), in the icon id's form (lowercase words
     /// joined by hyphens, at most [`MAX_VFX_ID_CHARS`]). Several abilities
     /// may share one. Default none: the client draws its school's default
     /// look.

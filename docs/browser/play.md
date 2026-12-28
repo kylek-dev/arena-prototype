@@ -34,7 +34,7 @@ It compiles only what changed, optimizes nothing across crates (`[profile.quick]
 
 With a quick engine, the game on `npm run dev` takes data files and shaders as they are saved, in the hub and in a match ([ADR 0210](../decisions/0210-saved-data-without-a-build.md)). The Cargo feature behind it, `live-data`, is for development only and is never in the shipped build.
 
-- **At once:** `assets/data/visuals.toml` (weapons' `back`, glows, spell looks), `assets/data/weapon_holds.toml`, `assets/lighting.json`, `assets/hub/look.json` and nearly every shader.
+- **At once:** `assets/data/visuals/` (weapons' `back`, glows, spell looks), `assets/data/weapon_holds.toml`, `assets/lighting.json`, `assets/hub/look.json` and nearly every shader.
 - **After a page reload:** the other data files of the client: sounds, ambience, animation, shadows, culling, loading, the testing zone, the hub's buildings, models and stations, and the arenas' `scene.json`. The page checks the file when it is saved and says so.
 - **Still a build:** Rust, three shaders the ADR names, and everything the rules read (`combat.toml`, the class files, the maps, `town.json`), which the world server needs too.
 

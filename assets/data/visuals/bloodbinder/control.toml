@@ -1,0 +1,997 @@
+# The Bloodbinder: Curdle and Heartseize. Colors, shapes and rules of the
+# class: about.toml.
+
+# >>> Bloodbinder controls
+# Curdle: the interrupt, sharp and at the hands. The fist clenches, a short
+# thick torn lash of blood cracks into the target, and its casting hands
+# burst white for two frames and throw off dark clotted splinters, the cast
+# cut off. A clotted vessel then latches on the hand for the 4 s lockout
+# (the impact plays only on a stopped cast): never still, it swells and
+# shrinks unevenly, its veins flaring crimson on each beat, dark tendrils
+# gripping in, blood pouring and stringing out of it; it crumbles as it
+# ends. No lights.
+[fx.curdle]
+role = "control"
+tint = { core = "obsidian-12", glow = "ember-1", accent = "ember-3" }
+clip = "cast"
+cast = { flash = ["cu-fist-crumbs", "cu-fist-clot", "cu-fist-pinch"], flash_ms = 220 }
+impact = { emit = ["cu-thread", "cu-thread-two", "cu-core", "cu-streaks", "cu-splinters", "cu-spit", "cu-latch", "cu-beat", "cu-veins", "cu-heart", "cu-pour", "cu-string", "cu-grip", "cu-crumble", "cu-crumbs"], duration_ms = 4100, shake = 0.14, hit_pause_ms = 50 }
+
+# The fist closes.
+[emitters.cu-fist-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+burst = 14
+shape = "sphere"
+radius = 0.42
+direction = "in"
+life = [0.12, 0.2]
+speed = [1.6, 3.0]
+spin = [-6.0, 6.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 1.0]
+
+[emitters.cu-fist-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 90
+life = [0.22, 0.22]
+size = [0.14, 0.24, 0.16]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.5, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cu-fist-pinch]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+delay_ms = 110
+life = [0.07, 0.07]
+size = [0.24, 0.12]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.0, 0.6]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+# The lash, and the hands bursting: a white frame, dark clotted splinters
+# thrown off, and the vessel latching on with a swell.
+[emitters.cu-thread]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+life = [0.15, 0.15]
+size = [0.216, 0.312, 0.12]
+uv_metres = 0.9
+wobble = 0.14
+wobble_speed = 3.0
+tail_dissolve = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.25, 0.9]
+edge = 1.4
+
+[emitters.cu-thread-two]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+delay_ms = 20
+life = [0.12, 0.12]
+size = [0.12, 0.168, 0.072]
+uv_metres = 0.6
+wobble = 0.22
+wobble_speed = 4.0
+tail_dissolve = 0.7
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.8, 1.0]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.05, 0.35, 0.95]
+edge = 1.4
+
+[emitters.cu-core]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+delay_ms = 0
+life = [0.07, 0.07]
+size = [0.66, 0.9900000000000001]
+color = ["white"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.cu-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+delay_ms = 0
+life = [0.09, 0.09]
+size = [0.77, 1.375]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.cu-splinters]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+burst = 20
+shape = "sphere"
+radius = 0.12
+direction = "out"
+life = [0.35, 0.55]
+speed = [4.0, 8.0]
+drag = 3.0
+gravity = 8.0
+align = "velocity"
+stretch = 0.08
+size = [0.45, 0.28]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.8, 1.2]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cu-spit]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+burst = 14
+shape = "sphere"
+radius = 0.1
+direction = "out"
+life = [0.3, 0.5]
+speed = [2.5, 5.0]
+gravity = 10.0
+spin = [-6.0, 6.0]
+size = [0.18, 0.1]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.cu-latch]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+delay_ms = 50
+life = [0.5, 0.5]
+size = [0.15, 0.78, 0.5, 0.46]
+spin = [0.2, 1.5]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.6, 2.0, 1.4, 1.2]
+alpha = [1.0, 1.0, 1.0, 0.6]
+edge = 1.4
+
+# The lockout: the vessel latched on the hand for the 4 s, swelling and
+# shrinking, veins flaring on each beat, tendrils gripping in, blood pouring
+# out of it; then it crumbles and falls.
+[emitters.cu-beat]
+kind = "particles"
+sprite = "ember"
+rate = 3.4
+burst = 2
+life = [0.55, 0.8]
+size = [0.26039999999999996, 0.62, 0.434, 0.2356]
+size_jitter = 0.22
+spin = [-0.7, 0.7]
+brightness = [0.8, 1.6, 1.1, 0.7]
+alpha = [0.0, 1.0, 0.95, 0.0]
+dissolve = [0.35, 0.05, 0.12, 0.55]
+edge = 1.6
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+space = "local"
+shape = "sphere"
+radius = 0.031
+delay_ms = 250
+emit_ms = 3350
+color = ["obsidian-1"]
+hot = "ember-3"
+
+[emitters.cu-veins]
+kind = "particles"
+sprite = "crack"
+rate = 2.72
+life = [0.5, 0.7]
+size = [0.31, 0.713, 0.496]
+size_jitter = 0.2
+spin = [-0.4, 0.4]
+brightness = [1.2, 2.6, 0.9]
+alpha = [0.0, 1.0, 0.0]
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+space = "local"
+shape = "sphere"
+radius = 0.031
+delay_ms = 250
+emit_ms = 3350
+color = ["obsidian-1"]
+hot = "ember-3"
+
+[emitters.cu-heart]
+kind = "particles"
+sprite = "glow"
+rate = 2.55
+life = [0.4, 0.55]
+size = [0.124, 0.3844, 0.1488]
+size_jitter = 0.2
+blend = "add"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+space = "local"
+shape = "sphere"
+radius = 0.031
+delay_ms = 250
+emit_ms = 3350
+color = ["ember-3"]
+hot = "white"
+brightness = [0.5, 1.8, 0.3]
+alpha = [0.0, 1.0, 0.0]
+cover = 0.35
+
+[emitters.cu-pour]
+kind = "particles"
+sprite = "ember"
+rate = 9.0
+cone = 25.0
+life = [0.45, 0.7]
+speed = [0.2, 0.7]
+gravity = 9.0
+stretch = 0.035
+size = [0.09, 0.06]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-1"]
+brightness = [1.6, 1.1]
+alpha = [1.0, 1.0, 0.0]
+blend = "alpha"
+at = "hand"
+offset = [0.0, -0.04, -0.12]
+shape = "sphere"
+radius = 0.12
+direction = "down"
+delay_ms = 250
+emit_ms = 3350
+align = "velocity"
+hot = "ember-3"
+
+[emitters.cu-string]
+kind = "particles"
+sprite = "ember"
+rate = 3.6
+cone = 8.0
+life = [0.8, 1.0]
+speed = [0.05, 0.15]
+gravity = 2.2
+stretch = 0.3
+size = [0.05, 0.1, 0.04]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+brightness = [1.4]
+alpha = [0.0, 1.0, 0.9, 0.0]
+dissolve = [0.0, 0.0, 0.3, 0.7]
+edge = 1.2
+blend = "alpha"
+at = "hand"
+offset = [0.0, -0.04, -0.12]
+shape = "sphere"
+radius = 0.12
+direction = "down"
+delay_ms = 250
+emit_ms = 3350
+align = "velocity"
+hot = "ember-3"
+
+[emitters.cu-grip]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+space = "local"
+shape = "sphere"
+radius = 0.4
+direction = "in"
+delay_ms = 250
+emit_ms = 3050
+rate = 5.0
+life = [0.3, 0.4]
+speed = [0.9, 1.3]
+drag = 2.0
+align = "velocity"
+size = [0.26, 0.2, 0.12]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.2]
+alpha = [0.0, 0.95, 0.0]
+dissolve = [0.3, 0.1, 0.6]
+edge = 0.8
+
+[emitters.cu-crumble]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+delay_ms = 3600
+life = [0.4, 0.4]
+size = [0.5, 0.6]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.0, 1.0]
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.cu-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+offset = [0.0, 0.05, -0.12]
+delay_ms = 3600
+burst = 16
+shape = "sphere"
+radius = 0.15
+direction = "down"
+cone = 50.0
+life = [0.35, 0.45]
+speed = [0.3, 1.2]
+gravity = 10.0
+spin = [-6.0, 6.0]
+size = [0.14, 0.08]
+size_jitter = 0.5
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+# <<< Bloodbinder controls
+
+# >>> Bloodbinder heartseize
+# Heartseize: the 3 s stun, blood stopped at the heart. Nothing flies: the
+# Bloodbinder clenches its fist and, on the target, dark clotted fingers
+# snap in round the chest, a ragged thread of blood jerks from the fist to
+# the heart and a black clot bursts up over it with one hard jolt. For the
+# whole stun the clot beats on the chest, far bigger than Curdle's and never
+# still: it swells and sinks unevenly, its crimson vessels flaring and a
+# glow breathing at its heart on each beat, while dark fingers keep
+# clenching in round it and blood pours and strings out of it down the body
+# to splash at the feet. It cracks and falls away as the stun ends. Face
+# clear, no flat panes, no lights (red light turns the floor pink).
+[fx.heartseize]
+role = "control"
+tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
+clip = "cast"
+cast = { flash = ["hs-fist-crumbs", "hs-fist-clot", "hs-fist-pinch"], flash_ms = 260 }
+impact = { emit = ["hs-fingers", "hs-fingers-high", "hs-thread", "hs-thread-two", "hs-close-dark", "hs-seize-clot", "hs-seize-front", "hs-seize-veins", "hs-jolt-flash", "hs-jolt-bend", "hs-spurt", "hs-jolt-crumbs"], duration_ms = 900, shake = 0.28, hit_pause_ms = 60 }
+aura = { emit = ["hs-heart", "hs-heart-two", "hs-heart-back", "hs-heart-back-two", "hs-vessels", "hs-vessels-back", "hs-glow", "hs-glow-back", "hs-churn", "hs-grip", "hs-pour", "hs-string", "hs-splash"] }
+aura_end = { emit = ["hs-break", "hs-break-back", "hs-break-veins", "hs-break-bits", "hs-gush", "hs-break-claws"], duration_ms = 800 }
+
+# The fist closes: dark crumbs drawn into the hand, a pinch of crimson.
+[emitters.hs-fist-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+burst = 18
+shape = "sphere"
+radius = 0.45
+direction = "in"
+life = [0.12, 0.2]
+speed = [1.6, 3.0]
+spin = [-6.0, 6.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 1.0]
+
+[emitters.hs-fist-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 90
+life = [0.22, 0.22]
+size = [0.14, 0.24, 0.16]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.5, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.hs-fist-pinch]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+delay_ms = 110
+life = [0.07, 0.07]
+size = [0.26, 0.14]
+color = ["ember-3"]
+hot = "white"
+brightness = [3.0, 0.6]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+# The seize: dark fingers snap in round the chest, the thread jerks, and the
+# clot bursts up over the heart with one hard jolt, blood spurting from it.
+[emitters.hs-fingers]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+burst = 8
+shape = "ring"
+radius = 0.7
+offset = [0.0, -0.06, 0.0]
+direction = "in"
+cone = 8.0
+life = [0.3, 0.36]
+speed = [6.0, 7.5]
+drag = 14.0
+align = "velocity"
+size = [0.6, 0.48, 0.36]
+size_jitter = 0.2
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.2]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.0, 0.1, 0.6]
+edge = 0.8
+
+[emitters.hs-fingers-high]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+burst = 5
+shape = "ring"
+radius = 0.6
+offset = [0.0, -0.22, 0.0]
+direction = "in"
+cone = 8.0
+life = [0.28, 0.34]
+speed = [5.5, 6.5]
+drag = 14.0
+align = "velocity"
+size = [0.6, 0.5, 0.38]
+size_jitter = 0.2
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.2]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.0, 0.1, 0.6]
+edge = 0.8
+
+[emitters.hs-thread]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+life = [0.15, 0.15]
+size = [0.09, 0.13, 0.06]
+uv_metres = 0.9
+wobble = 0.14
+wobble_speed = 3.0
+tail_dissolve = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.25, 0.9]
+edge = 1.4
+
+[emitters.hs-thread-two]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+delay_ms = 20
+life = [0.12, 0.12]
+size = [0.05, 0.07, 0.03]
+uv_metres = 0.6
+wobble = 0.22
+wobble_speed = 4.0
+tail_dissolve = 0.7
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.8, 1.0]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.05, 0.35, 0.95]
+edge = 1.4
+
+[emitters.hs-close-dark]
+kind = "sprite"
+sprite = "glow"
+blend = "alpha"
+at = "chest"
+life = [0.22, 0.22]
+size = [1.7, 0.9, 0.5]
+color = ["obsidian-1"]
+hot = "obsidian-1"
+alpha = [0.0, 0.6, 0.0]
+
+[emitters.hs-seize-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.0, -0.24]
+delay_ms = 40
+life = [0.3, 0.3]
+size = [0.3, 1.1, 0.9, 0.85]
+spin = [0.5, 2.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.6, 2.2, 1.4, 1.0]
+alpha = [0.0, 1.0, 1.0, 1.0]
+
+[emitters.hs-seize-front]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.0, 0.24]
+delay_ms = 40
+life = [0.3, 0.3]
+size = [0.3, 1.1, 0.9, 0.85]
+spin = [-2.0, -0.5]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.6, 2.2, 1.4, 1.0]
+alpha = [0.0, 1.0, 1.0, 1.0]
+
+[emitters.hs-seize-veins]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.04, -0.3]
+delay_ms = 60
+life = [0.3, 0.3]
+size = [0.4, 1.0, 0.85]
+spin = [0.5, 0.5]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [4.0, 2.6, 1.4]
+alpha = [1.0, 1.0, 0.6]
+
+[emitters.hs-jolt-flash]
+kind = "sprite"
+sprite = "flash"
+at = "chest"
+delay_ms = 80
+life = [0.05, 0.05]
+size = [0.35, 0.6]
+offset = [0.0, 0.12, -0.34]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [3.0, 0.8]
+alpha = [1.0, 0.0]
+cover = 0.3
+
+[emitters.hs-jolt-bend]
+kind = "sprite"
+sprite = "glow"
+blend = "warp"
+at = "chest"
+delay_ms = 80
+life = [0.18, 0.18]
+size = [1.4, 0.5]
+distort = 0.14
+noise_scale = 1.2
+
+[emitters.hs-spurt]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+delay_ms = 90
+burst = 14
+shape = "sphere"
+radius = 0.25
+direction = "out"
+life = [0.45, 0.75]
+speed = [1.0, 2.6]
+drag = 1.2
+gravity = 9.0
+align = "velocity"
+stretch = 0.04
+size = [0.14, 0.09]
+size_jitter = 0.5
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.1]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.hs-jolt-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "chest"
+delay_ms = 90
+burst = 12
+shape = "sphere"
+radius = 0.2
+direction = "out"
+life = [0.45, 0.8]
+speed = [0.6, 2.0]
+drag = 1.5
+gravity = 9.0
+spin = [-8.0, 8.0]
+size = [0.1, 0.06]
+size_jitter = 0.5
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+# The seized heart: a big black clot on the chest, front and back, never
+# still: two beats out of step swell and sink it, its vessels flare and a
+# glow breathes at its heart; dark fingers clench in round it, blood pours
+# and strings out of it down the body and splashes dark at the feet.
+[emitters.hs-heart]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, 0.24]
+life = [1.1, 1.1]
+size = [0.8140000000000001, 1.1880000000000002, 0.924, 0.8140000000000001]
+spin = [0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.5, 1.5, 0.8, 0.5]
+dissolve = [0.1, 0.0, 0.06, 0.1]
+edge = 1.6
+
+[emitters.hs-heart-two]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, 0.26]
+life = [0.73, 0.73]
+size = [0.5940000000000001, 0.5940000000000001, 0.882, 0.5940000000000001]
+spin = [0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.5, 1.5, 0.8, 0.5]
+dissolve = [0.1, 0.0, 0.06, 0.1]
+edge = 1.6
+
+[emitters.hs-heart-back]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, -0.24]
+life = [1.1, 1.1]
+size = [0.8140000000000001, 1.1880000000000002, 0.924, 0.8140000000000001]
+spin = [0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.5, 1.5, 0.8, 0.5]
+dissolve = [0.1, 0.0, 0.06, 0.1]
+edge = 1.6
+
+[emitters.hs-heart-back-two]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, -0.26]
+life = [0.73, 0.73]
+size = [0.5940000000000001, 0.5940000000000001, 0.882, 0.5940000000000001]
+spin = [0.3, 0.3]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.5, 1.5, 0.8, 0.5]
+dissolve = [0.1, 0.0, 0.06, 0.1]
+edge = 1.6
+
+[emitters.hs-vessels]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+at = "chest"
+offset = [0.02, 0.04, 0.28]
+life = [1.1, 1.1]
+size = [0.7360000000000001, 1.104, 0.8280000000000001, 0.7360000000000001]
+spin = [-0.25, -0.25]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.0, 2.4, 1.3, 1.0]
+alpha = [1.0]
+
+[emitters.hs-vessels-back]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+at = "chest"
+offset = [0.02, 0.04, -0.28]
+life = [1.1, 1.1]
+size = [0.7360000000000001, 1.104, 0.8280000000000001, 0.7360000000000001]
+spin = [-0.25, -0.25]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.0, 2.4, 1.3, 1.0]
+alpha = [1.0]
+
+[emitters.hs-glow]
+kind = "sprite"
+sprite = "glow"
+at = "chest"
+offset = [0.0, 0.02, 0.3]
+life = [1.1, 1.1]
+size = [0.28, 0.6, 0.34, 0.28]
+color = ["ember-3"]
+hot = "ember-3"
+brightness = [0.4, 1.5, 0.5, 0.4]
+alpha = [1.0]
+cover = 0.45
+
+[emitters.hs-glow-back]
+kind = "sprite"
+sprite = "glow"
+at = "chest"
+offset = [0.0, 0.02, -0.3]
+life = [1.1, 1.1]
+size = [0.28, 0.6, 0.34, 0.28]
+color = ["ember-3"]
+hot = "ember-3"
+brightness = [0.4, 1.5, 0.5, 0.4]
+alpha = [1.0]
+cover = 0.45
+
+[emitters.hs-churn]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, 0.0]
+space = "local"
+shape = "sphere"
+radius = 0.3
+rate = 4.0
+life = [0.55, 0.8]
+size = [0.3, 0.75, 0.5, 0.25]
+size_jitter = 0.25
+spin = [-0.8, 0.8]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [0.8, 1.6, 1.0, 0.7]
+alpha = [0.0, 1.0, 0.9, 0.0]
+dissolve = [0.35, 0.05, 0.15, 0.6]
+edge = 1.6
+
+[emitters.hs-grip]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.02, 0.0]
+space = "local"
+shape = "ring"
+radius = 0.8
+direction = "in"
+cone = 25.0
+rate = 11.0
+life = [0.32, 0.42]
+speed = [1.3, 1.8]
+drag = 2.5
+align = "velocity"
+size = [0.5, 0.36, 0.2]
+size_jitter = 0.3
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.2]
+alpha = [0.0, 0.95, 0.0]
+dissolve = [0.3, 0.1, 0.6]
+edge = 0.8
+
+[emitters.hs-pour]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.1, 0.0]
+shape = "sphere"
+radius = 0.24
+direction = "down"
+cone = 20.0
+rate = 12.0
+life = [0.5, 0.8]
+speed = [0.2, 0.7]
+gravity = 9.0
+align = "velocity"
+stretch = 0.035
+size = [0.11, 0.07]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.1]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.hs-string]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.12, 0.0]
+shape = "sphere"
+radius = 0.22
+direction = "down"
+cone = 8.0
+rate = 5.0
+life = [0.8, 1.0]
+speed = [0.05, 0.15]
+gravity = 2.2
+align = "velocity"
+stretch = 0.35
+size = [0.08, 0.15, 0.05]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [0.0, 1.0, 0.9, 0.0]
+dissolve = [0.0, 0.0, 0.3, 0.7]
+edge = 1.2
+
+[emitters.hs-splash]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.015, 0.0]
+shape = "disc"
+radius = 0.3
+align = "ground"
+rate = 3.0
+life = [0.9, 1.1]
+spin = [-0.3, 0.3]
+size = [0.12, 0.36, 0.4]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.0]
+alpha = [0.0, 0.9, 0.0]
+
+# The grip lets go: the clot cracks apart, a last gush runs out, the pieces
+# fall.
+[emitters.hs-break]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.1, 0.24]
+life = [0.4, 0.4]
+size = [1.0, 1.1]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.0, 1.0]
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.hs-break-back]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.1, -0.24]
+life = [0.4, 0.4]
+size = [1.0, 1.1]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.0]
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.hs-break-veins]
+kind = "sprite"
+sprite = "crack"
+blend = "alpha"
+at = "chest"
+offset = [0.0, -0.02, -0.3]
+life = [0.25, 0.25]
+size = [0.9, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [3.5, 1.0]
+alpha = [1.0, 0.0]
+
+[emitters.hs-break-bits]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "chest"
+burst = 18
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.45, 0.7]
+speed = [0.5, 1.8]
+gravity = 9.0
+spin = [-8.0, 8.0]
+size = [0.18, 0.1]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.hs-gush]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+burst = 16
+shape = "sphere"
+radius = 0.25
+offset = [0.0, -0.05, 0.0]
+direction = "down"
+cone = 35.0
+life = [0.45, 0.7]
+speed = [0.4, 1.2]
+gravity = 10.0
+align = "velocity"
+stretch = 0.04
+size = [0.13, 0.08]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.5, 1.0]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.hs-break-claws]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "chest"
+burst = 6
+shape = "ring"
+radius = 0.3
+direction = "out"
+life = [0.3, 0.45]
+speed = [0.8, 1.6]
+gravity = 6.0
+align = "velocity"
+size = [0.4, 0.3]
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.3, 0.9]
+edge = 0.8
+# <<< Bloodbinder heartseize

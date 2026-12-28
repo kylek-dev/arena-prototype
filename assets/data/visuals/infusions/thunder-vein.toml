@@ -1,0 +1,179 @@
+# Thunder Vein (epic): a storm cloud of blue, white and faint violet
+# round the steel, lit from inside, and lightning that jumps between it, the
+# blade and the open air. `cards`: six bolts of 24 pieces, jagged paths fixed in the blade's space. `extra`: how
+# far a bolt reaches at least and at most (m, on a dagger; mostly near the
+# least), how often it strikes.
+[glows.glow-thunder-vein]
+tint = { core = "sky-8", glow = "sky-4", accent = "obsidian-3" }
+lean = { toward = "arcane-4", by = 1.0 }
+outer = "sky-3"
+pattern = "storm"
+body = 3.0
+edge = 1.0
+rim = 0.3125
+veil = 1.0
+heart = 4.1895
+grime = 1.0
+halo = 0.0
+halo_width = 0.08
+rag = 1.0
+coat = { light = 4.025, edge = 10.0, relief = 0.0, depth = 0.0, fringe = 4.15, reach = 2.03, tall = 1.584, long = 8.36625, cards = 168, air = 7.025, extra = [0.26, 0.64625, 0.72, 2.0] }
+# In a carving `extra` is how far the current runs along the cracks, how fast
+# it changes and how dark the steel is.
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], air = { cards = 144, light = 5.0, extra = [0.12, 0.32, 0.9, 0.0] }, shed = [{ emit = ["gw-storm-sparks"], fog = true, at = 0.55, spread = 1.0 }, { emit = ["gw-forge-storm"], fog = true, at = 0.55, spread = 0.7 }] }
+cover = 0.4025
+torn = 0.5575
+pulse = [0.52, 4.46]
+dark = 0.0
+trail = { emit = ["gw-storm-wake"], speed = 22.5 }
+light = { brightness = 0.00975, range = 3.97, flicker = 0.155, flicker_rate = 7.05 }
+shed = [{ emit = ["gw-storm-sparks"], fog = true }, { emit = ["gw-thunder-well", "gw-thunder-curl", "gw-thunder-veil", "gw-thunder-flash"], fog = true }]
+
+[emitters.gw-forge-storm]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.07
+direction = "random"
+cone = 35.0
+rate = 13
+life = [0.65, 0.9]
+speed = [0.05, 0.16]
+gravity = 0.0
+drag = 0.5
+align = "upright"
+size = [0.2, 0.3, 0.36]
+size_jitter = 0.4
+color = ["sky-3", "arcane-3", "night-3"]
+hot = "sky-4"
+wash = 0.45
+brightness = [1.1, 1.0, 0.8]
+alpha = [0.0, 0.55, 0.42, 0.0]
+nearer = -0.12
+
+# A scrap of light right behind the point, gone at once.
+[emitters.gw-storm-wake]
+kind = "ribbon"
+sprite = "ribbon-energy"
+offset = [0.0, -0.1, 0.0]
+life = [0.04, 0.04]
+size = [0.05, 0.03, 0.0]
+tip = 0.5
+uv_metres = 0.18
+color = ["glow"]
+hot = "core"
+brightness = [0.5, 0.25, 0.0]
+dissolve = [0.62, 0.74, 0.98]
+noise_scale = 9.0
+tail_dissolve = 0.8
+cover = 0.2
+
+# Sparks spitting off a storm blade.
+[emitters.gw-storm-sparks]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.03
+direction = "random"
+rate = 26
+life = [0.08, 0.3]
+speed = [0.3, 1.6]
+drag = 4.0
+align = "velocity"
+stretch = 0.008
+size = [0.007, 0.003]
+size_jitter = 0.7
+color = ["glow"]
+hot = "core"
+brightness = [9.0, 3.0]
+
+# Thunder Vein: a small thunderhead, blue where the bolts are.
+[emitters.gw-thunder-well]
+kind = "particles"
+sprite = "coal-billow"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 6.5
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.21, 0.29, 0.35]
+size_jitter = 0.4
+color = ["sky-4", "sky-4", "sky-3"]
+hot = "sky-5"
+wash = 0.4
+brightness = [1.2, 1.0, 0.9]
+alpha = [0.0, 0.9, 0.8, 0.0]
+nearer = -0.07
+
+[emitters.gw-thunder-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 8
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.2, 0.28, 0.34]
+size_jitter = 0.4
+color = ["stone-7", "stone-7", "stone-6"]
+hot = "sky-8"
+wash = 0.5
+brightness = [1.6, 1.4, 1.1]
+alpha = [0.0, 0.85, 0.72, 0.0]
+nearer = -0.07
+
+[emitters.gw-thunder-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "random"
+cone = 50.0
+rate = 7.2
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.0
+align = "upright"
+size = [0.19, 0.26, 0.32]
+size_jitter = 0.4
+color = ["arcane-4", "arcane-3", "arcane-3"]
+hot = "arcane-4"
+wash = 0.4
+brightness = [1.3, 1.25, 1.0]
+alpha = [0.0, 0.92, 0.8, 0.0]
+nearer = -0.06
+
+# The storm cloud lit from inside, for a blink.
+[emitters.gw-thunder-flash]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.05
+direction = "random"
+rate = 5
+life = [0.1, 0.22]
+speed = [0.0, 0.03]
+align = "upright"
+size = [0.13, 0.17]
+size_jitter = 0.5
+color = ["sky-5", "arcane-4"]
+hot = "sky-7"
+brightness = [3.0, 1.0]
+alpha = [0.0, 0.7, 0.3, 0.0]
+nearer = -0.05

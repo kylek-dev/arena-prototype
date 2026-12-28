@@ -6,7 +6,7 @@
 //! glow are teal for an anchor of the player's team, ember for the other's
 //! (as the ground decals), and nothing else of it wears either. What shows
 //! through it takes its colours from the look the spell visuals registry
-//! names for its kind (`[anchors]` in assets/data/visuals.toml: the
+//! names for its kind (`[anchors]` in assets/data/visuals/: the
 //! Riftcaller's Tear, violet); a kind without one opens onto black.
 //!
 //! It is cut from the top down and springs open, waits, narrows over its
@@ -41,7 +41,7 @@ use crate::{
 /// The wound's height and the half width of its glass (m), and its gap
 /// above the floor. It stands on its own, on no unit, so it keeps its size
 /// whoever is near: a little taller than the tallest body drawn
-/// (`[body.heights]` in assets/data/visuals.toml, 1.83 m), as a test holds.
+/// (`[body.heights]` in assets/data/visuals/, 1.83 m), as a test holds.
 const HEIGHT: f32 = 1.95;
 const HALF_WIDTH: f32 = 0.26;
 const LIFT: f32 = 0.14;

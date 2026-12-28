@@ -1,6 +1,6 @@
 //! What colour a weapon swing is drawn in. Weapons are to be interchangeable,
 //! so it is never the swing's own say: the weapon in hand names three
-//! swatches (`[weapons.<name>]` in visuals.toml), an infusion on it brings
+//! swatches (`[weapons.<name>]` in assets/data/visuals/), an infusion on it brings
 //! its own `tint` instead (ADR 0150), and a weapon that names none, or an
 //! empty hand, swings in plain steel (`[held].swing`). A swing's look says
 //! only how much of each it uses: `core` the edge, `glow` the body, `accent`

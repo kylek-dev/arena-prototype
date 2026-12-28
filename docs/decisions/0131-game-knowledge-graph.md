@@ -4,7 +4,7 @@ Date: 2026-12-17. **Status: proposed (implemented on `feat/game-graph`; the desi
 
 ## Context
 
-Questions agents keep asking about the game cross many files: which abilities have no look yet, which Meshy tasks made an icon and what they cost, which decisions govern `assets/data/visuals.toml`, what a character kit offers, what a class is still missing. Each answer means reading several TOML and JSON files, the 2,900-line provenance file and the decision records, and the answers drift as the files change. The user wanted one queryable graph, generated from the repository so it never drifts, with no paid services and no language-model extraction.
+Questions agents keep asking about the game cross many files: which abilities have no look yet, which Meshy tasks made an icon and what they cost, which decisions govern `assets/data/visuals/`, what a character kit offers, what a class is still missing. Each answer means reading several TOML and JSON files, the 2,900-line provenance file and the decision records, and the answers drift as the files change. The user wanted one queryable graph, generated from the repository so it never drifts, with no paid services and no language-model extraction.
 
 ## Decision
 
@@ -13,7 +13,7 @@ Questions agents keep asking about the game cross many files: which abilities ha
   - **class files** (`assets/data/classes/*.toml`, the shared abilities in `combat.toml`): classes, abilities with their key numbers (cost, cast time, cooldown, range, school, summed direct damage and healing, effect types), passives, resources, units and anchors, and the references between them;
   - **bot files**: which abilities each bot casts or watches for;
   - **the icon manifest and `assets/icons/spells/`**: icons, painted when both sizes exist;
-  - **`assets/data/visuals.toml`**: looks of both generations (`[vfx.*]` and ADR 0130's `[fx.*]`), their emitters and palette tints, school fallbacks, class swing looks and held weapons, unit looks;
+  - **`assets/data/visuals/`**: looks of both generations (`[vfx.*]` and ADR 0130's `[fx.*]`), their emitters and palette tints, school fallbacks, class swing looks and held weapons, unit looks;
   - **`docs/palette.json`**: swatches;
   - **character kits** (`assets/characters/kits/*/kit.json`): ancestry, body, options by group, regions, sockets, slots, model and licence;
   - **hub models** (`assets/hub/models/models.json`);

@@ -46,7 +46,7 @@ with the faster recipe (2026-12-14). What is implemented:
   `OnBeat` condition (the rule's spell would land on the beat), and a proof
   against the Necromancer in 1v1 and 2v2. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/tidesinger.toml`](../../assets/data/visuals/tidesinger.toml) (its
   Tidesinger section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in the sea's deep blue-green and foam white with pearl highlights (glows
   `cerulean-1`, `stone-1`, `teal-1` under `night-12`, `stone-7`, `teal-5`

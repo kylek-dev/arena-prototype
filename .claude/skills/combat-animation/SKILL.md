@@ -35,7 +35,7 @@ Power is contrast: still, then very fast, then still. A swing that moves at one 
 3. **First look from the game camera, rough.** Time it to the beats and film it before any detail: `--fight` (below), standing and running. Polishing every frame close up first cost two days and was refused in the game.
 4. **Show it in the live Blender** beside the accepted one, same frame numbers, so the user can name frames. One named fault, one repair, nothing else changed.
 5. **Build it into the repo**: `scripts/blender/power_slash.py` is the pattern (guard, wind-up, feet, weight as curves with names), called from `MOVES` in `motion_clips.py`. Compare the clip with the accepted poses, frame by frame.
-6. **The game's share**: wake, stop on contact, kick (`[fx.*]` of the weapon in `visuals.toml`). Set `SwingClip.cut` to the frames of the cut.
+6. **The game's share**: wake, stop on contact, kick (`[fx.*]` of the weapon in `assets/data/visuals/weapons.toml`). Set `SwingClip.cut` to the frames of the cut.
 
 ## Checks before it is shown
 

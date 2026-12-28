@@ -24,7 +24,7 @@
 //! in place of its `assets/arenas/<map>/scene.json`.
 //!
 //! `--vfx-lab <class or look id>` runs the client's VFX lab (ADR 0130): in a
-//! window that reloads assets/data/visuals.toml and assets/vfx/effects.png
+//! window that reloads assets/data/visuals/ and assets/vfx/effects.png
 //! as they change (`]`/`[` step through the looks, Space holds one), or
 //! with `--out sheet.png` offscreen into a contact sheet, one row a look
 //! (`--size` sets each frame, 640x360 by default).

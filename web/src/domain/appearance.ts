@@ -34,7 +34,7 @@ export interface Kit {
   body: string;
   path: string;
   /** Its rest body's lowest sole and bare crown as built (m); the engine scales it to its
-   * race and sex's height (`[body.heights]` in assets/data/visuals.toml). */
+   * race and sex's height (`[body.heights]` in assets/data/visuals/shared.toml). */
   sole: number;
   top: number;
   license: string;
