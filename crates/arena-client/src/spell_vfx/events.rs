@@ -6,7 +6,7 @@ use arena_sim::auras::AuraEffect;
 use arena_sim::spells::{SpellId, SpellType};
 use bevy::prelude::*;
 
-use crate::spell_vfx::effects::{Effects, Flash, Of, Projectile, Streak, push_capped};
+use crate::spell_vfx::effects::{self, Effects, Flash, Of, Projectile, Streak, push_capped};
 use crate::spell_vfx::frame_build::hash;
 use crate::spell_vfx::registry::{Look, Registry};
 use crate::spell_vfx::skin;
@@ -400,6 +400,25 @@ pub(crate) fn on_interrupt(practice: &mut Practice, by: Interrupter, target: usi
     flash(practice, by.actor, by.spell);
     if by.actor != target {
         strike(practice, by.actor, target, by.spell);
+        let stopped = |found: &mut effects::Found| found.interrupted = true;
+        practice.vfx.also(target, by.spell, stopped);
+    }
+}
+
+/// Whether `unit` stands stunned.
+pub(super) fn stunned(unit: &arena_sim::arena::Combatant) -> bool {
+    let controls = unit.auras.controls();
+    controls.has(arena_sim::spells::Control::Stun)
+}
+
+/// An aura leaving `unit` because it broke (`AuraRemoved`): a shield's is
+/// kept for the blow that broke it, which may show it (`impact.more`).
+pub(crate) fn on_broken(practice: &mut Practice, unit: usize, spell: SpellId, effect: u8) {
+    let shield = arena_sim::auras::aura_spec(spell, effect)
+        .is_some_and(|spec| spec.effect == AuraEffect::Shield);
+    if shield {
+        let tick = practice.arena.tick();
+        practice.vfx.note_broken(tick, unit);
     }
 }
 
@@ -908,6 +927,15 @@ pub(super) fn throw(
     if look.parts.impact.is_some() {
         let from = practice.shows(actor).then_some(actor);
         practice.vfx.blow(from, target, Of::Spell(spell), seed);
+        let stunned =
+            practice.arena.fighters().get(target).is_some_and(|unit| {
+                stunned(unit) || unit.health == 0 && practice.vfx.stunned[target]
+            });
+        let shield_broken = practice.vfx.broke(tick, target);
+        practice.vfx.also(target, spell, |found| {
+            found.stunned = stunned;
+            found.shield_broken = shield_broken;
+        });
     }
 }
 

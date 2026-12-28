@@ -121,6 +121,10 @@ pub(super) fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
     for list in [
         look.projectile.as_ref().map(|m| &m.emit),
         look.impact.as_ref().map(|m| &m.emit),
+        look.impact
+            .as_ref()
+            .and_then(|m| m.more.as_ref())
+            .map(|m| &m.emit),
         look.aura.as_ref().map(|m| &m.emit),
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),

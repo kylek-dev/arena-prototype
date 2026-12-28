@@ -36,3 +36,4 @@ What a person tries in the browser, by topic. **A new one goes at the end of its
 | Riftcaller | [scenarios/class-riftcaller.md](scenarios/class-riftcaller.md) | 86, 90–92 |
 | Bloodbinder | [scenarios/class-bloodbinder.md](scenarios/class-bloodbinder.md) | 103, 141–142 |
 | Nightblade | [scenarios/class-nightblade.md](scenarios/class-nightblade.md) | 148 |
+| Gladiator | [scenarios/class-gladiator.md](scenarios/class-gladiator.md) | 154 |

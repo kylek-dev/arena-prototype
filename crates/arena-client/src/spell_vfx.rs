@@ -71,9 +71,9 @@ use effects::push_capped;
 pub(crate) use effects::{Effects, Gesture};
 use events::aura_look;
 pub(crate) use events::{
-    on_applied, on_blow, on_completed, on_despawned, on_dispelled, on_displaced, on_interrupt,
-    on_opened, on_parried, on_refreshed, on_spread, on_struck, on_summoned, on_transferred, purges,
-    push_zap, transfers,
+    on_applied, on_blow, on_broken, on_completed, on_despawned, on_dispelled, on_displaced,
+    on_interrupt, on_opened, on_parried, on_refreshed, on_spread, on_struck, on_summoned,
+    on_transferred, purges, push_zap, transfers,
 };
 pub(crate) use frame_build::circle;
 use frame_build::{aura_seed, borne_salt, ground_seed, on, phase_light, place_seed};

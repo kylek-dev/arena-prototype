@@ -1253,6 +1253,9 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.cast.as_ref().and_then(|m| m.flash.as_deref()),
                 look.projectile.as_ref().map(|m| m.emit.as_slice()),
                 look.impact.as_ref().map(|m| m.emit.as_slice()),
+                (look.impact.as_ref())
+                    .and_then(|m| m.more.as_ref())
+                    .map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
                 look.aura_end.as_ref().map(|m| m.emit.as_slice()),

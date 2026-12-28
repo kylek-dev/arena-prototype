@@ -49,6 +49,9 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Gladiator
 
+Built 2026-12-28 as the last column says (`assets/data/visuals/gladiator/`);
+waits for the user's look. "Draws today" is what each drew before.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Sweeping Cut | 1,800; +15 resource | swept arc 170° | blood and torn cloth leave the victim along the cut; no arc |

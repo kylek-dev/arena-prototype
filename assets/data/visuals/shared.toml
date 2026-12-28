@@ -422,7 +422,10 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               A faint added sprite on WebGL2.
 #
 # and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
-# its `cast` a `shake`.
+# its `cast` a `shake`. An `impact` may draw `more` (ADR 0219): `{ when,
+# emit, shake }`, beside its own when the blow found the one struck
+# "stunned", broke a shield on it ("shield_broken") or stopped its cast
+# ("interrupted"); that `shake` is then used instead.
 
 # Per ability (ADR 0127): the look of the auras its proc lays on the unit
 # that set it off (`to = "Other"`), drawn on that unit instead of the

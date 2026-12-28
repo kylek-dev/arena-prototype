@@ -73,7 +73,7 @@ pub(crate) fn seat(
     // An interrupt lands only on a cast, and draws nothing without one
     // (Unthread): the one struck is of the caster's class, and casting.
     let interrupts = entry.spell.definition().interrupt_lockout_ticks() > 0;
-    let cut = timed(entry.class).filter(|_| interrupts);
+    let cut = timed(entry.class).filter(|_| interrupts && !staging.plain);
     if opened.is_some() {
         classes[1] = entry.class;
     }
@@ -148,7 +148,10 @@ pub(crate) fn seat(
         }
     }
     if !staging.fight {
-        fighters[struck].health = fighters[struck].max_health() / 4;
+        // Low enough for a finisher that asks for a fifth (Decapitate); no
+        // other blow may kill, which would clear what it found.
+        let low = entry.spell.spell().conditions.iter().any(finisher);
+        fighters[struck].health = fighters[struck].max_health() * if low { 3 } else { 5 } / 20;
     }
     fighters[struck].active_cast = cut.map(|spell| {
         let total_ticks = spell.definition().cast_ticks;
@@ -188,6 +191,9 @@ pub(crate) fn seat(
         }])
     {
         fighters[struck].auras = auras;
+    }
+    if !staging.plain {
+        moment(&mut fighters, entry.spell, (caster, struck));
     }
     // A spell on the bond's partner (Threadwalk) finds the caster already
     // bound to its ally by Kinbond, and one that needs its friend low
@@ -313,6 +319,63 @@ pub(crate) fn seat(
         ..start
     };
 }
+
+/// Whether `condition` asks for a target low on health.
+fn finisher(condition: &SpellCondition) -> bool {
+    match condition {
+        SpellCondition::TargetHealthBelow(_) => true,
+        SpellCondition::Any(of) | SpellCondition::All(of) => of.iter().any(finisher),
+        _ => false,
+    }
+}
+
+/// Gives `spell` the moment it does more in: a stun on the one it strikes
+/// (Crowd-Pleaser), a shield there to break (Guardbreaker), or on its caster
+/// the state that empowers it (Vaulting Strike).
+fn moment(
+    fighters: &mut [arena_sim::arena::Combatant],
+    spell: SpellId,
+    (caster, struck): (usize, usize),
+) {
+    let rules = spell.spell();
+    let asks = |wanted: SpellCondition| {
+        let found = |effect: &SpellEffect| matches!(effect, SpellEffect::Conditional { condition, .. } if *condition == wanted);
+        rules.effects.iter().any(found)
+    };
+    let breaks = |effect: &&SpellEffect| matches!(effect, SpellEffect::BreakShields);
+    let mut lay = |on: usize, by: usize, id: &str, amount: u32| {
+        let Some(aura) = SpellId::from_key(id) else {
+            return;
+        };
+        let laid: Vec<Aura> = (0..aura.spell().leaves().len() as u8)
+            .filter_map(|effect| {
+                let spec = arena_sim::auras::aura_spec(aura, effect)?;
+                Some(Aura {
+                    spell: aura,
+                    effect,
+                    caster: by,
+                    remaining_ticks: spec.duration_ticks,
+                    amount,
+                })
+            })
+            .collect();
+        if let Some(auras) = Auras::from_list(&laid) {
+            fighters[on].auras = auras;
+        }
+    };
+    if asks(SpellCondition::TargetIsStunned) {
+        lay(struck, caster, "skull_ringer", 0);
+    }
+    if asks(SpellCondition::Empowered) {
+        lay(caster, caster, "roar_of_the_stands", 0);
+    }
+    if rules.leaves().iter().any(breaks) {
+        lay(struck, struck, SHIELD, 6_000);
+    }
+}
+
+/// The shield a lab enemy holds up for a blow that breaks shields.
+const SHIELD: &str = "clotting_ward";
 
 /// Millimetres from the enemy to where a lab cast opens an anchor.
 pub(super) const BESIDE_MM: i32 = 2_400;

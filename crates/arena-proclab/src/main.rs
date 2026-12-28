@@ -203,6 +203,7 @@ impl Options {
                 "--hair" => options.staging.hair = Some(number(&flag, &value()) as usize),
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
+                "--plain" => options.staging.plain = true,
                 "--hits" => options.staging.hits = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),

@@ -1,0 +1,394 @@
+# >>> Gladiator movement
+
+# Headlong: the weight of the runner. The slab it leaves from breaks, the
+# flagstones crack under each stride, and the dust is thrown back behind it.
+[fx.headlong]
+role = "mobility"
+tint = { core = "sand-8", glow = "obsidian-9", accent = "stone-6" }
+cast = { flash = ["gl-off", "gl-kick", "gl-chips"], flash_ms = 1100, shake = 0.12 }
+trail = { emit = ["gl-crack", "gl-dust", "gl-stones"], duration_ms = 460 }
+
+# The push off.
+[emitters.gl-off]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.03, 0]
+color = ["obsidian-4"]
+hot = "stone-5"
+brightness = [1.0, 0.8, 0.8]
+alpha = [1, 1, 1, 0]
+life = [1.0, 1.0]
+size = [1.5, 1.7, 1.7]
+
+[emitters.gl-kick]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.75, 0.5, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.4
+spin = [-0.6, 0.6]
+at = "feet"
+pin = true
+burst = 9
+direction = "back"
+cone = 50.0
+offset = [0, 0.25, 0]
+life = [0.5, 0.9]
+speed = [2.5, 5]
+drag = 3
+size = [0.4, 1.2]
+
+[emitters.gl-chips]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+at = "feet"
+pin = true
+burst = 6
+direction = "back"
+cone = 50.0
+offset = [0, 0.15, 0]
+life = [0.4, 0.65]
+speed = [2.5, 5]
+size = [0.5, 0.6]
+
+# Each stride.
+[emitters.gl-crack]
+kind = "particles"
+sprite = "crater"
+blend = "alpha"
+at = "feet"
+align = "ground"
+rate = 20.0
+shape = "disc"
+radius = 0.28
+offset = [0, 0.03, 0]
+life = [1.3, 1.7]
+speed = [0, 0]
+size = [0.8, 0.95]
+size_jitter = 0.35
+color = ["obsidian-4"]
+hot = "stone-5"
+brightness = [1.0, 0.8]
+alpha = [1, 1, 0]
+
+[emitters.gl-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.95, 0.7, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.4
+spin = [-0.6, 0.6]
+at = "feet"
+rate = 60.0
+shape = "disc"
+radius = 0.35
+offset = [0, 0.25, -0.2]
+direction = "back"
+cone = 50.0
+life = [0.55, 1.05]
+speed = [1, 3.5]
+drag = 2.5
+size = [0.5, 1.4]
+
+[emitters.gl-stones]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+at = "feet"
+rate = 34.0
+shape = "disc"
+radius = 0.3
+offset = [0, 0.1, 0]
+direction = "up"
+cone = 50.0
+life = [0.4, 0.7]
+speed = [2, 4.5]
+size = [0.45, 0.55]
+
+# Vaulting Strike: a kick of dust where it leaves the ground, its shadow
+# where it will come down, and slabs broken into a crater where it does.
+# During Roar of the Stands the landing also strikes: the floor is thrown up
+# under everyone it hits.
+[fx.vaulting-strike]
+role = "mobility"
+tint = { core = "sand-8", glow = "obsidian-9", accent = "ember-3" }
+cast = { flash = ["gv-kick", "gv-crack", "gv-chips"], flash_ms = 900 }
+trail = { emit = ["gv-fall"], duration_ms = 300 }
+ground = { emit = ["gv-shadow", "gv-tremble"], phases = [1.0, 1.0, 1.0] }
+ground_end = { emit = ["gv-crater", "gv-wave", "gv-slabs"], duration_ms = 1150 }
+impact = { emit = ["gv-floor", "gv-heave", "gv-knock", "gv-blood"], duration_ms = 900, shake = 0.4, hit_pause_ms = 60 }
+
+# Take-off.
+[emitters.gv-kick]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.75, 0.5, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.4
+spin = [-0.6, 0.6]
+at = "feet"
+pin = true
+burst = 12
+shape = "ring"
+radius = 0.3
+direction = "out"
+offset = [0, 0.2, 0]
+life = [0.45, 0.8]
+speed = [2.0, 4.0]
+drag = 3.2
+size = [0.4, 1.1]
+
+[emitters.gv-crack]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.03, 0]
+color = ["obsidian-4"]
+hot = "stone-5"
+brightness = [1.0, 0.8, 0.8]
+alpha = [1, 1, 1, 0]
+life = [0.85, 0.85]
+size = [1.1, 1.25]
+
+[emitters.gv-chips]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+at = "feet"
+pin = true
+burst = 6
+direction = "up"
+cone = 45.0
+offset = [0, 0.1, 0]
+life = [0.35, 0.6]
+speed = [2, 4]
+size = [0.45, 0.5]
+
+# Dust falling off the leap.
+[emitters.gv-fall]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.5, 0]
+size_jitter = 0.4
+at = "feet"
+rate = 26.0
+shape = "sphere"
+radius = 0.2
+direction = "down"
+life = [0.3, 0.55]
+speed = [0.2, 0.8]
+gravity = 2.0
+size = [0.35, 0.7]
+
+# Its shadow, waiting.
+[emitters.gv-shadow]
+kind = "sprite"
+sprite = "glow"
+blend = "alpha"
+align = "ground"
+offset = [0, 0.03, 0]
+life = [5, 5]
+size = [3.4]
+color = ["obsidian-1"]
+hot = "obsidian-1"
+brightness = [0.4]
+alpha = [0.85]
+
+[emitters.gv-tremble]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 9.0
+rate = 16.0
+shape = "disc"
+radius = 1.2
+offset = [0, 0.05, 0]
+direction = "up"
+cone = 20.0
+life = [0.2, 0.35]
+speed = [0.5, 1.2]
+size = [0.25, 0.25]
+
+# The landing.
+[emitters.gv-crater]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+offset = [0, 0.035, 0]
+life = [1.15, 1.15]
+size = [3.0, 3.5, 3.5, 3.5]
+color = ["obsidian-4"]
+hot = "stone-5"
+brightness = [1.1, 0.8, 0.8]
+alpha = [1, 1, 1, 0]
+
+[emitters.gv-wave]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.75, 0.5, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.4
+spin = [-0.6, 0.6]
+burst = 20
+shape = "ring"
+radius = 0.8
+direction = "out"
+offset = [0, 0.28, 0]
+life = [0.55, 1.05]
+speed = [3.5, 6]
+drag = 3.4
+size = [0.6, 1.6]
+
+[emitters.gv-slabs]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+burst = 12
+shape = "ring"
+radius = 0.9
+direction = "up"
+cone = 38.0
+offset = [0, 0.1, 0]
+life = [0.5, 0.95]
+speed = [3, 6]
+size = [0.8, 1.0]
+
+# And under each one it strikes.
+[emitters.gv-floor]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.03, 0]
+color = ["obsidian-4"]
+hot = "stone-5"
+brightness = [1.0, 0.8, 0.8]
+alpha = [1, 1, 1, 0]
+life = [0.88, 0.88]
+size = [1.5, 1.9, 1.9]
+
+[emitters.gv-heave]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+at = "feet"
+burst = 10
+shape = "ring"
+radius = 0.35
+direction = "up"
+cone = 22.0
+life = [0.5, 0.85]
+speed = [4, 7]
+size = [0.7, 0.9]
+
+[emitters.gv-knock]
+kind = "sprite"
+sprite = "flash"
+life = [0.06, 0.06]
+size = [0.6, 1.1]
+color = ["sand-8"]
+hot = "white"
+brightness = [7, 3]
+alpha = [1, 0.2]
+cover = 0.6
+offset = [0, -0.3, -0.2]
+nearer = 0.4
+
+[emitters.gv-blood]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+align = "velocity"
+stretch = 0.05
+size_jitter = 0.45
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.7, 1.3, 1.0]
+alpha = [1, 1, 0]
+dissolve = [0, 0.1, 0.9]
+burst = 12
+direction = "up"
+cone = 70.0
+life = [0.35, 0.6]
+speed = [1.5, 4]
+gravity = 8.0
+size = [0.25, 0.45, 0.25]
+
+# <<< Gladiator movement

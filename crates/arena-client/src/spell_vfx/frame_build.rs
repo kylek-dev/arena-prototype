@@ -68,6 +68,10 @@ pub(crate) fn build(
         }
     }
     note_orders(practice, registry, &shows);
+    for (actor, slot) in practice.vfx.stunned.iter_mut().enumerate() {
+        let unit = practice.arena.fighters().get(actor);
+        *slot = unit.is_some_and(crate::spell_vfx::events::stunned);
+    }
     // The second generation's particles move on before this frame's
     // emitters run; one whose unit is hidden or gone goes (ADR 0130).
     let mut fx = std::mem::take(&mut practice.vfx.fx);
@@ -976,7 +980,18 @@ fn build_rest(
                 seed,
             );
             ctx.origin = point;
-            ctx.path = (point - ctx.forward * 0.5, point);
+            // Along the way it goes: one shoved faces another way.
+            let goal = match motion.goal {
+                arena_sim::forced::MotionGoal::Point(goal) => Some(goal),
+                arena_sim::forced::MotionGoal::Unit { actor, .. } => {
+                    fighters.get(actor).map(|unit| unit.position)
+                }
+            };
+            let way = goal.map_or(Vec3::ZERO, |goal| {
+                let at = fighter.position;
+                Vec3::new((goal.x - at.x) as f32, 0.0, (goal.z - at.z) as f32)
+            });
+            ctx.path = (point - way.normalize_or(ctx.forward) * 0.5, point);
             fx.run(
                 registry,
                 &moments.trail,
@@ -1143,6 +1158,7 @@ fn build_rest(
                     age: (shot.age - flight).min(LANDED) - dt,
                     wait: Some(0.0),
                     began: None,
+                    found: default(),
                 });
             }
             if part.returns {
@@ -1273,6 +1289,7 @@ fn build_rest(
             };
             let mut ctx = on(&struck, impact.unit, unit, At::Chest, colors, impact.seed);
             ctx.scale = impact.scale;
+            let more = moments.more_when.is_some_and(|when| impact.found.has(when));
             // A blow's line is taken once, from where its caster was drawn
             // as it landed: the caster's later steps (or its slipping into
             // hiding) change nothing here.
@@ -1288,7 +1305,12 @@ fn build_rest(
                 // Every weapon swing would shake the view all through a
                 // fight, so only the player's own do.
                 if !matches!(impact.of, Of::Weapon(_)) || impact.actor == own {
-                    Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                    let shake = if more {
+                        moments.more_shake
+                    } else {
+                        moments.impact_shake
+                    };
+                    Effects::shake(shakes, shake * impact.scale, ctx.origin);
                 }
                 if impact.direct && moments.hit_pause > 0.0 {
                     // Its caster too, when it is one the viewer sees.
@@ -1331,6 +1353,15 @@ fn build_rest(
                 (before, impact.age),
                 Run::Once,
             );
+            if more {
+                fx.run(
+                    registry,
+                    &moments.more,
+                    &ctx,
+                    (before, impact.age),
+                    Run::Once,
+                );
+            }
             return true;
         }
         let t = impact.age / life;

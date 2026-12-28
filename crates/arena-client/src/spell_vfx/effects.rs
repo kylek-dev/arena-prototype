@@ -7,6 +7,7 @@ use arena_sim::summons::Order;
 use bevy::prelude::*;
 
 use crate::spell_vfx::fx::Fx;
+use crate::spell_vfx::fx_data::When;
 use crate::spell_vfx::registry::{ClipName, Limits, Look, Registry};
 use crate::spell_vfx::{TRAIL_POINTS, blades, edges, fx, skin};
 /// Shakes kept for one frame; more would add nothing to a full one.
@@ -121,6 +122,26 @@ pub(crate) struct Impact {
     pub(super) wait: Option<f32>,
     /// Where it began, taken on the first frame it is drawn.
     pub(super) began: Option<Began>,
+    /// What it found on `unit`: draws its look's `more` when that asks for it.
+    pub(super) found: Found,
+}
+
+/// What a blow found on the one it struck ([`When`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Found {
+    pub(super) stunned: bool,
+    pub(super) shield_broken: bool,
+    pub(super) interrupted: bool,
+}
+
+impl Found {
+    pub(super) const fn has(self, when: When) -> bool {
+        match when {
+            When::Stunned => self.stunned,
+            When::ShieldBroken => self.shield_broken,
+            When::Interrupted => self.interrupted,
+        }
+    }
 }
 
 impl Impact {
@@ -231,6 +252,11 @@ pub(crate) struct Effects {
     /// each flying to its caster.
     claws: Vec<(u64, usize, usize)>,
     pub(super) completed: Vec<(u64, usize, SpellId)>,
+    /// The units whose absorb shield broke this tick, with the tick.
+    broken: Vec<(u64, usize)>,
+    /// Who was stunned as of the last frame: a blow that kills clears the
+    /// stun it found.
+    pub(super) stunned: Vec<bool>,
     /// This tick's strain jumps (caster, new host, spell, ADR 0116): the
     /// copy's aura draws no cast.
     pub(super) spreads: Vec<Struck>,
@@ -382,6 +408,8 @@ impl Effects {
             glow_wakes: Vec::with_capacity(crate::weapon_glow::TRAILS),
             own: Some(0),
             shakes: Vec::with_capacity(SHAKES),
+            broken: Vec::with_capacity(crate::MAX_ACTORS),
+            stunned: vec![false; crate::MAX_ACTORS],
             spreads: Vec::with_capacity(crate::MAX_ACTORS),
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
@@ -421,6 +449,37 @@ impl Effects {
         self.spreads.retain(|seen| seen.0 == key.0);
         if !self.spreads.contains(&key) {
             push_capped(&mut self.spreads, crate::MAX_ACTORS, key);
+        }
+    }
+
+    /// Notes that a shield on `unit` broke on `tick`; older ticks' are
+    /// forgotten.
+    pub(super) fn note_broken(&mut self, tick: u64, unit: usize) {
+        self.broken.retain(|seen| seen.0 == tick);
+        if !self.broken.contains(&(tick, unit)) {
+            push_capped(&mut self.broken, crate::MAX_ACTORS, (tick, unit));
+        }
+        // A blow told before the shield it broke.
+        for impact in &mut self.impacts {
+            if impact.age == 0.0 && impact.unit == unit && impact.direct {
+                impact.found.shield_broken = true;
+            }
+        }
+    }
+
+    /// Whether a shield on `unit` broke on `tick`.
+    pub(super) fn broke(&self, tick: u64, unit: usize) -> bool {
+        self.broken.contains(&(tick, unit))
+    }
+
+    /// Tells the blow of `spell` on `unit` that has yet to be drawn what
+    /// else it did there, for what is told after the blow itself.
+    pub(super) fn also(&mut self, unit: usize, spell: SpellId, did: impl Fn(&mut Found)) {
+        let last = self.impacts.iter_mut().rev().find(|impact| {
+            impact.age == 0.0 && impact.unit == unit && impact.of == Of::Spell(spell)
+        });
+        if let Some(impact) = last {
+            did(&mut impact.found);
         }
     }
 
@@ -569,6 +628,7 @@ impl Effects {
             age: 0.0,
             wait: None,
             began: None,
+            found: Found::default(),
         });
     }
 
@@ -586,6 +646,7 @@ impl Effects {
             age: 0.0,
             wait: None,
             began: None,
+            found: Found::default(),
         };
         impact.heard(&mut self.moments);
         self.burst(impact);

@@ -43,8 +43,14 @@ as the pilot (2026-12-13). What is implemented:
   ([assets/provenance/icons-gladiator.md](../../assets/provenance/icons-gladiator.md), part 3). Pending human
   review.
 - **Looks** (step e): every ability and the swings have a look of their own
-  in `assets/data/visuals/gladiator.toml`, and the Gladiator alone holds its
+  in `assets/data/visuals/gladiator/`, and the Gladiator alone holds its
   greatsword ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
+  Since 2026-12-28 the 12 abilities that drew a swept arc or a streak show
+  what they do instead: blood, dust, sparks and broken floor on the one
+  struck, no sweep and no glow. Crowd-Pleaser on a stunned target, Guardbreaker
+  on a shield and Pommel Crack on a cast show more, and only then
+  ([ADR 0219](../decisions/0219-a-blow-shows-what-else-it-did.md)). The other
+  7 (the shouts, the stances, the draught, the sand) keep their first looks.
   The clips are placeholders: strikes and swings play the kits' unarmed
   Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template

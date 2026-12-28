@@ -256,6 +256,34 @@ pub(crate) struct ImpactMoment {
     /// cast and turn as ever.
     #[serde(default)]
     pub hit_pause_ms: u32,
+    /// What a direct blow draws beside `emit` when it did more than it
+    /// always does.
+    #[serde(default)]
+    pub more: Option<MoreMoment>,
+}
+
+/// `impact = { more = { when = "stunned", emit = [...], shake = 0.3 } }`:
+/// drawn only on a blow that found what it says (ADR 0219).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MoreMoment {
+    pub when: When,
+    pub emit: Vec<String>,
+    /// How hard the view shakes in place of the impact's own `shake`.
+    #[serde(default)]
+    pub shake: f32,
+}
+
+/// What a blow found on the one it struck.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum When {
+    /// It was stunned (Crowd-Pleaser's heavier blow).
+    Stunned,
+    /// An absorb shield of its broke with the blow (Guardbreaker).
+    ShieldBroken,
+    /// The blow stopped its cast (Pommel Crack).
+    Interrupted,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -1027,6 +1055,10 @@ pub(crate) struct Moments {
     pub looses: bool,
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
+    /// Beside `impact` on a blow that found this, and its shake.
+    pub more: Vec<u16>,
+    pub more_when: Option<When>,
+    pub more_shake: f32,
     pub aura: Vec<u16>,
     /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
     pub still: bool,
@@ -1234,6 +1266,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         .as_ref()
         .map(|c| ids(c.flash.as_deref().unwrap_or(&c.emit)))
         .unwrap_or_default();
+    let more = look.impact.as_ref().and_then(|m| m.more.as_ref());
     Moments {
         role: Some(look.role),
         colors,
@@ -1250,6 +1283,9 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .as_ref()
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
+        more: more.map(|m| ids(&m.emit)).unwrap_or_default(),
+        more_when: more.map(|m| m.when),
+        more_shake: more.map_or(0.0, |m| m.shake),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
         still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
@@ -1798,6 +1834,16 @@ pub(crate) fn check_look(
             MAX_HIT_PAUSE_MS,
         );
         lists.push(("impact.emit", &impact.emit, Some(impact.duration_ms)));
+        if let Some(more) = &impact.more {
+            range(
+                errors,
+                &format!("{at}.impact.more.shake"),
+                more.shake,
+                0.0,
+                1.0,
+            );
+            lists.push(("impact.more.emit", &more.emit, Some(impact.duration_ms)));
+        }
     }
     if let Some(aura) = &look.aura {
         lists.push(("aura.emit", &aura.emit, None));

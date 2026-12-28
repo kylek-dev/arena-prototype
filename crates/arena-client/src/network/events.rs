@@ -1,7 +1,9 @@
 //! What a match's events show: the server's, renumbered for this seat, and
 //! those the player's own prediction already showed.
 
-use arena_protocol::{TickEvent, WireAnchorChange, WireDespawn, WireDisplacement, WireEvent};
+use arena_protocol::{
+    TickEvent, WireAnchorChange, WireAuraRemoval, WireDespawn, WireDisplacement, WireEvent,
+};
 use arena_sim::arena::{Combatant, InterruptReason, Interrupter, Position, RoundResult, Source};
 use arena_sim::spells::SpellId;
 
@@ -60,6 +62,13 @@ pub enum Shown {
     },
     Jumped {
         actor: usize,
+    },
+    /// An aura on `target` broke (`AuraRemoved`): a shield's shows in the
+    /// blow that broke it ([`crate::spell_vfx::on_broken`]).
+    Broken {
+        target: usize,
+        spell: SpellId,
+        effect: u8,
     },
     /// `actor`'s `spell` laid an aura or a control on `target` (or
     /// refreshed one), for its visual (ADR 0122); a stealth aura shows as
@@ -370,6 +379,17 @@ impl Session {
                     z: from[1],
                 },
                 to: Position { x: to[0], z: to[1] },
+            },
+            WireEvent::AuraRemoved {
+                target,
+                spell,
+                effect,
+                reason: WireAuraRemoval::Broken,
+                ..
+            } => Shown::Broken {
+                target: local(target)?,
+                spell: spell.into(),
+                effect,
             },
             WireEvent::Summoned { unit, .. } => Shown::Summoned { unit: local(unit)? },
             WireEvent::Anchor {

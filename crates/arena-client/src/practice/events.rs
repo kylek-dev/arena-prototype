@@ -1,6 +1,6 @@
 //! A practice tick's events as combat text, bolts, effects and log lines.
 
-use arena_sim::arena::{ArenaEvent, Source};
+use arena_sim::arena::{ArenaEvent, AuraRemoval, Source};
 use bevy::prelude::*;
 
 use crate::practice::Practice;
@@ -108,6 +108,13 @@ pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEv
                 aura_caster,
                 aura,
             } => spell_vfx::on_dispelled(practice, (actor, target), spell, (aura_caster, aura)),
+            ArenaEvent::AuraRemoved {
+                target,
+                spell,
+                effect,
+                reason: AuraRemoval::Broken,
+                ..
+            } => spell_vfx::on_broken(practice, target, spell, effect),
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,

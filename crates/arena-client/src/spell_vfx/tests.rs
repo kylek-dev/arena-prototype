@@ -432,7 +432,12 @@ fn a_teleport_streaks_and_a_timed_move_leaves_it_to_the_trail() {
     apply(&mut practice, vec![moved(Displacement::Teleport)]);
     assert_eq!(practice.vfx.streaks.len(), 1);
     assert_eq!(practice.vfx.streaks[0].to, Vec3::new(4.0, 0.0, -2.0));
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    let first = frame(&mut practice, 0.01, 0.0);
+    let told = &practice.vfx.fx;
+    assert!(
+        !first.is_empty() || told.drawn_emitters().count() + told.particles().count() > 0,
+        "the first or the second generation's"
+    );
     let life = registry().look(blink).parts.trail.unwrap().duration_ms as f32 / 1000.0;
     frame(&mut practice, life, 0.5);
     assert!(practice.vfx.streaks.is_empty());
@@ -1109,7 +1114,23 @@ fn turning_arcs_are_capped_a_frame() {
     }
     let layout = practice.arena.layout().clone();
     practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
-    let mut limited = registry().clone();
+    // The whirl of blades itself, in place of the dust its look shows.
+    let mut file: toml::Table = toml::from_str(EMBEDDED).unwrap();
+    let table = |file: &mut toml::Table, key: &str, run: &dyn Fn(&mut toml::Table)| {
+        run(file[key].as_table_mut().unwrap());
+    };
+    table(&mut file, "fx", &|fx| drop(fx.remove("millwheel")));
+    table(&mut file, "emitters", &|all| {
+        all.retain(|id, _| !id.starts_with("gm-"));
+    });
+    let arc = "swing = { arc = 220.0, radius = 1.9, width = 0.45, height = 1.0, tilt = 4.0, spin = -1.6, duration_ms = 300, brightness = 1.8 }";
+    let arc: toml::Value = toml::from_str(arc).unwrap();
+    table(&mut file, "vfx", &|vfx| {
+        vfx.insert("millwheel".into(), arc.clone());
+    });
+    let text = toml::to_string(&file).unwrap();
+    let whirling = Registry::parse(&text, CombatData::embedded()).unwrap();
+    let mut limited = whirling.clone();
     limited.limits.swings = 1;
     let draw = |registry: &Registry, practice: &mut Practice| {
         let mut out = Geometry::default();
@@ -1123,7 +1144,7 @@ fn turning_arcs_are_capped_a_frame() {
         );
         out.positions.len()
     };
-    let both = draw(registry(), &mut practice);
+    let both = draw(&whirling, &mut practice);
     let one = draw(&limited, &mut practice);
     assert!(one > 0 && one * 2 == both, "{one} of {both}");
 }
