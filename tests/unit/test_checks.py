@@ -158,8 +158,8 @@ class ThisRepository(unittest.TestCase):
         chosen = affected.choose(ROOT, tests, self.crates)
         self.assertEqual(sorted(tests), sorted([*chosen.node, *chosen.python, *chosen.vitest]))
 
-    def test_every_crate_is_tested_but_the_lab(self):
-        self.assertEqual({crate.name for crate in self.crates} - set(rust_tests.CRATES), {"arena-proclab"})
+    def test_every_crate_is_tested_but_the_lab_and_the_browser_entry(self):
+        self.assertEqual({crate.name for crate in self.crates} - set(rust_tests.CRATES), {"arena-proclab", "arena-web"})
 
     def test_an_example_in_a_doc_comment_is_found(self):
         with tempfile.TemporaryDirectory(prefix="arena-checks-") as folder:
