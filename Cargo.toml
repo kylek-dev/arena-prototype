@@ -28,11 +28,19 @@ opt-level = "s"
 lto = "thin"
 strip = "debuginfo"
 
-# For trying a change in the browser: the same optimization of each function,
-# but nothing is optimized across crates and only what changed is compiled
-# again (ARENA_WEB_PROFILE=quick). Never shipped.
+# For trying a change in the browser: nothing is optimized across crates and
+# only what changed is compiled again (ARENA_WEB_PROFILE=quick). Never shipped.
+# The dependencies, built once, get the full optimization: it wins back the
+# frame time lost between crates. Without names the module is half the size,
+# so wasm-bindgen reads it sooner; CARGO_PROFILE_QUICK_STRIP=debuginfo keeps
+# them for a readable stack trace.
+# Numbers: docs/research/2026-12-28-compiler-experiments.md.
 [profile.quick]
 inherits = "web"
 lto = "off"
 codegen-units = 256
 incremental = true
+strip = "symbols"
+
+[profile.quick.package."*"]
+opt-level = 3
