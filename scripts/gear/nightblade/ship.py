@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SLOT = {"mask": "head", "mantle": "shoulders", "jacket": "chest", "undershirt": "shirt", "vambraces": "wrists", "wraps": "hands",
         "sash": "waist", "trousers": "legs", "footwear": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm; the mask is small
-TEX = {"undershirt": 1536, "trousers": 1408, "footwear": 1568, "jacket": 1344, "mask": 512}
+TEX = {"undershirt": 1792, "trousers": 1408, "footwear": 1568, "jacket": 1344, "mask": 512}
 BODY = "human-female"
 
 
@@ -50,7 +50,7 @@ def main():
         if not a.no_textures:
             export.pictures(os.path.join(work, "maps"), TEX.get(n, 1024), os.path.join(out, "textures"), slot)
         export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow, os.path.join(out, KIT_ID[BODY], slot + ".glb"),
-                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []))
+                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), getattr(importlib.import_module(n), "TELLS", None))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@ elbow, and a dark channel down its ridge. Rides the forearm whole."""
 from forms import *
 import bracers as _bracers
 
-HIDES = {"shirt": [":2"], "body": ["Body_Forearms with:shirt,hands"]}
+HIDES = {"shirt": [":2"]}
 OUT = 1.45                                       # where the guard looks: her left, a little back
 R = .040
 FACE = .0120

@@ -51,6 +51,12 @@ on the upper arm drives its ridge into the neck and spins with every roll.
 - **A second set, the Nightblade's Hushed Hide** (`scripts/gear/nightblade`, human female only so far): leather and cloth
   from the same kit, its mask leaves the hair free. `cover.py` finds which cloth another piece hides in every moment of
   every clip, so that it need not be drawn; `fit_follow.py` fits the plates' shares and lets the hood give with them.
+- **A lowered hood holds the hair, and weapons lie over it.** The user chose daggers on the back over a flatter hood. A
+  file can carry `tuck`: hair behind the neck is pressed in to a line of heights and depths and ends below the rim. The
+  client makes that copy of each hair mesh once and gives the whole hair back when the chest is hidden, so every
+  hairstyle works. `behind` (38 mm here) is how much farther out weapons on the back stand while the piece is seen. It
+  fades to nothing within 0.12 s of the moment a hand takes or lets go of a weapon, so the draw and stow clips are
+  unchanged and the bare back keeps its pose.
 - **In the game only behind a switch:** `?gear=gladiator` or `?gear=nightblade`, natively `ARENA_GEAR`. No class wears it by itself,
   and it is not in the inventory.
 
@@ -58,10 +64,11 @@ on the upper arm drives its ridge into the neck and spins with every roll.
 
 - No joint is added to the kits and no clip changes; a body without the piece pays nothing.
 - A plate's or strip's motion is plain arithmetic, the same in the client, the gate and the picture tools. The formula is
-  written twice (in `worn_gear.rs` and in `kitpose.py`) and must stay the same. The pendulum is in the client only.
+  written twice (in `worn_gear.rs` and in `kitpose.py`) and must stay the same, as must that of `tuck`. The pendulum is in the client only.
 - The full set draws 46,314 triangles and hides all of the body but 8,824: 55,138 in all, against 39,010 for the same
   woman without armor and with long hair. On an M3 Pro at 1080p six of them cost at most 0.33 ms more a frame. There is
   no lighter version for a distance; these numbers do not ask for one. No weaker computer was measured.
 - The helmet hides every hairstyle. Long hair coming out below it would need hair made for that.
+- As she lands and her head goes back, a few tips of long hair come over the hood for about a tenth of a second.
 - There are no clips for a two-handed sword yet: the Gladiator wears the set in the clips it has.
 - In the dagger draw and stow the forearm passes through the large guard. The clip would have to change, not the armor.
