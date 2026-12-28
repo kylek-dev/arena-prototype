@@ -17,7 +17,7 @@ layout differs.
 
 | File | What it does |
 | --- | --- |
-| `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (CUDA). |
+| `gearlib.py` | Loads bodies, builds the elf **test** body, moves pieces between bodies, poses bodies, renders on the GPU (OptiX, else CUDA). |
 | `helmet_shell.py` | Builds the helmet fit shell outward from the head: the inside surface every helmet must stay outside of, the eye opening where the eyes look out, the face opening and the lowest edge. It fixes fit only; a design's outside shape is free. |
 | `gate.py` | Puts one piece on every body (the transfer below) and runs the checks below; writes `report.json`, `report.md` and the renders, and with `--export DIR` each body's variant as GLB; exits 1 on a failure. |
 | `sheet.py` | Tiles a gate run's renders into `sheet.png` (a row per body) and `compare.png` (the bodies side by side, a row per view). Needs Pillow. |

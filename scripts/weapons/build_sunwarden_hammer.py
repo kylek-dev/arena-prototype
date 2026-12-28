@@ -251,7 +251,7 @@ output = next(n for n in material.node_tree.nodes if n.type == 'OUTPUT_MATERIAL'
 source = shader.inputs['Base Color'].links[0].from_socket
 glowing = material.node_tree.nodes.new('ShaderNodeEmission'); material.node_tree.links.new(source, glowing.inputs[0])
 scene.render.engine = 'CYCLES'; scene.cycles.device = 'CPU'; scene.cycles.samples = 4
-if os.environ.get('KIT_CYCLES_DEVICE') == 'CUDA':
+if os.environ.get('KIT_CYCLES_DEVICE') in ('GPU', 'CUDA', 'OPTIX'):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'finished_kit'))
     from cycles_gpu import use_gpu
     use_gpu(scene, 4)

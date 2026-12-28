@@ -45,17 +45,9 @@ def clean():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
-    prefs = bpy.context.preferences.addons["cycles"].preferences
-    for kind in ("METAL", "OPTIX", "CUDA"):
-        try:
-            prefs.compute_device_type = kind
-        except TypeError:
-            continue
-        prefs.get_devices()
-        for device in prefs.devices:
-            device.use = True
-        scene.cycles.device = "GPU"
-        break
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "finished_kit"))
+    from cycles_gpu import pick_device
+    pick_device(scene)
     scene.render.film_transparent = True
     scene.view_settings.view_transform = "Raw"
     scene.world = bpy.data.worlds.new("w")

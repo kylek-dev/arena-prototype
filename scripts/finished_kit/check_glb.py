@@ -2,7 +2,7 @@
 blender -b --factory-startup -P check_glb.py -- KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--beard r,g,b] [--hair-only]
 --skin, --hair and --beard take a swatch's tint (sRGB, the palette colour divided by the atlas) and apply it the way the game does.
 --hair-only renders just the hairstyle and beard views (each Hair_* and Beard_* node in turn, plus a face preset).
---gpu renders with Cycles on the GPU (CUDA) instead of EEVEE; --height H frames a body H m tall (default 1.81).
+--gpu renders with Cycles on the GPU instead of EEVEE; --height H frames a body H m tall (default 1.81).
 With --hair-only: --head-z Z centres the head views at height Z (default 1.69), --brows NAME shows that brow layer
 (default Natural; None hides them), --views front,side,back,34,top,under picks views (default all, with a Rugged
 three-quarter and front), --frame S is the views' width in metres (default 0.34), --styles Hair_A,Hair_B limits the

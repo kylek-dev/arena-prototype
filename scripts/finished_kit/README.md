@@ -34,8 +34,10 @@ The female body differs from the male in three ways the scripts handle:
   blank skin with a smoothed edge. She has seven hairstyles (below) and no
   beards or stubble (the user's choice).
 
-Set `KIT_CYCLES_DEVICE=CUDA` to run the normal bake on the GPU; the review
-renders take `--gpu` (Cycles on CUDA).
+Set `KIT_CYCLES_DEVICE=GPU` to run the normal bake on the GPU; the review
+renders take `--gpu`. Both use OptiX, or CUDA where OptiX does not start
+(`cycles_gpu.py`; `KIT_CYCLES_DEVICE=CUDA` forces CUDA). In WSL, run
+`scripts/optix-wsl.sh` once, and again after each Windows driver update.
 
 ## What it needs
 
@@ -408,7 +410,7 @@ All take the built GLB, which is what the game loads.
 - `check_glb.py KIT.glb OUT_PREFIX [--no-shadow] [--skin r,g,b] [--hair r,g,b] [--hair-only] [--gpu] [--height H]`:
   structure checks and renders of the body, face, mouth, waist, back and hems.
   `--skin` and `--hair` apply a tint the way the game does; `--hair-only`
-  renders the hairstyles. `--gpu` renders with Cycles on CUDA; `--height`
+  renders the hairstyles. `--gpu` renders with Cycles on the GPU; `--height`
   moves the shots for a body of another height.
 - `clip_sheet.py KIT.glb OUT_DIR [frames] [view] [--gpu]`: frames of every clip.
 - `compare_layout.py REF.glb KIT.glb`: checks two kits share the mesh layout,
