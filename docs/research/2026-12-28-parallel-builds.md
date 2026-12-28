@@ -78,7 +78,7 @@ Tried and dropped:
 
 `farm.sh check|clippy|test|build|run WORKTREE` sends the files as they are (through a private index;
 branch and index stay untouched) or `--head` to the least busy helper that can do it. Observed on the
-bedroom helper: a cold build of both engines came back after 551 s; an uncommitted file arrived; exit
+bedroom helper: a cold build of both engines came back after 551 s; a cold full check (check.sh and both WASM Clippy runs) passed after 35 min; an uncommitted file arrived; exit
 codes came back; a job killed on the helper was sent again and finished; a helper that does not answer
 is skipped; with none left the exit status is 75. A helper that dies during a job (no answer for 5
 minutes) uses the same path but was not tried by switching one off.
