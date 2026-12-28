@@ -24,6 +24,8 @@
 //! snapshot reconciles the guess with the server's state, easing any
 //! correction out over a few frames instead of snapping.
 
+pub(crate) mod receive;
+
 use std::collections::{HashMap, VecDeque};
 
 use arena_protocol::prediction::{InterpDelay, Pacer, Predictor, TickRate};

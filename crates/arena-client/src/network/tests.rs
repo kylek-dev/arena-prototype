@@ -989,7 +989,7 @@ fn one_enemy_down_in_a_team_match_does_not_end_the_round_for_the_hud() {
     assert_eq!(session.phase, Phase::Playing);
     let view = session.view(0.0, 0.0).unwrap();
     assert_eq!(view.result, None);
-    // The HUD's own copy of the arena, in local order, as lib.rs builds it.
+    // The HUD's own copy of the arena, in local order, as publish.rs builds it.
     let hud = Arena::restore(layout(), view.tick, view.fighters, view.result).unwrap();
     assert_eq!(hud.result(), None);
     // Local 1 is enemy actor 0 (down), local 3 is enemy actor 2 (standing).
