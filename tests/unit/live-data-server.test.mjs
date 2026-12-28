@@ -54,19 +54,25 @@ test('sends a saved file whole and once, and only names one of the rules', async
     ws: { send: (message) => sent.push(message) },
   });
   assert.deepEqual(watched, [path.join(root, 'assets/data')], 'the folder, not the files');
-  const settled = () => new Promise((resolve) => setTimeout(resolve, 250));
+  // Files saved together are told in any order, so one at a time here; and
+  // some time more, for what should not have been sent.
+  const settled = async (count) => {
+    for (let tries = 0; sent.length < count && tries < 200; tries += 1) await new Promise((resolve) => setTimeout(resolve, 25));
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  };
   await writeFile(at('visuals.toml'), 'a =');
   watcher.emit('change', at('visuals.toml'));
   await new Promise((resolve) => setTimeout(resolve, 20));
   await writeFile(at('visuals.toml'), 'a = 2');
   watcher.emit('change', at('visuals.toml'));
-  await settled();
+  await settled(1);
   // As Git and many editors save: another file in its place.
   await writeFile(at('new'), 'a = 3');
   await rename(at('new'), at('visuals.toml'));
   watcher.emit('add', at('visuals.toml'));
+  await settled(2);
   watcher.emit('change', at('combat.toml'));
-  await settled();
+  await settled(3);
   assert.deepEqual(sent.map(({ event, data: { ago, ...data } }) => ({ event, ...data })), [
     { event: 'live-data:saved', source: 'assets/data/visuals.toml', text: 'a = 2' },
     { event: 'live-data:saved', source: 'assets/data/visuals.toml', text: 'a = 3' },
