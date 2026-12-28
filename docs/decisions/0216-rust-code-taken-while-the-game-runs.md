@@ -1,6 +1,6 @@
 # ADR 0216: Rust code taken while the game runs
 
-Status: proposed (2026-12-28). It changes no rule, protocol or look, and the shipped game has none of it.
+Status: accepted by the user 2026-12-28 ("merge the live code tool"). It changes no rule, protocol or look, and the shipped game has none of it.
 
 ## Problem
 
