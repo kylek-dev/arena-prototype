@@ -29,6 +29,10 @@ target="${CARGO_TARGET_DIR:-target}"
 live=()
 if [[ "$profile" == quick ]]; then
   live=(--features live-data)
+  # The quick profile drops names; keep them when a readable stack is wanted.
+  if [[ "${ARENA_DEBUG_SYMBOLS:-0}" == 1 ]]; then
+    export CARGO_PROFILE_QUICK_STRIP=debuginfo
+  fi
 fi
 # Two engine builds (ADR 0067): Bevy 0.20 compiles WebGPU and WebGL2 into
 # separate binaries; the page loads the WebGPU one when the browser has an
