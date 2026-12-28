@@ -25,9 +25,15 @@ Build an original browser-first arena combat game. Arena Prototype is a placehol
 
 ## Verification
 
-While working, run only the tests for what you changed, once. Run the full checks that apply once, after the last edit and after any review fixes. Don't re-run passing tests or benchmark unless asked; an edit after the full run needs only the checks it can affect. For hard-to-reproduce bugs and risky changes (protocol, account migrations), check as much as needed.
+While working, run only the tests for what you changed, once: `./scripts/check-changed.sh` picks them and says what it skips. Run the full checks that apply once, after the last edit and after any review fixes. Don't re-run passing tests or benchmark unless asked; an edit after the full run needs only the checks it can affect. For hard-to-reproduce bugs and risky changes (protocol, account migrations), check as much as needed.
 
-The full check for Rust changes is `./scripts/check.sh`. Account tests need PostgreSQL: the script uses `ARENA_TEST_DATABASE_URL` or starts a throwaway `postgres:19.0-alpine` container (Docker required); without either it stops with an error. Run directly with `cargo test`, they skip when the variable is unset, which is not a pass. Add behavioral tests for game rules, exploit boundaries, replay order, and regressions. Use `npm test` (or `npm run test:watch`) for fast, deterministic JavaScript input unit tests. For client changes, also run the WASM Clippy check and build documented in docs/BROWSER.md. E2E and rendered browser validation are performed manually by the user; do not automatically run Playwright as a development or CI gate. Rendering changes require human browser review before merge/release; record its actual status without claiming an unobserved pass. Use `cargo run -p arena-headless` for the scripted scenario.
+The full check for Rust changes is `./scripts/check.sh`; `--wasm` adds both WASM Clippy checks for client changes. Its steps run side by side, logs in `target/check/`. Account tests need PostgreSQL: the script uses `ARENA_TEST_DATABASE_URL` or starts a throwaway `postgres:19.0-alpine` container (Docker required); without either it stops with an error. Run directly with `cargo test`, they skip when the variable is unset, which is not a pass. Add behavioral tests for game rules, exploit boundaries, replay order, and regressions. Use `npm test` (or `npm run test:watch`) for fast, deterministic JavaScript input unit tests. For client changes, also run the WASM Clippy check and build documented in docs/BROWSER.md. E2E and rendered browser validation are performed manually by the user; do not automatically run Playwright as a development or CI gate. Rendering changes require human browser review before merge/release; record its actual status without claiming an unobserved pass. Use `cargo run -p arena-headless` for the scripted scenario.
+
+## Fast builds
+
+- `./scripts/build-quick.sh` (`--both`, `--ui`) builds the page to try a change; never ship it. With `npm run dev`, saved combat and visuals data show without a build (ADR 0210).
+- `./scripts/new-worktree.sh NAME` makes a worktree that starts with compiled dependencies. Prefer it to `git worktree add`.
+- `./scripts/farm.sh check|clippy|test|build WORKTREE` sends heavy CPU work to a helper computer, if any are set up; otherwise run it here through `./scripts/with-lock.sh`.
 
 ## Code graph
 

@@ -41,6 +41,14 @@ Measured over 19 successful runs of each workflow, 2026-12-23 to 28 (median, sec
 
 The first run is slower than today: all caches start empty. A pull request that changes `Cargo.lock` compiles every crate on each push, since it no longer saves its own cache.
 
+## The local check
+
+`scripts/check.sh` also runs its steps side by side, and `scripts/check-changed.sh` only those a change can affect. The steps are one list (`scripts/checks/`), and the same test compares it with the workflows. Measured on a 6-core helper: 303 s before and 89 s after with nothing changed, the latter with both WASM Clippy runs; about 19 min cold, mostly compiling. The Rust tests are the same ones as before.
+
+- The tested crates are built in one command, so they share the union of their features. GitHub still builds them in groups.
+- Doc tests run only if a doc comment has an example; none has today.
+- A hanging web test is reported after 120 s, not 5.
+
 ## Not done
 
 - **A merge queue** would test each pull request with those before it, so nobody updates branches by hand. GitHub offers it only to repositories owned by an organization; this one belongs to a personal account. It needs a (free) organization, the repository moved there, `merge_group` as a trigger in both workflows, and the setting. Each queued pull request then costs one more full run, unless the proof is extended to it.
