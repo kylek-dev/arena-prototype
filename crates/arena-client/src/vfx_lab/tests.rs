@@ -1,4 +1,5 @@
 use arena_sim::arena::ArenaEvent;
+use arena_sim::arena::{ActorInput, CastAction};
 
 use super::*;
 

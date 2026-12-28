@@ -1,4 +1,24 @@
+use crate::weapon_glow::dress::LAMP_OUTER;
+use crate::weapon_glow::motion::LAG_MOST;
+use crate::weapon_glow::part::AURA_SLICES;
+use std::collections::HashSet;
+
+use arena_sim::classes::Class;
+use bevy::asset::RenderAssetUsages;
+use bevy::mesh::{Indices, PrimitiveTopology};
+
 use super::*;
+use crate::Practice;
+use crate::appearance::Desired;
+use crate::held_weapon::Hand;
+use crate::spell_vfx::blades::LONGEST;
+use crate::spell_vfx::fx::Fx;
+use crate::spell_vfx::glows::{AirForm, MAX_STUDS};
+use crate::spell_vfx::registry::Registry;
+use crate::spell_vfx::weapon_tint::GlowShape;
+use crate::weapon_glow::dress::{is_glow, wanted};
+use crate::weapon_glow::motion::{EDGES, flash, lamp_way, struck, studs, swing_speed};
+use crate::weapon_glow::part::{aura_mesh, blade_mesh};
 
 /// A sword along +Y in two meshes, as a model marks it: a grip below
 /// 0.1 m, and its `Glow`, a blade 0.1 to 0.5 m, 4 cm wide (±Z) and 1 cm
@@ -361,7 +381,7 @@ fn crystals_stand_on_both_edges_unevenly_and_lean_toward_the_tip() {
     assert!(high - low > 0.005, "{gaps:?}");
     // A glow with none has none.
     let ember = &registry.glows()[usize::from(registry.glow_named("glow-ember-temper").unwrap())];
-    assert_eq!(super::studs(ember, &part, 7).1, 0);
+    assert_eq!(crate::weapon_glow::motion::studs(ember, &part, 7).1, 0);
 }
 
 /// A storm's light flashes with its bolts, at odd moments and seldom.

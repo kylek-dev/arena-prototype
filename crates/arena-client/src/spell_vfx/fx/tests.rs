@@ -1,4 +1,8 @@
+use crate::spell_vfx::fx::write::FACET_LIGHT;
+
 use super::*;
+use crate::spell_vfx::fx::write::Shape;
+use crate::spell_vfx::fx_data::{Orient, ShapeName};
 use crate::spell_vfx::registry::{EMBEDDED, File};
 
 fn registry() -> &'static Registry {

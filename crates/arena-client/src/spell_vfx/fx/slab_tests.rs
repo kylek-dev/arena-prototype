@@ -1,4 +1,5 @@
 use super::*;
+use bevy::mesh::Indices;
 
 /// The slab keeper shares the effect mesh's vertex layout and index
 /// format, so the two always land in one GPU slab, and the keeper is

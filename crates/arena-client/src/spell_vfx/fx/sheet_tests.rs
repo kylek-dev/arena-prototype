@@ -1,4 +1,9 @@
 use super::*;
+use crate::loading::LayerQueue;
+use crate::spell_vfx::fx::layers::SHEET_LEVELS;
+use crate::spell_vfx::fx::layers::{MipWork, array_of, empty_array, level_bytes, padded};
+use crate::spell_vfx::fx::write::TILED;
+use crate::spell_vfx::fx::write::sheet_cells;
 
 /// An emitter of a sheet `grid` cells a side.
 fn book(grid: u8, fps: f32) -> Emitter {
