@@ -37,7 +37,7 @@ with the faster recipe (2026-12-14). What is implemented:
   Fever and Virulent Load, Bile Needle as its attack and the guide, with
   the recommendations taken on 2026-12-14 (Open questions 1–7).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_plaguedoctor_tests.rs` covers every ability
+  `crates/arena-sim/src/arena/plaguedoctor_tests.rs` covers every ability
   and the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/plaguedoctor.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml)

@@ -28,7 +28,7 @@ with the faster recipe (2026-12-14). What is implemented:
   as its attack and the guide, with the defaults taken while the user
   slept (see Open questions).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_riftcaller_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/riftcaller_tests.rs` covers every ability and
   the slice 1 rules; a scripted headless scenario
   (`crates/arena-headless/src/riftcaller.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/riftcaller.toml`](../../assets/data/bots/riftcaller.toml)

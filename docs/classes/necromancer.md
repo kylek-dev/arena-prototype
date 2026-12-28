@@ -32,7 +32,7 @@ with the faster recipe (2026-12-14). What is implemented:
   decisions of 2026-12-14 (dispel types, Clutching Dead 2.5 s or 3 s,
   Unleash the Starved 50% faster, Weight of Years as written).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_necromancer_tests.rs` covers every ability
+  `crates/arena-sim/src/arena/necromancer_tests.rs` covers every ability
   and the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/necromancer.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml)
