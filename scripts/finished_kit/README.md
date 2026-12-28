@@ -384,7 +384,7 @@ dagger) needs only `weapon_place.py LOW.glb NAME assets/weapons/<id>/<id>.glb
 --length M --grip A,B [--grip-width F]`: it scales, thins the grip and moves it
 into the socket's frame, keeping the normals its normal map was baked against.
 Both hands' sockets share their axes, so one model serves either hand
-(`weapon` and `weapon_left` in `assets/data/visuals.toml`, ADR 0127).
+(`weapon` and `weapon_left` in `assets/data/visuals/weapons.toml`, ADR 0127).
 
 Shared modules: `kitlib.py` (paths, spaces, mesh helpers), `mh.py` (scaffold),
 `rigdata.py` and `skeleton.py` (the kit skeleton for this body), `layout.py`

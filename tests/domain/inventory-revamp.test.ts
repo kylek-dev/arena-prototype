@@ -1,5 +1,4 @@
 import { expect, it } from "vitest";
-import visualsToml from "../../assets/data/visuals.toml?raw";
 import { parseMe, shownName } from "../../web/src/domain/account";
 import {
   arrange,
@@ -24,6 +23,7 @@ import {
   titlePosition,
   type Item,
 } from "../../web/src/domain/rewards";
+import { visuals } from "./visuals";
 
 const item = (id: string, kind: Item["kind"], acquired = 1, name = id) => ({
   id,
@@ -231,8 +231,8 @@ it("looks an item's icon up by its icon field, then its id", () => {
     expect(itemIcon({ id }), id).toBeDefined();
 });
 
-it("draws an infusion's tile in the light visuals.toml gives it", () => {
-  const toml = visualsToml;
+it("draws an infusion's tile in the light its look gives it", () => {
+  const toml = visuals;
   const tints = Object.fromEntries(
     [
       ...toml.matchAll(

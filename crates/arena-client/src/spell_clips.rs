@@ -1,7 +1,7 @@
 //! Spells with a body performance of their own (ADR 0134): a charge, held
 //! while the cast lasts, and a release that strikes as it completes.
 //! Presentation only: which clip a spell asks for is its look's `clip`
-//! (`assets/data/visuals.toml`), and when it plays follows the rules' own
+//! (`assets/data/visuals/`), and when it plays follows the rules' own
 //! casts and completions. `character_animation` drives the clips this picks.
 use arena_sim::{TICKS_PER_SECOND, arena::ActiveCastState};
 

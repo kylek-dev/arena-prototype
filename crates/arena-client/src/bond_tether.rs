@@ -2,7 +2,7 @@
 //! the link's caster while both stand. By default a thin line, teal for the
 //! player's team and ember for the other (as the relay thread and the
 //! ground decals), every link's placeholder. A link spell's look may ask
-//! otherwise (`tether` in its `[fx.*]`, visuals.toml): `hidden` draws
+//! otherwise (`tether` in its `[fx.*]`, assets/data/visuals/): `hidden` draws
 //! nothing, since its own aura shows the bond, faintly edged in the side's
 //! colour (and the plain line when other auras crowd that look off either end, so
 //! a bond is never invisible), `blood` a strand of blood: dark, wet and
@@ -53,7 +53,7 @@ const SWELL: f32 = 0.75;
 /// The edge in the side's colour, a soft band behind the strand: how far it
 /// reaches past the strand's own feather (m), at least so much a metre from
 /// the eye (about a pixel, or it breaks into dashes from afar), and its
-/// opacity next to the blood at a `side_edge` of 1 (visuals.toml).
+/// opacity next to the blood at a `side_edge` of 1 (assets/data/visuals/).
 const RIM: f32 = 0.008;
 const RIM_FAR: f32 = 0.0011;
 const RIM_ALPHA: f32 = 0.9;

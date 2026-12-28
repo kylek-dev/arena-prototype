@@ -16,7 +16,7 @@ pub struct Profile {
     pub(crate) sole: f32,
     pub(crate) top: f32,
     /// Its race and sex, which name how tall it is drawn
-    /// (`[body.heights]` of assets/data/visuals.toml).
+    /// (`[body.heights]` of assets/data/visuals/).
     pub(crate) ancestry: &'static str,
     pub(crate) sex: &'static str,
     pub timing: Timing,

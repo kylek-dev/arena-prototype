@@ -37,14 +37,14 @@ with the faster recipe (2026-12-14). What is implemented:
   Fever and Virulent Load, Bile Needle as its attack and the guide, with
   the recommendations taken on 2026-12-14 (Open questions 1–7).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_plaguedoctor_tests.rs` covers every ability
+  `crates/arena-sim/src/arena/plaguedoctor_tests.rs` covers every ability
   and the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/plaguedoctor.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/plaguedoctor.toml`](../../assets/data/bots/plaguedoctor.toml)
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Necromancer. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (the
+  [`assets/data/visuals/plaguedoctor.toml`](../../assets/data/visuals/plaguedoctor.toml) (the
   PlagueDoctor section): poison in sickly green (pale `leaf` cores over
   deep `leaf` glows, bile yellow `gold-5` for the darts and spores),
   alchemy in amber over green (`gold-4` over `leaf-2`); no brown, none of
@@ -80,7 +80,7 @@ with the faster recipe (2026-12-14). What is implemented:
   and the guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), PlagueDoctor icons). Pending
+  ([assets/provenance/icons-plaguedoctor.md](../../assets/provenance/icons-plaguedoctor.md), PlagueDoctor icons). Pending
   human review.
 
 Not built: the faint 5 m ground ring under infected enemies and the

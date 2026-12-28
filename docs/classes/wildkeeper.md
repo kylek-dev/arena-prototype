@@ -34,7 +34,7 @@ faster recipe. What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Necromancer. The class is playable.
 - **Looks and clips** (step e): every ability and Harry's bite draws a look
-  of its own in [`assets/data/visuals.toml`](../../assets/data/visuals.toml)
+  of its own in [`assets/data/visuals/wildkeeper.toml`](../../assets/data/visuals/wildkeeper.toml)
   (its Wildkeeper section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in the deep woods' colours: a pale lichen (`leaf-6`, `-7`), pollen and
   sap gold (`gold-5`, `-6`) or pale heartwood (`sand-7`) core over a deep
@@ -82,7 +82,7 @@ faster recipe. What is implemented:
   image-to-image (nano-banana-2-1) from prompts written to the style
   brief, with the same three style references as the other classes'
   icons; Trade Ground and Stand Over were remade once from tightened
-  prompts ([assets/README.md](../../assets/README.md), Wildkeeper icons).
+  prompts ([assets/provenance/icons-wildkeeper.md](../../assets/provenance/icons-wildkeeper.md), Wildkeeper icons).
   Pending human review.
 
 Not built: the hound's model (a grey placeholder body at three quarters of

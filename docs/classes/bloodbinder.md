@@ -42,7 +42,7 @@ with the faster recipe (2026-12-14). What is implemented:
   61 (ADR 0113 amended 2026-12-21) an ability with `heals_caster` is
   exempt: Crimson Font heals its caster and gives it a place.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_bloodbinder_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/bloodbinder_tests.rs` covers every ability and
   the slice 1 rules; a scripted headless scenario
   (`crates/arena-headless/src/bloodbinder.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/bloodbinder.toml`](../../assets/data/bots/bloodbinder.toml)
@@ -53,7 +53,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ally-only abilities, Crimson Font and Communion of Blood among them, in
   2v2). The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/bloodbinder/`](../../assets/data/visuals/bloodbinder/) (its
   Bloodbinder section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in crimson and dark garnet with bone-white highlights (`ember-1` to `-3`
   and `ember-6`, `obsidian-12`; never the Sunwarden's orange embers).
@@ -94,7 +94,7 @@ with the faster recipe (2026-12-14). What is implemented:
   and the guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), Bloodbinder icons). Pending
+  ([assets/provenance/icons-bloodbinder.md](../../assets/provenance/icons-bloodbinder.md), Bloodbinder icons). Pending
   human review.
 
 Not built: the Bloodbinder's own clips, a held item, and a HUD tell for
@@ -875,7 +875,7 @@ data and its tests; retuning is a data change.
 ### Slice 3 proposed defaults (2026-12-14, to confirm)
 
 Taken while the user slept, each proposed and for the user to confirm or
-change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+change ([ui-review/class-bloodbinder.md](../ui-review/class-bloodbinder.md) lists where to see them):
 
 - *Palette.* Crimson and dark garnet with bone-white highlights: heals,
   wards and bonds `ember-3` over `ember-1`; the brightest heals and the

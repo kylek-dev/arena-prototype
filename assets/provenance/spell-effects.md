@@ -1,0 +1,100 @@
+# Asset provenance: spell effects
+
+## Spell effect textures and shapes (2026-12-17)
+
+`assets/vfx/sheets.png`, `assets/vfx/effects.png` and `assets/vfx/shapes.glb`:
+the simulated flipbooks, the single sprite layers and the effect meshes of the
+second-generation spell visuals
+([ADR 0130](../../docs/decisions/0130-spell-vfx-v2.md)). Original work; no
+downloaded or third-party assets.
+
+- **Shapes** (`shapes.glb`, SHA-256
+  `9789879f98e3aa5ae704c5cc8c0a6a3740d79a8a168494218275440cd312cb96`):
+  built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
+  (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
+  ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
+  positions, normals and UVs only. Eight broken ones since 2026-12-18, the
+  same way with seeds of their own and flat faces: gap, gap_rim, crystal,
+  blade, splinters, chunk, broken_ring and broken_dome, 60 to 240 triangles.
+  Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
+  170 triangles by `render_told.py`, pour (a sheet that runs out and down)
+  and mat (a floor strip), both from formulas.
+- **Flipbooks** (`sheets.png`, twelve 2048 px sheets stacked (the sixth and seventh are the fog above, the last five the
+  infusions' smokes above), linear data: red heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
+  `a0e348504d9e571c359e9f598af1acf776d81e52fc0131f5c14248793da76426`): `fire-burst`,
+  `fire-lick`, `smoke` and `dust-roll` from our own 3D fluid simulation
+  (`scripts/vfx/fluid.py`, PyTorch 2.7.1 on the GPU, fixed seeds), `shatter`
+  from splinters modelled and rendered by `scripts/vfx/render_shatter.py` in
+  Blender 5.3 (Cycles on the processor, fixed seed); packed by
+  `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
+  card may differ in the last digits, not in the look.
+- **Layers** (`effects.png`, forty-five 512 px layers stacked, linear data: red
+  heat, green erosion, alpha coverage; SHA-256
+  `dd25918c2ffd545866bd105a8830219e6678db339181e1f3c54078d420235dc4`): made by
+  `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
+  fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
+  `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
+  too until later on 2026-12-17; they are simulated now, and their masters
+  are kept only as a record. `rough-glass`, `torn-rim` and `broken-pane`
+  (2026-12-18) are drawn from seeded noise and cracks alone; they were added
+  with `--only rough-glass torn-rim broken-pane`, which keeps every other
+  layer's pixels as they are and needs neither masters nor simulations. `ink`,
+  `ribbon-ink` and `blade-cut` (2026-12-18, the Nightblade's) were drawn and
+  added the same way, and so was `coal-ring` (2026-12-25, the Sunwarden's
+  Slagskin: broken coals raked into a ring; drawn again coarser and hotter the
+  same day, to show from the game's camera). Five layers no look names any more (`flare`, `energy`,
+  `circle`, `burst`, `torn-rim`) were taken out the same day, the
+  others' pixels copied as they were. Thirteen since 2026-12-25, for what a
+  Nightblade's abilities do (`rubble`, `stones`, `crater`, `wound`, `pour`,
+  `gobs`, `cleft`, `scar`, `verdict`, `word`, `crossed`, `reel`, `drag`), are
+  modelled and lit in Blender 5.3 (Cycles, fixed seeds, every shape from
+  seeded noise) by `scripts/vfx/render_told.py`, original work with no
+  downloaded parts, and packed by the same script. The painted ones:
+  - **Made with** Meshy's image editor (`meshy_image_to_image`, model
+    `nano-banana-2-1`, 4 credits each, 16 in all; balance 6,550 before and
+    6,534 after) on 2026-12-17, each from a greyscale render of the
+    script's own procedural layer as its only reference (written by the
+    script's functions to `target/vfx-review/meshy/ref-<name>.png`, 512 px).
+  - Prompts (each ended "Greyscale only, centred, on a pure flat black
+    background, nothing touching the edges, no text, no frame, no other
+    objects", with "vertical" for the crack and "horizontal" for the wisp,
+    and "brightest white at the centre" for the burst):
+    - `smoke`, task `01a282a9-6b31-76df-8a8d-e9602071f1c9`: "Repaint this
+      as a single hand-painted stylized fantasy game effect sprite: a soft
+      billowing smoke puff with visible painterly brush strokes and a few
+      flat tonal steps, like a hand-painted fantasy RPG ability icon."
+    - `burst`, task `01a282a9-7480-72f4-a84e-74d006289e90`: "… a magical
+      impact burst, a bright hot core with sharp painted spikes and flicks
+      radiating out, painterly brush strokes and a few flat tonal steps …"
+    - `wisp`, task `01a282a9-7e6d-7066-a7d2-ef66ad1763a8`: "… one flowing
+      magical wisp, a curved tapering ribbon of light painted with long
+      confident brush strokes, a brighter inner stroke, a few flat tonal
+      steps …"
+    - `crack`, task `01a282a9-87bc-704f-afca-3482091eef11`: "… a jagged
+      glowing crack torn in the air, a vertical seam of light with a few
+      small branches, a bright thin core inside a soft painted glow,
+      painterly brush strokes …"
+  - Masters (1024 px RGB, gitignored) in `assets/vfx/source/`, SHA-256:
+    `smoke.png` `d8c96cf7a24175a3123bc345a2fad9349837fdd2bcc153db581069f19fce7514`,
+    `burst.png` `40f5b1cf8431c81c50be134cfb4107f48156ae2433f4766c4b640c302208383d`,
+    `wisp.png` `32c81b681ec82b6523a37b6104e79b00044fd0377bdf2f512b2b46c813633308`,
+    `crack.png` `6014d2b9c546431458ec69f8b7b7591f61e621ad231cfe1ee32c4882b76500fc`.
+  - Prepared by the script: resized to 512 px, brightness as coverage and
+    its brightest part as heat; colour comes only from palette swatches in
+    `assets/data/visuals/` at draw time.
+- **Style references** for the flipbooks and new layers were pictures the
+  user supplied, kept outside the repository and used only to judge the way
+  light is drawn (fine streaks, solid silhouettes); nothing was copied or
+  traced from them.
+- **Rebuild** (from the repository root; `$PY` a Python with torch, numpy, pyoxipng,
+  opencv and pillow; heavy steps under `scripts/with-lock.sh`):
+  `$PY scripts/vfx/make_flipbooks.py --sim fire-burst fire-lick smoke dust-roll`,
+  `$PY scripts/vfx/layer_fluids.py`,
+  `blender -b --factory-startup -P scripts/vfx/render_shatter.py`,
+  `$PY scripts/vfx/make_flipbooks.py --pack`,
+  `$PY scripts/vfx/make_effect_textures.py`, then
+  `$PY scripts/vfx/check_sheets.py`.
+- **Status:** shapes and the sixteen older layer names in use for the
+  Riftcaller pilot; the flipbooks and new layers drawn by Sundering Lance,
+  Rift Bolt and Fold Shut, whose looks the user approved on 2026-12-18.
+  WebGL2 not yet reviewed.

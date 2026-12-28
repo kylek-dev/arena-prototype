@@ -217,7 +217,7 @@ use them through `trims` and `decals` in `BUILDINGS`.
 ### Models from Meshy
 
 1. Save the download (the textured full mesh, not a remeshed one) under
-   `assets/hub/source/meshy/`, and record it in `assets/README.md`.
+   `assets/hub/source/meshy/`, and record it in `assets/provenance/hub-and-maps.md`.
 2. Add its recipe to `MODELS` in `build_hub_models.py`: its size (`"fit":
    ("up", height)` or `("across", width)`), `"decimate"` to so many triangles,
    `"front": "half"` for a prop placed by its middle, `"occlusion"`. If the

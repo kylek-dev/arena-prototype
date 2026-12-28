@@ -9,7 +9,7 @@ How the Riftcaller's 23 looks went from "basic, cartoony" to "INSANE i love it" 
 
 - `references/taste.md`: what they praised, what they refused and why. **Read it before designing anything.**
 - `references/whole-class.md`: running a class from start to finish alone, with the Nightblade's brief.
-- ADR 0130 (looks, emitters, the lab), 0132 (covering glow, ribbons, sheets, lights, the rough kit, openings and endings), 0133 (shake), 0134 (body performances). The format's reference is the comment at the top of `assets/data/visuals.toml`.
+- ADR 0130 (looks, emitters, the lab), 0132 (covering glow, ribbons, sheets, lights, the rough kit, openings and endings), 0133 (shake), 0134 (body performances). The format's reference is the comments in `assets/data/visuals/shared.toml` (looks at the top, emitters below the shared looks).
 
 ## One spell, start to finish
 
@@ -25,9 +25,9 @@ Before numbers, write: **silhouette** (nameable in three words, unlike any other
 
 Tune in a small Python source and let the tool write the TOML:
 
-    python3 scripts/vfx/write_looks.py <scratchpad>/<group>.py [--visuals TRIAL.toml]
+    python3 scripts/vfx/write_looks.py <scratchpad>/<group>.py [--part nightblade/blades.toml] [--visuals TRIAL-FOLDER]
 
-Its docstring shows the form. One group is one marked block, so agents on different groups do not collide; give emitters a short prefix of the spell (`tc-cut`). It takes the old look out and refuses an emitter nobody uses, as the client does. Copy a good part from an approved look and change it, rather than inventing one: search `visuals.toml` for the Riftcaller's blocks.
+Its docstring shows the form. One group is one marked block in one file of `assets/data/visuals/` (`--part`, needed for a new group; a new file is fine), so agents on different groups do not collide; give emitters a short prefix of the spell (`tc-cut`). It takes the old look out and refuses an emitter nobody uses, as the client does. Copy a good part from an approved look and change it, rather than inventing one: look in `assets/data/visuals/riftcaller/`.
 
 ### 4. Film it
 
@@ -36,7 +36,7 @@ Its docstring shows the form. One group is one marked block, so agents on differ
     uv run --no-project --with pillow==12.3.0 --with numpy==2.2.6 \
       python scripts/vfx/film_sheet.py OUT.jpg target/vfx-review/film/LOOK-game ... 
 
-About 13 s a film, one at a time (it takes the machine's lock itself). `--foe` films it as an enemy's. Trial looks: `ARENA_VISUALS=FILE`. The text file beside the frames gives the times of cast, release and impact. Crops for `--crop`: game `400,0,1180,520`, impact `100,0,1200,720`, close `150,60,1000,600`. Then **look at the sheet** with Read: the game camera first, uncropped at `--width 1280`, because that is what a player sees.
+About 13 s a film, one at a time (it takes the machine's lock itself). `--foe` films it as an enemy's. Trial looks: `ARENA_VISUALS=FOLDER` (a changed copy of `assets/data/visuals/`). The text file beside the frames gives the times of cast, release and impact. Crops for `--crop`: game `400,0,1180,520`, impact `100,0,1200,720`, close `150,60,1000,600`. Then **look at the sheet** with Read: the game camera first, uncropped at `--width 1280`, because that is what a player sees.
 
 If the film shows nothing, the cast was refused: the test `the_lab_stands_a_caster_where_each_of_its_spells_is_allowed` (`vfx_lab.rs`) names spell and reason; add your class to its list.
 
@@ -74,7 +74,7 @@ Anything that lasts needs `aura_end` or `ground_end` (broken pieces, ≤1.2 s) a
 
 - Tests beside the old ones in `crates/arena-client/src/spell_vfx/tests.rs`. Tests that name parts of the old `[vfx.*]` looks must be rewritten to check the same promise on the new look, never deleted.
 - Once, after the last edit: `./scripts/check.sh` (it includes the client tests; while working, run only the `spell_vfx` ones), then the WASM Clippy for WebGL2 and WebGPU and `./scripts/build-web.sh`, `npm run build`, each under `scripts/with-lock.sh`.
-- Update the class's doc, `docs/UI-REVIEW.md` and the browser scenario in `docs/BROWSER.md`.
+- Update the class's doc, `docs/ui-review/class-<class>.md` and the browser scenario in `docs/scenarios/class-<class>.md`.
 - Cost, for a spell with many parts: `arena-proclab --bench`.
 - Copy the finished films' sheets to `~/dev/pitborn-gen/vfx-approved/` only **after the user approves**. That folder is the standard; a draft in it lowers the bar for every later class.
 

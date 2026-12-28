@@ -33,7 +33,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Tithe shielding allies only (never the Sunwarden, so nothing in 1v1),
   Anvilfall's stun 3 s (from 4 s) and Slagskin's reduction halved to 25%.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_sunwarden_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/sunwarden_tests.rs` covers every ability and
   the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/sunwarden.rs`) uses all 22 abilities.
 - **Bots** (step c): [`assets/data/bots/sunwarden.toml`](../../assets/data/bots/sunwarden.toml)
@@ -42,7 +42,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Nightblade. The class is playable.
 - **Looks and clips** (step e): every ability, both passives and the
   hammer swings draw a look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (hot-iron
+  [`assets/data/visuals/sunwarden.toml`](../../assets/data/visuals/sunwarden.toml) (hot-iron
   hammer arcs, cold-iron chain throws with an orange edge, white-heat and
   gold Radiant arts, a molten glow for Molten Vigil, Sun Tithe's thread
   to the shielded ally, White Heat's white hammer glow); hammer blows and
@@ -66,7 +66,7 @@ with the faster recipe (2026-12-13). What is implemented:
   Tithe and the class emblem (an anvil under a plume of sunfire), which the
   class picker and the guide header show. Thirteen were made with `agy` and
   thirteen by the user in the Gemini web app, all from prompts written to
-  the style brief ([assets/README.md](../../assets/README.md), Sunwarden
+  the style brief ([assets/provenance/icons-sunwarden.md](../../assets/provenance/icons-sunwarden.md), Sunwarden
   icons). Pending human review.
 
 Not built: a hammer and chain model (the Sunwarden is empty-handed) and

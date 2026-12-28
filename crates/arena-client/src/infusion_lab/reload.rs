@@ -306,7 +306,11 @@ impl Looks {
             return Ok(None);
         }
         let registry = if let Some(edits) = edited(&self.text, text) {
-            self.apply(&edits)?
+            // Read alone, it cannot say in which file and line it is wrong.
+            self.apply(&edits).map_err(|errors| {
+                let whole = Registry::parse(text, CombatData::embedded());
+                whole.err().unwrap_or(errors)
+            })?
         } else {
             let registry = Registry::parse(text, CombatData::embedded())?;
             self.emitters = None;
@@ -768,7 +772,9 @@ mod tests {
         assert!(alone.emitters() != Registry::embedded().emitters());
         assert_eq!(alone.glows(), whole.glows());
         // A bad one is refused, and the last good one stays.
-        assert!(looks.read(&with("-1.0")).is_err());
+        let errors = looks.read(&with("-1.0")).unwrap_err();
+        let file = "assets/data/visuals/infusions/thunder-vein.toml:";
+        assert!(errors.iter().all(|e| e.starts_with(file)), "{errors:?}");
         assert_eq!(looks.emitters.unwrap()["gw-thunder-well"].rate, 3.25);
     }
 

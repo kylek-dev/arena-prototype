@@ -82,4 +82,4 @@ After `npm ci` and one complete `./scripts/build-web.sh`, use `npm run dev` for 
 
 `npm run format` writes normal multi-line formatting; `format:check`, `typecheck`, `lint`, `test` and `build` are frontend gates. `test:watch` watches both Node input and Vitest suites; `test:input` / `test:input:watch` require no npm dependencies. jsdom tests mock only browser APIs without layout implementations; they do not validate geometry, pointer-lock permissions, GPU rendering or browser compatibility. See the manual checklist in [BROWSER.md](BROWSER.md).
 
-Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](UI-REVIEW.md#subsequent-changes).
+Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](ui-review/2026-11.md#subsequent-changes).

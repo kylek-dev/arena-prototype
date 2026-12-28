@@ -457,7 +457,7 @@ mod tests {
             Update,
             (
                 drive,
-                crate::rebuild_venue
+                crate::active_map::rebuild_venue
                     .run_if(resource_changed::<ActiveMap>)
                     .run_if(resource_exists::<venue::VenueAssets>),
                 crate::arena_scene::models::load,

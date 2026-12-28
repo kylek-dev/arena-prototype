@@ -4,7 +4,7 @@
 //! that fist lies level standing, swings through a quarter turn on the run and
 //! goes into the ground where a landing crouches. So once a frame's pose is
 //! made, the hand that holds a weapon with a `carry` (`[weapons.<name>]` of
-//! `visuals.toml`) turns about its wrist until the weapon stands the way that
+//! `assets/data/visuals/`) turns about its wrist until the weapon stands the way that
 //! says, no further than a wrist goes, and then lies down as far as its foot
 //! needs to stay off the ground.
 //!

@@ -28,7 +28,7 @@ with the faster recipe (2026-12-14). What is implemented:
   as its attack and the guide, with the defaults taken while the user
   slept (see Open questions).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_riftcaller_tests.rs` covers every ability and
+  `crates/arena-sim/src/arena/riftcaller_tests.rs` covers every ability and
   the slice 1 rules; a scripted headless scenario
   (`crates/arena-headless/src/riftcaller.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/riftcaller.toml`](../../assets/data/bots/riftcaller.toml)
@@ -37,7 +37,7 @@ with the faster recipe (2026-12-14). What is implemented:
 - **Looks and clips** (step e; redrawn 2026-12-17 as the pilot of the
   second-generation spell visuals, [ADR 0130](../decisions/0130-spell-vfx-v2.md)):
   every ability, Brimming and the Tear draw a look of their own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/riftcaller/`](../../assets/data/visuals/riftcaller/) (its
   Riftcaller section: `[fx.*]` looks running `[emitters.rc-*]`), made of
   painted sprites, particles and mesh effects. Colours follow the icons
   (`/home/kskel/dev/pitborn-gen/icons/riftcaller/PROMPTS.md`): rifts are cold
@@ -169,7 +169,7 @@ with the faster recipe (2026-12-14). What is implemented:
   the guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), Riftcaller icons). Pending
+  ([assets/provenance/icons-riftcaller.md](../../assets/provenance/icons-riftcaller.md), Riftcaller icons). Pending
   human review.
 
 Not built: the Riftcaller's own clips, and
@@ -838,7 +838,7 @@ confirm:
 ### Slice 3 proposed defaults (2026-12-14, to confirm)
 
 Taken while the user slept, each proposed and for the user to confirm or
-change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+change ([ui-review/class-riftcaller.md](../ui-review/class-riftcaller.md) lists where to see them):
 
 - *Palette.* Rifts are cold white-blue (`sky-7`/`-8` over `sky-1` to
   `-4`) and its arcane fire white or ember over ember (`ember-3` to `-5`);

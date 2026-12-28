@@ -2,7 +2,7 @@
 
 Node ids are `<kind>:<key>` in lower case (`class:sunwarden`,
 `ability:sunwarden/anvil_blow`, `icon:anvil-blow`, `adr:0122`,
-`file:assets/data/visuals.toml`), so a node can be named without a search.
+`file:assets/data/combat.toml`), so a node can be named without a search.
 Every node records the file it came from (`source`, repository-relative) and,
 where practical, the 1-based `line`; every edge may carry the same.
 """

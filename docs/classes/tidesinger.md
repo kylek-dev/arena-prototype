@@ -38,7 +38,7 @@ with the faster recipe (2026-12-14). What is implemented:
   channel, zone, displacement, cleanse and immunity rules were built in
   Phase 1 with this kit's shapes.
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_tidesinger_tests.rs` covers every ability,
+  `crates/arena-sim/src/arena/tidesinger_tests.rs` covers every ability,
   the beat and the decisions; a scripted headless scenario
   (`crates/arena-headless/src/tidesinger.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/tidesinger.toml`](../../assets/data/bots/tidesinger.toml)
@@ -46,7 +46,7 @@ with the faster recipe (2026-12-14). What is implemented:
   `OnBeat` condition (the rule's spell would land on the beat), and a proof
   against the Necromancer in 1v1 and 2v2. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml) (its
+  [`assets/data/visuals/tidesinger.toml`](../../assets/data/visuals/tidesinger.toml) (its
   Tidesinger section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
   in the sea's deep blue-green and foam white with pearl highlights (glows
   `cerulean-1`, `stone-1`, `teal-1` under `night-12`, `stone-7`, `teal-5`
@@ -83,7 +83,7 @@ with the faster recipe (2026-12-14). What is implemented:
   a mother-of-pearl mouth), which the class picker and the guide header
   show. All were made with Meshy's image-to-image (nano-banana-2-1) from
   prompts written to the style brief, with the same three style references
-  as the other classes' icons ([assets/README.md](../../assets/README.md),
+  as the other classes' icons ([assets/provenance/icons-tidesinger.md](../../assets/provenance/icons-tidesinger.md),
   Tidesinger icons); Hollow of the Wave was remade once. Pending human
   review.
 
@@ -716,7 +716,7 @@ Floodtide Canticle and Sink Beneath before taking the next fight.
 ### Slice 3 proposed defaults (2026-12-14, to confirm)
 
 Taken while the user slept, each proposed and for the user to confirm or
-change ([UI-REVIEW.md](../UI-REVIEW.md) lists where to see them):
+change ([ui-review/class-tidesinger.md](../ui-review/class-tidesinger.md) lists where to see them):
 
 - *Palette.* The sea: glows deep cerulean (`cerulean-1`, the main one),
   slate (`stone-1`) or abyss (`teal-1`); cores foam white (`night-12`),

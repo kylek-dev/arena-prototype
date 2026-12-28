@@ -1,0 +1,31 @@
+# Browser: graphics, lighting and textures
+
+## Graphics quality
+
+Open **Settings → Graphics** (O, or Escape → Settings). **4× MSAA** is the default. Anti-aliasing smooths floor seams and character/object outlines; Off reduces GPU cost. Changes apply immediately and save on this device separately from HUD profiles; Reset graphics restores the defaults. Storage failures show a warning while keeping the change active for this session. Rendering remains at native resolution; render-scale controls are not implemented.
+
+**Shadows** is on by default: the key light casts shadows from buildings, pillars and characters, and ambient light comes from the painted sky ([ADR 0065](../decisions/0065-shadows-and-sky-light.md)). Off returns to evenly lit, unshadowed scenes and saves a render pass. Preferences saved before the setting existed turn it on. **Human rendered review is pending.**
+
+**Bloom** is on by default and adds thresholded soft halos around bright energy. Toggle it off to reduce post-processing cost; HDR/Reinhard tone mapping and explicit exposure stay active. Existing saved graphics settings acquire the on default without being overwritten simply by loading. After user review found the initial HDR revision too dark, lighting is restored to brighter ambient/key levels with explicit EV100 8.0 exposure and gentler tone mapping. The lit staff crystal now emits above the bloom threshold in every palette. Independent camera-facing soft halos at the crystal/shaft channels and twelve animated orbiting sparks remain visible even with bloom off; the toggle controls post-processing, not those local effects. Source geometry, facets and GLBs are preserved. This approximates the intended glow, not Blender's exact studio render or diffraction streaks. Review Off/On, all colors, arena readability, both MSAA settings, halo depth/occlusion, switching during loading, console errors and intended GPU performance manually. **Human rendered review of this correction is pending.** See [ADR 0019](../decisions/0019-weapon-lighting-and-visibility.md).
+
+**Camera shake** (Effects, 0 to 100%) sets how much the view trembles when a heavy spell lands near you ([ADR 0133](../decisions/0133-camera-shake.md)). It starts at 100%, or at 0% when the system asks for reduced motion, until you choose; no preset changes it. Aiming, ground targeting, clicks and nameplates stay steady. Natively `ARENA_GRAPHICS=7=0` turns it off. **Human review is pending** (it shows once a spell's look asks for it): at 100% a heavy blow is felt and the fight stays readable, at 0% the view is still, and a ground target held still does not move during a shake.
+
+**Field of view** (Graphics, 50° to 90°) sets how wide the camera sees, in degrees across a 16:9 screen; a wider screen sees more at the sides (ADR 0069 amendment of 2026-12-21). It is 90°, the widest, until you choose (the camera was Bevy's 45° up and down, about 73° across, before); no preset changes it and Reset graphics returns it to 90°. Natively `ARENA_GRAPHICS=8=75` sets it. **Human review is pending:** at 90° the arena and the hub read well at every zoom, the slider changes the view at once, and nameplates, clicks and ground targeting still land where they point.
+
+After rebuilding the complete client, manually compare Off/4× and Low/High while orbiting/zooming, check targeting/world hover, reload persistence, optional-model/fallback behavior, and browser console errors on the intended GPU/browser. **Human rendered/browser review is pending**; automated tests/builds do not establish appearance or performance.
+
+## Lighting
+
+The temporary live lighting tweaks window was removed on 2026-11-25 at the user's request (playtest inbox; [ADR 0020](../decisions/0020-temporary-live-lighting-panel.md) is superseded). The arena uses the authored preset in `assets/lighting.json`; change lighting by editing that file and rebuilding.
+
+## Stylized surface textures (2026-11-14)
+
+The arena floor and stand tiers use hand-painted CC0 flagstones; the pillars, pit wall and trim use painted stone bricks; the outer wall, benches and doors, portcullis gates and gold trim use further CC0 stone, wood and metal sets, all tinted in code (see [ADR 0031](../decisions/0031-colosseum-venue-and-larger-arena.md)). Procedural characters get original painted shading generated in code: warm tops with cool undersides, cloth hems, leather boots and belt, and hair strands. Rebuild with `./scripts/build-web.sh`; it copies `assets/textures/*.png` into the build. Surfaces show their flat colours until each texture loads, and keep them if loading fails. The former floor grid seams are removed.
+
+**Human rendered review is pending.** Check floor readability and distance shimmer, brick scale and seams, the load-time switch, character/nameplate/spell contrast against the ground, the painted character shading in motion, Low/High, MSAA on/off and console errors. To change or add textures, see [free texture sources](../research/free-texture-sources.md) and [ADR 0030](../decisions/0030-stylized-surface-textures.md).
+
+## Pulse lightning (2026-11-15)
+
+A successful Pulse now throws five thin, forking blue lightning strands from the caster's raised left hand (the `middle_01_l` knuckles of a Quaternius kit, or the procedural model's left hand) to the target's chest, replacing the single gold bar from the stomach. The strands bow apart so they read separately, sprout short branches, grow to the target over 0.05 s, re-fork 26 times a second and fade out over 0.42 s, with soft flares at the hand and the impact. It is one additive, unlit mesh rebuilt in world space each frame after transform propagation, so it tracks the animated hand. Its HDR colour feeds the existing bloom. Presentation only: the rules still resolve the hit instantly, and the client never reports anything back.
+
+**Human rendered review is pending.** Check that the strands leave the hand during the cast at every orbit angle and when running, that they hit the target and do not pass through it, how readable they are against the floor and sky, Bloom off/on, MSAA off/on, any first-cast hitch after loading, close/inside-player camera views, kit swaps and the procedural fallback, and console errors. Automated tests cover geometry, timing, hand selection and visibility, not appearance.

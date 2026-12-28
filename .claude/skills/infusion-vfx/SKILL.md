@@ -61,7 +61,7 @@ If the picture has something none of these can carry, say so and build that piec
 
 Each infusion lives in its own files, so several can be made at once:
 
-- `[glows.glow-<id>]` in `assets/data/visuals.toml`, and `[emitters.gw-<short>-*]` in one block beside it
+- `[glows.glow-<id>]` and its `[emitters.gw-<short>-*]` in one file, `assets/data/visuals/infusions/<id>.toml` (a new one needs no list; what each key means: `about.toml` there)
 - `crates/arena-client/src/weapon_glow/<id>/{blade,fringe}.wesl`, `coil.wesl` for a liquid and `air.wesl` for the few that have cards (both listed in `coat.rs`)
 - `assets/textures/infusions/<id>-{color,data,fringe}.png`, and `<id>-air.png` with cards or as the source of a flipbook sheet
 
@@ -149,7 +149,7 @@ Five agents made fifteen in a day: one family each (fire, liquid, spirit, stone,
 
 - The rules of `references/taste.md`, one by one, against the pictures: nothing large that turns to the camera, nothing solid as a flat picture off the blade, no needles or hairs, no bubble, nothing on the tip, no body parts, the weapon not bulky, gritty and not anime.
 - Tests for `weapon_glow` and `spell_vfx`, Clippy native and both WASM builds (as in AGENTS.md), `scripts/vfx/check_sheets.py` if a sheet changed.
-- `assets/README.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
+- `assets/provenance/infusions.md`: every picture's origin, tool, credits and script. ADR 0200: the infusion's paragraph, its state, honestly.
 - One joined film a finished infusion for the user, and a line on what differs from the target.
 - `scripts/infusion/checkout.sh thunder --remove` once merged.
 - What they say goes into `references/taste.md`, in their words.

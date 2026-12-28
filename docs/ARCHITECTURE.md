@@ -115,6 +115,32 @@ The 2026-11-08 extension appends color grading, tagged light colors/directions a
 
 [ADR 0011](decisions/0011-unit-tooltips.md) adds a shared anchored unit tooltip for frame and world hover. A separate optional `readHover` shell callback supplies canvas coordinates; Rust presentation picking publishes a read-only `hoveredUnit` tag without changing the command ABI or simulation. The tooltip reuses `TooltipCard` and `Placed`, with a persisted bottom-right default and editable layout preview.
 
+## Where things are in the client
+
+`crates/arena-client/src`, for finding the file a task needs ([ADR 0214](decisions/0214-the-client-split-by-topic.md)). A module's own header says more; its tests are in the folder of its name.
+
+| Topic | Files |
+|---|---|
+| Start, plugins, resources | `lib.rs` |
+| Which system runs when | `systems.rs` |
+| The round on screen, its ticks, events and messages to the player | `practice.rs`, `practice/` |
+| Input, ground aiming | `controls.rs`, `controls/`, `aiming.rs` |
+| Targets and unit tags | `targeting.rs` |
+| Camera | `orbit.rs` (where it is), `camera.rs` (its boom), `camera_shake.rs`, `field_of_view.rs` |
+| Fighters: where each is drawn | `fighters.rs` |
+| First bodies, lights and camera | `scene_setup.rs` |
+| The map in play and its art | `active_map.rs`, `map_package.rs`, `venue.rs`, `arena_scene/` |
+| What the page is told | `publish.rs`, `publish/spells.rs` (action bar), `publish/units.rs` (casts, auras, resources) |
+| Calls to and from the page | `platform/browser.rs`; `platform/native.rs` for tests, stills and labs |
+| Matches and hub worlds | `network.rs`, `network/`: `receive` (each frame), `events`, `sending`, `seats` (numbering), `hub_world`, `view`, `page` |
+| Characters | `character.rs`, `appearance.rs`, `character_animation.rs`, `stances.rs`, `swing_clip.rs`, `leap.rs` |
+| Weapons and armor on a body | `held_weapon.rs`, `weapon_hold.rs`, `staff_carry.rs`, `worn_gear.rs` |
+| Infusions | `weapon_glow.rs`, `weapon_glow/`: `dress` (put on), `part` (the blade measured), `motion` (trail, shed, light), a folder an infusion |
+| Spell looks | `spell_vfx.rs`, `spell_vfx/`: `events` (what starts an effect), `effects` (what is kept), `drawing` (the frame's systems), `frame_build` (their geometry), `registry` and `fx_data` (`visuals.toml`) |
+| Particles, ribbons, sheets | `spell_vfx/fx.rs`, `spell_vfx/fx/`: `write` (vertices), `layers` (textures) |
+| VFX lab | `vfx_lab.rs`, `vfx_lab/`: `seat` (the round), `framing` (its camera), `native`, `film`, `bench` |
+| Hub, Proving Ground, sound | `hub.rs`, `stations.rs`, `proving/`, `audio/` |
+
 ## Intended boundaries
 
 [ADR 0027](decisions/0027-browser-focus-frame-pacing.md) makes WASM Winit updates continuous independently of canvas focus, preserving native low-power defaults and existing input/visibility cancellation. A separate engine-publication interval series distinguishes actual app update cadence from the browser rAF counter; neither is GPU-presented FPS. This follows a measured 239.8 browser callbacks/s versus 72.6 engine updates/s that returned to 240.2 engine updates/s after a canvas focus cycle. The exact upstream focus-event sequence remains unisolated; subjective human review of the correction is pending.
@@ -151,7 +177,7 @@ Keep simulation time separate from rendering and transport. Browser prediction m
 
 A future development bridge should expose structured state and command injection for browser automation and screenshots. Keep debug capabilities out of public competitive sessions. Do not require editor interaction or an external AI service to run tests.
 
-Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](UI-REVIEW.md#subsequent-changes).
+Model-focus review update (2026-11-08): the user approved the completed ADR 0023 change. Its pending human-review statement above is superseded; see [review record](ui-review/2026-11.md#subsequent-changes).
 
 [ADR 0031](decisions/0031-colosseum-venue-and-larger-arena.md) triples the arena and pillar layout, raises movement to 7.2 m/s and adds presentation-only venue geometry (`venue.rs`: one pure box list for pit wall, textured stands, outer building, gates and 48 m pillars), painted heraldic banners and pennants (`heraldry.rs`) and an offline-painted 6×1024² cubemap sky loaded by `sky.rs`. The orbit camera now takes an unobstructed boom position directly, so it cannot wedge in concave venue corners. Every unit spawns facing the opposing team. Rules remain integer and graphics-free. Human rendered review is pending.
 

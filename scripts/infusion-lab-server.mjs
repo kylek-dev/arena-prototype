@@ -10,12 +10,12 @@
 import { existsSync, readdirSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import { whenWritten } from "./live-data-server.mjs";
+import { VISUALS, visuals, whenGone, whenWritten, whole } from "./live-data-server.mjs";
 import { repositoryRoot } from "./map-editor-server.mjs";
 
 const GLOWS = "crates/arena-client/src/weapon_glow";
 export const SOURCES = [
-  "assets/data/visuals.toml",
+  VISUALS,
   `${GLOWS}.wesl`,
   "crates/arena-client/src/spell_vfx/fx.wesl",
   // Each infusion's own.
@@ -48,7 +48,8 @@ export function tracked(pathname) {
 /** What a saved file is to the lab: a source to send whole, a served file to
  * load again, or nothing. `file` is relative to the repository. */
 export function changed(file) {
-  if (SOURCES.includes(file)) return { source: file };
+  if (file.startsWith(`${VISUALS}/`) && file.endsWith(".toml")) return { source: VISUALS };
+  if (SOURCES.includes(file) && file !== VISUALS) return { source: file };
   const asset = file.match(/^assets\/((?:textures\/infusions|vfx)\/[a-z0-9_-]+\.(?:png|glb))$/);
   return asset ? { asset: asset[1] } : undefined;
 }
@@ -91,7 +92,8 @@ export function infusionLabMiddleware(root = repositoryRoot, name = "Today", oth
         return send(res, 200, JSON.stringify(await setup(root, name, others)));
       if (pathname === "/__infusion-lab/sources") {
         const here = SOURCES.filter((file) => existsSync(path.join(root, file)));
-        const texts = here.map(async (file) => [file, await readFile(path.join(root, file), "utf8")]);
+        const read = (file) => (file === VISUALS ? visuals(root) : readFile(path.join(root, file), "utf8"));
+        const texts = here.map(async (file) => [file, await read(file)]);
         return send(res, 200, JSON.stringify(Object.fromEntries(await Promise.all(texts))));
       }
       // The packed copy of an infusion's picture is the last build's.
@@ -116,12 +118,12 @@ export function infusionLabServer(root = repositoryRoot, env = process.env) {
       server.middlewares.use(infusionLabMiddleware(root, env.INFUSION_LAB_NAME || "Today", others));
       // The folders, not the files: Git and many editors save by putting a new
       // file in the old one's place, and a watch on the old one ends there.
-      const folders = new Set([...SOURCES.map(path.dirname), "assets/textures/infusions", "assets/vfx"]);
+      const folders = new Set([...SOURCES.map((file) => (file === VISUALS ? file : path.dirname(file))), "assets/textures/infusions", "assets/vfx"]);
       server.watcher.add([...folders].map((folder) => path.join(root, folder)));
       const what = (file) => changed(path.relative(root, file).split(path.sep).join("/"));
-      const written = whenWritten((file, text, ago) => {
+      const written = whenWritten(async (file, text, ago) => {
         const { source, asset } = what(file);
-        const data = source ? { source, text, ago } : { asset, ago };
+        const data = source ? { source, text: await whole(source, text, root), ago } : { asset, ago };
         server.ws.send({ type: "custom", event: "infusion-lab:saved", data });
       });
       const saved = (file) => {
@@ -129,6 +131,13 @@ export function infusionLabServer(root = repositoryRoot, env = process.env) {
       };
       server.watcher.on("change", saved);
       server.watcher.on("add", saved);
+      const gone = whenGone(async () => {
+        const data = { source: VISUALS, text: await visuals(root), ago: 0 };
+        server.ws.send({ type: "custom", event: "infusion-lab:saved", data });
+      });
+      server.watcher.on("unlink", (file) => {
+        if (what(file)?.source === VISUALS) gone(file);
+      });
     },
   };
 }

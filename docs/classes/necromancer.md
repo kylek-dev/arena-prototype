@@ -32,14 +32,14 @@ with the faster recipe (2026-12-14). What is implemented:
   decisions of 2026-12-14 (dispel types, Clutching Dead 2.5 s or 3 s,
   Unleash the Starved 50% faster, Weight of Years as written).
 - **Behaviour tests and scenario** (step b):
-  `crates/arena-sim/src/arena_necromancer_tests.rs` covers every ability
+  `crates/arena-sim/src/arena/necromancer_tests.rs` covers every ability
   and the decided rules; a scripted headless scenario
   (`crates/arena-headless/src/necromancer.rs`) uses every ability.
 - **Bots** (step c): [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml)
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Sunwarden. The class is playable.
 - **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals.toml`](../../assets/data/visuals.toml): Shadow arts
+  [`assets/data/visuals/necromancer.toml`](../../assets/data/visuals/necromancer.toml): Shadow arts
   in bone over grave violet (greyer than the Nightblade's violet), Necromancy
   in soul-light teal, Rend the Ward in the pale gold of the ward it tears.
   Reaper's Crescent sweeps a scythe through its cone and plays the Attack
@@ -69,7 +69,7 @@ with the faster recipe (2026-12-14). What is implemented:
   guide header show. All were made with Meshy's image-to-image
   (nano-banana-2-1) from prompts written to the style brief, with the same
   three style references as the other classes' icons
-  ([assets/README.md](../../assets/README.md), Necromancer icons). Pending
+  ([assets/provenance/icons-necromancer.md](../../assets/provenance/icons-necromancer.md), Necromancer icons). Pending
   human review.
 
 Not built: a Ghoul model (the Ghoul is the smaller placeholder body with

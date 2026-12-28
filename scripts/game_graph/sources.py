@@ -17,17 +17,18 @@ from . import parse
 # Files read by the parsers, relative to the repository root.
 SOURCE_GLOBS = [
     "assets/data/*.toml",
+    "assets/data/visuals/**/*.toml",
     "assets/data/classes/*.toml",
     "assets/data/bots/*.toml",
     "assets/icons/manifest.json",
     "assets/characters/kits/*/kit.json",
     "assets/hub/models/models.json",
     "assets/README.md",
+    "assets/provenance/*.md",
     "docs/palette.json",
     "docs/decisions/*.md",
     "docs/classes/*.md",
-    "docs/*.md",
-    "planning/*.md",
+    *(folder + "/*.md" for folder in parse.TASK_DIRS),
     "crates/*/Cargo.toml",
 ]
 # Folders whose file names (not contents) the graph depends on.

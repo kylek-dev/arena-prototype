@@ -37,7 +37,7 @@ DIRECTORY = 'characters/kits'
 # means any customizable kits (arena-client's KITS_MODEL).
 IDENTIFIER = 'quaternius-kits'
 # A kit's entry carries its measured rest `sole` and `top` (m) and its `ancestry` and `body`; the engine
-# draws it as tall as `[body.heights]` in assets/data/visuals.toml names for that race and sex
+# draws it as tall as `[body.heights]` in assets/data/visuals/shared.toml names for that race and sex
 # (ADR 0040, amended 2026-12-21), so the manifest has no scale of its own.
 
 HAIRSTYLES = (

@@ -1,0 +1,1066 @@
+# The Bloodbinder: Bloodless Swoon and Vertigo Bloom. Colors, shapes and
+# rules of the class: about.toml.
+
+# >>> Bloodbinder controls
+# Bloodless Swoon: the 6 s incapacitate, the colour drained. While the 1.7 s
+# cast fills, a pale bead swells in the hand and a thin torn thread and a
+# pull of pale mist draw from the target to it, growing with the cast, the
+# target greying faintly. It lands as one white-cored snap on the chest and
+# the colour leaves in pale streaks. For the whole swoon torn pale veils
+# hang from the shoulders down the body, shedding a few dark clotted drops;
+# face and feet stay clear. It wakes with a crimson flush at the chest. Pale
+# and hanging where Heartseize is black and spiked.
+[fx.bloodless-swoon]
+role = "control"
+tint = { core = "obsidian-12", glow = "ember-1", accent = "obsidian-10" }
+clip = "cast"
+cast = { emit = ["bs-bead", "bs-bead-sheen", "bs-gather-0f", "bs-gather-0b", "bs-gather-1f", "bs-gather-1b", "bs-link", "bs-pull"], flash_ms = 200 }
+impact = { emit = ["bs-thread", "bs-thread-two", "bs-core", "bs-streaks", "bs-blanch-0f", "bs-blanch-0b", "bs-blanch-1f", "bs-blanch-1b", "bs-drain", "bs-drain-drops"], duration_ms = 1100, shake = 0.06 }
+aura = { emit = ["bs-grey-0f", "bs-grey-0b", "bs-grey-1f", "bs-grey-1b", "bs-veil", "bs-veil-dusk", "bs-wreath", "bs-motes", "bs-clots"] }
+aura_end = { emit = ["bs-flush", "bs-tear-veil"], duration_ms = 800 }
+
+# The pull: a pale bead swells in the hand; a torn thread and pale mist draw
+# from the target to it, growing with the cast.
+[emitters.bs-bead]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+over = "progress"
+size = [0.08, 0.14, 0.2, 0.26]
+spin = [0.4, 0.4]
+color = ["ember-2", "obsidian-8", "obsidian-10", "obsidian-11"]
+hot = "obsidian-12"
+brightness = [1.0, 1.2, 1.5, 1.8]
+alpha = [1.0]
+
+[emitters.bs-bead-sheen]
+kind = "sprite"
+sprite = "glow"
+at = "hand"
+over = "progress"
+size = [0.1, 0.18, 0.26, 0.34]
+color = ["obsidian-12"]
+hot = "white"
+brightness = [0.3, 0.6, 0.9, 1.2]
+cover = 0.3
+
+[emitters.bs-gather-0f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "to"
+offset = [0.0, 0.0, 0.2]
+color = ["obsidian-12"]
+size = [0.85]
+distort = 0.0
+brightness = [0.0, 0.09000000000000001, 0.162, 0.234]
+over = "progress"
+
+[emitters.bs-gather-0b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "to"
+offset = [0.0, 0.0, -0.2]
+color = ["obsidian-12"]
+size = [0.85]
+distort = 0.0
+brightness = [0.0, 0.09000000000000001, 0.162, 0.234]
+over = "progress"
+
+[emitters.bs-gather-1f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "to"
+offset = [0.0, -0.7, 0.2]
+color = ["obsidian-12"]
+size = [0.9]
+distort = 0.0
+brightness = [0.0, 0.08000000000000002, 0.144, 0.20800000000000002]
+over = "progress"
+
+[emitters.bs-gather-1b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "to"
+offset = [0.0, -1.9, -0.2]
+color = ["obsidian-12"]
+size = [0.9]
+distort = 0.0
+brightness = [0.0, 0.08000000000000002, 0.144, 0.20800000000000002]
+over = "progress"
+
+[emitters.bs-link]
+kind = "particles"
+sprite = "streak"
+blend = "alpha"
+shape = "line"
+radius = 0.05
+direction = "path"
+rate = 90.0
+life = [0.25, 0.35]
+speed = [1.5, 2.5]
+align = "velocity"
+stretch = 0.3
+size = [0.09, 0.15, 0.09]
+size_jitter = 0.3
+color = ["obsidian-10", "obsidian-11"]
+hot = "obsidian-12"
+brightness = [1.2]
+alpha = [0.0, 0.9, 0.0]
+
+[emitters.bs-pull]
+kind = "particles"
+sprite = "wisp"
+blend = "alpha"
+at = "to"
+direction = "up"
+cone = 25.0
+rate = 14.0
+shape = "sphere"
+radius = 0.35
+life = [0.5, 0.7]
+speed = [0.4, 0.8]
+align = "velocity"
+stretch = 0.25
+size = [0.25, 0.45, 0.2]
+size_jitter = 0.3
+color = ["obsidian-11", "obsidian-10"]
+hot = "obsidian-12"
+brightness = [1.2]
+alpha = [0.0, 0.7, 0.0]
+dissolve = [0.3, 0.25, 0.7]
+
+# The snap: one white-cored frame on the chest, the thread torn, and the
+# colour leaving in pale streaks.
+[emitters.bs-thread]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+life = [0.15, 0.15]
+size = [0.126, 0.182, 0.06999999999999999]
+uv_metres = 0.9
+wobble = 0.14
+wobble_speed = 3.0
+tail_dissolve = 0.5
+color = ["obsidian-10"]
+hot = "obsidian-12"
+brightness = [1.6, 1.0]
+alpha = [1.0, 0.9, 0.0]
+dissolve = [0.0, 0.25, 0.9]
+edge = 1.4
+
+[emitters.bs-thread-two]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+pin = true
+delay_ms = 20
+life = [0.12, 0.12]
+size = [0.06999999999999999, 0.098, 0.041999999999999996]
+uv_metres = 0.6
+wobble = 0.22
+wobble_speed = 4.0
+tail_dissolve = 0.7
+color = ["ember-1"]
+hot = "obsidian-12"
+brightness = [1.8, 1.0]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.05, 0.35, 0.95]
+edge = 1.4
+
+[emitters.bs-core]
+kind = "sprite"
+sprite = "flash"
+at = "chest"
+offset = [0.0, 0.1, -0.28]
+delay_ms = 0
+life = [0.07, 0.07]
+size = [0.66, 0.9900000000000001]
+color = ["white"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.bs-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "chest"
+offset = [0.0, 0.1, -0.28]
+delay_ms = 0
+life = [0.09, 0.09]
+size = [0.77, 1.375]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.bs-blanch-0f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "chest"
+offset = [0.0, 0.0, 0.2]
+color = ["obsidian-12", "obsidian-11"]
+size = [0.85]
+distort = 0.0
+brightness = [0.63, 0.45, 0.27]
+life = [0.25, 0.25]
+
+[emitters.bs-blanch-0b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "chest"
+offset = [0.0, 0.0, -0.2]
+color = ["obsidian-12", "obsidian-11"]
+size = [0.85]
+distort = 0.0
+brightness = [0.63, 0.45, 0.27]
+life = [0.25, 0.25]
+
+[emitters.bs-blanch-1f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "feet"
+offset = [0.0, 0.5, 0.2]
+color = ["obsidian-12", "obsidian-11"]
+size = [0.9]
+distort = 0.0
+brightness = [0.5599999999999999, 0.4, 0.24]
+life = [0.25, 0.25]
+
+[emitters.bs-blanch-1b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "feet"
+offset = [0.0, 0.5, -0.2]
+color = ["obsidian-12", "obsidian-11"]
+size = [0.9]
+distort = 0.0
+brightness = [0.5599999999999999, 0.4, 0.24]
+life = [0.25, 0.25]
+
+[emitters.bs-drain]
+kind = "particles"
+sprite = "wisp"
+blend = "alpha"
+at = "chest"
+burst = 18
+shape = "ring"
+radius = 0.36
+offset = [0.0, 0.3, 0.0]
+direction = "up"
+cone = 20.0
+life = [0.6, 0.8]
+speed = [1.4, 2.2]
+drag = 1.5
+align = "velocity"
+stretch = 0.2
+size = [0.45, 0.75, 0.9]
+size_jitter = 0.3
+color = ["obsidian-10", "obsidian-11", "obsidian-12"]
+hot = "obsidian-12"
+brightness = [1.2, 1.0]
+alpha = [0.0, 0.75, 0.0]
+dissolve = [0.1, 0.3, 0.8]
+
+[emitters.bs-drain-drops]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+burst = 8
+shape = "sphere"
+radius = 0.3
+offset = [0.0, 0.1, 0.0]
+direction = "down"
+cone = 40.0
+life = [0.45, 0.6]
+speed = [0.3, 0.8]
+gravity = 9.0
+align = "velocity"
+stretch = 0.05
+size = [0.1, 0.07]
+size_jitter = 0.4
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.2]
+alpha = [1.0, 0.8, 0.0]
+
+# The swoon: torn pale veils hang from the shoulders down the body, shedding
+# a few dark clotted drops; face and feet clear.
+[emitters.bs-grey-0f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "chest"
+offset = [0.0, 0.0, 0.2]
+color = ["obsidian-12"]
+size = [0.85]
+distort = 0.0
+brightness = [0.234, 0.378, 0.27, 0.234]
+life = [1.6, 1.6]
+spin = [0.1, 0.1]
+
+[emitters.bs-grey-0b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "chest"
+offset = [0.0, 0.0, -0.2]
+color = ["obsidian-12"]
+size = [0.85]
+distort = 0.0
+brightness = [0.234, 0.378, 0.27, 0.234]
+life = [1.6, 1.6]
+spin = [0.1, 0.1]
+
+[emitters.bs-grey-1f]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "feet"
+offset = [0.0, 0.5, 0.2]
+color = ["obsidian-12"]
+size = [0.9]
+distort = 0.0
+brightness = [0.20800000000000002, 0.336, 0.24, 0.20800000000000002]
+life = [1.6, 1.6]
+spin = [0.1, 0.1]
+
+[emitters.bs-grey-1b]
+kind = "sprite"
+sprite = "ember"
+blend = "warp"
+at = "feet"
+offset = [0.0, 0.5, -0.2]
+color = ["obsidian-12"]
+size = [0.9]
+distort = 0.0
+brightness = [0.20800000000000002, 0.336, 0.24, 0.20800000000000002]
+life = [1.6, 1.6]
+spin = [0.1, 0.1]
+
+[emitters.bs-veil]
+kind = "particles"
+sprite = "wisp"
+rate = 18.0
+radius = 0.34
+life = [1.0, 1.3]
+speed = [0.3, 0.45]
+swirl = 0.12
+stretch = 0.35
+size = [0.36, 0.62, 0.55]
+size_jitter = 0.3
+color = ["obsidian-11", "obsidian-12"]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.35, 0.3, 0.45, 0.85]
+blend = "alpha"
+at = "chest"
+space = "local"
+shape = "ring"
+offset = [0.0, 0.26, 0.0]
+direction = "down"
+cone = 6.0
+align = "velocity"
+hot = "obsidian-12"
+brightness = [1.1]
+
+[emitters.bs-veil-dusk]
+kind = "particles"
+sprite = "wisp"
+rate = 7.0
+radius = 0.28
+life = [1.3, 1.6]
+speed = [0.22, 0.3]
+swirl = -0.1
+stretch = 0.4
+size = [0.5, 0.8, 0.7]
+size_jitter = 0.3
+color = ["obsidian-10", "obsidian-8"]
+alpha = [0.0, 0.7, 0.55, 0.0]
+dissolve = [0.4, 0.35, 0.5, 0.85]
+blend = "alpha"
+at = "chest"
+space = "local"
+shape = "ring"
+offset = [0.0, 0.26, 0.0]
+direction = "down"
+cone = 6.0
+align = "velocity"
+hot = "obsidian-12"
+brightness = [1.1]
+
+[emitters.bs-wreath]
+kind = "particles"
+sprite = "wisp"
+blend = "alpha"
+at = "chest"
+space = "local"
+shape = "ring"
+radius = 0.62
+offset = [0.0, -0.35, 0.0]
+direction = "up"
+cone = 10.0
+rate = 10.0
+life = [1.6, 2.0]
+speed = [0.25, 0.4]
+swirl = 0.35
+align = "velocity"
+stretch = 0.3
+size = [0.3, 0.55, 0.4]
+size_jitter = 0.3
+color = ["obsidian-12", "obsidian-11", "obsidian-10"]
+hot = "obsidian-12"
+brightness = [1.2]
+alpha = [0.0, 0.6, 0.5, 0.0]
+dissolve = [0.4, 0.3, 0.45, 0.9]
+
+[emitters.bs-motes]
+kind = "particles"
+sprite = "mote"
+at = "chest"
+space = "local"
+shape = "ring"
+radius = 0.55
+offset = [0.0, -0.2, 0.0]
+direction = "up"
+cone = 20.0
+rate = 9.0
+life = [1.2, 1.6]
+speed = [0.3, 0.6]
+swirl = 0.3
+size = [0.03, 0.07, 0.03]
+size_jitter = 0.4
+color = ["obsidian-12"]
+hot = "white"
+brightness = [0.6, 1.6, 0.4]
+alpha = [0.0, 1.0, 0.0]
+cover = 0.35
+
+[emitters.bs-clots]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+shape = "ring"
+radius = 0.3
+offset = [0.0, -0.15, 0.0]
+direction = "down"
+cone = 10.0
+rate = 7.0
+life = [0.5, 0.65]
+speed = [0.2, 0.4]
+gravity = 8.0
+align = "velocity"
+stretch = 0.06
+size = [0.11, 0.08]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "ember-2"
+brightness = [1.4]
+alpha = [1.0, 1.0, 0.0]
+
+# It wakes: the veils tear away and the colour floods back, a dark crimson
+# flush at the chest.
+[emitters.bs-flush]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "chest"
+offset = [0.0, 0.05, 0.22]
+life = [0.5, 0.5]
+size = [0.3, 0.8, 0.9]
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [2.0, 1.0]
+alpha = [1.0, 0.8, 0.0]
+dissolve = [0.0, 0.3, 1.0]
+edge = 1.0
+
+[emitters.bs-tear-veil]
+kind = "particles"
+sprite = "wisp"
+blend = "alpha"
+at = "chest"
+burst = 9
+shape = "sphere"
+radius = 0.35
+offset = [0.0, 0.1, 0.0]
+direction = "out"
+life = [0.4, 0.6]
+speed = [1.2, 2.2]
+drag = 2.0
+align = "velocity"
+stretch = 0.1
+size = [0.4, 0.5]
+size_jitter = 0.3
+color = ["obsidian-10"]
+hot = "obsidian-11"
+brightness = [1.2]
+alpha = [0.6, 0.3, 0.0]
+
+# Vertigo Bloom: the 3 s incapacitate on up to three enemies within 7 m. The
+# fist closes and the floor round the caster turns: torn dark ribbons and
+# petals of blood spiral inward and round over the 7 m, settling low into a
+# dark core at the feet. Each enemy caught gets one white frame, and a
+# tilted broken ring of torn blood reels round its head for the full 3 s,
+# drops wheeling off it, then crumbles and falls.
+[fx.vertigo-bloom]
+role = "control"
+tint = { core = "ember-3", glow = "ember-1", accent = "ember-2" }
+clip = "cast"
+cast = { flash = ["vb-fist-crumbs", "vb-fist-clot", "vb-fist-pinch"], flash_ms = 240 }
+swing = { emit = ["vb-heart", "vb-coil-far", "vb-coil-out", "vb-coil-mid", "vb-coil-near", "vb-spiral", "vb-bloom-glow", "vb-bloom-petals", "vb-spiral-mid"], duration_ms = 1200 }
+impact = { emit = ["vb-core", "vb-streaks", "vb-snap", "vb-whip-petals"], duration_ms = 700, shake = 0.08 }
+aura = { emit = ["vb-ring-a", "vb-ring-a-glow", "vb-ring-b", "vb-ring-b-glow", "vb-orbit", "vb-sparks", "vb-drops"] }
+aura_end = { emit = ["vb-fall-a", "vb-fall-b", "vb-fling"], duration_ms = 700 }
+
+# The fist closes.
+[emitters.vb-fist-crumbs]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "hand"
+burst = 14
+shape = "sphere"
+radius = 0.42
+direction = "in"
+life = [0.12, 0.2]
+speed = [1.6, 3.0]
+spin = [-6.0, 6.0]
+size = [0.1, 0.07]
+size_jitter = 0.5
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [1.6]
+alpha = [0.0, 1.0, 1.0]
+
+[emitters.vb-fist-clot]
+kind = "sprite"
+sprite = "ember"
+blend = "alpha"
+at = "hand"
+delay_ms = 90
+life = [0.22, 0.22]
+size = [0.14, 0.24, 0.16]
+spin = [1.0, 1.0]
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.5, 1.5, 0.5]
+alpha = [1.0, 1.0, 0.0]
+
+[emitters.vb-fist-pinch]
+kind = "sprite"
+sprite = "flash"
+at = "hand"
+delay_ms = 110
+life = [0.07, 0.07]
+size = [0.24, 0.12]
+color = ["ember-3"]
+hot = "white"
+brightness = [3.0, 0.6]
+alpha = [1.0, 0.0]
+cover = 0.4
+
+# The bloom turns inward: torn ribbons and petals spiral in and round,
+# settling low into a dark core at the feet.
+[emitters.vb-heart]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "feet"
+burst = 1
+offset = [0.0, 0.02, 0.0]
+align = "ground"
+delay_ms = 250
+life = [0.95, 0.95]
+size = [0.6, 2.2, 2.6, 2.6]
+spin = [0.6, 0.6]
+color = ["obsidian-1"]
+hot = "ember-1"
+brightness = [1.2]
+alpha = [0.0, 1.0, 0.8, 0.0]
+
+[emitters.vb-coil-far]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.05, 0.0]
+arc = 260.0
+radius = 4.2
+tilt = 0.0
+turn = 0.3
+delay_ms = 0
+life = [0.9, 0.9]
+size = [0.384, 0.72, 0.192]
+uv_metres = 1.4
+wobble = 0.1
+wobble_speed = 2.0
+tail_dissolve = 0.6
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.3, 1.0]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.1, 0.2, 0.6]
+edge = 1.2
+
+[emitters.vb-coil-out]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.05, 0.0]
+arc = 220.0
+radius = 5.6
+tilt = 0.0
+turn = 0.25
+delay_ms = 60
+life = [0.9, 0.9]
+size = [0.32, 0.6, 0.16]
+uv_metres = 1.4
+wobble = 0.1
+wobble_speed = 2.0
+tail_dissolve = 0.6
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.3, 1.0]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.1, 0.2, 0.6]
+edge = 1.2
+
+[emitters.vb-coil-mid]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.05, 0.0]
+arc = 240.0
+radius = 2.8
+tilt = 0.0
+turn = 0.45
+delay_ms = 150
+life = [0.85, 0.85]
+size = [0.28800000000000003, 0.54, 0.14400000000000002]
+uv_metres = 1.4
+wobble = 0.1
+wobble_speed = 2.0
+tail_dissolve = 0.6
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.3, 1.0]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.1, 0.2, 0.6]
+edge = 1.2
+
+[emitters.vb-coil-near]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+at = "feet"
+offset = [0.0, 0.05, 0.0]
+arc = 280.0
+radius = 1.5
+tilt = 0.0
+turn = 0.7
+delay_ms = 300
+life = [0.8, 0.8]
+size = [0.24, 0.44999999999999996, 0.12]
+uv_metres = 1.4
+wobble = 0.1
+wobble_speed = 2.0
+tail_dissolve = 0.6
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.3, 1.0]
+alpha = [1.0, 1.0, 0.0]
+dissolve = [0.1, 0.2, 0.6]
+edge = 1.2
+
+[emitters.vb-spiral]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "feet"
+burst = 14
+shape = "ring"
+radius = 4.6
+offset = [0.0, 0.06, 0.0]
+direction = "in"
+cone = 5.0
+life = [0.9, 1.1]
+speed = [4.5, 5.5]
+drag = 1.0
+swirl = 0.5
+spin = [-1.5, 1.5]
+align = "ground"
+size = [1.0, 1.3, 0.9, 0.5]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.1]
+alpha = [0.0, 1.0, 0.9, 0.0]
+
+[emitters.vb-bloom-glow]
+kind = "sprite"
+sprite = "glow"
+at = "feet"
+offset = [0.0, 0.35, 0.0]
+delay_ms = 200
+life = [0.8, 0.8]
+size = [0.4, 1.6, 1.2, 0.3]
+color = ["ember-3"]
+hot = "white"
+brightness = [0.4, 1.6, 0.8, 0.0]
+alpha = [1.0]
+cover = 0.4
+
+[emitters.vb-bloom-petals]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "feet"
+delay_ms = 350
+burst = 12
+shape = "ring"
+radius = 0.5
+offset = [0.0, 0.1, 0.0]
+direction = "up"
+cone = 35.0
+life = [0.6, 0.8]
+speed = [1.8, 2.8]
+drag = 2.0
+swirl = 0.8
+gravity = 1.5
+align = "velocity"
+size = [0.4, 0.75, 0.45]
+size_jitter = 0.3
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [0.0, 1.0, 0.0]
+dissolve = [0.3, 0.1, 0.7]
+edge = 1.0
+
+[emitters.vb-spiral-mid]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "feet"
+burst = 10
+shape = "ring"
+radius = 3.6
+offset = [0.0, 0.05, 0.0]
+direction = "in"
+cone = 5.0
+delay_ms = 120
+life = [0.8, 1.0]
+speed = [2.5, 3.5]
+drag = 1.0
+swirl = 0.6
+spin = [-1.5, 1.5]
+align = "ground"
+size = [0.8, 1.0, 0.7, 0.4]
+size_jitter = 0.3
+color = ["obsidian-1", "ember-1"]
+hot = "ember-2"
+brightness = [1.1]
+alpha = [0.0, 1.0, 0.9, 0.0]
+
+# Caught: one white frame, and the ring snaps tight round the head.
+[emitters.vb-core]
+kind = "sprite"
+sprite = "flash"
+at = "chest"
+offset = [0.0, 0.2, -0.3]
+delay_ms = 0
+life = [0.07, 0.07]
+size = [0.6, 0.9]
+color = ["white"]
+hot = "white"
+brightness = [6.0, 1.0]
+alpha = [1.0, 0.0]
+cover = 0.5
+
+[emitters.vb-streaks]
+kind = "sprite"
+sprite = "burst-streaks"
+at = "chest"
+offset = [0.0, 0.2, -0.3]
+delay_ms = 0
+life = [0.09, 0.09]
+size = [0.7, 1.25]
+color = ["white", "ember-2"]
+hot = "white"
+brightness = [3.0, 1.0]
+dissolve = [0.0, 0.6]
+cover = 0.6
+
+[emitters.vb-snap]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "head"
+offset = [0.0, 0.42, 0.0]
+life = [0.2, 0.2]
+size = [1.6, 1.0]
+scale = [0.62, 0.3, 0.62]
+tilt = 14.0
+turn = 1.2
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4]
+alpha = [1.0]
+
+[emitters.vb-whip-petals]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "head"
+burst = 10
+shape = "ring"
+radius = 0.7
+offset = [0.0, 0.3, 0.0]
+direction = "in"
+cone = 30.0
+life = [0.3, 0.45]
+speed = [1.0, 2.0]
+swirl = 1.6
+align = "velocity"
+stretch = 0.04
+size = [0.4, 0.3]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-1"]
+hot = "ember-2"
+brightness = [1.4, 1.0]
+alpha = [1.0, 0.9, 0.0]
+
+# Reeling: two tilted broken rings of torn blood wheel round the head,
+# crossing, drops spun off them.
+[emitters.vb-ring-a]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "head"
+offset = [0.0, 0.42, 0.0]
+life = [3.0, 3.0]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.62, 0.3, 0.62]
+tilt = 14.0
+turn = 0.45
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4]
+alpha = [1.0]
+
+[emitters.vb-ring-a-glow]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "add"
+at = "head"
+offset = [0.0, 0.42, 0.0]
+life = [3.0, 3.0]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.64, 0.22, 0.64]
+tilt = 14.0
+turn = 0.45
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.1]
+alpha = [1.0]
+cover = 0.45
+
+[emitters.vb-ring-b]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "head"
+offset = [0.0, 0.36, 0.0]
+life = [3.0, 3.0]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.78, 0.26, 0.78]
+tilt = -11.0
+turn = -0.32
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4]
+alpha = [1.0]
+
+[emitters.vb-ring-b-glow]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "add"
+at = "head"
+offset = [0.0, 0.36, 0.0]
+life = [3.0, 3.0]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.8, 0.2, 0.8]
+tilt = -11.0
+turn = -0.32
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [0.8, 1.5, 0.7, 0.8]
+alpha = [1.0]
+cover = 0.45
+
+[emitters.vb-orbit]
+kind = "particles"
+sprite = "flame-scrap"
+blend = "alpha"
+at = "head"
+space = "local"
+shape = "ring"
+radius = 0.75
+offset = [0.0, 0.42, 0.0]
+direction = "random"
+rate = 12.0
+life = [0.6, 0.9]
+speed = [0.05, 0.15]
+swirl = 0.9
+spin = [-2.0, 2.0]
+size = [0.12, 0.3, 0.12]
+size_jitter = 0.3
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.6, 1.0]
+alpha = [0.0, 1.0, 0.0]
+dissolve = [0.3, 0.1, 0.6]
+edge = 1.0
+
+[emitters.vb-sparks]
+kind = "particles"
+sprite = "mote"
+at = "head"
+space = "local"
+shape = "ring"
+radius = 0.7
+offset = [0.0, 0.42, 0.0]
+direction = "random"
+rate = 14.0
+life = [0.4, 0.6]
+speed = [0.05, 0.1]
+swirl = -1.1
+size = [0.03, 0.07, 0.02]
+size_jitter = 0.4
+color = ["ember-3"]
+hot = "white"
+brightness = [0.8, 2.0, 0.4]
+alpha = [0.0, 1.0, 0.0]
+cover = 0.35
+
+[emitters.vb-drops]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "head"
+space = "local"
+shape = "ring"
+radius = 0.8
+offset = [0.0, 0.4, 0.0]
+direction = "random"
+rate = 30.0
+life = [0.5, 0.8]
+speed = [0.1, 0.4]
+swirl = 1.0
+gravity = 2.0
+align = "velocity"
+stretch = 0.12
+size = [0.26, 0.16]
+size_jitter = 0.5
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+alpha = [1.0, 1.0, 0.0]
+
+# It clears: the rings crumble and fall.
+[emitters.vb-fall-a]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "head"
+offset = [0.0, 0.42, 0.0]
+life = [0.5, 0.5]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.62, 0.3, 0.62]
+tilt = 14.0
+turn = 0.45
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4]
+alpha = [1.0]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.vb-fall-b]
+kind = "mesh"
+mesh = "broken_ring"
+sprite = "rough-glass"
+blend = "alpha"
+at = "head"
+offset = [0.0, 0.36, 0.0]
+life = [0.5, 0.5]
+size = [1.0, 1.14, 0.92, 1.0]
+scale = [0.78, 0.26, 0.78]
+tilt = -11.0
+turn = -0.32
+uv_tile = [4.0, 1.0]
+facet = 0.6
+color = ["obsidian-1"]
+hot = "ember-3"
+brightness = [2.4]
+alpha = [1.0]
+crumble = true
+dissolve = [0.0, 1.0]
+edge = 1.2
+
+[emitters.vb-fling]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+at = "head"
+burst = 14
+shape = "ring"
+radius = 0.8
+offset = [0.0, 0.25, 0.0]
+direction = "out"
+life = [0.5, 0.6]
+speed = [0.6, 1.5]
+gravity = 10.0
+align = "velocity"
+stretch = 0.06
+size = [0.16, 0.1]
+size_jitter = 0.4
+color = ["ember-1", "obsidian-1"]
+hot = "ember-3"
+brightness = [1.4, 1.0]
+alpha = [1.0, 1.0, 0.0]
+# <<< Bloodbinder controls

@@ -24,7 +24,7 @@ pub const KITS_MODEL: &str = "quaternius-kits";
 
 /// A kit as the manifest gives it: its file, its measured rest sole and
 /// crown (m, as built), and its race and sex, which name how tall it is
-/// drawn (`[body.heights]` of assets/data/visuals.toml).
+/// drawn (`[body.heights]` of assets/data/visuals/).
 #[derive(Clone, Debug, PartialEq)]
 pub struct KitRef {
     pub id: String,

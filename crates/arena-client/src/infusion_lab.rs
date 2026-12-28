@@ -318,7 +318,7 @@ fn setup(
         Transform::from_translation(BEARER),
         Visibility::default(),
     ));
-    // The game's camera (`setup` in lib.rs).
+    // The game's camera (`setup` in scene_setup.rs).
     let mut camera = commands.spawn((
         Camera3d::default(),
         bevy::camera::Hdr,

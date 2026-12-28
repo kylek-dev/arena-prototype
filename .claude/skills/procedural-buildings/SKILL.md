@@ -58,10 +58,10 @@ The user's verdict on the first one, the Black Stone Hall: "This is PERFECT, INS
 6. **Test.** Add the id to the list in `meshy_buildings_stand_outside_where_bodies_walk_and_none_is_code_built` in `crates/arena-client/src/hub.rs`. Then run `cargo test -p arena-client hub` and `./scripts/check.sh`.
 7. **Docs.**
    - A new ADR, or a section in ADR 0076 for a small variant.
-   - `assets/README.md`: a paragraph with the texture sources.
+   - `assets/provenance/hub-and-maps.md`: a paragraph with the texture sources.
    - `scripts/hub/README.md`: a model-table row.
-   - `docs/BROWSER.md`: a scenario saying what to look at and that nothing flickers.
-   - `docs/UI-REVIEW.md`: a "pending human review" entry.
+   - `docs/scenarios/hub.md`: a scenario saying what to look at and that nothing flickers.
+   - `docs/ui-review/hub.md`: a "pending human review" entry.
 8. **Report** with stills. Don't commit unless asked.
 
 Reuse the hall's parts and proportions, but vary the massing for each purpose: a chapel with an apse and a bellcote, a squat round-towered gatehouse, a long low guildhall with dormers, a market hall on arches. A new kind of part (a round tower, an arcade, a dormer, a spiral stair turret) goes in as a function beside the others, documented like them.
@@ -150,7 +150,7 @@ Existing palettes: `black` (the hall), `granite`, `sandstone` (brown slate), `re
   - give an exact number of rows or panels, and say the top and bottom edges fall in a joint or shadow line;
   - for materials with real-world scale (cloth weave, thatch), describe how they look from a few metres away, not up close (the first canvas came back as basket weave; the first thatch as fur);
   - keep separate features (stripes, timbers, ridges, folds) out of the texture: they are geometry or recolours.
-- **Converting one:** add a recipe to `scripts/hub/convert_building_textures.py` (measure courses and panel spacing first: dark-line positions along each axis and whether one half copies the other), run it with `--sheet DIR`, look at every `-corner.jpg` (where four copies meet), render the swatch, then record the master's SHA-256 in the gitignored source `PROVENANCE.md` and the set in `assets/README.md`. Stitch overlaps must be whole courses or panels, two courses for a stagger.
+- **Converting one:** add a recipe to `scripts/hub/convert_building_textures.py` (measure courses and panel spacing first: dark-line positions along each axis and whether one half copies the other), run it with `--sheet DIR`, look at every `-corner.jpg` (where four copies meet), render the swatch, then record the master's SHA-256 in the gitignored source `PROVENANCE.md` and the set in `assets/provenance/hub-and-maps.md`. Stitch overlaps must be whole courses or panels, two courses for a stagger.
 - **Generated sets** (`slates`, `leaded_glass`) are numpy functions of `(target)`. Their rows run bottom to top, Blender's order, with +y up in the normal map.
 
 ## Weathering

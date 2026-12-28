@@ -1,0 +1,139 @@
+# Crimson Oath (epic): thin ropes of blood wound round gray steel with glowing
+# signs, near black where thick, red where light comes through. Dark red mist
+# hangs round it and a few beads fall. A swing draws a short sheet of it out
+# behind the blade.
+[glows.glow-crimson-oath]
+tint = { core = "ember-6", glow = "ember-3", accent = "obsidian-2" }
+outer = "ember-2"
+pattern = "blood"
+body = 1.0
+edge = 0.5
+rim = 0.3
+veil = 0.97
+heart = 1.0
+grime = 0.3
+halo = 0.0
+halo_width = 0.28
+rag = 0.95
+air = { form = "clots", side = 0.24, down = 0.4, up = 0.14, skin = 0.075, at = [0.4, 0.86], wide = 0.13 }
+coat = { light = 1.0, edge = 0.6, relief = 1.0, depth = 0.4, coil = { strands = 2, turns = 2.4, radius = 0.13, thickness = 0.22, from = 0.06, to = 0.95, torn = 0.0, braid = 1.0 } }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-blood-wisps"], fog = true, at = 0.15, spread = 0.7 }, { emit = ["gw-blood-drops"], fog = true, at = 0.12, spread = 0.7 }] }
+cover = 0.95
+torn = 0.85
+flow = 0.05
+pulse = [0.4, 0.9]
+dark = 0.25
+trail = { emit = ["gw-blood-sheet"], speed = 7.5 }
+light = { brightness = 0.0085, range = 2.3, flicker = 0.35, flicker_rate = 3.0 }
+shed = [{ emit = ["gw-blood-mist", "gw-blood-wisps", "gw-blood-veil"], fog = true }, { emit = ["gw-blood-drops"], fog = true, from = 0.2, to = 0.8 }]
+
+[emitters.gw-blood-wisps]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-3", "ember-2"]
+hot = "ember-3"
+wash = 0.3
+brightness = [1.7, 1.1, 0.7]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+# Crimson Oath's mist: dark red, sinking.
+[emitters.gw-blood-mist]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 9
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-2", "ember-1"]
+hot = "ember-3"
+wash = 0.3
+brightness = [1.5, 1.0, 0.6]
+alpha = [0.0, 1.0, 1.0, 0.0]
+nearer = -0.07
+
+# A few beads of blood that have come off the ropes, and fall.
+[emitters.gw-blood-drops]
+kind = "particles"
+sprite = "ember"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 40.0
+rate = 12
+life = [0.2, 0.3]
+speed = [0.0, 0.12]
+gravity = 5.6
+align = "velocity"
+stretch = 0.012
+size = [0.009, 0.008, 0.005]
+size_jitter = 0.7
+color = ["ember-2"]
+hot = "ember-3"
+brightness = [0.8]
+alpha = [0.95, 0.95, 0.0]
+
+# A sheet of blood drawn out behind a swing: torn, close behind
+# the blade and gone at once, never an arc.
+[emitters.gw-blood-sheet]
+kind = "ribbon"
+sprite = "ribbon-ink"
+blend = "alpha"
+offset = [0.0, -0.12, 0.0]
+life = [0.02, 0.02]
+size = [0.26, 0.2, 0.1]
+tip = 0.1
+uv_metres = 0.5
+color = ["ember-2"]
+hot = "ember-3"
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.3, 0.1, 0.0]
+dissolve = [0.42, 0.66, 0.98]
+noise_scale = 5.0
+tail_dissolve = 0.7
+
+[emitters.gw-blood-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.3
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["ember-2", "ember-2"]
+hot = "ember-3"
+wash = 0.3
+brightness = [1.5, 1.0, 0.6]
+alpha = [0.0, 0.3, 0.26, 0.0]
+nearer = 0.03

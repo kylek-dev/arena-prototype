@@ -1,9 +1,10 @@
 // What the infusion lab's page works out by itself: the numbers of one
-// infusion in visuals.toml, the camera's reach, and the messages between the
+// infusion in the looks, the camera's reach, and the messages between the
 // page and its views. No DOM.
 
-/** The looks' path in the repository. */
-export const LOOKS = "assets/data/visuals.toml";
+/** The looks' folder in the repository; the dev server sends all its files as
+ * one text, each under a line with its path (ADR 0213). */
+export const LOOKS = "assets/data/visuals";
 
 /** What the engine is asked to show (`Wish` in infusion_lab.rs). */
 export interface Wish {

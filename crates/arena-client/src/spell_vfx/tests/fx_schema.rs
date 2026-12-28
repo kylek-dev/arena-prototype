@@ -185,7 +185,7 @@ fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     );
     mentions(&errors, &["unthread"]);
     // And no `[fx_assets]` at all while looks need it.
-    let start = EMBEDDED.find("[fx_assets]").unwrap();
+    let start = EMBEDDED.find("\n[fx_assets]\n").unwrap() + 1;
     let end = start + EMBEDDED[start..].find("\n\n").unwrap();
     let errors = Registry::parse(
         &format!("{}{}", &EMBEDDED[..start], &EMBEDDED[end..]),

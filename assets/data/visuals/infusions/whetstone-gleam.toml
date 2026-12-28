@@ -1,0 +1,154 @@
+# Whetstone Gleam (common): a working edge fresh off a coarse stone, scored
+# and oiled, bright only where the bevel is bare; gray grit off the wheel hangs
+# round it with filings that flash, and sparks fly off the edge. `extra`:
+# seconds from one glint along the edge to the next; the rest unused.
+[glows.glow-whetstone-gleam]
+tint = { core = "sky-8", glow = "stone-7", accent = "obsidian-5" }
+lean = { toward = "sand-8", by = 0.5 }
+outer = "obsidian-11"
+pattern = "sheen"
+body = 1.5
+edge = 1.0
+rim = 0.25
+veil = 0.92
+heart = 1.0
+grime = 0.6
+halo = 0.0
+coat = { light = 1.0, edge = 1.0, relief = 1.0, depth = 1.0, cards = 0, air = 1.0, extra = [3.6, 0.0, 0.0, 0.0] }
+carved = { light = 1.0, extra = [1.0, 1.0, 1.0, 0.0], shed = [{ emit = ["gw-whet-dust-curl"], fog = true, at = 0.2, spread = 0.8 }, { emit = ["gw-whet-flecks"], fog = true, at = 0.5, spread = 1.1 }, { emit = ["gw-filings"], at = 0.3, spread = 0.9 }] }
+halo_width = 0.17
+rag = 0.8
+cover = 0.4
+torn = 0.75
+pulse = [0.2, 0.5]
+trail = { emit = ["gw-no-wake"], speed = 8.0 }
+light = { brightness = 0.001, range = 1.2 }
+shed = [{ emit = ["gw-whet-dust-well", "gw-whet-dust-curl", "gw-whet-dust-veil"], fog = true }, { emit = ["gw-whet-flecks"], fog = true }, { emit = ["gw-filings"], from = 0.35 }, { emit = ["gw-whet-stream"], from = 0.04, to = 0.96 }]
+
+# A white-hot spark off a fresh edge: one now and then, a few in a swing.
+[emitters.gw-filings]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.02
+direction = "down"
+cone = 70.0
+rate = 4
+life = [0.08, 0.18]
+speed = [0.5, 1.2]
+gravity = 3.0
+align = "velocity"
+stretch = 0.02
+size = [0.026, 0.01]
+size_jitter = 0.6
+color = ["sand-8"]
+hot = "white"
+brightness = [7.0, 2.5]
+
+# A thin stream of sparks where the stone last bit (ADR 0200): it leaves the
+# edge all along it, bends down and is burnt out.
+[emitters.gw-whet-stream]
+kind = "particles"
+sprite = "spark-streak"
+shape = "line"
+radius = 0.008
+direction = "down"
+cone = 60.0
+rate = 340
+life = [0.12, 0.26]
+speed = [0.3, 0.75]
+gravity = 2.4
+align = "velocity"
+stretch = 0.03
+size = [0.026, 0.009]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "gold-3"
+brightness = [16.0, 11.0, 4.0]
+
+# Whetstone Gleam's air: fine gray grit off the wheel.
+[emitters.gw-whet-dust-well]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 14
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.19, 0.26, 0.31]
+size_jitter = 0.4
+color = ["obsidian-8", "obsidian-7", "obsidian-6"]
+hot = "stone-6"
+wash = 0.35
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-whet-dust-curl]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 14
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.19, 0.26, 0.31]
+size_jitter = 0.4
+color = ["stone-6", "stone-5", "obsidian-7"]
+hot = "stone-7"
+wash = 0.35
+brightness = [1.0, 0.8, 0.6]
+alpha = [0.0, 1.0, 0.95, 0.0]
+nearer = -0.07
+
+[emitters.gw-whet-dust-veil]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+shape = "line"
+radius = 0.03
+direction = "down"
+cone = 50.0
+rate = 4
+life = [0.7, 0.9]
+speed = [0.04, 0.12]
+drag = 0.5
+gravity = 0.25
+align = "upright"
+size = [0.2, 0.25, 0.29]
+size_jitter = 0.4
+color = ["stone-5", "obsidian-7"]
+hot = "stone-7"
+wash = 0.35
+brightness = [1.2, 0.9, 0.6]
+alpha = [0.0, 0.32, 0.27, 0.0]
+nearer = 0.03
+
+# Steel filings adrift in it, each flashing once.
+[emitters.gw-whet-flecks]
+kind = "particles"
+sprite = "ember"
+shape = "line"
+radius = 0.1
+direction = "random"
+rate = 70
+life = [0.4, 0.9]
+speed = [0.02, 0.12]
+gravity = 0.25
+size = [0.004, 0.0035]
+size_jitter = 0.7
+color = ["stone-7"]
+hot = "white"
+brightness = [0.0, 5.0, 0.6, 0.0]

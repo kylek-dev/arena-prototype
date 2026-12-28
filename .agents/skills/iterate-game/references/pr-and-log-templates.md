@@ -15,7 +15,7 @@ Title style: Conventional Commit (`feat(scope): summary`, `fix(scope): summary`,
 
 <1-3 sentences explaining what changed and why.>
 
-- **Task / Issue:** <link to `planning/issues/<name>.md` or `planning/BACKLOG.md` item>
+- **Task / Issue:** <link to `planning/issues/<name>.md` or `planning/backlog/<file>.md` item>
 - **Lane:** `A (machine-verified)` | `B (pending human browser/UI review)`
 
 ### Changes
@@ -40,7 +40,7 @@ All commands below were executed fresh after the final commit on this branch:
 <!-- Include for Lane B PRs only: -->
 ### Human Review Gate
 
-- **Pending human browser/UI review:** Recorded in `docs/UI-REVIEW.md`. No browser was launched and no rendered/visual pass is claimed from automated builds alone.
+- **Pending human browser/UI review:** Recorded in `docs/ui-review/<topic>.md`. No browser was launched and no rendered/visual pass is claimed from automated builds alone.
 ```
 
 ---
@@ -71,10 +71,10 @@ When stacking `auto/<child>` on top of an unmerged `auto/<parent>`:
 
 ---
 
-## 3. `planning/ITERATION-LOG.md` Entry & Pattern Promotion
+## 3. `planning/iteration-log/` Entry & Pattern Promotion
 
-Append new entries to the bottom of `planning/ITERATION-LOG.md` (never overwrite
-history):
+Write each entry as a new file, `planning/iteration-log/YYYY-MM-DD-<slug>.md` (never
+overwrite history):
 
 ```markdown
 ## YYYY-MM-DD — <short title>
@@ -99,13 +99,13 @@ history):
 If an iteration uncovers a generalizable trap, canonical helper, or CI requirement
 that future stateless sessions should know before editing (for example, a shared hash
 function, protocol decode rule, or CI gate mismatch), add a concise 1-line bullet to
-`## Codebase Patterns` at the **top** of `planning/ITERATION-LOG.md`.
+`## Codebase Patterns` in `planning/ITERATION-LOG.md`.
 
 ---
 
-## 4. `docs/UI-REVIEW.md` Lane B Entry Template
+## 4. `docs/ui-review/` Lane B Entry Template
 
-Append under `## Subsequent changes` when touching rendered visuals, camera, lighting,
+Append at the end of the topic's file (listed in `docs/UI-REVIEW.md`) when touching rendered visuals, camera, lighting,
 animations, HUD layout, or combat feel:
 
 ```markdown

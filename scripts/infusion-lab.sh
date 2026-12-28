@@ -3,7 +3,7 @@
 #   scripts/infusion-lab.sh                     this checkout
 #   scripts/infusion-lab.sh "Round 9=DIR" ...   beside other checkouts of it
 # Then open http://127.0.0.1:8020/dev/infusions.html. Saved looks
-# (assets/data/visuals.toml), shaders (weapon_glow.wesl, fx.wesl) and
+# (assets/data/visuals/), shaders (weapon_glow.wesl, fx.wesl) and
 # assets/textures/infusions/ show without a build; Rust changes need
 # scripts/build-engine.sh in that checkout. Development only.
 # INFUSION_LAB_PORT (8020), INFUSION_LAB_NAME ("Today").

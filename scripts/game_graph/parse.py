@@ -114,6 +114,10 @@ def file_kind(path: str) -> str:
     }.get(ext, "file")
 
 
+# The spells' looks: a folder of files read as one.
+VISUALS = "assets/data/visuals/"
+
+
 class Ctx:
     """Shared state while building: the graph, the root and the lookup tables."""
 
@@ -127,10 +131,12 @@ class Ctx:
         self._data_names: dict[str, list[str]] | None = None
 
     def data_by_name(self) -> dict[str, list[str]]:
-        """Data files by base name, for bare names like `visuals.toml` in prose."""
+        """Data files by base name, for bare names like `combat.toml` in prose."""
         if self._data_names is None:
             self._data_names = {}
             for p in data_files(self.root):
+                if p.startswith(VISUALS):
+                    continue  # named as their classes' files are
                 self._data_names.setdefault(os.path.basename(p), []).append(p)
         return self._data_names
 
@@ -160,7 +166,9 @@ class Ctx:
 
     def resolve_path(self, token: str, base: str | None = None) -> list[str]:
         """Repository paths an in-text reference names (existing files or dirs only)."""
-        token = token.strip().strip(".,;:")
+        token = token.strip().rstrip(".,;:")
+        if not token.startswith("../"):
+            token = token.lstrip(".,;:")
         token = re.sub(r"#.*$", "", token)
         token = re.sub(r":\d+(-\d+)?$", "", token)
         if not token or " " in token or "*" in token or token.startswith(("http:", "https:", "mailto:")):
@@ -437,12 +445,21 @@ def parse_icons(ctx: Ctx) -> None:
 
 
 def parse_visuals(ctx: Ctx, swatches: set[str]) -> None:
-    path = ctx.root / "assets/data/visuals.toml"
-    if not path.exists():
-        return
+    """The looks: many files that count as one (ADR 0213)."""
+    parts = []
+    for name in data_files(ctx.root):
+        if name.startswith(VISUALS):
+            text = read(ctx.root / name)
+            parts.append((name, text, tomllib.loads(text)))
+    emitters = {eid for _, _, d in parts for eid in d.get("emitters", {}) or {}}
+    for src, text, d in parts:
+        parse_looks(ctx, swatches, emitters, src, text, d)
+    for src, text, d in parts:  # once every look is known
+        parse_look_users(ctx, src, text, d)
+
+
+def parse_looks(ctx: Ctx, swatches: set[str], all_emitters: set[str], src: str, text: str, d: dict) -> None:
     g = ctx.g
-    text, src = read(path), rel(ctx.root, path)
-    d = tomllib.loads(text)
     emitters = d.get("emitters", {}) or {}
     e_lines = table_lines(text, "emitters")
     for eid, e in emitters.items():
@@ -465,8 +482,12 @@ def parse_visuals(ctx: Ctx, swatches: set[str]) -> None:
                         continue
                     if v in swatches:
                         g.link("TINTED", nid, "swatch:" + v, role=where)
-                    elif v in emitters:
+                    elif v in all_emitters:
                         g.link("USES_EMITTER", nid, "emitter:" + v, part=str(kpath[0]) if kpath else key)
+
+
+def parse_look_users(ctx: Ctx, src: str, text: str, d: dict) -> None:
+    g = ctx.g
     for school, s in (d.get("schools", {}) or {}).items():
         sid = "school:" + school.lower()
         g.ensure("School", sid, school, src, line_of(text, f"\n{school} = "))
@@ -788,9 +809,13 @@ def credits_of(body: str, tasks: int) -> tuple[int | None, str | None, list[str]
 
 
 def parse_provenance(ctx: Ctx) -> None:
-    path = ctx.root / "assets/README.md"
-    if not path.exists():
-        return
+    """The `## ` sections of assets/README.md (an index) and of the topic files in assets/provenance/."""
+    for path in [ctx.root / "assets/README.md", *sorted((ctx.root / "assets/provenance").glob("*.md"))]:
+        if path.exists():
+            parse_provenance_file(ctx, path)
+
+
+def parse_provenance_file(ctx: Ctx, path: Path) -> None:
     g = ctx.g
     text, src = read(path), rel(ctx.root, path)
     heads = list(re.finditer(r"^## (.+)$", text, re.M))
@@ -837,7 +862,7 @@ def parse_provenance(ctx: Ctx) -> None:
             val = m.group(1) or m.group(2)
             if "adr:" + val in g.nodes:
                 g.link("CITES", pid, "adr:" + val)
-        link_paths(ctx, pid, body, "assets", "COVERS", line - 1, other_type="CITES_FILE")
+        link_paths(ctx, pid, body, os.path.dirname(src), "COVERS", line - 1, other_type="CITES_FILE")
         for m in BACKTICK.finditer(body):
             tok = m.group(1).strip()
             if tok in hub_models:
@@ -870,13 +895,16 @@ def parse_provenance(ctx: Ctx) -> None:
 
 # ---------------------------------------------------------------- planning checkboxes and class docs
 
+# Folders whose Markdown files may hold checkboxes (not their subfolders).
+TASK_DIRS = ["planning", "planning/backlog", "planning/iteration-log", "docs", "docs/abilities", "docs/browser",
+             "docs/protocol", "docs/scenarios", "docs/ui-review"]
 CHECKBOX = re.compile(r"^(\s*)- \[([ xX])\]\s+(.*)$")
 
 
 def parse_tasks(ctx: Ctx) -> None:
     g = ctx.g
     mentions = mention_targets(ctx)
-    files = sorted((ctx.root / "planning").glob("*.md")) + sorted((ctx.root / "docs").glob("*.md"))
+    files = [p for folder in TASK_DIRS for p in sorted((ctx.root / folder).glob("*.md"))]
     for path in files:
         text, src = read(path), rel(ctx.root, path)
         lines = text.splitlines()
@@ -967,6 +995,7 @@ def parse_loaders(ctx: Ctx) -> None:
     targets: dict[str, list[str]] = {}  # basename -> data paths
     for p in data_files(ctx.root):
         targets.setdefault(os.path.basename(p), []).append(p)
+    visuals = [p for p in data_files(ctx.root) if p.startswith(VISUALS)]
     for path in code_files(ctx.root):
         src = rel(ctx.root, path)
         text = read(path)
@@ -975,6 +1004,10 @@ def parse_loaders(ctx: Ctx) -> None:
         for sm in STRING.finditer(text):
             lit = (sm.group(1) or sm.group(2)).replace("\\", "/")
             base = os.path.basename(lit)
+            if lit.rstrip("/").endswith(VISUALS.rstrip("/")):  # the folder: all its files
+                line = text.count("\n", 0, sm.start()) + 1
+                for data in visuals:
+                    g.link("LOADED_BY", ctx.file(data), owner or ctx.file(src), via=src, line=line, how="path")
             if base not in targets:
                 continue
             for data in targets[base]:

@@ -10,7 +10,7 @@ The limits are ADR 0130's: the web ships WebGPU and WebGL2 builds, so no compute
 
 ## Decision
 
-All of it is data in `assets/data/visuals.toml`, range checked, defaulting to what ADR 0130 drew.
+All of it is data in `assets/data/visuals/`, range checked, defaulting to what ADR 0130 drew.
 
 ### Time and place
 

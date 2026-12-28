@@ -30,4 +30,4 @@ The middle of the grip, in metres right, up and forward of the caster's feet, as
 | `cast_crush`, female | hold | 0.33, 1.38, 0.34 | -0.33, 1.35, 0.37 | 0.00, 1.36, 0.36 | 0.67 |
 | | strike, 67 ms | 0.00, 1.21, 0.45 | 0.00, 1.21, 0.45 | 0.00, 1.21, 0.45 | 0.00 |
 
-`[body.hands]` in `assets/data/visuals.toml` holds the male kit's points (the throw's right hand, between the hands for the other two): change them with the clips.
+`[body.hands]` in `assets/data/visuals/shared.toml` holds the male kit's points (the throw's right hand, between the hands for the other two): change them with the clips.

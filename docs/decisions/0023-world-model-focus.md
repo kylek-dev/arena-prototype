@@ -18,7 +18,7 @@ Local verification on 2026-11-08: `./scripts/check.sh` passed, including 62 clie
 
 ## Human review update — 2026-11-08
 
-The user explicitly approved the completed model right-click focus change. This closes the pending human UI review above, based on user confirmation rather than an agent-run browser session. Browser/device and individual console results were not supplied. See [review record](../UI-REVIEW.md#subsequent-changes).
+The user explicitly approved the completed model right-click focus change. This closes the pending human UI review above, based on user confirmation rather than an agent-run browser session. Browser/device and individual console results were not supplied. See [review record](../ui-review/2026-11.md#subsequent-changes).
 
 ## Amendment 2026-12-21: right-click interacts
 

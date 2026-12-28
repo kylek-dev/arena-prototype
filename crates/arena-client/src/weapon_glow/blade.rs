@@ -234,7 +234,7 @@ mod tests {
     fn the_strips_edges_lie_on_the_blades_and_it_stands_off_the_steel() {
         let steel = Mesh::from(Cuboid::new(0.01, 0.3, 0.04)).translated_by(Vec3::Y * 0.25);
         let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
-        let blade = super::super::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
+        let blade = crate::weapon_glow::part::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
         let ice = mesh(blade, Mat4::IDENTITY, &part).unwrap();
         let at = ice
             .attribute(Mesh::ATTRIBUTE_POSITION)
@@ -272,7 +272,8 @@ mod tests {
         let closed = Mesh::from(Cuboid::new(0.01, 0.4, 0.04)).translated_by(Vec3::Y * 0.3);
         for (steel, lowest, more) in [(open, 0.1 - SINK, 2), (closed, 0.1, 0)] {
             let part = Part::measure([(&steel, Mat4::IDENTITY)]).unwrap();
-            let blade = super::super::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
+            let blade =
+                crate::weapon_glow::part::blade_mesh(&steel, Mat4::IDENTITY, &part).unwrap();
             let before = blade.indices().unwrap().len();
             let ice = mesh(blade, Mat4::IDENTITY, &part).unwrap();
             let at = ice

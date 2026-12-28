@@ -20,7 +20,7 @@ The Inventory window (**I**, ADRs 0089, 0090, 0150) had grown into one long scro
 ### Infusions
 
 - **The player-facing name.** "Weapon glow" becomes "Infusion" in every text a player reads: the kind's name (`kindName`, so drop notices, chat lines and the party line say "epic infusion"), the tab, the forge, the picker, refusals, tooltips and docs/BROWSER.md.
-- **Code keeps "glow".** Identifiers, API paths (`/api/glows`), data ids (`glow-*`), `weapon_glow` and `visuals.toml` keep it.
+- **Code keeps "glow".** Identifiers, API paths (`/api/glows`), data ids (`glow-*`), `weapon_glow` and `assets/data/visuals/` keep it.
 - **Left alone.** The graphics setting "Weapon glow (bloom)" is the weapons' post-processing bloom, not the cosmetic, so it keeps its name.
 
 ### The Inventory window's tabs
@@ -37,7 +37,7 @@ The tab is kept while the window is closed (`inventoryTab`). The level bar and t
 
 An item without a painted icon is a square tile:
 
-- **An infusion** shows a diagonal streak in its own light's three palette swatches. They are its `tint` in `assets/data/visuals.toml`, copied into `domain/item-icons.ts`, and a unit test keeps the two the same.
+- **An infusion** shows a diagonal streak in its own light's three palette swatches. They are its `tint` in `assets/data/visuals/`, copied into `domain/item-icons.ts`, and a unit test keeps the two the same.
 - **A spell look** shows its spell's icon.
 - **Anything else** shows a dark tile edged in its rarity's colour.
 

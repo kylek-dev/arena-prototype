@@ -26,7 +26,7 @@ From building Hoarfrost Creep and the fifteen after it (ADR 0200). Numbers are w
 - A puff comes out mushroom-shaped and small unless it is stirred fine and starts as a bent strip. The cell must follow the cloud as it sinks. A round soft window, or the square shows. The outer 8 px of a cell stay empty.
 - Sheets: 2048 px, 4 x 4 cells, channels R heat, G what frays first, B light on it, A cover. 22 MB of graphics memory each, for every player from the start; each adds about 1 MB to the download. **All 12 places are taken** (`MAX_SHEETS` in `fx_data.rs`). Reuse one in another colour.
 - **Never show a picture twice to fill a sheet.** The shader blends each of the 16 into the next, so a repeated one stands still and then jumps: the smoke looks choppy (Scrivened Steel's ink, from 12 pictures). With fewer than 16, `between()` in `scripts/vfx/pack_air.py` carries the pictures along the way the cloud flows, at even times.
-- `pack_air.py` packs its five sheets under the first seven and keeps those as they are. Run `scripts/vfx/check_sheets.py` after it, and list a new sheet in `visuals.toml` and in both.
+- `pack_air.py` packs its five sheets under the first seven and keeps those as they are. Run `scripts/vfx/check_sheets.py` after it, and list a new sheet in `assets/data/visuals/shared.toml` and in both.
 - They come about **ten seconds after the blade** in WebGL2, two to three in WebGPU. A shot before that shows no clouds and is not a bug.
 - **Never one large picture that turns to the camera.** It looks like paper from the front and turns as the camera does. The first air of fifteen infusions was made so and all of it was refused. Many small clouds, let go into the world, are whole from every side.
 - `nearer` below 0 puts a cloud behind the blade on the line of sight: -0.07 for the thick ones, +0.03 for a veil at a third of the alpha. Thick clouds in front hide the blade, and the blade is the point.
@@ -70,7 +70,7 @@ What went wrong: the first figures said the fog cost nothing. The takes ran befo
 
 ## The lab
 
-- Changes in `visuals.toml` inside one infusion reload that alone; elsewhere, the whole file. Every edit stays in memory: reload the page after a long session.
+- Changes in `assets/data/visuals/` inside one infusion reload that alone; elsewhere, the whole file. Every edit stays in memory: reload the page after a long session.
 - Its motions are made up; the game's camera, characters and arms are not in it. The last look is in the game.
 - A hidden Chrome on Windows takes the user's mouse unless `requestPointerLock` is replaced. The tools do it.
 - Simulations and other large working files stay in `~/.cache/pitborn/`, never in Git.
