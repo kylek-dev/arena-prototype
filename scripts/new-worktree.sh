@@ -26,6 +26,20 @@ here="$(cd "$(dirname "$0")" && pwd)"
 seed="${PITBORN_SEED:-${XDG_CACHE_HOME:-$HOME/.cache}/pitborn/seed}"
 main="$(git -C "$here" worktree list --porcelain | sed -n '1s/^worktree //p')"
 
+# What a checkout needs beside its source: the wrapper for cargo commands run
+# without with-lock.sh too (else the two take turns throwing the caches away),
+# and the main checkout's node_modules while both ask for the same packages.
+settle() {
+  local to="$1"
+  if [[ ! -e "$to/.cargo/config.toml" ]]; then
+    mkdir -p "$to/.cargo"
+    printf '# Made by scripts/new-worktree.sh; not tracked.\n[build]\nrustc-wrapper = "scripts/rustc-wrapper.sh"\n' >"$to/.cargo/config.toml"
+  fi
+  if [[ ! -e "$to/node_modules" && -d "$main/node_modules" ]] && cmp -s "$main/package-lock.json" "$to/package-lock.json"; then
+    ln -s "$main/node_modules" "$to/node_modules"
+  fi
+}
+
 warm() {
   local to="$1" started
   started="$(date +%s%N)"
@@ -98,9 +112,9 @@ refresh() {
     case "$what" in
       quick) # the browser build of scripts/build-engine.sh, WebGPU
         CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-client --target wasm32-unknown-unknown \
-          --profile quick --no-default-features --features webgpu ;;
+          --profile quick --no-default-features --features webgpu --features live-data ;;
       webgl2)
-        cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile quick ;;
+        cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile quick --features live-data ;;
       dev) # the same commands as scripts/check.sh: other flags or another
         # choice of crates would leave caches nobody can use
         cargo clippy --workspace --all-targets --locked -- -D warnings
@@ -114,7 +128,7 @@ refresh() {
 }
 
 case "${1:-}" in
-  --warm) warm "$(cd "$2" && pwd)" ;;
+  --warm) dir="$(cd "$2" && pwd)"; settle "$dir"; warm "$dir" ;;
   --refresh)
     if [[ "${PITBORN_HEAVY_LOCK_HELD:-}" != 1 ]]; then exec "$here/with-lock.sh" -- "$here/new-worktree.sh" "$@"; fi
     refresh "${2:-}" ;;
@@ -126,6 +140,7 @@ case "${1:-}" in
     else
       git -C "$main" worktree add --no-track -b "$branch" "$dir" "$(git -C "$here" rev-parse --verify "${3:-origin/main}^{commit}")"
     fi
+    settle "$dir"
     warm "$dir" ;;
 esac
 exit
