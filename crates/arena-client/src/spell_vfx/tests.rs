@@ -1,4 +1,3 @@
-use crate::spell_vfx::drawing::GLYPH_LIFT;
 use crate::spell_vfx::effects::SHAKES;
 use crate::spell_vfx::frame_build::LANDED;
 use arena_sim::arena::{Interrupter, Position, Source};
