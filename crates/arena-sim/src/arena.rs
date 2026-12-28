@@ -93,6 +93,7 @@ use aura_step::*;
 mod hash;
 mod resource_step;
 use hash::*;
+
 pub const BODY_RADIUS: i32 = 450;
 
 /// Pulse's range (the original attack), from combat data.

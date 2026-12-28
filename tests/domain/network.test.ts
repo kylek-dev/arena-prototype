@@ -1,4 +1,5 @@
 import protocolSource from "../../crates/arena-protocol/src/lib.rs?raw";
+import protocolVersions from "../../crates/arena-protocol/src/versions.rs?raw";
 import { describe, expect, it } from "vitest";
 import {
   backoffMs,
@@ -258,7 +259,7 @@ describe("protocol corners the runtime speaks itself", () => {
     expect(PROTOCOL_VERSION).toBe(59);
     // The Rust constant and this one move together: a bump on one side
     // alone sent every page to offline practice (2026-12-21).
-    expect(protocolSource).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
+    expect(protocolVersions).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
     // Lengths and versions past 127 use more varint bytes.
     const long = encodeHello("00".repeat(300), 300);
     expect([...long.slice(0, 5)]).toEqual([0, 0xac, 0x02, 0xac, 0x02]);
