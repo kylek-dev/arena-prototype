@@ -87,8 +87,8 @@ def steps(choice=None, wasm=False, container=None):
         if (all_of or crates) and rust_tests.examples():
             # None today: this would build the crates again to run nothing.
             step("rust doc tests", ["cargo", "test", "--doc", "--locked", *rust_tests.PACKAGES], before)
-        if wasm and (all_of or "arena-client" in choice.crates):
-            client = ["cargo", "clippy", "-p", "arena-client", "--target", WASM, "--locked"]
+        if wasm and (all_of or {"arena-client", "arena-web"} & set(choice.crates)):
+            client = ["cargo", "clippy", "-p", "arena-client", "-p", "arena-web", "--target", WASM, "--locked"]
             step("clippy webgl2", [*client, "--", "-D", "warnings"], before, nice=0)
             step("clippy webgpu", [*client, "--no-default-features", "--features", "webgpu", "--", "-D", "warnings"], before, nice=0,
                  CARGO_TARGET_DIR=str(logs().parent / "webgpu"))
