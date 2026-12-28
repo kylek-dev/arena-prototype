@@ -92,8 +92,8 @@ jobs:
           cargo clippy -p arena-world --all-targets --features profiling --locked -- -D warnings
       - name: Check browser-specific Rust bridge
         run: |
-          cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
-          CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
+          cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings
+          CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
   # The rules, protocol, world server, bots and headless runner are tested by
   # the required check `rust` (ci.yml) on every pull request, not here again.
   native:

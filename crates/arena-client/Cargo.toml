@@ -17,9 +17,6 @@ webgpu = ["bevy/webgpu"]
 # data files and shaders as they are saved. Never in the shipped build.
 live-data = []
 
-[lib]
-crate-type = ["cdylib", "rlib"]
-
 [dependencies]
 arena-sim = { path = "../arena-sim" }
 arena-map = { path = "../arena-map" }

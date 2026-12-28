@@ -92,4 +92,9 @@ test('the shipped engine is built without it', async () => {
   assert.match(manifest, /^live-data = \[\]$/m);
   // Nothing turns it on by the way.
   assert.equal(manifest.match(/"live-data"/g), null);
+  // Nor the module over it, which only passes it on.
+  const module = await readFile(path.join(repository, 'crates/arena-web/Cargo.toml'), 'utf8');
+  assert.match(module, /^default = \["webgl2"\]$/m);
+  assert.match(module, /^live-data = \["arena-client\/live-data"\]$/m);
+  assert.equal(module.match(/live-data"/g).length, 1);
 });

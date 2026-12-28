@@ -167,7 +167,7 @@
       "type": "process",
       "command": "cargo",
       "args": [
-        "clippy", "-p", "arena-client", "--target", "wasm32-unknown-unknown",
+        "clippy", "-p", "arena-client", "-p", "arena-web", "--target", "wasm32-unknown-unknown",
         "--locked", "--", "-D", "warnings"
       ],
       "problemMatcher": []
