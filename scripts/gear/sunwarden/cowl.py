@@ -117,7 +117,9 @@ def parts(dense, b):
     coarse, attr = P, {}
     if dense:                                                            # the same grid, finer and rounded
         g = [np.linspace(0, n - 1, m_) for n, m_ in zip(P.shape[:2], (360, 720))]
-        P = np.stack([RectBivariateSpline(*map(np.arange, P.shape[:2]), P[..., i], s=0)(*g) for i in range(3)], -1)
+        flat, P = [np.stack([RectBivariateSpline(*map(np.arange, coarse.shape[:2]), coarse[..., i], kx=o_, ky=o_, s=0)(*g) for i in range(3)], -1) for o_ in (1, 3)]
+        d = P - flat                                                     # where the grid turns sharply the curve overshoots it
+        P = flat + d * np.minimum(1, .0030 / np.maximum(np.linalg.norm(d, axis=-1), 1e-9))[..., None]
         x = np.interp(g[1], np.arange(len(x)), x)
         N = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0))
         N /= np.maximum(np.linalg.norm(N, axis=-1), 1e-9)[..., None]
@@ -130,7 +132,10 @@ def parts(dense, b):
     G *= np.sign((G[row] * (P[row] - [0, .03, 1.62])).sum(-1).mean())
     m = k.Mesh()
     o = m.add(P, **{n_: np.ravel(w) for n_, w in attr.items()}).reshape(P.shape[:2])
-    i = m.add(P - G * .0038).reshape(P.shape[:2])
+    wall = np.full(len(P), .0038)
+    if dense:                                                            # at the turned hem the inner face would come out through the outer one
+        wall *= .05 + .95 * smooth(np.linspace(0, len(coarse) - 1, len(P)), 1.6, 3.2)
+    i = m.add(P - G * wall[:, None, None]).reshape(P.shape[:2])
     uv = np.stack(np.meshgrid(k.lengths(P, 1), k.lengths(P, 0)), -1)
     m.quads(o, uv, 0)
     m.quads(i, uv, 1, flip=True)

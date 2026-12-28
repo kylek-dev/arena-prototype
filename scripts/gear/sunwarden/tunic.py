@@ -57,6 +57,8 @@ def parts(dense, b):
     g = smooth(np.abs(p.v[:, 0]), .200, .165)
     w = trunk_ride(p.v)
     p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
+    import pauldrons
+    p.carry = pauldrons.under_cap(p.v, p.carry)
     for s_ in "lr":
         out = [held(o, {f"lowerarm_{s_}": 1.}, lambda p: smooth(along(b)(p), .045, .080) * (p[:, 0] * (1 if s_ == "l" else -1) > .2)) for o in out]
     return out

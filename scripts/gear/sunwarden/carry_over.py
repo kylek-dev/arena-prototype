@@ -26,6 +26,46 @@ WHOLE = {"pauldrons": [("dome", "plate_", "steel_stud"), ("cap",)], "breeches": 
 SMALL = ("stud", "buckle")
 
 
+def skin(b):
+    """Points all over a body's skin, with the way out at each."""
+    p, n = [], []
+    for r in pit.ALL:
+        t = b.V[r][np.asarray(b.T[r])]
+        c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0])
+        c /= np.maximum(np.linalg.norm(c, axis=1), 1e-12)[:, None]
+        for w in ((1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (1, 1, 0), (0, 1, 1), (1, 0, 1), (1, 0, 0), (0, 1, 0), (0, 0, 1)):
+            p.append(np.einsum("k,nkj->nj", np.array(w) / sum(w), t)); n.append(c)
+    p, n = np.concatenate(p), np.concatenate(n)
+    tree = pit.cKDTree(p)
+
+    def off(x):
+        d, i = tree.query(x, 6)
+        w = 1 / (d + .001)
+        return ((x[:, None] - p[i]) * n[i]).sum(-1).mean(1), unit((n[i] * w[..., None]).sum(1))
+    return off
+
+
+def unit(x):
+    return x / np.maximum(np.linalg.norm(x, axis=1), 1e-12)[:, None]
+
+
+def off_skin(v, q, f, hers, his, least=.0050, reach=.022, over=.0022):
+    """Cloth stands as far off his skin as it did off hers, up to `least`: carried alone it sinks in where his arm is fuller.
+    Every layer near a sunk place is lifted with it, so a sheet keeps its thickness."""
+    at = lambda x: np.concatenate([x, x[f].mean(1), (x[f[:, 0]] + x[f[:, 1]]) / 2, (x[f[:, 1]] + x[f[:, 2]]) / 2])
+    for _ in range(3):
+        a, b = at(v), at(q)
+        s0, (s1, _n) = hers(a)[0], his(b)
+        short = np.where(s0 > over, np.clip(np.clip(s0, .0022, least) - s1, 0, .02), 0)
+        k = np.flatnonzero(short > 1e-4)
+        if not len(k):
+            break
+        d, i = pit.cKDTree(b[k]).query(q, min(24, len(k)), distance_upper_bound=reach)
+        lift = np.where(np.isfinite(d), np.r_[short[k], 0][np.minimum(i, len(k))] * pit.smooth(np.minimum(d, reach), reach, .006), 0).max(1)
+        q = q + his(q)[1] * lift[:, None]
+    return q
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root"); ap.add_argument("out"); ap.add_argument("--body", default="human-male")
@@ -33,7 +73,7 @@ def main():
     src, dst = pit.Body(), pit.Body(a.body)
     change = pit.Change(src, dst)
     follow = json.load(open(os.path.join(base.HERE, "follow.json")))
-    moved = {}
+    moved, hers, his = {}, skin(src), skin(dst)
     for n in PIECES:
         low = dict(np.load(os.path.join(a.root, n, "low.npz")))
         v, names, joints = low["v"], [str(x) for x in low["names"]], [str(x) for x in low["joints"]]
@@ -50,6 +90,21 @@ def main():
             k = np.flatnonzero((low["part"] == i) & ~done)
             if len(k) and any(x in name for x in SMALL):
                 q[k] = pit.as_one(v[k], q[k])(v[k])
+        if n == "tunic":                             # his arm fills the leather more than hers: the sleeve lies closer below it
+            import pauldrons
+            fn = np.cross(q[low["f"][:, 2]] - q[low["f"][:, 0]], q[low["f"][:, 3]] - q[low["f"][:, 1]])
+            vn = np.zeros_like(q)
+            for i in range(4):
+                np.add.at(vn, low["f"][:, i], fn)
+            q = q - vn / np.maximum(np.linalg.norm(vn, axis=1), 1e-12)[:, None] * (.0085 * pauldrons.beside_cap(v))[:, None]
+        if n in ("tunic", "handwraps", "breeches"):
+            w = off_skin(v, q, low["f"], hers, his)
+            if n == "tunic":                         # only the forearm: above it the mail and the leather lie on the sleeve
+                w = q + (w - q) * (pit.smooth(v[:, 2], 1.20, 1.16) * pit.smooth(np.abs(v[:, 0]), .24, .27))[:, None]
+            if n == "breeches":                      # the hem over the shin lies closest
+                w = q + (off_skin(v, w, low["f"], hers, his, over=-.0005) - q) * pit.smooth(v[:, 2], .40, .36)[:, None]
+            print(n, "lifted off his skin, at most", round(float(np.linalg.norm(w - q, axis=1).max()) * 1000, 1), "mm")
+            q = w
         low["v"] = q
         for x in "lr":                               # a body without the shoulder's helper joint shares its part out as its own skin does
             j = f"shoulder_{x}"

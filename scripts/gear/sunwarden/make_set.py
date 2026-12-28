@@ -26,6 +26,7 @@ if __name__ == "__main__":
     for n in PIECES if a.pieces == "all" else a.pieces.split(","):
         t0 = time.time()
         m = importlib.import_module(n)
+        forge.REACH[base.CLOTH] = .0105 if n == "cowl" else .0070        # the hood's folds stand farther off
         work = os.path.join(a.root, n)
         forge.save_low(m.parts(False, body()), work, a.size, None, 0.0, getattr(m, "OPEN", {}))
         if not a.low_only:

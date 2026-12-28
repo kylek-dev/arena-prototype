@@ -1,5 +1,5 @@
 //! Armor worn on a body: a development switch until armor is in the game
-//! (`?gear=gladiator` or `?gear=nightblade`, natively `ARENA_GEAR`; ADR 0208).
+//! (`?gear=gladiator`, `nightblade` or `sunwarden`, natively `ARENA_GEAR`; ADR 0208).
 //!
 //! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
 //! (scripts/gear/export.py): skinned meshes whose joints are named
@@ -1125,7 +1125,11 @@ mod tests {
                 // The Gladiator's seven plates and six strips; the Nightblade's
                 // four plates, which the shirt and the jacket under them bring
                 // too: cloth under a plate goes along with it.
-                let moving = if set == "gladiator" { 13 } else { 12 };
+                let moving = match set {
+                    "gladiator" => 13,
+                    "nightblade" => 12,
+                    _ => 23,
+                };
                 assert_eq!(own, moving, "{set} on {kit}");
             }
         }

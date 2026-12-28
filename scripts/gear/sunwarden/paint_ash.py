@@ -35,12 +35,13 @@ def wool(c):
     p, n = c["p"], len(c["p"])
     felt = PIECE == "cowl"
     broad, mid, fine = fbm(p, .07, 2701, 3), fbm(p, .017, 2702, 4), fbm(p, .0030, 2703, 3)
-    w = noise(p, .0011, 2704) if felt else weave(p, .0013, 2704)
+    w = noise(p, .0016, 2704) if felt else weave(p, .0021, 2704)
     nap = noise(p, (.0009, .0009, .0050), 2706)
-    col = tone("cloth", n) * (1 + .16 * broad + .15 * mid + .13 * w + .10 * fine + .08 * nap)[:, None]
+    col = tone("cloth", n) * (1 + .22 * broad + .22 * mid + .20 * w + .16 * fine + .10 * nap)[:, None]
     worn = np.clip(.75 * c["edge"] * (.55 + .7 * mid) + .20 * smooth(mid + .7 * broad, .10, .60), 0, 1)
     col = mix(col, tone("cloth_worn", n) * (1 + .12 * w)[:, None], .62 * worn)
-    deep = np.clip(1.35 * (1 - c["ao"]) + .72 * c["pull"] + .34 * smooth(-broad + .4 * mid, .10, .60) - .06, 0, 1)
+    ao = np.maximum(c["ao"], .8 * smooth(p[:, 2], 1.605, 1.580)) if felt else c["ao"]                     # the turned hem shades itself in patches
+    deep = np.clip(1.35 * (1 - ao) + .72 * c["pull"] + .34 * smooth(-broad + .4 * mid, .10, .60) - .06, 0, 1)
     col = mix(col, tone("cloth_dirt", n), .68 * deep)
     if PIECE == "breeches":
         col = mix(col, tone("cloth_dirt", n), .40 * smooth(p[:, 2] + .06 * mid, .46, .32))
@@ -69,19 +70,20 @@ def linen(c):
     """Burnt orange, faded on the folds, smoked and dirty, most of all at the hem."""
     p, n = c["p"], len(c["p"])
     broad, mid, fine = fbm(p, .085, 2801, 3), fbm(p, .022, 2802, 4), fbm(p, .0035, 2803, 3)
-    w = weave(p, .0011, 2804)
-    col = tone("tabard", n) * (1 + .20 * broad + .13 * mid + .11 * w + .09 * fine)[:, None]
+    w = weave(p, .0019, 2804)
+    hang = fbm(p, (.030, .030, .26), 2808, 3)                                                             # long soft folds
+    col = tone("tabard", n) * (1 + .24 * broad + .22 * mid + .16 * w + .14 * fine + .34 * hang)[:, None]
     worn = np.clip(.70 * c["edge"] * (.55 + .7 * mid) + .34 * smooth(mid + .8 * broad, .05, .60), 0, 1)
     col = mix(col, tone("tabard_worn", n) * (1 + .10 * w)[:, None], .60 * worn)
     drag = noise(p, (.050, .050, .0022), 2806) * smooth(noise(p, .05, 2807), .0, .4)                    # threads drawn level
     col = col * (1 + .14 * drag)[:, None]
-    smoke = smooth(fbm(p, .060, 2810, 4) + .25 * mid, .06, .46)
+    smoke = smooth(fbm(p, .060, 2810, 5) + .35 * mid - .3 * hang, .0, .42)
     low = smooth(p[:, 2] + .10 * fbm(p, .05, 2811, 3), .86, .60)
-    dirt = np.clip(.46 * smoke + .42 * low * (.6 + .8 * smooth(fbm(p, .035, 2812, 4), -.1, .4)) + 1.25 * (1 - c["ao"]) + .85 * c["pull"] - .05, 0, 1)
+    dirt = np.clip(.62 * smoke + .66 * low * (.6 + .8 * smooth(fbm(p, .035, 2812, 4), -.1, .4)) + 1.25 * np.minimum(1 - c["ao"], .35) + .85 * c["pull"] - .05, 0, 1)
     s = sun(p)
     keep = np.clip(.90 + .5 * fbm(p, .010, 2820, 4) + .22 * w - .30 * smooth(fbm(p, .024, 2821, 3), .12, .45), 0, 1)       # char rubbed off the high threads
     col = mix(col, tone("char", n) * (1 + .25 * mid + .2 * w)[:, None], .90 * s * keep)
-    col = mix(col, tone("tabard_dirt", n), .60 * dirt)
+    col = mix(col, tone("tabard_dirt", n), .66 * dirt)
     spot = smooth(noise(p, .0045, 2830), .50, .62) * smooth(fbm(p, .06, 2831, 2), -.05, .3)                 # cinders
     col = mix(col, tone("char", n), .55 * spot)
     return col, .90 - .03 * worn + .03 * s, np.zeros(n), .00008 * w + .00004 * fine + .00003 * drag
@@ -126,9 +128,9 @@ def mail(c):
     h, near, gap, who = rings.on(p, PIECE)
     broad, mid = fbm(p, .06, 2901, 3), fbm(p, .016, 2902, 3)
     soot = np.clip(.36 + .5 * broad + .35 * mid + 1.1 * (1 - c["ao"]), 0, 1)
-    col = np.full((n, 3), .150) * [1, .975, .93] * (1 + .35 * (who - .5) + .25 * mid)[:, None]
-    crest = smooth(near, .60, .98) * (.55 + .45 * smooth(h, -.0002, .0018))
-    col = mix(col, np.array([.46, .45, .43]), .62 * crest * (1 - .6 * soot))
+    col = np.full((n, 3), .090) * [1, .975, .92] * (1 + .35 * (who - .5) + .25 * mid)[:, None]
+    crest = smooth(near, .72, 1.) * (.55 + .45 * smooth(h, -.0002, .0018))
+    col = mix(col, np.array([.36, .35, .33]), .50 * crest * (1 - .6 * soot))
     col = mix(col, lin(30, 26, 23), .60 * soot * (1 - .5 * crest))
     rust = smooth(fbm(p, .020, 2903, 3) + .3 * (who - .5), .22, .50)
     col = mix(col, lin(78, 52, 36), .34 * rust)

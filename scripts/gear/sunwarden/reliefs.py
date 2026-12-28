@@ -78,6 +78,6 @@ def felt(P, N, x, z):
     c = creases(P * [1, 1, .7], .040, 543)
     side = (1 - x) * .28                                                 # metres from the seam, about
     g, lip = np.exp(-(side / .0017) ** 2), np.exp(-((side - .0055) / .0030) ** 2)
-    h = big + .0010 * c * low + .0008 * fbm(P, .03, 544, 3) - .0034 * g + .0014 * lip
+    h = big + .0010 * c * low + .0008 * fbm(P, .03, 544, 3) - .0022 * g + .0012 * lip
     return h, dict(edge=np.clip(.5 * np.clip(w, 0, 1) * low + .5 * np.clip(v, 0, 1) * low + .4 * c * low + .6 * lip, 0, 1),
-                   pull=np.clip(.55 * np.clip(-w, 0, 1) * low + .5 * np.clip(-v, 0, 1) * low + g, 0, 1), hole=0 * h)
+                   pull=np.clip(.55 * np.clip(-w, 0, 1) * low + .5 * np.clip(-v, 0, 1) * low + .45 * g, 0, 1), hole=0 * h)

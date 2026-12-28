@@ -1,8 +1,9 @@
 """Writes Ashen Penitent as the files the game wears: assets/gear/sunwarden/<kit>/<slot>.glb and textures/<slot>-*.jpg.
 
-    python sunwarden/ship.py WORK_ROOT [--no-textures] [PIECE...]        (numpy, Pillow)
+    python sunwarden/ship.py WORK_ROOT [--body human-female] [--no-textures] [PIECE...]        (numpy, Pillow)
 
-Only for the human female so far. The gladiator's ship.py does the same for that set (ADR 0208)."""
+Another body wears the same textures: ship its files with --no-textures. The gladiator's ship.py does the same for that
+set (ADR 0208)."""
 import argparse
 import importlib
 import os
@@ -18,8 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SLOT = {"cowl": "head", "pauldrons": "shoulders", "hauberk": "chest", "tunic": "shirt", "splints": "wrists", "handwraps": "hands",
         "girdle": "waist", "breeches": "legs", "highboots": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm; the mask is small
-TEX = {"tunic": 1408, "breeches": 1280, "hauberk": 1792}
-BODY = "human-female"
+TEX = {"cowl": 1120, "tunic": 1808, "breeches": 1392, "hauberk": 2176, "handwraps": 1232, "highboots": 1552}
 
 
 def faces(piece, low, hides):
@@ -38,18 +38,20 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("root")
     ap.add_argument("pieces", nargs="*", default=list(SLOT))
+    ap.add_argument("--body", default="human-female")
     ap.add_argument("--no-textures", action="store_true")
     a = ap.parse_args()
     out = os.path.join(REPO, "assets/gear/sunwarden")
     hides = {n: getattr(importlib.import_module(n), "HIDES", {}) for n in SLOT}
-    follow = json.load(open(os.path.join(HERE, "follow.json")))["joints"]
-    kit = Kit(BODY)
+    own = os.path.join(a.root, "follow.json")                 # another body's, from carry_over.py
+    follow = json.load(open(own if os.path.exists(own) else os.path.join(HERE, "follow.json")))["joints"]
+    kit = Kit(a.body)
     for n in a.pieces:
         work, slot = os.path.join(a.root, n), SLOT[n]
         low = np.load(os.path.join(work, "low.npz"))
         if not a.no_textures:
             export.pictures(os.path.join(work, "maps"), TEX.get(n, 1024), os.path.join(out, "textures"), slot)
-        export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow, os.path.join(out, KIT_ID[BODY], slot + ".glb"),
+        export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow, os.path.join(out, KIT_ID[a.body], slot + ".glb"),
                      f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), getattr(importlib.import_module(n), "TELLS", None))
 
 

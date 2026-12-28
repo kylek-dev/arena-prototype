@@ -9,7 +9,7 @@ from base import *
 import cowl
 import hauberk
 
-PITCH, ROW, RING, WIRE = .0112, .0076, .0049, .00115                # ring to ring, row to row, a ring's middle radius, half its wire
+PITCH, ROW, RING, WIRE = .0112, .0076, .0054, .00140                # ring to ring, row to row, a ring's middle radius, half its wire
 SPLIT = 361
 
 
@@ -42,7 +42,7 @@ def rings(t, v, long):
         x = t * n - .5 * (r % 2)
         for i in (np.floor(x), np.floor(x) + 1):
             dx, dy = (x - i) * L / n, v - y
-            wob = 1 + .05 * np.sin(12.9898 * i + 78.233 * r)
+            wob = 1 + .11 * np.sin(12.9898 * i + 78.233 * r)
             d = np.abs(np.hypot(dx, dy) - RING * wob)
             up = np.sqrt(np.clip(1 - (d / WIRE) ** 2, 0, 1))
             z = np.where(d < WIRE, WIRE * up + .00085 * dy / RING + .00025 * np.where(r % 2 == 0, 1, -1) * dx / RING, -9.)

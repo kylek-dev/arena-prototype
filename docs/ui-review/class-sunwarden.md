@@ -1,5 +1,10 @@
 # UI review: Sunwarden
 
+2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, and the hammer hanging straighter with every outfit ([ADR 0218](../decisions/0218-mail-is-painted-and-the-hammer-hangs-straighter.md), scenario 154). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
+- the finished set beside its picture, and from the game's camera on her and on him;
+- the hammer: straighter and 12 cm higher, its haft standing over the head;
+- the nine item pictures at the mirror.
+
 2026-12-13: **pending human review (Lane B).** The Sunwarden's spell looks, swings and clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Sunwarden section; Phase 3 Sunwarden step e; every look proposed, palette colours only, no browns, no lights). Each of its 22 abilities, its two passives and its hammer swings draw a look of their own (`assets/data/visuals.toml`, the Sunwarden section). Where to see it: the Sunwarden is playable, so pick **Sunwarden** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=1&classes=sunwarden,sunwarden` (`sunwarden,nightblade` to watch from the other side; `team_size=2&classes=sunwarden,sunwarden,sunwarden,sunwarden` for Sun Tithe, Rescue Chain, Hearthring, Kiln Flash and the Vigil's splash with allies and several enemies). Bots play the whole kit (ADR 0126), so watching a bot Sunwarden shows every look. What to check, in both the WebGPU and WebGL2 builds:
 
 - **Swings (auto attack, forge hammer).** A short hot-iron arc (pale stone into gold) every second with a few sparks on the target, and the strike clip.

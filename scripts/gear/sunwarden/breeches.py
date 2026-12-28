@@ -23,8 +23,8 @@ def shell():
     keep = lambda p: np.minimum(p[:, 2] - END, 1.070 - p[:, 2])
 
     def off(p):
-        return np.interp(p[:, 2], [END, .345, .362, .385, .42, .455, .49, .54, .585, .64, .72, .80, .90, .97, 1.07],
-                         [.0024, .0024, .0110, .0205, .0215, .0200, .0180, .0170, .0190, .0180, .0125, .0095, .0060, .0040, .0028])
+        return np.interp(p[:, 2], [END, .345, .362, .385, .42, .455, .49, .54, .585, .635, .68, .72, .80, .90, .97, 1.07],
+                         [.0024, .0024, .0110, .0205, .0215, .0200, .0180, .0170, .0190, .0175, .0080, .0055, .0045, .0040, .0036, .0028])
     return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves", "Body_Shins"], keep, off, ease=3).fold(lambda p: .0050 * rolls(p))
 
 
@@ -64,7 +64,7 @@ def parts(dense, b):
         l = np.c_[np.abs(p[:, 0]), p[:, 1:]]
         a = np.arctan2(l[:, 0] - np.interp(l[:, 2], [.40, .44, .56, .68], [.129, .128, .115, .114]), -(l[:, 1] - .030))
         return inside.contains_points(np.c_[a * g.R, l[:, 2]])
-    out = [s.dense("trousers", CLOTH, worn, 4) if dense else covered(without(s.part("trousers", CLOTH), behind), {1: lambda p: p[:, 2] > .765})]
+    out = [s.dense("trousers", CLOTH, worn, 4) if dense else covered(without(s.part("trousers", CLOTH), behind), {1: lambda p: p[:, 2] > .710})]
     knee = {"calf_l": 1 - KNEE, "thigh_l": KNEE}
     r = [.006, .02, .012, .02, .02, .02, .02, .006, .02, .02, .02, .02, .012, .02]
     f = binding("knee_frame", g, q, dense, knee_face, thick=.0040, r=r, step=.022, width=.0135, proud=.0026, pieces=2)

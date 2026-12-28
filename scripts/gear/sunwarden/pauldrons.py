@@ -4,6 +4,8 @@ from base import *
 import marks
 import reliefs
 import mantle as _mantle
+from matplotlib.path import Path as MplPath
+from scipy.spatial import cKDTree
 from tunic import STRAP
 
 HERE_ = os.path.join(HERE, "..", "pitwarden")
@@ -26,6 +28,35 @@ CAP = [(1.12, .070), (1.24, .120), (1.18, .168), (.60, .214), (0, .247), (-.60, 
 
 def cap_off(u, v):
     return .0230 + .0020 * np.cos(u / _mantle.R) + .0045 * smooth(v, .100, .060) + .0190 * smooth(v, .130, .245)
+
+
+@lru_cache(None)
+def _cap_face():
+    """The leather's outer face as points, and how far in from its edge each lies."""
+    s, q = _mantle.droop(), np.array(CAP) * [_mantle.R, 1]
+    u, v = [x.ravel() for x in np.meshgrid(np.linspace(-1.35, 1.35, 70) * _mantle.R, np.linspace(-.01, .26, 80))]
+    a, b = q, np.roll(q, -1, 0)
+    p = np.c_[u, v][:, None]
+    t = np.clip(((p - a) * (b - a)).sum(-1) / ((b - a) ** 2).sum(-1), 0, 1)
+    d = np.linalg.norm(p - a - t[..., None] * (b - a), axis=-1).min(1)
+    return cKDTree(s.at(u, v, cap_off(u, v)).reshape(-1, 3)), np.where(MplPath(q).contains_points(np.c_[u, v]), d, -d)
+
+
+def beside_cap(p):
+    """0 to 1, how surely a point of the sleeve lies under the leather or at its edge."""
+    tree, inside = _cap_face()
+    d, i = tree.query(p)
+    return smooth(inside[i], -.022, -.004) * smooth(d, .055, .040) * (p[:, 0] > 0)
+
+
+def under_cap(p, carry):
+    """The sleeve under the leather goes with the leather, the more the farther in from its edge: it cannot come up through
+    it then, whatever the arm does (ADR 0208)."""
+    tree, inside = _cap_face()
+    d, i = tree.query(p)
+    g = smooth(inside[i], -.010, .014) * smooth(d, .055, .040) * (p[:, 0] > 0)
+    x = smooth(p[:, 0], .175, .245)
+    return {n: w * (1 - g) for n, w in carry.items()} | {"leather_top": g * (1 - x), "leather_low": g * x}
 
 
 def steel(dense):
@@ -59,6 +90,10 @@ def arm_strap(b, name, at, dense):
 
 def parts(dense, b):
     right = [mirrored([p])[0] for p in steel(dense) + [arm_strap(b, "arm_strap", STRAP, dense)]]
+    for p in right:
+        if p.name.startswith("dome_rim") and not dense:                  # behind, the rim lay flush with the dome for a finger's width
+            out = p.v - [-.20, .04, 1.42]
+            p.v = p.v + out / np.linalg.norm(out, axis=1)[:, None] * (.0009 * smooth(np.linalg.norm(p.v - [-.174, .156, 1.435], axis=1), .070, .045))[:, None]
     s = _mantle.droop()
     q = np.array(CAP) * [_mantle.R, 1]
     r = [.010, .03, .016, .05, .05, .05, .016, .03, .010, .05, .05, .05]
