@@ -1,0 +1,903 @@
+//! Armor worn on a body: a development switch until armor is in the game
+//! (`?gear=gladiator`, natively `ARENA_GEAR=gladiator`; ADR 0208).
+//!
+//! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
+//! (scripts/gear/export.py): skinned meshes whose joints are named
+//! `gear:<joint>`. The joints the body has are taken from the wearer. The
+//! others are the piece's own: a plate hangs from the parent of the bone it
+//! follows and turns by that bone's swing from rest, by its own share round
+//! each of the model's axes, without the bone's roll about its length; a
+//! strip hangs before the legs, is pushed out by them and falls back.
+//!
+//! Any slot can be hidden, for looks only (ADR 0207). So a piece covers what
+//! it covers only while it is seen: the body's parts its file names, and the
+//! meshes of other pieces named `unless:<slot>`; one named `when:<slot>` is
+//! there only with that slot. Weapons are not armor and have no slot.
+//! Presentation only: no combat rules.
+use std::collections::HashMap;
+
+use bevy::{gltf::GltfExtras, mesh::skinning::SkinnedMesh, prelude::*};
+use serde::Deserialize;
+
+use crate::appearance::{Desired, KitInstance};
+
+/// Marks a piece's joints apart from the body's of the same name.
+const PREFIX: &str = "gear:";
+
+/// Where a piece of armor is worn. Both shoulders are one item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[repr(u8)]
+pub(crate) enum Slot {
+    Head,
+    Shoulders,
+    Chest,
+    Shirt,
+    Wrists,
+    Hands,
+    Waist,
+    Legs,
+    Feet,
+}
+
+impl Slot {
+    pub(crate) const ALL: [Self; 9] = [
+        Self::Head,
+        Self::Shoulders,
+        Self::Chest,
+        Self::Shirt,
+        Self::Wrists,
+        Self::Hands,
+        Self::Waist,
+        Self::Legs,
+        Self::Feet,
+    ];
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Head => "head",
+            Self::Shoulders => "shoulders",
+            Self::Chest => "chest",
+            Self::Shirt => "shirt",
+            Self::Wrists => "wrists",
+            Self::Hands => "hands",
+            Self::Waist => "waist",
+            Self::Legs => "legs",
+            Self::Feet => "feet",
+        }
+    }
+
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|slot| slot.id() == id)
+    }
+}
+
+/// Some of the armor slots.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Slots(u16);
+
+impl Slots {
+    pub(crate) fn has(self, slot: Slot) -> bool {
+        self.0 & (1 << slot as u8) != 0
+    }
+
+    pub(crate) fn with(self, slot: Slot) -> Self {
+        Self(self.0 | (1 << slot as u8))
+    }
+
+    fn without(self, other: Self) -> Self {
+        Self(self.0 & !other.0)
+    }
+
+    fn and(self, other: Self) -> Self {
+        Self(self.0 | other.0)
+    }
+}
+
+impl FromIterator<Slot> for Slots {
+    fn from_iter<T: IntoIterator<Item = Slot>>(slots: T) -> Self {
+        slots.into_iter().fold(Self::default(), Self::with)
+    }
+}
+
+/// The sets there are, each with a piece for every slot, and the kits each
+/// is made for.
+const SETS: [(&str, &[&str]); 1] = [("gladiator", &["meshy-human-female", "meshy-human-male"])];
+
+/// One piece of a set.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Piece {
+    set: &'static str,
+    slot: Slot,
+}
+
+/// The pieces fighters with a fitting body wear, and the slots hidden on all
+/// of them beside those each one's own look hides.
+#[derive(Resource, Default, Debug, PartialEq)]
+pub(crate) struct Wearing {
+    pieces: Vec<Piece>,
+    hidden: Slots,
+    /// Only this fighter wears them, to compare with one who does not.
+    only: Option<usize>,
+}
+
+impl Wearing {
+    /// `gladiator` is a whole set, `gladiator-chest` one piece of it, `-head`
+    /// a hidden slot and `@1` the only fighter dressed.
+    fn parse(text: &str) -> Self {
+        let mut wearing = Self::default();
+        for word in text.split(',').map(str::trim) {
+            if let Some(slot) = word.strip_prefix('-').and_then(Slot::from_id) {
+                wearing.hidden = wearing.hidden.with(slot);
+            } else if let Some(actor) = word.strip_prefix('@') {
+                wearing.only = actor.parse().ok();
+            } else {
+                let (id, slot) = match word.split_once('-') {
+                    Some((id, slot)) => (id, Some(Slot::from_id(slot))),
+                    None => (word, None),
+                };
+                if let Some((set, _)) = SETS.iter().find(|(set, _)| *set == id) {
+                    let slots = Slot::ALL
+                        .into_iter()
+                        .filter(|own| slot.is_none_or(|slot| slot == Some(*own)));
+                    wearing.pieces.extend(slots.map(|slot| Piece { set, slot }));
+                }
+            }
+        }
+        wearing
+    }
+}
+
+/// What a piece's joint follows, as its node's extras tell it.
+#[derive(Deserialize)]
+struct Extras {
+    follow: Option<Follow>,
+    hang: Option<Hang>,
+}
+
+/// What a piece's root tells: the body's parts it covers, by their nodes'
+/// names (`Hair_*`: all that start so).
+#[derive(Deserialize, Debug)]
+struct Covers {
+    hides: Vec<String>,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+struct Follow {
+    bone: String,
+    /// Its share of the bone's swing round the model's axes: three for turns
+    /// the positive way, three for the other.
+    gains: [f32; 6],
+    /// From and to how many degrees of swing it comes to take all of it.
+    whole: Option<[f32; 2]>,
+    /// The bone's rotation at rest and its length's direction, in its space.
+    rest: Quat,
+    axis: Vec3,
+    /// The model rotation at rest of the bone's parent, and where in that
+    /// parent the joint sits.
+    basis: Quat,
+    at: Vec3,
+}
+
+/// A strip that hangs before the limbs and is pushed out by them.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+struct Hang {
+    bones: [Pusher; 2],
+    /// Round the model's x axis, which way it swings out.
+    way: f32,
+    /// As a [`Follow`]'s.
+    basis: Quat,
+    at: Vec3,
+}
+
+/// A limb behind a strip: of its swing past `past` radians the strip takes
+/// the share `gain`.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+struct Pusher {
+    bone: String,
+    rest: Quat,
+    axis: Vec3,
+    gain: f32,
+    past: f32,
+}
+
+/// A piece on a fighter's body.
+#[derive(Component)]
+pub(crate) struct Worn {
+    kit: Entity,
+    piece: Piece,
+    state: Fit,
+    /// The body's parts it covers.
+    hides: Vec<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Fit {
+    Loading,
+    /// Its joints are the wearer's.
+    On,
+    /// The body lacks a joint it needs: it stays unseen.
+    Failed,
+}
+
+/// What a dressed kit shows: which slots, over which of its looks, and the
+/// body's parts they cover.
+#[derive(Component, Default, Debug, PartialEq)]
+pub(crate) struct Dressed {
+    shown: Slots,
+    applied: Option<u64>,
+    covered: Vec<Entity>,
+}
+
+/// A joint of a piece that turns with a bone of its wearer.
+#[derive(Component)]
+pub(crate) struct Follower {
+    bone: Entity,
+    follow: Follow,
+}
+
+/// A hanging strip: how far it stands out now and how fast it swings.
+#[derive(Component)]
+pub(crate) struct Hanging {
+    bones: [Entity; 2],
+    hang: Hang,
+    swing: Pendulum,
+}
+
+/// A strip's angle from straight down (rad) and its speed (rad/s).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Pendulum {
+    angle: f32,
+    speed: f32,
+    pushed: f32,
+}
+
+impl Pendulum {
+    /// How hard it falls back (a strip of 40 cm) and how fast that dies away.
+    const PULL: f32 = 36.0;
+    const DRAG: f32 = 5.0;
+    /// The part of a limb's speed it is flung with, and how far past it.
+    const FLUNG: f32 = 0.35;
+    const PAST: f32 = 0.2;
+
+    /// `seconds` on, with the limbs behind it holding it out to `pushed`: it
+    /// never goes through them and falls back more slowly than they do.
+    fn step(self, pushed: f32, seconds: f32) -> Self {
+        if seconds <= 0.0 {
+            return Self {
+                angle: self.angle.max(pushed),
+                pushed,
+                ..self
+            };
+        }
+        let step = seconds.min(1.0 / 20.0);
+        let mut speed = self.speed - Self::PULL * self.angle.sin() * step;
+        speed *= (-Self::DRAG * step).exp();
+        let mut angle = self.angle + speed * step;
+        if angle <= pushed {
+            angle = pushed;
+            speed = speed.max((pushed - self.pushed) / seconds * Self::FLUNG);
+        } else if angle > self.angle && angle > pushed + Self::PAST {
+            angle = self.angle.max(pushed + Self::PAST);
+            speed = 0.0;
+        }
+        Self {
+            angle,
+            speed,
+            pushed,
+        }
+    }
+}
+
+impl Hang {
+    /// How far the limbs, at `now` in their parent, push it out.
+    fn pushed(&self, now: [Quat; 2]) -> f32 {
+        let push = |(limb, now): (&Pusher, Quat)| {
+            let swing = self.basis * swing(limb.rest, now, limb.axis);
+            limb.gain * (self.way * swing.x - limb.past)
+        };
+        self.bones.iter().zip(now).map(push).fold(0.0, f32::max)
+    }
+
+    fn rotation(&self, angle: f32) -> Quat {
+        (self.basis.inverse() * Quat::from_rotation_x(self.way * angle)).normalize()
+    }
+}
+
+impl Follow {
+    /// Its share of a `swing` in the model's axes round each: a raised arm
+    /// takes its plates along whole (`shared` in scripts/gear/kitpose.py).
+    fn share(&self, swing: Vec3) -> Vec3 {
+        let [x, y, z, nx, ny, nz] = self.gains;
+        let gains = Vec3::select(
+            swing.cmpge(Vec3::ZERO),
+            Vec3::new(x, y, z),
+            Vec3::new(nx, ny, nz),
+        );
+        let Some([from, to]) = self.whole else {
+            return gains;
+        };
+        let x = ((swing.length().to_degrees() - from) / (to - from)).clamp(0.0, 1.0);
+        gains.lerp(gains.max(Vec3::ONE), x * x * (3.0 - 2.0 * x))
+    }
+
+    /// The joint's rotation in the bone's parent when the bone stands at
+    /// `now` there.
+    fn rotation(&self, now: Quat) -> Quat {
+        let swing = swing(self.rest, now, self.axis);
+        let turn = Quat::from_scaled_axis(self.basis * swing * self.share(self.basis * swing));
+        (self.basis.inverse() * turn).normalize()
+    }
+}
+
+/// How far a bone has swung from `rest`, without its turn about its own
+/// length: a rotation vector in its parent's space.
+fn swing(rest: Quat, now: Quat, axis: Vec3) -> Vec3 {
+    let turn = now * rest.inverse();
+    let along = rest * axis;
+    let part = along * turn.xyz().dot(along);
+    let twist = Quat::from_xyzw(part.x, part.y, part.z, turn.w);
+    let twist = if twist.length_squared() > 1e-12 {
+        twist.normalize()
+    } else {
+        Quat::IDENTITY
+    };
+    let swing = turn * twist.inverse();
+    let swing = if swing.w < 0.0 { -swing } else { swing };
+    swing.to_scaled_axis()
+}
+
+pub(crate) fn ask(mut wearing: ResMut<Wearing>) {
+    if let Some(text) = crate::platform::gear_request() {
+        *wearing = Wearing::parse(&text);
+    }
+}
+
+/// Puts the pieces on every ready body they are made for.
+pub(crate) fn attach(
+    mut commands: Commands,
+    wearing: Res<Wearing>,
+    server: Res<AssetServer>,
+    kits: Query<(Entity, &KitInstance), Without<Dressed>>,
+    mut scenes: Local<HashMap<String, Handle<WorldAsset>>>,
+) {
+    if wearing.pieces.is_empty() {
+        return;
+    }
+    for (kit, instance) in &kits {
+        if !instance.ready || wearing.only.is_some_and(|only| only != instance.actor) {
+            continue;
+        }
+        let stem = instance.path.rsplit('/').next().unwrap_or_default();
+        let stem = stem.strip_suffix(".glb").unwrap_or(stem);
+        commands.entity(kit).insert(Dressed::default());
+        for &piece in &wearing.pieces {
+            let made = |(set, kits): &(&str, &[&str])| *set == piece.set && kits.contains(&stem);
+            if !SETS.iter().any(made) {
+                continue;
+            }
+            let path = format!("gear/{}/{stem}/{}.glb", piece.set, piece.slot.id());
+            let scene = scenes
+                .entry(path)
+                .or_insert_with_key(|path| {
+                    server.load(GltfAssetLabel::Scene(0).from_asset(path.clone()))
+                })
+                .clone();
+            commands.spawn((
+                WorldAssetRoot(scene),
+                // Unseen until it is on the body.
+                Visibility::Hidden,
+                Transform::default(),
+                Worn {
+                    kit,
+                    piece,
+                    state: Fit::Loading,
+                    hides: Vec::new(),
+                },
+                ChildOf(kit),
+            ));
+        }
+    }
+}
+
+/// Joins a piece that has loaded to its wearer's joints.
+pub(crate) fn fit(
+    mut commands: Commands,
+    mut worn: Query<(Entity, &mut Worn)>,
+    children: Query<&Children>,
+    names: Query<&Name>,
+    parents: Query<&ChildOf>,
+    extras: Query<&GltfExtras>,
+    mut skins: Query<&mut SkinnedMesh>,
+) {
+    for (root, mut worn) in &mut worn {
+        if worn.state != Fit::Loading {
+            continue;
+        }
+        let meshes: Vec<Entity> = children
+            .iter_descendants(root)
+            .filter(|entity| skins.contains(*entity))
+            .collect();
+        if meshes.is_empty() {
+            continue;
+        }
+        // The body's joints; a piece's all bear the prefix.
+        let body: HashMap<&str, Entity> = children
+            .iter_descendants(worn.kit)
+            .filter_map(|entity| Some((names.get(entity).ok()?.as_str(), entity)))
+            .collect();
+        let mut state = Fit::On;
+        // A piece's meshes share its joints.
+        let mut own: HashMap<Entity, Entity> = HashMap::new();
+        for mesh in meshes {
+            let Ok(mut skin) = skins.get_mut(mesh) else {
+                continue;
+            };
+            for joint in &mut skin.joints {
+                if let Some(&on) = own.get(joint) {
+                    *joint = on;
+                    continue;
+                }
+                let name = names.get(*joint).map_or("", |name| name.as_str());
+                let told = extras
+                    .get(*joint)
+                    .ok()
+                    .and_then(|extras| serde_json::from_str::<Extras>(&extras.value).ok());
+                let on = match told {
+                    None => name
+                        .strip_prefix(PREFIX)
+                        .and_then(|name| body.get(name).copied()),
+                    Some(told) => hung(&mut commands, *joint, told, &body, &parents),
+                };
+                let Some(on) = on else {
+                    warn!(
+                        "worn gear {:?}: the body has no joint for {name}",
+                        worn.piece
+                    );
+                    state = Fit::Failed;
+                    continue;
+                };
+                own.insert(*joint, on);
+                *joint = on;
+            }
+        }
+        worn.hides = children
+            .iter_descendants(root)
+            .filter_map(|entity| extras.get(entity).ok())
+            .find_map(|extras| serde_json::from_str::<Covers>(&extras.value).ok())
+            .map(|covers| covers.hides)
+            .unwrap_or_default();
+        worn.state = state;
+    }
+}
+
+/// Hangs a piece's own joint from the parent of the bones it goes by.
+fn hung(
+    commands: &mut Commands,
+    joint: Entity,
+    told: Extras,
+    body: &HashMap<&str, Entity>,
+    parents: &Query<&ChildOf>,
+) -> Option<Entity> {
+    if let Some(follow) = told.follow {
+        let bone = *body.get(follow.bone.as_str())?;
+        let place =
+            Transform::from_translation(follow.at).with_rotation(follow.rotation(follow.rest));
+        commands.entity(joint).insert((
+            place,
+            ChildOf(parents.get(bone).ok()?.parent()),
+            Follower { bone, follow },
+        ));
+    } else {
+        let hang = told.hang?;
+        let [a, b] = &hang.bones;
+        let bones = [*body.get(a.bone.as_str())?, *body.get(b.bone.as_str())?];
+        let place = Transform::from_translation(hang.at).with_rotation(hang.rotation(0.0));
+        commands.entity(joint).insert((
+            place,
+            ChildOf(parents.get(bones[0]).ok()?.parent()),
+            Hanging {
+                bones,
+                hang,
+                swing: Pendulum::default(),
+            },
+        ));
+    }
+    Some(joint)
+}
+
+/// Whether a piece's mesh of this name is seen when `shown` are the slots
+/// seen: `Gear unless:chest` is not under a chest, `Gear when:chest` only
+/// with one.
+fn seen(name: &str, shown: Slots) -> bool {
+    let slot = |way: &str| name.split_once(way).and_then(|(_, id)| Slot::from_id(id));
+    match (slot(" unless:"), slot(" when:")) {
+        (Some(slot), _) => !shown.has(slot),
+        (_, Some(slot)) => shown.has(slot),
+        _ => true,
+    }
+}
+
+fn shows(seen: bool) -> Visibility {
+    if seen {
+        Visibility::Inherited
+    } else {
+        Visibility::Hidden
+    }
+}
+
+/// What `hides` names while `shown` are the slots seen: `Body_Forearms
+/// with:shirt,hands` counts only beside those pieces, since together they
+/// leave none of it bare.
+fn hidden_with(hides: &str, shown: Slots) -> Option<&str> {
+    let Some((name, others)) = hides.split_once(" with:") else {
+        return Some(hides);
+    };
+    let seen = |id: &str| Slot::from_id(id).is_some_and(|slot| shown.has(slot));
+    others.split(',').all(seen).then_some(name)
+}
+
+fn covers(hides: &str, name: &str) -> bool {
+    match hides.strip_suffix('*') {
+        Some(start) => name.starts_with(start),
+        None => hides == name,
+    }
+}
+
+/// Shows each kit's pieces but those in hidden slots, and of the body and of
+/// the pieces below only what the seen ones leave open.
+#[allow(clippy::type_complexity)]
+pub(crate) fn dress(
+    wearing: Res<Wearing>,
+    desired: Res<Desired>,
+    mut kits: Query<(Entity, &KitInstance, &mut Dressed)>,
+    worn: Query<(Entity, &Worn)>,
+    children: Query<&Children>,
+    mut nodes: Query<(Option<&Name>, &mut Visibility)>,
+) {
+    for (kit, instance, mut dressed) in &mut kits {
+        let spec = desired.spec_for(instance.actor);
+        let hidden = wearing
+            .hidden
+            .and(spec.map(|spec| spec.hidden_gear).unwrap_or_default());
+        let on = |(_, worn): &(Entity, &Worn)| worn.kit == kit && worn.state == Fit::On;
+        let shown = worn
+            .iter()
+            .filter(on)
+            .map(|(_, worn)| worn.piece.slot)
+            .collect::<Slots>()
+            .without(hidden);
+        if dressed.shown == shown && dressed.applied == instance.applied {
+            continue;
+        }
+        // A part the look leaves out is not this one's to show again.
+        let own = |name: &str| spec.and_then(|spec| spec.visible(name)) != Some(false);
+        // What was covered is as the look has it, before the new covers.
+        for entity in std::mem::take(&mut dressed.covered) {
+            if let Ok((Some(name), mut visibility)) = nodes.get_mut(entity)
+                && own(name.as_str())
+            {
+                visibility.set_if_neq(Visibility::Inherited);
+            }
+        }
+        let mut hides: Vec<&str> = Vec::new();
+        let mut parts = Vec::new();
+        for (root, worn) in worn.iter().filter(on) {
+            let seen = shown.has(worn.piece.slot);
+            if let Ok((_, mut visibility)) = nodes.get_mut(root) {
+                visibility.set_if_neq(shows(seen));
+            }
+            if seen {
+                hides.extend(
+                    worn.hides
+                        .iter()
+                        .filter_map(|hides| hidden_with(hides, shown)),
+                );
+                parts.extend(children.iter_descendants(root));
+            }
+        }
+        for entity in parts {
+            if let Ok((Some(name), mut visibility)) = nodes.get_mut(entity) {
+                visibility.set_if_neq(shows(seen(name.as_str(), shown)));
+            }
+        }
+        let mut covered = Vec::new();
+        for entity in children.iter_descendants(kit) {
+            let Ok((Some(name), mut visibility)) = nodes.get_mut(entity) else {
+                continue;
+            };
+            if own(name.as_str()) && hides.iter().any(|hides| covers(hides, name.as_str())) {
+                visibility.set_if_neq(Visibility::Hidden);
+                covered.push(entity);
+            }
+        }
+        *dressed = Dressed {
+            shown,
+            applied: instance.applied,
+            covered,
+        };
+    }
+}
+
+/// Turns the plates with this frame's arm.
+pub(crate) fn follow(
+    mut followers: Query<(&Follower, &mut Transform)>,
+    bones: Query<&Transform, Without<Follower>>,
+) {
+    for (follower, mut transform) in &mut followers {
+        if let Ok(bone) = bones.get(follower.bone) {
+            let rotation = follower.follow.rotation(bone.rotation);
+            if transform.rotation != rotation {
+                transform.rotation = rotation;
+            }
+        }
+    }
+}
+
+/// Swings the strips before this frame's legs.
+pub(crate) fn hang(
+    time: Res<Time>,
+    mut strips: Query<(&mut Hanging, &mut Transform)>,
+    bones: Query<&Transform, Without<Hanging>>,
+) {
+    for (mut strip, mut transform) in &mut strips {
+        let [Ok(a), Ok(b)] = strip.bones.map(|bone| bones.get(bone)) else {
+            continue;
+        };
+        let pushed = strip.hang.pushed([a.rotation, b.rotation]);
+        strip.swing = strip.swing.step(pushed, time.delta_secs());
+        let rotation = strip.hang.rotation(strip.swing.angle);
+        if transform.rotation != rotation {
+            transform.rotation = rotation;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn near(a: Quat, b: Quat) -> bool {
+        a.angle_between(b) < 1e-3
+    }
+
+    fn arm(there: Vec3, back: Vec3) -> Follow {
+        Follow {
+            bone: "upperarm_r".into(),
+            gains: [there.x, there.y, there.z, back.x, back.y, back.z],
+            whole: Some([95.0, 135.0]),
+            rest: Quat::from_rotation_y(0.3) * Quat::from_rotation_x(0.8),
+            axis: Vec3::Y,
+            basis: Quat::from_rotation_z(-1.1),
+            at: Vec3::ZERO,
+        }
+    }
+
+    #[test]
+    fn a_whole_set_or_one_piece_can_be_asked_for_and_slots_hidden() {
+        let whole = Wearing::parse("gladiator, crown, -head, @1");
+        assert_eq!(whole.pieces.len(), Slot::ALL.len());
+        assert_eq!(whole.hidden, Slots::from_iter([Slot::Head]));
+        assert_eq!(whole.only, Some(1));
+        let one = Wearing::parse("gladiator-chest,gladiator-crown");
+        assert_eq!(one.pieces.len(), 1);
+        assert_eq!(one.pieces[0].slot, Slot::Chest);
+        assert_eq!(Wearing::parse(""), Wearing::default());
+    }
+
+    #[test]
+    fn a_covered_mesh_shows_again_when_what_covers_it_is_hidden() {
+        let chest = Slots::from_iter([Slot::Chest]);
+        assert!(!seen("Gear unless:chest", chest));
+        assert!(seen("Gear unless:chest", Slots::default()));
+        assert!(seen("Gear when:chest", chest));
+        assert!(!seen("Gear when:chest", Slots::default()));
+        assert!(seen("Gear", chest));
+        assert!(covers("Hair_*", "Hair_Waves") && !covers("Body_Chest", "Body_Chest2"));
+    }
+
+    /// A fighter with a body, a shirt over its chest and a chest plate over
+    /// that, as `fit` leaves them.
+    #[test]
+    fn a_hidden_slot_gives_back_what_it_covered() {
+        let mut app = App::new();
+        app.init_resource::<Desired>()
+            .insert_resource(Wearing::default())
+            .add_systems(Update, dress);
+        let mut instance = KitInstance::new_for(0, "characters/kits/a.glb");
+        instance.applied = Some(1);
+        let world = app.world_mut();
+        let kit = world
+            .spawn((instance, Dressed::default(), Visibility::Inherited))
+            .id();
+        let part = |world: &mut World, on: Entity, name: &str| {
+            world
+                .spawn((
+                    Name::new(name.to_owned()),
+                    Visibility::Inherited,
+                    ChildOf(on),
+                ))
+                .id()
+        };
+        let skin = part(world, kit, "Body_Chest");
+        let hair = part(world, kit, "Hair_Waves");
+        let wear = |world: &mut World, slot: Slot, hides: &[&str]| {
+            let worn = Worn {
+                kit,
+                piece: Piece {
+                    set: "gladiator",
+                    slot,
+                },
+                state: Fit::On,
+                hides: hides.iter().map(|&name| name.to_owned()).collect(),
+            };
+            world.spawn((worn, Visibility::Hidden, ChildOf(kit))).id()
+        };
+        let shirt = wear(world, Slot::Shirt, &["Body_Chest"]);
+        let under = part(world, shirt, "Gear unless:chest");
+        let chest = wear(world, Slot::Chest, &[]);
+        let helmet = wear(world, Slot::Head, &["Hair_*"]);
+        let mut look = |hidden: &[Slot], visible: &[Entity], unseen: &[Entity]| {
+            app.world_mut().resource_mut::<Wearing>().hidden = hidden.iter().copied().collect();
+            app.update();
+            let is = |entity: &Entity| *app.world().get::<Visibility>(*entity).unwrap();
+            assert!(
+                visible.iter().all(|e| is(e) == Visibility::Inherited),
+                "{hidden:?}"
+            );
+            assert!(
+                unseen.iter().all(|e| is(e) == Visibility::Hidden),
+                "{hidden:?}"
+            );
+        };
+        look(&[], &[shirt, chest, helmet], &[skin, hair, under]);
+        look(
+            &[Slot::Chest],
+            &[shirt, helmet, under],
+            &[skin, hair, chest],
+        );
+        look(
+            &[Slot::Shirt, Slot::Head],
+            &[skin, hair, chest],
+            &[shirt, helmet],
+        );
+        look(&[], &[shirt, chest, helmet], &[skin, hair, under]);
+    }
+
+    #[test]
+    fn a_part_covered_by_several_pieces_is_hidden_only_beside_them_all() {
+        let forearms = "Body_Forearms with:shirt,hands";
+        let shown = |slots: &[Slot]| slots.iter().copied().collect::<Slots>();
+        let both = shown(&[Slot::Shirt, Slot::Hands]);
+        assert_eq!(hidden_with(forearms, both), Some("Body_Forearms"));
+        assert_eq!(hidden_with(forearms, shown(&[Slot::Shirt])), None);
+        assert_eq!(hidden_with("Hair_*", shown(&[])), Some("Hair_*"));
+    }
+
+    #[test]
+    fn a_strip_stays_before_the_leg_and_falls_back_after_it() {
+        let mut strip = Pendulum::default();
+        let dt = 1.0 / 60.0;
+        for i in 0..12 {
+            let leg = i as f32 / 11.0;
+            strip = strip.step(leg, dt);
+            assert!(strip.angle >= leg && strip.angle <= leg + Pendulum::PAST);
+        }
+        // The leg drops away at once; the strip needs a moment.
+        strip = strip.step(0.0, dt);
+        assert!(strip.angle > 0.8);
+        for _ in 0..120 {
+            strip = strip.step(0.0, dt);
+            assert!(strip.angle >= 0.0);
+        }
+        assert!(strip.angle < 0.02);
+        assert_eq!(strip.step(0.5, 0.0).angle, 0.5);
+    }
+
+    #[test]
+    fn the_farther_leg_pushes_a_strip_out_and_only_its_own_way() {
+        let limb = |bone: &str, gain, past| Pusher {
+            bone: bone.into(),
+            rest: Quat::IDENTITY,
+            axis: Vec3::NEG_Y,
+            gain,
+            past,
+        };
+        let strip = Hang {
+            bones: [limb("thigh_l", 1.0, 0.1), limb("thigh_r", 0.5, 0.0)],
+            way: -1.0,
+            basis: Quat::IDENTITY,
+            at: Vec3::ZERO,
+        };
+        let turn = Quat::from_rotation_x;
+        assert!((strip.pushed([turn(-0.9), turn(0.4)]) - 0.8).abs() < 1e-4);
+        assert!((strip.pushed([turn(0.9), turn(-0.4)]) - 0.2).abs() < 1e-4);
+        assert_eq!(strip.pushed([turn(0.9), turn(0.4)]), 0.0);
+    }
+
+    #[test]
+    fn a_plate_does_not_roll_with_the_arm() {
+        let plate = arm(Vec3::ONE, Vec3::ONE);
+        let rolled = plate.rest * Quat::from_axis_angle(plate.axis, 1.4);
+        assert!(near(plate.rotation(rolled), plate.basis.inverse()));
+        assert!(near(plate.rotation(-plate.rest), plate.basis.inverse()));
+    }
+
+    #[test]
+    fn a_plate_takes_its_share_of_the_swing_round_each_axis_of_the_model() {
+        let there = Vec3::new(0.5, 1.0, 0.0);
+        let plate = arm(there, there);
+        // The arm swings forward by 0.6 round the model's x axis, then sideways.
+        for (axis, share) in [(Vec3::X, 0.5), (Vec3::Z, 0.0)] {
+            // An axis square to the arm, so that all of it is swing.
+            let along = plate.basis * (plate.rest * plate.axis);
+            let square = axis.reject_from(along).normalize();
+            let turn = plate.basis.inverse() * Quat::from_axis_angle(square, 0.6) * plate.basis;
+            let model = plate.basis * plate.rotation(turn * plate.rest);
+            let wanted = Quat::from_scaled_axis(square * 0.6 * there);
+            assert!(near(model, wanted), "{axis} {share}: {model} {wanted}");
+        }
+    }
+
+    #[test]
+    fn a_raised_arm_takes_its_plate_along() {
+        let plate = arm(Vec3::splat(0.5), Vec3::splat(0.2));
+        assert_eq!(plate.share(Vec3::X), Vec3::splat(0.5));
+        assert_eq!(plate.share(Vec3::NEG_X), Vec3::new(0.2, 0.5, 0.5));
+        assert_eq!(plate.share(Vec3::X * 2.5), Vec3::ONE);
+    }
+
+    /// The shipped files hold what `fit` needs, for each kit named here.
+    #[test]
+    fn every_piece_is_there_for_its_kits_and_names_their_joints() {
+        let assets = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let read = |path: std::path::PathBuf| -> serde_json::Value {
+            let data = std::fs::read(&path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+            let size = u32::from_le_bytes(data[12..16].try_into().unwrap()) as usize;
+            serde_json::from_slice(&data[20..20 + size]).unwrap()
+        };
+        for (set, kits) in SETS {
+            for kit in kits {
+                let body = read(assets.join(format!("characters/kits/{kit}/{kit}.glb")));
+                let names = |doc: &serde_json::Value| -> Vec<String> {
+                    let nodes = doc["nodes"].as_array().unwrap();
+                    let name = |node: &serde_json::Value| node["name"].as_str().map(str::to_owned);
+                    nodes.iter().filter_map(name).collect()
+                };
+                let has = |name: &str| names(&body).iter().any(|own| covers(name, own));
+                let mut own = 0;
+                for slot in Slot::ALL {
+                    let gear = read(assets.join(format!("gear/{set}/{kit}/{}.glb", slot.id())));
+                    let nodes = gear["nodes"].as_array().unwrap();
+                    for joint in gear["skins"][0]["joints"].as_array().unwrap() {
+                        let node = &nodes[joint.as_u64().unwrap() as usize];
+                        let name = node["name"].as_str().unwrap().strip_prefix(PREFIX).unwrap();
+                        if node["extras"].is_null() {
+                            assert!(has(name), "{kit} has no {name}");
+                            continue;
+                        }
+                        let told: Extras = serde_json::from_value(node["extras"].clone()).unwrap();
+                        match (told.follow, told.hang) {
+                            (Some(follow), None) => assert!(has(&follow.bone)),
+                            (None, Some(hang)) => assert!(hang.bones.iter().all(|b| has(&b.bone))),
+                            other => panic!("{name}: {other:?}"),
+                        }
+                        own += 1;
+                    }
+                    let root = nodes.iter().find(|node| node["name"] == "gear").unwrap();
+                    let covers: Covers = serde_json::from_value(root["extras"].clone()).unwrap();
+                    let full: Slots = Slot::ALL.into_iter().collect();
+                    let all = |hides: &String| hidden_with(hides, full).is_some_and(has);
+                    assert!(covers.hides.iter().all(all), "{covers:?}");
+                    for name in names(&gear).iter().filter(|name| name.contains(':')) {
+                        let slot = name.rsplit(':').next().unwrap();
+                        assert!(
+                            name.starts_with(PREFIX) || Slot::from_id(slot).is_some(),
+                            "{name}"
+                        );
+                    }
+                }
+                assert_eq!(own, 13, "{set} on {kit}: seven plates and six strips");
+            }
+        }
+    }
+}

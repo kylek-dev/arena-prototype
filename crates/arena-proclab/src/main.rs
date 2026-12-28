@@ -56,7 +56,7 @@
 //! come from `ARENA_ASSETS_ONLY=1 ./scripts/build-web.sh`.
 //!
 //! `--vfx-lab <id> --bench` times a 3v3 full of spell effects instead
-//! (1920x1080 by default).
+//! (1920x1080 by default), with `--female` all six in the female kit.
 //!
 //! `--gpu nvidia|amd|software` picks what draws an offscreen lab; see
 //! [`gpu`].

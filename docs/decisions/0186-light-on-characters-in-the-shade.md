@@ -68,3 +68,16 @@ So the fault lies in the grade meeting very dark colours, worst in the hub. Wall
 - **Tests:** more light is never drawn darker, also at the most the page may ask; the lift is gone at its end; Ebony in the hub's shade keeps red over green over blue and black stays black; only materials under a fighter's body are marked, also a weapon that comes later, and they follow new numbers; a shader without the line looked for is refused; the page's numbers and order are the preset's.
 - **Browser:** both builds (WebGL2 and WebGPU) were started once in headless Chrome on the graphics card, without a server: the practice arena and its fighter are drawn and no shader error is logged. The hub, where the lift matters most, was not seen in a browser.
 - **Not seen:** the character creator itself (a close-up still of the face stands in for it), the undead, stealth, death and infusions with the lift, and any measured cost. That the Veil and Umbral Double are not lifted is read from the code.
+
+## Amendment 2026-12-27: bare metal
+
+Status: accepted by the user in the game on 2026-12-27 ("look correct").
+
+The Gladiator's armor ([ADR 0208](0208-shoulder-guards-follow-the-arm.md)) is the first thing worn whose texture says "metal" anywhere. Its dark steel came out pale and flat in the game: a middle tone of 76 to 88 (of 255) in the Colosseum and 78 to 82 in the Drowned Cathedral, against 65 in the approved picture. Texture channels, color space and compression were right. Two lights were the cause, and both take metal for something it is not:
+
+- the **lift** above, which reads dark steel as skin in the shade;
+- the zones' **flat ambient light**, which metal mirrors as an even gray room, over the sky map that already says what it mirrors.
+
+So `character_light.wesl` now leaves the lift off to the degree a point is metal, and takes 55 % of the flat ambient light back from it. The rest stands for walls and people near by, which the sky map does not hold; without it bronze went black in the Cathedral. Steel now has a middle tone of 61 (shade) to 78 (sun) in the Colosseum, 44 to 66 in the hub and 47 in the Cathedral, with its dents and stains to be seen again.
+
+What is not metal gets exactly what it got: skin, hair, cloth, leather and all weapons in hand (their materials have no metal). A bare fighter with greatsword in the Colosseum's sun and with their back to it: 0 pixels differ between before and after. Infusions have shaders of their own and are untouched.

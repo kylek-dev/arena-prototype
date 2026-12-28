@@ -127,6 +127,10 @@ Enchant-style light on a held weapon, a cosmetic item players know as an **Infus
 
 Without an account or Materials, to try one on your own fighter in practice, add `?glow=<id>` for both hands, or `?glow=<right>,<left>`, from the seventeen infusions: `glow-whetstone-gleam`, `glow-ember-temper`, `glow-adders-weep`, `glow-ashen-shroud`, `glow-rime-whisper`, `glow-scrivened-steel`, `glow-hoarfrost-creep`, `glow-cinder-fissure`, `glow-crimson-oath`, `glow-thunder-vein`, `glow-levin-edge`, `glow-geodeheart`, `glow-wandering-moons`, `glow-pale-procession`, `glow-hollow-star`, `glow-starless-maw`, `glow-vigil-dawn`. For example, `http://127.0.0.1:8000/?glow=glow-crimson-oath,glow-rime-whisper` as a Nightblade. The VFX lab also works: add `&glow=...` to `?vfxlab=...`. Natively, set `ARENA_GLOW` to the same value. What to look for on each, in both builds, is scenario 144.
 
+## Armor on trial
+
+No armor is in the game yet. To see the Gladiator's starting set on every human fighter and hub character, add `?gear=gladiator` ([ADR 0208](decisions/0208-shoulder-guards-follow-the-arm.md)); natively set `ARENA_GEAR=gladiator`. Words after a comma change it: `gladiator-chest` alone puts on one piece, `-head` hides a slot, `@1` dresses only that fighter. For example, `?gear=gladiator,-head`. The slots are `head`, `shoulders`, `chest`, `shirt`, `wrists`, `hands`, `waist`, `legs` and `feet`.
+
 ## Inventory, bags and the Character window
 
 The Inventory window (**I**, [ADR 0153](decisions/0153-inventory-tabs-bags-and-character-window.md), [ADR 0192](decisions/0192-one-home-for-each-thing.md)) has three tabs, with your Marks, Glory and Materials under every one:
