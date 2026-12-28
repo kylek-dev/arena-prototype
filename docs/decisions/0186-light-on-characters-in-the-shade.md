@@ -71,7 +71,7 @@ So the fault lies in the grade meeting very dark colours, worst in the hub. Wall
 
 ## Amendment 2026-12-27: bare metal
 
-Status: proposed; built and looked at in stills, the user's look in the game is pending.
+Status: accepted by the user in the game on 2026-12-27 ("look correct").
 
 The Gladiator's armor ([ADR 0208](0208-shoulder-guards-follow-the-arm.md)) is the first thing worn whose texture says "metal" anywhere. Its dark steel came out pale and flat in the game: a middle tone of 76 to 88 (of 255) in the Colosseum and 78 to 82 in the Drowned Cathedral, against 65 in the approved picture. Texture channels, color space and compression were right. Two lights were the cause, and both take metal for something it is not:
 
