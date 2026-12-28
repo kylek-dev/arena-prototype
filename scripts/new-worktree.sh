@@ -111,10 +111,10 @@ refresh() {
   for what in ${PITBORN_SEED_BUILDS:-quick dev}; do
     case "$what" in
       quick) # the browser build of scripts/build-engine.sh, WebGPU
-        CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-client --target wasm32-unknown-unknown \
+        CARGO_TARGET_DIR=target/webgpu cargo build --locked -p arena-web --target wasm32-unknown-unknown \
           --profile quick --no-default-features --features webgpu --features live-data ;;
       webgl2)
-        cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile quick --features live-data ;;
+        cargo build --locked -p arena-web --target wasm32-unknown-unknown --profile quick --features live-data ;;
       dev) # the same commands as scripts/check.sh: other flags or another
         # choice of crates would leave caches nobody can use
         cargo clippy --workspace --all-targets --locked -- -D warnings

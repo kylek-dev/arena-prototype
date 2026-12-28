@@ -38,10 +38,10 @@ fi
 # separate binaries; the page loads the WebGPU one when the browser has an
 # adapter. Separate target dirs keep each build's artifacts and cache apart.
 if [[ "$webgl2" == 1 ]]; then
-  cargo build --locked -p arena-client --target wasm32-unknown-unknown --profile "$profile" ${live[@]+"${live[@]}"}
+  cargo build --locked -p arena-web --target wasm32-unknown-unknown --profile "$profile" ${live[@]+"${live[@]}"}
 fi
 if [[ "$webgpu" == 1 ]]; then
-  CARGO_TARGET_DIR="$target/webgpu" cargo build --locked -p arena-client --target wasm32-unknown-unknown \
+  CARGO_TARGET_DIR="$target/webgpu" cargo build --locked -p arena-web --target wasm32-unknown-unknown \
     --profile "$profile" --no-default-features --features webgpu ${live[@]+"${live[@]}"}
 fi
 bindgen_flags=(--remove-producers-section)
@@ -58,7 +58,7 @@ if [[ "$profile" != web ]]; then
 fi
 if [[ "$webgl2" == 1 ]]; then
   rm -rf web/public/pkg/snippets
-  wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client "$target/wasm32-unknown-unknown/$profile/arena_client.wasm"
+  wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir web/public/pkg --out-name arena_client "$target/wasm32-unknown-unknown/$profile/arena_web.wasm"
 fi
 # Each build numbers its inline JS snippets in its own order, under the same
 # folder name: the WebGPU build gets its own snippets folder so neither
@@ -67,7 +67,7 @@ if [[ "$webgpu" == 1 ]]; then
   rm -rf web/public/pkg/snippets-webgpu
   webgpu_out="$(mktemp -d)"
   trap 'rm -rf "$webgpu_out"' EXIT
-  wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir "$webgpu_out" --out-name arena_client_webgpu "$target/webgpu/wasm32-unknown-unknown/$profile/arena_client.wasm"
+  wasm-bindgen --target web "${bindgen_flags[@]}" --out-dir "$webgpu_out" --out-name arena_client_webgpu "$target/webgpu/wasm32-unknown-unknown/$profile/arena_web.wasm"
   if [[ -d "$webgpu_out/snippets" ]]; then
     mv "$webgpu_out/snippets" web/public/pkg/snippets-webgpu
     # Only the module paths (`from '…'` and `from "…"`): the import object's

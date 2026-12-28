@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-textures", "crates/arena-proclab"]
+members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-web", "crates/arena-textures", "crates/arena-proclab"]
 default-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-headless"]
 
 [workspace.package]
@@ -26,7 +26,10 @@ opt-level = 3
 [profile.web]
 inherits = "release"
 opt-level = "s"
-lto = "thin"
+# Each crate optimizes across its own units, not across crates: what `thin` did
+# while the client was also a cdylib. Real thin LTO: frames 14% faster, twice the
+# time after an edit (docs/research/2026-12-28-compiler-experiments.md).
+lto = false
 strip = "debuginfo"
 
 # For trying a change in the browser: nothing is optimized across crates and

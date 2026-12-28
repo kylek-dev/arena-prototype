@@ -106,7 +106,7 @@ fi
 
 if $run_wasm; then
   echo "==> [critic:wasm] wasm32-unknown-unknown clippy check"
-  cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
+  cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings
 fi
 
 echo "==> All requested critics passed (smoke=$run_smoke, web_build=$run_web_build, wasm=$run_wasm)."

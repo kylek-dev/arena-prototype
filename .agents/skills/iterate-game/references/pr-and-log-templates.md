@@ -30,7 +30,7 @@ All commands below were executed fresh after the final commit on this branch:
 - `cargo run -p arena-headless --locked`: pass (<observed output>)
 - `cargo build -p arena-world -p arena-bot --locked && ./scripts/server-smoke.sh`: pass | not applicable (unchanged crates)
 - `npm run build`: pass | not applicable (unchanged `web/`)
-- `cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings`: pass | not applicable | toolchain unavailable
+- `cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings`: pass | not applicable | toolchain unavailable
 - `./scripts/build-web.sh`: pass | not applicable | toolchain unavailable
 
 ### Fresh-Eyes Review

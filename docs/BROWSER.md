@@ -244,8 +244,8 @@ For the complete code checks and a browser build:
 
 ```sh
 ./scripts/check.sh
-cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
-CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
+cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings
+CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
 ./scripts/build-web.sh
 cargo run -p arena-headless
 ```

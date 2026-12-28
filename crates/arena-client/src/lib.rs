@@ -497,7 +497,7 @@ struct MapEdits {
 #[derive(Component)]
 struct FighterVisual(usize);
 
-#[cfg_attr(target_arch = "wasm32", wasm_bindgen::prelude::wasm_bindgen(start))]
+/// The game in the page's canvas; `arena-web` is the module that calls it.
 pub fn run() {
     let mut app = App::new();
     // `?vfxlab=<class or look>` opens the VFX lab (ADR 0130).

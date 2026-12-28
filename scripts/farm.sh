@@ -112,8 +112,8 @@ job_script() {
 note() { echo "FARM-NOTE: $*"; }
 step() { local n="$1"; shift; echo "== $n"; "$@"; local s=$?; echo "FARM-STEP: $n: exit $s"; [ $s = 0 ] || [ $result != 0 ] || result=$s; }
 wasm_clippy() {
-  step "clippy webgl2" cargo clippy -p arena-client --target wasm32-unknown-unknown --locked -- -D warnings
-  step "clippy webgpu" env CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
+  step "clippy webgl2" cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked -- -D warnings
+  step "clippy webgpu" env CARGO_TARGET_DIR=target/webgpu cargo clippy -p arena-client -p arena-web --target wasm32-unknown-unknown --locked --no-default-features --features webgpu -- -D warnings
 }
 node_modules() {
   local want; want="$(git hash-object package-lock.json)"
