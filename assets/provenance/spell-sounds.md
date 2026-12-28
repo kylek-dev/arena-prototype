@@ -55,8 +55,8 @@ default `../pitborn-assets/audio/` beside the repository.
   `scripts/audio/plans/sunwarden.toml` (1,212 credits, the user's cap being
   4,000) and chosen by measurement, Anvil Blow's by the agent. Under the
   hammer's hits (`sunwarden-swing`, Anvil Blow, Crucible Blow, Sundown,
-  Anvilfall) lies a recorded thud of the same Sonniss bundle. **No person has
-  heard them yet.**
+  Anvilfall) lies a recorded thud of the same Sonniss bundle. The user heard and
+  approved them all that day.
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded
   as Ogg Vorbis at 44.1 kHz with python-soundfile 0.14.0).

@@ -71,14 +71,19 @@ pub(crate) fn seat(
     // are seen at once.
     let opened = opens(entry.spell).filter(|_| !staging.foe);
     // An interrupt lands only on a cast, and draws nothing without one
-    // (Unthread): the one struck is of the caster's class, and casting.
+    // (Unthread): the one struck is of the caster's class, or a Riftcaller
+    // where that one casts nothing at an enemy, and casting.
     let interrupts = entry.spell.definition().interrupt_lockout_ticks() > 0;
-    let cut = timed(entry.class).filter(|_| interrupts && !staging.plain);
+    let casts = [entry.class, Class::Riftcaller];
+    let casts = casts.into_iter().find(|&class| timed(class).is_some());
+    let cut = casts
+        .filter(|_| interrupts && !staging.plain)
+        .and_then(|class| Some((class, timed(class)?)));
     if opened.is_some() {
         classes[1] = entry.class;
     }
-    if cut.is_some() {
-        classes[struck] = entry.class;
+    if let Some((class, _)) = cut {
+        classes[struck] = class;
     }
     let mut fresh = Practice::seated(map, classes);
     let mut fighters = fresh.arena.fighters().to_vec();
@@ -153,7 +158,7 @@ pub(crate) fn seat(
         let low = entry.spell.spell().conditions.iter().any(finisher);
         fighters[struck].health = fighters[struck].max_health() * if low { 3 } else { 5 } / 20;
     }
-    fighters[struck].active_cast = cut.map(|spell| {
+    fighters[struck].active_cast = cut.map(|(_, spell)| {
         let total_ticks = spell.definition().cast_ticks;
         ActiveCastState {
             spell,

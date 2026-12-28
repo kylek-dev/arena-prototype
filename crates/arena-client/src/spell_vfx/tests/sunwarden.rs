@@ -90,13 +90,6 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
 fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     let look = |id: &str| registry().look(spell(id)).clone();
     let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow)).unwrap();
-    // The chain is cold iron with an orange edge; every chain throw flies.
-    for id in ["chainbite", "shackle_wrap", "hobbling_chain"] {
-        let (core, glow) = tint(id);
-        assert!(core.starts_with("night-"), "{id}: {core}");
-        assert!(glow.starts_with("ember-"), "{id}: {glow}");
-        assert!(look(id).parts.projectile.is_some(), "{id}");
-    }
     // Radiant arts are white heat and gold, molten ones ember.
     for id in ["kiln_flash", "scour", "burn_clean", "white_heat"] {
         assert_eq!(tint(id).0, "sand-8", "{id}");
@@ -105,10 +98,6 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     // Molten Vigil: the molten glow about the hammer and arms, its tell.
     let vigil = look("molten_vigil").parts.aura.unwrap();
     assert!(vigil.motes >= 8 && (1.0..=1.4).contains(&vigil.height));
-    // The slow stays at the feet; the disarm coils the weapon hand.
-    assert!(look("hobbling_chain").parts.aura.unwrap().height <= 0.2);
-    let coil = look("shackle_wrap").parts.aura.unwrap();
-    assert!((1.0..=1.5).contains(&coil.height) && coil.radius <= 0.3);
     // Kiln Flash swells through its cast and dazzles the eyes.
     let flash = look("kiln_flash").parts;
     assert!(flash.cast.unwrap().pulse_hz > 0.0);
@@ -130,14 +119,6 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
         "covered by {}",
         skin.spread
     );
-    // Chainbite's snap and Shackle Wrap's coil fly told apart: thinner,
-    // brighter and faster against heavier and darker.
-    let (bite, wrap) = (
-        look("chainbite").parts.projectile.unwrap(),
-        look("shackle_wrap").parts.projectile.unwrap(),
-    );
-    assert_ne!(tint("chainbite"), tint("shackle_wrap"));
-    assert!(bite.size < wrap.size && bite.speed > wrap.speed && bite.brightness > wrap.brightness);
     // Kindled Stride's footprints and Hearthring's ring on the ground.
     assert!(look("kindled_stride").parts.aura.unwrap().height <= 0.1);
     assert!(look("hearthring").parts.ground.is_some());
@@ -166,12 +147,36 @@ fn the_sunwardens_hammer_and_chain_show_what_they_do_where_they_do_it() {
         found
     };
     // The chain is links, and the thrown ones run between the two bodies.
-    for id in ["chain_haul", "chainvault", "rescue_chain"] {
+    for id in [
+        "chain_haul",
+        "chainvault",
+        "rescue_chain",
+        "chainbite",
+        "shackle_wrap",
+        "hobbling_chain",
+    ] {
         let look = fx(id);
         assert!(look.tows && chains(&look.trail).len() == 1, "{id}");
         assert!(
             look.projectile.is_empty(),
             "{id}: one chain, not a shard too"
+        );
+    }
+    // Three that move nobody are told apart by where they take hold: the
+    // throat, and nothing stays; the weapon hand, and it is wound there; the
+    // ankle, and the rest drags. What stays goes with an end of its own.
+    for (id, to, stays) in [
+        ("chainbite", At::Head, None),
+        ("shackle_wrap", At::Palm, Some(At::Palm)),
+        ("hobbling_chain", At::Feet, Some(At::Feet)),
+    ] {
+        let look = fx(id);
+        assert_eq!(look.tows_to, to, "{id}");
+        assert_eq!(look.aura.is_empty(), stays.is_none(), "{id}");
+        assert_eq!(look.aura_end.emit.is_empty(), stays.is_none(), "{id}");
+        assert!(
+            named(&look.aura).iter().all(|e| Some(e.at) == stays),
+            "{id}"
         );
     }
     // Chainsweep whips along the floor and catches the ankles.
@@ -252,7 +257,14 @@ fn a_chain_runs_between_two_seen_bodies_once_and_never_from_a_hidden_one() {
         );
     };
     // Two units are drawn, so the rescued one stands second here too.
-    for (id, to) in [("chain_haul", 1), ("chainvault", 1), ("rescue_chain", 1)] {
+    for (id, to) in [
+        ("chain_haul", 1),
+        ("chainvault", 1),
+        ("rescue_chain", 1),
+        ("chainbite", 1),
+        ("shackle_wrap", 1),
+        ("hobbling_chain", 1),
+    ] {
         let mut practice = sunwardens(2);
         thrown(&mut practice, id, 0, to);
         assert_eq!(practice.vfx.tows.len(), 1, "{id}");
@@ -312,17 +324,15 @@ fn a_sunwarden_swing_and_hammer_blow_land_on_the_body_and_ask_the_strike_clip() 
     assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
-    // A chain throw flies its shard and bursts on arrival.
+    // A chain throw is no shard in the air: it takes hold at once.
     let mut practice = sunwardens(1);
     apply(
         &mut practice,
         vec![hit(0, 1, Source::Spell(spell("hobbling_chain")))],
     );
-    assert_eq!(practice.vfx.projectiles.len(), 1);
-    assert!(practice.vfx.impacts.is_empty(), "the burst waits");
-    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
-    frame(&mut practice, 1.0, 0.1);
+    assert!(practice.vfx.projectiles.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
 }
 
 #[test]

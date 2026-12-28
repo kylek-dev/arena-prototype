@@ -418,7 +418,8 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               metres it hangs and how hot it is (0 to 1) over its life,
 #               metres from its head the heat dies over, how long it takes to
 #               fly out, and whether it ends in a hook. In a `trail` it runs
-#               from the caster's hand to the spell's target. A `projectile`
+#               from the caster's hand to the spell's target (its chest, or
+#               the trail's `to`: head, feet, palm). A `projectile`
 #               with `sweep` (degrees) lashes it in along the floor.
 #   align       "path": a sprite laid on the floor along the moment's line.
 #   at          "to" while a cast fills: the chest of its target (nothing

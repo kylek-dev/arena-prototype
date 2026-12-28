@@ -172,14 +172,15 @@ fn fx_aura(
     salt: u32,
 ) -> bool {
     let colors = look.fx.as_ref().map(|moments| moments.colors);
-    fx_aura_in(fx, registry, (look, colors), unit, at, clock, salt)
+    fx_aura_in(fx, registry, (look, colors, None), unit, at, clock, salt)
 }
 
-/// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own.
+/// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own,
+/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]).
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
-    (look, colors): (&Look, Option<[Vec3; 3]>),
+    (look, colors, palm): (&Look, Option<[Vec3; 3]>, Option<[f32; 3]>),
     unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
     (dt, now): (f32, f32),
@@ -189,7 +190,7 @@ fn fx_aura_in(
         return false;
     };
     let seed = aura_seed(look, salt);
-    let ctx = match unit {
+    let mut ctx = match unit {
         Some((unit, transform, stature)) => on(
             &registry.body.scaled(stature),
             unit,
@@ -200,6 +201,13 @@ fn fx_aura_in(
         ),
         None => Ctx::at(at, colors, seed),
     };
+    if let Some(at) = palm {
+        ctx.palm = fx::Palm {
+            side: fx::Side::Right,
+            at,
+            live: true,
+        };
+    }
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
     true
 }
@@ -555,7 +563,7 @@ fn build_rest(
             if !fx_aura_in(
                 fx,
                 registry,
-                (look, colors),
+                (look, colors, drawn.palm(actor, fx::Side::Right, unit)),
                 Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),

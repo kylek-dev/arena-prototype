@@ -153,7 +153,7 @@ prompts = [
 physical = true
 weight = "medium"
 seconds = 1.0
-frame = 11
+frame = 8
 prompts = [
   "A heavy iron chain coils fast round a forearm and a weapon grip, links clacking, then pulls tight with a dull iron lock.",
   "Thick chain wrapped three quick turns round a wooden haft, rattling, then one hard clamp of a shackle on leather.",
@@ -164,7 +164,7 @@ prompts = [
 physical = true
 weight = "small"
 seconds = 0.9
-frame = 12
+frame = 8
 prompts = [
   "A length of chain thrown at someone's shins, wrapping with a quick rattle, its weight dropping on stone.",
   "Short iron chain slaps round boots and drags once on the floor, dull and gritty.",

@@ -9,7 +9,8 @@
 #                Blow, Sundown.
 #   slag.toml    what sticks and sets: Anvilfall, Slagburn.
 #   chain.toml   what the chain does (`kind = "chain"`, links of iron):
-#                Chainsweep, Chain Haul, Chainvault, Rescue Chain.
+#                Chainsweep, Chain Haul, Chainvault, Rescue Chain,
+#                Chainbite, Shackle Wrap, Hobbling Chain.
 #   arts.toml    the rest: Slagskin, and the looks of the first form.
 #
 # Nothing here changes who sees what (ADR 0109, 0112). Proposed, pending

@@ -129,8 +129,9 @@ waits for the user's look. "Draws today" is what each drew before.
 
 ## Sunwarden
 
-Built 2026-12-28 as the last column says (`assets/data/visuals/sunwarden/`);
-waits for the user's look. "Draws today" is what each drew before.
+Built 2026-12-28 as the last column says (`assets/data/visuals/sunwarden/`)
+and approved by the user that day; the last three, added after it, wait for
+their look. "Draws today" is what each drew before.
 
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
@@ -144,6 +145,9 @@ waits for the user's look. "Draws today" is what each drew before.
 | Chainvault | pulls the caster to a unit | trail | the same chain, the caster at its moving end |
 | Slagburn | 300 every 2 s for 12 s, healing -30% | swept arc 80° | slag stuck to the body, dripping, flaring at each tick |
 | Rescue Chain | pulls an ally, who takes -20% for 4 s | trail | the chain round the ally's waist, then lying over them as the guard |
+| Chainbite | interrupts, locks the school 3 s | thrown shard | the chain's hot end snapped at the throat and gone; the stopped cast breaks |
+| Shackle Wrap | disarms 2.5 s | thrown shard | the chain wound up the weapon arm, its weight hanging from it |
+| Hobbling Chain | 600; slow 50% for 6 s | thrown shard | a loop on one ankle, the rest dragging behind the heel |
 
 ## Tidesinger
 

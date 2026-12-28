@@ -1,6 +1,6 @@
 # ADR 0220: A chain is links of iron, and runs between two bodies
 
-Status: proposed (2026-12-28).
+Status: accepted (2026-12-28: the user approved the first ten looks and asked for the chain on Chainbite, Shackle Wrap and Hobbling Chain; those three wait for their look).
 
 ## Why
 
@@ -13,6 +13,8 @@ Four of the Sunwarden's abilities are a chain. Until now it was a thrown shard w
 - **A `projectile` may `sweep`**: it comes in from the caster's right by so many degrees, along the floor, to the target's ankles, instead of flying at the chest. A chain on it lies on the floor behind it (Chainsweep).
 - **Nothing is given away.** A tow needs both its ends shown, at the cast and in every frame after, and goes with either (ADR 0112).
 
+- **Where a tow takes hold is the look's** (`trail.to`): the chest unless given, the head (Chainbite), the feet (Hobbling Chain) or the palm (Shackle Wrap). These three move nobody and are told apart by that place and by what stays there. An `aura` may sit at the bearer's weapon hand (`at = "palm"`), so what is wound on it follows it.
+
 At most 200 links a chain and the trails' own limit of chains at once.
 
 ## Not chosen
@@ -22,5 +24,4 @@ At most 200 links a chain and the trails' own limit of chains at once.
 
 ## Consequences
 
-- Chainbite, Shackle Wrap and Hobbling Chain still fly the old shard and could take the same chain without new code.
 - A chain takes more vertices than any other emitter; its cost is in [the class's page](../classes/sunwarden.md#looks).

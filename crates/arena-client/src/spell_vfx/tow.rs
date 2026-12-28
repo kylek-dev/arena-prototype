@@ -4,7 +4,8 @@
 //! the look's `trail`. A look with a `kind = "chain"` in its `trail` has one.
 //!
 //! It is an emission of `trail` that plays once from the cast: its line runs
-//! from the caster's hand to the hooked chest, both as they are drawn now,
+//! from the caster's hand to where it takes hold of the hooked unit (the
+//! look's `trail.to`, the chest unless given), both as they are drawn now,
 //! its unit is whoever moves, and an `align = "path"` sprite lies along the
 //! way that one was dragged.
 use arena_sim::spells::SpellId;
@@ -15,7 +16,7 @@ use super::effects::push_capped;
 use super::frame_build::{chest, hand, hash, on};
 use super::fx::{Fx, Run, Side};
 use super::fx_data::At;
-use super::registry::Registry;
+use super::registry::{Body, Registry};
 use crate::Practice;
 
 /// One chain out.
@@ -108,7 +109,7 @@ pub(super) fn play(
             .palm(tow.caster, Side::Left, caster)
             .unwrap_or(body.hand);
         let held = hand(&body, caster);
-        let bitten = chest(&drawn.body(registry, tow.hooked), hooked);
+        let bitten = hold(moments.tows_to, tow.hooked, hooked, registry, drawn);
         ctx.path = (held, bitten);
         ctx.forward =
             Vec3::new(bitten.x - held.x, 0.0, bitten.z - held.z).normalize_or(ctx.forward);
@@ -117,4 +118,19 @@ pub(super) fn play(
         fx.run(registry, &moments.trail, &ctx, (before, tow.age), Run::Once);
         true
     });
+}
+
+/// Where on `unit`, drawn at `at`, a chain takes hold.
+fn hold(to: At, unit: usize, at: &GlobalTransform, registry: &Registry, drawn: &Drawn) -> Vec3 {
+    let body = drawn.body(registry, unit);
+    match to {
+        At::Head => at.translation() + Vec3::Y * body.head,
+        // Over the instep, not in the floor.
+        At::Feet => at.translation() + Vec3::Y * 0.14,
+        At::Palm => {
+            let palm = drawn.palm(unit, Side::Right, at).unwrap_or(body.hand);
+            hand(&Body { hand: palm, ..body }, at)
+        }
+        _ => chest(&body, at),
+    }
 }

@@ -49,8 +49,8 @@ with the faster recipe (2026-12-13). What is implemented:
   Pending human review.
 - **Sounds** (2026-12-28): every ability and the hammer's hit, planned in
   `scripts/audio/plans/sunwarden.toml`
-  ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement; no
-  person has heard them yet.
+  ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement,
+  then approved by the user.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (five placeholders added for
   Sun Tithe's proc and Molten Vigil's splash,
@@ -82,12 +82,13 @@ smoke and links. No cross, no clean beam, no sweep along the hammer.
 |---|---|
 | `hammer.toml` | Anvil Blow, Searbrand, Crucible Blow, Sundown |
 | `slag.toml` | Anvilfall, Slagburn |
-| `chain.toml` | Chainsweep, Chain Haul, Chainvault, Rescue Chain |
+| `chain.toml` | Chainsweep, Chain Haul, Chainvault, Rescue Chain, Chainbite, Shackle Wrap, Hobbling Chain |
 | `arts.toml` | the other abilities, the passives and the swings, unchanged |
 
 The chain is an emitter of real links between the two bodies
-([ADR 0220](../decisions/0220-links-of-iron.md)). Chainbite, Shackle Wrap and
-Hobbling Chain still throw the old shard and could take it.
+([ADR 0220](../decisions/0220-links-of-iron.md)). What each does shows in where
+it takes hold and what stays: Chainbite the throat, nothing; Shackle Wrap the
+weapon arm, wound; Hobbling Chain one ankle, dragging.
 
 What they cost a frame, timed on 2026-12-28 with `arena-proclab --vfx-lab
 sundering-lance --bench` (1920x1080, an RTX 3070 Ti through WSL's OpenGL),

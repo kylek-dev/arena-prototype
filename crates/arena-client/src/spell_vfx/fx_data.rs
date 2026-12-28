@@ -306,6 +306,11 @@ pub(crate) struct TrailMoment {
     pub duration_ms: u32,
     #[serde(default = "one")]
     pub height: f32,
+    /// Where on the target its chain takes hold ([`super::tow`]): the
+    /// chest unless given, the head, the feet or the palm (its weapon
+    /// hand's).
+    #[serde(default)]
+    pub to: At,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -1081,6 +1086,8 @@ pub(crate) struct Moments {
     pub trail: Vec<u16>,
     /// Whether its trail is a chain between two units ([`super::tow`]).
     pub tows: bool,
+    /// Where that chain takes hold ([`TrailMoment::to`]).
+    pub tows_to: At,
     pub swing: Vec<u16>,
     pub wake: Vec<u16>,
     pub blade: [f32; 2],
@@ -1318,6 +1325,11 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
         tows: false,
+        tows_to: look
+            .trail
+            .as_ref()
+            .map(|trail| trail.to)
+            .unwrap_or_default(),
         swing: look
             .swing
             .as_ref()
@@ -1951,6 +1963,11 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
+        if matches!(trail.to, At::Hand | At::From | At::To) {
+            errors.push(format!(
+                "{PATH}: `{at}.trail.to` must be chest, head, feet or palm"
+            ));
+        }
         lists.push(("trail.emit", &trail.emit, Some(trail.duration_ms)));
     }
     if let Some(swing) = &look.swing {
@@ -2029,15 +2046,16 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
     }
 }
 
-/// Checks that an element at the caster's palm runs while it casts, and
+/// Checks that an element at a palm runs while its caster casts or while its
+/// bearer wears an aura (there the palm of the weapon hand), and
 /// moves with the hand rather than staying where its moment began.
 fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
     if e.at != At::Palm {
         return;
     }
-    if !["cast.emit", "cast.flash"].contains(&which) {
+    if !["cast.emit", "cast.flash", "aura.emit"].contains(&which) {
         errors.push(format!(
-            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts; only `cast.emit` and `cast.flash` have one (`hand` is the body's fixed point)"
+            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts, or an aura's bearer's weapon hand; only `cast.emit`, `cast.flash` and `aura.emit` have one (`hand` is the body's fixed point)"
         ));
     }
     if e.pin {
