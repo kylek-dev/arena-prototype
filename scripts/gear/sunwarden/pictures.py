@@ -1,0 +1,17 @@
+"""Pictures of the Sunwarden's set: nightblade/pictures.py with this set's pieces, joints and rough colors.
+
+    python sunwarden/pictures.py WORK_ROOT job|tile NAME VIEW[;VIEW...] [the same options]"""
+import importlib.util
+import os
+
+import base
+
+
+_s = importlib.util.spec_from_file_location("night_pictures", os.path.join(base.HERE, "../nightblade/pictures.py"))
+night = importlib.util.module_from_spec(_s)
+_s.loader.exec_module(night)
+night.HERE = base.HERE
+#            steel              rim                cloth              leather            iron               rope               tabard             mail
+night.CLAY = [(.16, .16, .165), (.20, .20, .205), (.115, .125, .130), (.075, .046, .030), (.10, .10, .10), (.22, .17, .105), (.36, .085, .030), (.050, .050, .052)]
+if __name__ == "__main__":
+    night.main()

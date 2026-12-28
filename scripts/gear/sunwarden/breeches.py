@@ -1,0 +1,64 @@
+"""The trousers: ash gray wool, full over the thigh and gathered above the boots, and on each knee a steel frame filled with
+mail, held by two straps behind."""
+from base import *
+
+HIDES = {"body": ["Trunks", "Body_Knees", "Body_Calves"]}
+KNEE = .6
+END = .285
+
+
+def rolls(p):
+    x, y, z = np.abs(p[:, 0]) - .118, p[:, 1] - .04, p[:, 2]
+    a = np.arctan2(x, -y)
+    band = np.exp(-((z - .418) / .038) ** 2) + .7 * np.exp(-((z - .628) / .035) ** 2)
+    u = (z + .014 * np.sin(a + .6) + .012 * noise(p, .07, 811)) / .036 * np.pi * 2
+    return band * np.sin(u)
+
+
+@lru_cache(None)
+def shell():
+    keep = lambda p: np.minimum(p[:, 2] - END, 1.070 - p[:, 2])
+
+    def off(p):
+        return np.interp(p[:, 2], [END, .345, .362, .385, .42, .455, .49, .54, .585, .64, .72, .80, .90, .97, 1.07],
+                         [.0024, .0024, .0110, .0205, .0215, .0200, .0180, .0170, .0190, .0180, .0125, .0095, .0060, .0040, .0028])
+    return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves", "Body_Shins"], keep, off, ease=3).fold(lambda p: .0050 * rolls(p))
+
+
+@lru_cache(None)
+def cloth():
+    """The left leg's own face, to lay the knee on."""
+    c = cloud_of(shell(), lambda p: (p[:, 0] > .010) & (p[:, 2] < .90))
+    m = [[.112, .045, .90], [.112, .045, .80], [.114, .036, .68], [.115, .024, .56], [.128, .036, .44], [.130, .040, .30]]
+    return Round(Wrap(c, m, hull=True, soft=(.010, .10)), .085, .90)
+
+
+KC = np.array([12.4, 50.6])                      # the guard's middle: x, height (centimetres)
+SHIELD = [1.20, 1.03] * np.array([(0, 8.3), (3.6, 7.3), (5.9, 6.2), (6.5, 3.2), (6.6, -1.5), (6.1, -4.6), (3.4, -6.9), (0, -8.1), (-3.4, -6.9), (-6.1, -4.6), (-6.6, -1.5), (-6.5, 3.2), (-5.9, 6.2), (-3.6, 7.3)])
+
+
+def knee_face(u, v):
+    s = cloth()
+    c = s.trace([KC], off=.006)[0]
+    r = ((u - c[0]) / .070) ** 2 + ((v - c[1]) / .088) ** 2
+    return .0060 + .0100 * np.clip(1 - r, 0, 1)
+
+
+def parts(dense, b):
+    s, g = shell(), cloth()
+    if dense:
+        raise NotImplementedError
+    out = [s.part("trousers", CLOTH)]
+    q = g.trace(KC + SHIELD, off=.008)
+    knee = {"calf_l": 1 - KNEE, "thigh_l": KNEE}
+    r = [.006, .02, .012, .02, .02, .02, .02, .006, .02, .02, .02, .02, .012, .02]
+    f = binding("knee_frame", g, q, dense, knee_face, thick=.0040, r=r, step=.022, width=.0135, proud=.0026, pieces=2)
+    f.mat = RIM
+    side = [panel("knee_mail", g, q, dense, MAIL, knee_face, thick=.0040, r=r, step=.022), f]
+    side += studs("knee_stud", g, [g.trace([KC + p], off=.008)[0] for p in ((0, 7.55), (0, -7.4))], dense, lambda u, v: knee_face(u, v) + .0022, .0095)
+    side = ride(side, knee)
+    for i, z in enumerate((.548, .478)):
+        a, e = g.by_x(.170, z), g.by_x(.078, z) + 2 * np.pi * g.R
+        side += ride([ribbon(f"knee_strap_{i}", g, lambda x, a=a, e=e, z=z: np.c_[a + (e - a) * np.asarray(x, float), z - .008 * np.sin(np.pi * np.asarray(x, float))], .024, dense, LEATHER, .0050, low=13, pieces=1)],
+                     lambda p: skinned(p, b, ["Trunks", "Body_Knees", "Body_Calves"]))
+    return out + side + mirrored(side)
