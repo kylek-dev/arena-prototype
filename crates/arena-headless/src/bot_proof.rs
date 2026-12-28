@@ -9,6 +9,7 @@
 //! failing.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use arena_sim::TICKS_PER_SECOND;
 use arena_sim::classes::Class;
@@ -199,14 +200,19 @@ impl Proof {
 /// counting team 0's uses only (in a mirror match the other team plays the
 /// same class), each team size on its own.
 pub fn run(layout: &Layout, class: Class, opponents: &[Class]) -> Result<Proof, String> {
-    let mut runs = Vec::new();
+    let mut work = Vec::new();
     for seed in PROOF_SEEDS {
         for &opponent in opponents {
             for team_size in PROOF_TEAM_SIZES {
-                runs.push(run_one(layout, class, opponent, team_size, seed)?);
+                work.push((opponent, team_size, seed));
             }
         }
     }
+    let runs = side_by_side(&work, |&(opponent, team_size, seed)| {
+        run_one(layout, class, opponent, team_size, seed)
+    })
+    .into_iter()
+    .collect::<Result<_, _>>()?;
     let mut proof = Proof {
         class,
         runs,
@@ -223,6 +229,36 @@ pub fn run(layout: &Layout, class: Class, opponents: &[Class]) -> Result<Proof, 
         })
         .collect();
     Ok(proof)
+}
+
+/// What `play` makes of each of `work`, in its order, on a thread per
+/// processor: a run depends on nothing but its own seed and classes.
+pub(crate) fn side_by_side<T: Sync, R: Send>(work: &[T], play: impl Fn(&T) -> R + Sync) -> Vec<R> {
+    let next = AtomicUsize::new(0);
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let mut done: Vec<(usize, R)> = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..threads.min(work.len()))
+            .map(|_| {
+                scope.spawn(|| {
+                    let take = || {
+                        let index = next.fetch_add(1, Ordering::Relaxed);
+                        work.get(index).map(|one| (index, play(one)))
+                    };
+                    std::iter::from_fn(take).collect::<Vec<_>>()
+                })
+            })
+            .collect();
+        workers
+            .into_iter()
+            .flat_map(|worker| {
+                worker
+                    .join()
+                    .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            })
+            .collect()
+    });
+    done.sort_by_key(|&(index, _)| index);
+    done.into_iter().map(|(_, result)| result).collect()
 }
 
 /// One seed's matches of `class` against `opponent`, `team_size` a side.
@@ -286,10 +322,12 @@ mod tests {
                 "only its own kit: {:?}",
                 run.uses
             );
-            // Each seed is deterministic.
-            let again = run_one(&layout, class, run.opponent, run.team_size, run.seed).unwrap();
-            assert_eq!(run, &again);
         }
+        // Each seed is deterministic.
+        let again = side_by_side(&proof.runs, |run| {
+            run_one(&layout, class, run.opponent, run.team_size, run.seed).unwrap()
+        });
+        assert_eq!(proof.runs, again);
     }
 
     #[test]
