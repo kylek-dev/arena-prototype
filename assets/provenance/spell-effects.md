@@ -9,7 +9,7 @@ second-generation spell visuals
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `2d7e28309ae141f41dbef2ead21f48fc6bfcae1d3648d610fe0996f1ced78270`):
+  `db02c332523e891d0debcabf6e9ae6da74f52e53e93d8b9b2d81f7bc83d71829`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
@@ -19,9 +19,9 @@ downloaded or third-party assets.
   Six since 2026-12-25: rock_a to rock_d, the stones of `rubble` cut down to
   170 triangles by `render_told.py`, pour (a sheet that runs out and down)
   and mat (a floor strip), both from formulas. One since
-  2026-12-28: cut, three crossed sheets, 6 triangles, from a formula. Three
-  since 2026-12-29, from formulas: slab, dagger and grit (twenty small
-  stones in a ball).
+  2026-12-28: cut, three crossed sheets, 6 triangles, from a formula. Five
+  since 2026-12-29, from formulas: slab, dagger, grit (twenty small stones in
+  a ball), licks and surge (wide curved tongues round a body, and in a ring).
 - **Flipbooks** (`sheets.png`, twelve 2048 px sheets stacked (the sixth and seventh are the fog above, the last five the
   infusions' smokes above), linear data: red heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
   `a0e348504d9e571c359e9f598af1acf776d81e52fc0131f5c14248793da76426`): `fire-burst`,

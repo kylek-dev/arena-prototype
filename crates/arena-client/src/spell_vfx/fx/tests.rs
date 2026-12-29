@@ -521,3 +521,15 @@ fn what_lies_along_its_way_and_a_crossed_cut_do_not_turn_with_the_eye() {
     let seen = |align| axes(align, &aside, 2.0, 0.0, way, 0.0);
     assert_ne!(turned(Align::Upright), seen(Align::Upright));
 }
+
+/// A `sheer` sheet is whole when the eye faces it, from either side, and
+/// gone when it sees only its edge.
+#[test]
+fn a_sheer_sheet_fades_toward_its_edge() {
+    let faced = write::seen(Vec3::Z, Vec3::Z);
+    assert_eq!(faced, 1.0);
+    assert_eq!(write::seen(Vec3::NEG_Z, Vec3::Z), faced);
+    assert_eq!(write::seen(Vec3::X, Vec3::Z), 0.0);
+    let turned = write::seen(Vec3::new(1.0, 0.0, 0.4).normalize(), Vec3::Z);
+    assert!((0.0..1.0).contains(&turned) && turned > 0.0);
+}

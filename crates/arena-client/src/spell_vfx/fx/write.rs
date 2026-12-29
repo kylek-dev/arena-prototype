@@ -362,6 +362,13 @@ pub(super) fn tiled(mut sheet: [u8; 4]) -> [u8; 4] {
     sheet
 }
 
+/// How much of a thin sheet turned to `normal` shows from `to_eye` (both
+/// unit): none from its edge, all of it from about 35 degrees off.
+pub(super) fn seen(normal: Vec3, to_eye: Vec3) -> f32 {
+    let t = ((normal.dot(to_eye).abs() - 0.12) / 0.45).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// What a face turned to `normal`, seen from `to_eye` (both unit), does to a
 /// mesh's `look` by `facet`: its body lit or dark, and its hot colour lit,
 /// flashing where the light bounces to the eye and gleaming seen edge-on.
@@ -440,9 +447,18 @@ pub(super) fn mesh_effect(
         out.uvs.push((uv * tile + scroll).to_array());
         out.noise_uvs.push((noise + uv * e.noise_scale).to_array());
         let (body, hot) = match shape.normals.get(index) {
-            Some(normal) if e.facet > 0.0 => {
+            Some(normal) if e.facet > 0.0 || e.sheer => {
                 let normal = (basis * (spin * (*normal * facing))).normalize_or(Vec3::Y);
-                lit(look, e.facet, normal, (view.eye - at).normalize_or(Vec3::Y))
+                let to_eye = (view.eye - at).normalize_or(Vec3::Y);
+                let (mut body, hot) = if e.facet > 0.0 {
+                    lit(look, e.facet, normal, to_eye)
+                } else {
+                    (look.body, look.hot)
+                };
+                if e.sheer {
+                    body[3] *= seen(normal, to_eye);
+                }
+                (body, hot)
             }
             _ => (look.body, look.hot),
         };
@@ -477,10 +493,7 @@ pub(super) fn mesh_effect(
     if e.solid {
         // What is painted keeps no depth: its far side would lie over it.
         for face in shape.indices.as_chunks::<3>().0 {
-            let [a, b, c] = [0, 1, 2].map(|k| {
-                let local = spin * (shape.positions[face[k] as usize] * scale);
-                origin + basis * local
-            });
+            let [a, b, c] = [0, 1, 2].map(|k| Vec3::from(out.positions[(base + face[k]) as usize]));
             if (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
                 out.indices.extend(face.iter().map(|index| base + index));
             }

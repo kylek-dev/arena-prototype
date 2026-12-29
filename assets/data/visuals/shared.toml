@@ -442,6 +442,11 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               that stands in the world. "slab" (an iron slab with a torn
 #               top), "dagger" (a real blade along its right) and "grit"
 #               (small stones scattered in a ball) are solid things.
+#               "licks" (seven wide curved tongues round a body, 1 m tall)
+#               and "surge" (a ring of 26 low ones, 1 m out) are thin
+#               sheets, a whole picture on each: smoke or ink that stands.
+#   sheer       a mesh of thin sheets fades where one is seen from its
+#               edge, so its smoke never ends in a hard line
 #               A mesh moves too: `speed` (its first number) along
 #               `direction`, slowed by `drag`, pulled by `gravity`, leaning
 #               by `spin` radians a second. Its `nearer` only changes what

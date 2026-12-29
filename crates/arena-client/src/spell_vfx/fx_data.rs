@@ -555,10 +555,13 @@ pub(crate) enum ShapeName {
     Slab,
     Dagger,
     Grit,
+    // Wide tongues that stand round a body, and a ring of low ones.
+    Licks,
+    Surge,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 29] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -586,6 +589,8 @@ impl ShapeName {
         Self::Slab,
         Self::Dagger,
         Self::Grit,
+        Self::Licks,
+        Self::Surge,
     ];
 
     /// Its mesh's name in the GLB.
@@ -618,6 +623,8 @@ impl ShapeName {
             Self::Slab => "slab",
             Self::Dagger => "dagger",
             Self::Grit => "grit",
+            Self::Licks => "licks",
+            Self::Surge => "surge",
         }
     }
 
@@ -839,6 +846,10 @@ pub(crate) struct EmitterFile {
     /// away from the eye are left out, or they would show through it.
     #[serde(default)]
     pub solid: bool,
+    /// Whether a mesh of thin sheets (`licks`, `surge`) fades where the eye
+    /// sees a sheet from its edge, so smoke on it never ends in a hard line.
+    #[serde(default)]
+    pub sheer: bool,
     /// Metres a sprite or particle stands nearer the eye than its place, on
     /// the line of sight: it covers the body it is on from every side and
     /// stays where it is on screen. Below 0 it stands behind: the fog of a
@@ -1038,6 +1049,7 @@ pub(crate) struct Emitter {
     pub facet: f32,
     pub crumble: bool,
     pub solid: bool,
+    pub sheer: bool,
     pub nearer: f32,
     pub chain: Option<Chain>,
     /// The layer a warp bends by; 0 is the noise.
@@ -1288,6 +1300,7 @@ pub(crate) fn resolve_emitters(
             facet: e.facet,
             crumble: e.crumble,
             solid: e.solid,
+            sheer: e.sheer,
             nearer: e.nearer,
             chain: e.chain.as_ref().map(ChainFile::resolve),
             bend: e
@@ -1675,6 +1688,11 @@ pub(crate) fn check_emitter(
     }
     if e.solid && e.kind != Kind::Mesh {
         errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
+    }
+    if e.sheer && (e.kind != Kind::Mesh || e.solid) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `sheer` is for a mesh of thin sheets, not a solid one"
+        ));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(

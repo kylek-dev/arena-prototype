@@ -261,7 +261,7 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_850_000 && glb.len() < 330_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 360_000);
 }
 
 #[test]
