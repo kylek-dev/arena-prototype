@@ -413,7 +413,7 @@ burst = 6
 role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
-impact = { emit = ["sundown-white", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100, mark = { regions = ["body", "head", "armor", "helmet", "hair"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 4.0, gloss = 0.5, opacity = 1.0, spread_ms = 1100, fade_ms = 200, wound = { stamp = "sink", length = 0.5, width = 0.5 } } }
+impact = { emit = ["sundown-white", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100, mark = { regions = ["body", "head", "armor", "helmet", "hair"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 4.0, gloss = 0.5, opacity = 1.0, spread_ms = 1100, fade_ms = 100, wound = { stamp = "sink", length = 0.5, width = 0.5 } } }
 
 # It lands on the shoulders and sinks through the body, which it lights and
 # leaves dark as it passes (`mark`).

@@ -821,8 +821,12 @@ fn burn(in: SkinOut, pixel: f32) -> vec4<f32> {
 fn sinking(in: SkinOut, pixel: f32) -> vec4<f32> {
     let come = in.state.x;
     let p = in.rest;
-    let torn = (fbm(p * 7.0 + vec3<f32>(in.state.z)) - 0.5) * 0.3;
     let sun_at = mix(1.75, -0.3, pow(clamp(come / 0.34, 0.0, 1.0), 1.4));
+    // Nothing yet, or no more.
+    if p.y < sun_at - 0.55 || come > 0.999 {
+        return vec4<f32>(0.0);
+    }
+    let torn = (fbm(p * 7.0 + vec3<f32>(in.state.z)) - 0.5) * 0.3;
     let over = p.y + torn - sun_at;
     let going = 1.0 - smoothstep(0.34, 0.42, come);
     let band = exp(-pow(over / select(0.2, 0.13, over < 0.0), 2.0)) * going;

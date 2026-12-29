@@ -49,7 +49,7 @@ use bevy::{
 
 use super::{
     flames::Burning,
-    fx_data::{ARMOR, Flames, HAIR, HELMET, REGIONS, Skin, SkinPattern, hair_covered},
+    fx_data::{ARMOR, Flames, HAIR, HELMET, REGIONS, Skin, SkinPattern, Stamp, hair_covered},
     registry::Registry,
 };
 use crate::{FighterVisual, Practice, worn_gear};
@@ -264,6 +264,14 @@ pub(super) fn mark(
     seed: u32,
 ) {
     let look = format!("{look} mark");
+    // A light that sank through the body leaves nothing: it is drawn no
+    // longer than it shows.
+    let sinks = skin.wound.is_some_and(|w| w.stamp == Stamp::Sink);
+    let life = if sinks {
+        life.min(skin.spread + skin.fade)
+    } else {
+        life
+    };
     let of = |worn: &Worn| worn.actor == actor && worn.life.is_some();
     let anew = Worn {
         actor,
@@ -870,6 +878,28 @@ mod tests {
         assert_eq!(practice.vfx.skins[0].blow.0, 4);
         // The tag carries it, whole, in its top byte.
         assert_eq!(practice.vfx.skins[0].tag() >> 24, 4 | (15 << 4));
+    }
+
+    #[test]
+    fn a_light_that_sank_is_drawn_no_longer_than_it_shows() {
+        let look = |key: &str| {
+            let look = Registry::embedded().look(arena_sim::spells::SpellId::named(key));
+            look.fx.clone().unwrap().mark.unwrap()
+        };
+        let mut skins = Vec::new();
+        let sunk = look("sundown");
+        mark(&mut skins, 0, ("sundown", sunk), Vec3::Z, 2.0, 1);
+        assert_eq!(skins[0].life, Some(sunk.spread + sunk.fade));
+        // A scar stays for as long as its impact.
+        mark(
+            &mut skins,
+            1,
+            ("searbrand", look("searbrand")),
+            Vec3::Z,
+            2.0,
+            1,
+        );
+        assert_eq!(skins[1].life, Some(2.0));
     }
 
     #[test]
