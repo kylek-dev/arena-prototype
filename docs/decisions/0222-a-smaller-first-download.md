@@ -1,4 +1,4 @@
-# ADR 0221: A smaller first download
+# ADR 0222: A smaller first download
 
 Status: accepted by the user (2026-12-28: "yes, start steps 1 and 2, then test step 3"). Builds on [ADR 0176](0176-compressed-textures.md) and [ADR 0217](0217-the-shipped-builds-settings.md).
 
@@ -25,7 +25,7 @@ Four bodies (66 MB with their skins and hair) loaded for a hub in which the play
 
 Everyone else's body loads when they come into the hub.
 
-**What is shown meanwhile.** Somebody whose body, skin or hair is not in yet is the plain figure (the simple one in a bright shirt, built in code, that stands in for pets and for a missing model), with their name over it, never bare, nor in the body of whoever stood in that place before. Their own appears in one piece. The player keeps the body they have until a changed one is in; at first entry the loading screen waits for it. A mirror wears its owner's, which is there.
+**What is shown meanwhile.** Somebody whose body, skin or hair is not in yet is the plain figure (the simple one built in code, all of it in one dark slate so that it does not catch the eye; pets, which have no other body, keep its paint), with their name over it, never bare, nor in the body of whoever stood in that place before. Their own appears in one piece. The player keeps the body they have until a changed one is in; at first entry the loading screen waits for it. A mirror wears its owner's, which is there.
 
 **A match waits for them.** Its loading screen counts the bodies and the effects as it does the map's textures, and the server starts the round when everyone has loaded, or after its own limit of 45 seconds. A file that never comes holds the screen for a minute at most, counted from the last one that did.
 

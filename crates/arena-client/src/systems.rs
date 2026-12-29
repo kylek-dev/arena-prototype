@@ -19,8 +19,8 @@ use crate::scene_setup::setup;
 use crate::{
     anchor_markers, animation, appearance, arena_scene, bond_tether, character,
     character_animation, face, fire, graphics, ground_areas, ground_reticle, held_weapon, hub,
-    leap, lighting, lightning, map_package, occlusion, proving, relay_thread, shoulders, sky,
-    spell_vfx, staff_carry, startup, stature, target_marker, textures, venue, vfx_lab, waist,
+    humanoid, leap, lighting, lightning, map_package, occlusion, proving, relay_thread, shoulders,
+    sky, spell_vfx, staff_carry, startup, stature, target_marker, textures, venue, vfx_lab, waist,
     weapon_glow, weapon_hold, worn_gear,
 };
 
@@ -104,7 +104,7 @@ fn what_came_in() -> Systems {
         // After `network_receive`: the looks have to be of whoever stands
         // there now. Read before it, a hub's or a match's first fighters
         // wore the practice partners' for a frame, and each of their bodies
-        // was downloaded (ADR 0221).
+        // was downloaded (ADR 0222).
         appearance::read,
         grow_fighter_visuals,
         apply_map_edits,
@@ -132,6 +132,7 @@ fn characters() -> Systems {
         (character::resolve_assets, character::check_loading).chain(),
         appearance::lend,
         appearance::switch_kit,
+        humanoid::quiet_stand_ins,
         (appearance::apply, stature::update).chain(),
     )
         .chain()

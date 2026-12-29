@@ -360,7 +360,7 @@ impl Humanoid {
         root.with_children(|body| {
             let parts = parts(self.appearance.hairstyle);
             for part in parts.iter().filter(|part| limb(part.name).is_none()) {
-                self.spawn_part(body, meshes, part, Vec3::ZERO);
+                self.spawn_part(body, meshes, part, actor, Vec3::ZERO);
             }
             let chest_origin = Vec3::new(0.0, 1.02, 0.0);
             body.spawn((
@@ -377,7 +377,7 @@ impl Humanoid {
                     .iter()
                     .filter(|p| limb(p.name) == Some(JointKind::Chest))
                 {
-                    self.spawn_part(chest, meshes, part, chest_origin);
+                    self.spawn_part(chest, meshes, part, actor, chest_origin);
                 }
                 let head_origin = Vec3::new(0.0, 1.49, 0.0);
                 chest
@@ -395,7 +395,7 @@ impl Humanoid {
                             .iter()
                             .filter(|p| limb(p.name) == Some(JointKind::Head))
                         {
-                            self.spawn_part(head, meshes, part, head_origin);
+                            self.spawn_part(head, meshes, part, actor, head_origin);
                         }
                     });
                 self.spawn_limbs(chest, meshes, &parts, actor, true, chest_origin);
@@ -444,7 +444,7 @@ impl Humanoid {
                         .iter()
                         .filter(|p| limb(p.name) == Some(upper) && p.position.x.signum() == side)
                     {
-                        self.spawn_part(joint, meshes, part, origin);
+                        self.spawn_part(joint, meshes, part, actor, origin);
                     }
                     joint
                         .spawn((
@@ -460,7 +460,7 @@ impl Humanoid {
                             for part in parts.iter().filter(|p| {
                                 limb(p.name) == Some(lower) && p.position.x.signum() == side
                             }) {
-                                self.spawn_part(joint, meshes, part, hinge);
+                                self.spawn_part(joint, meshes, part, actor, hinge);
                             }
                         });
                 });
@@ -472,6 +472,7 @@ impl Humanoid {
         parent: &mut ChildSpawnerCommands,
         meshes: &CharacterMeshes,
         part: &Part,
+        actor: usize,
         origin: Vec3,
     ) {
         let index = match part.shape {
@@ -494,7 +495,47 @@ impl Humanoid {
             MeshMaterial3d(material.clone()),
             Transform::from_translation(part.position - origin).with_scale(part.scale),
             part.shape,
+            Painted {
+                actor,
+                own: material.clone(),
+            },
         ));
+    }
+}
+
+/// A part of the figure and what it is painted with.
+#[derive(Component)]
+pub(crate) struct Painted {
+    actor: usize,
+    own: Handle<StandardMaterial>,
+}
+
+/// Where the figure stands in for somebody whose body is still loading, all
+/// of it is one dark slate, so that it does not catch the eye (ADR 0222).
+/// A pet, which has no other body, keeps its paint.
+pub(crate) fn quiet_stand_ins(
+    desired: Res<crate::appearance::Desired>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+    mut parts: Query<(&Painted, &mut MeshMaterial3d<StandardMaterial>)>,
+    mut slate: Local<Option<Handle<StandardMaterial>>>,
+) {
+    let slate = slate.get_or_insert_with(|| {
+        materials.add(StandardMaterial {
+            base_color: palette::color(palette::NIGHT_3),
+            perceptual_roughness: 0.95,
+            reflectance: 0.1,
+            ..default()
+        })
+    });
+    for (painted, mut material) in &mut parts {
+        let wanted = if desired.spec_for(painted.actor).is_some() {
+            &*slate
+        } else {
+            &painted.own
+        };
+        if material.0 != *wanted {
+            material.0 = wanted.clone();
+        }
     }
 }
 
@@ -514,6 +555,38 @@ fn limb(name: &str) -> Option<JointKind> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stand_in_is_dark_and_a_pet_keeps_its_paint() {
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<StandardMaterial>()
+            .add_systems(Update, quiet_stand_ins);
+        let own = app
+            .world_mut()
+            .resource_mut::<Assets<StandardMaterial>>()
+            .add(palette::color(palette::TEAL_4));
+        app.insert_resource(crate::appearance::Desired::wearing(1));
+        let parts = [0, 1].map(|actor| {
+            let painted = Painted {
+                actor,
+                own: own.clone(),
+            };
+            let world = app.world_mut();
+            world.spawn((painted, MeshMaterial3d(own.clone()))).id()
+        });
+        let worn = |app: &App, part| {
+            let material = app.world().get::<MeshMaterial3d<StandardMaterial>>(part);
+            material.unwrap().0.clone()
+        };
+        app.update();
+        assert_eq!(worn(&app, parts[0]), own, "no look, no other body: a pet");
+        assert_ne!(worn(&app, parts[1]), own);
+        // A pet takes the place.
+        app.insert_resource(crate::appearance::Desired::default());
+        app.update();
+        assert_eq!(worn(&app, parts[1]), own);
+    }
 
     #[test]
     fn rounded_limb_segments_overlap_at_the_joints_instead_of_leaving_hard_cuffs() {

@@ -45,7 +45,7 @@ for name in ('arena_client_bg.wasm', 'arena_client_webgpu_bg.wasm'):
             assert not packed.exists(), f'{packed.name} is left from another build'
         elif os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
             assert packed.is_file(), f'{packed.name} is missing: run scripts/build-web.sh'
-# So are the models (ADR 0221).
+# So are the models (ADR 0222).
 for model in (DIST / 'assets').rglob('*.glb'):
     packed = model.with_name(f'{model.name}.zst')
     if (DIST / 'pkg/QUICK').exists():
@@ -89,7 +89,7 @@ for image in kit_images:
     for end in ('.ktx2', '.ktx2.zst'):
         assert (DIST / f'{image}{end}').is_file(), f'{image}{end} is missing: run scripts/build-web.sh'
 
-# The spell effects' stacks, cut into the layers the browser takes (ADR 0221).
+# The spell effects' stacks, cut into the layers the browser takes (ADR 0222).
 effect_layers = []
 for stack in ('effects', 'sheets'):
     header = (DIST / f'assets/vfx/{stack}.png').read_bytes()[16:24]

@@ -1,7 +1,7 @@
 // What the shipped page sends packed, once instead of on every request:
 // the engines (ADR 0217) as `<engine>.wasm.zst`, and `<engine>.wasm.br` for
 // browsers that do not take zstd, and every model as `<model>.glb.zst`
-// (ADR 0221). The web server sends them in place of the plain file
+// (ADR 0222). The web server sends them in place of the plain file
 // (`precompressed` in deploy/Caddyfile), so one that belongs to another build
 // would break the game: `--check` unpacks each and compares.
 //

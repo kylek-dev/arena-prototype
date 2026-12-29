@@ -147,7 +147,7 @@ impl State {
     }
 
     /// Notes how many of a match's bodies and effects are in: nobody starts
-    /// a fight against figures without a face (ADR 0221). `None` outside one.
+    /// a fight against figures without a face (ADR 0222). `None` outside one.
     fn note_company(&mut self, company: Option<(usize, usize)>, dt: f32) {
         let map = &mut self.map;
         let Some((loaded, _)) = company.filter(|(loaded, total)| loaded < total) else {

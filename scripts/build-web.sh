@@ -11,7 +11,7 @@ fi
 mkdir -p web/public/assets/characters
 # Models are written afresh, never into the old file: a quick build's dist/ is
 # hard links to these, and would hold a new model beside the old one's packed
-# copy, which the web server sends in its place (ADR 0221).
+# copy, which the web server sends in its place (ADR 0222).
 find web/public/assets -name '*.glb' -delete -o -name '*.glb.zst' -delete
 python3 scripts/prepare_character.py
 mkdir -p web/public/assets/licenses

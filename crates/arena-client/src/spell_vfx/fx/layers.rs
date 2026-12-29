@@ -2,7 +2,7 @@
 //! a little each frame.
 //!
 //! Nothing of them is asked for while the hub loads: they come once it shows,
-//! and before a match or practice starts (ADR 0221). The browser takes them a
+//! and before a match or practice starts (ADR 0222). The browser takes them a
 //! layer at a time, as plain texels the web server sends packed: both PNGs are
 //! 250 MB unpacked, and unpacking one on the page's thread would stop the game.
 

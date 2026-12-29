@@ -1,5 +1,5 @@
 //! The spell effects' stacked PNGs (ADR 0130, 0132) cut into their layers for
-//! the browser (ADR 0221): each a file of plain texels, eight-bit RGBA, that
+//! the browser (ADR 0222): each a file of plain texels, eight-bit RGBA, that
 //! the web server sends packed. The browser unpacks it off the page's thread;
 //! a PNG it would have to unpack on it, 200 MB at once.
 use std::path::{Path, PathBuf};

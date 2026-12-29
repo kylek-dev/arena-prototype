@@ -508,7 +508,7 @@ fn is_in<A: Asset>(server: &AssetServer, id: AssetId<A>) -> bool {
 }
 
 /// How many of the fighters drawn in a kit wear theirs as they should, and
-/// how many there are: a match's loading screen waits for them (ADR 0221).
+/// how many there are: a match's loading screen waits for them (ADR 0222).
 /// One whose file failed keeps the plain figure and counts.
 pub(crate) fn dressed<'a>(
     desired: &Desired,
@@ -969,6 +969,17 @@ fn overridden(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Desired {
+        /// Only `actor` has a look.
+        pub(crate) fn wearing(actor: usize) -> Self {
+            let mut desired = Self::default();
+            let mut roster = vec![None; actor];
+            roster.push(Some(Spec::parse(SPEC).unwrap()));
+            desired.set_roster(roster);
+            desired
+        }
+    }
 
     const SPEC: &str = r#"{"kit":{"id":"human-male","path":"characters/kits/human-male.glb","sole":-0.0095,"top":1.8,"ancestry":"human","body":"male"},
         "parts":[["Hair_Long",true],["Body_Torso",false]],

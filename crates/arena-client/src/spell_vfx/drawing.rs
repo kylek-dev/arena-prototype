@@ -301,7 +301,7 @@ pub(crate) fn draw(
     fx_geometry.clear();
     warp_geometry.clear();
     // Without all of their art they would be drawn wrong: not at all, then
-    // (ADR 0221). A match and practice start with it.
+    // (ADR 0222). A match and practice start with it.
     let whole = |shapes: &Res<fx::Shapes>| {
         shapes.loaded() && layers.as_ref().is_none_or(|layers| layers.whole())
     };

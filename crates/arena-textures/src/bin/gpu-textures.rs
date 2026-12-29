@@ -7,7 +7,7 @@
 //! texture that changed is compressed again.
 //!
 //! And the spell effects' stacked PNGs, cut into layers the same two ways:
-//! `vfx/sheets-03.rgba` and `.rgba.zst` (ADR 0221).
+//! `vfx/sheets-03.rgba` and `.rgba.zst` (ADR 0222).
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
