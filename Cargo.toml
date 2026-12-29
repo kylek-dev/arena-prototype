@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
 members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-map", "crates/arena-palette", "crates/arena-headless", "crates/arena-client", "crates/arena-web", "crates/arena-textures", "crates/arena-proclab"]
+# The game that takes changed code while it runs, in a workspace of its own
+# (scripts/live-code.sh, ADR 0216).
+exclude = ["crates/arena-live-code"]
 default-members = ["crates/arena-sim", "crates/arena-protocol", "crates/arena-world", "crates/arena-bot", "crates/arena-headless"]
 
 [workspace.package]

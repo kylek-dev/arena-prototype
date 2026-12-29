@@ -16,6 +16,9 @@ webgpu = ["bevy/webgpu"]
 # Development only (ADR 0210): the page from Vite's dev server hands the engine
 # data files and shaders as they are saved. Never in the shipped build.
 live-data = []
+# Development only (ADR 0216): what the game needs to take changed Rust code
+# while it runs; only crates/arena-live-code turns it on.
+live-code = ["live-data"]
 
 [dependencies]
 arena-sim = { path = "../arena-sim" }
