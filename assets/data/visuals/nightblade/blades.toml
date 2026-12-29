@@ -51,10 +51,13 @@ size = [0.3, 0.6, 0.65]
 size_jitter = 0.35
 spin = [-0.8, 0.8]
 color = ["obsidian-7"]
-hot = "arcane-2"
-wash = 0.2
-brightness = [1.0]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
 alpha = [0.7, 0.5, 0]
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+nearer = -0.02
 
 [emitters.hf-throw]
 kind = "mesh"
@@ -1144,14 +1147,14 @@ drag = 2.0
 size = [0.2, 0.4, 0.45]
 size_jitter = 0.4
 color = ["obsidian-1"]
-hot = "arcane-2"
-wash = 0.2
+hot = "arcane-4"
+wash = 0.05
 brightness = [1.2, 1.0, 0.8]
 alpha = [0.8, 0.8, 0.72, 0.0]
 align = "upright"
-nearer = -0.06
-dissolve = [0, 0, 0.15, 0.6]
-noise_scale = 1.2
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 # Crescent Toss: a thrown blade that flies back to the hand. Where it
 # struck, the shadow comes away from the heels and is dragged behind like
@@ -1757,15 +1760,15 @@ gravity = -0.8
 size = [0.3, 0.55, 0.5]
 size_jitter = 0.4
 color = ["obsidian-1"]
-hot = "arcane-2"
+hot = "arcane-4"
 brightness = [1.2, 1.0, 0.8]
 alpha = [0.0, 0.8, 0.76, 0.0]
 rate = 27.5
 offset = [0.0, 0.55, 0.0]
-wash = 0.2
-nearer = -0.06
-dissolve = [0, 0, 0.15, 0.6]
-noise_scale = 1.2
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.mr-shadow-soft]
 kind = "particles"
@@ -1781,17 +1784,17 @@ life = [0.4, 0.75]
 speed = [0.0, 0.3]
 drag = 2.0
 gravity = -0.8
-size = [0.2, 0.36, 0.4]
+size = [0.23, 0.41, 0.46]
 size_jitter = 0.4
 color = ["obsidian-1"]
-hot = "arcane-2"
+hot = "arcane-4"
 wash = 0.2
-brightness = [1.2, 1.0, 0.8]
+brightness = [1.6, 1.1, 0.7]
 alpha = [0.0, 0.8, 0.76, 0.0]
 align = "upright"
-nearer = -0.06
-dissolve = [0, 0, 0.15, 0.6]
-noise_scale = 1.2
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.mr-moon]
 kind = "particles"

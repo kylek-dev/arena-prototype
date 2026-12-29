@@ -150,7 +150,8 @@ seams in the air: those are the Riftcaller's):
 - **Ink** (Umbral): black, torn, dragged upward like wet paper, its edge lit
   `arcane-4` so it shows on the dark floor and the pale one alike. It covers
   what is behind it (`blend = "alpha"`); it never glows. It is a body of soft, near-black
-  billows with torn edges, violet only in its depths; a few wide, curved
+  billows, black in the middle and violet at the torn edges, thrown outward
+  fast before they slow and hang; a few wide, curved
   tongues of uneven height climb out of it. Never a row of thin strokes: from
   close by they read as grass or hair.
 
