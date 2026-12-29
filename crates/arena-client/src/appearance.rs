@@ -561,7 +561,12 @@ pub(crate) fn read(
         shown_zoom: shown + (next.zoom - shown) * (1.0 - (-8.0 * time.delta_secs()).exp()),
         ..next
     };
-    let connected = net.is_some_and(|net| net.session.is_some());
+    // Until the server has said who is there and how they look, practice's
+    // fighters still are.
+    let connected = net
+        .as_ref()
+        .and_then(|net| net.session.as_ref())
+        .is_some_and(crate::network::Session::peopled);
     let proving = practice.is_some_and(|practice| practice.zone.is_some());
     let arena = package.is_none_or(|package| package.wanted()) && !preview.open;
     let alone = !(connected || proving || arena);
