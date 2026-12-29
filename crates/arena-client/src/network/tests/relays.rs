@@ -118,6 +118,7 @@ fn relayed_appearances_renumber_into_local_order_and_serialize_to_json() {
     let mut session = joined(1, 2);
     assert_eq!(session.appearances_version(), 0);
     assert_eq!(session.appearances_json(), "null");
+    assert!(!session.peopled(), "greeted, but nobody is known yet");
 
     let server_looks = vec![
         Some(look("human", "female")), // server 0 -> local 1 (Opponent1)

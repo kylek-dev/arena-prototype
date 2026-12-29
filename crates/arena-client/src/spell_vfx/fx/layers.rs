@@ -1,51 +1,131 @@
 //! The painted layers and flipbook sheets as texture arrays, their mips made
 //! a little each frame.
+//!
+//! Nothing of them is asked for while the hub loads: they come once it shows,
+//! and before a match or practice starts (ADR 0222). The browser takes them a
+//! layer at a time, as plain texels the web server sends packed: both PNGs are
+//! 250 MB unpacked, and unpacking one on the page's thread would stop the game.
 
-use bevy::asset::RenderAssetUsages;
-use bevy::image::{ImageSampler, ImageSamplerDescriptor};
+use std::collections::VecDeque;
+
+use bevy::asset::io::Reader;
+use bevy::asset::{AssetLoader, LoadContext, RenderAssetUsages};
+use bevy::image::{ImageArrayLayout, ImageLoaderSettings, ImageSampler, ImageSamplerDescriptor};
 use bevy::prelude::*;
 
 use crate::loading::LayerQueue;
-use crate::spell_vfx::fx::{EitherBatch, FxMaterial, WarpBatch};
+use crate::spell_vfx::fx::{EitherBatch, FxMaterial, Shapes, WarpBatch};
+use crate::spell_vfx::registry::Registry;
+
 /// Rows of a mip level made between looks at the frame's budget.
 const MIP_ROWS: usize = 64;
+/// Layers of a stack asked for at once.
+const LAYERS_AT_ONCE: usize = 3;
+/// Milliseconds a frame may spend on mips while somebody plays; behind a
+/// loading screen it is `mip_budget_ms`.
+const MIPS_IN_PLAY: std::time::Duration = std::time::Duration::from_millis(2);
 
 /// Mip levels of a flipbook sheet: an 8 × 8 sheet's 256 px cells go down
 /// to 8 px, small enough for the farthest puff; on past that its cells
 /// would be single pixels that bleed into each other. `fx.wesl` too.
 pub(super) const SHEET_LEVELS: u32 = 6;
 
-/// The painted layers and the flipbook sheets: the stacked PNGs as
-/// served, and the mipmapped arrays built from them once they load.
+/// The painted layers and the flipbook sheets on their way, and the
+/// mipmapped arrays built from them.
 #[derive(Resource, Default)]
 pub(crate) struct Layers {
     pub(super) layers: Stack,
     pub(super) sheets: Stack,
-    /// Made once the layers' array exists: a material bound to a
-    /// placeholder would bind a 2D image where the shader wants an array.
+    /// Made at once, with clear arrays until the real ones are whole, so
+    /// that their pipelines are built behind the first loading screen.
     pub materials: Option<[Handle<FxMaterial>; 2]>,
-    /// The sheets' array, once it is whole.
-    flipbooks: Option<Handle<Image>>,
+    /// Asked for ([`fetch`]).
+    asked: bool,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 impl Layers {
-    /// Whether both arrays are in use.
+    /// Whether every array is in use: until then effects are not drawn, for
+    /// they would be drawn wrong.
     pub(crate) fn whole(&self) -> bool {
-        self.materials.is_some() && self.flipbooks.is_some()
+        self.asked && self.layers.shown && self.sheets.shown
+    }
+
+    /// Layers there and layers in all, for the loading screen: the last one
+    /// counts once the arrays are in use.
+    pub(crate) fn progress(&self) -> (usize, usize) {
+        let [painted, sheets] = [&self.layers, &self.sheets].map(|stack| {
+            let made = stack.work.as_ref().map_or(0, |work| work.at.0);
+            let all = stack.count.max(1);
+            (if stack.shown { all } else { made.min(all - 1) }, all)
+        });
+        (painted.0 + sheets.0, painted.1 + sheets.1)
     }
 }
 
-/// One stacked PNG on its way to a texture array.
+/// One layer of a stack as the build cuts it (`gpu-textures`): square,
+/// eight-bit RGBA, its largest level alone.
+#[derive(Asset, TypePath)]
+pub(crate) struct Texels(pub(super) Vec<u8>);
+
+#[derive(Default, TypePath)]
+pub(super) struct TexelsLoader;
+
+impl AssetLoader for TexelsLoader {
+    type Asset = Texels;
+    type Settings = ();
+    type Error = std::io::Error;
+
+    async fn load(
+        &self,
+        reader: &mut dyn Reader,
+        (): &(),
+        _: &mut LoadContext<'_>,
+    ) -> Result<Texels, std::io::Error> {
+        let mut bytes = Vec::new();
+        reader.read_to_end(&mut bytes).await?;
+        Ok(Texels(bytes))
+    }
+
+    fn extensions(&self) -> &[&str] {
+        &["rgba"]
+    }
+}
+
+/// `vfx/sheets.png` to `vfx/sheets-03.rgba`: as `arena_textures::layers`.
+pub(super) fn layer_path(stack: &str, layer: usize) -> String {
+    let stem = stack.strip_suffix(".png").unwrap_or(stack);
+    format!("{stem}-{layer:02}.rgba")
+}
+
+/// Where a stack's layers come from.
+#[derive(Default)]
+pub(super) enum Source {
+    /// The file names none, or all of it is built.
+    #[default]
+    None,
+    /// The stacked PNG itself, kept: the native labs reload it.
+    Image(Handle<Image>),
+    /// Cut into layers: the ones asked for, the next to be built first.
+    Cut {
+        path: String,
+        next: usize,
+        coming: VecDeque<Handle<Texels>>,
+    },
+}
+
+/// A stack of layers on its way to a texture array.
 #[derive(Default)]
 pub(super) struct Stack {
-    /// `None` when the file names none, or once built in a browser, where
-    /// nothing reloads it and its pixels are better freed.
-    pub(super) source: Option<Handle<Image>>,
+    pub(super) source: Source,
+    /// Layers it has, and texels across one.
+    pub(super) count: usize,
+    pub(super) side: u32,
     pub(super) work: Option<MipWork>,
     /// The array being filled: handed over once every layer is on the GPU.
     pub(super) array: Option<Handle<Image>>,
     pub(super) built: bool,
+    /// Its array is in the materials.
+    pub(super) shown: bool,
 }
 
 impl Stack {
@@ -53,26 +133,29 @@ impl Stack {
     /// its PNG loads or changes (the lab's reload), and queues each for the
     /// GPU as it is made, resting while enough of them wait; the array, once
     /// all of it is there.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn advance(
         &mut self,
         changed: &[AssetId<Image>],
         images: &mut Assets<Image>,
+        texels: &mut Assets<Texels>,
+        server: Option<&AssetServer>,
         queue: &LayerQueue,
         levels: Option<u32>,
         over: &dyn Fn() -> bool,
     ) -> Option<Handle<Image>> {
-        if let Some(source) = self.source.as_ref().map(Handle::id) {
-            if changed.contains(&source) {
-                self.work = None;
-                self.array = None;
-                self.built = false;
-            }
-            if !self.built && self.make(source, images, queue, levels, over) {
-                self.built = true;
-                self.work = None;
-                if cfg!(target_arch = "wasm32") {
-                    self.source = None;
-                }
+        if let Source::Image(source) = &self.source
+            && changed.contains(&source.id())
+        {
+            self.work = None;
+            self.array = None;
+            self.built = false;
+        }
+        if !self.built && self.make(images, texels, server, queue, levels, over) {
+            self.built = true;
+            self.work = None;
+            if matches!(self.source, Source::Cut { .. }) {
+                self.source = Source::None;
             }
         }
         if !self.built || queue.waiting(self.array.as_ref()?) {
@@ -84,17 +167,25 @@ impl Stack {
     /// Makes and queues layers; true once there are none left to make.
     fn make(
         &mut self,
-        source: AssetId<Image>,
         images: &mut Assets<Image>,
+        texels: &mut Assets<Texels>,
+        server: Option<&AssetServer>,
         queue: &LayerQueue,
         levels: Option<u32>,
         over: &dyn Fn() -> bool,
     ) -> bool {
         if self.work.is_none() {
-            let Some(image) = images.get(source) else {
-                return false;
+            let work = match &self.source {
+                Source::None => return false,
+                Source::Image(source) => {
+                    let Some(image) = images.get(source) else {
+                        return false;
+                    };
+                    MipWork::new(image, levels)
+                }
+                Source::Cut { .. } => MipWork::of(self.side, self.count as u32, levels),
             };
-            let Some(work) = MipWork::new(image, levels) else {
+            let Some(work) = work else {
                 warn!("spell effects: a stacked image could not be made an array");
                 return true;
             };
@@ -102,13 +193,59 @@ impl Stack {
             self.array = Some(images.add(work.array(None)));
             self.work = Some(work);
         }
-        let data = images.get(source).and_then(|image| image.data.as_ref());
-        let (Some(work), Some(array), Some(data)) = (&mut self.work, &self.array, data) else {
+        let (Some(work), Some(array)) = (&mut self.work, &self.array) else {
             return false;
         };
         while !queue.full() {
-            if let Some((layer, texels)) = work.step(data) {
-                queue.push(array, layer, (work.side as u32, work.levels), texels);
+            let layer = work.at.0;
+            let bytes = level_bytes(work.side, 0);
+            let from: &[u8] = match &mut self.source {
+                // Past the stack's own: a clear one.
+                _ if layer >= work.layers => &[],
+                Source::None => return false,
+                Source::Image(source) => {
+                    let data = images.get(&*source).and_then(|image| image.data.as_ref());
+                    let Some(data) = data else {
+                        return false;
+                    };
+                    &data[layer * bytes..][..bytes]
+                }
+                Source::Cut { path, next, coming } => {
+                    while let Some(server) = server
+                        && *next < work.layers
+                        && coming.len() < LAYERS_AT_ONCE
+                    {
+                        coming.push_back(server.load(layer_path(path, *next)));
+                        *next += 1;
+                    }
+                    let Some(first) = coming.front() else {
+                        return false;
+                    };
+                    let failed = server
+                        .and_then(|server| server.get_load_state(first.id()))
+                        .is_some_and(|state| state.is_failed());
+                    match texels.get(first) {
+                        Some(Texels(data)) if data.len() == bytes => data,
+                        Some(_) => {
+                            warn!("spell effects: layer {layer} of {path} is not {bytes} bytes");
+                            &[]
+                        }
+                        None if failed => {
+                            warn!("spell effects: layer {layer} of {path} did not load");
+                            &[]
+                        }
+                        None => return false,
+                    }
+                }
+            };
+            if let Some((made, texels)) = work.step(from) {
+                queue.push(array, made, (work.side as u32, work.levels), texels);
+            }
+            if work.at.0 > layer
+                && let Source::Cut { coming, .. } = &mut self.source
+                && let Some(done) = coming.pop_front()
+            {
+                texels.remove(&done);
             }
             if work.done() {
                 return true;
@@ -122,22 +259,89 @@ impl Stack {
 
     /// Whether nothing is left to do, nor can be.
     pub(super) fn idle(&self) -> bool {
-        self.source.is_none() && self.array.is_none()
+        matches!(self.source, Source::None) && self.array.is_none()
     }
 }
 
-/// Builds the mipmapped arrays from the stacked PNGs once they have loaded
-/// (and again whenever they change: the lab's reload), a few rows at a
-/// time within the frame's mip budget: a browser has one thread for it.
-/// Their layers reach the GPU through [`LayerQueue`], a few a frame, and the
-/// effects draw with an array only once all of it is there.
+/// Asks for the effects' art, once: when the hub shows, or before a match or
+/// practice does. The native labs and stills want them from the start.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn fetch(
+    server: Res<AssetServer>,
+    mut layers: ResMut<Layers>,
+    mut shapes: ResMut<Shapes>,
+    startup: Option<Res<crate::startup::State>>,
+    hub: Option<Res<crate::hub::Hub>>,
+    package: Option<Res<crate::map_package::Package>>,
+    practice: Option<Res<crate::Practice>>,
+    preview: Option<Res<crate::appearance::Preview>>,
+) {
+    if layers.asked {
+        return;
+    }
+    let in_hub = hub.is_some_and(|hub| hub.active())
+        && startup.is_some_and(|startup| startup.ready() && startup.hub_ready());
+    // Behind the character maker stands a map too, where nobody casts.
+    let on_a_map = package.is_some_and(|package| package.wanted())
+        && preview.is_none_or(|preview| !preview.open);
+    let proving = practice.is_some_and(|practice| practice.zone.is_some());
+    if cfg!(target_arch = "wasm32") && !(in_hub || on_a_map || proving) {
+        return;
+    }
+    let Some(assets) = Registry::embedded().fx_assets() else {
+        return;
+    };
+    layers.asked = true;
+    let stack = |path: &String, size: u32, count: usize| Stack {
+        source: if cfg!(target_arch = "wasm32") {
+            Source::Cut {
+                path: path.clone(),
+                next: 0,
+                coming: VecDeque::new(),
+            }
+        } else {
+            Source::Image(
+                server
+                    .load_builder()
+                    .with_settings(move |settings: &mut ImageLoaderSettings| {
+                        // Data, not colour: heat, erosion and coverage as authored.
+                        settings.is_srgb = false;
+                        settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
+                        settings.array_layout = Some(ImageArrayLayout::RowHeight { pixels: size });
+                    })
+                    .load(path.clone()),
+            )
+        },
+        count,
+        side: size,
+        ..default()
+    };
+    layers.layers = stack(&assets.texture, assets.layer_size, assets.layers.len());
+    layers.sheets = match &assets.sheets {
+        Some(sheets) => stack(sheets, assets.sheet_size, assets.sheet_layers.len()),
+        None => Stack {
+            shown: true,
+            ..default()
+        },
+    };
+    shapes.gltf = server.load(assets.shapes.clone());
+}
+
+/// Builds the mipmapped arrays from the layers as they load (and again
+/// whenever a PNG changes: the lab's reload), a few rows at a time within the
+/// frame's budget: a browser has one thread for it. Their layers reach the
+/// GPU through [`LayerQueue`], a few a frame, and the effects draw with an
+/// array only once all of it is there.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn build_layers(
     mut commands: Commands,
     mut events: MessageReader<AssetEvent<Image>>,
     mut layers: ResMut<Layers>,
     mut images: ResMut<Assets<Image>>,
+    mut texels: ResMut<Assets<Texels>>,
     mut materials: ResMut<Assets<FxMaterial>>,
+    server: Option<Res<AssetServer>>,
+    startup: Option<Res<crate::startup::State>>,
     queue: Res<LayerQueue>,
     batches: Query<(Entity, Has<WarpBatch>), EitherBatch>,
     mut changed: Local<Vec<AssetId<Image>>>,
@@ -147,58 +351,59 @@ pub(crate) fn build_layers(
         AssetEvent::LoadedWithDependencies { id } | AssetEvent::Modified { id } => Some(*id),
         _ => None,
     }));
+    if layers.materials.is_none() {
+        let [painted, sheets] = [(); 2].map(|()| images.add(empty_array()));
+        let made = [false, true].map(|warp| {
+            materials.add(FxMaterial {
+                layers: painted.clone(),
+                sheets: sheets.clone(),
+                warp,
+            })
+        });
+        for (batch, warp) in &batches {
+            commands
+                .entity(batch)
+                .insert(MeshMaterial3d(made[usize::from(warp)].clone()));
+        }
+        layers.materials = Some(made);
+    }
     if layers.layers.idle() && layers.sheets.idle() {
         return;
     }
     let start = bevy::platform::time::Instant::now();
-    let budget = crate::loading::Settings::get().mip_budget();
+    let budget = if startup.is_none_or(|startup| startup.watching()) {
+        crate::loading::Settings::get().mip_budget()
+    } else {
+        MIPS_IN_PLAY
+    };
     let over = || start.elapsed() > budget;
     let state = &mut *layers;
-    let painted = state
-        .layers
-        .advance(&changed, &mut images, &queue, None, &over);
-    let sheets = state
-        .sheets
-        .advance(&changed, &mut images, &queue, Some(SHEET_LEVELS), &over);
-    if sheets.is_some() {
-        state.flipbooks.clone_from(&sheets);
+    let mut advance = |stack: &mut Stack, levels| {
+        let array = stack.advance(
+            &changed,
+            &mut images,
+            &mut texels,
+            server.as_deref(),
+            &queue,
+            levels,
+            &over,
+        );
+        stack.shown |= array.is_some();
+        array
+    };
+    let painted = advance(&mut state.layers, None);
+    let sheets = advance(&mut state.sheets, Some(SHEET_LEVELS));
+    if painted.is_none() && sheets.is_none() {
+        return;
     }
-    match &state.materials {
-        Some(made) if painted.is_some() || sheets.is_some() => {
-            for material in made {
-                if let Some(mut material) = materials.get_mut(material) {
-                    if let Some(painted) = &painted {
-                        material.layers = painted.clone();
-                    }
-                    if let Some(sheets) = &sheets {
-                        material.sheets = sheets.clone();
-                    }
-                }
+    for material in state.materials.iter().flatten() {
+        if let Some(mut material) = materials.get_mut(material) {
+            if let Some(painted) = &painted {
+                material.layers = painted.clone();
             }
-        }
-        Some(_) => {}
-        None => {
-            let Some(painted) = painted else {
-                return;
-            };
-            // Until the sheets are whole, what draws them draws nothing.
-            let sheets = state
-                .flipbooks
-                .clone()
-                .unwrap_or_else(|| images.add(empty_array()));
-            let made = [false, true].map(|warp| {
-                materials.add(FxMaterial {
-                    layers: painted.clone(),
-                    sheets: sheets.clone(),
-                    warp,
-                })
-            });
-            for (batch, warp) in &batches {
-                commands
-                    .entity(batch)
-                    .insert(MeshMaterial3d(made[usize::from(warp)].clone()));
+            if let Some(sheets) = &sheets {
+                material.sheets = sheets.clone();
             }
-            state.materials = Some(made);
         }
     }
 }
@@ -253,6 +458,14 @@ impl MipWork {
         {
             return None;
         }
+        Self::of(side, layers, levels)
+    }
+
+    /// The work of `layers` layers, `side` texels across.
+    pub(super) fn of(side: u32, layers: u32, levels: Option<u32>) -> Option<Self> {
+        if !side.is_power_of_two() {
+            return None;
+        }
         let full = side.ilog2() + 1;
         let levels = levels.map_or(full, |levels| levels.min(full));
         let layer_bytes = (0..levels)
@@ -278,8 +491,9 @@ impl MipWork {
         self.at.0 == self.made
     }
 
-    /// Makes the next few rows, and gives a layer when they were its last;
-    /// the layers past the stack's are clear.
+    /// Makes the next few rows, and gives a layer when they were its last.
+    /// `source` is the layer's largest level, or empty for a clear one, as
+    /// those past the stack's are.
     pub(super) fn step(&mut self, source: &[u8]) -> Option<(u32, Vec<u8>)> {
         let (layer, level, row) = self.at;
         if self.done() {
@@ -288,7 +502,7 @@ impl MipWork {
         if (level, row) == (0, 0) {
             self.data = vec![0; self.layer_bytes];
         }
-        if layer >= self.layers {
+        if source.is_empty() {
             self.at = (layer + 1, 0, 0);
             return Some((layer as u32, std::mem::take(&mut self.data)));
         }
@@ -297,7 +511,7 @@ impl MipWork {
         let out = &mut self.data[..];
         let stride = side * 4;
         if level == 0 {
-            let from = &source[layer * stride * side..][row * stride..to * stride];
+            let from = &source[row * stride..to * stride];
             out[row * stride..to * stride].copy_from_slice(from);
         } else {
             let start: usize = (0..level).map(|l| level_bytes(self.side, l)).sum();

@@ -995,6 +995,12 @@ impl Session {
         self.hub || !self.snapshots.is_empty()
     }
 
+    /// Whether the server has said who is there and how they look. A match
+    /// in which nobody chose a look says nothing of looks; a hub always does.
+    pub fn peopled(&self) -> bool {
+        !self.snapshots.is_empty() && !(self.hub && self.appearances.is_empty())
+    }
+
     /// Whether this connection is in a hub world (ADR 0057).
     pub fn is_hub(&self) -> bool {
         self.hub

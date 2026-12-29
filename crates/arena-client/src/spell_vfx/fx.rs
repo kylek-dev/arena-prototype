@@ -35,7 +35,6 @@ use std::collections::VecDeque;
 use bevy::{
     asset::RenderAssetUsages,
     camera::visibility::NoFrustumCulling,
-    image::{ImageArrayLayout, ImageLoaderSettings},
     light::{NotShadowCaster, NotShadowReceiver},
     material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
     mesh::{MeshVertexAttribute, MeshVertexBufferLayoutRef, PrimitiveTopology, VertexFormat},
@@ -47,8 +46,7 @@ use bevy::{
 
 use super::fx_data::{Align, At, Blend, Direction, Emitter, Kind, Over, Paint, Space, Spawn};
 use super::registry::{Body, ClipName, Registry};
-use layers::Stack;
-pub(crate) use layers::{Layers, build_layers};
+pub(crate) use layers::{Layers, build_layers, fetch};
 pub(crate) use write::{FxGeometry, Shapes, View, copy_shapes};
 use write::{
     look, mesh_effect, noise_origin, particle_mesh, particle_quad, ribbon, sprite_quad, tiled,
@@ -1379,6 +1377,8 @@ impl Plugin for FxPlugin {
         app.add_plugins(MaterialPlugin::<FxMaterial>::default())
             .init_resource::<Shapes>()
             .init_resource::<Layers>()
+            .init_asset::<layers::Texels>()
+            .init_asset_loader::<layers::TexelsLoader>()
             .add_systems(Startup, (spawn, spawn_lights))
             // Like the effects they go with: this frame's, before their
             // visibility is resolved.
@@ -1388,41 +1388,15 @@ impl Plugin for FxPlugin {
                     .after(super::draw)
                     .before(bevy::camera::visibility::VisibilitySystems::VisibilityPropagate),
             )
-            .add_systems(Update, (build_layers, copy_shapes));
+            .add_systems(Update, ((fetch, build_layers).chain(), copy_shapes));
     }
 }
 
-/// Starts the loads and spawns the effect mesh (hidden until drawn).
-pub(crate) fn spawn(
-    mut commands: Commands,
-    server: Res<AssetServer>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut layers: ResMut<Layers>,
-    mut shapes: ResMut<Shapes>,
-) {
-    let registry = Registry::embedded();
-    let Some(assets) = registry.fx_assets() else {
+/// Spawns the effect mesh (hidden until drawn).
+pub(crate) fn spawn(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>) {
+    if Registry::embedded().fx_assets().is_none() {
         return;
-    };
-    let stack = |path: &String, size: u32| Stack {
-        source: Some(
-            server
-                .load_builder()
-                .with_settings(move |settings: &mut ImageLoaderSettings| {
-                    // Data, not colour: heat, erosion and coverage as authored.
-                    settings.is_srgb = false;
-                    settings.asset_usage = RenderAssetUsages::MAIN_WORLD;
-                    settings.array_layout = Some(ImageArrayLayout::RowHeight { pixels: size });
-                })
-                .load(path.clone()),
-        ),
-        ..default()
-    };
-    layers.layers = stack(&assets.texture, assets.layer_size);
-    if let Some(sheets) = &assets.sheets {
-        layers.sheets = stack(sheets, assets.sheet_size);
     }
-    shapes.gltf = server.load(assets.shapes.clone());
     let mut geometry = FxGeometry::default();
     geometry.sample(Vec3::ZERO);
     let mut mesh = Mesh::new(

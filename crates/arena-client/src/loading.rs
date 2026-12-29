@@ -259,6 +259,14 @@ impl LayerQueue {
         let cap = Settings::get().texture_bytes_per_frame();
         self.send(0, cap, |_, _, _| true)
     }
+
+    /// Sends all there is, its texels to the end of `sent`.
+    pub(crate) fn drain_for_tests(&self, sent: &mut Vec<u8>) {
+        self.send(0, None, |_, _, texels| {
+            sent.extend_from_slice(texels);
+            true
+        });
+    }
 }
 
 /// Writes waiting layers with what the frame's other textures left of the

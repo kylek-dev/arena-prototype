@@ -54,3 +54,5 @@
 - the nave, the yard with its dummies, the overlook and the waterfall;
 - the banners, stained glass, floors and gold, which are the user's own textures;
 - the same in the WebGL2 build, which draws one sun, its cool light from all round: no hard-edged dark block on any floor, near fires above all.
+
+2026-12-29: **pending human review.** A smaller first download ([ADR 0222](../decisions/0222-a-smaller-first-download.md), scenario 160). Somebody who comes into the hub with a body nobody there has yet is a plain dark figure until theirs has loaded. Painted effects are missing for the first seconds in the hub. Judge whether either disturbs.

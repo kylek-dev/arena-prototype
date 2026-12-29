@@ -15,7 +15,7 @@ Status: accepted by the user (2026-12-28), with the engines packed at build time
 
 `[profile.quick]` no longer inherits from `web`, or it would take over the single units. Cargo's list of what it builds, and how, is the same as before for `quick`.
 
-The shipping build packs both engines once, instead of Caddy on every request at its fast level: zstd at level 19, and Brotli for browsers without zstd (`scripts/pack-engine.mjs`, called by `scripts/build-web.sh`). Caddy sends the packed file as it does the textures' (`precompressed zstd br`).
+The shipping build packs both engines once, instead of Caddy on every request at its fast level: zstd at level 19, and Brotli for browsers without zstd (`scripts/pack-build.mjs`, called by `scripts/build-web.sh`). Caddy sends the packed file as it does the textures' (`precompressed zstd br`).
 
 | Download, WebGPU / WebGL2 | before | new settings | and packed |
 |---|---|---|---|

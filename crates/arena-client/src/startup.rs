@@ -22,6 +22,7 @@
 use std::{collections::HashSet, f32::consts::TAU};
 
 use bevy::{
+    ecs::system::SystemParam,
     light::Skybox,
     prelude::*,
     render::{
@@ -118,6 +119,12 @@ struct MapWarmup {
     wanted: bool,
     /// The map that stands, and its warmup.
     warmup: Option<(u64, Box<State>)>,
+    /// A match still waits for somebody's body or the effects, unless it has
+    /// for too long (`waited`, seconds since the last of them came). A map
+    /// may stand from one match to the next, its people never do.
+    lacking: bool,
+    company_seen: usize,
+    waited: f32,
     /// Maps swept once; later visits only wait for what loads again.
     warmed: HashSet<u64>,
     progressed: usize,
@@ -136,7 +143,24 @@ impl State {
 
     /// Whether a map stands, loaded and warmed.
     pub fn map_loaded(&self) -> bool {
-        self.map.warmup.as_ref().is_some_and(|(_, map)| map.ready)
+        !self.map.lacking && self.map.warmup.as_ref().is_some_and(|(_, map)| map.ready)
+    }
+
+    /// Notes how many of a match's bodies and effects are in: nobody starts
+    /// a fight against figures without a face (ADR 0222). `None` outside one.
+    fn note_company(&mut self, company: Option<(usize, usize)>, dt: f32) {
+        let map = &mut self.map;
+        let Some((loaded, _)) = company.filter(|(loaded, total)| loaded < total) else {
+            (map.lacking, map.company_seen, map.waited) = (false, 0, 0.0);
+            return;
+        };
+        if loaded != map.company_seen {
+            (map.company_seen, map.waited) = (loaded, 0.0);
+        }
+        if dt.is_finite() && dt > 0.0 {
+            map.waited += dt.min(0.1);
+        }
+        map.lacking = map.waited <= MAX_SCENERY_SECONDS;
     }
 
     /// Whether the map the scene needs is ready (true when it needs none).
@@ -432,6 +456,54 @@ impl Plugin for StartupPlugin {
     }
 }
 
+/// Who a map is entered with, and what they cast.
+#[derive(SystemParam)]
+pub(crate) struct Company<'w, 's> {
+    net: Option<Res<'w, crate::network::receive::Net>>,
+    practice: Option<Res<'w, crate::Practice>>,
+    desired: Option<Res<'w, crate::appearance::Desired>>,
+    preview: Option<Res<'w, crate::appearance::Preview>>,
+    kits: Option<Res<'w, crate::character::KitCache>>,
+    instances: Query<'w, 's, &'static crate::appearance::KitInstance>,
+    effects: Option<Res<'w, crate::spell_vfx::fx::Layers>>,
+}
+
+impl Company<'_, '_> {
+    /// Whether the player's own body is there but not yet in its look.
+    fn undressed(&self) -> bool {
+        self.instances
+            .iter()
+            .any(|kit| kit.actor == 0 && kit.ready && kit.applied.is_none())
+    }
+
+    fn in_match(&self) -> bool {
+        let session = self.net.as_ref().and_then(|net| net.session.as_ref());
+        session.is_some_and(|session| !session.is_hub())
+    }
+
+    /// Bodies and layers of the effects that are in, of all. Before a match
+    /// has told who fights in it, one more that is not.
+    fn progress(&self) -> (usize, usize) {
+        let session = self.net.as_ref().and_then(|net| net.session.as_ref());
+        let unknown = session.is_some_and(|session| !session.stands());
+        let (dressed, people) = match (&self.practice, &self.desired) {
+            (Some(practice), Some(desired)) => {
+                let kits = self.kits.as_deref();
+                crate::appearance::dressed(desired, practice, kits, self.instances.iter())
+            }
+            _ => (0, 0),
+        };
+        let (made, layers) = match &self.effects {
+            // Behind the character maker nobody casts.
+            Some(effects) if self.preview.as_ref().is_none_or(|preview| !preview.open) => {
+                effects.progress()
+            }
+            _ => (0, 0),
+        };
+        (dressed + made, people + layers + usize::from(unknown))
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn update(
     mut state: ResMut<State>,
@@ -450,9 +522,10 @@ pub(crate) fn update(
     server: Res<AssetServer>,
     mips: Option<Res<crate::textures::MipQueue>>,
     gate: Option<Res<crate::pipeline_pacing::PipelineGate>>,
+    company: Company,
 ) {
     let mips_done = mips.as_ref().is_none_or(|mips| mips.is_empty());
-    let character_done = character.status() != "loading";
+    let character_done = character.status() != "loading" && !company.undressed();
     // The sky over what is in front: every mesh's pipeline depends on
     // whether there is one, so the first warmup already has it.
     let sky_done = sky.ready_over(package.wanted());
@@ -464,8 +537,18 @@ pub(crate) fn update(
     let (textures_loaded, textures_total) = textures.progress();
     let (props_loaded, props_total) = props.progress(&server);
     let (models_loaded, models_total) = scene_models.progress(&server);
-    let total = textures_total + props_total + models_total + 1;
-    let loaded = textures_loaded + props_loaded + models_loaded + usize::from(sky.ready_over(true));
+    let (company_loaded, company_total) = company.progress();
+    let in_match = company.in_match();
+    state.note_company(
+        in_match.then_some((company_loaded, company_total)),
+        time.delta_secs(),
+    );
+    let total = textures_total + props_total + models_total + company_total + 1;
+    let loaded = textures_loaded
+        + props_loaded
+        + models_loaded
+        + company_loaded
+        + usize::from(sky.ready_over(true));
     let loaded = if mips_done {
         loaded
     } else {
@@ -581,6 +664,39 @@ mod tests {
             render.frame += 1;
             state.advance(true, true, *render, DT);
         }
+    }
+
+    #[test]
+    fn a_match_waits_for_its_people_and_effects_but_not_for_ever() {
+        let mut state = State::default();
+        let ready = State {
+            ready: true,
+            ..State::default()
+        };
+        state.map.warmup = Some((7, Box::new(ready)));
+        state.note_company(None, DT);
+        assert!(state.map_loaded(), "practice and the hub do not wait");
+        // The map stands from the last match; the next one's people do not.
+        state.note_company(Some((3, 5)), DT);
+        assert!(!state.map_loaded());
+        for _ in 0..60 * 59 {
+            state.note_company(Some((3, 5)), DT);
+        }
+        // Each that comes gives the rest their time again.
+        state.note_company(Some((4, 5)), DT);
+        for _ in 0..60 * 59 {
+            state.note_company(Some((4, 5)), DT);
+        }
+        assert!(!state.map_loaded());
+        for _ in 0..120 {
+            state.note_company(Some((4, 5)), DT);
+        }
+        assert!(
+            state.map_loaded(),
+            "a file that never comes locks nobody out"
+        );
+        state.note_company(Some((5, 5)), DT);
+        assert!(state.map_loaded());
     }
 
     #[test]
