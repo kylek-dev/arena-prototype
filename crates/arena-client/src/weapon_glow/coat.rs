@@ -145,6 +145,12 @@ pub(super) fn plugin(app: &mut App) {
         MaterialPlugin::<Air>::default(),
         MaterialPlugin::<Liquid>::default(),
     ))
+    .add_plugins((
+        crate::sharpen::follow_extended::<StandardMaterial, super::blade::Surface>,
+        crate::sharpen::follow_extended::<StandardMaterial, super::coil::Flow>,
+        crate::sharpen::follow::<Fringe>,
+        crate::sharpen::follow::<Air>,
+    ))
     .init_resource::<Paint>()
     .add_systems(Startup, load_shaders);
     // Code taken while the game runs (ADR 0216) comes with statics of its

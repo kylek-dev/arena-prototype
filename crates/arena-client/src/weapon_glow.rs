@@ -160,9 +160,11 @@ pub(crate) struct GlowMaterial {
     /// them.
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     skin: Option<Handle<Image>>,
     #[texture(3)]
     #[sampler(4)]
+    #[dependency]
     parts: Option<Handle<Image>>,
 }
 
@@ -241,6 +243,7 @@ impl Plugin for WeaponGlowPlugin {
         bevy::asset::embedded_asset!(app, "weapon_glow.wesl");
         app.add_plugins(MaterialPlugin::<GlowMaterial>::default())
             .add_plugins(coat::plugin)
+            .add_plugins(crate::sharpen::follow::<GlowMaterial>)
             .init_resource::<Trying>()
             .init_resource::<Glows>()
             .add_systems(Startup, ask);

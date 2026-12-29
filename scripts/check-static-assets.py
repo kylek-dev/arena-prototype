@@ -52,6 +52,14 @@ for model in (DIST / 'assets').rglob('*.glb'):
         assert not packed.exists(), f'{packed} is left from another build'
     elif os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
         assert packed.is_file(), f'{packed} is missing: run scripts/build-web.sh'
+# A large texture comes in two parts (ADR 0223), and the first one alone would
+# stay blurred for good. `pack-build.mjs --check` compares what is in them.
+for half in (DIST / 'assets').rglob('*.ktx2'):
+    with half.open('rb') as file:
+        file.seek(40)
+        file.seek(80 + 24 * int.from_bytes(file.read(4), 'little'))
+        parted = file.read(8) == b'PITBTOP1'
+    assert parted == half.with_name(f'{half.name}.top').is_file(), f'{half} and its .top do not belong together'
 # The engine's lines to saved data files (ADR 0210) and changed code (ADR 0216,
 # whose feature brings the first along) are for development alone.
 if os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':

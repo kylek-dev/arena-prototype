@@ -102,9 +102,11 @@ struct FloodMaterial {
     look: FloodUniform,
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     glass: Handle<Image>,
     #[texture(3)]
     #[sampler(4)]
+    #[dependency]
     depth: Handle<Image>,
 }
 
@@ -173,7 +175,8 @@ impl Plugin for FloodPlugin {
 
 fn material(app: &mut App) {
     bevy::asset::embedded_asset!(app, "flood.wesl");
-    app.add_plugins(MaterialPlugin::<FloodMaterial>::default());
+    app.add_plugins(MaterialPlugin::<FloodMaterial>::default())
+        .add_plugins(crate::sharpen::follow::<FloodMaterial>);
 }
 
 /// Puts the water in while a scene is in front, and takes it away after.

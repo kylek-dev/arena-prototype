@@ -63,6 +63,56 @@ pub fn wanted(path: &Path) -> bool {
                 .is_some_and(|name| name == "sky" || name.to_string_lossy().starts_with("sky-")))
 }
 
+/// Folders whose large textures come in two parts (ADR 0223). An arena map
+/// is loaded whole behind its own loading screen, so its textures are not.
+const IN_PARTS: [&str; 4] = ["characters", "gear", "hub", "textures/infusions"];
+/// From this many texels on the longer side a texture comes in two parts.
+const LARGE: u32 = 1024;
+/// What a second part begins with, and where the first one names it.
+const TOP: [u8; 8] = *b"PITBTOP1";
+/// The mark, the texture's number and the bytes of the largest level.
+pub const TOP_HEADER: usize = 24;
+
+/// Whether the texture at `path`, relative to the assets folder, may come in
+/// two parts.
+pub fn in_parts(path: &Path) -> bool {
+    IN_PARTS.iter().any(|folder| path.starts_with(folder))
+}
+
+/// A texture's KTX2 file in two parts, if it is large: the same texture at
+/// half its size, a whole KTX2 file of its own, and the largest level that
+/// one lacks, so that nothing is sent twice. Both carry `number`, by which
+/// the client knows that they belong together.
+///
+/// The first part names the second in the 24 bytes its shorter list of
+/// levels leaves free.
+pub fn split(file: &[u8], number: u64) -> Option<(Vec<u8>, Vec<u8>)> {
+    let word = |at: usize| Some(u32::from_le_bytes(file.get(at..at + 4)?.try_into().ok()?));
+    let long = |at: usize| Some(u64::from_le_bytes(file.get(at..at + 8)?.try_into().ok()?));
+    let (width, height, levels) = (word(20)?, word(24)?, word(40)? as usize);
+    // Half of it has to be in whole blocks as well.
+    if width.max(height) < LARGE || width % 8 != 0 || height % 8 != 0 || levels < 2 {
+        return None;
+    }
+    let (from, size) = (long(80)? as usize, long(88)? as usize);
+    // The levels lie smallest first, as the format asks.
+    if from + size != file.len() || word(44)? != 0 {
+        return None;
+    }
+    let mut top = TOP.to_vec();
+    top.extend(number.to_le_bytes());
+    top.extend((size as u64).to_le_bytes());
+    let mut half = file[..from].to_vec();
+    half[20..24].copy_from_slice(&(width / 2).to_le_bytes());
+    half[24..28].copy_from_slice(&(height / 2).to_le_bytes());
+    half[40..44].copy_from_slice(&(levels as u32 - 1).to_le_bytes());
+    let list = 80 + 24 * levels;
+    half.copy_within(80 + 24..list, 80);
+    half[list - TOP_HEADER..list].copy_from_slice(&top);
+    top.extend(&file[from..]);
+    Some((half, top))
+}
+
 /// The JSON of a `.gltf` or the first chunk of a `.glb`.
 fn document(path: &Path) -> Result<Value, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -136,8 +186,9 @@ pub fn sweep(root: &Path) -> Result<(), String> {
     files(root, &mut all)?;
     for path in all {
         let name = path.to_string_lossy();
-        let image = name.strip_suffix(".ktx2.zst");
-        let image = image.or_else(|| name.strip_suffix(".ktx2"));
+        let image = [".ktx2.top.zst", ".ktx2.top", ".ktx2.zst", ".ktx2"]
+            .iter()
+            .find_map(|end| name.strip_suffix(end));
         if image.is_some_and(|image| !Path::new(image).is_file()) {
             std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         }
@@ -347,6 +398,31 @@ mod tests {
         assert!(compress(&png(6, |_, _| [0; 4]), Role::Colour).is_err());
     }
 
+    #[test]
+    fn a_large_texture_in_two_parts_is_the_same_texture_once() {
+        let file = compress(&png(1024, |x, y| [x as u8, y as u8, 9, 255]), Role::Data).unwrap();
+        let (half, top) = split(&file, 77).unwrap();
+        assert_eq!(half.len() + top.len(), file.len() + TOP_HEADER);
+        // The first is the texture's smaller levels as they were.
+        let small = |file: &[u8]| {
+            let (format, levels, largest) = read(file);
+            (format, levels, largest.to_vec())
+        };
+        assert_eq!(small(&half).1, small(&file).1 - 1);
+        assert_eq!(small(&half).2.len(), 512 * 512);
+        assert_eq!(half[20..28], [512u32, 512].map(u32::to_le_bytes).concat());
+        let second = u64::from_le_bytes(file[104..112].try_into().unwrap()) as usize;
+        assert_eq!(small(&half).2, file[second..second + 512 * 512]);
+        // The second is the largest level, and each names the other.
+        assert_eq!(top[TOP_HEADER..], *small(&file).2);
+        let gap = 80 + 24 * (small(&half).1 as usize);
+        assert_eq!(half[gap..gap + TOP_HEADER], top[..TOP_HEADER]);
+        let little = compress(&png(512, |_, _| [9; 4]), Role::Colour).unwrap();
+        assert!(split(&little, 77).is_none());
+        assert!(in_parts(Path::new("hub/models/textures/a.jpg")));
+        assert!(!in_parts(Path::new("arenas/a/models/textures/a.jpg")));
+    }
+
     /// Filtering blends it into the edge of a leaf or a hair.
     #[test]
     fn the_colour_under_clear_texels_stays() {
@@ -400,6 +476,7 @@ mod tests {
             std::fs::write(root.join(name), "").unwrap();
         }
         std::fs::write(root.join("hub/gone.jpg.ktx2"), "").unwrap();
+        std::fs::write(root.join("hub/gone.jpg.ktx2.top.zst"), "").unwrap();
         let model = |slot: &str| {
             format!(
                 r#"{{"images":[{{"uri":"textures/a.jpg"}},{{"uri":"textures/b.jpg"}}],
@@ -410,6 +487,7 @@ mod tests {
         std::fs::write(models.join("m.gltf"), model("occlusionTexture")).unwrap();
         sweep(&root).unwrap();
         assert!(!root.join("hub/gone.jpg.ktx2").exists());
+        assert!(!root.join("hub/gone.jpg.ktx2.top.zst").exists());
         let found = plan(&root).unwrap();
         let of = |name: &str| found.get(&root.join(name)).copied();
         assert_eq!(of("hub/textures/a.jpg"), Some(Role::Occlusion));

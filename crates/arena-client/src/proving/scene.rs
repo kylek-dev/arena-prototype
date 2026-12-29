@@ -33,6 +33,7 @@ const SHADER: &str = "embedded://arena_client/proving/ink.wesl";
 pub(crate) struct InkMaterial {
     #[texture(0)]
     #[sampler(1)]
+    #[dependency]
     letters: Handle<Image>,
     /// Where the player stands (x, z in metres), for what shows only near.
     #[uniform(2)]
@@ -101,6 +102,7 @@ impl Plugin for ScenePlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "ink.wesl");
         app.add_plugins(MaterialPlugin::<InkMaterial>::default())
+            .add_plugins(crate::sharpen::follow::<InkMaterial>)
             .init_resource::<Ink>()
             .add_systems(PreUpdate, follow.after(make_ink));
     }

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { brotliDecompressSync, zstdDecompressSync } from "node:zlib";
+import { brotliDecompressSync, zstdCompressSync, zstdDecompressSync } from "node:zlib";
 
 const script = fileURLToPath(new URL("../../scripts/pack-build.mjs", import.meta.url));
 
@@ -40,4 +40,32 @@ test("packed engines and models hold their files, and one of another build is re
 
   await writeFile(join(folder, engines[1]), "a newer engine");
   await assert.rejects(run("--check", folder), /another build/);
+});
+
+test("a texture of another build, or without its other part, is refused", async (t) => {
+  const folder = await mkdtemp(join(tmpdir(), "pack-textures-"));
+  t.after(() => rm(folder, { recursive: true }));
+  const env = { ...process.env, ARENA_TEXTURE_CACHE: join(folder, "cache") };
+  const run = (...args) => promisify(execFile)(process.execPath, [script, ...args], { env });
+  await mkdir(join(folder, "pkg"));
+  await mkdir(join(folder, "assets/hub"), { recursive: true });
+  for (const name of ["arena_client_bg.wasm", "arena_client_webgpu_bg.wasm"]) await writeFile(join(folder, "pkg", name), name);
+  await run(folder);
+  const wall = join(folder, "assets/hub/wall.jpg.ktx2");
+  const put = async (path, bytes) => {
+    await writeFile(path, bytes);
+    await writeFile(`${path}.zst`, zstdCompressSync(bytes));
+  };
+  // One level, then the 24 bytes that name the other part.
+  const mark = (number) => Buffer.concat([Buffer.from("PITBTOP1"), Buffer.alloc(16, number)]);
+  const half = Buffer.concat([Buffer.alloc(104), mark(1)]);
+  half.writeUInt32LE(1, 40);
+  await put(wall, half);
+  await assert.rejects(run("--check", folder), /wall\.jpg\.ktx2\.top is missing/);
+  await put(`${wall}.top`, Buffer.concat([mark(2), Buffer.alloc(16)]));
+  await assert.rejects(run("--check", folder), /top is of another build/);
+  await put(`${wall}.top`, Buffer.concat([mark(1), Buffer.alloc(16)]));
+  await run("--check", folder);
+  await writeFile(wall, Buffer.concat([half, Buffer.alloc(1)]));
+  await assert.rejects(run("--check", folder), /wall\.jpg\.ktx2\.zst is of another build/);
 });

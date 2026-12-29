@@ -54,6 +54,8 @@ pub(crate) struct Settings {
     compressed_textures: bool,
     mip_budget_ms: u64,
     texture_upload_kib_per_frame: usize,
+    sharpen_kib_per_frame: usize,
+    sharpen_kib_per_frame_webgl2: usize,
     mesh_slab_start_mib: u64,
     mesh_slab_growth: f64,
     pipeline_variants_per_frame: usize,
@@ -125,6 +127,17 @@ impl Settings {
     pub(crate) fn texture_bytes_per_frame(&self) -> Option<usize> {
         (self.texture_upload_kib_per_frame > 0)
             .then(|| self.texture_upload_kib_per_frame.saturating_mul(1024))
+    }
+
+    /// Bytes a frame may send of a texture sharpened while somebody plays
+    /// (`sharpen`), or `None` for all of it at once.
+    pub(crate) fn sharpen_bytes_per_frame(&self) -> Option<usize> {
+        let kib = if crate::graphics::webgl2() {
+            self.sharpen_kib_per_frame_webgl2
+        } else {
+            self.sharpen_kib_per_frame
+        };
+        (kib > 0).then(|| kib.saturating_mul(1024))
     }
 
     fn mesh_allocator(&self) -> MeshAllocatorSettings {
@@ -358,7 +371,7 @@ fn cap_textures(cap: Res<TextureCap>, mut limiter: ResMut<RenderAssetBytesPerFra
 
 /// Records what the textures sent and what the arriving meshes hold, then
 /// lifts the cap so meshes are never held back.
-fn uncap_before_meshes(
+pub(crate) fn uncap_before_meshes(
     mut limiter: ResMut<RenderAssetBytesPerFrameLimiter>,
     meshes: Res<ExtractedAssets<RenderMesh>>,
     mut uploads: ResMut<FrameUploads>,
@@ -470,7 +483,7 @@ mod tests {
             format!(
                 "hub_models_after_arena = true\nhub_models_at_once = 2\nmip_budget_ms = 6\n\
                  compressed_textures = true\n\
-                 texture_upload_kib_per_frame = {kib}\n\
+                 texture_upload_kib_per_frame = {kib}\nsharpen_kib_per_frame = 4096\nsharpen_kib_per_frame_webgl2 = 1024\n\
                  mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n\
                  pipeline_variants_per_frame = 1\npipeline_variant_rest_frames = 2\n"
             )
