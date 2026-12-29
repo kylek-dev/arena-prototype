@@ -69,3 +69,13 @@ Automated Rust tests (schema, particle determinism and caps, the Riftcaller's lo
 - **Going through.** Stepthrough and Misplace: the same wound where the body stood and where it comes out; does the link between the two places read without a line?
 - **Seam Collapse.** The marked floor is the true 5 m; the 0.4 s is enough to see it, for both teams; the crush feels heavy.
 - **Performance.** The `?debug` panel with six Tears in view: no frame rate drop.
+
+2026-12-29: **pending the user's look.** Every ability rebuilt so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)); judged by the agent in native VFX lab films only (the game camera beside the old look, and once all the way round), no browser was run. `cargo run -p arena-proclab -- --vfx-lab LOOK --film DIR --camera orbit` (`orbit-caster` for what is on the caster) goes round one. To look at:
+
+- **Sundering Lance.** The fire behind the target is a body of flying balls of fire with small flames in it, not one filmed picture. As strong as before from the game camera? The star at the blow is a burst of sparks with a glow behind the body.
+- **Tall rips** (Fold Shut, Seamrend, Seam Collapse, the Tears opening and closing). They stand straight up, so off the middle of the screen they lean as a pillar does; the old ones stayed upright on the screen.
+- **Elsewhere.** The hole is a dark ball behind the body with teeth of glass round it. Torn enough at its rim?
+- **Repulse Seam.** The slabs are solid splinters that tumble, and the seam behind the caster is two zigzags crossed.
+- **Ashfall Breach.** The wound in the sky lies level: two torn sheets in a bank of dark smoke. From the game camera it is a little flatter than before; from low and far off its cracks are thinner.
+- **Soundless Rift.** The dark is a ball behind the head; it no longer covers the chest.
+- **WebGL2.** Nothing bends there; not looked at.
