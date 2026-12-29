@@ -217,7 +217,7 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     assert!(aura("nightburst").iter().any(|n| e(n).offset[2] < 0.0));
     // Twilight Reel goes all the way round; Nightburst goes out along the
     // floor to its 5 m: the mark (which fills about half its square) and
-    // beyond it the flying dark, by its slowest tuft's speed, drag and life.
+    // beyond it the rolling ink, by its slowest cloud's speed, drag and life.
     assert!(fx("twilight_reel").swing.unwrap().emit.iter().any(|n| {
         let e = e(n);
         let turned = (e.spin[0] * e.life[0]).abs();
@@ -228,7 +228,11 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     let out = fx("nightburst").swing.unwrap().emit;
     let floor = out.iter().map(e).find(|e| e.align == Align::Ground);
     assert!((10.0..=12.0).contains(floor.unwrap().size.last().unwrap()));
-    let spikes = out.iter().map(e).find(|e| e.sprite == "ink").unwrap();
+    let spikes = out
+        .iter()
+        .map(e)
+        .find(|e| e.sprite == "coal-billow")
+        .unwrap();
     let life = f32::midpoint(spikes.life[0], spikes.life[1]);
     let reach = |speed: f32| {
         spikes.radius
