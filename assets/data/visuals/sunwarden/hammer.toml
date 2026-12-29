@@ -92,7 +92,7 @@ brightness = [0.1, 0.03, 0]
 role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
-impact = { emit = ["brand-press", "brand-sparks", "brand-smoke", "brand-drip", "brand-light"], duration_ms = 2000, shake = 0.1, hit_pause_ms = 40, mark = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 6.5, gloss = 0.5, opacity = 1.0, spread_ms = 1750, fade_ms = 250, wound = { stamp = "sun", length = 0.44, width = 0.44, axis = [0, 1.33, 0], tilt = 11.0 } } }
+impact = { emit = ["brand-press", "brand-sparks", "brand-smoke", "brand-drip", "brand-light"], duration_ms = 2000, shake = 0.1, hit_pause_ms = 40, mark = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 6.5, gloss = 0.5, opacity = 1.0, spread_ms = 2300, fade_ms = 500, wound = { stamp = "sun", length = 0.44, width = 0.44, axis = [0, 1.33, 0], tilt = 11.0 } } }
 
 # The press: white sparks, while the sun it leaves in the body (`mark`) cools
 # in its own black scar.
@@ -206,7 +206,7 @@ role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
 impact = { emit = ["crucible-hit", "crucible-splash", "crucible-sparks", "crucible-puff", "crucible-flare"], duration_ms = 900, shake = 0.14, hit_pause_ms = 50 }
-skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-4", glow = 5.5, gloss = 0.5, opacity = 1.0, spread_ms = 350, fade_ms = 900, pulse = [0.25, 0.45], wound = { stamp = "melt", length = 0.32, width = 0.25, axis = [0, 1.36, 0], runs = 0.3, keeps = 1 } }
+skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-4", glow = 6.0, gloss = 0.5, opacity = 1.0, spread_ms = 350, fade_ms = 900, pulse = [0.16, 0.45], wound = { stamp = "melt", length = 0.38, width = 0.3, axis = [0, 1.36, 0], runs = 0.3, keeps = 1 } }
 aura = { emit = ["crucible-drops", "crucible-fume", "crucible-light"] }
 aura_end = { emit = ["crucible-crust", "crucible-last"], duration_ms = 900 }
 
@@ -413,7 +413,7 @@ burst = 6
 role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
-impact = { emit = ["sundown-white", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100, mark = { regions = ["body", "head", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 4.0, gloss = 0.5, opacity = 1.0, spread_ms = 1100, fade_ms = 200, wound = { stamp = "sink", length = 0.5, width = 0.5 } } }
+impact = { emit = ["sundown-white", "sundown-sun", "sundown-fall", "sundown-dusk", "sundown-night", "sundown-set", "sundown-heart", "sundown-dust", "sundown-sparks", "sundown-high", "sundown-low"], duration_ms = 2000, shake = 0.34, hit_pause_ms = 100, mark = { regions = ["body", "head", "armor", "helmet", "hair"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 4.0, gloss = 0.5, opacity = 1.0, spread_ms = 1100, fade_ms = 200, wound = { stamp = "sink", length = 0.5, width = 0.5 } } }
 
 # It lands on the shoulders and sinks through the body, which it lights and
 # leaves dark as it passes (`mark`).

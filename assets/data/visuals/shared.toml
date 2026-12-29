@@ -105,7 +105,8 @@
 #   regions    the body regions it lies on: head, neck, chest, abdomen,
 #              shoulders, upper_arms, forearms, hands, knees, calves, shins,
 #              feet, trunks; or arms, legs, torso, body (all but the head);
-#              and armor, what is worn over them but the helmet.
+#              armor, what is worn over them but the helmet; helmet; and
+#              hair (only "slag" and a "burn" that sinks).
 #   pattern    "slag" (the skin burnt to black broken rock over fire that
 #              drifts and breathes in its cracks: a burning front, a flare
 #              where each enemy hit falls, cooling from the feet before the

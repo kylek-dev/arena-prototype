@@ -49,7 +49,7 @@ use bevy::{
 
 use super::{
     flames::Burning,
-    fx_data::{ARMOR, Flames, HAIR, REGIONS, Skin, SkinPattern, hair_covered},
+    fx_data::{ARMOR, Flames, HAIR, HELMET, REGIONS, Skin, SkinPattern, hair_covered},
     registry::Registry,
 };
 use crate::{FighterVisual, Practice, worn_gear};
@@ -454,7 +454,7 @@ fn caster_of(practice: &Practice, registry: &Registry, actor: usize, look: &str)
 
 /// Which of [`REGIONS`] `part` lies in, as a bit: by its own name or a
 /// near ancestor's (a kit's region node, or one of its primitives); hair is
-/// [`HAIR`], and a piece of armor below the head [`ARMOR`].
+/// [`HAIR`], a piece of armor below the head [`ARMOR`], one on it [`HELMET`].
 fn region_of(
     part: Entity,
     names: &Query<&Name>,
@@ -465,7 +465,10 @@ fn region_of(
         .iter_ancestors(part)
         .find_map(|over| armor.get(over).ok());
     if let Some(piece) = piece {
-        return (piece.slot() != worn_gear::Slot::Head).then_some(ARMOR);
+        return Some(match piece.slot() {
+            worn_gear::Slot::Head => HELMET,
+            _ => ARMOR,
+        });
     }
     let mut at = part;
     for _ in 0..REGION_DEPTH {

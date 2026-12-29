@@ -742,23 +742,28 @@ fn burn(in: SkinOut, pixel: f32) -> vec4<f32> {
     let limits = half + vec2<f32>(soot_wide + 0.04);
     // Not on the next limb, nor through to the far side.
     if length(from_axis.xz) > thick * 2.4 + 0.06 || s.y > limits.y || s.y < -limits.y - skin.cut.w
-        || (!all_round && (abs(s.x) > limits.x || toward < -0.03)) {
+        || abs(from_axis.x) > thick * 2.6 || (!all_round && (abs(s.x) > limits.x || toward < -0.12)) {
         return vec4<f32>(0.0);
     }
-    // Armor is one region: its sleeves are left out, softly.
-    let near_side = select(smoothstep(-0.03, 0.03, toward), 1.0, all_round)
-        * (1.0 - smoothstep(thick * 1.3, thick * 1.7, abs(from_axis.x)));
     let fine = noise(p * 85.0) - 0.5;
     let coarse = noise(p * 27.0 + vec3<f32>(seed)) - 0.5;
     let ragged = coarse * 0.008 + fine * 0.004;
-    let out_by = outline(s, half, p, seed) + ragged;
+    // It ends, as torn as its own rim, where the body turns away from the blow
+    // and, armor being one region, where a sleeve begins (a bare arm has none
+    // of it either).
+    let turned = select(0.03 - toward, -1.0, all_round);
+    let ends = max(turned, abs(from_axis.x) - thick * 1.5) * 0.7 + coarse * 0.05;
+    let shape_by = outline(s, half, p, seed) + ragged;
+    let out_by = max(shape_by, ends);
     let soft = max(pixel * 1.1, 0.0015);
     let inside = 1.0 - smoothstep(-soft, soft, out_by);
 
     // Its heat: whole at the press, then from the rim in, in patches.
     let cooled = pow(1.0 - come, 0.5) * 1.05;
     let breath = 1.0 - skin.moves.x * (0.5 + 0.5 * sin(TAU * globals.time * skin.moves.y + seed + coarse * 5.0));
-    let within = clamp(-out_by / (0.3 * min(half.x, half.y)), 0.0, 1.0);
+    // A clot is a hand wide, however far they are thrown.
+    let deep_at = select(0.3 * min(half.x, half.y), 0.022, all_round);
+    let within = clamp(-out_by / deep_at, 0.0, 1.0);
     let held = breath * (0.72 + 0.4 * within) + coarse * 0.35;
     let press = exp(-come * mix(16.0, 5.0, keeps));
     var heat = mix(cooled * (0.86 + 0.18 * within) + coarse * 0.5 * (1.0 - cooled), held, keeps) + press * 0.6
@@ -783,8 +788,8 @@ fn burn(in: SkinOut, pixel: f32) -> vec4<f32> {
     let across = right * ca + vec3<f32>(0.0, sa, 0.0);
     let up = vec3<f32>(0.0, ca, 0.0) - right * sa;
     let slope_s = vec2<f32>(
-        outline(s + vec2<f32>(step_by, 0.0), half, p + across * step_by, seed) + ragged - out_by,
-        outline(s + vec2<f32>(0.0, step_by), half, p + up * step_by, seed) + ragged - out_by,
+        outline(s + vec2<f32>(step_by, 0.0), half, p + across * step_by, seed) + ragged - shape_by,
+        outline(s + vec2<f32>(0.0, step_by), half, p + up * step_by, seed) + ragged - shape_by,
     ) / step_by;
     let wall = exp(-pow(out_by / 0.009, 2.0));
     let sunk = mix(1.0, -1.0, step(MELT - 0.5, kind));
@@ -804,9 +809,9 @@ fn burn(in: SkinOut, pixel: f32) -> vec4<f32> {
     let shone = char_rgb * (0.3 + 0.1 * n.y + 0.8 * lit) + vec3<f32>(glint);
 
     let leaves = 1.0 - smoothstep(0.55, 1.0, gone + fine * 0.2);
-    let a = clamp(max(inside, soot * 0.9) * skin.color.w * leaves, 0.0, 1.0) * near_side;
+    let a = clamp(max(inside, soot * 0.9) * skin.color.w * leaves, 0.0, 1.0);
     let glow = (glowing(heat) * inside + glowing(heat * 0.6) * close * 0.5 + skin.edge.rgb * lit_rim * 0.25)
-        * skin.edge.w * near_side * leaves;
+        * skin.edge.w * leaves;
     return vec4<f32>(shone * a + glow, a);
 }
 

@@ -2192,11 +2192,13 @@ pub(crate) const REGIONS: [(&str, &str); 13] = [
 ];
 
 /// The region `hair` of a `skin`: whichever hair and beard the kit wears.
-/// Only [`SkinPattern::Slag`] has a look for it.
+/// Only [`SkinPattern::Slag`] and a burn that sinks have a look for it.
 pub(crate) const HAIR: u16 = 1 << REGIONS.len();
 /// The region `armor` of a `skin`: every piece of armor worn but the
 /// helmet, which would otherwise hide what lies on the body under it.
 pub(crate) const ARMOR: u16 = HAIR << 1;
+/// The region `helmet` of a `skin`: what is worn on the head.
+pub(crate) const HELMET: u16 = ARMOR << 1;
 /// What the kits' nodes and meshes of hair begin with ...
 const HAIR_NODES: [&str; 2] = ["Hair_", "Beard_"];
 /// ... and those among them that only shade the skin: painted on it with a
@@ -2243,6 +2245,9 @@ pub(crate) fn region_bits(name: &str) -> Option<u16> {
     }
     if name == "armor" {
         return Some(ARMOR);
+    }
+    if name == "helmet" {
+        return Some(HELMET);
     }
     if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
         return Some(1 << i);
@@ -2655,7 +2660,7 @@ fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
                 .iter()
                 .map(|(id, _)| *id)
                 .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
-                .chain(["armor", "hair"])
+                .chain(["armor", "helmet", "hair"])
                 .collect();
             errors.push(format!(
                 "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
@@ -2663,9 +2668,12 @@ fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
             ));
         }
     }
-    if skin.pattern != SkinPattern::Slag && skin.regions.iter().any(|name| name == "hair") {
+    let sinks = skin.pattern == SkinPattern::Burn
+        && skin.wound.as_ref().is_some_and(|w| w.stamp == Stamp::Sink);
+    if skin.pattern != SkinPattern::Slag && !sinks && skin.regions.iter().any(|name| name == "hair")
+    {
         errors.push(format!(
-            "{PATH}: `{at}.regions` names `hair`, which only the `slag` pattern is drawn on"
+            "{PATH}: `{at}.regions` names `hair`, which only `slag` and a `burn` that sinks are drawn on"
         ));
     }
     for (field, key) in [

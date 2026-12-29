@@ -405,7 +405,7 @@ fn no_layer_of_the_sunwarden_turns_with_the_eye() {
 /// blows' marks cool, what an aura holds keeps its heat.
 #[test]
 fn the_sunwardens_burns_are_in_the_body_and_cool_or_hold_as_the_rules_do() {
-    use crate::spell_vfx::fx_data::{SkinPattern, Stamp};
+    use crate::spell_vfx::fx_data::{ARMOR, HAIR, HELMET, SkinPattern, Stamp};
     let fx = |id: &str| registry().look(spell(id)).fx.clone().expect("a new look");
     for (id, stamp) in [
         ("anvil_blow", Stamp::Face),
@@ -416,11 +416,17 @@ fn the_sunwardens_burns_are_in_the_body_and_cool_or_hold_as_the_rules_do() {
         let burn = mark.wound.unwrap();
         assert_eq!((mark.pattern, burn.stamp), (SkinPattern::Burn, stamp));
         assert_eq!(burn.keeps, 0.0, "{id} cools");
+        // Every burn lies on armor; the light that sinks through the whole
+        // body also passes what is on the head.
+        let head = HELMET | HAIR;
+        assert_ne!(mark.regions & ARMOR, 0, "{id}");
+        assert_eq!(mark.regions & head, if id == "sundown" { head } else { 0 });
     }
     for (id, stamp) in [("crucible_blow", Stamp::Melt), ("slagburn", Stamp::Spatter)] {
         let skin = fx(id).skin.expect("a skin for as long as it lasts");
         let burn = skin.wound.unwrap();
         assert_eq!((skin.pattern, burn.stamp), (SkinPattern::Burn, stamp));
         assert_eq!(burn.keeps, 1.0, "{id} stays hot");
+        assert_eq!(skin.regions & (ARMOR | HELMET), ARMOR, "{id}");
     }
 }
