@@ -1,0 +1,13 @@
+# ---- The Gladiator (Phase 3 step e; docs/classes/gladiator.md) ----------
+#
+# Every Gladiator ability is Martial (sand-7 and gold-3) and has a
+# second-generation look (ADR 0132, 0219), written by
+# scripts/vfx/write_looks.py: strikes.toml, control.toml, movement.toml,
+# and stances.toml for the shout, the stances, the draught, the sand and
+# the challenge. Each shows what the ability does, in blood, dust, sparks,
+# iron and broken stone; none draws a sweep beside the body.
+# Tints keep to the palette with no browns: sand is the pale sands and
+# golds, blood the embers, steel the stones.
+# All were approved by the user on 2026-12-28. Since then no layer turns
+# with the eye (ADR 0221): wounds lie on the skin, cuts stand in the world,
+# dust is many small clouds. That rework is proposed (docs/ui-review/).

@@ -541,6 +541,10 @@ pub(crate) struct ProjectilePart {
     /// (`[fx.<id>].projectile.from`), the hand for an older one.
     #[serde(skip)]
     pub from: Launch,
+    /// Radians a second-generation look's flight comes in from the side by
+    /// (`[fx.<id>].projectile.sweep`).
+    #[serde(skip)]
+    pub sweep: f32,
 }
 
 /// Where a projectile leaves its caster from (and a returning one comes
@@ -1209,11 +1213,14 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
         core,
         glow,
         fx: fx.map(|look| {
-            Box::new(fx_data::moments(
-                look,
-                &file.emitter_index,
-                [core, glow, accent],
-            ))
+            let chain = |id: &String| file.emitters[id].kind == fx_data::Kind::Chain;
+            Box::new(fx_data::Moments {
+                tows: look
+                    .trail
+                    .as_ref()
+                    .is_some_and(|trail| trail.emit.iter().any(chain)),
+                ..fx_data::moments(look, &file.emitter_index, [core, glow, accent])
+            })
         }),
         decal: fx.map(|look| look.decal).unwrap_or_default(),
         tether: fx.map(|look| look.tether).unwrap_or_default(),
@@ -1253,6 +1260,9 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                 look.cast.as_ref().and_then(|m| m.flash.as_deref()),
                 look.projectile.as_ref().map(|m| m.emit.as_slice()),
                 look.impact.as_ref().map(|m| m.emit.as_slice()),
+                (look.impact.as_ref())
+                    .and_then(|m| m.more.as_ref())
+                    .map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
                 look.aura_end.as_ref().map(|m| m.emit.as_slice()),

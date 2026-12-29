@@ -456,6 +456,7 @@ fn a_ribbon_follows_its_flights_arc_back_from_the_head() {
         from: Vec3::new(0.0, 1.0, 4.0),
         to: Vec3::new(0.0, 1.0, -4.0),
         arc: 1.5,
+        sweep: 0.0,
         at: 0.5,
     };
     let mut ctx = Ctx::at(flight.point(0.5), [Vec3::ONE; 3], 3);
@@ -721,7 +722,7 @@ fn a_mark_left_behind_lies_on_the_floor_though_its_unit_was_in_the_air() {
 #[test]
 fn a_long_mark_neither_starves_new_impacts_nor_is_cut_short_by_them() {
     let cap = registry().limits.impacts;
-    let of = single_target(|look| look.parts.impact.is_some());
+    let of = single_target(|look| look.parts.impact.is_some() && look.parts.projectile.is_none());
     let life = registry().look(of).parts.impact.unwrap().duration_ms as f32 / 1000.0;
     let mut practice = Practice::new(&arena_map::colosseum(), 1);
     apply(&mut practice, vec![hit(0, 1, Source::Spell(of))]);

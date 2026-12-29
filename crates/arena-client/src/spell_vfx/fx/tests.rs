@@ -129,7 +129,7 @@ fn the_pool_never_grows_and_drops_its_oldest_when_full() {
     assert!(fx.particles().all(|p| !first.contains(&p.seed)));
     assert_eq!(fx.capacity(), before);
     // Sprites and meshes past their caps a frame are skipped.
-    let sprites = [emitter("rb-palm-core")];
+    let sprites = [emitter("sr-floor")];
     let meshes = [emitter("sr-seams")];
     for unit in 0..10 {
         fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -147,7 +147,7 @@ fn steady_play_reuses_its_buffers() {
         emitter("sr-fire"),
         emitter("sr-embers"),
         emitter("sr-seams"),
-        emitter("rb-palm-core"),
+        emitter("sr-floor"),
     ];
     let shapes = Shapes::with(
         ShapeName::Beam,
@@ -232,6 +232,27 @@ fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
     assert!(hots[0][0] > 2.0 * hots[1][0] && bodies[0][0] > bodies[1][0]);
 }
 
+/// A mesh with a speed goes its way, slows and falls; one without stays.
+#[test]
+fn a_mesh_moves_by_its_speed_its_drag_and_its_gravity() {
+    let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
+    e.kind = Kind::Mesh;
+    (e.speed, e.gravity, e.drag) = ([0.0; 2], 0.0, 0.0);
+    e.direction = Direction::Down;
+    let ctx = ctx(1);
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+    e.speed = [2.0, 2.0];
+    assert!((moved(&e, &ctx, 0.5) - Vec3::NEG_Y).length() < 1e-5);
+    // Slowed, it never passes its speed over its drag.
+    e.drag = 4.0;
+    assert!((moved(&e, &ctx, 50.0) - Vec3::NEG_Y * 0.5).length() < 1e-5);
+    (e.speed, e.drag, e.gravity) = ([0.0; 2], 0.0, 10.0);
+    assert!((moved(&e, &ctx, 1.0) - Vec3::NEG_Y * 5.0).length() < 1e-5);
+    // Only a mesh: a particle's own step moves it.
+    e.kind = Kind::Particles;
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+}
+
 /// What crumbles breaks along its faces: those left are whole and
 /// stand exactly where they stood, and one that is gone stays gone.
 #[test]
@@ -249,6 +270,7 @@ fn a_crumbling_mesh_breaks_along_its_faces() {
     let shown = |crumble: bool, dissolve: f32| {
         let mut e = registry().emitters()[usize::from(emitter("is-snap-one"))];
         (e.crumble, e.dissolve) = (crumble, crate::spell_vfx::fx_data::Curve::new(&[dissolve]));
+        (e.copies, e.far) = (1, false);
         let mut out = FxGeometry::default();
         mesh_effect(&mut out, &e, &still(), &shape, &view(), 0.0);
         assert_eq!(out.positions.len(), out.hots.len());
@@ -306,8 +328,7 @@ fn particles_on_a_unit_go_when_it_is_no_longer_shown() {
 #[test]
 #[ignore = "a timing to read, not a check"]
 fn cost_of_six_fighters() {
-    let file: File = toml::from_str(EMBEDDED).unwrap();
-    let looks = [
+    let nightblade = [
         "hiltfall",
         "hollow-rend",
         "twinfang-cut",
@@ -321,11 +342,36 @@ fn cost_of_six_fighters() {
         "crossed-blades",
         "moonrun",
     ];
+    let gladiator = [
+        "sweeping-cut",
+        "crowd-pleaser",
+        "millwheel",
+        "decapitate",
+        "pommel-crack",
+        "skull-ringer",
+        "heel-cutter",
+        "broadside",
+        "headlong",
+        "vaulting-strike",
+        "serrated-draw",
+        "guardbreaker",
+    ];
+    cost_of_six("Nightblades", nightblade);
+    cost_of_six("Gladiators", gladiator);
+}
+
+/// What six fighters of a class cost, everything of `looks` on each at once.
+fn cost_of_six(who: &str, looks: [&str; 12]) {
+    let file: File = toml::from_str(EMBEDDED).unwrap();
     let (mut auras, mut blows) = (Vec::new(), Vec::new());
     for look in looks.map(|id| &file.fx[id]) {
         let ids = |names: &[String]| names.iter().map(|n| emitter(n)).collect::<Vec<_>>();
         auras.extend(look.aura.iter().flat_map(|a| ids(&a.emit)));
         blows.extend(look.impact.iter().flat_map(|a| ids(&a.emit)));
+        auras.extend(look.trail.iter().flat_map(|a| ids(&a.emit)));
+        let more = look.impact.iter().filter_map(|a| a.more.as_ref());
+        blows.extend(more.flat_map(|a| ids(&a.emit)));
+        blows.extend(look.ground_end.iter().flat_map(|a| ids(&a.emit)));
     }
     let limits = registry().limits;
     let mut fx = Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes);
@@ -365,7 +411,7 @@ fn cost_of_six_fighters() {
         }
     }
     println!(
-        "six fighters: {} particles, {:?} sprites and meshes, at most {most} triangles: {:.3} ms a frame, {longest:.3} the longest",
+        "six {who}: {} particles, {:?} sprites and meshes, at most {most} triangles: {:.3} ms a frame, {longest:.3} the longest",
         fx.particle_count(),
         fx.draws(),
         spent / f64::from(frames)
@@ -387,7 +433,7 @@ fn cost_at_the_caps() {
         emitter("ab-pall"),
         emitter("fl-wake"),
     ];
-    let sprites = [emitter("rb-palm-core"), emitter("te-bend")];
+    let sprites = [emitter("sr-floor"), emitter("br-floor")];
     let meshes = [emitter("sr-seams")];
     let shape = Shape {
         // The beam's size: 256 triangles.
@@ -448,4 +494,43 @@ fn cost_at_the_caps() {
         out.indices.len() / 3
     );
     assert_eq!(fx.particle_count(), limits.particles);
+}
+
+/// ADR 0221: a furrow lies the way it was ploughed and an edge's flash
+/// where the blade went, wherever the eye is.
+#[test]
+fn what_lies_along_its_way_and_a_crossed_cut_do_not_turn_with_the_eye() {
+    use crate::spell_vfx::fx::write::axes;
+    use crate::spell_vfx::fx_data::Align;
+    let aside = View {
+        eye: Vec3::new(10.0, 5.0, 0.0),
+        right: Vec3::NEG_Z,
+        ..view()
+    };
+    let way = Vec3::new(3.0, 1.0, 3.0);
+    let lying = |view: &View| axes(Align::Along, view, 2.0, 1.0, way, 0.0);
+    assert_eq!(lying(&view()), lying(&aside));
+    let (along, across) = lying(&view());
+    assert!(
+        along
+            .normalize()
+            .distance(Vec3::new(1.0, 0.0, 1.0).normalize())
+            < 1e-4
+    );
+    assert!(across.y == 0.0 && along.dot(across).abs() < 1e-4);
+    let turned = |align| axes(align, &view(), 2.0, 0.0, way, 0.0);
+    let seen = |align| axes(align, &aside, 2.0, 0.0, way, 0.0);
+    assert_ne!(turned(Align::Upright), seen(Align::Upright));
+}
+
+/// A `sheer` sheet is whole when the eye faces it, from either side, and
+/// gone when it sees only its edge.
+#[test]
+fn a_sheer_sheet_fades_toward_its_edge() {
+    let faced = write::seen(Vec3::Z, Vec3::Z);
+    assert_eq!(faced, 1.0);
+    assert_eq!(write::seen(Vec3::NEG_Z, Vec3::Z), faced);
+    assert_eq!(write::seen(Vec3::X, Vec3::Z), 0.0);
+    let turned = write::seen(Vec3::new(1.0, 0.0, 0.4).normalize(), Vec3::Z);
+    assert!((0.0..1.0).contains(&turned) && turned > 0.0);
 }

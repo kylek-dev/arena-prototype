@@ -42,20 +42,35 @@ aura = { emit = ["rk-scar"] }
 
 # The air breaks behind the body.
 [emitters.is-break]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 blend = "alpha"
 at = "chest"
 offset = [0.0, -0.1, 0.0]
-life = [0.5, 0.5]
-size = [2.4, 3.8]
 color = ["night-3"]
 hot = "sky-6"
-brightness = [1.3, 0.8]
-alpha = [1.0, 0.8, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 36
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.375, 0.675]
+speed = [3.0, 9.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.336, 0.336, 0.273]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 [emitters.is-break-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 at = "chest"
@@ -65,6 +80,8 @@ distort = 0.14
 hot = "night-12"
 edge = 0.2
 alpha = [1.0, 0.7, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 # Slivers of black glass drawn in out of the air.
 [emitters.is-break-glass]
@@ -101,7 +118,6 @@ kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.1, 0.0]
 life = [4.0, 4.0]
@@ -110,19 +126,20 @@ color = ["night-1"]
 hot = "sky-6"
 brightness = [0.35]
 alpha = [1.0]
-edge = 4.800000000000001
+edge = 4.8
 scroll = [0.02, 0.05]
 tilt = 8.0
 scale = [1.2, 3.1, 0.74]
 dissolve = [0.3]
 noise_scale = 1.0
+copies = 3
+far = true
 
 [emitters.is-gap-deep]
 kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 life = [4.0, 4.0]
 size = [1.0]
@@ -138,6 +155,8 @@ offset = [0.0, -0.2, 0.0]
 scale = [1.05, 2.8, 0.7]
 dissolve = [0.2]
 noise_scale = 1.7
+copies = 3
+far = true
 
 # Plates of broken glass standing out of it, no two alike. The phase that
 # puts one straight behind the body is 0.925.
@@ -146,7 +165,6 @@ kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.15, 0.0]
 life = [3.1, 3.1]
@@ -162,13 +180,14 @@ scale = [1.15, 2.5, 0.75]
 dissolve = [0.2]
 edge = 0.35
 noise_scale = 1.5
+copies = 3
+far = true
 
 [emitters.is-plate-two]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.25, 0.0]
 life = [2.7, 2.7]
@@ -184,13 +203,14 @@ dissolve = [0.16]
 edge = 0.35
 noise_scale = 1.9
 scale = [1.0, 1.55, 0.75]
+copies = 3
+far = true
 
 [emitters.is-plate-three]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.35, 0.0]
 life = [3.7, 3.7]
@@ -206,13 +226,14 @@ scale = [1.05, 1.75, 0.7]
 dissolve = [0.24]
 edge = 0.35
 noise_scale = 1.3
+copies = 3
+far = true
 
 [emitters.is-plate-four]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.55, 0.0]
 life = [2.3, 2.3]
@@ -228,13 +249,14 @@ edge = 0.35
 noise_scale = 2.1
 scale = [1.25, 1.9, 0.7]
 tilt = -15.0
+copies = 3
+far = true
 
 [emitters.is-plate-five]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.55, 0.0]
 life = [3.3, 3.3]
@@ -250,13 +272,14 @@ scale = [0.95, 1.25, 0.6]
 dissolve = [0.24]
 edge = 0.35
 noise_scale = 1.7
+copies = 3
+far = true
 
 [emitters.is-plate-six]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.6, 0.0]
 life = [2.9, 2.9]
@@ -272,6 +295,8 @@ scale = [0.95, 1.15, 0.6]
 dissolve = [0.18]
 edge = 0.35
 noise_scale = 1.4
+copies = 3
+far = true
 
 # Slivers of it hanging about the body, all but still.
 [emitters.is-slivers]
@@ -317,7 +342,6 @@ kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.1, 0.0]
 life = [0.2, 0.2]
@@ -332,13 +356,14 @@ tilt = 8.0
 scale = [1.2, 3.1, 0.74]
 dissolve = [0.3, 0.6, 1.0]
 noise_scale = 1.0
+copies = 3
+far = true
 
 [emitters.is-shut-gap-deep]
 kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 life = [0.2, 0.2]
 size = [1.0, 0.8, 0.25]
@@ -354,13 +379,14 @@ offset = [0.0, -0.2, 0.0]
 scale = [1.05, 2.8, 0.7]
 dissolve = [0.2, 0.6, 1.0]
 noise_scale = 1.7
+copies = 3
+far = true
 
 [emitters.is-snap-one]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.15, 0.0]
 life = [0.1, 0.1]
@@ -376,13 +402,14 @@ scale = [1.15, 2.5, 0.75]
 dissolve = [0.2, 0.6, 1.0]
 edge = 1.2
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap-two]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.25, 0.0]
 life = [0.225, 0.225]
@@ -398,13 +425,14 @@ dissolve = [0.16, 0.6, 1.0]
 edge = 1.2
 scale = [1.0, 1.55, 0.75]
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap-three]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.35, 0.0]
 life = [0.2, 0.2]
@@ -420,13 +448,14 @@ scale = [1.05, 1.75, 0.7]
 dissolve = [0.24, 0.6, 1.0]
 edge = 1.2
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap-four]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.55, 0.0]
 life = [0.175, 0.175]
@@ -442,13 +471,14 @@ edge = 1.2
 scale = [1.25, 1.9, 0.7]
 tilt = -15.0
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap-five]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.55, 0.0]
 life = [0.15, 0.15]
@@ -464,13 +494,14 @@ scale = [0.95, 1.25, 0.6]
 dissolve = [0.24, 0.6, 1.0]
 edge = 1.2
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap-six]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.6, 0.0]
 life = [0.125, 0.125]
@@ -486,20 +517,35 @@ scale = [0.95, 1.15, 0.6]
 dissolve = [0.18, 0.6, 1.0]
 edge = 1.2
 crumble = true
+copies = 3
+far = true
 
 [emitters.is-snap]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 blend = "alpha"
 at = "chest"
 pin = true
 offset = [0.0, -0.1, 0.0]
-life = [0.45, 0.45]
-size = [2.0, 3.4]
 color = ["night-3"]
 hot = "sky-6"
-brightness = [1.4, 0.8]
-alpha = [1.0, 0.7, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 34
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.338, 0.608]
+speed = [2.0, 7.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.336, 0.336, 0.273]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 # The broken plates, dropping.
 [emitters.is-fall]
@@ -576,7 +622,9 @@ brightness = [6.0, 4.0, 0.0]
 cover = 0.5
 
 [emitters.wm-draw-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 at = "chest"
@@ -586,6 +634,8 @@ distort = 0.12
 hot = "night-12"
 edge = 0.15
 alpha = [1.0, 0.7, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.wm-draw-light]
 kind = "light"
@@ -782,13 +832,12 @@ color = ["sky-7"]
 brightness = [0.12, 0.0]
 
 # -- Reknit: a torn place in the caster's chest pulled shut, stitch by stitch.
-# It lies on the body, on the side toward the camera, and nothing else shows.
+# It lies on the body, before and behind, and nothing else shows.
 
 # The wound: a dark jagged sliver, breaking away as it closes.
 [emitters.rk-wound]
 kind = "mesh"
 mesh = "blade"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.1, 0.0]
 sprite = "rough-glass"
@@ -807,12 +856,12 @@ edge = 0.5
 facet = 1.0
 crumble = true
 tilt = 9.0
+copies = 2
 
 # Its torn lips, cold light caught in the breaks.
 [emitters.rk-lips]
 kind = "mesh"
 mesh = "blade"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.1, 0.0]
 sprite = "rough-glass"
@@ -831,12 +880,12 @@ edge = 0.5
 facet = 1.0
 crumble = true
 tilt = 6.0
+copies = 2
 
 # Each stitch snaps tight across it, bright for an instant, then dark thread.
 [emitters.rk-stitch-one]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.36, 0.0]
 sprite = "rift-cut"
@@ -850,11 +899,11 @@ color = ["sky-4"]
 hot = "white"
 brightness = [8.0, 4.0, 0.0]
 cover = 0.9
+copies = 2
 
 [emitters.rk-stitch-two]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.2, 0.0]
 sprite = "rift-cut"
@@ -868,11 +917,11 @@ color = ["sky-4"]
 hot = "white"
 brightness = [8.0, 4.0, 0.0]
 cover = 0.9
+copies = 2
 
 [emitters.rk-stitch-three]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.04, 0.0]
 sprite = "rift-cut"
@@ -886,11 +935,11 @@ color = ["sky-4"]
 hot = "white"
 brightness = [8.0, 4.0, 0.0]
 cover = 0.9
+copies = 2
 
 [emitters.rk-stitch-four]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, -0.12, 0.0]
 sprite = "rift-cut"
@@ -904,12 +953,12 @@ color = ["sky-4"]
 hot = "white"
 brightness = [8.0, 4.0, 0.0]
 cover = 0.9
+copies = 2
 
 # And the seam it leaves, a thin light that goes out.
 [emitters.rk-shut]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.12, 0.0]
 sprite = "seam-line"
@@ -923,6 +972,7 @@ hot = "sky-8"
 brightness = [0.0, 2.6, 1.0, 0.0]
 dissolve = [0.0, 0.1, 0.6]
 cover = 1.0
+copies = 2
 
 [emitters.rk-mend-light]
 kind = "light"
@@ -958,7 +1008,6 @@ alpha = [1.0, 0.8, 0.0]
 [emitters.rk-scar]
 kind = "mesh"
 mesh = "pane"
-orient = "camera"
 at = "chest"
 offset = [0.0, 0.12, 0.0]
 sprite = "seam-line"
@@ -971,4 +1020,5 @@ hot = "sky-7"
 brightness = [0.8, 1.7, 0.8]
 distort = 0.02
 cover = 1.0
+copies = 2
 # <<< Riftcaller wards

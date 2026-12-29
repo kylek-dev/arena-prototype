@@ -1,0 +1,711 @@
+# >>> Sunwarden slag
+
+# Anvilfall: driven down like a stake. The floor is dished under the feet
+# and slag wells up round the ankles and sets there, black over red, holding
+# the body for as long as the stun lasts; then it breaks.
+[fx.anvilfall]
+role = "control"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["anvilfall-hit", "anvilfall-crack", "anvilfall-throw", "anvilfall-pour", "anvilfall-dust", "anvilfall-spit", "anvilfall-light"], duration_ms = 2400, shake = 0.34, hit_pause_ms = 80 }
+aura = { emit = ["anvilfall-dish", "anvilfall-melt", "anvilfall-slag-a", "anvilfall-slag-b", "anvilfall-slag-c", "anvilfall-slag-d", "anvilfall-slag-e", "anvilfall-heat", "anvilfall-fume", "anvilfall-glow"], still = true }
+aura_end = { emit = ["anvilfall-break", "anvilfall-crust", "anvilfall-puff", "anvilfall-dish-end"], duration_ms = 1000 }
+
+# The blow comes down on the head and out through the floor.
+[emitters.anvilfall-hit]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+offset = [0, 0.5, -0.1]
+burst = 20
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [5.0, 10.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.22, 0.09]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
+
+[emitters.anvilfall-crack]
+kind = "sprite"
+sprite = "scorch-round"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.05, 0]
+delay_ms = 30
+life = [0.4, 0.4]
+size = [1.2, 2.7]
+color = ["gold-2"]
+hot = "white"
+brightness = [10, 4, 0]
+alpha = [1, 0.7, 0]
+cover = 0.7
+
+[emitters.anvilfall-throw]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.2, 0]
+delay_ms = 30
+burst = 7
+shape = "ring"
+radius = 0.6
+direction = "up"
+cone = 45.0
+life = [0.5, 0.75]
+speed = [2.4, 4.2]
+gravity = 11.0
+spin = [-3, 3]
+size = [0.5, 0.45]
+size_jitter = 0.4
+color = ["obsidian-3"]
+hot = "obsidian-10"
+brightness = [1]
+alpha = [1, 1, 0]
+
+[emitters.anvilfall-pour]
+kind = "sprite"
+sprite = "ember"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.09, 0]
+life = [2.4, 2.4]
+size = [0.9, 1.5, 1.4]
+color = ["gold-3", "gold-2", "ember-2"]
+hot = "gold-5"
+brightness = [12, 9, 4, 0]
+alpha = [1, 1, 0.9, 0]
+dissolve = [0, 0.05, 0.25, 0.7]
+edge = 1.0
+cover = 0.8
+
+[emitters.anvilfall-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 30
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [2.5, 4.8]
+drag = 3.5
+size = [0.24, 0.58]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+delay_ms = 20
+
+[emitters.anvilfall-spit]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 16
+shape = "ring"
+radius = 0.4
+direction = "up"
+cone = 55.0
+life = [0.22, 0.5]
+speed = [2, 5]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.15, 0]
+delay_ms = 40
+
+[emitters.anvilfall-light]
+kind = "light"
+at = "feet"
+offset = [0, 0.5, -0.7]
+life = [1.8, 1.8]
+size = [5.0]
+color = ["gold-2"]
+brightness = [0.6, 0.25, 0.1, 0]
+
+# The dished floor and the slag that holds the feet, cooling as it holds.
+[emitters.anvilfall-dish]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+life = [5, 5]
+size = [2.6]
+color = ["obsidian-3"]
+hot = "obsidian-10"
+brightness = [1]
+alpha = [1]
+
+[emitters.anvilfall-melt]
+kind = "sprite"
+sprite = "ember"
+align = "ground"
+at = "feet"
+offset = [0, 0.06, 0]
+life = [5, 5]
+size = [1.2]
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [3.4, 4.4, 3.4]
+alpha = [1]
+dissolve = [0.22]
+edge = 1.0
+cover = 0.8
+
+[emitters.anvilfall-slag-a]
+kind = "mesh"
+mesh = "rock_a"
+sprite = "rubble"
+solid = true
+at = "feet"
+offset = [-0.3, 0.12, 0.12]
+life = [5, 5]
+size = [0.5]
+turn = 0.0
+tilt = 15.0
+phase = 0.1
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [0.8]
+
+[emitters.anvilfall-slag-b]
+kind = "mesh"
+mesh = "rock_b"
+sprite = "rubble"
+solid = true
+at = "feet"
+offset = [0.31, 0.12, 0.05]
+life = [5, 5]
+size = [0.52]
+turn = 0.0
+tilt = 70.0
+phase = 0.4
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [0.8]
+
+[emitters.anvilfall-slag-c]
+kind = "mesh"
+mesh = "rock_c"
+sprite = "rubble"
+solid = true
+at = "feet"
+offset = [0.02, 0.1, 0.34]
+life = [5, 5]
+size = [0.46]
+turn = 0.0
+tilt = 40.0
+phase = 0.7
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [0.8]
+
+[emitters.anvilfall-slag-d]
+kind = "mesh"
+mesh = "rock_d"
+sprite = "rubble"
+solid = true
+at = "feet"
+offset = [-0.06, 0.12, -0.32]
+life = [5, 5]
+size = [0.5]
+turn = 0.0
+tilt = 95.0
+phase = 0.9
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [0.8]
+
+[emitters.anvilfall-slag-e]
+kind = "mesh"
+mesh = "rock_a"
+sprite = "rubble"
+solid = true
+at = "feet"
+offset = [0.0, 0.2, 0.02]
+life = [5, 5]
+size = [0.36]
+turn = 0.0
+tilt = 120.0
+phase = 0.6
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [0.8]
+
+[emitters.anvilfall-heat]
+kind = "particles"
+sprite = "spark"
+at = "feet"
+offset = [0, 0.25, 0]
+rate = 9
+shape = "sphere"
+radius = 0.4
+direction = "up"
+cone = 30.0
+life = [0.5, 1.0]
+speed = [0.3, 1.0]
+gravity = -0.3
+swirl = 0.1
+size = [0.08, 0.03]
+size_jitter = 0.7
+color = ["gold-3", "gold-2"]
+hot = "gold-6"
+brightness = [7, 2]
+cover = 0.3
+
+[emitters.anvilfall-fume]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.16, 0.36, 0.56]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.35, 0.15, 0.0]
+offset = [0, 0.35, 0]
+rate = 7
+
+[emitters.anvilfall-glow]
+kind = "light"
+at = "feet"
+offset = [0, 0.4, 0.75]
+life = [5, 5]
+size = [3.2]
+color = ["gold-2"]
+brightness = [0.08, 0.11, 0.08]
+
+# It lets go: the slag breaks off the ankles.
+[emitters.anvilfall-break]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.2, 0]
+burst = 7
+shape = "sphere"
+radius = 0.25
+direction = "out"
+cone = 60.0
+life = [0.35, 0.55]
+speed = [0.8, 2.0]
+gravity = 9.0
+spin = [-4, 4]
+size = [0.42, 0.36]
+size_jitter = 0.4
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1]
+alpha = [1, 1, 0]
+
+[emitters.anvilfall-crust]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 9
+shape = "sphere"
+radius = 0.2
+direction = "out"
+cone = 60.0
+life = [0.35, 0.6]
+speed = [0.8, 2.4]
+gravity = 9.0
+spin = [-7.0, 7.0]
+size = [0.16, 0.12]
+size_jitter = 0.6
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [4.0, 0.8]
+alpha = [1.0, 1.0, 0.0]
+at = "feet"
+offset = [0, 0.2, 0]
+
+[emitters.anvilfall-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 12
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.8, 1.8]
+drag = 3.5
+size = [0.2, 0.55]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+
+[emitters.anvilfall-dish-end]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+pin = true
+offset = [0, 0.03, 0]
+life = [1.0, 1.0]
+size = [2.6]
+color = ["obsidian-3"]
+hot = "obsidian-10"
+brightness = [1]
+alpha = [1, 1, 0]
+
+# Slagburn: slag thrown on the body and stuck there, black lumps with fire
+# in the joints. It drips and smokes the whole time, and flares at every
+# pulse of the burn.
+[fx.slagburn]
+role = "damage"
+tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+impact = { emit = ["slag-spit", "slag-gobs", "slag-puff", "slag-blink"], duration_ms = 800, periodic = 0.7, shake = 0.06 }
+skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 8.0, gloss = 0.5, opacity = 1.0, spread_ms = 300, fade_ms = 900, pulse = [0.12, 0.38], wound = { stamp = "spatter", length = 0.6, width = 0.6, keeps = 1 } }
+aura = { emit = ["slag-a", "slag-b", "slag-c", "slag-d", "slag-e", "slag-f", "slag-run", "slag-fume", "slag-light"] }
+aura_end = { emit = ["slag-drop", "slag-crust", "slag-last"], duration_ms = 900 }
+
+# Thrown on, and again at each pulse: the slag on the skin flares (`skin`)
+# and spits.
+[emitters.slag-spit]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 12
+shape = "sphere"
+radius = 0.25
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [1.5, 3.8]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+
+[emitters.slag-gobs]
+kind = "particles"
+sprite = "gobs"
+burst = 6
+shape = "sphere"
+radius = 0.22
+direction = "out"
+cone = 70.0
+life = [0.4, 0.7]
+speed = [0.6, 2.0]
+gravity = 9.0
+size = [0.22, 0.12]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [9, 5]
+alpha = [1, 1, 0]
+cover = 0.6
+
+[emitters.slag-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.2
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.16, 0.36, 0.56]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.7, 0.35, 0.0]
+offset = [0, 0.1, 0]
+burst = 6
+
+[emitters.slag-blink]
+kind = "light"
+offset = [0, 0.1, -0.8]
+life = [0.5, 0.5]
+size = [3.8]
+color = ["gold-2"]
+brightness = [0.4, 0.15, 0]
+
+# Lumps on shoulder, chest, back and hip and what runs off; the melt under
+# them is the look's `skin`.
+[emitters.slag-a]
+kind = "mesh"
+mesh = "rock_a"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [-0.2, 0.2, 0.12]
+life = [5, 5]
+size = [0.3]
+turn = 0.0
+tilt = 30.0
+phase = 0.1
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-b]
+kind = "mesh"
+mesh = "rock_b"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [0.13, 0.02, 0.17]
+life = [5, 5]
+size = [0.27]
+turn = 0.0
+tilt = 80.0
+phase = 0.35
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-c]
+kind = "mesh"
+mesh = "rock_c"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [0.2, 0.24, -0.06]
+life = [5, 5]
+size = [0.3]
+turn = 0.0
+tilt = 10.0
+phase = 0.6
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-d]
+kind = "mesh"
+mesh = "rock_d"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [-0.08, -0.2, 0.15]
+life = [5, 5]
+size = [0.24]
+turn = 0.0
+tilt = 55.0
+phase = 0.8
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-e]
+kind = "mesh"
+mesh = "rock_a"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [0.02, 0.12, -0.18]
+life = [5, 5]
+size = [0.34]
+turn = 0.0
+tilt = 100.0
+phase = 0.5
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-f]
+kind = "mesh"
+mesh = "rock_b"
+sprite = "rubble"
+solid = true
+at = "chest"
+offset = [-0.17, -0.12, -0.1]
+life = [5, 5]
+size = [0.26]
+turn = 0.0
+tilt = 140.0
+phase = 0.2
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [0.8]
+
+[emitters.slag-run]
+kind = "particles"
+sprite = "gobs"
+at = "chest"
+offset = [0, -0.05, 0]
+rate = 5
+shape = "sphere"
+radius = 0.24
+direction = "down"
+life = [0.5, 0.75]
+speed = [0, 0.2]
+gravity = 5.5
+size = [0.1, 0.17, 0.1]
+size_jitter = 0.5
+color = ["gold-2"]
+hot = "gold-4"
+brightness = [8, 4]
+alpha = [0.7, 1, 0]
+cover = 0.6
+
+[emitters.slag-fume]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.2
+direction = "up"
+cone = 20.0
+life = [0.8, 1.4]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.16, 0.36, 0.56]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.4, 0.18, 0.0]
+offset = [0, 0.2, 0]
+rate = 6
+
+[emitters.slag-light]
+kind = "light"
+at = "chest"
+offset = [0, 0.1, 0.8]
+life = [2.6, 2.6]
+size = [2.8]
+color = ["gold-2"]
+brightness = [0.06, 0.1, 0.06]
+
+# It is cold, and falls off.
+[emitters.slag-drop]
+kind = "particles"
+sprite = "stones"
+at = "chest"
+blend = "alpha"
+burst = 5
+shape = "sphere"
+radius = 0.2
+direction = "down"
+cone = 60.0
+life = [0.45, 0.6]
+speed = [0.1, 0.7]
+gravity = 9.0
+spin = [-4, 4]
+size = [0.34, 0.3]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "obsidian-8"
+brightness = [1]
+alpha = [1, 1, 0]
+
+[emitters.slag-crust]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 9
+shape = "sphere"
+radius = 0.2
+direction = "down"
+cone = 60.0
+life = [0.35, 0.6]
+speed = [0.1, 0.9]
+gravity = 9.0
+spin = [-7.0, 7.0]
+size = [0.16, 0.12]
+size_jitter = 0.6
+color = ["obsidian-1"]
+hot = "ember-4"
+brightness = [4.0, 0.8]
+alpha = [1.0, 1.0, 0.0]
+at = "chest"
+
+[emitters.slag-last]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "chest"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.6, 0.85]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.16, 0.36, 0.56]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.7, 0.35, 0.0]
+burst = 6
+
+# <<< Sunwarden slag

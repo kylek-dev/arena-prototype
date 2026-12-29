@@ -121,6 +121,10 @@ pub(super) fn emitters_of(look: &fx_data::FxLook) -> Vec<String> {
     for list in [
         look.projectile.as_ref().map(|m| &m.emit),
         look.impact.as_ref().map(|m| &m.emit),
+        look.impact
+            .as_ref()
+            .and_then(|m| m.more.as_ref())
+            .map(|m| &m.emit),
         look.aura.as_ref().map(|m| &m.emit),
         look.ground.as_ref().map(|m| &m.emit),
         look.trail.as_ref().map(|m| &m.emit),
@@ -888,4 +892,9 @@ fn a_spell_that_lands_later_flashes_once_as_it_lands() {
 
 fn world_at(position: Position) -> Vec3 {
     crate::world(position)
+}
+
+#[test]
+fn nothing_of_the_riftcallers_turns_with_the_eye() {
+    super::facing::none_turns("riftcaller", &[]);
 }

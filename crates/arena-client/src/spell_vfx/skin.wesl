@@ -37,12 +37,21 @@ struct Skin {
     // How much it covers, its grain a metre, how far it stands off (m),
     // its pattern.
     shape: vec4<f32>,
-    // The heartbeat's depth and beats a second; z: 1 on hair.
+    // The heartbeat's depth and beats a second; z: 1 on hair; w: the pale
+    // dust in its cracks and on it.
     moves: vec4<f32>,
     // Where it crawls out from (rest pose, m); w: the farthest it reaches.
     origin: vec4<f32>,
-    // The heart of what glows, where it is hottest (slag).
+    // The heart of what glows, where it is hottest (slag, a burn); w: how
+    // much of its heat a burn keeps.
     hot: vec4<f32>,
+    // A wound's limb: its middle in the rest pose; w: how thick it is (m).
+    limb: vec4<f32>,
+    // Its length and width (m), its tilt (radians), how far it runs (m).
+    cut: vec4<f32>,
+    // How many cuts, how far apart (m), and its turn round the limb; w: how
+    // many stitches hold a wound shut, or what a burn was stamped with.
+    cuts: vec4<f32>,
 };
 
 @group(3) @binding(0) var<uniform> skin: Skin;
@@ -76,6 +85,8 @@ const CRUST: f32 = 0.0;
 const VEINS: f32 = 1.0;
 const PLAIN: f32 = 2.0;
 const SLAG: f32 = 3.0;
+const WOUND: f32 = 4.0;
+const BURN: f32 = 5.0;
 
 @if(MORPH_TARGETS)
 fn morph_vertex(vertex_in: UncompressedVertex, instance_index: u32) -> UncompressedVertex {
@@ -516,6 +527,337 @@ fn singed(in: SkinOut, pixel: f32) -> vec4<f32> {
     return vec4<f32>(char_lit * a + glow, a);
 }
 
+// A wound: cuts in the body itself, on the side it was struck from. The
+// limb is taken for a cylinder about its middle and laid flat: `u` metres
+// round it (to the right as one faces the wound), `v` metres up. Each cut
+// opens from one end to the other, ragged, dark in its depth between wet
+// raised lips; blood is smeared and flecked about it and runs down from its
+// lower lip. As wide as long, it is a burn: char with a glowing heart.
+fn wound(in: SkinOut, pixel: f32) -> vec4<f32> {
+    let come = in.state.x;
+    let gone = in.state.y;
+    let seed = in.state.z;
+    let from_axis = in.rest - skin.limb.xyz;
+    let thick = skin.limb.w;
+    let way = atan2(in.blow.x / 0.22, in.blow.z / 0.16) + skin.cuts.z;
+    let round = atan2(from_axis.x, from_axis.z);
+    let turned = round - way;
+    let u = (turned - TAU * floor(turned / TAU + 0.5)) * thick;
+    let v = from_axis.y;
+    let long = skin.cut.x;
+    let reach = 0.5 * long + skin.cuts.x * skin.cuts.y + 0.12;
+    // Not on the next limb, nor far from the cut.
+    if length(from_axis.xz) > thick * 2.4 + 0.06 || abs(u) > reach || v > reach || v < -reach - skin.cut.w {
+        return vec4<f32>(0.0);
+    }
+    let ca = cos(skin.cut.z);
+    let sa = sin(skin.cut.z);
+    let at = vec3<f32>(u, v, seed * 0.37);
+    let coarse = noise(at * 26.0) - 0.5;
+    let fine = noise(at * 90.0) - 0.5;
+    let count = i32(skin.cuts.x + 0.5);
+    let flesh = skin.cut.y;
+    let soft = pixel * 1.2;
+    // It closes from its lips in as it goes.
+    let shut = 1.0 - smoothstep(0.0, 1.0, gone);
+
+    var inside = 0.0;
+    var lip = 0.0;
+    var near = 1.0;
+    var deep_in = 0.0;
+    var side = 0.0;
+    var run = 0.0;
+    var bead = 0.0;
+    var sewing = 0.0;
+    for (var i = 0; i < count; i++) {
+        let n = f32(i);
+        let off = (n - 0.5 * (skin.cuts.x - 1.0)) * skin.cuts.y;
+        // One tooth after another, the first fifth of the way in all.
+        let opened = clamp((come * 5.0 - n * 0.3) / max(1.0 - 0.3 * (skin.cuts.x - 1.0) * 0.5, 0.3), 0.0, 1.0);
+        let shift = (hash(vec3<f32>(n, seed, 3.0)) - 0.5) * 0.25 * long * step(1.5, skin.cuts.x);
+        let along = (u * ca + v * sa - shift) / (0.5 * long);
+        let across = -u * sa + v * ca - off + coarse * flesh * 0.5;
+        let live = 1.0 - smoothstep(-1.15 + 2.3 * opened, -1.0 + 2.3 * opened, along);
+        let swell = 0.65 + 0.7 * noise(vec3<f32>(along * long * 16.0, n * 5.0, seed));
+        let taper = pow(max(1.0 - along * along, 0.0), 0.65);
+        let half_width = 0.5 * flesh * taper * swell * live * shut * (1.0 + fine * 0.5);
+        let past = abs(across) - half_width;
+        let there = smoothstep(0.0005, 0.003, half_width);
+        let in_it = (1.0 - smoothstep(-soft, soft, past)) * there;
+        let by = past / max(0.22 * flesh, 0.005);
+        let on_lip = exp(-by * by) * there;
+        if on_lip > lip {
+            side = sign(across);
+        }
+        inside = max(inside, in_it);
+        deep_in = max(deep_in, -past * there);
+        lip = max(lip, on_lip);
+        near = min(near, max(past, 0.0) + (1.0 - there) * 0.2);
+
+        // Thread across it, each stitch its own length and lean.
+        if skin.cuts.w > 0.5 {
+            let place = (along * 0.5 + 0.5) * skin.cuts.w;
+            let which = floor(place);
+            let own = hash(vec3<f32>(which, n + 5.0, seed));
+            let arm = (1.1 + 0.9 * own) * flesh + 0.012;
+            let beside = (place - which - 0.5 - (own - 0.5) * 0.3) / skin.cuts.w * long + across * (own - 0.5) * 0.9;
+            let sewn = step(abs(along), 0.98) * smoothstep(-0.9, -0.8, 2.0 * opened - 1.0 - along) * shut;
+            let thread = (1.0 - smoothstep(0.006 - soft, 0.006 + soft, abs(beside) + 0.002 * abs(across) / arm))
+                * (1.0 - smoothstep(arm - 0.004, arm + 0.002, abs(across))) * sewn;
+            sewing = max(sewing, thread);
+        }
+
+        // Down from it, in threads of their own length and time.
+        if skin.cut.w > 0.0 {
+            let cell = u * 52.0 + n * 7.0;
+            let column = floor(cell);
+            let own = hash(vec3<f32>(column, n + 1.0, seed));
+            let middle = (column + 0.3 + 0.4 * hash(vec3<f32>(column, seed, 9.0)) - n * 7.0) / 52.0;
+            // Where on the cut this thread starts: over it, or at its low end.
+            let steep = step(abs(ca), 0.3);
+            let start = clamp(mix((middle + off * sa) / select(ca, 0.3, abs(ca) < 0.3), -0.42 * long * sign(sa), steep), -0.45 * long, 0.45 * long);
+            let top = start * sa + off * ca;
+            let over = abs(start * ca - off * sa - middle);
+            let falls = skin.cut.w * (0.25 + 0.75 * own * own) * smoothstep(0.1, 1.0, come);
+            let below = top - v;
+            let bent = (noise(vec3<f32>(v * 24.0, column, seed)) - 0.5) * 0.007;
+            let wide = (0.003 + 0.004 * own) * (1.0 - 0.45 * below / max(falls, 0.01));
+            let drop = exp(-pow((below - falls) / 0.008, 2.0)) * 0.002;
+            let thread = (1.0 - smoothstep(wide + drop - soft, wide + drop + soft, abs(u - middle + bent)))
+                * step(0.0, below) * (1.0 - smoothstep(falls - 0.002, falls + 0.006, below))
+                * step(0.35, own) * (1.0 - smoothstep(0.01, 0.03, over)) * step(0.15, come);
+            run = max(run, thread);
+            bead = max(bead, thread * drop * 400.0);
+        }
+    }
+    // Smeared about it, and flecked farther out.
+    let wet_by = near / (0.02 + 0.25 * flesh);
+    let smear = exp(-wet_by) * smoothstep(0.25, 0.7, noise(at * 38.0) + 0.45 * exp(-wet_by * 2.0));
+    let flecks = smoothstep(0.7, 0.78, noise(at * 74.0 + vec3(4.0))) * exp(-near / 0.05) * step(0.02, come);
+    let stain = max(smear * 0.8, flecks * 0.9) * shut;
+
+    // Its relief: the lips stand up, the cut goes down.
+    let tangent = vec3<f32>(cos(round), 0.0, -sin(round));
+    let over_cut = -sa * tangent + vec3<f32>(0.0, ca, 0.0);
+    let slope = over_cut * side * (0.9 * inside - 0.75 * lip * (1.0 - inside))
+        + (tangent * coarse + vec3<f32>(0.0, fine, 0.0)) * 0.7;
+    let normal = normalize(in.normal);
+    let stretch = max(dot(in.axis_x, in.axis_x), 1e-6);
+    let tilt = (in.axis_x * slope.x + in.axis_y * slope.y + in.axis_z * slope.z) / stretch;
+    let n = normalize(normal - (tilt - normal * dot(normal, tilt)));
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let eye = normalize(view.world_position - in.world);
+    let lit = max(dot(n, sun), 0.0);
+    let gloss = skin.deep.w;
+    let glint = ggx(max(dot(n, normalize(sun + eye)), 0.0), max(0.22, clamp(pixel * 14.0, 0.0, 0.4))) * 0.05 * lit * gloss;
+    let sky = smoothstep(0.1, 0.8, reflect(-eye, n).y) * pow(saturate(1.0 - max(dot(n, eye), 0.0)), 3.0) * 0.35 * gloss;
+
+    let raw = clamp(inside * (1.0 - 0.6 * lip), 0.0, 1.0);
+    let depth = smoothstep(0.004, 0.02 + 0.2 * flesh, deep_in);
+    let hue = mix(skin.color.rgb * (0.6 + 0.5 * max(lip, bead)), skin.deep.rgb * (1.0 - 0.75 * depth), raw);
+    let shone = hue * (0.42 + 0.1 * n.y + 0.85 * lit) + vec3<f32>(1.0, 0.95, 0.92) * (glint + sky) * (1.0 - raw);
+    let a = clamp(max(max(max(inside, lip * 0.95), max(stain, run)), sewing) * skin.color.w, 0.0, 1.0)
+        * (1.0 - smoothstep(0.7, 1.0, gone));
+    let heat = skin.edge.rgb * skin.edge.w * (raw * (0.35 + 0.9 * smoothstep(0.45, 0.7, noise(at * 60.0))) + 0.5 * lip)
+        * exp(-come * 1.5) * shut;
+    let sewn = mix(shone, skin.color.rgb * (0.5 + 0.8 * lit) + vec3<f32>(glint + sky), sewing);
+    return vec4<f32>(sewn * a + heat * (1.0 - sewing), a);
+}
+
+// What burnt it, as in `fx_data.rs`.
+const FACE: f32 = 0.0;
+const SUN: f32 = 1.0;
+const MELT: f32 = 2.0;
+const SPATTER: f32 = 3.0;
+const SINK: f32 = 4.0;
+
+// How far outside a burn's outline `s` lies (m; below 0 inside), the outline
+// as large as `half` either way. `s` is metres right and up as one faces it,
+// `p` the same place on the rest pose.
+fn outline(s: vec2<f32>, half: vec2<f32>, p: vec3<f32>, seed: f32) -> f32 {
+    let kind = skin.cuts.w;
+    let least_half = min(half.x, half.y);
+    if abs(kind - FACE) < 0.5 {
+        // A hammer's face: a square with its corners beaten off.
+        let q = abs(s) * least_half / half;
+        return max(max(q.x, q.y) - least_half, (q.x + q.y) * 0.7071 - least_half * 1.12);
+    }
+    if abs(kind - SUN) < 0.5 {
+        // A disc, and rays of their own lengths round it.
+        let q = s * least_half / half;
+        let r = length(q);
+        let turned = (atan2(q.y, q.x) / TAU + 0.5) * 10.0;
+        let ray = min(floor(turned), 9.0);
+        let ends = least_half * (0.74 + 0.26 * hash(vec3<f32>(ray, 4.0, 1.0)));
+        let starts = least_half * 0.5;
+        let beside_it = abs(turned - ray - 0.5) * TAU / 10.0 * r;
+        let wide = least_half * 0.11 * clamp((ends - r) / (ends - starts), -0.3, 1.0);
+        return min(r - least_half * 0.36, max(beside_it - wide, starts - r));
+    }
+    if abs(kind - MELT) < 0.5 {
+        // A soft place, sagging in thick runs.
+        let blob = (length(s / half) - 1.0) * least_half + (noise(vec3<f32>(s * 11.0, seed)) - 0.5) * least_half * 0.75;
+        let cell = s.x * 17.0;
+        let column = floor(cell);
+        let own = hash(vec3<f32>(column, seed, 2.0));
+        let middle = (column + 0.5 + (own - 0.5) * 0.4) / 17.0;
+        let creep = 0.86 + 0.14 * sin(globals.time * (0.7 + own) + own * 40.0);
+        let falls = half.y * 0.4 + skin.cut.w * (0.4 + 0.6 * own) * creep * smoothstep(0.0, 1.0, 1.2 - abs(middle) / half.x);
+        let wide = 0.009 + 0.01 * hash(vec3<f32>(column, seed, 5.0));
+        let bend = (noise(vec3<f32>(s.y * 14.0, column, seed)) - 0.5) * 0.014;
+        let below = -s.y;
+        let bead = 0.006 * exp(-pow((below - falls + 0.012) / 0.016, 2.0));
+        let run = max(max(abs(s.x - middle + bend) - wide - bead, below - falls), s.y)
+            + step(half.x, abs(middle)) * 0.1;
+        return min(blob, run);
+    }
+    // Slag thrown over it: clots all round the body.
+    let clots = noise(p * 8.0 + vec3<f32>(seed)) * 0.65 + noise(p * 19.0 + vec3<f32>(seed * 0.7)) * 0.35;
+    return (0.53 - clots) * 0.16 + max(abs(s.y) / half.y - 0.7, 0.0) * 0.16;
+}
+
+// What glows at `heat`: 0 black, through dark red and the edge's colour to
+// the hot one at 1.
+fn glowing(heat: f32) -> vec3<f32> {
+    let red = skin.edge.rgb * vec3<f32>(0.5, 0.2, 0.12);
+    let dull = mix(vec3<f32>(0.0), red, smoothstep(0.02, 0.3, heat));
+    let warm = mix(dull, skin.edge.rgb, smoothstep(0.25, 0.62, heat));
+    return mix(warm, skin.hot.rgb, smoothstep(0.6, 1.02, heat)) * (0.15 + 0.95 * heat);
+}
+
+// A burn: heat stamped into the body, on the side it was struck from, as if
+// laid flat on it. It is white at first and cools from its rim in through
+// red to a black, sunken scar in its own soot; one that keeps its heat (an
+// aura's) breathes under a drifting dark crust, and cools as it goes.
+fn burn(in: SkinOut, pixel: f32) -> vec4<f32> {
+    let come = in.state.x;
+    let gone = in.state.y;
+    let seed = in.state.z;
+    let p = in.rest;
+    let kind = skin.cuts.w;
+    let keeps = skin.hot.w;
+    if kind > SINK - 0.5 {
+        return sinking(in, pixel);
+    }
+    let from_axis = p - skin.limb.xyz;
+    let thick = skin.limb.w;
+    let half = skin.cut.xy * 0.5;
+    let way = atan2(in.blow.x / 0.22, in.blow.z / 0.16) + skin.cuts.z;
+    let toward = dot(from_axis.xz, vec2<f32>(sin(way), cos(way)));
+    let right = vec3<f32>(cos(way), 0.0, -sin(way));
+    let all_round = kind > SPATTER - 0.5;
+    let level = vec2<f32>(dot(from_axis, right), from_axis.y);
+    let ca = cos(skin.cut.z);
+    let sa = sin(skin.cut.z);
+    let s = vec2<f32>(level.x * ca + level.y * sa, level.y * ca - level.x * sa);
+    let soot_wide = 0.36 * min(half.x, half.y);
+    let limits = half + vec2<f32>(soot_wide + 0.04);
+    // Not on the next limb, nor through to the far side.
+    if length(from_axis.xz) > thick * 2.4 + 0.06 || s.y > limits.y || s.y < -limits.y - skin.cut.w
+        || abs(from_axis.x) > thick * 2.6 || (!all_round && (abs(s.x) > limits.x || toward < -0.12)) {
+        return vec4<f32>(0.0);
+    }
+    let fine = noise(p * 85.0) - 0.5;
+    let coarse = noise(p * 27.0 + vec3<f32>(seed)) - 0.5;
+    let ragged = coarse * 0.008 + fine * 0.004;
+    // It ends, as torn as its own rim, where the body turns away from the blow
+    // and, armor being one region, where a sleeve begins (a bare arm has none
+    // of it either).
+    let turned = select(0.03 - toward, -1.0, all_round);
+    let ends = max(turned, abs(from_axis.x) - thick * 1.5) * 0.7 + coarse * 0.05;
+    let shape_by = outline(s, half, p, seed) + ragged;
+    let out_by = max(shape_by, ends);
+    let soft = max(pixel * 1.1, 0.0015);
+    let inside = 1.0 - smoothstep(-soft, soft, out_by);
+
+    // Its heat: whole at the press, then from the rim in, in patches.
+    let cooled = pow(1.0 - come, 0.5) * 1.05;
+    let breath = 1.0 - skin.moves.x * (0.5 + 0.5 * sin(TAU * globals.time * skin.moves.y + seed + coarse * 5.0));
+    // A clot is a hand wide, however far they are thrown.
+    let deep_at = select(0.3 * min(half.x, half.y), 0.022, all_round);
+    let within = clamp(-out_by / deep_at, 0.0, 1.0);
+    let held = breath * (0.72 + 0.4 * within) + coarse * 0.35;
+    let press = exp(-come * mix(16.0, 5.0, keeps));
+    var heat = mix(cooled * (0.86 + 0.18 * within) + coarse * 0.5 * (1.0 - cooled), held, keeps) + press * 0.6
+        + in.blow.w * 0.35;
+    heat *= 1.0 - smoothstep(0.0, 0.75, gone + coarse * 0.2);
+    // A dark crust drifts down over what stays molten.
+    let flow = vec3<f32>(p.x, p.y + globals.time * 0.035 * step(MELT - 0.5, kind), p.z);
+    let crusted = smoothstep(0.48, 0.74, noise(flow * 24.0) * 0.65 + noise(flow * 62.0) * 0.35)
+        * keeps * (1.0 - press) * (1.0 - 0.8 * in.blow.w);
+    heat = clamp(heat * (1.0 - 0.5 * crusted) + fine * 0.12, 0.0, 1.3);
+
+    // Soot about it, its torn edge alight at first.
+    let soot_by = max(out_by, 0.0) / soot_wide + coarse * 0.9;
+    let soot = (1.0 - smoothstep(0.1, 1.0, soot_by)) * step(0.004, come)
+        * (1.0 - 0.6 * smoothstep(0.35, 1.0, come) * (1.0 - keeps));
+    let lit_rim = exp(-pow((soot_by - 0.62) / 0.16, 2.0)) * smoothstep(0.45, 0.75, noise(p * 60.0 + vec3(3.0)))
+        * max(1.0 - come * 1.6, keeps * 0.35 * breath) * (1.0 - smoothstep(0.0, 0.5, gone));
+    let close = exp(-max(out_by, 0.0) / (0.12 * min(half.x, half.y) + 0.004)) * (1.0 - inside);
+
+    // Its relief: sunk in, its rim beaten up, scale on its floor.
+    let step_by = 0.004;
+    let across = right * ca + vec3<f32>(0.0, sa, 0.0);
+    let up = vec3<f32>(0.0, ca, 0.0) - right * sa;
+    let slope_s = vec2<f32>(
+        outline(s + vec2<f32>(step_by, 0.0), half, p + across * step_by, seed) + ragged - shape_by,
+        outline(s + vec2<f32>(0.0, step_by), half, p + up * step_by, seed) + ragged - shape_by,
+    ) / step_by;
+    let wall = exp(-pow(out_by / 0.009, 2.0));
+    let sunk = mix(1.0, -1.0, step(MELT - 0.5, kind));
+    let slope = (across * slope_s.x + up * slope_s.y) * wall * 0.9 * sunk + (across * coarse + up * fine) * 0.8;
+    let normal = normalize(in.normal);
+    let stretch = max(dot(in.axis_x, in.axis_x), 1e-6);
+    let tilt = (in.axis_x * slope.x + in.axis_y * slope.y + in.axis_z * slope.z) / stretch;
+    let n = normalize(normal - (tilt - normal * dot(normal, tilt)));
+    var sun = normalize(vec3<f32>(0.35, 0.85, 0.4));
+    if lights.n_directional_lights > 0u {
+        sun = normalize(lights.directional_lights[0].direction_to_light);
+    }
+    let eye = normalize(view.world_position - in.world);
+    let lit = max(dot(n, sun), 0.0);
+    let glint = ggx(max(dot(n, normalize(sun + eye)), 0.0), 0.4) * 0.05 * lit * skin.deep.w * inside;
+    let char_rgb = mix(skin.deep.rgb, skin.color.rgb, inside * (0.4 + fine));
+    let shone = char_rgb * (0.3 + 0.1 * n.y + 0.8 * lit) + vec3<f32>(glint);
+
+    let leaves = 1.0 - smoothstep(0.55, 1.0, gone + fine * 0.2);
+    let a = clamp(max(inside, soot * 0.9) * skin.color.w * leaves, 0.0, 1.0);
+    let glow = (glowing(heat) * inside + glowing(heat * 0.6) * close * 0.5 + skin.edge.rgb * lit_rim * 0.25)
+        * skin.edge.w * leaves;
+    return vec4<f32>(shone * a + glow, a);
+}
+
+// A light sinking through the whole body: a torn band of heat goes down it
+// from the head to the soles over the first part of the way, and leaves it
+// dark, smouldering, till that clears.
+fn sinking(in: SkinOut, pixel: f32) -> vec4<f32> {
+    let come = in.state.x;
+    let p = in.rest;
+    let sun_at = mix(1.75, -0.3, pow(clamp(come / 0.34, 0.0, 1.0), 1.4));
+    // Nothing yet, or no more.
+    if p.y < sun_at - 0.55 || come > 0.999 {
+        return vec4<f32>(0.0);
+    }
+    let torn = (fbm(p * 7.0 + vec3<f32>(in.state.z)) - 0.5) * 0.3;
+    let over = p.y + torn - sun_at;
+    let going = 1.0 - smoothstep(0.34, 0.42, come);
+    let band = exp(-pow(over / select(0.2, 0.13, over < 0.0), 2.0)) * going;
+    // Uneven, but never spotted: long smears down the body.
+    let smear = fbm(p * vec3<f32>(16.0, 4.0, 16.0) + vec3<f32>(in.state.z));
+    let since = max(come - 0.34 * pow(clamp((1.75 - p.y) / 2.05, 0.0, 1.0), 0.714), 0.0);
+    let passed = smoothstep(-0.02, 0.05, over);
+    let smoulder = passed * exp(-since * 11.0) * (0.35 + 0.5 * smear);
+    let heat = clamp(band * 1.15 + smoulder, 0.0, 1.25);
+    let dark = passed * (1.0 - smoothstep(0.35, 0.95, come + torn * 0.5)) * (0.45 + 0.6 * smear);
+    let n = normalize(in.normal);
+    let a = clamp(max(dark, band * 0.8) * skin.color.w, 0.0, 1.0) * (1.0 - in.state.y);
+    let shone = skin.deep.rgb * (0.4 + 0.3 * n.y);
+    return vec4<f32>(shone * a + glowing(heat) * skin.edge.w * (1.0 - in.state.y), a);
+}
+
 // How far out from where it began a point is (0 there, about 1 at the far
 // end of the body), a little torn.
 fn reach(p: vec3<f32>, seed: f32) -> f32 {
@@ -543,6 +885,12 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
             return singed(in, pixel);
         }
         return slag(in, pixel, in.out_by);
+    }
+    if abs(pattern - WOUND) < 0.5 {
+        return wound(in, pixel);
+    }
+    if abs(pattern - BURN) < 0.5 {
+        return burn(in, pixel);
     }
     let out_by = reach(p, seed);
     let front = come * 1.25;
@@ -750,8 +1098,11 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     );
     // Metal takes its colour into what it reflects; the coat does not.
     let tint = mix(skin.color.rgb * 2.2, vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.6))), 0.35) + vec3<f32>(0.05);
-    let ambient = 0.18 + 0.12 * up;
-    let surface = albedo * (ambient * open + 0.6 * lit * mix(0.5, 1.0, open))
+    // Dust fills the cracks, and is lighter than the floor in shade and sun.
+    let dust = skin.moves.w;
+    open = mix(open, 1.0, 0.8 * dust);
+    let ambient = 0.18 + 0.12 * up + 0.4 * dust;
+    let surface = albedo * (ambient * open + (0.6 + 0.5 * dust) * lit * mix(0.5, 1.0, open))
         + vec3<f32>(1.0, 0.97, 0.95) * coat * open
         + tint * metal * open
         + sky * rim * gloss * open * sheen * (1.0 + fresh)

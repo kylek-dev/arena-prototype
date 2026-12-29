@@ -125,23 +125,25 @@ alpha = [0.0, 1.0, 0.0]
 
 # The air close round it bent, as over hot stone.
 [emitters.te-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 offset = [0.0, 1.1, 0.0]
-align = "upright"
 life = [4.0, 4.0]
 size = [2.5]
 distort = 0.035
 noise_scale = 1.1
 scroll = [0.03, -0.14]
+scale = [0.5, 0.5, 0.5]
 
 # It is cut open: one clean stroke of light where it will stand.
 [emitters.te-open-cut]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 1.25, 0.0]
-align = "upright"
 life = [0.2, 0.2]
 size = [2.6, 3.4, 3.0]
 color = ["night-6"]
@@ -151,7 +153,9 @@ dissolve = [0.0, 0.2, 0.9]
 cover = 0.5
 
 [emitters.te-open-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 offset = [0.0, 1.1, 0.0]
@@ -162,6 +166,8 @@ distort = 0.1
 hot = "night-12"
 edge = 0.15
 alpha = [1.0, 0.6, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.te-open-glass]
 kind = "particles"
@@ -190,15 +196,15 @@ sprite = "dust-roll"
 blend = "alpha"
 offset = [0.0, 0.2, 0.0]
 shape = "ring"
-radius = 0.25
+radius = 0.49
 direction = "out"
 delay_ms = 60
-burst = 9
+burst = 21
 life = [0.45, 0.65]
 speed = [1.8, 2.6]
 drag = 3.0
 align = "velocity"
-size = [0.4, 0.9, 1.1]
+size = [0.23, 0.51, 0.62]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
@@ -226,10 +232,10 @@ brightness = [5.0, 1.5]
 
 # It shuts: what stood round it is snatched in, and one line winks out.
 [emitters.te-close-line]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 1.15, 0.0]
-align = "upright"
 delay_ms = 130
 life = [0.3, 0.3]
 size = [3.0, 2.6, 1.4]
@@ -240,7 +246,9 @@ dissolve = [0.0, 0.3, 0.95]
 cover = 0.5
 
 [emitters.te-close-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -249,6 +257,8 @@ life = [0.22, 0.22]
 size = [3.0, 1.6, 0.3]
 distort = 0.12
 noise_scale = 0.6
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.te-close-glass]
 kind = "particles"
@@ -308,7 +318,9 @@ brightness = [16.0, 10.0, 0.8]
 cover = 0.15
 
 [emitters.sa-slash-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 at = "hand"
@@ -317,6 +329,7 @@ life = [0.22, 0.22]
 size = [0.3, 1.3]
 distort = 0.07
 alpha = [1.0, 0.0]
+scale = [0.5, 0.5, 0.5]
 
 [emitters.sa-slash-motes]
 kind = "particles"
@@ -338,11 +351,11 @@ brightness = [4.0, 1.0]
 
 # Seam Collapse: the fist shuts on a line of light.
 [emitters.sc-grip]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.05, 0.1]
-align = "upright"
 life = [0.22, 0.22]
 size = [1.5, 1.0, 0.5]
 color = ["night-6"]
@@ -350,9 +363,12 @@ hot = "white"
 brightness = [9.0, 5.0, 0.5]
 dissolve = [0.0, 0.2, 0.9]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.sc-grip-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -361,6 +377,7 @@ life = [0.2, 0.2]
 size = [1.5, 0.3]
 distort = 0.1
 noise_scale = 0.6
+scale = [0.5, 0.5, 0.5]
 
 [emitters.sc-grip-sparks]
 kind = "particles"
@@ -441,10 +458,10 @@ brightness = [1.5, 5.0]
 
 # The line it will be crushed to, showing through it.
 [emitters.sc-strain]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 1.15, 0.0]
-align = "upright"
 life = [0.1, 0.1]
 size = [3.0, 3.5, 3.0]
 color = ["night-6"]
@@ -456,7 +473,9 @@ cover = 0.4
 
 # Crushed: the air within reach is sucked into the line,
 [emitters.sc-crush-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -465,6 +484,8 @@ life = [0.18, 0.18]
 size = [7.5, 3.0, 0.4]
 distort = 0.16
 noise_scale = 0.6
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.sc-crush-drag]
 kind = "particles"
@@ -506,10 +527,10 @@ brightness = [3.0, 6.0]
 
 # which snaps shut, floor to sky,
 [emitters.sc-crush-line]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 1.7, 0.0]
-align = "upright"
 delay_ms = 70
 life = [0.17, 0.17]
 size = [6.2, 5.8, 5.0]
@@ -520,10 +541,10 @@ alpha = [1.0, 1.0, 0.3]
 cover = 0.5
 
 [emitters.sc-crush-fire]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 1.6, 0.0]
-align = "upright"
 delay_ms = 90
 life = [0.36, 0.36]
 size = [5.0, 6.0, 6.4]
@@ -581,7 +602,9 @@ hot = "white"
 brightness = [6.0, 3.5, 1.5]
 
 [emitters.sc-crush-wave]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 offset = [0.0, 1.0, 0.0]
@@ -592,6 +615,8 @@ distort = 0.12
 hot = "night-12"
 edge = 0.18
 alpha = [1.0, 0.6, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.sc-crush-dust]
 kind = "particles"
@@ -599,15 +624,15 @@ sprite = "dust-roll"
 blend = "alpha"
 offset = [0.0, 0.25, 0.0]
 shape = "ring"
-radius = 0.4
+radius = 0.84
 direction = "out"
 delay_ms = 120
-burst = 16
+burst = 93
 life = [0.5, 0.85]
 speed = [3.5, 5.0]
 drag = 3.0
 align = "velocity"
-size = [0.7, 1.6, 2.0]
+size = [0.22, 0.5, 0.62]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
@@ -639,16 +664,17 @@ brightness = [1.8, 0.7, 0.0]
 
 # On each one caught: a smaller snap of the same.
 [emitters.sc-hit-snap]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 offset = [0.0, 0.2, 0.0]
-align = "upright"
 life = [0.14, 0.14]
 size = [2.8, 2.5, 2.0]
 color = ["gold-2"]
 hot = "white"
 brightness = [12.0, 6.0, 1.0]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.sc-hit-glass]
 kind = "particles"
@@ -716,14 +742,14 @@ blend = "alpha"
 at = "feet"
 offset = [0.0, 0.2, 0.0]
 shape = "ring"
-radius = 0.3
+radius = 0.56
 direction = "out"
-burst = 8
+burst = 22
 life = [0.4, 0.6]
 speed = [2.0, 3.2]
 drag = 3.0
 align = "velocity"
-size = [0.45, 1.0, 1.2]
+size = [0.23, 0.52, 0.62]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
@@ -738,15 +764,16 @@ blend = "alpha"
 offset = [0.0, -0.4, 0.0]
 shape = "line"
 direction = "random"
-rate = 70
+rate = 143
 life = [0.35, 0.6]
 speed = [0.2, 0.8]
-size = [0.35, 0.85, 1.0]
+size = [0.22, 0.53, 0.62]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
 wash = 0.2
 alpha = [0.0, 0.42, 0.0]
+radius = 0.22
 
 [emitters.sc-pull-cinders]
 kind = "particles"
@@ -766,11 +793,11 @@ brightness = [3.5, 1.0]
 # opens and shuts on it, and what is left of it there breaks like black
 # glass; where it comes out the same runs backwards. No line joins the two.
 [emitters.st-from-cut]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "from"
 offset = [0.0, 0.25, 0.0]
-align = "upright"
 life = [0.24, 0.24]
 size = [2.7, 2.9, 2.0]
 color = ["night-6"]
@@ -778,9 +805,12 @@ hot = "white"
 brightness = [13.0, 7.0, 0.8]
 dissolve = [0.0, 0.15, 0.9]
 cover = 0.55
+scale = [1.0, 1.0, 0.6]
 
 [emitters.st-from-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -789,6 +819,8 @@ life = [0.24, 0.24]
 size = [3.4, 1.8, 0.3]
 distort = 0.14
 noise_scale = 0.6
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.st-from-flecks]
 kind = "particles"
@@ -815,13 +847,13 @@ blend = "alpha"
 at = "from"
 offset = [0.0, -0.75, 0.0]
 shape = "ring"
-radius = 1.3
+radius = 1.5
 direction = "in"
-burst = 10
+burst = 17
 life = [0.3, 0.42]
 speed = [2.2, 3.2]
 align = "velocity"
-size = [0.5, 0.9, 0.5]
+size = [0.34, 0.62, 0.34]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
@@ -829,11 +861,11 @@ wash = 0.2
 alpha = [0.0, 0.75, 0.0]
 
 [emitters.st-to-cut]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "to"
 offset = [0.0, 0.25, 0.0]
-align = "upright"
 delay_ms = 60
 life = [0.28, 0.28]
 size = [2.0, 2.8, 2.4]
@@ -842,9 +874,12 @@ hot = "white"
 brightness = [14.0, 7.0, 0.6]
 dissolve = [0.0, 0.2, 0.95]
 cover = 0.55
+scale = [1.0, 1.0, 0.6]
 
 [emitters.st-to-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 at = "to"
@@ -855,6 +890,8 @@ distort = 0.11
 hot = "night-12"
 edge = 0.15
 alpha = [1.0, 0.6, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.st-to-flecks]
 kind = "particles"
@@ -884,15 +921,15 @@ blend = "alpha"
 at = "to"
 offset = [0.0, -0.75, 0.0]
 shape = "ring"
-radius = 0.3
+radius = 0.56
 direction = "out"
 delay_ms = 70
-burst = 10
+burst = 27
 life = [0.4, 0.6]
 speed = [2.2, 3.4]
 drag = 3.0
 align = "velocity"
-size = [0.45, 1.0, 1.2]
+size = [0.23, 0.52, 0.62]
 size_jitter = 0.3
 color = ["stone-5"]
 hot = "stone-7"
@@ -921,11 +958,11 @@ brightness = [4.0, 1.0]
 
 # Misplace: the hand takes hold of the air and throws it.
 [emitters.mp-grip]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.05, 0.15]
-align = "upright"
 life = [0.24, 0.24]
 size = [0.6, 1.3, 0.9]
 color = ["night-6"]
@@ -933,9 +970,12 @@ hot = "white"
 brightness = [7.0, 5.0, 0.5]
 dissolve = [0.0, 0.25, 0.9]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.mp-grip-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -946,6 +986,7 @@ size = [0.5, 1.6]
 distort = 0.12
 noise_scale = 0.7
 alpha = [1.0, 0.0]
+scale = [0.5, 0.5, 0.5]
 
 [emitters.mp-grip-motes]
 kind = "particles"
@@ -1018,7 +1059,8 @@ cover = 0.95
 
 [emitters.mp-pin-shards]
 kind = "particles"
-sprite = "shard"
+mesh = "sliver"
+sprite = "rough-glass"
 blend = "alpha"
 at = "feet"
 space = "local"
@@ -1030,12 +1072,15 @@ cone = 12.0
 rate = 14
 life = [0.9, 1.2]
 speed = [0.0, 0.04]
-spin = [0.0, 0.0]
 size = [0.15, 0.75, 0.75, 0.15]
 size_jitter = 0.45
 color = ["night-1"]
 hot = "stone-6"
 alpha = [0.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+spin = [-0.3, 0.3]
+brightness = [2.0]
 
 [emitters.mp-pin-grit]
 kind = "particles"

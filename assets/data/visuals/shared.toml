@@ -104,7 +104,9 @@
 # as the aura begins and crumbles off as it ends. Only `regions` is needed:
 #   regions    the body regions it lies on: head, neck, chest, abdomen,
 #              shoulders, upper_arms, forearms, hands, knees, calves, shins,
-#              feet, trunks; or arms, legs, torso, body (all but the head).
+#              feet, trunks; or arms, legs, torso, body (all but the head);
+#              armor, what is worn over them but the helmet; helmet; and
+#              hair (only "slag" and a "burn" that sinks).
 #   pattern    "slag" (the skin burnt to black broken rock over fire that
 #              drifts and breathes in its cracks: a burning front, a flare
 #              where each enemy hit falls, cooling from the feet before the
@@ -113,14 +115,33 @@
 #              rimmed and crazed, between dark cracks with a wet crimson
 #              thread in the open ones; the default), "veins" (raised
 #              glossy cords pulsing, the skin about them hardened) or
-#              "plain" (an even film: a tint of the body).
+#              "plain" (an even film: a tint of the body), or "wound" (a
+#              cut or a burn in the body, on the side it was struck from:
+#              dark `deep` inside, wet `color` at its lips and in what runs
+#              down). It needs `wound = { length, width }` in metres, and may
+#              have in it `tilt` (degrees from level), `runs` (metres the
+#              longest goes down), `axis` and `radius` (the limb: its middle
+#              in the rest pose, left, up and forward, and its thickness; the
+#              chest), `turn` (degrees round it), `count` and `apart`
+#              (several cuts side by side), `stitches` (up to 12, sewn across
+#              it). It opens in the first fifth of
+#              `spread_ms`. An `impact` may leave one on the struck body for
+#              its own length: `mark = { regions, pattern = "wound", ... }`
+#              (ADR 0221). "burn" is placed by the same table and has heat in
+#              it: `hot` at first, then `edge`, then a black scar. Its
+#              `stamp` is "face" (a hammer's), "sun", "melt" (it sags in
+#              `runs`), "spatter" (clots all round the limb) or "sink" (a
+#              band of light down all its regions); `keeps`, 0 to 1, how
+#              much of its heat stays once `spread_ms` is over. `pulse` is
+#              its breath.
 #   color, deep, edge   its lit colour, its colour in the dark, its wet
 #              edge's glow: core, glow, accent, white or a swatch (glow,
 #              obsidian-1, core).
 #   cover      how much of its regions it covers, 0 to 1 (1); opacity, how
 #              solid where it does (0.95); scale, plates or veins a metre
-#              (9); gloss, 0 matt to 1 near metallic (0.6); glow, the wet
-#              edge's brightness (1.5); pulse, [depth 0 to 1, beats a
+#              (9); gloss, 0 matt to 1 near metallic (0.6); dust, pale dust in
+#              its cracks and on it, light in the shade (0, not for slag);
+#              glow, the wet edge's brightness (1.5); pulse, [depth 0 to 1, beats a
 #              second] of a heartbeat running out over it ([0.4, 1.0]);
 #              lift, metres off the skin (0.004).
 #   from       where it starts crawling from: "chest" (default), "feet",
@@ -391,6 +412,18 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               behind it, so its colour holds on the pale floor. `wash`,
 #               0 to 1: `hot` falls on a painted one (smoke) as light.
 #   solid       a closed mesh (a stone): faces turned from the eye are left out
+#   round       a `shell` (only it) wears its sprite as a ball is seen, its
+#               middle to the eye, so it looks the same from every side while
+#               the noise that bends, bites and dissolves it stays on the
+#               ball (ADR 0221): the bend of the air, a hole, a glow, a body
+#               of fire or smoke. `scale = [0.5, 0.5, 0.5]` makes `size` its
+#               width. Of particles, each is a ball that flies; with `align =
+#               "velocity"` and `stretch` it is longer the way it goes.
+#   far         only the side of a mesh beyond its own middle shows, so what
+#               stands round a body never hides it
+#   copies      1 to 6 of a mesh, evenly round its point
+#   planes      0 to 3: a ribbon is that many sheets crossed along its line
+#               that stand in the world, not one strip turned to the eye
 #   nearer      0 to 1 metres a sprite or particle that faces the eye stands
 #               nearer to it than its place, so it covers the body it is on
 #   facet       0 to 1, for a mesh: its faces catch one fixed light, so
@@ -412,7 +445,37 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the
 #               floor and others.
+#               "chain": iron links along the moment's line or, with `arc`
+#               and `radius`, wrapped round its point (ADR 0220). `size` is a
+#               link's length; `chain = { sag, heat, heated, throw_ms, hook }`:
+#               metres it hangs and how hot it is (0 to 1) over its life,
+#               metres from its head the heat dies over, how long it takes to
+#               fly out, and whether it ends in a hook. In a `trail` it runs
+#               from the caster's hand to the spell's target (its chest, or
+#               the trail's `to`: head, feet, palm). A `projectile`
+#               with `sweep` (degrees) lashes it in along the floor.
 #   align       "path": a sprite laid on the floor along the moment's line.
+#               "along": a particle lying on the floor the way it moves.
+#   mesh        "cut" (ADR 0221): three sheets crossed along one line, its
+#               right turned by `tilt`; with `pin`, the flash of an edge
+#               that stands in the world. "rift": two upright sheets
+#               crossed, 1 m square, a rip that stands: the first lies across
+#               the way it faces, and `scale = [1, 1, 0.6]` narrows the other.
+#               "maw": teeth of glass on a ball, pointing in. Particles may
+#               name one too: "sliver", a splinter of glass, tumbles as it
+#               flies (`spin`, `scale`, `solid`, `facet`).
+#               "slab" (an iron slab with a torn top), "dagger" (a real
+#               blade along its right) and "grit" (small stones scattered
+#               in a ball) are solid things. "licks" (seven wide curved
+#               tongues round a body, 1 m tall) and "surge" (a ring of 26
+#               low ones, 1 m out) are thin sheets, a whole picture on each:
+#               smoke or ink that stands.
+#               A mesh moves too: `speed` (its first number) along
+#               `direction`, slowed by `drag`, pulled by `gravity`, leaning
+#               by `spin` radians a second. Its `nearer` only changes what
+#               it is drawn before: a glow round a ball takes one below 0.
+#   sheer       a mesh of thin sheets fades where one is seen from its
+#               edge, so its smoke never ends in a hard line
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`
@@ -422,7 +485,10 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               A faint added sprite on WebGL2.
 #
 # and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
-# its `cast` a `shake`.
+# its `cast` a `shake`. An `impact` may draw `more` (ADR 0219): `{ when,
+# emit, shake }`, beside its own when the blow found the one struck
+# "stunned", broke a shield on it ("shield_broken") or stopped its cast
+# ("interrupted"); that `shake` is then used instead.
 
 # Per ability (ADR 0127): the look of the auras its proc lays on the unit
 # that set it off (`to = "Other"`), drawn on that unit instead of the

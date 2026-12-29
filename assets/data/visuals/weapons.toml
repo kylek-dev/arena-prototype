@@ -11,15 +11,17 @@ swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 # set into that instead of lying over the whole part.
 # `back`: how it lies put away, when not as a sword does: `tilt` degrees from
 # vertical, `lean` degrees its tip comes in, `grip` where the grip sits from the
-# upper back (out from the spine, up, forward). Fitted to both human bodies: 3 cm
-# off them standing; at a run its head sinks up to 2.5 cm in, out of sight.
+# upper back (out from the spine, up, forward). The hammer's haft
+# rises over the right shoulder and its head lies at the lower back, 5 cm left of the
+# spine: above buttocks and legs, so it can lie close. Lower, the head must stand 20 cm
+# further out to clear them; closer, the haft goes into the Gladiator's shoulder guard.
 # A staff: place it by its middle, not its grip. From behind, the middle between
 # its head's top and its foot lies on the spine or up to 6 cm to the bearer's left,
 # between the shoulder blades and mid-back. Then clear hands and calves
 # (weapon_clear.py NAME --back), and look at head and hair: they are not in it.
 [weapons.sunwarden-hammer]
 carved = true
-back = { tilt = 22.0, lean = 12.0, grip = [0.12, 0.13, -0.09] }
+back = { tilt = 30.0, lean = -14.0, grip = [0.142, 0.113, -0.087] }
 
 # The casters' weapons: held, never swung. `carry`: how the hand stands one up
 # over clips posed with empty hands (`staff_carry.rs`; degrees up, out to the

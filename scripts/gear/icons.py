@@ -18,6 +18,8 @@ PIECES = os.path.join(HERE, "../../assets/gear", SET, "meshy-human-female")
 # apart, two bracers would be two specks.
 VIEW = {"head": (28, 8, 0), "shoulders": (30, 14, 1), "chest": (18, 6, 0), "shirt": (18, 6, 0), "wrists": (50, 6, 1),
         "hands": (50, 6, 1), "waist": (20, 14, 0), "legs": (16, 4, 0), "feet": (38, 16, 0)}
+if SET == "sunwarden":
+    VIEW["shoulders"] = (-30, 14, -1)   # the steel one; the other is plain leather
 SIZE = 512
 
 

@@ -162,7 +162,65 @@ pause_ms = 120
 "nightblade-swing/slice-4" = { length_ms = 339 }
 "nightblade-swing/slice-5" = { length_ms = 399 }
 "nightblade-swing/slice-6" = { length_ms = 339 }
+"parries/hit-1" = { length_ms = 428 }
+"parries/hit-2" = { length_ms = 434 }
+"parries/hit-3" = { length_ms = 425 }
 "interrupts/release-shut" = { length_ms = 623 }
+"sweeping-cut/hit-1" = { length_ms = 488 }
+"crowd-pleaser/hit-3" = { length_ms = 1059 }
+"millwheel/hit-2" = { length_ms = 499 }
+"decapitate/hit-1" = { length_ms = 1331 }
+"pommel-crack/hit-2" = { length_ms = 567 }
+"skull-ringer/hit-1" = { length_ms = 1215 }
+"heel-cutter/hit-1" = { length_ms = 635 }
+"broadside/release-3" = { length_ms = 1098 }
+"headlong/release-3" = { length_ms = 1048 }
+"vaulting-strike/release-1" = { length_ms = 543 }
+"vaulting-strike/ground-end-1" = { length_ms = 1254 }
+"serrated-draw/hit-2" = { length_ms = 770 }
+"guardbreaker/hit-2" = { length_ms = 1035 }
+"gladiator-swing/hit-1" = { length_ms = 732 }
+"gladiator-swing/hit-2" = { length_ms = 738 }
+"gladiator-swing/hit-3" = { length_ms = 696 }
+"anvil-blow/hit-iron" = { length_ms = 800 }
+"chainsweep/release-3" = { length_ms = 511 }
+"chainsweep/hit-3" = { length_ms = 581 }
+"searbrand/hit-3" = { length_ms = 1234 }
+"molten-vigil/release-3" = { length_ms = 1649 }
+"crucible-blow/hit-iron" = { length_ms = 1149 }
+"sundown/hit-iron" = { length_ms = 2071 }
+"chainbite/release-2" = { length_ms = 569 }
+"anvilfall/hit-iron" = { length_ms = 1599 }
+"anvilfall/aura-end-2" = { length_ms = 735 }
+"kiln-flash/charge-1" = { length_ms = 400 }
+"kiln-flash/release-1" = { length_ms = 1268 }
+"shackle-wrap/hit-2" = { length_ms = 903 }
+"hobbling-chain/hit-3" = { length_ms = 796 }
+"chain-haul/release-3" = { length_ms = 1056 }
+"chain-haul/aura-end-3" = { length_ms = 778 }
+"slagskin/release-3" = { length_ms = 1735 }
+"slagskin/aura-end-3" = { length_ms = 1175 }
+"tempered-hide/release-3" = { length_ms = 1163 }
+"ember-mend/charge-2" = { length_ms = 1500 }
+"ember-mend/hit-2" = { length_ms = 1233 }
+"chainvault/release-1" = { length_ms = 1010 }
+"kindled-stride/release-1" = { length_ms = 1169 }
+"slagburn/hit-3" = { length_ms = 1174 }
+"scour/hit-1" = { length_ms = 987 }
+"burn-clean/hit-2" = { length_ms = 1019 }
+"rescue-chain/release-1" = { length_ms = 1067 }
+"hearthring/ground-open-3" = { length_ms = 1760 }
+"hearthring/ground-end-3" = { length_ms = 949 }
+"sunwarden-swing/hit-iron1" = { length_ms = 704 }
+"sunwarden-swing/hit-iron2" = { length_ms = 800 }
+"sunwarden-swing/hit-iron3" = { length_ms = 782 }
+"roar-of-the-stands/release-1" = { length_ms = 2487 }
+"fistful-of-sand/hit-1" = { length_ms = 718 }
+"champions-guard/release-2" = { length_ms = 964 }
+"grit/release-1" = { length_ms = 983 }
+"victors-draught/release-1" = { length_ms = 1174 }
+"unchained/release-1" = { length_ms = 985 }
+"champions-challenge/hit-1" = { length_ms = 877 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -906,6 +964,17 @@ layers = [
   { sounds = ["nightblade-swing/slice-1", "nightblade-swing/slice-2", "nightblade-swing/slice-3", "nightblade-swing/slice-4", "nightblade-swing/slice-5", "nightblade-swing/slice-6"], gain = 0.17, pitch = 0.05, volume_db = 1.0 },
 ]
 
+# Every blow a parry stance turns, at the one who turned it: steel on steel,
+# recorded, three in turn (chosen by measurement, not yet heard by the user).
+[parries.hit]
+near = 10
+far = 55
+priority = 40
+voices = 3
+layers = [
+  { sounds = ["parries/hit-1", "parries/hit-2", "parries/hit-3"], gain = 0.5, pitch = 0.04, volume_db = 1.0 },
+]
+
 # Every interrupt, beside its own sounds: air pulled in hard, then shut dead
 # (the user's pick), 2.5 dB under Severed Word's own. Far
 # and important enough to be made out in any fight.
@@ -916,4 +985,506 @@ priority = 60
 voices = 3
 layers = [
   { sounds = ["interrupts/release-shut"], gain = 0.53, pitch = 0.02 },
+]
+
+# sweeping-cut, version 1 (chosen by measurement, approved by the user).
+[spells.sweeping_cut.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["sweeping-cut/hit-1"], gain = 0.42, pitch = 0.05, volume_db = 0.5 },
+]
+
+# crowd-pleaser, version 3 (chosen by measurement, approved by the user).
+[spells.crowd_pleaser.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["crowd-pleaser/hit-3"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
+]
+
+# millwheel, version 2 (the agent's pick among the well measured, approved by the user).
+[spells.millwheel.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["millwheel/hit-2"], gain = 0.47, pitch = 0.05, volume_db = 0.5 },
+]
+
+# decapitate, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.decapitate.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["decapitate/hit-1"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
+]
+
+# pommel-crack, version 2 (chosen by measurement, approved by the user).
+[spells.pommel_crack.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["pommel-crack/hit-2"], gain = 1.02, pitch = 0.04, volume_db = 0.5 },
+]
+
+# skull-ringer, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.skull_ringer.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["skull-ringer/hit-1"], gain = 0.77, pitch = 0.03, volume_db = 0.5 },
+]
+
+# heel-cutter, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.heel_cutter.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["heel-cutter/hit-1"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+# broadside, version 3 (chosen by measurement, approved by the user).
+[spells.broadside.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["broadside/release-3"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
+]
+
+# headlong, version 3 (the agent's pick among the well measured, approved by the user).
+[spells.headlong.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["headlong/release-3"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+# vaulting-strike, version 1 (chosen by measurement, approved by the user).
+[spells.vaulting_strike.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["vaulting-strike/release-1"], gain = 0.40, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.vaulting_strike.ground_end]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["vaulting-strike/ground-end-1"], gain = 0.76, pitch = 0.03, volume_db = 0.5 },
+]
+
+# serrated-draw, version 2 (the agent's pick among the well measured, approved by the user).
+[spells.serrated_draw.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["serrated-draw/hit-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
+]
+
+# guardbreaker, version 2 (chosen by measurement, approved by the user).
+[spells.guardbreaker.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["guardbreaker/hit-2"], gain = 1.05, pitch = 0.03, volume_db = 0.5 },
+]
+
+# gladiator-swing, version 1 and 2 and 3 in turn (chosen by measurement, approved by the user).
+[swings.gladiator.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["gladiator-swing/hit-1", "gladiator-swing/hit-2", "gladiator-swing/hit-3"], gain = 0.41, pitch = 0.05, volume_db = 1.0 },
+]
+
+# anvil-blow, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.anvil_blow.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["anvil-blow/hit-iron"], gain = 0.64, pitch = 0.04, volume_db = 0.5 },
+]
+
+# chainsweep, version 3 (chosen by measurement, approved by the user).
+[spells.chainsweep.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["chainsweep/release-3"], gain = 0.19, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.chainsweep.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["chainsweep/hit-3"], gain = 0.68, pitch = 0.04, volume_db = 0.5 },
+]
+
+# searbrand, version 3 (chosen by measurement, approved by the user).
+[spells.searbrand.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["searbrand/hit-3"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
+]
+
+# molten-vigil, version 3 (chosen by measurement, approved by the user).
+[spells.molten_vigil.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["molten-vigil/release-3"], gain = 0.42, pitch = 0.03, volume_db = 0.5 },
+]
+
+# crucible-blow, version 1 (chosen by measurement, approved by the user).
+[spells.crucible_blow.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["crucible-blow/hit-iron"], gain = 0.52, pitch = 0.03, volume_db = 0.5 },
+]
+
+# sundown, version 1 (chosen by measurement, approved by the user).
+[spells.sundown.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["sundown/hit-iron"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
+]
+
+# chainbite, version 2 (chosen by measurement, approved by the user).
+[spells.chainbite.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["chainbite/release-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
+]
+
+# anvilfall, version 2 (chosen by measurement, approved by the user).
+[spells.anvilfall.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["anvilfall/hit-iron"], gain = 0.68, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.anvilfall.aura_end]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["anvilfall/aura-end-2"], gain = 0.71, pitch = 0.05, volume_db = 0.5 },
+]
+
+# kiln-flash, version 1 (chosen by measurement, approved by the user).
+[spells.kiln_flash.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["kiln-flash/charge-1"], gain = 0.29, volume_db = 0.5 },
+]
+
+[spells.kiln_flash.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["kiln-flash/release-1"], gain = 0.48, pitch = 0.03, volume_db = 0.5 },
+]
+
+# shackle-wrap, version 2 (chosen by measurement, approved by the user).
+[spells.shackle_wrap.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["shackle-wrap/hit-2"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+# hobbling-chain, version 3 (chosen by measurement, approved by the user).
+[spells.hobbling_chain.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["hobbling-chain/hit-3"], gain = 0.44, pitch = 0.05, volume_db = 0.5 },
+]
+
+# chain-haul, version 3 (chosen by measurement, approved by the user).
+[spells.chain_haul.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["chain-haul/release-3"], gain = 0.53, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.chain_haul.aura_end]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["chain-haul/aura-end-3"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+]
+
+# slagskin, version 3 (chosen by measurement, approved by the user).
+[spells.slagskin.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["slagskin/release-3"], gain = 0.57, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.slagskin.aura_end]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["slagskin/aura-end-3"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
+]
+
+# tempered-hide, version 3 (chosen by measurement, approved by the user).
+[spells.tempered_hide.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["tempered-hide/release-3"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
+]
+
+# ember-mend, version 2 (chosen by measurement, approved by the user).
+[spells.ember_mend.charge]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["ember-mend/charge-2"], gain = 0.45, volume_db = 0.5 },
+]
+
+[spells.ember_mend.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["ember-mend/hit-2"], gain = 0.24, pitch = 0.05, volume_db = 0.5 },
+]
+
+# chainvault, version 1 (chosen by measurement, approved by the user).
+[spells.chainvault.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["chainvault/release-1"], gain = 0.69, pitch = 0.04, volume_db = 0.5 },
+]
+
+# kindled-stride, version 1 (chosen by measurement, approved by the user).
+[spells.kindled_stride.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["kindled-stride/release-1"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
+]
+
+# slagburn, version 3 (chosen by measurement, approved by the user).
+[spells.slagburn.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["slagburn/hit-3"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
+]
+
+# scour, version 1 (chosen by measurement, approved by the user).
+[spells.scour.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["scour/hit-1"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+# burn-clean, version 2 (chosen by measurement, approved by the user).
+[spells.burn_clean.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["burn-clean/hit-2"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+# rescue-chain, version 1 (chosen by measurement, approved by the user).
+[spells.rescue_chain.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["rescue-chain/release-1"], gain = 0.50, pitch = 0.04, volume_db = 0.5 },
+]
+
+# hearthring, version 3 (chosen by measurement, approved by the user).
+[spells.hearthring.ground_open]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["hearthring/ground-open-3"], gain = 0.39, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.hearthring.ground_end]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["hearthring/ground-end-3"], gain = 0.17, pitch = 0.04, volume_db = 0.5 },
+]
+
+# sunwarden-swing, version 1 and 2 and 3 in turn (chosen by measurement, approved by the user).
+[swings.sunwarden.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["sunwarden-swing/hit-iron1", "sunwarden-swing/hit-iron2", "sunwarden-swing/hit-iron3"], gain = 0.50, pitch = 0.05, volume_db = 1.0 },
+]
+
+# roar-of-the-stands, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.roar_of_the_stands.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["roar-of-the-stands/release-1"], gain = 0.32, pitch = 0.03, volume_db = 0.5 },
+]
+
+# fistful-of-sand, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.fistful_of_sand.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["fistful-of-sand/hit-1"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+]
+
+# champions-guard, version 2 (the agent's pick among the well measured, approved by the user).
+[spells.champions_guard.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["champions-guard/release-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
+]
+
+# grit, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.grit.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["grit/release-1"], gain = 0.62, pitch = 0.04, volume_db = 0.5 },
+]
+
+# victors-draught, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.victors_draught.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["victors-draught/release-1"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
+]
+
+# unchained, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.unchained.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["unchained/release-1"], gain = 1.03, pitch = 0.04, volume_db = 0.5 },
+]
+
+# champions-challenge, version 1 (the agent's pick among the well measured, approved by the user).
+[spells.champions_challenge.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["champions-challenge/hit-1"], gain = 0.63, pitch = 0.04, volume_db = 0.5 },
 ]

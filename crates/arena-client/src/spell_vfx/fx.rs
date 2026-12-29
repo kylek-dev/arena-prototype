@@ -14,6 +14,7 @@
 //! along a line, a pool of point lights ([`light`]) and warps, which bend
 //! the scene behind them and so are a second mesh ([`Fx::write_warps`]).
 //! [`torn`] is a second paint for ribbons and wakes.
+pub(crate) mod chain;
 mod layers;
 #[cfg(test)]
 mod sheet_tests;
@@ -47,7 +48,10 @@ use super::fx_data::{Align, At, Blend, Direction, Emitter, Kind, Over, Paint, Sp
 use super::registry::{Body, ClipName, Registry};
 pub(crate) use layers::{Layers, build_layers, fetch};
 pub(crate) use write::{FxGeometry, Shapes, View, copy_shapes};
-use write::{look, mesh_effect, noise_origin, particle_quad, ribbon, sprite_quad, tiled, upright};
+use write::{
+    look, mesh_effect, noise_origin, particle_mesh, particle_quad, ribbon, sprite_quad, tiled,
+    upright,
+};
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
 const NONE: u16 = u16::MAX;
@@ -152,6 +156,9 @@ pub(crate) struct Ctx {
     /// A flight under way, whose line bends; `path` runs straight from its
     /// start to its head.
     pub flight: Option<Flight>,
+    /// The way its unit was dragged along the floor: what lies along the
+    /// moment's line there (`align = "path"`) lies along this instead.
+    pub drag: Option<(Vec3, Vec3)>,
     /// What its particle emitters' rates are multiplied by: 1, but more
     /// along a longer glowing blade (ADR 0150).
     pub density: f32,
@@ -194,12 +201,26 @@ pub(crate) struct Flight {
     pub arc: f32,
     /// Its head's share of the way, 0 to 1.
     pub at: f32,
+    /// Radians it comes in from the side by, low over the floor (a lash).
+    pub sweep: f32,
 }
 
 impl Flight {
     /// The point `t` of the way along it.
     pub(crate) fn point(&self, t: f32) -> Vec3 {
+        if self.sweep != 0.0 {
+            return self.swept(t, 1.0);
+        }
         self.from.lerp(self.to, t) + Vec3::Y * self.arc * (t * std::f32::consts::PI).sin()
+    }
+
+    /// `share` of the way out to a lash's head, `t` of the way round.
+    fn swept(&self, t: f32, share: f32) -> Vec3 {
+        let reach = Vec3::new(self.to.x - self.from.x, 0.0, self.to.z - self.from.z);
+        let out = (0.7 + 0.5 * t).min(1.0) * share;
+        let left = 1.0 - t;
+        let level = Quat::from_rotation_y(-self.sweep * left * (0.4 + 0.6 * left)) * reach * out;
+        Vec3::new(self.from.x + level.x, self.to.y, self.from.z + level.z)
     }
 }
 
@@ -236,6 +257,7 @@ impl Ctx {
             stature: 1.0,
             pin: None,
             flight: None,
+            drag: None,
             density: 1.0,
             fog: None,
             worn: None,
@@ -430,6 +452,17 @@ impl Particle {
     /// Where it is drawn.
     pub(crate) fn position(&self) -> Vec3 {
         self.origin + self.rel
+    }
+
+    /// Its body colour `t` of the way through its life.
+    fn colour(&self, e: &Emitter, t: f32) -> Vec3 {
+        let len = usize::from(e.colors.max(1));
+        if len == 1 {
+            return self.body[0];
+        }
+        let x = t * (len - 1) as f32;
+        let i = (x.floor() as usize).min(len - 2);
+        self.body[i].lerp(self.body[i + 1], x - i as f32)
     }
 
     /// The emitter it came from, by its number in the registry.
@@ -729,7 +762,7 @@ impl Fx {
             };
             match e.kind {
                 Kind::Particles => self.emit(registry, index, e, ctx, (t0, t1), run),
-                Kind::Sprite | Kind::Mesh | Kind::Ribbon | Kind::Light => {
+                Kind::Sprite | Kind::Mesh | Kind::Ribbon | Kind::Chain | Kind::Light => {
                     self.queue(registry, index, e, ctx, t1, run)
                 }
             }
@@ -965,13 +998,17 @@ impl Fx {
         let (right, up, forward) = ctx.frame();
         let offset =
             (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
-        let at = ctx.point(e.at, &registry.body) + offset;
+        let at = ctx.point(e.at, &registry.body) + offset + moved(e, ctx, age);
         // A ribbon's or a scar's offset moves its whole line.
-        let shift = if e.kind == Kind::Ribbon || e.align == Align::Path {
+        let shift = if matches!(e.kind, Kind::Ribbon | Kind::Chain) || e.align == Align::Path {
             offset
         } else {
             Vec3::ZERO
         };
+        let path = ctx
+            .drag
+            .filter(|_| e.align == Align::Path)
+            .unwrap_or(ctx.path);
         let draw = Draw {
             emitter: index,
             at,
@@ -981,7 +1018,7 @@ impl Fx {
                 at
             },
             forward: ctx.forward,
-            path: (ctx.path.0 + shift, ctx.path.1 + shift),
+            path: (path.0 + shift, path.1 + shift),
             flight: ctx.flight.map(|flight| Flight {
                 from: flight.from + shift,
                 to: flight.to + shift,
@@ -1007,7 +1044,7 @@ impl Fx {
             return;
         }
         let (list, cap) = match e.kind {
-            Kind::Mesh | Kind::Ribbon => (&mut self.meshes, self.caps.1),
+            Kind::Mesh | Kind::Ribbon | Kind::Chain => (&mut self.meshes, self.caps.1),
             _ => (&mut self.sprites, self.caps.0),
         };
         let cap = if self.sparing { cap * 2 / 3 } else { cap };
@@ -1036,7 +1073,10 @@ impl Fx {
             if e.blend == Blend::Warp && self.bends {
                 return None;
             }
-            let depth = at.distance_squared(view.eye);
+            let mut depth = at.distance_squared(view.eye);
+            if e.kind == Kind::Mesh && e.nearer != 0.0 {
+                depth = (depth.sqrt() - e.nearer).max(0.0).powi(2);
+            }
             match (e.on_floor(), e.covers()) {
                 (true, true) => Some((FLOOR * 2.0 + depth, id)),
                 (true, false) => Some((FLOOR + depth, id)),
@@ -1131,6 +1171,8 @@ impl Fx {
             let e = emitter(d.emitter);
             if e.kind == Kind::Ribbon {
                 ribbon(out, e, d, view, now);
+            } else if e.kind == Kind::Chain {
+                chain::draw(out, e, d, view, now);
             } else if let Some(shape) = e.mesh.and_then(|name| shapes.get(name)) {
                 mesh_effect(out, e, d, shape, view, now);
             }
@@ -1139,7 +1181,15 @@ impl Fx {
             sprite_quad(out, emitter(d.emitter), d, view);
         } else {
             let p = &self.particles[id as usize];
-            particle_quad(out, emitter(p.emitter), p, view);
+            let e = emitter(p.emitter);
+            match e.mesh {
+                None => particle_quad(out, e, p, view),
+                Some(name) => {
+                    if let Some(shape) = shapes.get(name) {
+                        particle_mesh(out, e, p, shape, view);
+                    }
+                }
+            }
         }
         if !self.bends {
             let warp = match id {
@@ -1165,6 +1215,28 @@ const TONGUES: u32 = 1 << 23;
 /// behind all that stands on it; twice for what covers the floor, so light
 /// on the floor falls over it.
 const FLOOR: f32 = 1.0e6;
+
+/// How far a mesh with a `speed` or a `gravity` has gone `age` seconds in.
+fn moved(e: &Emitter, ctx: &Ctx, age: f32) -> Vec3 {
+    if e.kind != Kind::Mesh || (e.speed[0] == 0.0 && e.gravity == 0.0) {
+        return Vec3::ZERO;
+    }
+    let (_, up, forward) = ctx.frame();
+    let way = match e.direction {
+        Direction::Up => up,
+        Direction::Down => -up,
+        Direction::Forward => forward,
+        Direction::Back => -forward,
+        Direction::Path => (ctx.path.1 - ctx.path.0).normalize_or(forward),
+        Direction::Out | Direction::In | Direction::Random => Vec3::ZERO,
+    };
+    let gone = if e.drag > 0.0 {
+        (1.0 - (-e.drag * age).exp()) / e.drag
+    } else {
+        age
+    };
+    way * e.speed[0] * gone - Vec3::Y * 0.5 * e.gravity * age * age
+}
 
 /// Moves `p` on by `dt`: gravity, drag, swirl about its origin's vertical.
 fn step(p: &mut Particle, e: &Emitter, dt: f32) {

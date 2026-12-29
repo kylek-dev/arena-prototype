@@ -24,6 +24,8 @@ ORDER = [("mask", 9), ("hood", 8), ("mantle:guard_top", 7), ("mantle:guard_low",
 HIDES = {"undershirt": ["Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms"], "trousers": ["Trunks", "Body_Knees"], "footwear": ["Body_Feet", "Body_Shins"], "vambraces": ["Body_Forearms"]}
 UNDER = [("jacket", ("undershirt", 1)), ("mantle", ("undershirt", 3)), ("mantle", ("jacket", 1)), ("vambraces", ("undershirt", 2)), ("jacket", ("trousers", 3)), ("footwear", ("trousers", 1)), ("sash", ("trousers", 2))]
 
+PIECES = "undershirt trousers footwear jacket sash vambraces wraps mask mantle".split()
+
 
 def main():
     ap = argparse.ArgumentParser()
@@ -31,7 +33,7 @@ def main():
     ap.add_argument("--least", type=float, default=1.5); ap.add_argument("--top", type=int, default=40); ap.add_argument("--pairs", default=""); ap.add_argument("--tries", help="a JSON list of follow.json's joints to compare")
     a = ap.parse_args(sys.argv[sys.argv.index("--") + 1:])
     kit = Kit("human-female")
-    worn = [p for p in "undershirt trousers footwear jacket sash vambraces wraps mask mantle".split() if p not in a.without.split(",")]
+    worn = [p for p in PIECES if p not in a.without.split(",")]
     gone = {r for p in worn for r in HIDES.get(p, [])}
     under = collections.defaultdict(set)
     for p, (t, n) in UNDER:
@@ -147,4 +149,5 @@ def main():
         print(f"{n} > {m}: {w[0] * 1000:.1f} mm, {w[4]} v, {w[1]}@{w[2]:.2f} at {w[3].x:.2f} {w[3].y:.2f} {w[3].z:.2f} | " + ", ".join(f"{c.split('/')[-1]} {d}" for c, d in w[5].most_common(5)))
 
 
-main()
+if __name__ == "__main__":
+    main()

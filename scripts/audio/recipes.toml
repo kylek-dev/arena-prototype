@@ -444,6 +444,18 @@ take = "library-pieces/slice/hit-5.wav"
 [sounds."nightblade-swing/slice-6"]
 take = "library-pieces/slice/hit-6.wav"
 
+# Every parry: three bites of steel on steel, in turn, layered from licensed
+# recordings only (Sonniss GDC 2026) by mix_parry.py beside the takes. Not yet
+# heard by the user.
+[sounds."parries/hit-1"]
+take = "library-pieces/parry/hit-1.wav"
+
+[sounds."parries/hit-2"]
+take = "library-pieces/parry/hit-2.wav"
+
+[sounds."parries/hit-3"]
+take = "library-pieces/parry/hit-3.wav"
+
 # Every interrupt, as it is cast: air pulled in hard, then shut dead, number 1
 # of three, the user's pick of 2026-12-20.
 [sounds."interrupts/release-shut"]
@@ -453,3 +465,289 @@ blend = [
   { take = "interrupt-common/redo/suck-4.mp3", lead_ms = 8, at_ms = 190, gain = 1.0 },
   { take = "interrupt-common/redo/shut.mp3", lead_ms = 8, at_ms = 190, gain = 0.5 },
 ]
+
+# sweeping-cut: version 1, chosen by measurement, approved by the user.
+[sounds."sweeping-cut/hit-1"]
+take = "sweeping-cut/hit-1.mp3"
+onset = true
+
+# crowd-pleaser: version 3, chosen by measurement, approved by the user.
+[sounds."crowd-pleaser/hit-3"]
+take = "crowd-pleaser/hit-3.mp3"
+onset = true
+
+# millwheel: version 2, the agent's pick among the well measured, approved by the user.
+[sounds."millwheel/hit-2"]
+take = "millwheel/hit-2.mp3"
+onset = true
+
+# decapitate: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."decapitate/hit-1"]
+take = "decapitate/hit-1.mp3"
+onset = true
+
+# pommel-crack: version 2, chosen by measurement, approved by the user.
+[sounds."pommel-crack/hit-2"]
+take = "pommel-crack/hit-2.mp3"
+onset = true
+
+# skull-ringer: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."skull-ringer/hit-1"]
+take = "skull-ringer/hit-1.mp3"
+onset = true
+
+# heel-cutter: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."heel-cutter/hit-1"]
+take = "heel-cutter/hit-1.mp3"
+onset = true
+
+# broadside: version 3, chosen by measurement, approved by the user.
+[sounds."broadside/release-3"]
+take = "broadside/release-3.mp3"
+onset = true
+
+# headlong: version 3, the agent's pick among the well measured, approved by the user.
+[sounds."headlong/release-3"]
+take = "headlong/release-3.mp3"
+onset = true
+
+# vaulting-strike: version 1, chosen by measurement, approved by the user.
+[sounds."vaulting-strike/release-1"]
+take = "vaulting-strike/release-1.mp3"
+onset = true
+
+[sounds."vaulting-strike/ground-end-1"]
+take = "vaulting-strike/ground-end-1.mp3"
+onset = true
+
+# serrated-draw: version 2, the agent's pick among the well measured, approved by the user.
+[sounds."serrated-draw/hit-2"]
+take = "serrated-draw/hit-2.mp3"
+onset = true
+
+# guardbreaker: version 2, chosen by measurement, approved by the user.
+[sounds."guardbreaker/hit-2"]
+take = "guardbreaker/hit-2.mp3"
+onset = true
+
+# gladiator-swing: version 1, chosen by measurement, approved by the user.
+[sounds."gladiator-swing/hit-1"]
+take = "gladiator-swing/hit-1.mp3"
+onset = true
+level = 1.000
+
+# gladiator-swing: version 2, chosen by measurement, approved by the user.
+[sounds."gladiator-swing/hit-2"]
+take = "gladiator-swing/hit-2.mp3"
+onset = true
+level = 0.863
+
+# gladiator-swing: version 3, chosen by measurement, approved by the user.
+[sounds."gladiator-swing/hit-3"]
+take = "gladiator-swing/hit-3.mp3"
+onset = true
+level = 0.548
+
+# anvil-blow: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."anvil-blow/hit-iron"]
+blend = [
+  { take = "anvil-blow/hit-1.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-6.wav", lead_ms = 12, gain = 0.55 },
+]
+
+# chainsweep: version 3, chosen by measurement, approved by the user.
+[sounds."chainsweep/release-3"]
+take = "chainsweep/release-3.mp3"
+onset = true
+
+[sounds."chainsweep/hit-3"]
+take = "chainsweep/hit-3.mp3"
+onset = true
+
+# searbrand: version 3, chosen by measurement, approved by the user.
+[sounds."searbrand/hit-3"]
+take = "searbrand/hit-3.mp3"
+onset = true
+
+# molten-vigil: version 3, chosen by measurement, approved by the user.
+[sounds."molten-vigil/release-3"]
+take = "molten-vigil/release-3.mp3"
+onset = true
+
+# crucible-blow: version 1, chosen by measurement, approved by the user.
+[sounds."crucible-blow/hit-iron"]
+blend = [
+  { take = "crucible-blow/hit-1.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-10.wav", lead_ms = 12, gain = 0.6 },
+]
+
+# sundown: version 1, chosen by measurement, approved by the user.
+[sounds."sundown/hit-iron"]
+blend = [
+  { take = "sundown/hit-1.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-11.wav", lead_ms = 12, gain = 0.6 },
+]
+
+# chainbite: version 2, chosen by measurement, approved by the user.
+[sounds."chainbite/release-2"]
+take = "chainbite/release-2.mp3"
+onset = true
+
+# anvilfall: version 2, chosen by measurement, approved by the user.
+[sounds."anvilfall/hit-iron"]
+blend = [
+  { take = "anvilfall/hit-2.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-13.wav", lead_ms = 12, gain = 0.6 },
+]
+
+[sounds."anvilfall/aura-end-2"]
+take = "anvilfall/aura-end-2.mp3"
+onset = true
+
+# kiln-flash: version 1, chosen by measurement, approved by the user.
+[sounds."kiln-flash/charge-1"]
+take = "kiln-flash/charge-1.mp3"
+keep_ms = 430
+skip_ms = 30
+swell = [0.25, 1.0]
+
+[sounds."kiln-flash/release-1"]
+take = "kiln-flash/release-1.mp3"
+onset = true
+
+# shackle-wrap: version 2, chosen by measurement, approved by the user.
+[sounds."shackle-wrap/hit-2"]
+take = "shackle-wrap/hit-2.mp3"
+onset = true
+
+# hobbling-chain: version 3, chosen by measurement, approved by the user.
+[sounds."hobbling-chain/hit-3"]
+take = "hobbling-chain/hit-3.mp3"
+onset = true
+
+# chain-haul: version 3, chosen by measurement, approved by the user.
+[sounds."chain-haul/release-3"]
+take = "chain-haul/release-3.mp3"
+onset = true
+
+[sounds."chain-haul/aura-end-3"]
+take = "chain-haul/aura-end-3.mp3"
+onset = true
+
+# slagskin: version 3, chosen by measurement, approved by the user.
+[sounds."slagskin/release-3"]
+take = "slagskin/release-3.mp3"
+onset = true
+
+[sounds."slagskin/aura-end-3"]
+take = "slagskin/aura-end-3.mp3"
+onset = true
+
+# tempered-hide: version 3, chosen by measurement, approved by the user.
+[sounds."tempered-hide/release-3"]
+take = "tempered-hide/release-3.mp3"
+onset = true
+
+# ember-mend: version 2, chosen by measurement, approved by the user.
+[sounds."ember-mend/charge-2"]
+take = "ember-mend/charge-2.mp3"
+keep_ms = 1500
+swell = [0.25, 1.0]
+
+[sounds."ember-mend/hit-2"]
+take = "ember-mend/hit-2.mp3"
+onset = true
+
+# chainvault: version 1, chosen by measurement, approved by the user.
+[sounds."chainvault/release-1"]
+take = "chainvault/release-1.mp3"
+onset = true
+
+# kindled-stride: version 1, chosen by measurement, approved by the user.
+[sounds."kindled-stride/release-1"]
+take = "kindled-stride/release-1.mp3"
+onset = true
+
+# slagburn: version 3, chosen by measurement, approved by the user.
+[sounds."slagburn/hit-3"]
+take = "slagburn/hit-3.mp3"
+onset = true
+
+# scour: version 1, chosen by measurement, approved by the user.
+[sounds."scour/hit-1"]
+take = "scour/hit-1.mp3"
+onset = true
+
+# burn-clean: version 2, chosen by measurement, approved by the user.
+[sounds."burn-clean/hit-2"]
+take = "burn-clean/hit-2.mp3"
+onset = true
+
+# rescue-chain: version 1, chosen by measurement, approved by the user.
+[sounds."rescue-chain/release-1"]
+take = "rescue-chain/release-1.mp3"
+onset = true
+
+# hearthring: version 3, chosen by measurement, approved by the user.
+[sounds."hearthring/ground-open-3"]
+take = "hearthring/ground-open-3.mp3"
+
+[sounds."hearthring/ground-end-3"]
+take = "hearthring/ground-end-3.mp3"
+onset = true
+
+# sunwarden-swing: version 1, chosen by measurement, approved by the user.
+[sounds."sunwarden-swing/hit-iron1"]
+blend = [
+  { take = "sunwarden-swing/hit-1.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-6.wav", lead_ms = 12, gain = 0.7 },
+]
+
+# sunwarden-swing: version 2, chosen by measurement, approved by the user.
+[sounds."sunwarden-swing/hit-iron2"]
+blend = [
+  { take = "sunwarden-swing/hit-2.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-10.wav", lead_ms = 12, gain = 0.7 },
+]
+
+# sunwarden-swing: version 3, chosen by measurement, approved by the user.
+[sounds."sunwarden-swing/hit-iron3"]
+blend = [
+  { take = "sunwarden-swing/hit-3.mp3", lead_ms = 12, gain = 1.0 },
+  { take = "library-pieces/swinghit-13.wav", lead_ms = 12, gain = 0.7 },
+]
+
+# roar-of-the-stands: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."roar-of-the-stands/release-1"]
+take = "roar-of-the-stands/release-1.mp3"
+onset = true
+
+# fistful-of-sand: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."fistful-of-sand/hit-1"]
+take = "fistful-of-sand/hit-1.mp3"
+onset = true
+
+# champions-guard: version 2, the agent's pick among the well measured, approved by the user.
+[sounds."champions-guard/release-2"]
+take = "champions-guard/release-2.mp3"
+onset = true
+
+# grit: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."grit/release-1"]
+take = "grit/release-1.mp3"
+onset = true
+
+# victors-draught: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."victors-draught/release-1"]
+take = "victors-draught/release-1.mp3"
+onset = true
+
+# unchained: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."unchained/release-1"]
+take = "unchained/release-1.mp3"
+onset = true
+
+# champions-challenge: version 1, the agent's pick among the well measured, approved by the user.
+[sounds."champions-challenge/hit-1"]
+take = "champions-challenge/hit-1.mp3"
+onset = true

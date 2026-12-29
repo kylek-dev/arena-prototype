@@ -49,6 +49,14 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Gladiator
 
+Built 2026-12-28 as the last column says (`assets/data/visuals/gladiator/`).
+Since then no layer of it turns with the camera (ADR 0221): wounds lie on the
+body, cuts and furrows stand in the world. That rework waits for the user's look.
+The user approved all 19, looks and sounds, the same day, and asked for
+changes to Champion's Guard, Grit and Victor's Draught; those are built and
+wait for the user's look. "Draws today"
+is what each drew before.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Sweeping Cut | 1,800; +15 resource | swept arc 170° | blood and torn cloth leave the victim along the cut; no arc |
@@ -63,6 +71,13 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 | Vaulting Strike | leaps; the landing deals 1,200 during Roar of the Stands | trail | a kick of dust at take-off, a crater of slabs at the landing |
 | Serrated Draw | 1,200, healing -35% for 10 s | swept arc 130° overhead | a ragged wound with torn lips that stays open and wet |
 | Guardbreaker | breaks shields, purges, 1,800 | swept arc 140° overhead | the shield itself shatters off the victim in plates; a dull thud when there is none |
+| Roar of the Stands | 12 s: +20% damage, Momentum gains doubled, Vaulting Strike's landing hurts | gold burst; 12 motes round the body | the stands stamping: dust and grit jump off the floor round the feet on each beat, petals thrown down |
+| Fistful of Sand | enemy within 5 m incapacitated (blinded) 3 s, broken by damage | an orb thrown; 6 motes at the face | a ragged spray of grit from hand to eyes; it cakes the face and runs down it until the blindness ends |
+| Champion's Guard | 6 s: parries weapon blows from the front 180°, other damage -30%, +10 Momentum a parry | two glints circling the chest | a half circle of floor broken in front, left where it broke; sparks off the blade on the side it guards, turning with it; steel on steel, seen and heard, at each parry |
+| Grit | 6 s: damage taken -30%, +5 Momentum a hit taken | 4 grey motes | feet set; pale grey stone caked on body and armor in a cracked crust, lighter than the floor, shedding, broken off at the end |
+| Victor's Draught | heals 2,100, then 262 a second for 8 s | gold burst; 3 rising motes | a gilt cup raised overhead and emptied, pale ale splashing, the cup broken on the floor; a gust of steam with each second's healing; nothing red |
+| Unchained | removes roots and slows, immune to them and +30% speed for 5 s | 5 pale motes at the feet | irons burst off the ankles and are left lying; dust kicked off the heels while it runs free |
+| Champion's Challenge | enemy within 20 m deals -30% to all but the Gladiator for 6 s; its hits on them give +5 Momentum | an ember mark turning over the head | a gauntlet thrown at its feet, a greatsword hung point down over its head for as long as it is called out |
 
 ## Necromancer
 
@@ -74,6 +89,11 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 | Ashen Flight | dashes 14 m, frees from controls | trail | the body falls to ash and gathers again; the broken control stays behind in it |
 
 ## Nightblade
+
+2026-12-29: every layer that turned with the camera is rebuilt to stand in the world
+([ADR 0221](../docs/decisions/0221-effects-stand-in-the-world.md)); the looks, times and colors are meant
+to be the same. Wounds lie in the body, blades, slab, stones and moon are solid, ink is soft
+billows with wide tongues. Pending the user's look. "Draws today" below is how each began.
 
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
@@ -105,6 +125,10 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Riftcaller
 
+2026-12-29: every layer that turned with the camera is rebuilt to stand in the world
+([ADR 0221](../docs/decisions/0221-effects-stand-in-the-world.md)); looks, times, colors and sizes are
+meant to be the same. Rips stand, bent air and fire are round, glass flies. Pending the user's look.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Rift Bolt | 2,100; +15 Flux | projectile 2×ribbon-energy/ribbon-fire; impact 1×ribbon-fire; impact rift-cut | keep: approved kit; the tears are the class's matter, not blades |
@@ -126,6 +150,14 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 
 ## Sunwarden
 
+Built 2026-12-28 as the last column says (`assets/data/visuals/sunwarden/`)
+and approved by the user that day; the last three, added after it, wait for
+their look. "Draws today" is what each drew before.
+
+Redone 2026-12-29 so that no layer turns with the camera (ADR 0221): burns are
+in the body's skin (`pattern = "burn"`), flashes are sparks, and smoke and
+dust are small clouds. What each shows is unchanged; waits for the user's look.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Anvil Blow | 1,500; +20 resource | swept arc 110° | a hammer-face dent of heat on the victim that cools from white to black |
@@ -138,6 +170,9 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 | Chainvault | pulls the caster to a unit | trail | the same chain, the caster at its moving end |
 | Slagburn | 300 every 2 s for 12 s, healing -30% | swept arc 80° | slag stuck to the body, dripping, flaring at each tick |
 | Rescue Chain | pulls an ally, who takes -20% for 4 s | trail | the chain round the ally's waist, then lying over them as the guard |
+| Chainbite | interrupts, locks the school 3 s | thrown shard | the chain's hot end snapped at the throat and gone; the stopped cast breaks |
+| Shackle Wrap | disarms 2.5 s | thrown shard | the chain wound up the weapon arm, its weight hanging from it |
+| Hobbling Chain | 600; slow 50% for 6 s | thrown shard | a loop on one ankle, the rest dragging behind the heel |
 
 ## Tidesinger
 

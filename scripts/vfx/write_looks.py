@@ -9,7 +9,7 @@ it may be new. Without it, the one the group is in already.
 
 A look has some fifteen emitters of ten fields each, and several passes are
 normal, so they are tuned in Python and written out. SOURCE is run with the
-helpers P, S, M, R and I (particles, sprite, mesh, ribbon, light) and sets
+helpers P, S, M, R, I and C (particles, sprite, mesh, ribbon, light, chain) and sets
 
     GROUP = 'Nightblade blades'       # the block's name in its file
     LOOKS['twinfang-cut'] = look(
@@ -165,7 +165,7 @@ def main():
     parser.add_argument('--dry-run', action='store_true')
     args = parser.parse_args()
     space = {'P': helper('particles'), 'S': helper('sprite'), 'M': helper('mesh'),
-             'R': helper('ribbon'), 'I': helper('light'), 'look': look, 'LOOKS': {}}
+             'R': helper('ribbon'), 'I': helper('light'), 'C': helper('chain'), 'look': look, 'LOOKS': {}}
     exec(compile(args.source.read_text(), str(args.source), 'exec'), space)
     looks, group = space['LOOKS'], space.get('GROUP')
     if not looks or not group:

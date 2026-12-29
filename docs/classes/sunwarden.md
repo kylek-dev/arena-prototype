@@ -40,17 +40,17 @@ with the faster recipe (2026-12-13). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof that every active ability is used in 1v1 and 2v2 against the
   Nightblade. The class is playable.
-- **Looks and clips** (step e): every ability, both passives and the
-  hammer swings draw a look of their own in
-  [`assets/data/visuals/sunwarden.toml`](../../assets/data/visuals/sunwarden.toml) (hot-iron
-  hammer arcs, cold-iron chain throws with an orange edge, white-heat and
-  gold Radiant arts, a molten glow for Molten Vigil, Sun Tithe's thread
-  to the shielded ally, White Heat's white hammer glow); hammer blows and
+- **Looks and clips** (step e, redone 2026-12-28): every ability, both
+  passives and the hammer swings draw a look of their own in
+  `assets/data/visuals/sunwarden/`; see [Looks](#looks). Hammer blows and
   chain throws play the Attack clip, Radiant self arts and heals the Cast
-  clip ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)).
-  No hammer or chain model exists yet, so the Sunwarden goes empty-handed;
-  its missing clips are listed in [ART-PRODUCTION.md](../ART-PRODUCTION.md).
+  clip ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md));
+  the missing clips are listed in [ART-PRODUCTION.md](../ART-PRODUCTION.md).
   Pending human review.
+- **Sounds** (2026-12-28): every ability and the hammer's hit, planned in
+  `scripts/audio/plans/sunwarden.toml`
+  ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement,
+  then approved by the user.
 - **Tooltips and guide** (step f): every ability's tooltip is a template
   filled from the data, its numbers included (five placeholders added for
   Sun Tithe's proc and Molten Vigil's splash,
@@ -69,9 +69,54 @@ with the faster recipe (2026-12-13). What is implemented:
   the style brief ([assets/provenance/icons-sunwarden.md](../../assets/provenance/icons-sunwarden.md), Sunwarden
   icons). Pending human review.
 
-Not built: a hammer and chain model (the Sunwarden is empty-handed) and
-its own clips, and a few words that stay without a number (see Open
-questions).
+Not built: clips of its own, and a few words that stay without a number (see
+Open questions). The hammer is a model since 2026-12-27; the chain is drawn by
+the effects, only while an ability uses it.
+
+## Looks
+
+Iron, slag, chain and buried sunlight: heat that cools from white to black,
+smoke and links. No cross, no clean beam, no sweep along the hammer.
+
+| File | Looks |
+|---|---|
+| `hammer.toml` | Anvil Blow, Searbrand, Crucible Blow, Sundown |
+| `slag.toml` | Anvilfall, Slagburn |
+| `chain.toml` | Chainsweep, Chain Haul, Chainvault, Rescue Chain, Chainbite, Shackle Wrap, Hobbling Chain |
+| `arts.toml` | the other abilities, the passives and the swings, unchanged |
+
+The chain is an emitter of real links between the two bodies
+([ADR 0220](../decisions/0220-links-of-iron.md)). What each does shows in where
+it takes hold and what stays: Chainbite the throat, nothing; Shackle Wrap the
+weapon arm, wound; Hobbling Chain one ankle, dragging.
+
+Nothing in them turns with the camera
+([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what burns is
+burnt into the body's skin or armor, as a hammer's face (Anvil Blow), a sun
+(Searbrand), a soft place that sags (Crucible Blow), slag all round (Slagburn)
+or a light that sinks from head to soles (Sundown).
+
+What they cost a frame, timed on 2026-12-28 with `arena-proclab --vfx-lab
+sundering-lance --bench` (1920x1080, an RTX 3070 Ti through WSL's OpenGL),
+against nobody casting: six fighters at once under Rescue Chain's links add
+0.8 ms to the game's own work, 0.4 ms to the renderer's and 0.4 ms to the
+card's. The pulls were not timed.
+
+Timed on 2026-12-29 with all layers standing in the world, while other work ran
+on the computer: the mean of three runs each, before and after. Six fighters
+are struck at once, every 1.5 s for a blow (scenes added to the benchmark for
+this and not kept). Milliseconds a frame more than with nobody casting:
+
+| Six at once | Game's own work | Renderer | Card |
+|---|---|---|---|
+| Anvil Blow | 0.1, now 0.2 | 0, now 0.3 | 0, now 0.2 |
+| Searbrand | 0.2, now 0.5 | 0.2, now 0.7 | 0.2, now 0.4 |
+| Crucible Blow | 0, now 0.3 | -0.1, now 0.3 | 0.2, now 0.4 |
+| Slagburn | 0.5, now 0.7 | 0.2, now 0.6 | 0.2, now 0.3 |
+| Sundown | 0.2, now 0.5 | 0.1, now 1.7 | 0.5, now 1.0 |
+
+Sundown costs the most because its light lies on every part of the body. It is
+a finisher on one enemy, for 1.2 s; six at once is the worst there can be.
 
 ## Identity
 

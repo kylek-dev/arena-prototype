@@ -1,0 +1,1431 @@
+# >>> Sunwarden chain
+
+# Chainsweep: the chain comes round low, dragging sparks and grit over the
+# floor, and catches the target by the ankles.
+[fx.chainsweep]
+role = "damage"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+projectile = { emit = ["sweep-chain", "sweep-drag", "sweep-grit"], speed = 14.0, max_flight_ms = 280, sweep = 120.0 }
+impact = { emit = ["sweep-catch", "sweep-slack", "sweep-snap", "sweep-sparks", "sweep-dust"], duration_ms = 700, shake = 0.08 }
+
+# It lashes in from the right along the floor, hot where it drags.
+[emitters.sweep-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [0.3, 0.3]
+size = [0.2]
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.7, 0.95], heated = 1.0 }
+
+[emitters.sweep-drag]
+kind = "particles"
+sprite = "spark-streak"
+burst = 0
+shape = "sphere"
+radius = 0.1
+direction = "up"
+cone = 70.0
+life = [0.25, 0.55]
+speed = [1.0, 3.2]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+rate = 130
+
+[emitters.sweep-grit]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 0
+shape = "sphere"
+radius = 0.12
+direction = "up"
+offset = [0, 0.08, 0]
+life = [0.4, 0.75]
+speed = [0.3, 1.1]
+drag = 3.5
+size = [0.22, 0.56]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+rate = 56
+cone = 70.0
+
+# Caught: two turns snap tight round the ankles, then drop.
+[emitters.sweep-catch]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+at = "feet"
+offset = [0, 0.2, 0]
+life = [0.75, 0.75]
+size = [0.15, 0.1, 0.1, 0.11]
+radius = 0.31
+arc = 720.0
+tilt = 12.0
+turn = 0.4
+wobble = 0.09
+alpha = [1, 1, 1, 0.8]
+brightness = [6.0]
+dissolve = [0, 0, 0.1, 1]
+chain = { heat = [0.65, 0.55, 0.3, 0] }
+
+[emitters.sweep-slack]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, -0.95, 0]
+life = [0.6, 0.6]
+size = [0.2]
+wobble = 0.5
+wobble_speed = 2.0
+alpha = [1, 1, 0.8]
+brightness = [6.0]
+dissolve = [0, 0.1, 1]
+chain = { sag = [0.4, 1.0], heat = [0.8, 0.3, 0], heated = 0.7 }
+
+[emitters.sweep-snap]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+offset = [0, 0.18, -0.1]
+burst = 10
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [4.0, 9.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.15, 0.06]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
+
+[emitters.sweep-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 12
+shape = "ring"
+radius = 0.25
+direction = "up"
+cone = 70.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.15, 0]
+
+[emitters.sweep-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 10
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [1.0, 2.2]
+drag = 3.5
+size = [0.22, 0.56]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+
+# Chain Haul: the chain itself. It flies out of the hand, hooks in the chest
+# and goes taut; the victim is dragged in along it, heels plowing the floor,
+# and stands staked by the ankles while the root holds.
+[fx.chain-haul]
+role = "control"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["haul-chain", "haul-bite", "haul-sparks", "haul-furrow", "haul-plow", "haul-grit"], duration_ms = 1250 }
+impact = { emit = ["haul-stake", "haul-clink"], duration_ms = 700, shake = 0.16 }
+aura = { emit = ["haul-wind", "haul-ring", "haul-mark"] }
+aura_end = { emit = ["haul-drop", "haul-puff"], duration_ms = 700 }
+
+# The chain: thrown, taut, then slack, and let go link by link.
+[emitters.haul-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [1.25, 1.25]
+size = [0.24]
+alpha = [1, 1, 1, 0.9]
+brightness = [6.0]
+dissolve = [0, 0, 0, 1]
+wobble = 0.12
+wobble_speed = 9.0
+chain = { sag = [0, 0.04, 0.7, 1.1], heat = [1.0, 0.8, 0.35, 0], heated = 1.2, throw_ms = 70, hook = true }
+
+[emitters.haul-bite]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+offset = [0, 0, -0.2]
+burst = 14
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [4.0, 9.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.2, 0.08]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
+delay_ms = 60
+
+[emitters.haul-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 12
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+delay_ms = 60
+
+[emitters.haul-furrow]
+kind = "sprite"
+sprite = "ribbon-ink"
+blend = "alpha"
+align = "path"
+offset = [0, 0.03, 0]
+life = [1.25, 1.25]
+size = [0.6]
+uv_metres = 2.2
+color = ["obsidian-2"]
+hot = "obsidian-7"
+brightness = [1]
+alpha = [1, 1, 0.9, 0]
+dissolve = [0.3, 0.3, 0.4, 0.7]
+
+[emitters.haul-plow]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 0
+shape = "ring"
+radius = 0.2
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.6, 1.8]
+drag = 3.5
+size = [0.22, 0.56]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+delay_ms = 50
+rate = 115
+emit_ms = 280
+
+[emitters.haul-grit]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.1, 0]
+delay_ms = 50
+rate = 26
+emit_ms = 280
+shape = "sphere"
+radius = 0.2
+direction = "up"
+cone = 60.0
+life = [0.35, 0.55]
+speed = [1.0, 2.6]
+gravity = 10.0
+spin = [-4, 4]
+size = [0.24, 0.2]
+size_jitter = 0.5
+color = ["obsidian-3"]
+hot = "obsidian-10"
+brightness = [1]
+alpha = [1, 1, 0]
+
+# Hauled in: the feet are staked.
+[emitters.haul-stake]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 20
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [1.4, 2.8]
+drag = 3.5
+size = [0.24, 0.58]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+
+[emitters.haul-clink]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 9
+shape = "ring"
+radius = 0.3
+direction = "up"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.15, 0]
+
+# The root: chain wound tight round the ankles and pegged out.
+[emitters.haul-wind]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+at = "feet"
+offset = [0, 0.17, 0]
+life = [2.4, 2.4]
+size = [0.14]
+radius = 0.24
+arc = 720.0
+tilt = 11.0
+wobble = 0.07
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.36, 0.24, 0.36] }
+
+[emitters.haul-ring]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+at = "feet"
+offset = [0.12, 0.06, 0.1]
+life = [2.4, 2.4]
+size = [0.16]
+radius = 0.42
+arc = 250.0
+phase = 0.3
+tilt = 0.0
+wobble = 0.22
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.2, 0.08, 0.2] }
+
+[emitters.haul-mark]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+life = [5, 5]
+size = [1.5]
+color = ["obsidian-3"]
+hot = "obsidian-9"
+brightness = [1]
+alpha = [0.9]
+
+# The links drop.
+[emitters.haul-drop]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+at = "feet"
+offset = [0, 0.12, 0]
+life = [0.6, 0.6]
+size = [0.15, 0.2, 0.24]
+radius = 0.3
+arc = 700.0
+tilt = 0.0
+alpha = [1, 1, 0]
+brightness = [2.0]
+dissolve = [0.1, 0.5, 1]
+chain = { heat = [0.2, 0] }
+
+[emitters.haul-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 5
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.6, 1.4]
+drag = 3.5
+size = [0.25, 0.7]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+
+# Chainvault: the same chain the other way about: hooked in the target, and
+# the caster is what it pulls, at its moving end, in over the floor behind a
+# streak of grit.
+[fx.chainvault]
+role = "mobility"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["vault-chain", "vault-kick", "vault-skid", "vault-scrape", "vault-sparks", "vault-land", "vault-strike"], duration_ms = 800 }
+
+# Thrown, taut the whole way in, and dropped on landing.
+[emitters.vault-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [0.8, 0.8]
+size = [0.24]
+alpha = [1, 1, 1, 0.8]
+brightness = [5.0]
+dissolve = [0, 0, 0.1, 1]
+wobble = 0.1
+wobble_speed = 11.0
+chain = { sag = [0, 0.03, 0.2, 0.8], heat = [1.0, 0.8, 0.4, 0], heated = 1.6, throw_ms = 60, hook = true }
+
+[emitters.vault-kick]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 17
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [1.0, 2.4]
+drag = 3.5
+size = [0.24, 0.58]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+pin = true
+
+[emitters.vault-skid]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 0
+shape = "ring"
+radius = 0.18
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.4, 1.3]
+drag = 3.5
+size = [0.22, 0.56]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+rate = 90
+emit_ms = 400
+
+[emitters.vault-scrape]
+kind = "sprite"
+sprite = "ribbon-ink"
+blend = "alpha"
+align = "path"
+offset = [0, 0.03, 0]
+life = [0.8, 0.8]
+size = [0.42]
+uv_metres = 2.2
+color = ["obsidian-2"]
+hot = "obsidian-7"
+brightness = [1]
+alpha = [0.8, 0.8, 0.6, 0]
+
+[emitters.vault-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 0
+shape = "sphere"
+radius = 0.1
+direction = "up"
+cone = 70.0
+life = [0.22, 0.5]
+speed = [0.8, 2.6]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.08, 0]
+rate = 80
+emit_ms = 400
+
+[emitters.vault-land]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 23
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [1.8, 3.4]
+drag = 3.5
+size = [0.24, 0.58]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.48, 0]
+delay_ms = 390
+
+[emitters.vault-strike]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 12
+shape = "ring"
+radius = 0.3
+direction = "up"
+cone = 65.0
+life = [0.22, 0.5]
+speed = [2.0, 5.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.12, 0]
+delay_ms = 390
+
+# Rescue Chain: the chain goes round an ally's waist and brings them in;
+# then it lies over them, crossed on the chest, loose cold iron, as the
+# guard they have for the 4 s.
+[fx.rescue-chain]
+role = "defensive"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["rescue-chain", "rescue-slide", "rescue-sparks"], duration_ms = 900 }
+aura = { emit = ["rescue-waist", "rescue-left", "rescue-right", "rescue-motes", "rescue-light"] }
+aura_end = { emit = ["rescue-fall", "rescue-clink"], duration_ms = 700 }
+
+# Out, round the waist, and in.
+[emitters.rescue-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [0.9, 0.9]
+size = [0.24]
+alpha = [1, 1, 1, 0.9]
+brightness = [4.0]
+dissolve = [0, 0, 0.05, 1]
+wobble = 0.1
+wobble_speed = 8.0
+chain = { sag = [0, 0.06, 0.35, 0.9], heat = [0.8, 0.6, 0.3, 0], heated = 1.6, throw_ms = 70 }
+
+[emitters.rescue-slide]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 0
+shape = "ring"
+radius = 0.2
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.4, 1.2]
+drag = 3.5
+size = [0.3, 0.7]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+delay_ms = 60
+rate = 36
+emit_ms = 360
+
+[emitters.rescue-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+burst = 7
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [1.2, 2.8]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, -0.15, 0]
+delay_ms = 60
+
+# The guard: one turn at the waist and two across the chest, creeping.
+[emitters.rescue-waist]
+kind = "chain"
+sprite = "noise"
+at = "chest"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "gold-2"
+offset = [0, -0.26, 0]
+life = [3, 3]
+size = [0.17]
+radius = 0.31
+arc = 400.0
+tilt = 9.0
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.05, 0.14, 0.05] }
+
+[emitters.rescue-left]
+kind = "chain"
+sprite = "noise"
+at = "chest"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "gold-2"
+offset = [0, 0.05, 0]
+life = [3, 3]
+size = [0.17]
+radius = 0.38
+arc = 360.0
+tilt = 34.0
+turn = 0.05
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.12, 0.04, 0.12] }
+
+[emitters.rescue-right]
+kind = "chain"
+sprite = "noise"
+at = "chest"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "gold-2"
+offset = [0, 0.05, 0]
+life = [3, 3]
+size = [0.17]
+radius = 0.4
+arc = 360.0
+tilt = -34.0
+turn = -0.05
+phase = 0.4
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.04, 0.12, 0.04] }
+
+[emitters.rescue-motes]
+kind = "particles"
+sprite = "spark"
+at = "chest"
+rate = 4
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 30.0
+life = [0.6, 1.1]
+speed = [0.2, 0.6]
+size = [0.045, 0.015]
+size_jitter = 0.6
+color = ["gold-3", "gold-2"]
+hot = "gold-6"
+brightness = [6, 2]
+cover = 0.3
+
+[emitters.rescue-light]
+kind = "light"
+at = "chest"
+offset = [0, 0.1, 0.8]
+life = [3, 3]
+size = [2.8]
+color = ["gold-2"]
+brightness = [0.06, 0.1, 0.06]
+
+# It slides off and is gone.
+[emitters.rescue-fall]
+kind = "chain"
+sprite = "noise"
+at = "chest"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, -0.3, 0]
+life = [0.6, 0.6]
+size = [0.16, 0.2, 0.24]
+radius = 0.28
+arc = 700.0
+tilt = 6.0
+alpha = [1, 1, 0]
+brightness = [2.0]
+dissolve = [0.1, 0.5, 1]
+chain = { heat = [0.4, 0] }
+
+[emitters.rescue-clink]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 6
+shape = "ring"
+radius = 0.3
+direction = "up"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [0.8, 2.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, 0.1, 0]
+delay_ms = 250
+
+# Chainbite: the thin end of the chain, white-hot, snapped at the throat and
+# let go at once. Where it stops a cast the words break: light torn out of
+# the mouth and hands, and a choke of smoke. Nothing stays on the body.
+[fx.chainbite]
+role = "control"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["bite-chain", "bite-spit"], duration_ms = 420, to = "head" }
+impact = { emit = ["bite-snap", "bite-teeth", "bite-sparks", "bite-torn", "bite-choke", "bite-light"], duration_ms = 700, shake = 0.12, hit_pause_ms = 40 }
+
+# The snap: taut, hot along half its length, and gone.
+[emitters.bite-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, -0.2, 0]
+life = [0.42, 0.42]
+size = [0.17]
+alpha = [1, 1, 1, 0.8]
+brightness = [7.0]
+dissolve = [0, 0, 0.35, 1]
+wobble = 0.16
+wobble_speed = 16.0
+chain = { sag = [0, 0, 0.25, 0.6], heat = [1.0, 0.95, 0.5, 0], heated = 2.6, throw_ms = 55, hook = true }
+
+[emitters.bite-spit]
+kind = "particles"
+sprite = "spark-streak"
+at = "to"
+burst = 5
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [1.4, 3.2]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, -0.2, 0]
+delay_ms = 50
+
+# The bite, only when it stops a cast.
+[emitters.bite-snap]
+kind = "particles"
+sprite = "spark-streak"
+at = "head"
+offset = [0, -0.2, -0.14]
+burst = 20
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [5.0, 11.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.2, 0.08]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
+
+[emitters.bite-teeth]
+kind = "particles"
+sprite = "shard"
+blend = "alpha"
+at = "head"
+offset = [0, -0.2, -0.1]
+burst = 8
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 80.0
+life = [0.3, 0.55]
+speed = [1.6, 3.6]
+gravity = 9.0
+spin = [-9.0, 9.0]
+size = [0.2, 0.14]
+size_jitter = 0.5
+color = ["obsidian-6"]
+hot = "gold-2"
+brightness = [6.0, 1.0]
+alpha = [1, 1, 0]
+
+[emitters.bite-sparks]
+kind = "particles"
+sprite = "spark-streak"
+at = "head"
+burst = 14
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [2.4, 6.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0, -0.2, -0.15]
+
+[emitters.bite-torn]
+kind = "particles"
+sprite = "wisp"
+at = "hand"
+burst = 6
+shape = "sphere"
+radius = 0.14
+direction = "out"
+cone = 80.0
+life = [0.25, 0.45]
+speed = [0.8, 2.2]
+drag = 3.0
+spin = [-3.0, 3.0]
+size = [0.45, 0.15]
+size_jitter = 0.4
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [8, 2]
+alpha = [1, 0.8, 0]
+cover = 0.3
+
+[emitters.bite-choke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "head"
+shape = "sphere"
+radius = 0.12
+direction = "up"
+cone = 20.0
+life = [0.4, 0.62]
+speed = [0.4, 0.9]
+spin = [-0.6, 0.6]
+size = [0.15, 0.4, 0.6]
+size_jitter = 0.4
+color = ["obsidian-2", "obsidian-5"]
+hot = "gold-2"
+wash = 0.3
+alpha = [0.0, 0.7, 0.35, 0.0]
+offset = [0, -0.1, -0.12]
+delay_ms = 60
+burst = 4
+
+[emitters.bite-light]
+kind = "light"
+at = "head"
+offset = [0, -0.1, -0.8]
+life = [0.25, 0.25]
+size = [4.0]
+color = ["gold-2"]
+brightness = [0.4, 0]
+
+# Shackle Wrap: a heavy, dark length of chain lands on the weapon hand and
+# winds up the forearm. It hangs there, and the hand cannot strike, for the
+# 2.5 s; then it slides off.
+[fx.shackle-wrap]
+role = "control"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["shackle-chain", "shackle-bite", "shackle-flare"], duration_ms = 700, to = "palm" }
+impact = { emit = ["shackle-clap", "shackle-dust"], duration_ms = 500, shake = 0.08 }
+aura = { emit = ["shackle-coil", "shackle-climb", "shackle-hang", "shackle-loop", "shackle-spit"] }
+aura_end = { emit = ["shackle-fall", "shackle-puff"], duration_ms = 650 }
+
+# Thrown heavy and slack, all of it iron but the end.
+[emitters.shackle-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [0.7, 0.7]
+size = [0.3]
+alpha = [1, 1, 1, 0.9]
+brightness = [5.0]
+dissolve = [0, 0, 0.1, 1]
+wobble = 0.2
+wobble_speed = 6.0
+chain = { sag = [0.1, 0.35, 0.8, 1.2], heat = [0.55, 0.4, 0.2, 0], heated = 0.7, throw_ms = 40 }
+
+[emitters.shackle-bite]
+kind = "particles"
+sprite = "spark-streak"
+at = "to"
+offset = [0, 0.05, 0]
+burst = 14
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [4.0, 9.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.2, 0.08]
+size_jitter = 0.6
+color = ["gold-3"]
+hot = "white"
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
+delay_ms = 35
+
+[emitters.shackle-flare]
+kind = "light"
+at = "to"
+offset = [0, 0.1, -0.6]
+delay_ms = 35
+life = [0.35, 0.35]
+size = [4.0]
+color = ["gold-2"]
+brightness = [0.32, 0.1, 0]
+
+# It closes on the wrist.
+[emitters.shackle-clap]
+kind = "particles"
+sprite = "spark-streak"
+at = "hand"
+burst = 8
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 60.0
+life = [0.22, 0.5]
+speed = [1.2, 3.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+delay_ms = 80
+
+[emitters.shackle-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 4
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.6, 1.4]
+drag = 3.5
+size = [0.25, 0.6]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+delay_ms = 100
+
+# Three turns up the forearm and two loops of its weight hanging from it.
+[emitters.shackle-coil]
+kind = "chain"
+sprite = "noise"
+at = "palm"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, 0.06, 0]
+life = [3, 3]
+size = [0.13]
+radius = 0.085
+arc = 640.0
+tilt = 16.0
+wobble = 0.015
+alpha = [1]
+brightness = [7.0]
+chain = { heat = [0.32, 0.46, 0.32] }
+
+[emitters.shackle-climb]
+kind = "chain"
+sprite = "noise"
+at = "palm"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, 0.2, 0]
+life = [3, 3]
+size = [0.13]
+radius = 0.085
+arc = 640.0
+tilt = -12.0
+wobble = 0.015
+alpha = [1]
+brightness = [7.0]
+chain = { heat = [0.32, 0.46, 0.32] }
+
+[emitters.shackle-hang]
+kind = "chain"
+sprite = "noise"
+at = "palm"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0, -0.3, 0]
+life = [3, 3]
+size = [0.18]
+radius = 0.27
+arc = 330.0
+tilt = 80.0
+phase = 0.3
+wobble = 0.05
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.16, 0.26, 0.16] }
+
+[emitters.shackle-loop]
+kind = "chain"
+sprite = "noise"
+at = "palm"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0.05, -0.2, 0]
+life = [3, 3]
+size = [0.17]
+radius = 0.18
+arc = 330.0
+tilt = 100.0
+phase = 0.6
+wobble = 0.05
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.26, 0.12, 0.26] }
+
+[emitters.shackle-spit]
+kind = "particles"
+sprite = "spark"
+at = "palm"
+rate = 5
+shape = "sphere"
+radius = 0.1
+direction = "down"
+cone = 40.0
+life = [0.35, 0.6]
+speed = [0.2, 0.7]
+gravity = 5.0
+size = [0.05, 0.02]
+size_jitter = 0.6
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [10, 3]
+cover = 0.3
+
+# It slides off to the floor.
+[emitters.shackle-fall]
+kind = "chain"
+sprite = "noise"
+at = "feet"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0.3, 0.25, 0.1]
+life = [0.6, 0.6]
+size = [0.17, 0.2, 0.22]
+radius = 0.24
+arc = 700.0
+tilt = 4.0
+alpha = [1, 1, 0]
+brightness = [2.0]
+dissolve = [0, 0.4, 1]
+chain = { heat = [0.3, 0] }
+
+[emitters.shackle-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 3
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.5, 1.1]
+drag = 3.5
+size = [0.2, 0.5]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+
+# Hobbling Chain: thrown low, it takes one ankle, and the rest of it stays
+# on: a length of dead iron dragged behind the heel, scraping, for the 6 s
+# of the slow.
+[fx.hobbling-chain]
+role = "control"
+tint = { core = "gold-5", glow = "gold-3", accent = "ember-3" }
+clip = "attack"
+trail = { emit = ["hobble-chain", "hobble-scrape"], duration_ms = 480, to = "feet" }
+impact = { emit = ["hobble-snap", "hobble-dust"], duration_ms = 600, shake = 0.06 }
+aura = { emit = ["hobble-ankle", "hobble-drag", "hobble-grit"] }
+aura_end = { emit = ["hobble-loose", "hobble-puff"], duration_ms = 650 }
+
+# Low over the floor to the ankle, then dropped.
+[emitters.hobble-chain]
+kind = "chain"
+sprite = "noise"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+life = [0.48, 0.48]
+size = [0.2]
+alpha = [1, 1, 1, 0.8]
+brightness = [6.0]
+dissolve = [0, 0, 0.2, 1]
+wobble = 0.1
+wobble_speed = 7.0
+chain = { sag = [0.2, 0.35, 0.5, 0.6], heat = [0.8, 0.55, 0.2, 0], heated = 0.9, throw_ms = 25 }
+
+[emitters.hobble-scrape]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "to"
+burst = 0
+shape = "ring"
+radius = 0.2
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.4, 1.2]
+drag = 3.5
+size = [0.2, 0.55]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+delay_ms = 50
+rate = 40
+emit_ms = 160
+
+# The ankle is caught.
+[emitters.hobble-snap]
+kind = "particles"
+sprite = "spark-streak"
+at = "feet"
+burst = 9
+shape = "ring"
+radius = 0.2
+direction = "up"
+cone = 70.0
+life = [0.22, 0.5]
+speed = [1.2, 3.0]
+gravity = 9.0
+drag = 1.0
+align = "velocity"
+stretch = 0.05
+size = [0.13, 0.05]
+size_jitter = 0.7
+color = ["gold-2"]
+hot = "gold-5"
+brightness = [14.0, 8.0]
+alpha = [1, 1, 0]
+cover = 0.3
+offset = [0.1, 0.14, 0]
+delay_ms = 60
+
+[emitters.hobble-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 4
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.8, 1.8]
+drag = 3.5
+size = [0.25, 0.65]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+delay_ms = 60
+
+# One ankle in a loop, and the length that drags.
+[emitters.hobble-ankle]
+kind = "chain"
+sprite = "noise"
+at = "feet"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [0.12, 0.15, 0]
+life = [3, 3]
+size = [0.15]
+radius = 0.17
+arc = 600.0
+tilt = 9.0
+wobble = 0.03
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.2, 0.36, 0.2] }
+
+[emitters.hobble-drag]
+kind = "chain"
+sprite = "noise"
+at = "feet"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [-1.6, -0.3, 0]
+life = [3, 3]
+size = [0.22]
+radius = 1.5
+arc = 62.0
+phase = 0.25
+tilt = 0.0
+wobble = 0.4
+alpha = [1]
+brightness = [6.0]
+chain = { heat = [0.22, 0.1, 0.22], heated = 0.8 }
+
+[emitters.hobble-grit]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 0
+shape = "sphere"
+radius = 0.35
+direction = "up"
+offset = [-0.1, 0.06, -0.8]
+life = [0.5, 0.9]
+speed = [0.1, 0.4]
+drag = 3.5
+size = [0.15, 0.45]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+rate = 7
+cone = 60.0
+
+# The loop opens and the links lie where they fell.
+[emitters.hobble-loose]
+kind = "chain"
+sprite = "noise"
+at = "feet"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "gold-2"
+offset = [-1.6, -0.3, 0]
+life = [0.6, 0.6]
+size = [0.22]
+radius = 1.5
+arc = 62.0
+phase = 0.25
+tilt = 0.0
+wobble = 0.4
+alpha = [1, 1, 0]
+brightness = [2.0]
+dissolve = [0, 0.4, 1]
+chain = { heat = [0.2, 0] }
+
+[emitters.hobble-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "feet"
+burst = 3
+shape = "ring"
+radius = 0.4
+direction = "out"
+offset = [0, 0.16, 0]
+life = [0.5, 0.9]
+speed = [0.5, 1.1]
+drag = 3.5
+size = [0.2, 0.5]
+size_jitter = 0.4
+color = ["obsidian-9"]
+hot = "obsidian-11"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.35, 0]
+
+# <<< Sunwarden chain

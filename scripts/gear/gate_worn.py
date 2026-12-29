@@ -99,14 +99,15 @@ def sunk(pv, tris, body):
     return out
 
 
-def surface(check, name, g, a, r):
+def surface(check, name, g, a, r, opened=None):
     """What holds of a piece's file alone: closed, sharp enough, no faces that flicker."""
     edges = collections.Counter()
     for i, k in ((0, 1), (1, 2), (2, 0)):
         e = np.sort(g.weld[g.t[:, [i, k]]], axis=1)
         edges.update(map(tuple, e.tolist()))
     bad = sum(1 for n in edges.values() if n % 2)
-    check(f"{name}: closed surface", bad == 0, f"{bad} open edges in {len(np.unique(g.part))} loose parts")
+    known = opened or {"edges": 0}                      # reviewed.json `opened`: hidden faces a script took away on purpose
+    check(f"{name}: closed surface", bad <= known["edges"], f"{bad} open edges in {len(np.unique(g.part))} loose parts" + (f", up to {known['edges']} reviewed: {known['why']}" if opened else ""))
     # texels
     size = image_size(g.color)
     e1, e2 = g.v[g.t[:, 1]] - g.v[g.t[:, 0]], g.v[g.t[:, 2]] - g.v[g.t[:, 0]]
@@ -184,7 +185,7 @@ def whole_set(a, budget):
         worn = {s: Worn(os.path.join(a.piece.replace("{kit}", KIT_ID[body]), s + ".glb")) for s in SET}
         r = report["bodies"][body] = {}
         for s, g in worn.items():
-            surface(check, f"{body} {s}", g, a, r.setdefault(s, {}))
+            surface(check, f"{body} {s}", g, a, r.setdefault(s, {}), reviewed.get("opened", {}).get(s))
         drawn = sum(len(g.shown(SET)) for g in worn.values())
         check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
         hides = {h.partition(" with:")[0] for g in worn.values() for h in g.hides}     # every slot is seen here

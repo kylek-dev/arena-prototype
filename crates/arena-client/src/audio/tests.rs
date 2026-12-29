@@ -1,7 +1,8 @@
 use super::mixer::{COMMAND, PLACE, SILENCE, START, STOP};
 use super::sounds::{EMBEDDED, Kind};
 use super::*;
-use arena_sim::arena::{ActiveCastState, ArenaEvent, InterruptReason, Source};
+use arena_sim::arena::{ActiveCastState, Arena, ArenaEvent, InterruptReason, Source};
+use arena_sim::auras::{Aura, Auras};
 use arena_sim::classes::Class;
 use arena_sim::spells::SpellId;
 
@@ -795,21 +796,35 @@ fn lasting() -> &'static Sounds {
 }
 
 /// The shipped data with only the cues `list` names (what, its sound), and
-/// one that plays every sound, as each must be used.
+/// some that play every sound, as each must be used.
 fn own_cues(list: &[(&str, &str)]) -> String {
     let spells = EMBEDDED.find("\n[spells.").unwrap();
-    let names = &sounds().names;
-    let layers: String = names
-        .chunks(16)
-        .map(|names| format!("{{ sounds = {names:?}, gain = 0.5 }},"))
+    // A cue holds 8 layers of 16 sounds.
+    let every: Vec<_> = sounds().names.chunks(8 * 16).collect();
+    let hits = [
+        "sundering_lance",
+        "sweeping_cut",
+        "anvil_blow",
+        "decapitate",
+    ];
+    assert!(every.len() <= hits.len(), "name another ability's hit here");
+    let every: String = hits
+        .iter()
+        .zip(every)
+        .map(|(spell, names)| {
+            let layers: String = names
+                .chunks(16)
+                .map(|names| format!("{{ sounds = {names:?}, gain = 0.5 }},"))
+                .collect();
+            format!(
+                "\n[spells.{spell}.hit]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{layers}]\n"
+            )
+        })
         .collect();
-    let every = format!(
-        "\n[spells.sundering_lance.hit]\nnear = 10\nfar = 60\npriority = 30\nvoices = 2\nlayers = [{layers}]\n"
-    );
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 13] = [
+const LASTING: [(&str, &str); 14] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -823,6 +838,7 @@ const LASTING: [(&str, &str); 13] = [
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
     ("swings.nightblade.hit", "twinfang-cut/hit-steel"),
     ("interrupts.release", "rift-bolt/release-1"),
+    ("parries.hit", "rift-bolt/hit-1"),
 ];
 
 fn cues(list: &[(&str, &str)]) -> String {
@@ -844,6 +860,8 @@ fn a_cue_for_a_moment_its_ability_never_has_is_refused() {
     for (key, wanted) in [
         ("spells.stretched_mile.leave", "neither teleports nor swaps"),
         ("spells.unthread.ground_open", "has no lasting area"),
+        ("spells.unthread.ground_end", "has no lasting area"),
+        ("spells.vaulting_strike.ground_open", "has no lasting area"),
         ("spells.misplace.aura_end", ""),
         ("spells.pare_away.aura_start", "lays no aura"),
         ("spells.misplace.flare", "makes no anchor flare"),
@@ -1160,6 +1178,58 @@ fn every_interrupt_shares_a_sound_at_its_caster() {
         assert_eq!(cast(spell, true), 0, "{} of a hidden unit", spell.key());
     }
     assert_eq!(cast(SpellId::named("hiltfall"), false), 0);
+}
+
+/// A blow a stance turns rings at the one who turned it, for both of them,
+/// and the swing itself, which struck nobody, is not heard.
+#[test]
+fn a_parry_is_heard_by_both() {
+    let gladiator = Class::from_id("gladiator").unwrap();
+    let guard = SpellId::named("champions_guard");
+    let parry = sound_of("parries.hit");
+    let turned = |actor: usize, target: usize, guarded: bool, hidden: usize| {
+        let mut round = Round::new();
+        round.practice = Practice::seated(&arena_map::colosseum(), vec![gladiator; 2]);
+        if guarded {
+            let mut fighters = round.practice.arena.fighters().to_vec();
+            let aura = Aura {
+                spell: guard,
+                effect: 0,
+                caster: target,
+                remaining_ticks: 90,
+                amount: 0,
+            };
+            fighters[target].auras = Auras::from_list(&[aura]).unwrap();
+            let layout = round.practice.arena.layout().clone();
+            round.practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+        }
+        round.lasts(0.03);
+        round.practice.hidden = (0..2).map(|unit| unit == hidden).collect();
+        round.apply(vec![ArenaEvent::Parried {
+            actor,
+            target,
+            source: Source::AutoAttack,
+        }]);
+        round.lasts(DRAWN).0
+    };
+    const NOBODY: usize = 9;
+    assert_eq!(turned(ME, ENEMY, true, NOBODY), [parry], "the attacker");
+    assert_eq!(turned(ENEMY, ME, true, NOBODY), [parry], "the parrier");
+    assert_eq!(turned(ENEMY, ME, true, ENEMY), [parry], "by one unseen");
+    assert_eq!(turned(ME, ENEMY, true, ENEMY), [""; 0], "of one unseen");
+    assert_eq!(
+        turned(ME, ENEMY, false, NOBODY),
+        [""; 0],
+        "without a stance"
+    );
+    // The stance itself, as it is taken, is no parry.
+    let mut round = Round::new();
+    round.apply(vec![ArenaEvent::CastCompleted {
+        actor: ENEMY,
+        spell: guard,
+        target: None,
+    }]);
+    assert!(!round.lasts(DRAWN).0.contains(&parry));
 }
 
 #[test]

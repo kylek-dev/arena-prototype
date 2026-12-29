@@ -18,6 +18,11 @@ pub enum View {
     /// Walking slowly round the spot beside the enemy where an anchor
     /// opens, at a player's eye height.
     Around,
+    /// Once round the struck unit, or the caster, every [`ORBIT`] seconds,
+    /// from where the game's camera stands: to see that nothing of an effect
+    /// turns with the eye.
+    Orbit,
+    OrbitCaster,
     /// Going along with the player, whole, from before them, from their
     /// right and from behind: to judge how a body stands and moves.
     Front,
@@ -32,6 +37,9 @@ pub enum View {
     /// weapon's infusion (ADR 0150).
     Blade,
 }
+
+/// Seconds an orbiting camera takes once round.
+const ORBIT: f32 = 2.0;
 
 /// Seconds a running caster takes round its ring.
 const LAP: f32 = 3.0;
@@ -95,6 +103,14 @@ pub(super) fn frame_view(
             crate::world(beside(target.position, BESIDE_MM)),
             lab.clock.max(0.0),
         )
+    } else if matches!(staging.view, View::Orbit | View::OrbitCaster) {
+        let (caster, target) = (crate::world(viewer.position), crate::world(target.position));
+        let spot = if staging.view == View::Orbit {
+            target
+        } else {
+            caster
+        };
+        orbit(spot, target - caster, lab.clock - CAST_AT)
     } else {
         view(
             staging.view,
@@ -122,6 +138,15 @@ pub(super) fn around(spot: Vec3, clock: f32) -> Transform {
     let away = Quat::from_rotation_y(0.35 + clock * 0.9) * Vec3::Z * 4.0;
     Transform::from_translation(spot + away + Vec3::Y * 1.75)
         .looking_at(spot + Vec3::Y * 1.05, Vec3::Y)
+}
+
+/// The camera `clock` seconds after the cast on its way round `spot`,
+/// setting off from behind a caster that looks `ahead`.
+pub(super) fn orbit(spot: Vec3, ahead: Vec3, clock: f32) -> Transform {
+    let behind = -ahead.normalize_or(Vec3::NEG_Z);
+    let away = Quat::from_rotation_y(clock / ORBIT * std::f32::consts::TAU) * behind * 5.0;
+    Transform::from_translation(spot + away + Vec3::Y * 2.6)
+        .looking_at(spot + Vec3::Y * 1.0, Vec3::Y)
 }
 
 /// The camera of `view` for fighters standing at `caster` and `target`;
@@ -161,7 +186,7 @@ pub(super) fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Tran
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
             Transform::from_translation(eye).looking_to(toward, Vec3::Y)
         }
-        View::Impact | View::Around => {
+        View::Impact | View::Around | View::Orbit | View::OrbitCaster => {
             let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
             Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
         }

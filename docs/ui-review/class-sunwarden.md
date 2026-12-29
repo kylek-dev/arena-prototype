@@ -1,5 +1,35 @@
 # UI review: Sunwarden
 
+2026-12-29: **Accepted 2026-12-29:** the user said of all four classes together on the local site "everything else is good", "merge it all"; what was not looked at one by one is listed below. The approved effects made again so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what they tell, their timing, colors and sounds are the same. Seen by an agent in films of the game's native renderer with the camera going all the way round, not in a browser. To look at:
+
+- **Burnt into the body:** Anvil Blow leaves the hammer's face, Searbrand a sun with rays, Crucible Blow a soft place that sags in runs, Slagburn clots of slag all round under its lumps. Each is on the side the blow came from (Slagburn's all round), bends with the body and lies on armor too (seen on both human bodies, bare and in the Gladiator's and the Sunwarden's sets, and on her in the Nightblade's). From behind you do not see it. The sleeves get soot from Slagburn, no fire, as bare arms do.
+- **Sundown:** a band of light now sinks through the body itself, from the head to the soles, and leaves it dark for a moment, helmet and hair included.
+- **As strong as before from the game's camera?** The white flash of each blow is now white sparks and the white-hot mark. A mark is only as large as the chest.
+- **Smoke and dust:** more and smaller clouds, in the same places.
+
+2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer on the back with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
+- the finished set beside its picture, and from the game's camera on her and on him;
+- the brow band (accepted 2026-12-29) with your own hairstyles, close up at the mirror;
+- the hammer's place on the back, haft over the right shoulder and head at the lower back: accepted in the game on 2026-12-29. Still to see: on him, and in a jump;
+- the nine item pictures at the mirror.
+
+2026-12-28: **approved by the user:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Not yet seen in a match or in both browser builds. What was shown:
+
+- **Chainbite:** a thin, hot chain snapped at the throat and gone in under half a second. Light breaks out of the mouth and hands only when it stops a cast.
+- **Shackle Wrap:** a heavy, dark chain to the weapon hand; it stays wound on the forearm, two loops hanging, for the 2.5 s, and follows the hand as it moves.
+- **Hobbling Chain:** thrown low to one ankle; a length of it drags behind the heel for the 6 s of the slow. Running with it: does it trail well?
+- **Told apart** from each other, and from Chainsweep and Chain Haul's root, at a glance?
+
+2026-12-28: **approved by the user ("good"):** the effects of 10 abilities, seen in the before and after film and stills, and all sounds of the class ([ADR 0220](../decisions/0220-links-of-iron.md); the wanted picture of each is in [planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md)). Not yet seen in a match or in both browser builds. What was shown:
+
+- **Pressed often:** Anvil Blow's dent goes from white to black and is gone in under a second.
+- **The brands:** Searbrand's mark stays in the chest and smokes; Crucible Blow's soft armor glows for its 6 s without hiding the body; the two are told apart.
+- **Sundown:** the light goes down through the body into the floor and goes out. The heaviest blow of the kit?
+- **The chain:** Chain Haul, Chainvault and Rescue Chain join the two bodies with real links. The chain leaves the left palm; the hands do not close on it, for there is no clip for that. Chainsweep comes in low from the right and catches the ankles.
+- **What lasts:** Anvilfall's slag round the feet for the 3 s stun, Slagburn's on the body for 12 s with a flare each 2 s, Rescue Chain's links on the ally for 4 s. Each stops when the effect does.
+- **Sounds:** chosen by measurement, then heard and approved by the user. Hammer and chain are meant to be real iron, heavy and short, with no ring; fire and slag half magic, half crackle and hiss.
+- **Not done:** Slagskin, Molten Vigil, Hearthring, the heals and the rest keep their looks.
+
 2026-12-13: **pending human review (Lane B).** The Sunwarden's spell looks, swings and clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Sunwarden section; Phase 3 Sunwarden step e; every look proposed, palette colours only, no browns, no lights). Each of its 22 abilities, its two passives and its hammer swings draw a look of their own (`assets/data/visuals.toml`, the Sunwarden section). Where to see it: the Sunwarden is playable, so pick **Sunwarden** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=1&classes=sunwarden,sunwarden` (`sunwarden,nightblade` to watch from the other side; `team_size=2&classes=sunwarden,sunwarden,sunwarden,sunwarden` for Sun Tithe, Rescue Chain, Hearthring, Kiln Flash and the Vigil's splash with allies and several enemies). Bots play the whole kit (ADR 0126), so watching a bot Sunwarden shows every look. What to check, in both the WebGPU and WebGL2 builds:
 
 - **Swings (auto attack, forge hammer).** A short hot-iron arc (pale stone into gold) every second with a few sparks on the target, and the strike clip.

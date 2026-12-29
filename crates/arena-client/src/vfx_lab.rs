@@ -12,7 +12,7 @@
 //!
 //! Every loop seats a fresh round: the caster (actor 0) of the look's
 //! class 9 m (or [`Staging::apart_mm`]) from an enemy, nearer for a spell
-//! that reaches less far. The enemy is at a quarter of its health (so an
+//! that reaches less far. The enemy is at 15% of its health (so an
 //! execute lands; an interrupt finds it casting), an ally is beside the
 //! caster for spells on a friend, resources are full, and a class that
 //! opens anchors has one of its own beside the enemy (a Riftcaller's Tear).
@@ -165,6 +165,11 @@ pub struct Staging {
     /// A spell that may land on a friend or its caster (Red Wellspring)
     /// lands on the ally beside the caster instead of the caster itself.
     pub ally: bool,
+    /// The one struck and the caster are as in any fight, so a blow that does
+    /// more at the right moment does not: nobody stunned for Crowd-Pleaser,
+    /// no shield for Guardbreaker, no cast for Pommel Crack, no Roar of the
+    /// Stands for Vaulting Strike.
+    pub plain: bool,
     /// The enemy strikes the player a few times after the cast ([`strikes`]):
     /// what a defence shows as it is hit (Slagskin).
     pub hits: bool,
@@ -214,6 +219,7 @@ impl Default for Staging {
             hair: None,
             female_struck: false,
             ally: false,
+            plain: false,
             hits: false,
         }
     }

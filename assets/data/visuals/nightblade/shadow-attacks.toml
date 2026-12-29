@@ -11,22 +11,25 @@ role = "control"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
 clip = "dagger_slash"  # a new dagger swing, not the kit's punch (the user, 2026-12-20)
 projectile = { emit = ["ps-dart", "ps-edge", "ps-tail"], speed = 32.0, max_flight_ms = 340, arc = 0.2 }
-impact = { emit = ["ps-flash", "ps-steel", "ps-splash", "ps-stone"], duration_ms = 900, shake = 0.1 }
-aura = { emit = ["ps-pool", "ps-stake", "ps-grip", "ps-reach"] }
+impact = { emit = ["ps-steel", "ps-splash", "ps-licks", "ps-splash-soft", "ps-stone"], duration_ms = 900, shake = 0.1 }
+aura = { emit = ["ps-pool", "ps-stake", "ps-grip", "ps-grip-licks", "ps-grip-licks-in", "ps-grip-soft", "ps-reach"] }
 aura_end = { emit = ["ps-let"], duration_ms = 700 }
 
 # A dark dart with a steel edge.
 [emitters.ps-dart]
-kind = "sprite"
-sprite = "bolt-head"
-align = "velocity"
-blend = "alpha"
+kind = "mesh"
+mesh = "dagger"
+sprite = "verdict"
 life = [0.5, 0.5]
+phase = 0.25
 size = [0.95]
-color = ["night-2"]
-hot = "night-12"
-brightness = [2.6]
-alpha = [1.0]
+alpha = [1]
+brightness = [2.2]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "night-11"
+solid = true
+facet = 0.8
 
 [emitters.ps-edge]
 kind = "ribbon"
@@ -47,7 +50,7 @@ kind = "ribbon"
 sprite = "ribbon-ink"
 blend = "alpha"
 life = [0.5, 0.5]
-size = [0.08, 0.5]
+size = [0.12, 0.28]
 uv_metres = 1.5
 color = ["obsidian-1"]
 hot = "arcane-4"
@@ -55,23 +58,10 @@ brightness = [0.8, 1.6]
 alpha = [0.0, 1.0]
 
 # Driven into the stone at the feet.
-[emitters.ps-flash]
-kind = "sprite"
-sprite = "flash"
-life = [0.06, 0.06]
-size = [0.24750000000000003, 0.45]
-color = ["arcane-6"]
-hot = "white"
-brightness = [4.0, 1.5]
-alpha = [1.0, 0.0]
-cover = 0.45
-at = "feet"
-offset = [0.3, 0.2, -0.35]
-
 [emitters.ps-steel]
 kind = "particles"
 sprite = "spark-streak"
-burst = 14
+burst = 22
 shape = "sphere"
 radius = 0.1
 direction = "up"
@@ -93,9 +83,9 @@ cone = 60.0
 
 [emitters.ps-splash]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
-burst = 14
+burst = 7
 shape = "ring"
 radius = 0.5
 direction = "out"
@@ -105,19 +95,67 @@ life = [0.4, 0.8]
 speed = [1.0, 2.8]
 drag = 3.5
 gravity = -0.8
-size = [0.45, 0.95, 1.1]
-size_jitter = 0.45
+size = [0.3, 0.55, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.8, 0.8, 0.72, 0.0]
 at = "feet"
 offset = [0.0, 0.35, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ps-splash-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 4
+at = "feet"
+shape = "ring"
+radius = 0.5
+offset = [0.0, 0.35, 0.0]
+direction = "out"
+cone = 20.0
+life = [0.4, 0.8]
+speed = [1.0, 2.8]
+drag = 3.5
+gravity = -0.8
+size = [0.32, 0.57, 0.57]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.8, 0.8, 0.72, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ps-licks]
+kind = "mesh"
+mesh = "licks"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [0.5, 0.5]
+size = [0.5, 1.08, 1.26, 1.34]
+scale = [1.1, 0.95, 1.1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.8, 1.5, 0.8, 0.2]
+alpha = [1, 1, 1, 0.3]
+dissolve = [0.22, 0.32, 0.44, 0.8]
+noise_scale = 0.55
+edge = 0.6
+distort = 0.16
+wash = 0.1
+sheer = true
+scroll = [0.0, -0.9]
+turn = 0.16
 
 [emitters.ps-stone]
 kind = "particles"
@@ -156,23 +194,26 @@ brightness = [0.9, 1.5, 0.9]
 alpha = [0.95]
 
 [emitters.ps-stake]
-kind = "sprite"
-sprite = "bolt-head"
-blend = "alpha"
+kind = "mesh"
+mesh = "dagger"
+sprite = "verdict"
 at = "feet"
-align = "upright"
-tilt = -84.0
-offset = [0.4, 0.56, -0.4]
-life = [4.0, 4.0]
+offset = [0.4, 0.5, -0.4]
+tilt = -80.0
+phase = 0.06
+life = [4, 4]
 size = [1.5]
-color = ["night-2"]
-hot = "night-12"
-brightness = [2.4, 3.0, 2.4]
-alpha = [1.0]
+brightness = [2.6, 3.2, 2.6]
+alpha = [1]
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "night-11"
+solid = true
+facet = 0.8
 
 [emitters.ps-grip]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "ring"
@@ -184,24 +225,94 @@ life = [0.5, 0.9]
 speed = [0.1, 0.5]
 drag = 2.0
 gravity = -0.8
-size = [0.45, 0.8, 0.8]
-size_jitter = 0.45
+size = [0.3, 0.55, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.12, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 16.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 7.7
 at = "feet"
 offset = [0.0, 0.35, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ps-grip-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+rate = 4.4
+at = "feet"
+shape = "ring"
+radius = 0.3
+offset = [0.0, 0.35, 0.0]
+direction = "up"
+cone = 20.0
+life = [0.5, 0.9]
+speed = [0.1, 0.5]
+drag = 2.0
+gravity = -0.8
+size = [0.23, 0.37, 0.4]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ps-grip-licks]
+kind = "mesh"
+mesh = "licks"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [1.4, 1.4]
+size = [0.71, 0.83]
+scale = [1.1, 0.95, 1.1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.6, 1.6, 1.2, 0.5]
+alpha = [0, 1, 1, 0]
+dissolve = [0.5, 0.3, 0.36, 0.6]
+noise_scale = 0.55
+edge = 0.6
+distort = 0.16
+wash = 0.1
+sheer = true
+scroll = [0.0, -0.9]
+
+[emitters.ps-grip-licks-in]
+kind = "mesh"
+mesh = "licks"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [1.4, 1.4]
+size = [0.52, 0.6]
+scale = [1.1, 0.95, 1.1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.6, 1.6, 1.2, 0.5]
+alpha = [0, 1, 1, 0]
+dissolve = [0.5, 0.3, 0.36, 0.6]
+noise_scale = 0.55
+edge = 0.6
+distort = 0.16
+turn = -0.05
+phase = 0.45
+wash = 0.1
+sheer = true
+scroll = [0.0, -0.9]
 
 [emitters.ps-reach]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "ring"
@@ -213,48 +324,45 @@ life = [0.4, 0.8]
 speed = [0.1, 0.4]
 drag = 2.0
 gravity = -0.8
-size = [0.3, 0.55, 0.55]
-size_jitter = 0.45
+size = [0.25, 0.45, 0.45]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 0.95, 0.0]
-dissolve = [0.35, 0.15, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 8.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 6.6
 at = "feet"
 offset = [0.0, 0.2, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 # The hold tears.
 [emitters.ps-let]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 14
+burst = 12
 shape = "sphere"
 radius = 0.2
 direction = "up"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [1.0, 3.5]
 drag = 3.2
 gravity = 1.0
-size = [0.35, 0.5, 0.3]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "feet"
 offset = [0.0, 0.3, 0.0]
 cone = 70.0
+spin = [-3.0, 3.0]
 
 # Shroud the Eyes: the dark winds round the head until there is no face,
 # only two slits of violet. It stays wound for as long as the target is
@@ -265,13 +373,13 @@ tint = { core = "arcane-5", glow = "arcane-2", accent = "arcane-4" }
 clip = "cast"
 cast = { emit = ["se-gather", "se-knot"], flash = ["se-loose"], flash_ms = 220 }
 impact = { emit = ["se-close", "se-rags"], duration_ms = 800 }
-aura = { emit = ["se-wrap", "se-mask", "se-band", "se-tail", "se-eye-l", "se-eye-r"] }
+aura = { emit = ["se-wrap", "se-mask", "se-band", "se-tail", "se-tail-soft", "se-eye-l", "se-eye-r"] }
 aura_end = { emit = ["se-off"], duration_ms = 700 }
 
 # Ink gathers between the blades while it is cast.
 [emitters.se-gather]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "sphere"
@@ -283,107 +391,121 @@ life = [0.3, 0.6]
 speed = [0.2, 0.9]
 drag = 2.0
 gravity = -0.8
-size = [0.25, 0.6, 0.5]
-size_jitter = 0.45
+size = [0.2, 0.45, 0.4]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.12, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 26.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 14.3
 at = "hand"
 over = "life"
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.se-knot]
-kind = "sprite"
-sprite = "smoke"
+kind = "particles"
+sprite = "smoke-puff"
 blend = "alpha"
 at = "hand"
-life = [0.9, 0.9]
-size = [0.5, 0.6, 0.5]
+rate = 14.3
+shape = "sphere"
+radius = 0.12
+direction = "up"
+life = [0.35, 0.6]
+speed = [0.1, 0.5]
+size = [0.2, 0.42, 0.4]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.4]
-alpha = [0.9]
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.se-loose]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 8
+burst = 7
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [1.0, 3.5]
 drag = 3.2
 gravity = 1.0
-size = [0.25, 0.45, 0.25]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "hand"
+spin = [-3.0, 3.0]
 
 # It closes round the head.
 [emitters.se-close]
-kind = "sprite"
-sprite = "ink"
+kind = "particles"
+sprite = "smoke-puff"
 blend = "alpha"
 at = "head"
-align = "upright"
-life = [0.5, 0.5]
-size = [2.2, 1.3, 0.9]
-offset = [0.0, 0.1, 0.0]
+burst = 16
+offset = [0, 0.1, 0]
+shape = "sphere"
+radius = 0.95
+direction = "in"
+swirl = 0.5
+life = [0.3, 0.5]
+speed = [1.6, 2.4]
+size = [0.6, 0.5, 0.3]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [2.0, 1.4, 0.5]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.5, 0.1, 0.7]
-scroll = [0.0, -0.8]
-edge = 1.3
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.se-rags]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 14
+burst = 11
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [1.0, 3.5]
 drag = 3.2
 gravity = 1.0
-size = [0.25, 0.5, 0.3]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "head"
+spin = [-3.0, 3.0]
 
 # No face.
 [emitters.se-wrap]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-rate = 46.0
+rate = 60.0
 at = "head"
 space = "local"
 shape = "sphere"
@@ -396,28 +518,38 @@ size = [0.36, 0.5, 0.46]
 size_jitter = 0.2
 spin = [-1.5, 1.5]
 color = ["obsidian-1"]
-hot = "arcane-2"
-wash = 0.1
-brightness = [1.0]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
 alpha = [0.0, 1.0, 1.0, 0.0]
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+nearer = -0.02
 
 [emitters.se-mask]
-kind = "sprite"
-sprite = "ink"
+kind = "particles"
+sprite = "smoke-puff"
 blend = "alpha"
 at = "head"
 align = "upright"
 offset = [0.0, 0.1, 0.0]
-life = [1.3, 1.3]
-size = [0.9]
+life = [0.4, 0.7]
+size = [0.3, 0.45, 0.4]
 color = ["obsidian-1"]
-hot = "arcane-3"
-brightness = [1.2]
-alpha = [1.0]
-scroll = [0.0, 0.6]
-distort = 0.05
-noise_scale = 1.4
-edge = 1.0
+hot = "arcane-4"
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 11.0
+shape = "sphere"
+radius = 0.16
+space = "local"
+direction = "up"
+speed = [0.1, 0.4]
+size_jitter = 0.4
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.se-band]
 kind = "mesh"
@@ -438,7 +570,7 @@ alpha = [1.0]
 
 [emitters.se-tail]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "sphere"
@@ -450,27 +582,53 @@ life = [0.5, 0.9]
 speed = [0.4, 1.3]
 drag = 2.0
 gravity = -0.8
-size = [0.35, 0.75, 0.85]
-size_jitter = 0.45
+size = [0.25, 0.5, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.12, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 13.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 5.5
 at = "head"
 offset = [0.0, 0.16, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.se-tail-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+rate = 7.7
+at = "head"
+shape = "sphere"
+radius = 0.2
+offset = [0.0, 0.16, 0.0]
+direction = "up"
+cone = 20.0
+life = [0.5, 0.9]
+speed = [0.4, 1.3]
+drag = 2.0
+gravity = -0.8
+size = [0.29, 0.52, 0.57]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.se-eye-l]
-kind = "sprite"
+kind = "mesh"
+mesh = "cut"
 sprite = "spark"
 at = "head"
-align = "upright"
-tilt = 14.0
+tilt = 166.0
 offset = [-0.085, 0.0, 0.34]
 life = [1.6, 1.6]
 size = [0.13]
@@ -480,11 +638,11 @@ brightness = [2.4, 1.2, 2.4]
 cover = 0.6
 
 [emitters.se-eye-r]
-kind = "sprite"
+kind = "mesh"
+mesh = "cut"
 sprite = "spark"
 at = "head"
-align = "upright"
-tilt = 166.0
+tilt = 14.0
 offset = [0.085, 0.0, 0.34]
 life = [1.6, 1.6]
 size = [0.13]
@@ -496,28 +654,26 @@ cover = 0.6
 # It comes off in rags.
 [emitters.se-off]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 16
+burst = 12
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [1.0, 4.0]
 drag = 3.2
 gravity = 1.0
-size = [0.3, 0.5, 0.25]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "head"
+spin = [-3.0, 3.0]
 
 # Nightburst: every light goes out at once. Black bursts from the body along
 # the floor in torn spikes to five metres; those it reaches run with it
@@ -527,27 +683,35 @@ role = "control"
 tint = { core = "arcane-5", glow = "arcane-2", accent = "arcane-4" }
 clip = "cast"
 cast = { flash = ["nu-in"], flash_ms = 260, shake = 0.3 }
-swing = { emit = ["nu-floor", "nu-spikes", "nu-rags", "nu-smoke"], duration_ms = 900 }
-impact = { emit = ["nu-take", "nu-take-rags"], duration_ms = 600 }
-aura = { emit = ["nu-claw", "nu-stream", "nu-breath"] }
+swing = { emit = ["nu-floor", "nu-pool-1", "nu-pool-2", "nu-pool-3", "nu-spikes", "nu-surge", "nu-surge-in", "nu-wave-1", "nu-wave-2", "nu-wave-3", "nu-bank-1", "nu-bank-3", "nu-haze", "nu-haze-in", "nu-smoke"], duration_ms = 900 }
+impact = { emit = ["nu-take", "nu-take-soft", "nu-take-rags"], duration_ms = 600 }
+aura = { emit = ["nu-claw", "nu-claw-licks", "nu-claw-soft", "nu-stream", "nu-stream-soft", "nu-breath"] }
 aura_end = { emit = ["nu-off"], duration_ms = 600 }
 
 # The dark folds in on the body for a breath.
 [emitters.nu-in]
-kind = "sprite"
-sprite = "ink"
+kind = "particles"
+sprite = "smoke-puff"
 blend = "alpha"
 at = "chest"
-align = "upright"
-life = [0.22, 0.22]
-size = [3.2, 1.6, 0.8]
+burst = 19
+shape = "sphere"
+radius = 1.35
+direction = "in"
+swirl = 0.4
+life = [0.18, 0.24]
+speed = [3.5, 5.5]
+size = [0.6, 0.6, 0.35]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.6, 1.0]
-alpha = [0.0, 1.0, 0.6]
-dissolve = [0.4, 0.1, 0.3]
-scroll = [0.0, -1.0]
-edge = 1.2
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 # Out along the floor, broken, never a ring.
 [emitters.nu-floor]
@@ -568,86 +732,353 @@ dissolve = [0.0, 0.0, 0.25, 0.8]
 
 [emitters.nu-spikes]
 kind = "particles"
-sprite = "ink"
+sprite = "coal-billow"
 blend = "alpha"
-burst = 46
+burst = 16
 shape = "ring"
 radius = 0.7
 direction = "out"
-cone = 8.0
+cone = 30.0
 align = "upright"
 life = [0.4, 0.75]
-speed = [12.0, 18.0]
-drag = 3.4
+speed = [18.0, 21.0]
+drag = 4.4
 gravity = 0.0
-size = [0.7, 1.6, 1.8]
-size_jitter = 0.45
+size = [0.5, 0.7, 0.7]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
+brightness = [1.2, 1.0, 0.8]
+alpha = [0, 0.9, 0.8, 0]
 at = "feet"
-offset = [0.0, 0.5, 0.0]
+offset = [0, 0.36, 0]
+wash = 0.05
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+nearer = -0.02
 
-[emitters.nu-rags]
-kind = "particles"
-sprite = "flame-scrap"
+[emitters.nu-pool-1]
+kind = "sprite"
+sprite = "smoke"
 blend = "alpha"
-burst = 34
-shape = "ring"
-radius = 0.5
-direction = "out"
-align = "velocity"
-stretch = 0.06
-life = [0.3, 0.7]
-speed = [8.0, 16.0]
-drag = 3.0
-gravity = 1.0
-size = [0.4, 0.7, 0.35]
-size_jitter = 0.5
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.05, 0]
+life = [0.85, 0.85]
+size = [3.0, 10.0, 11.6, 12.0]
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
+hot = "arcane-1"
+brightness = [1.0]
+alpha = [0.55, 0.35, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 2.5
+turn = 0.02
+
+[emitters.nu-pool-2]
+kind = "sprite"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.07, 0]
+life = [0.85, 0.85]
+size = [2.76, 9.2, 10.67, 11.04]
+color = ["obsidian-1"]
+hot = "arcane-1"
+brightness = [1.3]
+alpha = [0.55, 0.35, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 1.7
+turn = -0.03
+
+[emitters.nu-pool-3]
+kind = "sprite"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+align = "ground"
+pin = true
+offset = [0, 0.09, 0]
+life = [0.85, 0.85]
+size = [2.4, 8.0, 9.28, 9.6]
+color = ["obsidian-1"]
+hot = "arcane-1"
+brightness = [1.0]
+alpha = [0.55, 0.35, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 3.1
+turn = 0.01
+
+[emitters.nu-bank-1]
+kind = "particles"
+at = "feet"
+blend = "alpha"
+burst = 26
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 80.0
+life = [0.6, 0.9]
+speed = [17.5, 20.0]
+drag = 4.4
+gravity = -0.6
+size = [0.66, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.59, 0.62, 0.49, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+swirl = 0.6
+spin = [-1.6, 1.6]
+
+[emitters.nu-bank-3]
+kind = "particles"
+at = "feet"
+blend = "alpha"
+burst = 26
+delay_ms = 40
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 80.0
+life = [0.55, 0.85]
+speed = [15.5, 18.0]
+drag = 4.6
+gravity = -0.6
+size = [0.7, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.59, 0.62, 0.49, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+swirl = 0.6
+spin = [-1.6, 1.6]
+
+[emitters.nu-haze]
+kind = "particles"
+at = "feet"
+blend = "alpha"
+burst = 36
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 0.6
+direction = "out"
+cone = 80.0
+life = [0.6, 0.9]
+speed = [18.0, 20.0]
+drag = 4.6
+gravity = -0.6
+size = [0.7, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.59, 0.62, 0.49, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+nearer = -0.18
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+swirl = 0.6
+spin = [-1.6, 1.6]
+
+[emitters.nu-haze-in]
+kind = "particles"
+at = "feet"
+blend = "alpha"
+burst = 26
+delay_ms = 20
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 0.6
+direction = "out"
+cone = 80.0
+life = [0.5, 0.85]
+speed = [15.0, 17.5]
+drag = 4.6
+gravity = -0.6
+size = [0.66, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.59, 0.62, 0.49, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+nearer = -0.02
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+swirl = 0.6
+spin = [-1.6, 1.6]
+
+[emitters.nu-wave-1]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.07, 0]
+turn = 0.03
+phase = 0.1
+life = [0.72, 0.72]
+size = [1.2, 4.5, 4.9, 5.0]
+uv_tile = [8.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [1, 1, 0.8, 0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+at = "feet"
+pin = true
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.nu-wave-2]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.09, 0]
+turn = -0.04
+phase = 0.37
+life = [0.72, 0.72]
+size = [1.12, 4.19, 4.56, 4.65]
+uv_tile = [11.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [0.95, 0.95, 0.76, 0.0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+at = "feet"
+pin = true
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.nu-wave-3]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.11, 0]
+turn = 0.05
+phase = 0.7
+life = [0.72, 0.72]
+size = [1.03, 3.87, 4.21, 4.3]
+uv_tile = [7.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [0.8, 0.8, 0.64, 0.0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+at = "feet"
+pin = true
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.nu-surge]
+kind = "mesh"
+mesh = "surge"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [0.7, 0.7]
+size = [0.9, 4.3, 4.9, 5.0]
+scale = [1, 1.3, 1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.7, 1.5, 0.8, 0.2]
+alpha = [1, 1, 0.6, 0]
+dissolve = [0.2, 0.34, 0.4, 0.46]
+noise_scale = 0.6
 edge = 1.2
-at = "chest"
+scroll = [0.0, -0.35]
+distort = 0.12
+pin = true
+wash = 0.03
+sheer = true
+turn = 0.05
+
+[emitters.nu-surge-in]
+kind = "mesh"
+mesh = "surge"
+sprite = "ink-billow"
+blend = "alpha"
+at = "feet"
+life = [0.7, 0.7]
+size = [0.6, 3.6, 4.3, 4.5]
+scale = [1, 1.6, 1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.7, 1.5, 0.8, 0.2]
+alpha = [1, 1, 0.6, 0]
+dissolve = [0.2, 0.34, 0.4, 0.46]
+noise_scale = 0.6
+edge = 1.5
+scroll = [0.0, -0.35]
+distort = 0.12
+pin = true
+wash = 0.03
+sheer = true
+turn = -0.06
+phase = 0.4
 
 [emitters.nu-smoke]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-burst = 16
+burst = 14
 shape = "ring"
-radius = 0.8
+radius = 0.6
 direction = "out"
-life = [0.5, 0.9]
-speed = [4.0, 9.0]
-drag = 3.2
+life = [0.55, 0.9]
+speed = [11.0, 19.0]
+drag = 4.6
 gravity = -0.4
-spin = [-0.6, 0.6]
-size = [0.9, 2.0, 2.4]
-size_jitter = 0.35
-color = ["night-1"]
-hot = "arcane-2"
-wash = 0.35
-brightness = [1.0]
-alpha = [0.0, 0.7, 0.3, 0.0]
+size = [0.6, 0.7, 0.7]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.39, 0.33, 0.23, 0.0]
 at = "feet"
 offset = [0.0, 0.4, 0.0]
+align = "upright"
+nearer = -0.02
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+swirl = 0.6
+spin = [-1.6, 1.6]
 
 # It takes hold.
 [emitters.nu-take]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
-burst = 9
+burst = 6
 shape = "sphere"
 radius = 0.35
 direction = "out"
@@ -657,47 +1088,69 @@ life = [0.4, 0.8]
 speed = [1.0, 3.0]
 drag = 2.0
 gravity = -0.8
-size = [0.5, 1.0, 1.2]
-size_jitter = 0.45
+size = [0.3, 0.55, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.8, 0.8, 0.72, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.nu-take-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 7
+shape = "sphere"
+radius = 0.35
+direction = "out"
+cone = 20.0
+life = [0.4, 0.8]
+speed = [1.0, 3.0]
+drag = 2.0
+gravity = -0.8
+size = [0.32, 0.57, 0.57]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.8, 0.8, 0.72, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.nu-take-rags]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 8
+burst = 7
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [2.0, 6.0]
 drag = 3.2
 gravity = 1.0
-size = [0.35, 0.5, 0.3]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
+spin = [-3.0, 3.0]
 
 # Fear: the dark has them by the back and streams out behind as they run; a
 # pale breath goes before.
 [emitters.nu-claw]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "sphere"
@@ -709,25 +1162,73 @@ life = [0.5, 0.9]
 speed = [0.2, 0.9]
 drag = 2.0
 gravity = -0.3
-size = [0.5, 1.0, 1.1]
-size_jitter = 0.45
+size = [0.3, 0.55, 0.55]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.12, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 30.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 18.7
 space = "local"
 at = "chest"
 offset = [0.0, 0.38, -0.12]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.nu-claw-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+rate = 12.1
+at = "chest"
+space = "local"
+shape = "sphere"
+radius = 0.32
+offset = [0.0, 0.38, -0.12]
+direction = "up"
+cone = 20.0
+life = [0.5, 0.9]
+speed = [0.2, 0.9]
+drag = 2.0
+gravity = -0.3
+size = [0.32, 0.57, 0.63]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.nu-claw-licks]
+kind = "mesh"
+mesh = "licks"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [0.7, 0.7]
+size = [1.21, 1.43]
+scale = [1.1, 1.15, 1.1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.6, 1.6, 1.2, 0.5]
+alpha = [0, 1, 1, 0]
+dissolve = [0.5, 0.3, 0.36, 0.6]
+noise_scale = 0.6
+edge = 1.2
+distort = 0.16
+wash = 0.05
+sheer = true
+scroll = [0.0, -0.9]
 
 [emitters.nu-stream]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "sphere"
@@ -739,24 +1240,50 @@ life = [0.4, 0.8]
 speed = [0.1, 0.6]
 drag = 2.0
 gravity = -0.8
-size = [0.4, 0.8, 0.8]
-size_jitter = 0.45
+size = [0.3, 0.55, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.15, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 14.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 16.5
 at = "chest"
 offset = [0.0, 0.2, -0.2]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.nu-stream-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+rate = 5.5
+at = "chest"
+shape = "sphere"
+radius = 0.3
+offset = [0.0, 0.2, -0.2]
+direction = "up"
+cone = 20.0
+life = [0.4, 0.8]
+speed = [0.1, 0.6]
+drag = 2.0
+gravity = -0.8
+size = [0.32, 0.57, 0.57]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.nu-breath]
 kind = "particles"
-sprite = "wisp"
+sprite = "fog-curl"
 rate = 9.0
 at = "head"
 offset = [0.0, -0.05, 0.2]
@@ -766,37 +1293,36 @@ direction = "up"
 cone = 50.0
 life = [0.5, 0.9]
 speed = [0.5, 1.3]
-size = [0.14, 0.42]
+size = [0.18, 0.53]
 color = ["arcane-6"]
 hot = "arcane-6"
 brightness = [1.4, 0.8]
 alpha = [0.0, 0.7, 0.0]
 cover = 0.5
+align = "upright"
 
 [emitters.nu-off]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 10
+burst = 9
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.7]
 speed = [1.0, 3.5]
 drag = 3.2
 gravity = 1.0
-size = [0.3, 0.5, 0.25]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "chest"
+spin = [-3.0, 3.0]
 
 # Moonless Hour: the moon goes out over the Nightblade. A black disc with a
 # thin torn corona stands above the head, and both blades smoke, as long as
@@ -806,25 +1332,32 @@ role = "damage"
 tint = { core = "night-12", glow = "arcane-2", accent = "arcane-5" }
 clip = "cast"
 cast = { flash = ["mh-moon", "mh-pour", "mh-rays"], flash_ms = 620, shake = 0.12 }
-aura = { emit = ["mh-corona", "mh-disc", "mh-disc-core", "mh-fringe", "mh-smoke", "mh-blades"] }
-aura_end = { emit = ["mh-off", "mh-off-dark"], duration_ms = 800 }
+aura = { emit = ["mh-corona", "mh-corona-wide", "mh-disc", "mh-spines", "mh-fringe", "mh-fringe-soft", "mh-smoke", "mh-blades"] }
+aura_end = { emit = ["mh-off", "mh-off-ball", "mh-off-dark"], duration_ms = 800 }
 
 # The eclipse closes: the dark winds in overhead and pours down round the
 # body.
 [emitters.mh-moon]
-kind = "sprite"
-sprite = "smoke"
+kind = "particles"
+sprite = "ink-billow"
 blend = "alpha"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [0.5, 0.5]
-size = [2.8, 1.5, 1.1]
-spin = [1.2, 1.2]
+burst = 44
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 1.15
+direction = "in"
+swirl = 0.7
+life = [0.34, 0.56]
+speed = [1.6, 2.6]
+spin = [-1.5, 1.5]
+size = [0.6, 0.55, 0.3]
+size_jitter = 0.3
 color = ["obsidian-1"]
-hot = "arcane-4"
-brightness = [1.8, 1.0, 0.4]
-alpha = [0.0, 1.0, 1.0, 0.0]
-dissolve = [0.4, 0.1, 0.1]
+hot = "arcane-3"
+wash = 0.2
+brightness = [1.2]
+alpha = [0, 1, 1, 0]
 
 [emitters.mh-pour]
 kind = "particles"
@@ -854,77 +1387,149 @@ offset = [0.0, 0.8, 0.0]
 cone = 20.0
 
 [emitters.mh-rays]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "flame-scrap"
 blend = "alpha"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [0.4, 0.4]
-size = [0.8, 2.8, 3.2]
+burst = 36
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 0.35
+direction = "out"
+align = "velocity"
+stretch = 0.05
+life = [0.22, 0.42]
+speed = [3.0, 7.0]
+drag = 3.0
+size = [0.3, 0.55, 0.3]
+size_jitter = 0.5
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [2.0, 1.2, 0.3]
-alpha = [1.0, 0.9, 0.0]
-dissolve = [0.0, 0.3, 0.9]
+brightness = [1.6, 1.0, 0.3]
+alpha = [1, 0.9, 0]
+dissolve = [0, 0.3, 0.9]
 
 # The black moon.
 [emitters.mh-corona]
-kind = "sprite"
-sprite = "ring"
+kind = "mesh"
+mesh = "shell"
+sprite = "noise"
+nearer = -0.2
+size = [0.418, 0.424, 0.418]
+turn = 0.05
+uv_tile = [2.0, 1.0]
+dissolve = [0.68, 0.64, 0.68]
+noise_scale = 2.6
+brightness = [1.8, 2.4, 1.8]
+alpha = [0.9]
+cover = 0.6
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [5.0, 5.0]
-size = [1.02, 1.1, 1.02]
-spin = [0.15, 0.15]
-dissolve = [0.5, 0.42, 0.5]
-noise_scale = 2.2
-distort = 0.04
+offset = [0, 0.85, 0]
+life = [5, 5]
 color = ["night-12"]
 hot = "white"
-brightness = [1.6, 2.2, 1.6]
-cover = 0.6
 
-[emitters.mh-disc]
-kind = "sprite"
-sprite = "scorch-round"
+[emitters.mh-corona-wide]
+kind = "mesh"
+mesh = "shell"
+sprite = "noise"
+nearer = -0.2
+size = [0.46, 0.47, 0.46]
+turn = -0.04
+uv_tile = [2.0, 1.0]
+dissolve = [0.68, 0.66, 0.68]
+noise_scale = 1.9
+brightness = [0.5, 0.7, 0.5]
+alpha = [0.6]
+cover = 0.2
+at = "head"
+offset = [0, 0.85, 0]
+life = [5, 5]
+color = ["night-12"]
+hot = "white"
+
+[emitters.mh-spines]
+kind = "particles"
+sprite = "spark-streak"
 blend = "alpha"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [5.0, 5.0]
-size = [1.55, 1.62, 1.55]
-spin = [0.1, 0.1]
+space = "local"
+rate = 100.0
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 0.5
+direction = "out"
+align = "velocity"
+life = [0.6, 1.0]
+speed = [0.1, 0.24]
+size = [0.3, 0.62, 0.45]
+size_jitter = 0.12
 color = ["obsidian-1"]
 hot = "arcane-1"
-brightness = [0.4]
-alpha = [1.0]
+brightness = [0.6]
+alpha = [0, 1, 1, 0]
 
-[emitters.mh-disc-core]
-kind = "sprite"
-sprite = "smoke"
-blend = "alpha"
+[emitters.mh-disc]
+kind = "mesh"
+mesh = "shell"
+sprite = "noise"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [5.0, 5.0]
-size = [1.15]
-spin = [-0.1, -0.1]
+offset = [0, 0.85, 0]
+life = [5, 5]
+size = [0.4]
+turn = 0.03
+blend = "alpha"
+solid = true
 color = ["obsidian-1"]
-hot = "obsidian-1"
-brightness = [1.0]
-alpha = [1.0]
+hot = "obsidian-2"
+brightness = [0.4]
+alpha = [1]
 
 [emitters.mh-fringe]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "flame-scrap"
 blend = "alpha"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [5.0, 5.0]
-size = [1.7, 1.85, 1.7]
-spin = [-0.12, -0.12]
+space = "local"
+rate = 46.0
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 0.44
+direction = "out"
+align = "velocity"
+stretch = 0.05
+life = [0.4, 0.7]
+speed = [0.2, 0.6]
+size = [0.14, 0.3, 0.2]
+size_jitter = 0.5
 color = ["obsidian-1"]
 hot = "arcane-2"
 brightness = [0.6]
-alpha = [0.95]
+alpha = [0, 0.95, 0]
+dissolve = [0.05, 0.3, 0.95]
+edge = 1.0
+
+[emitters.mh-fringe-soft]
+kind = "particles"
+sprite = "ink-billow"
+blend = "alpha"
+at = "head"
+space = "local"
+rate = 22.0
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 0.46
+direction = "out"
+life = [0.5, 0.9]
+speed = [0.05, 0.3]
+spin = [-0.8, 0.8]
+size = [0.15, 0.3, 0.32]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-2"
+wash = 0.12
+brightness = [1.0]
+alpha = [0, 0.7, 0]
 
 [emitters.mh-smoke]
 kind = "particles"
@@ -940,7 +1545,7 @@ life = [0.5, 0.9]
 speed = [0.2, 0.8]
 drag = 2.0
 gravity = -0.8
-size = [0.3, 0.6, 0.65]
+size = [0.28, 0.5, 0.52]
 size_jitter = 0.45
 color = ["obsidian-1"]
 hot = "arcane-4"
@@ -951,7 +1556,7 @@ noise_scale = 1.3
 distort = 0.05
 scroll = [0.0, 0.8]
 edge = 1.2
-rate = 10.0
+rate = 14.0
 at = "head"
 offset = [0.0, 0.95, 0.0]
 
@@ -1010,19 +1615,46 @@ edge = 1.2
 at = "head"
 offset = [0.0, 0.85, 0.0]
 
+[emitters.mh-off-ball]
+kind = "mesh"
+mesh = "shell"
+sprite = "noise"
+at = "head"
+offset = [0, 0.85, 0]
+life = [0.45, 0.45]
+size = [0.4, 0.46]
+blend = "alpha"
+solid = true
+color = ["obsidian-1"]
+hot = "arcane-2"
+brightness = [0.5]
+alpha = [1]
+dissolve = [0.02, 0.98]
+crumble = true
+edge = 1.5
+
 [emitters.mh-off-dark]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "flame-scrap"
 blend = "alpha"
 at = "head"
-offset = [0.0, 0.85, 0.0]
-life = [0.5, 0.5]
-size = [1.5, 1.9, 2.1]
+burst = 30
+offset = [0, 0.85, 0]
+shape = "sphere"
+radius = 0.35
+direction = "out"
+align = "velocity"
+stretch = 0.05
+life = [0.22, 0.42]
+speed = [2.0, 5.0]
+drag = 3.0
+size = [0.3, 0.55, 0.3]
+size_jitter = 0.5
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.8, 1.0, 0.3]
-alpha = [1.0, 0.9, 0.0]
-dissolve = [0.2, 0.5, 0.95]
+brightness = [1.6, 1.0, 0.3]
+alpha = [1, 0.9, 0]
+dissolve = [0, 0.3, 0.9]
 
 # Feast of Fear: the dread it has sown is drunk back. Ink streams in from
 # all round to the blades and closes into the chest, and for a breath it
@@ -1031,36 +1663,61 @@ dissolve = [0.2, 0.5, 0.95]
 role = "defensive"
 tint = { core = "arcane-6", glow = "arcane-3", accent = "arcane-5" }
 clip = "cast"
-cast = { flash = ["ff-in", "ff-in-pale"], flash_ms = 520 }
-impact = { emit = ["ff-heart", "ff-vein", "ff-rise"], duration_ms = 900 }
+cast = { flash = ["ff-in", "ff-in-soft", "ff-in-pale"], flash_ms = 520 }
+impact = { emit = ["ff-heart", "ff-burst", "ff-licks", "ff-rise"], duration_ms = 900, mark = { regions = ["chest", "abdomen", "trunks", "arms", "armor"], pattern = "wound", color = "arcane-4", deep = "arcane-3", edge = "arcane-6", glow = 5.0, gloss = 0.3, spread_ms = 700, fade_ms = 300, wound = { length = 0.7, width = 0.022, tilt = 70.0, turn = 180.0, count = 4, apart = 0.075 } } }
 
 # Drawn in from the air and the floor.
 [emitters.ff-in]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
-burst = 26
+burst = 22
 shape = "sphere"
 radius = 1.7
 direction = "in"
 cone = 20.0
 align = "upright"
 life = [0.3, 0.5]
-speed = [2.5, 4.5]
+speed = [3.5, 6.0]
 drag = 0.0
 gravity = 0.0
-size = [0.9, 0.7, 0.25]
-size_jitter = 0.45
+size = [0.6, 0.5, 0.22]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 1.0]
-dissolve = [0.3, 0.1, 0.3]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
 at = "chest"
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ff-in-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 22
+at = "chest"
+shape = "sphere"
+radius = 1.7
+direction = "in"
+cone = 20.0
+life = [0.3, 0.5]
+speed = [3.5, 6.0]
+drag = 0.0
+gravity = 0.0
+size = [0.69, 0.57, 0.25]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.ff-in-pale]
 kind = "particles"
@@ -1082,40 +1739,82 @@ cover = 0.4
 
 # It goes in; the body warms with it.
 [emitters.ff-heart]
-kind = "sprite"
-sprite = "ink"
+kind = "particles"
+sprite = "smoke-puff"
 blend = "alpha"
-align = "upright"
 delay_ms = 200
-offset = [0.0, 0.15, 0.0]
-life = [0.4, 0.4]
-size = [1.7, 0.9, 0.35]
+burst = 9
+offset = [0, 0.15, 0]
+shape = "sphere"
+radius = 0.6
+direction = "in"
+life = [0.28, 0.42]
+speed = [1.0, 1.7]
+size = [0.5, 0.4, 0.2]
+size_jitter = 0.4
 color = ["obsidian-1"]
-hot = "arcane-5"
-brightness = [1.4, 2.4, 3.0]
-alpha = [0.0, 1.0, 0.8]
-dissolve = [0.4, 0.1, 0.3]
-scroll = [0.0, -0.8]
-edge = 1.2
-
-[emitters.ff-vein]
-kind = "sprite"
-sprite = "crack"
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
 align = "upright"
-tilt = 70.0
-delay_ms = 420
-offset = [0.0, 0.1, 0.0]
-life = [0.42, 0.42]
-size = [0.7, 1.0, 1.1]
-color = ["arcane-4"]
-hot = "arcane-6"
-brightness = [0.0, 3.0, 0.0]
-dissolve = [0.1, 0.1, 0.9]
-cover = 0.4
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.ff-burst]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+delay_ms = 280
+burst = 10
+offset = [0, 0.15, 0]
+shape = "sphere"
+radius = 0.25
+direction = "out"
+life = [0.35, 0.6]
+speed = [2.5, 5.0]
+size = [0.48, 0.7, 0.7]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.59, 0.62, 0.49, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+drag = 4.5
+swirl = 0.6
+spin = [-1.6, 1.6]
+
+[emitters.ff-licks]
+kind = "mesh"
+mesh = "licks"
+sprite = "smoke"
+blend = "alpha"
+at = "feet"
+life = [0.5, 0.5]
+size = [0.59, 1.26, 1.47, 1.55]
+scale = [0.92, 1.15, 0.92]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.8, 1.5, 0.8, 0.2]
+alpha = [1, 1, 1, 0.3]
+dissolve = [0.22, 0.32, 0.44, 0.8]
+noise_scale = 0.8
+edge = 1.0
+distort = 0.16
+wash = 0.01
+sheer = true
+scroll = [0.0, -0.9]
+turn = 0.16
+delay_ms = 270
 
 [emitters.ff-rise]
 kind = "particles"
-sprite = "wisp"
+sprite = "fog-curl"
 delay_ms = 260
 burst = 14
 shape = "sphere"
@@ -1124,12 +1823,13 @@ direction = "up"
 cone = 20.0
 life = [0.4, 0.62]
 speed = [0.8, 2.0]
-size = [0.2, 0.5]
+size = [0.25, 0.62]
 color = ["arcane-6"]
 hot = "arcane-6"
 brightness = [1.8, 0.8]
 alpha = [0.0, 0.8, 0.0]
 cover = 0.5
+align = "upright"
 
 # Pall of Night: night comes down on a piece of the floor like a cloth and
 # lies there. Black and torn at its edge, quiet inside, pale motes hanging
@@ -1139,42 +1839,40 @@ role = "defensive"
 tint = { core = "arcane-6", glow = "arcane-1", accent = "arcane-5" }
 clip = "cast"
 cast = { flash = ["pn-hand"], flash_ms = 300 }
-ground_open = { emit = ["pn-fall", "pn-roll"], duration_ms = 800 }
+ground_open = { emit = ["pn-fall", "pn-pool-1", "pn-pool-2", "pn-pool-3", "pn-roll", "pn-surge", "pn-wave-1", "pn-wave-2", "pn-wave-3", "pn-bank-1", "pn-bank-2", "pn-haze", "pn-roll-more"], duration_ms = 800 }
 ground = { emit = ["pn-floor", "pn-mist", "pn-edge", "pn-stars"], phases = [0.6, 1.0, 0.8] }
-ground_end = { emit = ["pn-lift"], duration_ms = 900 }
-aura = { emit = ["pn-cover"] }
+ground_end = { emit = ["pn-lift", "pn-lift-more", "pn-lift-soft"], duration_ms = 900 }
+aura = { emit = ["pn-cover", "pn-cover-soft"] }
 
 [emitters.pn-hand]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 8
+burst = 7
 shape = "sphere"
 radius = 0.2
 direction = "out"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.2, 0.3]
 speed = [1.0, 3.0]
 drag = 3.2
 gravity = 1.0
-size = [0.35, 0.5, 0.3]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 at = "hand"
+spin = [-3.0, 3.0]
 
 # It falls.
 [emitters.pn-fall]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-burst = 24
+burst = 18
 shape = "disc"
 radius = 5.0
 direction = "down"
@@ -1182,42 +1880,283 @@ life = [0.6, 0.95]
 speed = [2.5, 5.0]
 drag = 1.5
 gravity = 0.0
-spin = [-0.6, 0.6]
-size = [1.4, 2.6, 3.0]
-size_jitter = 0.35
-color = ["night-1"]
-hot = "arcane-2"
-wash = 0.35
-brightness = [1.0]
-alpha = [0.0, 0.7, 0.3, 0.0]
+size = [0.6, 0.7, 0.7]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+alpha = [0, 0.5, 0.45, 0]
 offset = [0.0, 2.2, 0.0]
+align = "upright"
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.pn-roll]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
-burst = 40
+burst = 26
 shape = "ring"
-radius = 3.5
+radius = 4.1
 direction = "out"
+cone = 70.0
+align = "upright"
+life = [0.7, 0.98]
+speed = [0.3, 3.0]
+drag = 2.6
+gravity = -0.8
+size = [0.55, 0.7, 0.7]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+offset = [0.0, 0.5, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-roll-more]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 26
+shape = "ring"
+radius = 3.9
+direction = "random"
 cone = 20.0
 align = "upright"
 life = [0.7, 0.98]
-speed = [2.5, 5.0]
+speed = [0.3, 2.0]
 drag = 2.6
 gravity = -0.8
-size = [0.8, 1.5, 1.6]
-size_jitter = 0.45
+size = [0.55, 0.7, 0.7]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [1.0, 0.95, 0.0]
-dissolve = [0.05, 0.3, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
 offset = [0.0, 0.5, 0.0]
+delay_ms = 50
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-pool-1]
+kind = "sprite"
+sprite = "smoke"
+blend = "alpha"
+align = "ground"
+offset = [0, 0.05, 0]
+life = [0.95, 0.95]
+size = [7.0, 11.0, 12.0, 12.0]
+color = ["obsidian-1"]
+hot = "arcane-1"
+brightness = [1.0]
+alpha = [0, 0.3, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 2.5
+turn = 0.02
+
+[emitters.pn-pool-2]
+kind = "sprite"
+sprite = "smoke"
+blend = "alpha"
+align = "ground"
+offset = [0, 0.07, 0]
+life = [0.95, 0.95]
+size = [6.44, 10.12, 11.04, 11.04]
+color = ["obsidian-1"]
+hot = "arcane-1"
+brightness = [1.3]
+alpha = [0, 0.3, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 1.7
+turn = -0.03
+
+[emitters.pn-pool-3]
+kind = "sprite"
+sprite = "smoke"
+blend = "alpha"
+align = "ground"
+offset = [0, 0.09, 0]
+life = [0.95, 0.95]
+size = [5.6, 8.8, 9.6, 9.6]
+color = ["obsidian-1"]
+hot = "arcane-1"
+brightness = [1.0]
+alpha = [0, 0.3, 0.25, 0]
+dissolve = [0, 0, 0.2, 0.8]
+noise_scale = 3.1
+turn = 0.01
+
+[emitters.pn-bank-1]
+kind = "particles"
+blend = "alpha"
+burst = 26
+delay_ms = 30
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 4.5
+direction = "random"
+cone = 80.0
+life = [0.6, 0.95]
+speed = [0.2, 2.0]
+drag = 2.0
+gravity = -0.6
+size = [0.55, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.0, 0.8, 0.76, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.05
+brightness = [1.2, 1.0, 0.8]
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-bank-2]
+kind = "particles"
+blend = "alpha"
+burst = 26
+delay_ms = 60
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 3.7
+direction = "random"
+cone = 80.0
+life = [0.6, 0.95]
+speed = [0.2, 2.0]
+drag = 2.0
+gravity = -0.6
+size = [0.63, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0.0, 0.8, 0.76, 0.0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-haze]
+kind = "particles"
+blend = "alpha"
+burst = 48
+delay_ms = 0
+offset = [0, 0.3, 0]
+shape = "ring"
+radius = 4.3
+direction = "random"
+cone = 80.0
+life = [0.6, 0.95]
+speed = [0.3, 2.6]
+drag = 2.0
+gravity = -0.6
+size = [0.63, 0.7, 0.7]
+size_jitter = 0.4
+alpha = [0, 0.75, 0.6, 0]
+sprite = "smoke-puff"
+align = "upright"
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+nearer = -0.18
+noise_scale = 0.8
+dissolve = [0, 0, 0.1, 0.5]
+
+[emitters.pn-wave-1]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.07, 0]
+turn = 0.03
+phase = 0.1
+life = [0.95, 0.95]
+size = [4.3, 4.7, 4.9, 5.0]
+uv_tile = [8.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [0, 0.9, 0.8, 0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.pn-wave-2]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.09, 0]
+turn = -0.04
+phase = 0.37
+life = [0.95, 0.95]
+size = [4.0, 4.37, 4.56, 4.65]
+uv_tile = [11.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [0.0, 0.85, 0.76, 0.0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.pn-wave-3]
+kind = "mesh"
+mesh = "ring"
+sprite = "smoke"
+blend = "alpha"
+offset = [0, 0.11, 0]
+turn = 0.05
+phase = 0.7
+life = [0.95, 0.95]
+size = [3.7, 4.04, 4.21, 4.3]
+uv_tile = [7.0, 1.0]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.0, 1.0, 0.6]
+alpha = [0.0, 0.72, 0.64, 0.0]
+dissolve = [0.3, 0.3, 0.45, 0.95]
+noise_scale = 2.5
+distort = 0.12
+edge = 1.3
+scroll = [0.0, -0.3]
+
+[emitters.pn-surge]
+kind = "mesh"
+mesh = "surge"
+sprite = "smoke"
+blend = "alpha"
+life = [0.9, 0.9]
+size = [4.0, 4.6, 4.9, 5.0]
+scale = [1, 1.2, 1]
+color = ["obsidian-1"]
+hot = "arcane-4"
+brightness = [1.7, 1.4, 0.9]
+alpha = [0, 0.95, 0.85, 0]
+dissolve = [0.42, 0.3, 0.34, 0.7]
+noise_scale = 0.6
+edge = 1.2
+scroll = [0.0, -0.35]
+distort = 0.12
+wash = 0.03
+sheer = true
 
 # It lies.
 [emitters.pn-floor]
@@ -1258,7 +2197,7 @@ alpha = [0.0, 0.3, 0.0]
 
 [emitters.pn-edge]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "ring"
@@ -1271,19 +2210,18 @@ speed = [0.1, 0.6]
 drag = 2.0
 gravity = -0.8
 size = [0.12, 0.2, 0.22]
-size_jitter = 0.6
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 1.0, 0.0]
-dissolve = [0.35, 0.12, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 90.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 49.5
 fit = true
 offset = [0.0, 0.085, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 
 [emitters.pn-stars]
 kind = "particles"
@@ -1305,34 +2243,83 @@ cover = 0.4
 # It tears and is gone.
 [emitters.pn-lift]
 kind = "particles"
-sprite = "flame-scrap"
+sprite = "fleck"
 blend = "alpha"
-burst = 40
+burst = 16
 shape = "disc"
 radius = 5.6
 direction = "up"
-align = "velocity"
-stretch = 0.08
+align = "camera"
 life = [0.3, 0.6]
 speed = [2.5, 6.0]
 drag = 3.2
 gravity = -1.0
-size = [0.5, 0.9, 0.4]
-size_jitter = 0.5
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
 color = ["obsidian-1"]
-hot = "arcane-2"
-brightness = [0.9, 0.6, 0.3]
-alpha = [1.0, 0.95, 0.0]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
 dissolve = [0.05, 0.35, 0.95]
-noise_scale = 1.4
-edge = 1.2
 offset = [0.0, 0.5, 0.0]
 cone = 35.0
+spin = [-3.0, 3.0]
+
+[emitters.pn-lift-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 26
+shape = "disc"
+radius = 5.6
+offset = [0.0, 0.5, 0.0]
+direction = "up"
+cone = 35.0
+life = [0.3, 0.6]
+speed = [1.0, 3.0]
+drag = 3.2
+gravity = -1.0
+size = [0.4, 0.69, 0.7]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.8, 0.8, 0.72, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-lift-more]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 16
+shape = "disc"
+radius = 5.6
+direction = "up"
+align = "camera"
+life = [0.3, 0.6]
+speed = [2.5, 6.0]
+drag = 3.2
+gravity = -1.0
+size = [0.22, 0.3, 0.16]
+size_jitter = 0.45
+color = ["obsidian-1"]
+hot = "arcane-3"
+brightness = [1.2, 1.0, 0.6]
+alpha = [1, 1, 0]
+dissolve = [0.05, 0.35, 0.95]
+offset = [0.0, 0.5, 0.0]
+cone = 35.0
+spin = [-3.0, 3.0]
+delay_ms = 70
 
 # On those it covers.
 [emitters.pn-cover]
 kind = "particles"
-sprite = "ink"
+sprite = "smoke-puff"
 blend = "alpha"
 burst = 0
 shape = "ring"
@@ -1344,18 +2331,44 @@ life = [0.4, 0.8]
 speed = [0.2, 0.7]
 drag = 2.0
 gravity = -0.8
-size = [0.35, 0.65, 0.7]
-size_jitter = 0.45
+size = [0.25, 0.5, 0.5]
+size_jitter = 0.4
 color = ["obsidian-1"]
 hot = "arcane-4"
-brightness = [1.1, 0.8, 0.4]
-alpha = [0.0, 0.8, 0.0]
-dissolve = [0.35, 0.2, 0.95]
-noise_scale = 1.3
-distort = 0.05
-scroll = [0.0, 0.8]
-edge = 1.2
-rate = 7.0
+brightness = [1.2, 1.0, 0.8]
+alpha = [0.0, 0.8, 0.76, 0.0]
+rate = 3.85
 at = "feet"
 offset = [0.0, 0.3, 0.0]
+wash = 0.05
+nearer = -0.02
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
+
+[emitters.pn-cover-soft]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+rate = 3.85
+at = "feet"
+shape = "ring"
+radius = 0.4
+offset = [0.0, 0.3, 0.0]
+direction = "up"
+cone = 20.0
+life = [0.4, 0.8]
+speed = [0.2, 0.7]
+drag = 2.0
+gravity = -0.8
+size = [0.29, 0.52, 0.57]
+size_jitter = 0.4
+color = ["obsidian-1"]
+hot = "arcane-4"
+wash = 0.2
+brightness = [1.6, 1.1, 0.7]
+alpha = [0.0, 0.8, 0.76, 0.0]
+align = "upright"
+nearer = -0.18
+dissolve = [0, 0, 0.1, 0.5]
+noise_scale = 0.8
 # <<< Nightblade

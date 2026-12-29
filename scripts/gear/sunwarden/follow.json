@@ -1,0 +1,15 @@
+{"joints": [
+  {"name": "steel_dome", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.989, 0.284, 0.443, 0.414, 0.578, 0.544]},
+  {"name": "steel_plate_1", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.989, 0.66, 0.698, 0.888, 0.586, 0.73], "whole": [95, 135]},
+  {"name": "steel_plate_2", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.952, 0.732, 0.79, 0.923, 0.734, 0.793], "whole": [95, 135]},
+  {"name": "leather_top", "bone": "upperarm_l", "pivot": [0.1352, 1.4089, 0.0036], "gains": [0.6, 0.04, 0.35, 0.3, 0.6, 0.3]},
+  {"name": "leather_low", "bone": "upperarm_l", "pivot": [0.178, 1.428, 0.014], "gains": [0.7, 0.3, 0.8, 0.8, 0.95, 0.75], "whole": [95, 135]},
+  {"name": "hang_f", "hangs": ["thigh_l", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [0.8, 0.8], "from": [0.12, 0.12]},
+  {"name": "hang_fl", "hangs": ["thigh_l", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [1.0, 0.65], "from": [0.02, 0.38]},
+  {"name": "hang_fr", "hangs": ["thigh_r", "thigh_l"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [1.0, 0.65], "from": [0.02, 0.38]},
+  {"name": "hang_sl", "bone": "thigh_l", "pivot": [0.111, 0.9706, -0.0671], "gains": [0.75, 0, 1.4, 0.75, 0, 0.7]},
+  {"name": "hang_sr", "bone": "thigh_r", "pivot": [-0.111, 0.9706, -0.0671], "gains": [0.75, 0, 0.7, 0.75, 0, 1.4]},
+  {"name": "hang_b", "hangs": ["thigh_l", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": 1, "gains": [0.8, 0.8], "from": [0.05, 0.05]},
+  {"name": "hang_bl", "hangs": ["thigh_l", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": 1, "gains": [0.95, 0.85], "from": [0.03, 0.2]},
+  {"name": "hang_br", "hangs": ["thigh_r", "thigh_l"], "pivot": [0, 0.9706, -0.0671], "way": 1, "gains": [0.95, 0.85], "from": [0.03, 0.2]}
+]}

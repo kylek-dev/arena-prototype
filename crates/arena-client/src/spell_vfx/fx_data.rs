@@ -11,6 +11,7 @@ use arena_sim::spells::SpellId;
 use bevy::math::Vec3;
 use serde::Deserialize;
 
+use super::fx::chain::{self, Chain, ChainFile};
 use super::registry::{
     AuraPart, CastPart, ClipName, GroundPart, ImpactPart, Launch, PATH, Parts, ProjectilePart,
     ProjectileShape, SwingPart, TrailPart,
@@ -234,6 +235,10 @@ pub(crate) struct ProjectileMoment {
     pub arc: f32,
     #[serde(default)]
     pub returns: bool,
+    /// Degrees it comes in from the caster's right by, low over the floor to
+    /// the target's ankles, instead of flying at its chest.
+    #[serde(default)]
+    pub sweep: f32,
     /// Where it leaves from: `"hand"` (the body's fixed point, the
     /// default) or `"palm"` (the caster's real palm as it lets go).
     #[serde(default)]
@@ -256,6 +261,39 @@ pub(crate) struct ImpactMoment {
     /// cast and turn as ever.
     #[serde(default)]
     pub hit_pause_ms: u32,
+    /// What a direct blow draws beside `emit` when it did more than it
+    /// always does.
+    #[serde(default)]
+    pub more: Option<MoreMoment>,
+    /// The wound or burn a direct blow leaves on the struck body itself for
+    /// the moment's length: a skin of the `wound` pattern, on the side the
+    /// blow came from. It turns and bends with the body, whoever looks.
+    #[serde(default)]
+    pub mark: Option<SkinFile>,
+}
+
+/// `impact = { more = { when = "stunned", emit = [...], shake = 0.3 } }`:
+/// drawn only on a blow that found what it says (ADR 0219).
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MoreMoment {
+    pub when: When,
+    pub emit: Vec<String>,
+    /// How hard the view shakes in place of the impact's own `shake`.
+    #[serde(default)]
+    pub shake: f32,
+}
+
+/// What a blow found on the one it struck.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum When {
+    /// It was stunned (Crowd-Pleaser's heavier blow).
+    Stunned,
+    /// An absorb shield of its broke with the blow (Guardbreaker).
+    ShieldBroken,
+    /// The blow stopped its cast (Pommel Crack).
+    Interrupted,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -273,6 +311,11 @@ pub(crate) struct TrailMoment {
     pub duration_ms: u32,
     #[serde(default = "one")]
     pub height: f32,
+    /// Where on the target its chain takes hold ([`super::tow`]): the
+    /// chest unless given, the head, the feet or the palm (its weapon
+    /// hand's).
+    #[serde(default)]
+    pub to: At,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -317,6 +360,9 @@ pub(crate) enum Kind {
     /// flight's from its head back, a blow's, a streak's) or, with an
     /// `arc`, swept round its point.
     Ribbon,
+    /// Iron links along its moment's line or, with an `arc`, wrapped round
+    /// its point ([`super::fx::chain`]); `size` is a link's length.
+    Chain,
     /// A point light on what stands round it, with no shadows: `size` its
     /// range in metres, `brightness` its intensity (1 is about
     /// two thirds of the arena's sun at 4 m). Draws nothing itself.
@@ -440,6 +486,9 @@ pub(crate) enum Align {
     Velocity,
     /// Lying on the floor.
     Ground,
+    /// Lying on the floor, the picture's length the way it moves (a furrow).
+    /// Particles only.
+    Along,
     /// Lying on the floor along its moment's line, from its start to its
     /// end, `size` wide (a scar under a lance). Sprites only.
     Path,
@@ -498,10 +547,27 @@ pub(crate) enum ShapeName {
     RockD,
     Pour,
     Mat,
+    // Three sheets crossed along one line (the emitter's right, turned by
+    // its `tilt`): the flash of an edge, a line from every side.
+    Cut,
+    // Two upright sheets crossed at a right angle, the first across the
+    // moment's forward: a rip in the air. A sliver of glass about its own
+    // middle, and teeth of glass set round a ball, pointing in.
+    Rift,
+    Sliver,
+    Maw,
+    // A slab of iron with a torn top and a slanted foot, a dagger along its
+    // right, and small stones scattered in a ball (ADR 0221).
+    Slab,
+    Dagger,
+    Grit,
+    // Wide tongues that stand round a body, and a ring of low ones.
+    Licks,
+    Surge,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 32] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -525,6 +591,15 @@ impl ShapeName {
         Self::RockD,
         Self::Pour,
         Self::Mat,
+        Self::Cut,
+        Self::Rift,
+        Self::Sliver,
+        Self::Maw,
+        Self::Slab,
+        Self::Dagger,
+        Self::Grit,
+        Self::Licks,
+        Self::Surge,
     ];
 
     /// Its mesh's name in the GLB.
@@ -553,6 +628,15 @@ impl ShapeName {
             Self::RockD => "rock_d",
             Self::Pour => "pour",
             Self::Mat => "mat",
+            Self::Cut => "cut",
+            Self::Rift => "rift",
+            Self::Sliver => "sliver",
+            Self::Maw => "maw",
+            Self::Slab => "slab",
+            Self::Dagger => "dagger",
+            Self::Grit => "grit",
+            Self::Licks => "licks",
+            Self::Surge => "surge",
         }
     }
 
@@ -615,6 +699,9 @@ pub(crate) struct EmitterFile {
     /// its life while its moment lasts).
     #[serde(default = "life")]
     pub life: [f32; 2],
+    /// A mesh moves too, by the first of each: up, down, forward, back or
+    /// along its line (`direction`), slowed by `drag`, pulled by `gravity`,
+    /// and leaning by `spin` as it goes.
     #[serde(default)]
     pub speed: [f32; 2],
     /// m/s² downward (negative rises).
@@ -771,12 +858,37 @@ pub(crate) struct EmitterFile {
     /// away from the eye are left out, or they would show through it.
     #[serde(default)]
     pub solid: bool,
+    /// Whether a mesh of thin sheets (`licks`, `surge`) fades where the eye
+    /// sees a sheet from its edge, so smoke on it never ends in a hard line.
+    #[serde(default)]
+    pub sheer: bool,
     /// Metres a sprite or particle stands nearer the eye than its place, on
     /// the line of sight: it covers the body it is on from every side and
     /// stays where it is on screen. Below 0 it stands behind: the fog of a
-    /// blade, which is not to hide it.
+    /// blade, which is not to hide it. A mesh stays where it is, and is only
+    /// drawn as if it stood there: a glow round a ball goes behind it.
     #[serde(default)]
     pub nearer: f32,
+    /// How a chain hangs, and how hot it is.
+    #[serde(default)]
+    pub chain: Option<ChainFile>,
+    /// Whether the sprite of a `shell` is laid on it as a ball is seen: its
+    /// middle toward the eye, its edge at the ball's outline, the same from
+    /// every side. The noise stays on the ball, so what it bends, bites and
+    /// dissolves stands in the world.
+    #[serde(default)]
+    pub round: bool,
+    /// Whether only the side of a mesh beyond its own middle shows: the far
+    /// wall of what stands round a body, which never hides it.
+    #[serde(default)]
+    pub far: bool,
+    /// How many of a mesh stand evenly round its point.
+    #[serde(default = "one_u32")]
+    pub copies: u32,
+    /// Above 0, a ribbon is this many sheets crossed along its line, each
+    /// turned a fixed way in the world, instead of one turned to the eye.
+    #[serde(default)]
+    pub planes: u32,
 }
 
 impl EmitterFile {
@@ -966,21 +1078,27 @@ pub(crate) struct Emitter {
     pub facet: f32,
     pub crumble: bool,
     pub solid: bool,
+    pub sheer: bool,
     pub nearer: f32,
+    pub chain: Option<Chain>,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
+    pub round: bool,
+    pub far: bool,
+    pub copies: u8,
+    pub planes: u8,
 }
 
 impl Emitter {
     /// Whether it lies on the floor, under everything that stands there.
     pub(crate) fn on_floor(&self) -> bool {
         matches!(self.kind, Kind::Particles | Kind::Sprite)
-            && matches!(self.align, Align::Ground | Align::Path)
+            && matches!(self.align, Align::Ground | Align::Along | Align::Path)
     }
 
     /// Whether it lies along its moment's line rather than at its point.
     pub(crate) fn along_line(&self) -> bool {
-        (self.kind == Kind::Ribbon && self.arc == 0.0)
+        (matches!(self.kind, Kind::Ribbon | Kind::Chain) && self.arc == 0.0)
             || (self.kind == Kind::Mesh && self.orient == Orient::Path)
             || (self.kind == Kind::Sprite && self.align == Align::Path)
     }
@@ -1027,6 +1145,12 @@ pub(crate) struct Moments {
     pub looses: bool,
     pub projectile: Vec<u16>,
     pub impact: Vec<u16>,
+    /// Beside `impact` on a blow that found this, and its shake.
+    pub more: Vec<u16>,
+    pub more_when: Option<When>,
+    pub more_shake: f32,
+    /// What a direct blow leaves on the struck body ([`ImpactMoment::mark`]).
+    pub mark: Option<Skin>,
     pub aura: Vec<u16>,
     /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
     pub still: bool,
@@ -1035,6 +1159,10 @@ pub(crate) struct Moments {
     pub ground_open: Burst,
     pub ground_end: Burst,
     pub trail: Vec<u16>,
+    /// Whether its trail is a chain between two units ([`super::tow`]).
+    pub tows: bool,
+    /// Where that chain takes hold ([`TrailMoment::to`]).
+    pub tows_to: At,
     pub swing: Vec<u16>,
     pub wake: Vec<u16>,
     pub blade: [f32; 2],
@@ -1082,6 +1210,7 @@ pub(crate) fn parts_of(look: &FxLook) -> Parts {
             tail: 0.0,
             brightness: 1.0,
             returns: p.returns,
+            sweep: p.sweep.to_radians(),
             from: p.from,
         }),
         beam: None,
@@ -1204,7 +1333,13 @@ pub(crate) fn resolve_emitters(
             facet: e.facet,
             crumble: e.crumble,
             solid: e.solid,
+            sheer: e.sheer,
             nearer: e.nearer,
+            chain: e.chain.as_ref().map(ChainFile::resolve),
+            round: e.round,
+            far: e.far,
+            copies: e.copies as u8,
+            planes: e.planes as u8,
             bend: e
                 .bend
                 .as_ref()
@@ -1234,6 +1369,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         .as_ref()
         .map(|c| ids(c.flash.as_deref().unwrap_or(&c.emit)))
         .unwrap_or_default();
+    let more = look.impact.as_ref().and_then(|m| m.more.as_ref());
     Moments {
         role: Some(look.role),
         colors,
@@ -1250,6 +1386,14 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .as_ref()
             .map(|m| ids(&m.emit))
             .unwrap_or_default(),
+        more: more.map(|m| ids(&m.emit)).unwrap_or_default(),
+        more_when: more.map(|m| m.when),
+        more_shake: more.map_or(0.0, |m| m.shake),
+        mark: look
+            .impact
+            .as_ref()
+            .and_then(|m| m.mark.as_ref())
+            .map(|mark| mark.resolve(&colors)),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
         still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
@@ -1264,6 +1408,12 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .trail
             .as_ref()
             .map(|m| ids(&m.emit))
+            .unwrap_or_default(),
+        tows: false,
+        tows_to: look
+            .trail
+            .as_ref()
+            .map(|trail| trail.to)
             .unwrap_or_default(),
         swing: look
             .swing
@@ -1308,7 +1458,7 @@ pub(crate) fn pair(errors: &mut Vec<String>, at: &str, value: [f32; 2], min: f32
     }
 }
 
-fn curve(errors: &mut Vec<String>, at: &str, keys: &[f32], min: f32, max: f32) {
+pub(crate) fn curve(errors: &mut Vec<String>, at: &str, keys: &[f32], min: f32, max: f32) {
     if keys.is_empty() || keys.len() > MAX_KEYS {
         errors.push(format!(
             "{PATH}: `{at}` has {} keys; a curve has 1 to {MAX_KEYS}",
@@ -1446,8 +1596,8 @@ pub(crate) fn check_emitter(
         (Kind::Mesh, None) => {
             errors.push(format!("{PATH}: `{at}`: a mesh emitter names its `mesh`"))
         }
-        (Kind::Particles | Kind::Sprite | Kind::Ribbon, Some(_)) => errors.push(format!(
-            "{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"
+        (Kind::Sprite | Kind::Ribbon | Kind::Chain, Some(_)) => errors.push(format!(
+            "{PATH}: `{at}`: only `kind = \"mesh\"` or a particle names a `mesh`"
         )),
         _ => {}
     }
@@ -1456,7 +1606,13 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: `align = \"path\"` lays a sprite along its moment's line; only a sprite, with no `at`"
         ));
     }
-    if e.kind == Kind::Ribbon {
+    if e.align == Align::Along && e.kind != Kind::Particles {
+        errors.push(format!(
+            "{PATH}: `{at}`: `align = \"along\"` lies the way a particle moves; only particles"
+        ));
+    }
+    chain::check(&at, e, errors);
+    if matches!(e.kind, Kind::Ribbon | Kind::Chain) {
         if e.arc != 0.0 && e.radius <= 0.0 {
             errors.push(format!("{PATH}: `{at}`: an `arc` needs a `radius`"));
         }
@@ -1548,7 +1704,7 @@ pub(crate) fn check_emitter(
     );
     range(errors, &format!("{at}.arc"), e.arc, -720.0, 720.0);
     range(errors, &format!("{at}.wash"), e.wash, 0.0, 1.0);
-    if e.facet != 0.0 && (e.kind != Kind::Mesh || e.blend == Blend::Warp) {
+    if e.facet != 0.0 && (e.mesh.is_none() || e.blend == Blend::Warp) {
         errors.push(format!(
             "{PATH}: `{at}`: `facet` lights the faces of a mesh that is painted or added"
         ));
@@ -1560,14 +1716,35 @@ pub(crate) fn check_emitter(
         ));
     }
     let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
-        && !matches!(e.align, Align::Ground | Align::Path);
-    if e.nearer != 0.0 && !(faces && (-0.2..=1.0).contains(&e.nearer)) {
+        && !matches!(e.align, Align::Ground | Align::Along | Align::Path);
+    let stands = faces || (e.kind == Kind::Mesh && e.orient != Orient::Path);
+    if e.nearer != 0.0 && !(stands && (-0.2..=1.0).contains(&e.nearer)) {
         errors.push(format!(
-            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
+            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye or a mesh"
         ));
     }
-    if e.solid && e.kind != Kind::Mesh {
+    if e.round && (e.mesh != Some(ShapeName::Shell) || e.facet != 0.0) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `round` lays a sprite on a `shell` as a ball is seen, with no `facet`"
+        ));
+    }
+    if (e.far || e.copies != 1) && e.kind != Kind::Mesh {
+        errors.push(format!(
+            "{PATH}: `{at}`: only `kind = \"mesh\"` takes `far` and `copies`"
+        ));
+    }
+    count(errors, &format!("{at}.copies"), e.copies, 1, 6);
+    if e.planes != 0 && e.kind != Kind::Ribbon {
+        errors.push(format!("{PATH}: `{at}`: only a ribbon takes `planes`"));
+    }
+    count(errors, &format!("{at}.planes"), e.planes, 0, 3);
+    if e.solid && e.kind != Kind::Mesh && e.mesh.is_none() {
         errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
+    }
+    if e.sheer && (e.kind != Kind::Mesh || e.solid) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `sheer` is for a mesh of thin sheets, not a solid one"
+        ));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
@@ -1766,6 +1943,13 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
+        range(
+            errors,
+            &format!("{at}.projectile.sweep"),
+            p.sweep,
+            -180.0,
+            180.0,
+        );
         lists.push(("projectile.emit", &p.emit, None));
     }
     if let Some(impact) = &look.impact {
@@ -1798,6 +1982,19 @@ pub(crate) fn check_look(
             MAX_HIT_PAUSE_MS,
         );
         lists.push(("impact.emit", &impact.emit, Some(impact.duration_ms)));
+        if let Some(mark) = &impact.mark {
+            check_mark(&at, mark, impact.duration_ms, errors);
+        }
+        if let Some(more) = &impact.more {
+            range(
+                errors,
+                &format!("{at}.impact.more.shake"),
+                more.shake,
+                0.0,
+                1.0,
+            );
+            lists.push(("impact.more.emit", &more.emit, Some(impact.duration_ms)));
+        }
     }
     if let Some(aura) = &look.aura {
         lists.push(("aura.emit", &aura.emit, None));
@@ -1880,6 +2077,11 @@ pub(crate) fn check_look(
             0.0,
             MAX_SIZE,
         );
+        if matches!(trail.to, At::Hand | At::From | At::To) {
+            errors.push(format!(
+                "{PATH}: `{at}.trail.to` must be chest, head, feet or palm"
+            ));
+        }
         lists.push(("trail.emit", &trail.emit, Some(trail.duration_ms)));
     }
     if let Some(swing) = &look.swing {
@@ -1949,7 +2151,8 @@ pub(crate) fn check_look(
 /// Checks that an element lying along its moment's line runs in a moment
 /// that has one.
 fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
-    let lies = (e.kind == Kind::Ribbon && e.arc == 0.0) || e.align == Align::Path;
+    let lies =
+        (matches!(e.kind, Kind::Ribbon | Kind::Chain) && e.arc == 0.0) || e.align == Align::Path;
     if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
         errors.push(format!(
             "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
@@ -1957,15 +2160,16 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
     }
 }
 
-/// Checks that an element at the caster's palm runs while it casts, and
+/// Checks that an element at a palm runs while its caster casts or while its
+/// bearer wears an aura (there the palm of the weapon hand), and
 /// moves with the hand rather than staying where its moment began.
 fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
     if e.at != At::Palm {
         return;
     }
-    if !["cast.emit", "cast.flash"].contains(&which) {
+    if !["cast.emit", "cast.flash", "aura.emit"].contains(&which) {
         errors.push(format!(
-            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts; only `cast.emit` and `cast.flash` have one (`hand` is the body's fixed point)"
+            "{PATH}: `{at}` `{name}`: `at = \"palm\"` is the caster's hand as it casts, or an aura's bearer's weapon hand; only `cast.emit`, `cast.flash` and `aura.emit` have one (`hand` is the body's fixed point)"
         ));
     }
     if e.pin {
@@ -2074,8 +2278,13 @@ pub(crate) const REGIONS: [(&str, &str); 13] = [
 ];
 
 /// The region `hair` of a `skin`: whichever hair and beard the kit wears.
-/// Only [`SkinPattern::Slag`] has a look for it.
+/// Only [`SkinPattern::Slag`] and a burn that sinks have a look for it.
 pub(crate) const HAIR: u16 = 1 << REGIONS.len();
+/// The region `armor` of a `skin`: every piece of armor worn but the
+/// helmet, which would otherwise hide what lies on the body under it.
+pub(crate) const ARMOR: u16 = HAIR << 1;
+/// The region `helmet` of a `skin`: what is worn on the head.
+pub(crate) const HELMET: u16 = ARMOR << 1;
 /// What the kits' nodes and meshes of hair begin with ...
 const HAIR_NODES: [&str; 2] = ["Hair_", "Beard_"];
 /// ... and those among them that only shade the skin: painted on it with a
@@ -2120,6 +2329,12 @@ pub(crate) fn region_bits(name: &str) -> Option<u16> {
     if name == "hair" {
         return Some(HAIR);
     }
+    if name == "armor" {
+        return Some(ARMOR);
+    }
+    if name == "helmet" {
+        return Some(HELMET);
+    }
     if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
         return Some(1 << i);
     }
@@ -2146,6 +2361,15 @@ pub(crate) enum SkinPattern {
     /// where a blow falls; `from` the feet it turns behind a burning front,
     /// and it ends cooling from there up before the crust breaks off.
     Slag,
+    /// A wound, or a burn: what `wound` says, cut into the body on the side
+    /// it was struck from, dark (`deep`) inside, wet (`color`) at its lips
+    /// and in what runs down from it, `edge` its glow (`glow` 0 for none).
+    Wound,
+    /// Heat stamped into the body on the side it was struck from: `wound`
+    /// says where, how large and in what shape. `hot` at first, it cools
+    /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
+    /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
+    Burn,
 }
 
 impl SkinPattern {
@@ -2156,6 +2380,8 @@ impl SkinPattern {
             Self::Veins => 1.0,
             Self::Plain => 2.0,
             Self::Slag => 3.0,
+            Self::Wound => 4.0,
+            Self::Burn => 5.0,
         }
     }
 }
@@ -2212,7 +2438,8 @@ impl SkinFrom {
 #[serde(deny_unknown_fields)]
 pub(crate) struct SkinFile {
     /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
-    /// `torso` and `body` (all but the head); for `slag` also `hair`.
+    /// `torso` and `body` (all but the head); `armor`, what is worn over
+    /// them; for `slag` also `hair`.
     pub regions: Vec<String>,
     #[serde(default)]
     pub pattern: SkinPattern,
@@ -2239,6 +2466,10 @@ pub(crate) struct SkinFile {
     /// 0 (matt) to 1 (glossy, near metallic).
     #[serde(default = "skin_gloss")]
     pub gloss: f32,
+    /// How much pale dust lies in its cracks and on it, 0 to 1: dry stone
+    /// that stays light in the shade and from afar (not for `slag`).
+    #[serde(default)]
+    pub dust: f32,
     /// How bright its wet edge glows: cracks, veins, the crawling front.
     #[serde(default = "skin_glow")]
     pub glow: f32,
@@ -2257,7 +2488,93 @@ pub(crate) struct SkinFile {
     pub spread_ms: u32,
     #[serde(default = "skin_fade_ms")]
     pub fade_ms: u32,
+    /// Where and how large the `wound` pattern's cut is.
+    #[serde(default)]
+    pub wound: Option<WoundFile>,
 }
+
+/// `wound`, as written: a cut in the body, in the kits' rest pose. It opens
+/// over the first fifth of the skin's `spread_ms`, from one end to the other,
+/// and what runs from it runs over the rest.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WoundFile {
+    /// The middle of the limb it is on: metres to the body's left, up from
+    /// the soles, and forward. The chest unless given.
+    #[serde(default = "wound_axis")]
+    pub axis: [f32; 3],
+    /// How thick that limb is, from its middle to its skin (m).
+    #[serde(default = "wound_radius")]
+    pub radius: f32,
+    /// Metres along it, and across it where it gapes most. As wide as long
+    /// is a burn.
+    pub length: f32,
+    pub width: f32,
+    /// Degrees it is turned from level, counter-clockwise as it is faced.
+    #[serde(default)]
+    pub tilt: f32,
+    /// Degrees round the body from where the blow came, to the body's left.
+    #[serde(default)]
+    pub turn: f32,
+    /// Metres the longest run of blood goes down from it.
+    #[serde(default)]
+    pub runs: f32,
+    /// How many cuts lie side by side, one after another, and how far apart
+    /// (m): the teeth of a saw.
+    #[serde(default = "one_u32")]
+    pub count: u32,
+    #[serde(default)]
+    pub apart: f32,
+    /// What a `burn` was made with, and how much of its heat it keeps once it
+    /// has come, 0 (it cools over the skin's `spread_ms`) to 1.
+    #[serde(default)]
+    pub stamp: Stamp,
+    #[serde(default)]
+    pub keeps: f32,
+    /// Stitches drawn across it, up to 12: a wound sewn shut.
+    #[serde(default)]
+    pub stitches: u32,
+}
+
+/// The shape of a `burn`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Stamp {
+    /// A hammer's face: a square with its corners beaten off, sunk in.
+    #[default]
+    Face,
+    /// A disc with uneven rays: the sun, branded.
+    Sun,
+    /// A soft, glowing place that sags in `runs`.
+    Melt,
+    /// Clots of slag all round the limb.
+    Spatter,
+    /// No mark of its own size: a band of light that sinks through all the
+    /// skin's regions, from the head to the soles.
+    Sink,
+}
+
+impl Stamp {
+    /// Its number in `skin.wesl`.
+    pub(crate) const fn id(self) -> f32 {
+        match self {
+            Self::Face => 0.0,
+            Self::Sun => 1.0,
+            Self::Melt => 2.0,
+            Self::Spatter => 3.0,
+            Self::Sink => 4.0,
+        }
+    }
+}
+
+const fn wound_axis() -> [f32; 3] {
+    [0.0, 1.25, 0.0]
+}
+const fn wound_radius() -> f32 {
+    0.17
+}
+/// The most cuts of one wound (`skin.wesl` goes through them all).
+const MAX_CUTS: u32 = 4;
 
 fn glow_key() -> String {
     "glow".into()
@@ -2309,6 +2626,7 @@ pub(crate) struct Skin {
     pub opacity: f32,
     pub scale: f32,
     pub gloss: f32,
+    pub dust: f32,
     pub glow: f32,
     pub pulse: [f32; 2],
     pub lift: f32,
@@ -2318,11 +2636,13 @@ pub(crate) struct Skin {
     pub fade: f32,
     /// The flames off the body that wears it, if its look has any.
     pub flames: Option<Flames>,
+    /// Its cut, for the `wound` and `burn` patterns.
+    pub wound: Option<WoundFile>,
 }
 
 impl SkinFile {
     /// Resolved in a look of `colors` (core, glow, accent); checked first.
-    fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
+    pub(crate) fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
         let hue = |key: &str| Hue::parse(key).unwrap_or(Hue::Glow).resolve(colors);
         Skin {
             regions: self
@@ -2339,6 +2659,7 @@ impl SkinFile {
             opacity: self.opacity,
             scale: self.scale,
             gloss: self.gloss,
+            dust: self.dust,
             glow: self.glow,
             pulse: self.pulse,
             lift: self.lift,
@@ -2346,6 +2667,7 @@ impl SkinFile {
             spread: self.spread_ms as f32 / 1000.0,
             fade: self.fade_ms as f32 / 1000.0,
             flames: None,
+            wound: self.wound,
         }
     }
 }
@@ -2359,6 +2681,69 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
             "{PATH}: `{at}` is drawn while the look's aura lasts, and the look has no `aura`"
         ));
     }
+    check_skin_parts(&at, skin, errors);
+}
+
+/// Checks an impact's `mark`: a wound or a burn, gone when its moment is.
+fn check_mark(at: &str, mark: &SkinFile, lasts: u32, errors: &mut Vec<String>) {
+    let at = format!("{at}.impact.mark");
+    if !matches!(mark.pattern, SkinPattern::Wound | SkinPattern::Burn) {
+        errors.push(format!(
+            "{PATH}: `{at}`: a blow leaves a mark of `pattern = \"wound\"` or `\"burn\"`; what covers a body goes with an aura, as `skin`"
+        ));
+    }
+    if mark.fade_ms > lasts {
+        errors.push(format!(
+            "{PATH}: `{at}.fade_ms` {} is longer than its impact ({lasts})",
+            mark.fade_ms
+        ));
+    }
+    check_skin_parts(&at, mark, errors);
+}
+
+/// Checks a skin's cut: only a `wound` or a `burn` has one, and needs it.
+fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
+    let marks = matches!(skin.pattern, SkinPattern::Wound | SkinPattern::Burn);
+    let wound = match (&skin.wound, marks) {
+        (Some(wound), true) => wound,
+        (None, false) => return,
+        _ => {
+            errors.push(format!(
+                "{PATH}: `{at}`: `pattern = \"wound\"` or `\"burn\"` and a `wound` go together"
+            ));
+            return;
+        }
+    };
+    let at = format!("{at}.wound");
+    for (axis, value, low, high) in [
+        ("left", wound.axis[0], -1.0, 1.0),
+        ("up", wound.axis[1], 0.0, 2.2),
+        ("forward", wound.axis[2], -0.5, 0.5),
+    ] {
+        range(errors, &format!("{at}.axis {axis}"), value, low, high);
+    }
+    for (field, value, low, high) in [
+        ("radius", wound.radius, 0.02, 0.5),
+        ("length", wound.length, 0.03, 1.2),
+        ("width", wound.width, 0.005, 0.6),
+        ("tilt", wound.tilt, -180.0, 180.0),
+        ("turn", wound.turn, -180.0, 180.0),
+        ("runs", wound.runs, 0.0, 1.0),
+        ("apart", wound.apart, 0.0, 0.5),
+        ("keeps", wound.keeps, 0.0, 1.0),
+    ] {
+        range(errors, &format!("{at}.{field}"), value, low, high);
+    }
+    count(errors, &format!("{at}.count"), wound.count, 1, MAX_CUTS);
+    count(errors, &format!("{at}.stitches"), wound.stitches, 0, 12);
+    if wound.stitches > 0 && skin.pattern == SkinPattern::Burn {
+        errors.push(format!("{PATH}: `{at}`: a burn takes no `stitches`"));
+    }
+}
+
+/// Checks what a `skin` and a `mark` have in common.
+fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
+    check_wound(at, skin, errors);
     if skin.regions.is_empty() {
         errors.push(format!("{PATH}: `{at}.regions` names no region"));
     }
@@ -2368,7 +2753,7 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
                 .iter()
                 .map(|(id, _)| *id)
                 .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
-                .chain(["hair"])
+                .chain(["armor", "helmet", "hair"])
                 .collect();
             errors.push(format!(
                 "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
@@ -2376,9 +2761,12 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
             ));
         }
     }
-    if skin.pattern != SkinPattern::Slag && skin.regions.iter().any(|name| name == "hair") {
+    let sinks = skin.pattern == SkinPattern::Burn
+        && skin.wound.as_ref().is_some_and(|w| w.stamp == Stamp::Sink);
+    if skin.pattern != SkinPattern::Slag && !sinks && skin.regions.iter().any(|name| name == "hair")
+    {
         errors.push(format!(
-            "{PATH}: `{at}.regions` names `hair`, which only the `slag` pattern is drawn on"
+            "{PATH}: `{at}.regions` names `hair`, which only `slag` and a `burn` that sinks are drawn on"
         ));
     }
     for (field, key) in [
@@ -2397,6 +2785,7 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
     range(errors, &format!("{at}.opacity"), skin.opacity, 0.0, 1.0);
     range(errors, &format!("{at}.scale"), skin.scale, 0.5, 60.0);
     range(errors, &format!("{at}.gloss"), skin.gloss, 0.0, 1.0);
+    range(errors, &format!("{at}.dust"), skin.dust, 0.0, 1.0);
     range(
         errors,
         &format!("{at}.glow"),

@@ -16,7 +16,7 @@ use crate::spell_vfx::fx::{Ctx, Fx, Run};
 use crate::spell_vfx::fx_data::At;
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, weapon_tint};
+use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, skin, tow, weapon_tint};
 use crate::{Practice, world};
 /// Share of a swing's life its leading edge takes to cross the arc.
 const SWING_SWEEP: f32 = 0.45;
@@ -68,6 +68,10 @@ pub(crate) fn build(
         }
     }
     note_orders(practice, registry, &shows);
+    for (actor, slot) in practice.vfx.stunned.iter_mut().enumerate() {
+        let unit = practice.arena.fighters().get(actor);
+        *slot = unit.is_some_and(crate::spell_vfx::events::stunned);
+    }
     // The second generation's particles move on before this frame's
     // emitters run; one whose unit is hidden or gone goes (ADR 0130).
     let mut fx = std::mem::take(&mut practice.vfx.fx);
@@ -168,14 +172,15 @@ fn fx_aura(
     salt: u32,
 ) -> bool {
     let colors = look.fx.as_ref().map(|moments| moments.colors);
-    fx_aura_in(fx, registry, (look, colors), unit, at, clock, salt)
+    fx_aura_in(fx, registry, (look, colors, None), unit, at, clock, salt)
 }
 
-/// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own.
+/// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own,
+/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]).
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
-    (look, colors): (&Look, Option<[Vec3; 3]>),
+    (look, colors, palm): (&Look, Option<[Vec3; 3]>, Option<[f32; 3]>),
     unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
     (dt, now): (f32, f32),
@@ -185,7 +190,7 @@ fn fx_aura_in(
         return false;
     };
     let seed = aura_seed(look, salt);
-    let ctx = match unit {
+    let mut ctx = match unit {
         Some((unit, transform, stature)) => on(
             &registry.body.scaled(stature),
             unit,
@@ -196,6 +201,13 @@ fn fx_aura_in(
         ),
         None => Ctx::at(at, colors, seed),
     };
+    if let Some(at) = palm {
+        ctx.palm = fx::Palm {
+            side: fx::Side::Right,
+            at,
+            live: true,
+        };
+    }
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
     true
 }
@@ -551,7 +563,7 @@ fn build_rest(
             if !fx_aura_in(
                 fx,
                 registry,
-                (look, colors),
+                (look, colors, drawn.palm(actor, fx::Side::Right, unit)),
                 Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),
@@ -964,6 +976,10 @@ fn build_rest(
         }
         let point = unit.translation() + Vec3::Y * part.height * drawn.stature(actor);
         if let Some(moments) = &look.fx {
+            // A chain is drawn from its cast on (`tow`).
+            if moments.tows {
+                continue;
+            }
             // Streamed from the unit while it moves; the particles are the
             // trail (ADR 0130).
             let seed = hash(actor as u32, motion.spell.index() as u32 ^ 0x7a11);
@@ -976,7 +992,18 @@ fn build_rest(
                 seed,
             );
             ctx.origin = point;
-            ctx.path = (point - ctx.forward * 0.5, point);
+            // Along the way it goes: one shoved faces another way.
+            let goal = match motion.goal {
+                arena_sim::forced::MotionGoal::Point(goal) => Some(goal),
+                arena_sim::forced::MotionGoal::Unit { actor, .. } => {
+                    fighters.get(actor).map(|unit| unit.position)
+                }
+            };
+            let way = goal.map_or(Vec3::ZERO, |goal| {
+                let at = fighter.position;
+                Vec3::new((goal.x - at.x) as f32, 0.0, (goal.z - at.z) as f32)
+            });
+            ctx.path = (point - way.normalize_or(ctx.forward) * 0.5, point);
             fx.run(
                 registry,
                 &moments.trail,
@@ -1005,6 +1032,9 @@ fn build_rest(
             }
         }
     }
+    tow::play(&mut effects.tows, fx, (registry, drawn), dt, |unit| {
+        fighters.get(unit)?.motion.map(|motion| motion.spell)
+    });
     effects.trails.retain_mut(|trail| {
         let look = registry.look(trail.spell);
         let Some(part) = look.parts.trail else {
@@ -1122,6 +1152,12 @@ fn build_rest(
         } else {
             (hand(&body, caster), chest(&struck, target))
         };
+        // A lash comes in at the ankles.
+        let to = if part.sweep != 0.0 {
+            target.translation() + Vec3::Y * 0.12
+        } else {
+            to
+        };
         let flight = *shot.flight.get_or_insert_with(|| {
             (from.distance(to) / part.speed).clamp(MIN_FLIGHT, part.max_flight_ms as f32 / 1000.0)
         });
@@ -1143,6 +1179,7 @@ fn build_rest(
                     age: (shot.age - flight).min(LANDED) - dt,
                     wait: Some(0.0),
                     began: None,
+                    found: default(),
                 });
             }
             if part.returns {
@@ -1161,6 +1198,7 @@ fn build_rest(
             to,
             arc: part.arc,
             at: t,
+            sweep: part.sweep,
         };
         let along = |t: f32| flight.point(t);
         let head = along(t);
@@ -1237,6 +1275,7 @@ fn build_rest(
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
     let (blades, glowing, own) = (&effects.blades, &effects.glow_wakes, effects.own);
+    let skins = &mut effects.skins;
     for hold in holds.iter_mut() {
         if hold.wait > 0.0 {
             hold.wait = (hold.wait - dt).max(0.0);
@@ -1273,6 +1312,7 @@ fn build_rest(
             };
             let mut ctx = on(&struck, impact.unit, unit, At::Chest, colors, impact.seed);
             ctx.scale = impact.scale;
+            let more = moments.more_when.is_some_and(|when| impact.found.has(when));
             // A blow's line is taken once, from where its caster was drawn
             // as it landed: the caster's later steps (or its slipping into
             // hiding) change nothing here.
@@ -1285,10 +1325,24 @@ fn build_rest(
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
                 }
+                if let Some(mark) = moments.mark.filter(|_| impact.direct) {
+                    // From the front, when who struck is not shown.
+                    let toward = line.map_or(Vec3::NEG_Z, |(from, to)| {
+                        ctx.rotation.inverse() * (from - to)
+                    });
+                    let of = (look.id.as_str(), mark);
+                    skin::mark(skins, impact.unit, of, toward, life, impact.seed);
+                }
+                skin::flare(skins, impact.unit, &look.id);
                 // Every weapon swing would shake the view all through a
                 // fight, so only the player's own do.
                 if !matches!(impact.of, Of::Weapon(_)) || impact.actor == own {
-                    Effects::shake(shakes, moments.impact_shake * impact.scale, ctx.origin);
+                    let shake = if more {
+                        moments.more_shake
+                    } else {
+                        moments.impact_shake
+                    };
+                    Effects::shake(shakes, shake * impact.scale, ctx.origin);
                 }
                 if impact.direct && moments.hit_pause > 0.0 {
                     // Its caster too, when it is one the viewer sees.
@@ -1331,6 +1385,15 @@ fn build_rest(
                 (before, impact.age),
                 Run::Once,
             );
+            if more {
+                fx.run(
+                    registry,
+                    &moments.more,
+                    &ctx,
+                    (before, impact.age),
+                    Run::Once,
+                );
+            }
             return true;
         }
         let t = impact.age / life;

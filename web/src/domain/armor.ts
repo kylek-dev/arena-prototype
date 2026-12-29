@@ -68,6 +68,20 @@ const sets: Record<string, ArmorSet> = {
       feet: "Hushed Boots",
     },
   },
+  sunwarden: {
+    kits: ["meshy-human-female", "meshy-human-male"],
+    names: {
+      head: "Penitent Brow Band",
+      shoulders: "Penitent Shoulder Guards",
+      chest: "Penitent Mail",
+      shirt: "Penitent Shirt",
+      wrists: "Penitent Bracers",
+      hands: "Penitent Gloves",
+      waist: "Penitent Belt",
+      legs: "Penitent Leggings",
+      feet: "Penitent Boots",
+    },
+  },
 };
 
 export interface ArmorPiece {

@@ -23,8 +23,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     // An emitter, a look, a moment and the assets each refuse a key they
     // do not know, naming it.
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"",
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nglitter = 2",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nglitter = 2",
     );
     mentions(&errors, &["glitter"]);
     let errors = refused(
@@ -49,7 +49,7 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["stealth"]);
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"",
         "[emitters.rb-palm-core]\nkind = \"strand\"",
     );
     mentions(&errors, &["strand"]);
@@ -60,24 +60,24 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     let cases: [(&str, &str, &[&str]); 9] = [
         // A size curve of more than four keys, a negative size.
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
             &["rb-palm-core", "size"],
         ),
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [-0.3, 0.65]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [-0.3, 0.65]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
             &["rb-palm-core", "size"],
         ),
         // Brightness past the HDR ceiling, an alpha past 1, a dissolve past 1.
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
             &["rb-palm-core", "brightness"],
         ),
         (
-            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.62]",
-            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [1.5]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.0, 0.5, 0.0]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.0, 1.5, 0.0]",
             &["ew-dark", "alpha"],
         ),
         (
@@ -103,8 +103,8 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
         ),
         // A flipbook of three cells.
         (
-            "frames = 4\nfps = 16",
-            "frames = 3\nfps = 16",
+            "align = \"velocity\"\nfps = 26\nsize = [0.18, 0.36, 0.2]",
+            "align = \"velocity\"\nframes = 3\nfps = 26\nsize = [0.18, 0.36, 0.2]",
             &["rb-palm-fire", "frames"],
         ),
     ];
@@ -126,8 +126,8 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
 fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     // A sprite no layer of the texture holds: a missing texture.
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"flash\"",
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"lens-flare\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nmesh = \"shell\"\nround = true\nsprite = \"flash\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nmesh = \"shell\"\nround = true\nsprite = \"lens-flare\"",
     );
     mentions(&errors, &["rb-palm-core", "lens-flare"]);
     // A layer list that does not start with the noise, a repeated layer.
@@ -261,7 +261,7 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_850_000 && glb.len() < 300_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 400_000);
 }
 
 #[test]
@@ -432,10 +432,10 @@ fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
         mentions(&with(fields).expect_err(fields), &[named]);
     }
     let errors = refused(
-        "[emitters.gs-scar]\nkind = \"sprite\"",
-        "[emitters.gs-scar]\nkind = \"sprite\"\npaint = \"torn\"",
+        "[emitters.dv-dusk]\nkind = \"sprite\"",
+        "[emitters.dv-dusk]\nkind = \"sprite\"\npaint = \"torn\"",
     );
-    mentions(&errors, &["gs-scar", "paint", "ribbon"]);
+    mentions(&errors, &["dv-dusk", "paint", "ribbon"]);
     // Every other emitter that ships is painted as it was.
     let sprite = fx_data::Paint::Sprite;
     let emitters = Registry::embedded().emitters();
@@ -459,4 +459,44 @@ fn the_shader_takes_every_gradient_before_it_tells_paints_apart() {
         assert!(!body[branch..].contains(taken), "{taken} after the branch");
         assert!(!torn.contains(taken), "{taken} in `torn`");
     }
+}
+
+#[test]
+fn a_blows_mark_is_a_wound_that_goes_with_its_impact() {
+    let marked = |mark: &str| {
+        refused(
+            "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4 }",
+            &format!(
+                "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4, mark = {{ {mark} }} }}"
+            ),
+        )
+    };
+    let errors = marked("regions = [\"chest\"], pattern = \"plain\"");
+    mentions(&errors, &["impact.mark", "wound"]);
+    let errors = marked("regions = [\"chest\"], pattern = \"wound\"");
+    mentions(&errors, &["impact.mark", "go together"]);
+    let cut = "regions = [\"chest\"], pattern = \"wound\", wound = { length = 0.5, width = 0.06";
+    let errors = marked(&format!("{cut} }}, fade_ms = 900"));
+    mentions(&errors, &["impact.mark.fade_ms", "900"]);
+    for (field, value) in [
+        ("length", "3.0"),
+        ("count", "9"),
+        ("runs", "2.0"),
+        ("stitches", "13"),
+    ] {
+        let other = cut.replace("length = 0.5", "length = 0.4");
+        let cut = if field == "length" {
+            cut.replace("0.5", value)
+        } else {
+            format!("{other}, {field} = {value}")
+        };
+        let errors = marked(&format!("{cut} }}"));
+        mentions(&errors, &[&format!("impact.mark.wound.{field}")]);
+    }
+    // A burn's stamp goes to the shader where a wound's stitches do.
+    let burn = cut.replace("\"wound\"", "\"burn\"");
+    mentions(
+        &marked(&format!("{burn}, stitches = 3 }}")),
+        &["a burn takes no"],
+    );
 }

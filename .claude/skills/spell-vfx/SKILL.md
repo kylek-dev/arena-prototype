@@ -29,6 +29,21 @@ Tune in a small Python source and let the tool write the TOML:
 
 Its docstring shows the form. One group is one marked block in one file of `assets/data/visuals/` (`--part`, needed for a new group; a new file is fine), so agents on different groups do not collide; give emitters a short prefix of the spell (`tc-cut`). It takes the old look out and refuses an emitter nobody uses, as the client does. Copy a good part from an approved look and change it, rather than inventing one: look in `assets/data/visuals/riftcaller/`.
 
+**Nothing turns with the camera** ([ADR 0221](../../../docs/decisions/0221-effects-stand-in-the-world.md); the user's word on the Gladiator and the Sunwarden, and the way for every new class). Never one picture that faces the eye. Instead:
+
+- **A wound or burn on a body**: painted into its skin, on the side it was struck from.
+
+      impact = { emit = [...], duration_ms = 620, mark = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "ember-3", deep = "ember-2", gloss = 0.8, glow = 0.0, opacity = 1.0, spread_ms = 400, fade_ms = 200, wound = { length = 0.6, width = 0.085, tilt = 24.0, runs = 0.16 } } }
+
+  It lasts as long as the impact. One that stays with an aura is the same table as the look's `skin`. `wound` also takes `axis` (the middle of the limb in the rest pose: left, up, forward) and `radius` (its thickness; the chest is `[0, 1.25, 0]`, 0.17), `turn`, and `count` with `apart` (several cuts, one after another). It opens in the first fifth of `spread_ms`, and what runs from it takes the rest. A burn is `pattern = "burn"` with a `stamp` (`face`, `sun`, `melt`, `spatter`, `sink`) in the same table, `keeps = 1` for one that stays hot with an aura (`helmet` and `hair` only for `sink`); copy one from `assets/data/visuals/sunwarden/hammer.toml`. Glow 4 to 7: more is a flat white patch.
+- **The flash of an edge**: `kind = "mesh"`, `mesh = "cut"`, `sprite = "rift-cut"`, `pin = true`, `offset = [0, 0, -0.3]` (toward the striker, or the body hides it), `tilt` as the blade went, 60 to 90 ms. `size` is its length.
+- **A knock**: 10 to 20 `spark-streak` with `align = "velocity"`, `life = [0.06, 0.14]`, `speed = [4, 9]`, thrown `out` from the point, and a `light` if it matters. No star.
+- **Dust, smoke, steam**: clouds of at most 0.6 m, about (old size / 0.6)^1.5 times as many, let go into the world (no `space = "local"`).
+- **A furrow**: `kind = "particles"`, `align = "along"`.
+- **A thing** (a blade, a shard, a stone): a mesh.
+
+A new class gets its line in its own tests file: `none_turns("<class>", &[])` (`spell_vfx/tests/facing.rs`).
+
 ### 4. Film it
 
     scripts/vfx/film_looks.sh --assets LOOK            # --assets once a checkout
@@ -37,6 +52,8 @@ Its docstring shows the form. One group is one marked block in one file of `asse
       python scripts/vfx/film_sheet.py OUT.jpg target/vfx-review/film/LOOK-game ... 
 
 About 13 s a film, one at a time (it takes the machine's lock itself). `--foe` films it as an enemy's. Trial looks: `ARENA_VISUALS=FOLDER` (a changed copy of `assets/data/visuals/`). The text file beside the frames gives the times of cast, release and impact. Crops for `--crop`: game `400,0,1180,520`, impact `100,0,1200,720`, close `150,60,1000,600`. Then **look at the sheet** with Read: the game camera first, uncropped at `--width 1280`, because that is what a player sees.
+
+Then go round it: `arena-proclab --vfx-lab LOOK --film DIR --camera orbit` (`orbit-caster` for what is on the caster) goes once round in 2 s. Whatever keeps its face to you is wrong.
 
 If the film shows nothing, the cast was refused: the test `the_lab_stands_a_caster_where_each_of_its_spells_is_allowed` (`vfx_lab.rs`) names spell and reason; add your class to its list.
 
@@ -57,6 +74,7 @@ Answer each with a frame number, not a feeling. One "no" is another pass.
 11. Is an area's edge where the rules put it, for friend and enemy?
 12. Is it as big as it is important? A spell pressed every second is small and quick.
 13. Put beside Sundering Lance and Fold Shut on one sheet, does it belong to the same game?
+14. With the camera going round, does every wound stay on its body and every cut, crack and cloud where it was made?
 
 ### 6. A second pair of eyes
 

@@ -38,6 +38,8 @@ struct File {
     swings: BTreeMap<String, SwingCuesFile>,
     /// Every ability that interrupts, beside its own cues.
     interrupts: Option<InterruptCuesFile>,
+    /// Every blow a parry stance turns.
+    parries: Option<SwingCuesFile>,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -212,6 +214,8 @@ pub(super) enum Of {
     Swing(Class),
     /// Any ability that interrupts: one sound for them all.
     Interrupt,
+    /// Any blow turned by a parry stance: one sound for them all.
+    Parry,
 }
 
 /// One moment's sounds.
@@ -259,6 +263,7 @@ pub(super) struct Sounds {
     anchors: Vec<Cues>,
     swings: Vec<Cues>,
     interrupts: Cues,
+    parries: Cues,
     /// How many layers there are in all.
     pub layers: usize,
 }
@@ -320,7 +325,12 @@ fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
             let none = leaves.iter().all(|effect| effect.aura_duration().is_none());
             (none, "lays no aura")
         }
-        Kind::GroundOpen | Kind::GroundEnd => {
+        // A marker alone ends as its blow lands (Vaulting Strike).
+        Kind::GroundEnd => {
+            let marks = def.area.as_ref().is_some_and(|area| area.lingers());
+            (!marks, "has no lasting area")
+        }
+        Kind::GroundOpen => {
             let zone = def.area.as_ref().and_then(|area| area.zone.as_ref());
             (zone.is_none(), "has no lasting area")
         }
@@ -563,6 +573,10 @@ impl Sounds {
             let written = [(Kind::Release, "release", written.release)];
             resolver.cues(&mut checks, "interrupts", written)
         });
+        let parries = file.parries.map_or_else(Cues::default, |written| {
+            let written = [(Kind::Hit, "hit", written.hit)];
+            resolver.cues(&mut checks, "parries", written)
+        });
         let Resolver { used, layers, .. } = resolver;
         for (name, used) in names.iter().zip(used) {
             if !used {
@@ -593,6 +607,7 @@ impl Sounds {
             anchors,
             swings,
             interrupts,
+            parries,
             layers,
         })
     }
@@ -608,6 +623,7 @@ impl Sounds {
             Of::Anchor(anchor) => self.anchors.get(anchor.index()),
             Of::Swing(class) => self.swings.get(usize::from(class.index())),
             Of::Interrupt => Some(&self.interrupts),
+            Of::Parry => Some(&self.parries),
         };
         cues?[kind as usize].as_ref()
     }

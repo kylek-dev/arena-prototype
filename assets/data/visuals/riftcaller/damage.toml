@@ -47,54 +47,64 @@ impact = { emit = ["fs-snap-bend", "fs-snap", "fs-snap-fire", "fs-snap-flames", 
 
 # The gathering fire: a ragged knot of it burning in the palm.
 [emitters.rb-palm-fire]
-kind = "sprite"
-sprite = "flame"
-frames = 4
-fps = 16
+kind = "particles"
+sprite = "fire-lick"
 at = "hand"
-offset = [0.0, 0.16, 0.02]
-align = "upright"
-over = "progress"
-size = [0.32, 0.65, 0.85]
+offset = [0.0, 0.02, 0.02]
+space = "local"
+shape = "sphere"
+radius = 0.07
+direction = "up"
+cone = 22.0
+rate = 34
+life = [0.16, 0.3]
+speed = [0.6, 1.2]
+align = "velocity"
+fps = 26
+size = [0.18, 0.36, 0.2]
+size_jitter = 0.3
 color = ["ember-4", "gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [3.0, 4.0, 4.0]
-distort = 0.05
-noise_scale = 1.4
-scroll = [0.2, 2.6]
+brightness = [3.0, 4.0, 3.0]
+dissolve = [0.0, 0.1, 0.6]
 cover = 0.75
 
 [emitters.rb-palm-core]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "flash"
 at = "hand"
 offset = [0.0, 0.02, 0.04]
 over = "progress"
 size = [0.08, 0.2, 0.36]
-spin = [2.5, 2.5]
 color = ["gold-2"]
 hot = "gold-5"
 brightness = [2.0, 4.0, 7.0]
 distort = 0.12
 scroll = [0.6, 0.9]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 # Threads of flame wound into it. Like all the charge but its quickest
 # sparks it goes with the cast: nothing is left where the hand was held.
 [emitters.rb-gather-scraps]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "flame-scrap"
 at = "hand"
-over = "progress"
-size = [1.2, 0.75, 1.0, 0.5]
-spin = [1.6, 1.6]
+space = "local"
+shape = "sphere"
+radius = 0.55
+direction = "in"
+rate = 30
+life = [0.18, 0.3]
+speed = [1.6, 2.4]
+align = "velocity"
+size = [0.12, 0.28, 0.1]
+size_jitter = 0.4
 color = ["gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [0.8, 2.2, 3.4]
-dissolve = [0.6, 0.35, 0.2]
-distort = 0.03
-noise_scale = 1.6
-scroll = [0.7, 1.3]
+brightness = [1.5, 3.4]
 cover = 0.5
 
 [emitters.rb-gather-sparks]
@@ -116,11 +126,11 @@ brightness = [3.0, 5.0]
 
 # The cut it will be thrown through, opening ahead of the hand: cold.
 [emitters.rb-cut]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.24, 0.12, 0.45]
-align = "upright"
 over = "progress"
 size = [0.0, 0.1, 0.35, 0.62]
 color = ["sky-6"]
@@ -129,6 +139,7 @@ brightness = [0.0, 4.0, 10.0]
 distort = 0.03
 scroll = [0.0, 1.2]
 cover = 0.4
+scale = [1.0, 1.0, 0.6]
 
 [emitters.rb-gather-light]
 kind = "light"
@@ -141,16 +152,19 @@ brightness = [0.1, 0.5, 0.9]
 
 # The throw: a hard small flash and a few sparks with it.
 [emitters.rb-loose-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 at = "hand"
 life = [0.05, 0.05]
 size = [0.4, 0.75]
 color = ["gold-3"]
 hot = "white"
-brightness = [6.0, 2.5]
+brightness = [9.6, 4.0]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 [emitters.rb-loose-sparks]
 kind = "particles"
@@ -197,7 +211,7 @@ uv_metres = 1.8
 uv_scroll = [-5.0, 0.0]
 color = ["gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [4.6]
+brightness = [3.45]
 dissolve = [0.1]
 tail_dissolve = 0.9
 wobble = 0.07
@@ -205,17 +219,19 @@ wobble_speed = 3.5
 distort = 0.06
 scroll = [1.0, 2.0]
 cover = 0.8
+planes = 2
 
 [emitters.rb-head]
-kind = "sprite"
+kind = "mesh"
+mesh = "cut"
 sprite = "bolt-head"
-align = "velocity"
 life = [0.2, 0.2]
 size = [0.75]
 color = ["gold-3"]
 hot = "white"
-brightness = [6.0]
+brightness = [4.0]
 cover = 0.5
+phase = 0.75
 
 [emitters.rb-wake]
 kind = "particles"
@@ -243,41 +259,72 @@ brightness = [0.9]
 
 # The hit: a pin of white, fire punched out behind, a few splits of space.
 [emitters.rb-hit-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 pin = true
 life = [0.06, 0.06]
 size = [0.7, 1.15]
-color = ["gold-4"]
+color = ["gold-5"]
 hot = "white"
-brightness = [8.0, 3.0]
+brightness = [14.08, 5.28]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.rb-hit-streaks]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "spark-streak"
 pin = true
-life = [0.16, 0.16]
-size = [0.7, 1.7, 2.0]
 color = ["gold-2", "ember-4"]
 hot = "gold-4"
 brightness = [6.0, 3.0, 1.0]
-dissolve = [0.0, 0.35, 0.95]
 cover = 0.55
+burst = 44
+shape = "sphere"
+radius = 0.12
+direction = "out"
+life = [0.1, 0.18]
+speed = [3.0, 9.0]
+drag = 4.0
+gravity = 2.0
+align = "velocity"
+stretch = 0.035
+size = [0.42, 0.336, 0.168]
+size_jitter = 0.45
 
 [emitters.rb-blast]
-kind = "sprite"
-sprite = "fire-burst"
+kind = "particles"
+mesh = "shell"
+round = true
+sprite = "glow"
 pin = true
-align = "velocity"
-offset = [0.0, 0.05, 0.9]
-life = [0.4, 0.4]
-size = [2.3, 2.9]
+offset = [0.0, 0.1, 0.25]
 color = ["ember-4", "gold-2", "gold-1"]
 hot = "gold-3"
 brightness = [4.2, 2.6, 2.4, 1.4]
 cover = 0.9
+burst = 18
+align = "velocity"
+stretch = 0.05
+size = [0.4, 0.85, 1.05]
+size_jitter = 0.35
+scale = [0.5, 0.5, 0.5]
+noise_scale = 1.3
+shape = "sphere"
+radius = 0.2
+direction = "forward"
+cone = 48.0
+speed = [2.0, 9.0]
+drag = 4.4
+gravity = -3.5
+life = [0.24, 0.4]
+edge = 0.3
+distort = 0.12
+scroll = [0.4, 1.2]
+dissolve = [0.1, 0.3, 0.55, 1.0]
 
 # Straight cuts split out past the body, held a moment. They cover nothing,
 # so they are drawn over the fire.
@@ -285,7 +332,7 @@ cover = 0.9
 kind = "particles"
 sprite = "rift-cut"
 pin = true
-burst = 6
+burst = 14
 shape = "sphere"
 radius = 0.5
 direction = "out"
@@ -293,7 +340,7 @@ life = [0.16, 0.22]
 speed = [2.2, 3.0]
 drag = 6.0
 align = "velocity"
-size = [1.05, 1.35, 1.4]
+size = [0.5, 0.68, 0.68]
 size_jitter = 0.38
 color = ["sky-5"]
 hot = "white"
@@ -326,7 +373,7 @@ sprite = "smoke-puff"
 pin = true
 delay_ms = 90
 blend = "alpha"
-burst = 3
+burst = 17
 direction = "forward"
 cone = 16.0
 life = [0.6, 0.8]
@@ -334,13 +381,15 @@ speed = [1.4, 2.6]
 drag = 2.0
 gravity = -0.6
 spin = [-0.3, 0.3]
-size = [0.8, 1.6, 2.0]
+size = [0.25, 0.5, 0.62]
 size_jitter = 0.25
 color = ["stone-6"]
 hot = "gold-2"
 wash = 0.1
 alpha = [0.0, 0.8, 0.4, 0.0]
 offset = [0.0, 0.15, 0.4]
+radius = 0.35
+shape = "sphere"
 
 # A few big embers flung out behind, falling.
 [emitters.rb-hit-embers]
@@ -378,13 +427,14 @@ uv_metres = 1.8
 uv_scroll = [-2.0, 0.0]
 color = ["gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [4.5, 2.0, 0.8]
+brightness = [3.38, 1.5, 0.6]
 dissolve = [0.15, 0.5, 0.95]
 tail_dissolve = 0.7
 wobble = 0.06
 distort = 0.06
 scroll = [0.3, 1.0]
 cover = 0.7
+planes = 2
 
 [emitters.rb-hit-light]
 kind = "light"
@@ -401,11 +451,11 @@ brightness = [1.8, 1.0, 0.0]
 
 # The rip: a razor-thin white line torn open upright between the hands.
 [emitters.sl-rip]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.25, 0.0]
-align = "upright"
 over = "progress"
 size = [0.4, 1.3, 2.0, 2.2]
 color = ["gold-4"]
@@ -414,14 +464,15 @@ brightness = [2.0, 5.0, 8.0]
 distort = 0.03
 scroll = [0.0, 1.5]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 # Strands of fire standing along its edges.
 [emitters.sl-rip-edge]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.25, 0.0]
-align = "upright"
 over = "progress"
 size = [0.5, 1.5, 2.3, 2.6]
 color = ["ember-4"]
@@ -432,21 +483,24 @@ noise_scale = 1.6
 scroll = [0.0, 1.8]
 dissolve = [0.4, 0.2, 0.1]
 cover = 0.7
+scale = [1.0, 1.0, 0.6]
 
 [emitters.sl-gather-core]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "flash"
 at = "hand"
 offset = [0.0, 0.1, 0.01]
 over = "progress"
 size = [0.1, 0.25, 0.5]
-spin = [2.0, 2.0]
 color = ["gold-2"]
 hot = "gold-5"
 brightness = [2.0, 4.0, 7.0]
 distort = 0.12
 scroll = [0.6, 0.9]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 # Torn scraps of flame dragged in from all round.
 [emitters.sl-gather-scraps]
@@ -496,13 +550,13 @@ at = "feet"
 offset = [0.0, 0.1, 0.5]
 blend = "alpha"
 shape = "ring"
-radius = 1.9
+radius = 2.14
 direction = "in"
-rate = 9
+rate = 21
 life = [0.7, 0.95]
 speed = [1.4, 2.0]
 gravity = -0.5
-size = [0.5, 1.1, 0.8]
+size = [0.28, 0.62, 0.45]
 size_jitter = 0.3
 color = ["stone-6"]
 hot = "gold-3"
@@ -520,30 +574,42 @@ brightness = [0.2, 0.9, 2.0]
 
 # The release: a hard flash at the hands, streaks thrown forward.
 [emitters.sl-loose-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 at = "hand"
 offset = [0.0, 0.1, 0.05]
 life = [0.08, 0.08]
 size = [0.9, 1.7]
 color = ["gold-3"]
 hot = "white"
-brightness = [7.0, 3.0]
+brightness = [11.2, 4.8]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 [emitters.sl-loose-streaks]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "spark-streak"
 at = "hand"
 offset = [0.0, 0.1, 0.05]
-life = [0.22, 0.22]
-size = [0.8, 2.2, 2.6]
 color = ["gold-2"]
 hot = "gold-4"
-brightness = [9.0, 5.0, 1.5]
-dissolve = [0.0, 0.4, 0.95]
+brightness = [13.0, 7.0, 2.0]
 cover = 0.6
+burst = 64
+shape = "sphere"
+radius = 0.12
+direction = "out"
+life = [0.16, 0.28]
+speed = [3.5, 11.0]
+drag = 4.0
+gravity = 2.0
+align = "velocity"
+stretch = 0.035
+size = [0.6, 0.48, 0.24]
+size_jitter = 0.45
 
 [emitters.sl-loose-sparks]
 kind = "particles"
@@ -598,7 +664,7 @@ uv_metres = 2.4
 uv_scroll = [-6.0, 0.0]
 color = ["gold-2"]
 hot = "gold-4"
-brightness = [6.0]
+brightness = [4.5]
 dissolve = [0.12]
 tail_dissolve = 0.8
 wobble = 0.09
@@ -606,6 +672,7 @@ wobble_speed = 3.0
 distort = 0.06
 scroll = [1.0, 2.0]
 cover = 0.8
+planes = 2
 
 # Folded space shearing off it: cold, wide, thin.
 [emitters.sl-sleeve-cold]
@@ -618,33 +685,38 @@ uv_metres = 3.2
 uv_scroll = [-3.5, 0.0]
 color = ["stone-6"]
 hot = "stone-7"
-brightness = [0.9]
+brightness = [0.68]
 dissolve = [0.35]
 tail_dissolve = 0.6
 wobble = 0.12
 wobble_speed = 2.0
 cover = 0.35
 alpha = [0.6]
+planes = 2
 
 [emitters.sl-head]
-kind = "sprite"
+kind = "mesh"
+mesh = "cut"
 sprite = "bolt-head"
-align = "velocity"
 life = [0.2, 0.2]
 size = [1.3]
 color = ["gold-3"]
 hot = "white"
-brightness = [7.0]
+brightness = [4.5]
 cover = 0.5
+phase = 0.75
 
 [emitters.sl-head-glow]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 life = [0.2, 0.2]
 size = [1.3]
 color = ["gold-2"]
 hot = "gold-3"
-brightness = [2.2]
+brightness = [2.82]
+scale = [0.5, 0.5, 0.5]
 
 [emitters.sl-wake-sparks]
 kind = "particles"
@@ -672,64 +744,99 @@ brightness = [2.6]
 
 # The blow: a white frame, streaks, then fire thrown out behind.
 [emitters.sl-hit-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 pin = true
 life = [0.075, 0.075]
-size = [1.3, 2.1]
-color = ["gold-4"]
+size = [1.7, 2.3]
+color = ["white"]
 hot = "white"
-brightness = [9.0, 4.0]
+brightness = [16.0, 7.68]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.sl-hit-streaks]
-kind = "sprite"
-sprite = "burst-streaks"
+kind = "particles"
+sprite = "spark-streak"
 pin = true
-delay_ms = 25
-life = [0.26, 0.26]
-size = [1.4, 3.6, 4.4]
+delay_ms = 0
 color = ["gold-2", "ember-4"]
 hot = "gold-4"
-brightness = [7.0, 3.0, 1.0]
-dissolve = [0.0, 0.35, 0.95]
+brightness = [12.0, 6.0, 2.0]
 cover = 0.55
+burst = 128
+shape = "sphere"
+radius = 0.12
+direction = "out"
+life = [0.14, 0.27]
+speed = [3.5, 14.0]
+drag = 4.0
+gravity = 2.0
+align = "velocity"
+stretch = 0.05
+size = [0.7, 0.56, 0.28]
+size_jitter = 0.45
 
 # The simulated burst, its start just before the chest.
 [emitters.sl-blast]
-kind = "sprite"
-sprite = "fire-burst"
+kind = "particles"
+mesh = "shell"
+round = true
+sprite = "glow"
 pin = true
 delay_ms = 15
-align = "velocity"
-offset = [0.0, 0.2, 2.1]
-life = [0.62, 0.62]
-size = [5.2, 6.4]
-color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+offset = [0.0, 0.25, 0.45]
+color = ["gold-2", "ember-4", "gold-2", "ember-3"]
 hot = "gold-3"
-brightness = [4.0, 2.6, 2.6, 1.6]
+brightness = [5.0, 3.4, 2.8, 1.4]
 cover = 0.9
+burst = 22
+align = "velocity"
+stretch = 0.05
+size = [0.7, 1.5, 1.9]
+size_jitter = 0.35
+scale = [0.5, 0.5, 0.5]
+noise_scale = 1.3
+shape = "sphere"
+radius = 0.35
+direction = "forward"
+cone = 40.0
+speed = [3.0, 19.0]
+drag = 4.2
+gravity = -3.0
+life = [0.36, 0.56]
+edge = 0.3
+dissolve = [0.1, 0.24, 0.42, 1.0]
+distort = 0.12
+scroll = [0.4, 1.2]
 
 [emitters.sl-blast-side]
 kind = "particles"
 sprite = "fire-burst"
 pin = true
 delay_ms = 40
-burst = 4
+burst = 120
 direction = "forward"
-cone = 48.0
-life = [0.45, 0.7]
-speed = [2.5, 5.0]
-drag = 3.0
-align = "velocity"
-size = [1.8, 3.2]
+cone = 50.0
+speed = [3.0, 18.0]
+drag = 4.0
 size_jitter = 0.35
-color = ["gold-2", "ember-4", "gold-2", "gold-1"]
+color = ["gold-2", "ember-4", "ember-4", "ember-3"]
 hot = "gold-3"
 brightness = [3.5, 2.2, 2.2, 1.3]
 cover = 0.85
-offset = [0.0, 0.1, 0.5]
+offset = [0.0, 0.3, 0.55]
+align = "velocity"
+size = [0.51, 0.68]
+shape = "sphere"
+radius = 0.4
+gravity = -2.5
+life = [0.3, 0.54]
+stretch = 0.03
 
 [emitters.sl-hit-sparks]
 kind = "particles"
@@ -772,38 +879,62 @@ alpha = [0.95, 0.9, 0.0]
 
 # Space breaking like dark glass.
 [emitters.sl-hit-glass]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 pin = true
 delay_ms = 20
 blend = "alpha"
-life = [0.6, 0.6]
-size = [2.2, 3.6]
 color = ["night-5"]
 hot = "sky-6"
-brightness = [1.1, 0.8]
-alpha = [0.9, 0.8, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 34
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.45, 0.81]
+speed = [3.0, 9.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.272, 0.272, 0.221]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 [emitters.sl-hit-smoke]
 kind = "particles"
-sprite = "smoke-puff"
+mesh = "shell"
+round = true
+sprite = "glow"
 pin = true
 delay_ms = 110
 blend = "alpha"
-burst = 7
+burst = 16
 direction = "forward"
-cone = 60.0
-life = [1.1, 1.9]
-speed = [1.0, 3.0]
+cone = 80.0
+speed = [1.0, 4.5]
 drag = 2.2
 gravity = -0.5
-spin = [-0.4, 0.4]
-size = [1.4, 2.8, 3.4]
-size_jitter = 0.3
-color = ["stone-1", "stone-2"]
-hot = "gold-2"
-wash = 0.25
-alpha = [0.0, 0.6, 0.34, 0.0]
+size_jitter = 0.35
+color = ["night-1", "night-2"]
+hot = "night-3"
+wash = 0.0
+alpha = [0.0, 0.52, 0.38, 0.0]
+align = "velocity"
+stretch = 0.0
+size = [0.6, 1.1, 1.4]
+scale = [0.5, 0.5, 0.5]
+noise_scale = 1.3
+offset = [0.0, 0.3, 0.8]
+shape = "sphere"
+radius = 0.6
+life = [0.8, 1.5]
+dissolve = [0.15, 0.35, 0.8]
+distort = 0.1
+scroll = [0.05, 0.2]
 
 # Cold dust rolled out along the floor.
 [emitters.sl-hit-dust]
@@ -815,14 +946,14 @@ pin = true
 delay_ms = 40
 blend = "alpha"
 shape = "ring"
-radius = 0.5
-burst = 14
+radius = 0.92
+burst = 75
 direction = "out"
 life = [0.6, 1.0]
 speed = [3.5, 6.0]
 drag = 3.2
 align = "velocity"
-size = [0.7, 1.6, 1.9]
+size = [0.23, 0.52, 0.62]
 size_jitter = 0.3
 color = ["stone-6"]
 hot = "stone-7"
@@ -840,7 +971,7 @@ uv_metres = 2.4
 uv_scroll = [-2.0, 0.0]
 color = ["gold-2", "ember-4"]
 hot = "gold-3"
-brightness = [5.0, 2.4, 1.0]
+brightness = [3.75, 1.8, 0.75]
 dissolve = [0.2, 0.5, 0.95]
 tail_dissolve = 0.5
 wobble = 0.08
@@ -848,6 +979,7 @@ distort = 0.06
 scroll = [0.3, 1.0]
 edge = 1.0
 cover = 0.7
+planes = 2
 
 # The scar under its path, glowing then cooling to black.
 [emitters.sl-scar]
@@ -960,20 +1092,24 @@ brightness = [3.0, 0.8]
 
 # Space itself bent: round the rip, along the spear and out from the blow.
 [emitters.sl-rip-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
 at = "hand"
-align = "upright"
 over = "progress"
 size = [0.4, 1.6, 2.6]
 distort = 0.06
 noise_scale = 0.8
 scroll = [0.0, 0.35]
+scale = [0.5, 0.5, 0.5]
 
 [emitters.sl-hit-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -983,6 +1119,8 @@ size = [1.2, 5.0, 6.5]
 distort = 0.1
 noise_scale = 0.7
 alpha = [1.0, 0.7, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 # <<< Sundering Lance
 
 # >>> Fold Shut
@@ -991,11 +1129,11 @@ alpha = [1.0, 0.7, 0.0]
 # The hands: a short cold tear standing off each fist, seen on both sides of
 # the body from behind, pressed brighter until the fists meet.
 [emitters.fs-hand-left]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [-0.43, 0.05, 0.05]
-align = "upright"
 over = "progress"
 size = [0.4, 1.0, 1.2]
 color = ["night-6"]
@@ -1004,13 +1142,14 @@ brightness = [2.0, 5.0, 10.0]
 distort = 0.03
 scroll = [0.0, 1.5]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.fs-hand-right]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.43, 0.05, 0.05]
-align = "upright"
 over = "progress"
 size = [0.4, 1.0, 1.2]
 color = ["night-6"]
@@ -1019,6 +1158,7 @@ brightness = [2.0, 5.0, 10.0]
 distort = 0.03
 scroll = [0.0, 1.5]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 # Cinders pressed in between the palms, seen past both elbows from behind.
 [emitters.fs-hand-sparks]
@@ -1107,11 +1247,11 @@ edge = 0.12
 
 # The line it will close along, barely there, then suddenly sharp.
 [emitters.fs-omen]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "to"
 offset = [0.0, 0.5, 0.0]
-align = "upright"
 over = "progress"
 size = [2.4, 2.8, 3.4]
 color = ["night-5"]
@@ -1128,12 +1268,12 @@ blend = "alpha"
 at = "to"
 offset = [0.0, -0.95, 0.0]
 shape = "ring"
-radius = 2.4
+radius = 2.66
 direction = "in"
-rate = 14
+rate = 38
 life = [0.5, 0.7]
 speed = [2.4, 3.2]
-size = [0.6, 1.2, 0.8]
+size = [0.31, 0.62, 0.41]
 size_jitter = 0.3
 color = ["stone-6"]
 hot = "stone-7"
@@ -1159,23 +1299,26 @@ brightness = [1.0, 4.5]
 
 # The fists meet: a hard wink of light, its line driven up and down.
 [emitters.fs-clap-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 at = "hand"
 life = [0.07, 0.07]
 size = [0.6, 1.0]
 color = ["gold-2"]
 hot = "white"
-brightness = [7.0, 3.0]
+brightness = [11.2, 4.8]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 [emitters.fs-clap-seam]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.1, 0.0]
-align = "upright"
 life = [0.14, 0.14]
 size = [1.9, 2.1]
 color = ["gold-2"]
@@ -1183,6 +1326,7 @@ hot = "white"
 brightness = [12.0, 4.0, 0.5]
 dissolve = [0.0, 0.3, 0.95]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.fs-clap-sparks]
 kind = "particles"
@@ -1203,11 +1347,11 @@ brightness = [5.0, 1.5]
 
 # The snap: one razor of white light, floor to sky, for a few frames.
 [emitters.fs-snap]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 pin = true
 offset = [0.0, 0.7, 0.0]
-align = "upright"
 life = [0.16, 0.16]
 size = [7.4, 7.0, 6.4]
 color = ["gold-2"]
@@ -1215,14 +1359,15 @@ hot = "white"
 brightness = [16.0, 12.0, 5.0]
 alpha = [1.0, 1.0, 0.3]
 cover = 0.5
+scale = [1.0, 1.0, 0.7]
 
 # Fire shearing off both its edges.
 [emitters.fs-snap-fire]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 pin = true
 offset = [0.0, 0.7, 0.0]
-align = "upright"
 life = [0.42, 0.42]
 size = [6.0, 7.4, 8.0]
 color = ["gold-2", "ember-4", "gold-2"]
@@ -1234,6 +1379,7 @@ scroll = [0.0, 2.4]
 dissolve = [0.1, 0.35, 0.95]
 edge = 0.6
 cover = 0.8
+scale = [1.0, 1.0, 0.7]
 
 [emitters.fs-snap-flames]
 kind = "particles"
@@ -1260,7 +1406,9 @@ cover = 0.8
 
 # What stood round it rushes into the line and is gone.
 [emitters.fs-snap-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "glow"
 blend = "warp"
 bend = "glass"
@@ -1269,10 +1417,14 @@ life = [0.2, 0.2]
 size = [5.6, 2.4, 0.4]
 distort = 0.16
 noise_scale = 0.6
+scale = [0.5, 0.5, 0.5]
+far = true
 
 # Then the wave back out, cold and thin.
 [emitters.fs-wave-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 pin = true
@@ -1283,6 +1435,8 @@ distort = 0.14
 hot = "night-12"
 edge = 0.2
 alpha = [1.0, 0.7, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.fs-hit-sparks]
 kind = "particles"
@@ -1326,17 +1480,30 @@ hot = "gold-2"
 alpha = [0.95, 0.9, 0.0]
 
 [emitters.fs-hit-glass]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 pin = true
 delay_ms = 20
 blend = "alpha"
-life = [0.55, 0.55]
-size = [2.4, 4.2]
 color = ["night-5"]
 hot = "sky-6"
-brightness = [1.1, 0.8]
-alpha = [0.9, 0.8, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 40
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.413, 0.743]
+speed = [4.0, 13.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.368, 0.368, 0.299]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 # A thin cold column of smoke, gone in a second.
 [emitters.fs-hit-smoke]
@@ -1345,7 +1512,7 @@ sprite = "smoke-puff"
 pin = true
 delay_ms = 70
 blend = "alpha"
-burst = 8
+burst = 39
 direction = "up"
 cone = 12.0
 offset = [0.0, -0.6, 0.0]
@@ -1353,12 +1520,14 @@ life = [0.7, 1.1]
 speed = [1.0, 5.0]
 drag = 2.0
 spin = [-0.3, 0.3]
-size = [0.8, 1.5, 1.9]
+size = [0.28, 0.52, 0.66]
 size_jitter = 0.3
 color = ["stone-1", "stone-2"]
 hot = "gold-2"
 wash = 0.2
 alpha = [0.0, 0.58, 0.26, 0.0]
+radius = 0.5
+shape = "sphere"
 
 # A ring of cold dust rolled out along the floor.
 [emitters.fs-hit-dust]
@@ -1370,14 +1539,14 @@ pin = true
 delay_ms = 50
 blend = "alpha"
 shape = "ring"
-radius = 0.4
-burst = 22
+radius = 0.91
+burst = 128
 direction = "out"
 life = [0.55, 0.9]
 speed = [5.0, 6.5]
 drag = 3.0
 align = "velocity"
-size = [0.8, 1.9, 2.3]
+size = [0.22, 0.51, 0.62]
 size_jitter = 0.25
 color = ["stone-6"]
 hot = "stone-7"
@@ -1386,12 +1555,12 @@ alpha = [0.0, 0.62, 0.26, 0.0]
 
 # The line left hanging, a thread that thins and goes out.
 [emitters.fs-after-seam]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 pin = true
 delay_ms = 130
 offset = [0.0, 0.7, 0.0]
-align = "upright"
 life = [0.9, 0.9]
 size = [5.2, 4.6, 3.6]
 color = ["gold-2"]
@@ -1401,6 +1570,7 @@ distort = 0.025
 scroll = [0.0, 0.4]
 dissolve = [0.0, 0.1, 0.35, 0.8]
 cover = 0.4
+scale = [1.0, 1.0, 0.7]
 
 # The floor split under it, glowing then cooling to black.
 [emitters.fs-scar]

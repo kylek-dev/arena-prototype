@@ -1,0 +1,708 @@
+# >>> Gladiator control
+
+# Pommel Crack: a blunt knock on the jaw. No edge, so no cut: dust jumps off
+# the face and the head is stopped. When it stops a cast, what was gathering
+# in the hands bursts apart there and goes out.
+[fx.pommel-crack]
+role = "control"
+tint = { core = "sand-8", glow = "stone-6", accent = "gold-4" }
+clip = "attack"
+impact = { emit = ["gp-knock", "gp-dust", "gp-puff", "gp-spit"], more = { when = "interrupted", emit = ["gp-burst", "gp-scraps", "gp-bits", "gp-out"], shake = 0.18 }, duration_ms = 620, shake = 0.1, hit_pause_ms = 60 }
+
+# The knock.
+[emitters.gp-knock]
+kind = "particles"
+sprite = "spark-streak"
+align = "velocity"
+stretch = 0.03
+burst = 12
+shape = "sphere"
+radius = 0.06
+direction = "out"
+life = [0.06, 0.14]
+speed = [4, 9]
+drag = 5
+size = [0.26, 0.13]
+size_jitter = 0.5
+color = ["sand-8"]
+hot = "white"
+brightness = [7, 3]
+alpha = [1, 0.2]
+cover = 0.6
+at = "head"
+offset = [0, -0.05, -0.12]
+
+[emitters.gp-dust]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.9, 0.5, 0]
+size_jitter = 0.4
+at = "head"
+offset = [0, -0.05, 0]
+burst = 7
+direction = "out"
+shape = "sphere"
+radius = 0.1
+life = [0.25, 0.45]
+speed = [1.2, 2.6]
+drag = 4
+size = [0.25, 0.6]
+
+[emitters.gp-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.95, 0.6, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.15
+spin = [-0.6, 0.6]
+at = "head"
+offset = [0, -0.05, 0]
+burst = 6
+direction = "forward"
+cone = 70.0
+shape = "sphere"
+radius = 0.1
+life = [0.3, 0.5]
+speed = [1.2, 3.52]
+drag = 4
+size = [0.29, 0.68]
+
+[emitters.gp-spit]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+align = "velocity"
+stretch = 0.05
+size_jitter = 0.45
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.7, 1.3, 1.0]
+alpha = [1, 1, 0]
+dissolve = [0, 0.1, 0.9]
+at = "head"
+offset = [0, -0.1, 0]
+burst = 8
+direction = "forward"
+cone = 40.0
+life = [0.3, 0.5]
+speed = [2, 4.5]
+gravity = 8.0
+size = [0.18, 0.3, 0.18]
+
+# The cast breaks in the hands.
+[emitters.gp-burst]
+kind = "mesh"
+mesh = "splinters"
+sprite = "rough-glass"
+at = "hand"
+delay_ms = 30
+life = [0.42, 0.42]
+size = [0.18, 0.62, 0.8]
+turn = 0.3
+color = ["stone-7"]
+hot = "white"
+brightness = [5, 3, 1]
+alpha = [1, 1, 0]
+facet = 1.0
+cover = 0.5
+
+[emitters.gp-scraps]
+kind = "particles"
+sprite = "flame-scrap"
+at = "hand"
+delay_ms = 30
+burst = 5
+shape = "sphere"
+radius = 0.12
+direction = "out"
+align = "velocity"
+stretch = 0.03
+life = [0.2, 0.36]
+speed = [1.5, 3.5]
+drag = 3.5
+size = [0.24, 0.3, 0.1]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "white"
+brightness = [3, 1.2, 0.3]
+alpha = [1, 0.8, 0]
+dissolve = [0, 0.4, 0.95]
+cover = 0.5
+
+[emitters.gp-bits]
+kind = "particles"
+sprite = "spark-streak"
+align = "velocity"
+stretch = 0.035
+color = ["gold-4"]
+hot = "white"
+brightness = [6, 4, 1]
+alpha = [1, 1, 0]
+cover = 0.5
+size_jitter = 0.5
+at = "hand"
+delay_ms = 30
+burst = 10
+direction = "out"
+shape = "sphere"
+radius = 0.1
+life = [0.2, 0.4]
+speed = [2.5, 6]
+gravity = 7.0
+size = [0.22, 0.12]
+
+[emitters.gp-out]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+at = "hand"
+delay_ms = 110
+burst = 5
+direction = "up"
+cone = 40.0
+life = [0.35, 0.5]
+speed = [0.24, 0.88]
+size = [0.38, 0.68]
+color = ["obsidian-3"]
+hot = "obsidian-9"
+wash = 0.2
+brightness = [1.0]
+alpha = [0.7, 0.5, 0]
+size_jitter = 0.0
+
+# Skull Ringer: a bell struck. The air stands dented round the skull and
+# goes on ringing: one uneven ring of shaken dust after another leaves the
+# head, and more sifts down off it, for as long as the stun holds. The body
+# stands as the blow found it.
+[fx.skull-ringer]
+role = "control"
+tint = { core = "sand-8", glow = "obsidian-9", accent = "stone-6" }
+clip = "attack"
+impact = { emit = ["gk-knock", "gk-wave", "gk-shaken"], duration_ms = 700, shake = 0.3, hit_pause_ms = 80 }
+aura = { emit = ["gk-air", "gk-ring", "gk-dent", "gk-dark", "gk-sift"], still = true }
+aura_end = { emit = ["gk-last"], duration_ms = 700 }
+
+# The stroke of the bell.
+[emitters.gk-knock]
+kind = "particles"
+sprite = "spark-streak"
+align = "velocity"
+stretch = 0.03
+burst = 36
+shape = "sphere"
+radius = 0.06
+direction = "out"
+life = [0.06, 0.14]
+speed = [4, 11]
+drag = 5
+size = [0.3, 0.15]
+size_jitter = 0.5
+color = ["sand-8"]
+hot = "white"
+brightness = [7, 3]
+alpha = [1, 0.2]
+cover = 0.6
+at = "head"
+offset = [0, 0.05, -0.12]
+
+[emitters.gk-wave]
+kind = "mesh"
+mesh = "mat"
+sprite = "coal-ring"
+blend = "alpha"
+at = "head"
+life = [0.4, 0.4]
+size = [0.5, 2.0, 2.5]
+tilt = 12.0
+color = ["stone-4"]
+hot = "stone-7"
+brightness = [1.6, 1.1]
+alpha = [1, 0.7, 0]
+dissolve = [0, 0.3, 0.95]
+
+[emitters.gk-shaken]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.5, 0]
+size_jitter = 0.15
+at = "head"
+burst = 18
+shape = "ring"
+radius = 0.29
+direction = "out"
+life = [0.4, 0.7]
+speed = [1.76, 4.18]
+drag = 3.5
+size = [0.26, 0.68]
+
+# It goes on ringing.
+[emitters.gk-air]
+kind = "mesh"
+mesh = "ring"
+sprite = "ring"
+blend = "warp"
+at = "head"
+offset = [0, 0.08, 0]
+life = [0.8, 0.8]
+size = [0.6, 1.8]
+tilt = 14.0
+distort = 0.09
+edge = 0.3
+hot = "stone-6"
+alpha = [1, 0.8, 0]
+
+[emitters.gk-ring]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+at = "head"
+space = "local"
+offset = [0, 0.1, 0]
+rate = 34.0
+shape = "ring"
+radius = 0.52
+direction = "out"
+life = [0.5, 0.8]
+speed = [0.1, 0.5]
+swirl = 0.35
+size = [0.28, 0.5]
+size_jitter = 0.5
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.6
+brightness = [1.2]
+alpha = [0, 0.95, 0]
+
+[emitters.gk-dent]
+kind = "mesh"
+mesh = "mat"
+sprite = "coal-ring"
+blend = "alpha"
+at = "head"
+offset = [0, 0.1, 0]
+life = [0.8, 0.8]
+size = [0.85, 1.65]
+tilt = 14.0
+turn = 0.12
+color = ["stone-3"]
+hot = "stone-7"
+brightness = [1.8, 1.4]
+alpha = [1, 0.95, 0]
+dissolve = [0, 0.2, 0.8]
+
+[emitters.gk-dark]
+kind = "mesh"
+mesh = "mat"
+sprite = "coal-ring"
+blend = "alpha"
+at = "head"
+offset = [0, 0.06, 0]
+life = [1.1, 1.1]
+size = [1.15, 1.5, 1.2]
+tilt = 14.0
+turn = -0.25
+color = ["obsidian-2"]
+hot = "stone-3"
+brightness = [1.0]
+alpha = [0.95]
+
+[emitters.gk-sift]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+rate = 14.0
+shape = "disc"
+radius = 0.45
+offset = [0, 0.1, 0]
+direction = "down"
+cone = 15.0
+life = [0.5, 0.9]
+speed = [0.1, 0.4]
+gravity = 3.0
+size = [0.3, 0.24]
+size_jitter = 0.5
+color = ["obsidian-5"]
+hot = "sand-8"
+brightness = [1.2]
+alpha = [1, 1, 0]
+
+# It dies away.
+[emitters.gk-last]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.8, 0.4, 0]
+size_jitter = 0.15
+at = "head"
+burst = 8
+shape = "ring"
+radius = 0.45
+direction = "down"
+cone = 40.0
+life = [0.4, 0.65]
+speed = [0.4, 1.32]
+gravity = 2.0
+size = [0.34, 0.68]
+
+# Heel Cutter: a low nick at the tendon. After it, a cut that stays at the
+# ankle and blood on the floor behind every step for as long as the slow
+# lasts.
+[fx.heel-cutter]
+role = "control"
+tint = { core = "ember-3", glow = "ember-1", accent = "sand-8" }
+clip = "attack"
+impact = { emit = ["gh-line", "gh-spurt", "gh-dust"], duration_ms = 500 }
+aura = { emit = ["gh-run", "gh-drops", "gh-smear"] }
+aura_end = { emit = ["gh-last"], duration_ms = 400 }
+skin = { regions = ["calves", "shins", "feet", "armor"], pattern = "wound", color = "ember-3", deep = "ember-2", edge = "ember-3", gloss = 0.8, glow = 0.0, opacity = 1.0, lift = 0.005, spread_ms = 700, fade_ms = 350, wound = { length = 0.36, width = 0.12, tilt = 12.0, axis = [0.1, 0.17, -0.03], radius = 0.055, runs = 0.2 } }
+
+# The nick.
+[emitters.gh-line]
+kind = "mesh"
+mesh = "cut"
+sprite = "rift-cut"
+pin = true
+offset = [0, 0.2, -0.15]
+life = [0.07, 0.07]
+size = [0.7, 1.1]
+color = ["sand-8"]
+hot = "white"
+cover = 0.6
+at = "feet"
+tilt = 8.0
+brightness = [4, 2]
+alpha = [1, 0.4]
+
+[emitters.gh-spurt]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+align = "velocity"
+stretch = 0.05
+size_jitter = 0.45
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.7, 1.3, 1.0]
+alpha = [1, 1, 0]
+dissolve = [0, 0.1, 0.9]
+at = "feet"
+offset = [0, 0.2, 0]
+burst = 18
+direction = "back"
+cone = 60.0
+life = [0.3, 0.55]
+speed = [2.0, 4.6]
+gravity = 8.0
+size = [0.3, 0.6, 0.35]
+
+[emitters.gh-dust]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["obsidian-9"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.6, 0.3, 0]
+size_jitter = 0.15
+at = "feet"
+offset = [0, 0.12, 0]
+burst = 5
+shape = "ring"
+radius = 0.2
+direction = "out"
+life = [0.3, 0.5]
+speed = [0.8, 2.2]
+drag = 3
+size = [0.29, 0.68]
+
+# It bleeds with each step.
+[emitters.gh-run]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+align = "velocity"
+stretch = 0.05
+size_jitter = 0.45
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.7, 1.3, 1.0]
+alpha = [1, 1, 0]
+dissolve = [0, 0.1, 0.9]
+at = "feet"
+rate = 9.0
+shape = "sphere"
+radius = 0.06
+offset = [0.08, 0.2, 0]
+direction = "down"
+cone = 50.0
+life = [0.2, 0.3]
+speed = [0.1, 0.6]
+gravity = 6.0
+size = [0.16, 0.24, 0.2]
+
+[emitters.gh-drops]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+at = "feet"
+align = "ground"
+rate = 6.0
+shape = "disc"
+radius = 0.4
+offset = [0, 0.03, -0.1]
+life = [1.0, 1.4]
+speed = [0, 0]
+size = [0.45, 0.8, 0.82]
+size_jitter = 0.4
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.9, 1.4]
+alpha = [1, 1, 1, 0]
+
+[emitters.gh-smear]
+kind = "particles"
+sprite = "scorch-round"
+blend = "alpha"
+at = "feet"
+align = "ground"
+rate = 2.4
+shape = "disc"
+radius = 0.1
+offset = [0, 0.028, -0.1]
+life = [1.0, 1.4]
+speed = [0, 0]
+size = [0.45, 0.95]
+size_jitter = 0.4
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.5, 1.2]
+alpha = [0.9, 0.8, 0]
+
+# The last of it.
+[emitters.gh-last]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+align = "velocity"
+stretch = 0.05
+size_jitter = 0.45
+color = ["ember-1"]
+hot = "ember-3"
+brightness = [1.7, 1.3, 1.0]
+alpha = [1, 1, 0]
+dissolve = [0, 0.1, 0.9]
+at = "feet"
+offset = [0.08, 0.2, 0]
+burst = 4
+direction = "down"
+cone = 50.0
+life = [0.2, 0.35]
+speed = [0.2, 0.8]
+gravity = 6.0
+size = [0.18, 0.26, 0.2]
+
+# Broadside: a slab of air off the flat of the sword. It goes out low and
+# wide as a wall of dust as far as the shove reaches, and whoever it moves
+# ploughs two furrows in the floor with the heels.
+[fx.broadside]
+role = "control"
+tint = { core = "sand-8", glow = "obsidian-9", accent = "stone-6" }
+clip = "attack"
+cast = { flash = ["gb-wall", "gb-body", "gb-air", "gb-grit"], flash_ms = 900, shake = 0.3 }
+trail = { emit = ["gb-left", "gb-right", "gb-plough", "gb-chips"], duration_ms = 400 }
+
+# The slab.
+[emitters.gb-wall]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [1.0, 0.95, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.15
+spin = [-0.6, 0.6]
+at = "feet"
+pin = true
+burst = 48
+shape = "cone"
+direction = "forward"
+cone = 40.0
+offset = [0, 0.45, 0.5]
+life = [0.5, 0.95]
+speed = [10.4, 19.8]
+drag = 3.6
+size = [0.4, 0.66, 0.68]
+emit_ms = 160
+rate = 400.0
+
+[emitters.gb-body]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-2"]
+hot = "stone-5"
+wash = 0.4
+brightness = [1.0]
+alpha = [0.9, 0.7, 0]
+size_jitter = 0.15
+at = "feet"
+pin = true
+burst = 48
+shape = "cone"
+direction = "forward"
+cone = 40.0
+offset = [0, 0.2, 0.6]
+life = [0.5, 0.9]
+speed = [10.4, 19.8]
+drag = 3.8
+size = [0.4, 0.66, 0.68]
+emit_ms = 160
+rate = 400.0
+
+[emitters.gb-air]
+kind = "mesh"
+mesh = "shell"
+sprite = "glass"
+blend = "warp"
+at = "chest"
+pin = true
+offset = [0, -0.2, 0.8]
+life = [0.25, 0.25]
+size = [1.2, 5.0]
+distort = 0.09
+edge = 0.0
+alpha = [1, 0]
+
+[emitters.gb-grit]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 7.0
+at = "feet"
+pin = true
+burst = 14
+shape = "cone"
+direction = "forward"
+cone = 50.0
+offset = [0, 0.3, 0.6]
+life = [0.4, 0.7]
+speed = [7, 14]
+drag = 2.0
+size = [0.5, 0.6]
+
+# Heels through the floor.
+[emitters.gb-left]
+kind = "particles"
+sprite = "rift-cut"
+blend = "alpha"
+at = "feet"
+align = "along"
+rate = 60.0
+offset = [-0.17, 0.03, 0]
+direction = "path"
+cone = 4.0
+life = [1.2, 1.6]
+speed = [0.02, 0.02]
+size = [1.3, 1.35]
+size_jitter = 0.2
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [1.0]
+alpha = [1, 1, 0]
+
+[emitters.gb-right]
+kind = "particles"
+sprite = "rift-cut"
+blend = "alpha"
+at = "feet"
+align = "along"
+rate = 60.0
+offset = [0.17, 0.03, 0]
+direction = "path"
+cone = 4.0
+life = [1.2, 1.6]
+speed = [0.02, 0.02]
+size = [1.3, 1.35]
+size_jitter = 0.2
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [1.0]
+alpha = [1, 1, 0]
+
+[emitters.gb-plough]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["stone-3"]
+hot = "stone-6"
+wash = 0.45
+brightness = [1.0]
+alpha = [0.75, 0.5, 0]
+dissolve = [0, 0.3, 0.95]
+size_jitter = 0.15
+spin = [-0.6, 0.6]
+at = "feet"
+rate = 64.0
+shape = "disc"
+radius = 0.27
+offset = [0, 0.2, 0]
+direction = "up"
+cone = 70.0
+life = [0.4, 0.8]
+speed = [0.48, 1.98]
+drag = 2
+size = [0.26, 0.68]
+
+[emitters.gb-chips]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "stone-6"
+brightness = [0.9]
+alpha = [1, 1, 0]
+spin = [-4, 4]
+size_jitter = 0.4
+gravity = 11.0
+at = "feet"
+rate = 30.0
+shape = "disc"
+radius = 0.2
+offset = [0, 0.08, 0]
+direction = "up"
+cone = 45.0
+life = [0.35, 0.55]
+speed = [1.5, 3.2]
+size = [0.4, 0.45]
+
+# <<< Gladiator control

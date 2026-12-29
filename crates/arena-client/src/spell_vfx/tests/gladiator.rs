@@ -8,9 +8,12 @@ use registry::{ClipName, EMBEDDED};
 
 use crate::Practice;
 use crate::spell_vfx::effects::Of;
+use crate::spell_vfx::fx_data;
 use crate::spell_vfx::registry::Registry;
+use crate::spell_vfx::tests::facing::none_turns;
 use crate::spell_vfx::tests::{
-    GLADIATOR, SHARED, applied, apply, frame, gladiators, hit, not_brown, registry, spell,
+    GLADIATOR, SHARED, applied, apply, frame, gladiators, hit, not_brown, registry, riftcaller,
+    spell,
 };
 
 #[test]
@@ -44,18 +47,17 @@ fn every_gladiator_ability_has_its_own_look_in_palette_colours_without_brown() {
             "{}",
             ability.id
         );
-        // A weapon strike sweeps the blade and plays the strike, a channel
-        // turns it (the cast clip plays anyway), the rest gesture.
+        // A weapon strike plays the strike and shows what it does, never a
+        // sweep beside the body (the blade leaves its own faint trace); a
+        // channel shows itself the whole time (the cast clip plays anyway),
+        // the rest gesture.
         let parts = &look.parts;
+        assert!(parts.swing.is_none(), "{}", ability.id);
         if ability.weapon && ability.cast_time_ms == 0 {
-            assert!(parts.swing.is_some(), "{}", ability.id);
+            assert!(look.fx.is_some(), "{}", ability.id);
             assert_eq!(parts.clip, Some(ClipName::Attack), "{}", ability.id);
         } else if ability.weapon {
-            assert!(
-                parts.swing.is_some_and(|swing| swing.spin != 0.0),
-                "{}",
-                ability.id
-            );
+            assert!(!look.fx.as_ref().unwrap().cast.is_empty(), "{}", ability.id);
         } else if ability.target_type == arena_sim::data::TargetType::SelfTarget {
             assert_eq!(parts.clip, Some(ClipName::Cast), "{}", ability.id);
         }
@@ -73,50 +75,155 @@ fn every_gladiator_ability_has_its_own_look_in_palette_colours_without_brown() {
 
 #[test]
 fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
+    use riftcaller::{emitters_of, fx};
     let look = |id: &str| registry().look(spell(id)).clone();
-    let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow));
-    // Roar of the Stands: a gold dust aura, wide and many-moted.
-    let roar = look("roar_of_the_stands");
-    let dust = roar.parts.aura.unwrap();
-    assert!(dust.motes >= 8 && dust.radius >= 0.8);
-    assert!(tint("roar_of_the_stands").unwrap().0.starts_with("gold-"));
-    // Crowd-Pleaser chops from overhead; Sweeping Cut sweeps level.
-    assert!(look("crowd_pleaser").parts.swing.unwrap().tilt >= 60.0);
-    assert!(look("sweeping_cut").parts.swing.unwrap().tilt.abs() <= 20.0);
-    // Decapitate: the heaviest strike, edged in crimson.
-    let decapitate = look("decapitate").parts.impact.unwrap();
-    assert!(decapitate.size >= look("sweeping_cut").parts.impact.unwrap().size);
-    assert!(tint("decapitate").unwrap().1.starts_with("ember-"));
-    // Millwheel turns for its channel.
-    assert!(look("millwheel").parts.swing.unwrap().spin != 0.0);
-    // Broadside: a wide swat, a trail behind each enemy it throws.
-    let broadside = look("broadside").parts;
-    assert!(broadside.swing.unwrap().radius >= 2.0 && broadside.trail.is_some());
-    // Headlong and Vaulting Strike: trails; the vault's landing circle and
-    // its empowered blow.
-    assert!(look("headlong").parts.trail.is_some());
-    let vault = look("vaulting_strike").parts;
-    assert!(vault.trail.is_some() && vault.ground.is_some() && vault.impact.is_some());
-    // Guardbreaker shatters: the most shards.
-    assert!(look("guardbreaker").parts.impact.unwrap().shards >= 12);
-    // Champion's Guard: glints before the chest and a glint on each parry.
-    let guard = look("champions_guard").parts;
-    assert!(guard.aura.is_some() && guard.impact.is_some());
-    // Fistful of Sand: a pale sand toss and grit about the eyes.
-    let sand = look("fistful_of_sand").parts;
-    assert!(sand.projectile.is_some() && sand.aura.unwrap().height >= 1.6);
-    assert!(tint("fistful_of_sand").unwrap().0.starts_with("sand-"));
-    // The bleeds are crimson.
-    for bleed in ["heel_cutter", "serrated_draw"] {
-        let (core, glow) = tint(bleed).unwrap();
-        assert!(
-            core.starts_with("ember-") && glow.starts_with("ember-"),
-            "{bleed}"
-        );
-        assert!(look(bleed).parts.aura.is_some(), "{bleed}");
+    // The told looks: steel, stone, dust and blood, and no light of magic.
+    let told = [
+        "sweeping_cut",
+        "crowd_pleaser",
+        "millwheel",
+        "decapitate",
+        "pommel_crack",
+        "skull_ringer",
+        "heel_cutter",
+        "broadside",
+        "headlong",
+        "vaulting_strike",
+        "serrated_draw",
+        "guardbreaker",
+        "roar_of_the_stands",
+        "fistful_of_sand",
+        "champions_guard",
+        "grit",
+        "victors_draught",
+        "unchained",
+        "champions_challenge",
+    ];
+    let file = riftcaller::file();
+    for id in told {
+        let look = fx(id);
+        let tint = look.tint.clone().unwrap();
+        assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
+        for name in emitters_of(&look) {
+            let e = &file.emitters[&name];
+            for colour in e.color.iter().chain([&e.hot]) {
+                let own = [
+                    "stone-",
+                    "obsidian-",
+                    "sand-",
+                    "ember-",
+                    "gold-",
+                    "white",
+                    "core",
+                    "glow",
+                    "accent",
+                ];
+                let known = own.iter().any(|family| colour.starts_with(family));
+                assert!(known && not_brown(colour), "{id}: {name}: {colour}");
+            }
+        }
     }
-    // Heel Cutter cuts low.
-    assert!(look("heel_cutter").parts.swing.unwrap().height <= 0.5);
+    let red = |list: &[String]| {
+        let all = |e: &fx_data::EmitterFile| e.color.iter().all(|c| c.starts_with("ember-"));
+        list.iter().any(|name| all(&file.emitters[name]))
+    };
+    let impact = |id: &str| fx(id).impact.unwrap();
+    // The cuts bleed, the blunt blows and the shoves do not open anyone.
+    for cut in [
+        "sweeping_cut",
+        "decapitate",
+        "heel_cutter",
+        "serrated_draw",
+        "millwheel",
+    ] {
+        assert!(red(&impact(cut).emit), "{cut}");
+    }
+    for blunt in ["skull_ringer", "guardbreaker", "crowd_pleaser"] {
+        assert!(!red(&impact(blunt).emit), "{blunt}");
+    }
+    // Decapitate: the line first, dark; then a beat of nothing; then the gout.
+    let late = |name: &String| file.emitters[name].delay_ms;
+    let gout: Vec<u32> = impact("decapitate").emit.iter().map(late).collect();
+    assert!(gout.contains(&0) && gout.iter().all(|&ms| ms == 0 || ms >= 250));
+    // The two that keep bleeding show it as long as they last, and Skull
+    // Ringer's stun holds the body as the blow found it.
+    for wound in ["heel_cutter", "serrated_draw"] {
+        assert!(red(&fx(wound).aura.unwrap().emit), "{wound}");
+        assert!(fx(wound).aura_end.is_some(), "{wound}");
+    }
+    let ringer = fx("skull_ringer");
+    assert!(ringer.aura.unwrap().still && ringer.aura_end.is_some());
+    // What a blow does only sometimes is told only then.
+    let when = |id: &str| impact(id).more.map(|more| more.when);
+    assert_eq!(when("crowd_pleaser"), Some(fx_data::When::Stunned));
+    assert_eq!(when("guardbreaker"), Some(fx_data::When::ShieldBroken));
+    assert_eq!(when("pommel_crack"), Some(fx_data::When::Interrupted));
+    // Moves mark the floor they cross; the vault, where it lands, and what
+    // it strikes there when it is empowered.
+    for id in ["broadside", "headlong", "vaulting_strike"] {
+        assert!(look(id).parts.trail.is_some(), "{id}");
+    }
+    let vault = fx("vaulting_strike");
+    assert!(vault.ground.is_some() && vault.ground_end.is_some() && vault.impact.is_some());
+    // The stances, the shout, the sand and the challenge show for as long as
+    // they last and say when they are over.
+    let lasts = |id: &str| -> Vec<&fx_data::EmitterFile> {
+        let look = fx(id);
+        assert!(look.aura_end.is_some(), "{id}");
+        let aura = look.aura.unwrap().emit;
+        aura.iter().map(|name| &file.emitters[name]).collect()
+    };
+    // Roar of the Stands: dust, wide and thick, and gold struck off the
+    // floor, for the enemy to see; none of it born over the face.
+    let roar = lasts("roar_of_the_stands");
+    let wide = |e: &&&fx_data::EmitterFile| e.radius >= 0.8 && e.at == fx_data::At::Feet;
+    assert!(roar.iter().filter(wide).map(|e| e.rate).sum::<f32>() >= 40.0);
+    let gold = |e: &&fx_data::EmitterFile| e.color.iter().any(|c| c.starts_with("gold-"));
+    assert!(roar.iter().any(gold));
+    // Champion's Guard: it stands before him, where blows are parried, and
+    // nowhere behind; each parry has its burst.
+    assert!(lasts("champions_guard").iter().all(|e| e.offset[2] >= 0.0));
+    assert!(fx("champions_guard").impact.is_some());
+    // The floor it breaks stays where it broke; nothing of the floor goes
+    // along with him.
+    let floor = |e: &fx_data::EmitterFile| e.align == fx_data::Align::Ground;
+    let broken = fx("champions_guard").cast.unwrap().flash.unwrap();
+    let broken: Vec<_> = broken.iter().map(|name| &file.emitters[name]).collect();
+    assert!(broken.iter().any(|e| floor(e)));
+    assert!(broken.iter().all(|e| e.pin));
+    assert!(!lasts("champions_guard").iter().any(|e| floor(e)));
+    // Fistful of Sand flies, and stays about the eyes.
+    let sand = lasts("fistful_of_sand");
+    assert!(fx("fistful_of_sand").projectile.is_some());
+    assert!(sand.iter().all(|e| e.at == fx_data::At::Head));
+    // Grit is worn; Champion's Challenge hangs over the one called out.
+    lasts("grit");
+    let crust = fx("grit").skin.unwrap();
+    assert!(crust.regions.iter().any(|r| r == "armor") && crust.dust > 0.5);
+    let called = lasts("champions_challenge");
+    let over = |e: &&fx_data::EmitterFile| e.at == fx_data::At::Head && e.offset[1] >= 0.3;
+    assert!(called.iter().all(over));
+    // Unchained: iron at the ankles, in links, left where it broke.
+    lasts("unchained");
+    let burst = fx("unchained").cast.unwrap().flash.unwrap();
+    let left = |name: &String| {
+        let e = &file.emitters[name];
+        e.kind == fx_data::Kind::Chain && e.pin
+    };
+    assert!(burst.iter().any(left));
+    // Victor's Draught shows again with each second's healing.
+    lasts("victors_draught");
+    assert!(impact("victors_draught").periodic > 0.0);
+    // A drink, not a wound: nothing of it is red.
+    let draught = fx("victors_draught");
+    assert!(emitters_of(&draught).iter().all(|name| {
+        let e = &file.emitters[name];
+        !e.color
+            .iter()
+            .chain([&e.hot])
+            .any(|c| c.starts_with("ember-"))
+    }));
+    assert!(!draught.skin.unwrap().color.starts_with("ember-"));
 }
 
 #[test]
@@ -140,22 +247,24 @@ fn a_gladiator_swing_bursts_and_asks_the_strike_clip() {
 }
 
 #[test]
-fn a_gladiator_strike_sweeps_and_asks_its_clip_once_however_many_events() {
+fn a_gladiator_strike_bursts_and_asks_its_clip_once_however_many_events() {
     let mut practice = gladiators();
     let cut = spell("serrated_draw");
     apply(
         &mut practice,
         vec![hit(0, 1, Source::Spell(cut)), applied(0, 1, cut)],
     );
+    assert!(practice.vfx.swings.is_empty(), "no sweep beside the body");
     assert_eq!(
-        practice.vfx.swings.len(),
+        practice.vfx.impacts.len(),
         1,
-        "one sweep for the blow and its aura"
+        "one burst for the blow and its aura"
     );
-    assert_eq!(practice.vfx.swings[0].of, Of::Spell(cut));
-    assert_eq!(practice.vfx.impacts.len(), 1);
+    assert_eq!(practice.vfx.impacts[0].of, Of::Spell(cut));
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
+    frame(&mut practice, 0.01, 0.0);
+    // Blood and shreds, let go into the world.
+    assert!(practice.vfx.fx.particle_count() > 0);
     // A shout: the hand glow, its motes and the cast gesture.
     let mut practice = gladiators();
     let roar = spell("roar_of_the_stands");
@@ -168,7 +277,7 @@ fn a_gladiator_strike_sweeps_and_asks_its_clip_once_however_many_events() {
 #[test]
 fn a_move_that_neither_hits_nor_lays_an_aura_still_shows_its_cast() {
     // Broadside knocks up to three enemies back and deals no damage: one
-    // sweep and one clip however many it throws.
+    // slab of air and one clip however many it throws.
     let mut practice = Practice::new(&arena_map::colosseum(), 2);
     practice.arena = Arena::seated(
         arena_map::colosseum().layout,
@@ -185,7 +294,7 @@ fn a_move_that_neither_hits_nor_lays_an_aura_still_shows_its_cast() {
         to: Position { x: 0, z: -5_000 },
     };
     apply(&mut practice, vec![thrown(1), thrown(3)]);
-    assert_eq!(practice.vfx.swings.len(), 1);
+    assert_eq!(practice.vfx.flashes.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // Headlong's charge: its flash on the Gladiator, no clip (the run
     // plays from the movement).
@@ -218,35 +327,40 @@ fn a_move_that_neither_hits_nor_lays_an_aura_still_shows_its_cast() {
             to: Position { x: 0, z: 5_000 },
         }],
     );
-    assert!(practice.vfx.swings.is_empty() && practice.vfx.gesture(1).is_none());
+    assert!(practice.vfx.flashes.is_empty() && practice.vfx.gesture(1).is_none());
 }
 
 #[test]
-fn millwheel_turns_its_arc_while_the_channel_lasts() {
-    let mut practice = gladiators();
+fn millwheel_drags_the_dust_round_while_the_channel_lasts() {
     let millwheel = spell("millwheel");
-    let mut fighters = practice.arena.fighters().to_vec();
-    fighters[0].active_cast = Some(ActiveCastState {
-        spell: millwheel,
-        target: Some(1),
-        point: None,
-        remaining_ticks: millwheel.spell().cast_ticks / 2,
-        total_ticks: millwheel.spell().cast_ticks,
-    });
-    let layout = practice.arena.layout().clone();
-    practice.arena = Arena::restore(layout.clone(), 0, fighters.clone(), None).unwrap();
-    assert!(!frame(&mut practice, 0.01, 0.0).is_empty());
-    assert!(
-        practice.vfx.swings.is_empty(),
-        "drawn from the state, not kept"
-    );
+    let wheel = registry().look(millwheel).fx.as_ref().unwrap().cast.clone();
+    let turning = |casting: bool, hidden: bool| {
+        let mut practice = gladiators();
+        let mut fighters = practice.arena.fighters().to_vec();
+        fighters[0].active_cast = casting.then(|| ActiveCastState {
+            spell: millwheel,
+            target: Some(1),
+            point: None,
+            remaining_ticks: millwheel.spell().cast_ticks / 2,
+            total_ticks: millwheel.spell().cast_ticks,
+        });
+        let layout = practice.arena.layout().clone();
+        practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+        practice.hidden = vec![hidden, false];
+        for k in 0..20 {
+            frame(&mut practice, 0.016, k as f32 * 0.016);
+        }
+        assert!(practice.vfx.swings.is_empty(), "no arc of its own");
+        let fx = &practice.vfx.fx;
+        fx.particles()
+            .map(|p| p.emitter())
+            .chain(fx.drawn_emitters())
+            .any(|emitter| wheel.contains(&emitter))
+    };
+    assert!(turning(true, false));
     // Hidden, or no longer channelling: nothing.
-    practice.hidden = vec![true, false];
-    assert!(frame(&mut practice, 0.01, 0.1).is_empty());
-    fighters[0].active_cast = None;
-    let mut practice = gladiators();
-    practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
-    assert!(frame(&mut practice, 0.01, 0.2).is_empty());
+    assert!(!turning(true, true));
+    assert!(!turning(false, false));
 }
 
 #[test]
@@ -372,14 +486,21 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     let errors = refused(right, "[classes.nightblade]\n");
     mentions(&errors, &["classes.nightblade.weapon_left", "right hand"]);
     let errors = refused(
-        "tint = { core = \"gold-6\", glow = \"leaf-4\" }",
-        "tint = { core = \"gold-6\", glow = \"lime\" }",
+        "tint = { core = \"gold-4\", glow = \"leaf-4\" }",
+        "tint = { core = \"gold-4\", glow = \"lime\" }",
     );
-    mentions(&errors, &["vfx.victors-draught.tint.glow", "lime"]);
-    let errors = refused("arc = 220.0,", "arc = 720.0,");
-    mentions(&errors, &["vfx.millwheel.swing.arc"]);
-    let errors = refused("spin = -1.6,", "spin = -16.0,");
-    mentions(&errors, &["vfx.millwheel.swing.spin"]);
+    mentions(&errors, &["vfx.theriac.tint.glow", "lime"]);
+    // A look that sweeps an arc of its own keeps to its bounds.
+    let coat = "[vfx.mithridate]\n";
+    let sweep = |arc: &str, spin: &str| {
+        format!(
+            "{coat}swing = {{ arc = {arc}, radius = 1.8, width = 0.5, height = 1.0, tilt = 4.0, spin = {spin}, duration_ms = 300, brightness = 2.0 }}\n"
+        )
+    };
+    let errors = refused(coat, &sweep("720.0", "-1.6"));
+    mentions(&errors, &["vfx.mithridate.swing.arc"]);
+    let errors = refused(coat, &sweep("220.0", "-16.0"));
+    mentions(&errors, &["vfx.mithridate.swing.spin"]);
     let errors = refused("swings = 16", "swings = 0");
     mentions(&errors, &["limits.swings"]);
     // A tint or a clip alone draws nothing: no look.
@@ -389,8 +510,8 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     );
     mentions(&errors, &["vfx.veil", "no parts"]);
     let errors = refused(
-        "clip = \"attack\"\nswing = { arc = 70.0",
-        "clip = \"lunge\"\nswing = { arc = 70.0",
+        "[vfx.plague-bell]\ntint = { core = \"leaf-5\", glow = \"leaf-2\" }\nclip = \"cast\"",
+        "[vfx.plague-bell]\ntint = { core = \"leaf-5\", glow = \"leaf-2\" }\nclip = \"lunge\"",
     );
     mentions(&errors, &["lunge"]);
     // A summoned unit's looks (the Necromancer's step e): the unit must be
@@ -425,4 +546,103 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
         &errors,
         &["units.ghoul.body", "ghoul-glow", "not a look of `vfx`"],
     );
+}
+
+/// The emitters of `spell`'s blow that drew or threw something by 0.2 s
+/// after `events`, `on` (spell, effect, amount) being on the one struck.
+fn blow_shows(on: &[(&str, u8, u32)], events: Vec<ArenaEvent>) -> Vec<u16> {
+    let mut practice = gladiators();
+    let mut fighters = practice.arena.fighters().to_vec();
+    let auras: Vec<Aura> = on
+        .iter()
+        .map(|&(id, effect, amount)| Aura {
+            spell: spell(id),
+            effect,
+            caster: 0,
+            remaining_ticks: 90,
+            amount,
+        })
+        .collect();
+    fighters[1].auras = arena_sim::auras::Auras::from_list(&auras).unwrap();
+    let layout = practice.arena.layout().clone();
+    practice.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    apply(&mut practice, events);
+    let mut seen = Vec::new();
+    for k in 0..20 {
+        frame(&mut practice, 0.01, k as f32 * 0.01);
+        seen.extend(practice.vfx.fx.drawn_emitters());
+        seen.extend(practice.vfx.fx.particles().map(|p| p.emitter()));
+    }
+    seen
+}
+
+#[test]
+fn a_blow_that_did_more_shows_more_and_one_that_did_not_never_claims_it() {
+    use arena_sim::arena::{AuraRemoval, InterruptReason, Interrupter};
+    let more = |id: &str| registry().look(spell(id)).fx.as_ref().unwrap().more.clone();
+    let shows = |id: &str, seen: &[u16]| more(id).iter().any(|emitter| seen.contains(emitter));
+    let struck = |id: &str| hit(0, 1, Source::Spell(spell(id)));
+
+    // Crowd-Pleaser: the floor breaks under a stunned one only.
+    let stun = [("skull_ringer", 1, 0)];
+    let blow = || vec![struck("crowd_pleaser")];
+    assert!(shows("crowd_pleaser", &blow_shows(&stun, blow())));
+    assert!(!shows("crowd_pleaser", &blow_shows(&[], blow())));
+    let slow = [("heel_cutter", 1, 0)];
+    assert!(!shows("crowd_pleaser", &blow_shows(&slow, blow())));
+
+    // Guardbreaker: plates come off a shield it broke, told before its hit
+    // or after; not off nobody's, nor off a control that broke.
+    let broke = |id: &str, effect| ArenaEvent::AuraRemoved {
+        actor: 1,
+        target: 1,
+        spell: spell(id),
+        effect,
+        reason: AuraRemoval::Broken,
+    };
+    let ward = || broke("clotting_ward", 0);
+    let hits = || struck("guardbreaker");
+    assert!(shows(
+        "guardbreaker",
+        &blow_shows(&[], vec![ward(), hits()])
+    ));
+    assert!(shows(
+        "guardbreaker",
+        &blow_shows(&[], vec![hits(), ward()])
+    ));
+    assert!(!shows("guardbreaker", &blow_shows(&[], vec![hits()])));
+    let control = broke("skull_ringer", 1);
+    assert!(!shows(
+        "guardbreaker",
+        &blow_shows(&[], vec![control, hits()])
+    ));
+
+    // Pommel Crack: the cast it stopped bursts in the hands, whichever of
+    // its two events is told first.
+    let stopped = || ArenaEvent::CastInterrupted {
+        actor: 1,
+        spell: spell("riftcaller_rift_bolt"),
+        reason: InterruptReason::Interrupted,
+        by: Some(Interrupter {
+            actor: 0,
+            spell: spell("pommel_crack"),
+            lockout_ticks: 90,
+        }),
+    };
+    let hits = || struck("pommel_crack");
+    assert!(shows(
+        "pommel_crack",
+        &blow_shows(&[], vec![hits(), stopped()])
+    ));
+    assert!(shows(
+        "pommel_crack",
+        &blow_shows(&[], vec![stopped(), hits()])
+    ));
+    assert!(!shows("pommel_crack", &blow_shows(&[], vec![hits()])));
+}
+
+/// The user, 2026-12-28: no new effect turns with the camera (ADR 0221).
+#[test]
+fn no_layer_of_the_gladiator_turns_with_the_eye() {
+    none_turns("gladiator", &[]);
 }

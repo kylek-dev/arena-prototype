@@ -618,15 +618,17 @@ mod tests {
     }
 
     #[test]
-    fn a_sheathed_hammer_has_its_haft_over_the_right_shoulder() {
+    fn a_sheathed_hammer_lies_with_its_head_at_the_lower_back() {
         let t = back_transform("weapons/sunwarden-hammer.glb", Hand::Right, false);
         let sword = back_transform(SWORD, Hand::Right, false);
-        let pommel = t.transform_point(Vec3::Y * -0.48);
-        let head = t.transform_point(Vec3::Y * 0.45);
-        assert!(pommel.y > 0.3 && pommel.x < 0.0, "{pommel}");
-        assert!(head.y < 0.0 && head.x > 0.0, "{head}");
+        let [pommel, head] = [-0.48, 0.4].map(|along| t.transform_point(Vec3::Y * along));
+        // Its haft over the right shoulder, its head near the middle of the
+        // back and above the legs, where it can lie close (ADR 0218).
+        assert!(pommel.y > 0.4 && pommel.x < -0.25, "{pommel}");
+        assert!((-0.3..-0.15).contains(&head.y), "{head}");
+        assert!((0.0..0.1).contains(&head.x) && head.z > -0.25, "{head}");
         // Its thick head keeps further off the back than a sword's flat.
-        assert!(t.translation.z < sword.translation.z);
+        assert!(head.z < pommel.z && t.translation.z < sword.translation.z);
         assert!((Mat3::from_quat(t.rotation).determinant() - 1.0).abs() < 1e-5);
     }
 

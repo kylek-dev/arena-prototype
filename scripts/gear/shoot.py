@@ -32,7 +32,7 @@ def kit(name):
     return kits[name]
 
 
-def mesh_object(name, v, f, st=None, mats=None, mat_of=None, smooth=True):
+def mesh_object(name, v, f, st=None, mats=None, mat_of=None, smooth=True, sharp=None):
     me = bpy.data.meshes.new(name)
     f = np.asarray(f)
     if f.shape[1] == 4:
@@ -56,6 +56,8 @@ def mesh_object(name, v, f, st=None, mats=None, mat_of=None, smooth=True):
     me.validate()
     if smooth:
         me.shade_smooth()
+        if sharp:                                    # unbaked: hard edges as the bake will show them
+            me.set_sharp_from_angle(angle=sharp)
     ob = bpy.data.objects.new(name, me)
     bpy.context.scene.collection.objects.link(ob)
     return ob
@@ -292,7 +294,7 @@ for shot in job["shots"]:
                 metal = job.get("clay_metal", (0, 1))
                 mats = [principled(f"c{i}", c, .42 if i in metal else .6, .85 if i in metal else 0)[0] for i, c in enumerate(job.get("clay") or CLAY)]
                 mat = d["mat"] if len(d["mat"]) == len(d["f"]) else d["mat"][d["f"][:, 0]]
-                mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat)
+                mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat, sharp=1.0)
     sc.render.resolution_x, sc.render.resolution_y = shot.get("size", [1024, 1024])
     aim(cam, shot["view"], shot.get("size"))
     sc.render.filepath = os.path.join(job["out"], shot["name"] + ".png")
