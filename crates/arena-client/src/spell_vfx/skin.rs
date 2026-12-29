@@ -825,6 +825,10 @@ mod tests {
 
     fn borne_of(practice: &mut Practice, actor: usize) -> Vec<Worn> {
         bear(practice, actor, &["slagskin"]);
+        borne_of_look(practice, actor)
+    }
+
+    fn borne_of_look(practice: &Practice, actor: usize) -> Vec<Worn> {
         borne(practice, Registry::embedded(), actor)
             .into_iter()
             .map(|(look, skin, seed)| Worn {
@@ -863,6 +867,25 @@ mod tests {
         assert_eq!(practice.vfx.skins[0].blow.0, 4);
         // The tag carries it, whole, in its top byte.
         assert_eq!(practice.vfx.skins[0].tag() >> 24, 4 | (15 << 4));
+    }
+
+    #[test]
+    fn a_kept_burn_flares_at_its_own_pulse_and_no_other_looks() {
+        let mut practice = round();
+        bear(&mut practice, 1, &["slagburn"]);
+        let mut worn = borne_of_look(&practice, 1);
+        assert_eq!(worn.len(), 1);
+        for (actor, look) in [(0, "slagburn"), (1, "crucible-blow")] {
+            flare(&mut worn, actor, look);
+            assert_eq!(worn[0].flare(), 0.0, "{actor} {look}");
+        }
+        flare(&mut worn, 1, "slagburn");
+        assert_eq!(worn[0].flare(), 1.0);
+        // Once it is going out nothing lights it again.
+        worn[0].blow.1 = 0.0;
+        worn[0].ending = Some(0.1);
+        flare(&mut worn, 1, "slagburn");
+        assert_eq!(worn[0].flare(), 0.0);
     }
 
     #[test]

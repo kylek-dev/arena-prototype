@@ -396,55 +396,31 @@ fn sun_tithe_threads_to_the_shielded_ally_and_white_heat_glows_only_where_seen()
     }
 }
 
-/// The Sunwarden's layers that still turn with the eye, to be redone.
-const TURNING: &[&str] = &[
-    "anvil-dent",
-    "anvil-heat",
-    "anvil-hit",
-    "anvilfall-dust",
-    "anvilfall-fume",
-    "anvilfall-hit",
-    "anvilfall-puff",
-    "bite-snap",
-    "brand-heart",
-    "brand-mark",
-    "brand-press",
-    "brand-scar",
-    "brand-smoke",
-    "crucible-char",
-    "crucible-fume",
-    "crucible-hit",
-    "crucible-last",
-    "crucible-melt",
-    "crucible-puff",
-    "crucible-runs",
-    "crucible-set",
-    "haul-bite",
-    "haul-plow",
-    "haul-stake",
-    "shackle-bite",
-    "slag-flare",
-    "slag-fume",
-    "slag-last",
-    "slag-melt",
-    "slag-puff",
-    "ss-burst",
-    "ss-pall",
-    "ss-soot",
-    "sundown-dusk",
-    "sundown-dust",
-    "sundown-sun",
-    "sundown-torn",
-    "sundown-white",
-    "sweep-dust",
-    "sweep-grit",
-    "sweep-snap",
-    "vault-kick",
-    "vault-land",
-    "vault-skid",
-];
-
 #[test]
 fn no_layer_of_the_sunwarden_turns_with_the_eye() {
-    none_turns("sunwarden", TURNING);
+    none_turns("sunwarden", &[]);
+}
+
+/// What burns is burnt into the body (ADR 0221), each in its own shape: the
+/// blows' marks cool, what an aura holds keeps its heat.
+#[test]
+fn the_sunwardens_burns_are_in_the_body_and_cool_or_hold_as_the_rules_do() {
+    use crate::spell_vfx::fx_data::{SkinPattern, Stamp};
+    let fx = |id: &str| registry().look(spell(id)).fx.clone().expect("a new look");
+    for (id, stamp) in [
+        ("anvil_blow", Stamp::Face),
+        ("searbrand", Stamp::Sun),
+        ("sundown", Stamp::Sink),
+    ] {
+        let mark = fx(id).mark.expect("a mark");
+        let burn = mark.wound.unwrap();
+        assert_eq!((mark.pattern, burn.stamp), (SkinPattern::Burn, stamp));
+        assert_eq!(burn.keeps, 0.0, "{id} cools");
+    }
+    for (id, stamp) in [("crucible_blow", Stamp::Melt), ("slagburn", Stamp::Spatter)] {
+        let skin = fx(id).skin.expect("a skin for as long as it lasts");
+        let burn = skin.wound.unwrap();
+        assert_eq!((skin.pattern, burn.stamp), (SkinPattern::Burn, stamp));
+        assert_eq!(burn.keeps, 1.0, "{id} stays hot");
+    }
 }

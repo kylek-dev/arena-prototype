@@ -13,17 +13,27 @@ aura_end = { emit = ["anvilfall-break", "anvilfall-crust", "anvilfall-puff", "an
 
 # The blow comes down on the head and out through the floor.
 [emitters.anvilfall-hit]
-kind = "sprite"
-sprite = "flash"
-offset = [0, 0.5, -0.05]
-nearer = 0.42
-life = [0.08, 0.08]
-size = [0.5, 0.85]
-color = ["gold-6"]
+kind = "particles"
+sprite = "spark-streak"
+at = "chest"
+offset = [0, 0.5, -0.1]
+burst = 20
+shape = "sphere"
+radius = 0.05
+direction = "out"
+cone = 75.0
+life = [0.06, 0.14]
+speed = [5.0, 10.0]
+drag = 3.0
+align = "velocity"
+stretch = 0.04
+size = [0.22, 0.09]
+size_jitter = 0.6
+color = ["gold-3"]
 hot = "white"
-brightness = [8, 3]
-alpha = [1, 0.2]
-cover = 0.6
+brightness = [16.0, 10.0]
+alpha = [1, 1, 0]
+cover = 0.4
 
 [emitters.anvilfall-crack]
 kind = "sprite"
@@ -86,7 +96,7 @@ kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
 at = "feet"
-burst = 12
+burst = 30
 shape = "ring"
 radius = 0.4
 direction = "out"
@@ -94,13 +104,13 @@ offset = [0, 0.16, 0]
 life = [0.5, 0.9]
 speed = [2.5, 4.8]
 drag = 3.5
-size = [0.4, 1.1]
+size = [0.24, 0.58]
 size_jitter = 0.4
 color = ["obsidian-9"]
 hot = "obsidian-11"
 wash = 0.4
 brightness = [1.0]
-alpha = [0.6, 0.35, 0]
+alpha = [0.8, 0.48, 0]
 delay_ms = 20
 
 [emitters.anvilfall-spit]
@@ -291,14 +301,14 @@ cone = 20.0
 life = [0.8, 1.4]
 speed = [0.4, 0.9]
 spin = [-0.6, 0.6]
-size = [0.2, 0.5, 0.85]
+size = [0.16, 0.36, 0.56]
 size_jitter = 0.4
 color = ["obsidian-2", "obsidian-5"]
 hot = "gold-2"
 wash = 0.3
 alpha = [0.0, 0.35, 0.15, 0.0]
 offset = [0, 0.35, 0]
-rate = 4
+rate = 7
 
 [emitters.anvilfall-glow]
 kind = "light"
@@ -359,7 +369,7 @@ kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
 at = "feet"
-burst = 7
+burst = 12
 shape = "ring"
 radius = 0.4
 direction = "out"
@@ -367,13 +377,13 @@ offset = [0, 0.16, 0]
 life = [0.5, 0.9]
 speed = [0.8, 1.8]
 drag = 3.5
-size = [0.3, 0.8]
+size = [0.2, 0.55]
 size_jitter = 0.4
 color = ["obsidian-9"]
 hot = "obsidian-11"
 wash = 0.4
 brightness = [1.0]
-alpha = [0.6, 0.35, 0]
+alpha = [0.8, 0.48, 0]
 
 [emitters.anvilfall-dish-end]
 kind = "sprite"
@@ -397,27 +407,13 @@ alpha = [1, 1, 0]
 role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
-impact = { emit = ["slag-flare", "slag-spit", "slag-gobs", "slag-puff", "slag-blink"], duration_ms = 800, periodic = 0.7, shake = 0.06 }
-aura = { emit = ["slag-melt", "slag-a", "slag-b", "slag-c", "slag-d", "slag-e", "slag-f", "slag-run", "slag-fume", "slag-light"] }
+impact = { emit = ["slag-spit", "slag-gobs", "slag-puff", "slag-blink"], duration_ms = 800, periodic = 0.7, shake = 0.06 }
+skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 7.5, gloss = 0.5, opacity = 1.0, spread_ms = 300, fade_ms = 900, pulse = [0.25, 0.38], wound = { stamp = "spatter", length = 0.6, width = 0.6, keeps = 1 } }
+aura = { emit = ["slag-a", "slag-b", "slag-c", "slag-d", "slag-e", "slag-f", "slag-run", "slag-fume", "slag-light"] }
 aura_end = { emit = ["slag-drop", "slag-crust", "slag-last"], duration_ms = 900 }
 
-# Thrown on, and again at each pulse: the joints flare and spit.
-[emitters.slag-flare]
-kind = "sprite"
-sprite = "ember"
-align = "upright"
-offset = [0, 0, 0]
-nearer = 0.42
-life = [0.45, 0.45]
-size = [0.6, 0.85, 0.7]
-color = ["gold-4", "gold-2", "ember-2"]
-hot = "white"
-brightness = [8, 5, 0]
-alpha = [1, 0.8, 0]
-dissolve = [0, 0.3, 0.8]
-edge = 1.0
-cover = 0.5
-
+# Thrown on, and again at each pulse: the slag on the skin flares (`skin`)
+# and spits.
 [emitters.slag-spit]
 kind = "particles"
 sprite = "spark-streak"
@@ -472,14 +468,14 @@ cone = 20.0
 life = [0.8, 1.4]
 speed = [0.4, 0.9]
 spin = [-0.6, 0.6]
-size = [0.2, 0.5, 0.85]
+size = [0.16, 0.36, 0.56]
 size_jitter = 0.4
 color = ["obsidian-2", "obsidian-5"]
 hot = "gold-2"
 wash = 0.3
 alpha = [0.0, 0.7, 0.35, 0.0]
 offset = [0, 0.1, 0]
-burst = 3
+burst = 6
 
 [emitters.slag-blink]
 kind = "light"
@@ -489,25 +485,8 @@ size = [3.8]
 color = ["gold-2"]
 brightness = [0.4, 0.15, 0]
 
-# Lumps on shoulder, chest, back and hip, the melt under them and what runs
-# off.
-[emitters.slag-melt]
-kind = "sprite"
-sprite = "ember"
-at = "chest"
-align = "upright"
-offset = [0.03, 0.0, 0]
-nearer = 0.3
-life = [2.6, 2.6]
-size = [0.62, 0.66, 0.62]
-color = ["gold-2"]
-hot = "gold-4"
-brightness = [4, 6.5, 4]
-alpha = [1]
-dissolve = [0.35, 0.25, 0.35]
-edge = 1.0
-cover = 0.7
-
+# Lumps on shoulder, chest, back and hip and what runs off; the melt under
+# them is the look's `skin`.
 [emitters.slag-a]
 kind = "mesh"
 mesh = "rock_a"
@@ -648,14 +627,14 @@ cone = 20.0
 life = [0.8, 1.4]
 speed = [0.4, 0.9]
 spin = [-0.6, 0.6]
-size = [0.2, 0.5, 0.85]
+size = [0.16, 0.36, 0.56]
 size_jitter = 0.4
 color = ["obsidian-2", "obsidian-5"]
 hot = "gold-2"
 wash = 0.3
 alpha = [0.0, 0.4, 0.18, 0.0]
 offset = [0, 0.2, 0]
-rate = 3.4
+rate = 6
 
 [emitters.slag-light]
 kind = "light"
@@ -721,12 +700,12 @@ cone = 20.0
 life = [0.6, 0.85]
 speed = [0.4, 0.9]
 spin = [-0.6, 0.6]
-size = [0.2, 0.5, 0.85]
+size = [0.16, 0.36, 0.56]
 size_jitter = 0.4
 color = ["obsidian-2", "obsidian-5"]
 hot = "gold-2"
 wash = 0.3
 alpha = [0.0, 0.7, 0.35, 0.0]
-burst = 3
+burst = 6
 
 # <<< Sunwarden slag
