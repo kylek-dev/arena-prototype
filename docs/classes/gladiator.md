@@ -55,6 +55,9 @@ as the pilot (2026-12-13). What is implemented:
   floor before Champion's Guard, a pale stone crust for Grit, a raised
   cup and steam for Victor's Draught, burst irons for Unchained, and a
   greatsword hung over the one challenged.
+  None of it turns with the camera: wounds lie on the body, cuts and
+  furrows stand in the world
+  ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md), proposed).
   The clips are placeholders: strikes and swings play the kits' unarmed
   Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
 - **Tooltips and guide** (step f): every ability's tooltip is a template

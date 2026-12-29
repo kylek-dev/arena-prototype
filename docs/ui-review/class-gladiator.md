@@ -1,5 +1,13 @@
 # UI review: Gladiator
 
+2026-12-28: **pending the user's look.** Nothing of the Gladiator turns with the camera any more ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)), after the user's words: "i also don't like any of the new effects that turn with the camera, like we fixed on the infusions". What each ability says, its timing, colors and sounds are as approved. Seen by an agent in films of the native renderer, not in a browser. Turn the camera round each one while it stands:
+
+- **Wounds** (Sweeping Cut, Millwheel, Decapitate, Heel Cutter, Serrated Draw) are cut into the skin or the armor and go out of sight with the side that was struck. Large enough from the normal camera?
+- **Edges** (Sweeping Cut, Crowd-Pleaser, Decapitate, Heel Cutter) and Champion's Guard's crossed steel stand where the blow fell.
+- **Knocks** throw sparks out of the point; the flat white star is gone. Is the blow still strong enough on Skull Ringer and Crowd-Pleaser?
+- **Dust and steam** are many small clouds instead of few large ones. Too thin on Broadside or Headlong?
+- **Furrows** of Broadside and Headlong lie on the floor.
+
 2026-12-28: **pending the user's look.** Three changes the user asked for, and a parry's sound. Seen by an agent in films of the native renderer, not in a browser. From the normal camera:
 
 - **Grit:** pale grey stone now, over the armor too (`?gear=gladiator`), all but the helmet. Light enough in shade and in sun?

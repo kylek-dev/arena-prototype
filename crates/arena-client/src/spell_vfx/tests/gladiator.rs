@@ -263,7 +263,8 @@ fn a_gladiator_strike_bursts_and_asks_its_clip_once_however_many_events() {
     assert_eq!(practice.vfx.impacts[0].of, Of::Spell(cut));
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     frame(&mut practice, 0.01, 0.0);
-    assert!(practice.vfx.fx.drawn_emitters().count() > 0);
+    // Blood and shreds, let go into the world.
+    assert!(practice.vfx.fx.particle_count() > 0);
     // A shout: the hand glow, its motes and the cast gesture.
     let mut practice = gladiators();
     let roar = spell("roar_of_the_stands");
@@ -640,73 +641,8 @@ fn a_blow_that_did_more_shows_more_and_one_that_did_not_never_claims_it() {
     assert!(!shows("pommel_crack", &blow_shows(&[], vec![hits()])));
 }
 
-/// The Gladiator's layers that still turn with the eye, to be redone.
-const TURNING: &[&str] = &[
-    "gb-body",
-    "gb-left",
-    "gb-plough",
-    "gb-right",
-    "gb-wall",
-    "gc-floor-dust",
-    "gc-knock",
-    "gc-press",
-    "gc-slabs",
-    "gc-smoke",
-    "gc-split",
-    "gd-edge",
-    "gd-line",
-    "gd-lips",
-    "ge-shut",
-    "ge-tooth-one",
-    "ge-tooth-three",
-    "ge-tooth-two",
-    "ge-wound",
-    "gg-dust",
-    "gg-feet",
-    "gg-knock",
-    "gg-ring",
-    "gg-white",
-    "gh-line",
-    "gh-wound",
-    "gk-knock",
-    "gk-shaken",
-    "gl-dust",
-    "gl-kick",
-    "gl-split",
-    "gm-inner",
-    "gm-nick",
-    "gm-settle",
-    "gm-wheel",
-    "gn-dust",
-    "gn-heels",
-    "gn-last",
-    "gp-burst",
-    "gp-knock",
-    "gp-out",
-    "gr-dust",
-    "gr-settle",
-    "gr-shock",
-    "gs-line",
-    "gs-open",
-    "gt-fall",
-    "gt-puff",
-    "gu-cross",
-    "gu-dust",
-    "gu-knock",
-    "gu-off",
-    "gv-heave",
-    "gv-kick",
-    "gv-knock",
-    "gv-slabs",
-    "gv-wave",
-    "gw-foam",
-    "gw-last",
-    "gw-steam",
-    "gx-knock",
-    "gx-thud",
-];
-
+/// The user, 2026-12-28: no new effect turns with the camera (ADR 0221).
 #[test]
 fn no_layer_of_the_gladiator_turns_with_the_eye() {
-    none_turns("gladiator", TURNING);
+    none_turns("gladiator", &[]);
 }

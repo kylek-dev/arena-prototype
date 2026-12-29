@@ -50,6 +50,8 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 ## Gladiator
 
 Built 2026-12-28 as the last column says (`assets/data/visuals/gladiator/`).
+Since then no layer of it turns with the camera (ADR 0221): wounds lie on the
+body, cuts and furrows stand in the world. That rework waits for the user's look.
 The user approved all 19, looks and sounds, the same day, and asked for
 changes to Champion's Guard, Grit and Victor's Draught; those are built and
 wait for the user's look. "Draws today"

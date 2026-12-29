@@ -11,18 +11,26 @@ impact = { emit = ["gp-knock", "gp-dust", "gp-puff", "gp-spit"], more = { when =
 
 # The knock.
 [emitters.gp-knock]
-kind = "sprite"
-sprite = "burst-streaks"
-life = [0.07, 0.07]
-size = [0.45, 0.8]
+kind = "particles"
+sprite = "spark-streak"
+align = "velocity"
+stretch = 0.03
+burst = 12
+shape = "sphere"
+radius = 0.06
+direction = "out"
+life = [0.06, 0.14]
+speed = [4, 9]
+drag = 5
+size = [0.26, 0.13]
+size_jitter = 0.5
 color = ["sand-8"]
 hot = "white"
 brightness = [7, 3]
 alpha = [1, 0.2]
 cover = 0.6
 at = "head"
-offset = [0, -0.05, -0.1]
-nearer = 0.45
+offset = [0, -0.05, -0.12]
 
 [emitters.gp-dust]
 kind = "particles"
@@ -55,7 +63,7 @@ wash = 0.45
 brightness = [1.0]
 alpha = [0.95, 0.6, 0]
 dissolve = [0, 0.3, 0.95]
-size_jitter = 0.4
+size_jitter = 0.15
 spin = [-0.6, 0.6]
 at = "head"
 offset = [0, -0.05, 0]
@@ -65,9 +73,9 @@ cone = 70.0
 shape = "sphere"
 radius = 0.1
 life = [0.3, 0.5]
-speed = [1.5, 3.2]
+speed = [1.2, 3.52]
 drag = 4
-size = [0.3, 0.7]
+size = [0.29, 0.68]
 
 [emitters.gp-spit]
 kind = "particles"
@@ -93,17 +101,19 @@ size = [0.18, 0.3, 0.18]
 
 # The cast breaks in the hands.
 [emitters.gp-burst]
-kind = "sprite"
-sprite = "shatter"
+kind = "mesh"
+mesh = "splinters"
+sprite = "rough-glass"
 at = "hand"
-nearer = 0.4
 delay_ms = 30
 life = [0.42, 0.42]
-size = [0.7, 1.25]
+size = [0.18, 0.62, 0.8]
+turn = 0.3
 color = ["stone-7"]
 hot = "white"
 brightness = [5, 3, 1]
 alpha = [1, 1, 0]
+facet = 1.0
 cover = 0.5
 
 [emitters.gp-scraps]
@@ -157,17 +167,18 @@ sprite = "smoke-puff"
 blend = "alpha"
 at = "hand"
 delay_ms = 110
-burst = 3
+burst = 5
 direction = "up"
 cone = 40.0
 life = [0.35, 0.5]
-speed = [0.3, 0.8]
-size = [0.5, 0.9]
+speed = [0.24, 0.88]
+size = [0.38, 0.68]
 color = ["obsidian-3"]
 hot = "obsidian-9"
 wash = 0.2
 brightness = [1.0]
 alpha = [0.7, 0.5, 0]
+size_jitter = 0.0
 
 # Skull Ringer: a bell struck. The air stands dented round the skull and
 # goes on ringing: one uneven ring of shaken dust after another leaves the
@@ -183,18 +194,26 @@ aura_end = { emit = ["gk-last"], duration_ms = 700 }
 
 # The stroke of the bell.
 [emitters.gk-knock]
-kind = "sprite"
-sprite = "burst-streaks"
-life = [0.08, 0.08]
-size = [0.8, 1.4]
+kind = "particles"
+sprite = "spark-streak"
+align = "velocity"
+stretch = 0.03
+burst = 36
+shape = "sphere"
+radius = 0.06
+direction = "out"
+life = [0.06, 0.14]
+speed = [4, 11]
+drag = 5
+size = [0.3, 0.15]
+size_jitter = 0.5
 color = ["sand-8"]
 hot = "white"
 brightness = [7, 3]
 alpha = [1, 0.2]
 cover = 0.6
 at = "head"
-offset = [0, 0.05, -0.1]
-nearer = 0.4
+offset = [0, 0.05, -0.12]
 
 [emitters.gk-wave]
 kind = "mesh"
@@ -220,16 +239,16 @@ hot = "sand-7"
 wash = 0.4
 brightness = [1.0]
 alpha = [0.8, 0.5, 0]
-size_jitter = 0.4
+size_jitter = 0.15
 at = "head"
-burst = 12
+burst = 18
 shape = "ring"
-radius = 0.25
+radius = 0.29
 direction = "out"
 life = [0.4, 0.7]
-speed = [2.2, 3.8]
+speed = [1.76, 4.18]
 drag = 3.5
-size = [0.35, 0.9]
+size = [0.26, 0.68]
 
 # It goes on ringing.
 [emitters.gk-air]
@@ -333,7 +352,7 @@ hot = "sand-7"
 wash = 0.4
 brightness = [1.0]
 alpha = [0.8, 0.4, 0]
-size_jitter = 0.4
+size_jitter = 0.15
 at = "head"
 burst = 8
 shape = "ring"
@@ -341,9 +360,9 @@ radius = 0.45
 direction = "down"
 cone = 40.0
 life = [0.4, 0.65]
-speed = [0.5, 1.2]
+speed = [0.4, 1.32]
 gravity = 2.0
-size = [0.35, 0.7]
+size = [0.34, 0.68]
 
 # Heel Cutter: a low nick at the tendon. After it, a cut that stays at the
 # ankle and blood on the floor behind every step for as long as the slow
@@ -353,25 +372,26 @@ role = "control"
 tint = { core = "ember-3", glow = "ember-1", accent = "sand-8" }
 clip = "attack"
 impact = { emit = ["gh-line", "gh-spurt", "gh-dust"], duration_ms = 500 }
-aura = { emit = ["gh-wound", "gh-run", "gh-drops", "gh-smear"] }
+aura = { emit = ["gh-run", "gh-drops", "gh-smear"] }
 aura_end = { emit = ["gh-last"], duration_ms = 400 }
+skin = { regions = ["calves", "shins", "feet", "armor"], pattern = "wound", color = "ember-3", deep = "ember-2", edge = "ember-3", gloss = 0.8, glow = 0.0, opacity = 1.0, lift = 0.005, spread_ms = 700, fade_ms = 350, wound = { length = 0.36, width = 0.12, tilt = 12.0, axis = [0.1, 0.17, -0.03], radius = 0.055, runs = 0.2 } }
 
 # The nick.
 [emitters.gh-line]
-kind = "sprite"
+kind = "mesh"
+mesh = "cut"
 sprite = "rift-cut"
-at = "feet"
-align = "upright"
-tilt = 8.0
-nearer = 0.5
-offset = [0, 0.22, 0]
+pin = true
+offset = [0, 0.2, -0.15]
 life = [0.07, 0.07]
 size = [0.7, 1.1]
 color = ["sand-8"]
 hot = "white"
-brightness = [5, 2]
-alpha = [1, 0.4]
 cover = 0.6
+at = "feet"
+tilt = 8.0
+brightness = [4, 2]
+alpha = [1, 0.4]
 
 [emitters.gh-spurt]
 kind = "particles"
@@ -404,7 +424,7 @@ hot = "sand-7"
 wash = 0.4
 brightness = [1.0]
 alpha = [0.6, 0.3, 0]
-size_jitter = 0.4
+size_jitter = 0.15
 at = "feet"
 offset = [0, 0.12, 0]
 burst = 5
@@ -412,27 +432,11 @@ shape = "ring"
 radius = 0.2
 direction = "out"
 life = [0.3, 0.5]
-speed = [1, 2]
+speed = [0.8, 2.2]
 drag = 3
-size = [0.3, 0.7]
+size = [0.29, 0.68]
 
 # It bleeds with each step.
-[emitters.gh-wound]
-kind = "sprite"
-sprite = "cleft"
-blend = "alpha"
-at = "feet"
-align = "upright"
-tilt = 16.0
-nearer = 0.4
-offset = [0.08, 0.2, 0]
-life = [1.2, 1.2]
-size = [0.62, 0.68, 0.62]
-color = ["ember-1"]
-hot = "ember-3"
-brightness = [2.0, 2.6, 2.0]
-alpha = [1]
-
 [emitters.gh-run]
 kind = "particles"
 sprite = "gobs"
@@ -537,43 +541,47 @@ color = ["stone-3"]
 hot = "stone-6"
 wash = 0.45
 brightness = [1.0]
-alpha = [0.95, 0.75, 0]
+alpha = [1.0, 0.95, 0]
 dissolve = [0, 0.3, 0.95]
-size_jitter = 0.4
+size_jitter = 0.15
 spin = [-0.6, 0.6]
 at = "feet"
 pin = true
-burst = 30
+burst = 48
 shape = "cone"
 direction = "forward"
-cone = 56.0
+cone = 40.0
 offset = [0, 0.45, 0.5]
 life = [0.5, 0.95]
-speed = [11, 20]
+speed = [10.4, 19.8]
 drag = 3.6
-size = [0.5, 1.5, 1.9]
+size = [0.4, 0.66, 0.68]
+emit_ms = 160
+rate = 400.0
 
 [emitters.gb-body]
 kind = "particles"
-sprite = "dust-roll"
+sprite = "smoke-puff"
 blend = "alpha"
-color = ["obsidian-9"]
-hot = "sand-7"
+color = ["stone-2"]
+hot = "stone-5"
 wash = 0.4
 brightness = [1.0]
-alpha = [0.9, 0.6, 0]
-size_jitter = 0.4
+alpha = [0.9, 0.7, 0]
+size_jitter = 0.15
 at = "feet"
 pin = true
-burst = 22
+burst = 48
 shape = "cone"
 direction = "forward"
-cone = 56.0
+cone = 40.0
 offset = [0, 0.2, 0.6]
 life = [0.5, 0.9]
-speed = [12, 20]
+speed = [10.4, 19.8]
 drag = 3.8
-size = [0.9, 2.2, 2.6]
+size = [0.4, 0.66, 0.68]
+emit_ms = 160
+rate = 400.0
 
 [emitters.gb-air]
 kind = "mesh"
@@ -618,7 +626,7 @@ kind = "particles"
 sprite = "rift-cut"
 blend = "alpha"
 at = "feet"
-align = "velocity"
+align = "along"
 rate = 60.0
 offset = [-0.17, 0.03, 0]
 direction = "path"
@@ -637,7 +645,7 @@ kind = "particles"
 sprite = "rift-cut"
 blend = "alpha"
 at = "feet"
-align = "velocity"
+align = "along"
 rate = 60.0
 offset = [0.17, 0.03, 0]
 direction = "path"
@@ -661,19 +669,19 @@ wash = 0.45
 brightness = [1.0]
 alpha = [0.75, 0.5, 0]
 dissolve = [0, 0.3, 0.95]
-size_jitter = 0.4
+size_jitter = 0.15
 spin = [-0.6, 0.6]
 at = "feet"
-rate = 50.0
+rate = 64.0
 shape = "disc"
-radius = 0.25
+radius = 0.27
 offset = [0, 0.2, 0]
 direction = "up"
 cone = 70.0
 life = [0.4, 0.8]
-speed = [0.6, 1.8]
+speed = [0.48, 1.98]
 drag = 2
-size = [0.3, 0.8]
+size = [0.26, 0.68]
 
 [emitters.gb-chips]
 kind = "particles"
