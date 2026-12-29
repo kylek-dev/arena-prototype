@@ -56,3 +56,5 @@ For the Gladiator's Grit, which the user found almost black from the game's came
 
 - **`dust`** (0 to 1, 0 unless given; not for `slag`): pale dust in a skin's cracks and on it. The cracks stop being black, and the stone is lighter than the floor in the shade and in the sun. It only changes the shader's light.
 - **The region `armor`**: every piece of armor worn but the helmet. Armor hides the body, and a skin with it, so Grit could not be seen at all on a dressed Gladiator. A skin that names `armor` gives each piece a twin, as it does the body's regions. Only Grit names it; every other skin is still hidden by what is worn over it, which is a choice for when armor is in the game. It costs one more draw a mesh of armor.
+
+**A wound, 2026-12-28 (proposed, [ADR 0221](0221-effects-stand-in-the-world.md)).** The pattern `wound` cuts into the body where it was struck. It is the one skin a blow may also leave without an aura, as its impact's `mark`.

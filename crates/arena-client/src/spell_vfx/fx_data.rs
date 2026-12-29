@@ -265,6 +265,11 @@ pub(crate) struct ImpactMoment {
     /// always does.
     #[serde(default)]
     pub more: Option<MoreMoment>,
+    /// The wound or burn a direct blow leaves on the struck body itself for
+    /// the moment's length: a skin of the `wound` pattern, on the side the
+    /// blow came from. It turns and bends with the body, whoever looks.
+    #[serde(default)]
+    pub mark: Option<SkinFile>,
 }
 
 /// `impact = { more = { when = "stunned", emit = [...], shake = 0.3 } }`:
@@ -481,6 +486,9 @@ pub(crate) enum Align {
     Velocity,
     /// Lying on the floor.
     Ground,
+    /// Lying on the floor, the picture's length the way it moves (a furrow).
+    /// Particles only.
+    Along,
     /// Lying on the floor along its moment's line, from its start to its
     /// end, `size` wide (a scar under a lance). Sprites only.
     Path,
@@ -539,10 +547,13 @@ pub(crate) enum ShapeName {
     RockD,
     Pour,
     Mat,
+    // Three sheets crossed along one line (the emitter's right, turned by
+    // its `tilt`): the flash of an edge, a line from every side.
+    Cut,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 23] = [
+    pub(crate) const ALL: [Self; 24] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -566,6 +577,7 @@ impl ShapeName {
         Self::RockD,
         Self::Pour,
         Self::Mat,
+        Self::Cut,
     ];
 
     /// Its mesh's name in the GLB.
@@ -594,6 +606,7 @@ impl ShapeName {
             Self::RockD => "rock_d",
             Self::Pour => "pour",
             Self::Mat => "mat",
+            Self::Cut => "cut",
         }
     }
 
@@ -1020,7 +1033,7 @@ impl Emitter {
     /// Whether it lies on the floor, under everything that stands there.
     pub(crate) fn on_floor(&self) -> bool {
         matches!(self.kind, Kind::Particles | Kind::Sprite)
-            && matches!(self.align, Align::Ground | Align::Path)
+            && matches!(self.align, Align::Ground | Align::Along | Align::Path)
     }
 
     /// Whether it lies along its moment's line rather than at its point.
@@ -1076,6 +1089,8 @@ pub(crate) struct Moments {
     pub more: Vec<u16>,
     pub more_when: Option<When>,
     pub more_shake: f32,
+    /// What a direct blow leaves on the struck body ([`ImpactMoment::mark`]).
+    pub mark: Option<Skin>,
     pub aura: Vec<u16>,
     /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
     pub still: bool,
@@ -1309,6 +1324,11 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         more: more.map(|m| ids(&m.emit)).unwrap_or_default(),
         more_when: more.map(|m| m.when),
         more_shake: more.map_or(0.0, |m| m.shake),
+        mark: look
+            .impact
+            .as_ref()
+            .and_then(|m| m.mark.as_ref())
+            .map(|mark| mark.resolve(&colors)),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
         still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
@@ -1521,6 +1541,11 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: `align = \"path\"` lays a sprite along its moment's line; only a sprite, with no `at`"
         ));
     }
+    if e.align == Align::Along && e.kind != Kind::Particles {
+        errors.push(format!(
+            "{PATH}: `{at}`: `align = \"along\"` lies the way a particle moves; only particles"
+        ));
+    }
     chain::check(&at, e, errors);
     if matches!(e.kind, Kind::Ribbon | Kind::Chain) {
         if e.arc != 0.0 && e.radius <= 0.0 {
@@ -1626,7 +1651,7 @@ pub(crate) fn check_emitter(
         ));
     }
     let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
-        && !matches!(e.align, Align::Ground | Align::Path);
+        && !matches!(e.align, Align::Ground | Align::Along | Align::Path);
     if e.nearer != 0.0 && !(faces && (-0.2..=1.0).contains(&e.nearer)) {
         errors.push(format!(
             "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
@@ -1871,6 +1896,9 @@ pub(crate) fn check_look(
             MAX_HIT_PAUSE_MS,
         );
         lists.push(("impact.emit", &impact.emit, Some(impact.duration_ms)));
+        if let Some(mark) = &impact.mark {
+            check_mark(&at, mark, impact.duration_ms, errors);
+        }
         if let Some(more) = &impact.more {
             range(
                 errors,
@@ -2242,6 +2270,10 @@ pub(crate) enum SkinPattern {
     /// where a blow falls; `from` the feet it turns behind a burning front,
     /// and it ends cooling from there up before the crust breaks off.
     Slag,
+    /// A wound, or a burn: what `wound` says, cut into the body on the side
+    /// it was struck from, dark (`deep`) inside, wet (`color`) at its lips
+    /// and in what runs down from it, `edge` its glow (`glow` 0 for none).
+    Wound,
 }
 
 impl SkinPattern {
@@ -2252,6 +2284,7 @@ impl SkinPattern {
             Self::Veins => 1.0,
             Self::Plain => 2.0,
             Self::Slag => 3.0,
+            Self::Wound => 4.0,
         }
     }
 }
@@ -2358,7 +2391,53 @@ pub(crate) struct SkinFile {
     pub spread_ms: u32,
     #[serde(default = "skin_fade_ms")]
     pub fade_ms: u32,
+    /// Where and how large the `wound` pattern's cut is.
+    #[serde(default)]
+    pub wound: Option<WoundFile>,
 }
+
+/// `wound`, as written: a cut in the body, in the kits' rest pose. It opens
+/// over the first fifth of the skin's `spread_ms`, from one end to the other,
+/// and what runs from it runs over the rest.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct WoundFile {
+    /// The middle of the limb it is on: metres to the body's left, up from
+    /// the soles, and forward. The chest unless given.
+    #[serde(default = "wound_axis")]
+    pub axis: [f32; 3],
+    /// How thick that limb is, from its middle to its skin (m).
+    #[serde(default = "wound_radius")]
+    pub radius: f32,
+    /// Metres along it, and across it where it gapes most. As wide as long
+    /// is a burn.
+    pub length: f32,
+    pub width: f32,
+    /// Degrees it is turned from level, counter-clockwise as it is faced.
+    #[serde(default)]
+    pub tilt: f32,
+    /// Degrees round the body from where the blow came, to the body's left.
+    #[serde(default)]
+    pub turn: f32,
+    /// Metres the longest run of blood goes down from it.
+    #[serde(default)]
+    pub runs: f32,
+    /// How many cuts lie side by side, one after another, and how far apart
+    /// (m): the teeth of a saw.
+    #[serde(default = "one_u32")]
+    pub count: u32,
+    #[serde(default)]
+    pub apart: f32,
+}
+
+const fn wound_axis() -> [f32; 3] {
+    [0.0, 1.25, 0.0]
+}
+const fn wound_radius() -> f32 {
+    0.17
+}
+/// The most cuts of one wound (`skin.wesl` goes through them all).
+const MAX_CUTS: u32 = 4;
 
 fn glow_key() -> String {
     "glow".into()
@@ -2420,11 +2499,13 @@ pub(crate) struct Skin {
     pub fade: f32,
     /// The flames off the body that wears it, if its look has any.
     pub flames: Option<Flames>,
+    /// Its cut, for the `wound` pattern.
+    pub wound: Option<WoundFile>,
 }
 
 impl SkinFile {
     /// Resolved in a look of `colors` (core, glow, accent); checked first.
-    fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
+    pub(crate) fn resolve(&self, colors: &[Vec3; 3]) -> Skin {
         let hue = |key: &str| Hue::parse(key).unwrap_or(Hue::Glow).resolve(colors);
         Skin {
             regions: self
@@ -2449,6 +2530,7 @@ impl SkinFile {
             spread: self.spread_ms as f32 / 1000.0,
             fade: self.fade_ms as f32 / 1000.0,
             flames: None,
+            wound: self.wound,
         }
     }
 }
@@ -2462,6 +2544,63 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
             "{PATH}: `{at}` is drawn while the look's aura lasts, and the look has no `aura`"
         ));
     }
+    check_skin_parts(&at, skin, errors);
+}
+
+/// Checks an impact's `mark`: a wound, gone when its moment is.
+fn check_mark(at: &str, mark: &SkinFile, lasts: u32, errors: &mut Vec<String>) {
+    let at = format!("{at}.impact.mark");
+    if mark.pattern != SkinPattern::Wound {
+        errors.push(format!(
+            "{PATH}: `{at}`: a blow leaves a mark of `pattern = \"wound\"`; what covers a body goes with an aura, as `skin`"
+        ));
+    }
+    if mark.fade_ms > lasts {
+        errors.push(format!(
+            "{PATH}: `{at}.fade_ms` {} is longer than its impact ({lasts})",
+            mark.fade_ms
+        ));
+    }
+    check_skin_parts(&at, mark, errors);
+}
+
+/// Checks a skin's cut: only a `wound` has one, and it needs it.
+fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
+    let wound = match (&skin.wound, skin.pattern == SkinPattern::Wound) {
+        (Some(wound), true) => wound,
+        (None, false) => return,
+        _ => {
+            errors.push(format!(
+                "{PATH}: `{at}`: `pattern = \"wound\"` and a `wound` go together"
+            ));
+            return;
+        }
+    };
+    let at = format!("{at}.wound");
+    for (axis, value, low, high) in [
+        ("left", wound.axis[0], -1.0, 1.0),
+        ("up", wound.axis[1], 0.0, 2.2),
+        ("forward", wound.axis[2], -0.5, 0.5),
+    ] {
+        range(errors, &format!("{at}.axis {axis}"), value, low, high);
+    }
+    for (field, value, low, high) in [
+        ("radius", wound.radius, 0.02, 0.5),
+        ("length", wound.length, 0.03, 1.2),
+        ("width", wound.width, 0.005, 0.6),
+        ("tilt", wound.tilt, -180.0, 180.0),
+        ("turn", wound.turn, -180.0, 180.0),
+        ("runs", wound.runs, 0.0, 1.0),
+        ("apart", wound.apart, 0.0, 0.5),
+    ] {
+        range(errors, &format!("{at}.{field}"), value, low, high);
+    }
+    count(errors, &format!("{at}.count"), wound.count, 1, MAX_CUTS);
+}
+
+/// Checks what a `skin` and a `mark` have in common.
+fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
+    check_wound(at, skin, errors);
     if skin.regions.is_empty() {
         errors.push(format!("{PATH}: `{at}.regions` names no region"));
     }

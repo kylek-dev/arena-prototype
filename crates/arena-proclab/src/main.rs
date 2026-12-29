@@ -219,6 +219,8 @@ impl Options {
                         "close" => View::Close,
                         "impact" => View::Impact,
                         "around" => View::Around,
+                        "orbit" => View::Orbit,
+                        "orbit-caster" => View::OrbitCaster,
                         "front" => View::Front,
                         "side" => View::Side,
                         "back" => View::Back,
@@ -226,7 +228,7 @@ impl Options {
                         "blade" => View::Blade,
                         "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|front|side|back|face|blade|across, not `{other}`"
+                            "--camera game|close|impact|around|orbit|orbit-caster|front|side|back|face|blade|across, not `{other}`"
                         )),
                     }
                 }

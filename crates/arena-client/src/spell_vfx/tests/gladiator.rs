@@ -10,6 +10,7 @@ use crate::Practice;
 use crate::spell_vfx::effects::Of;
 use crate::spell_vfx::fx_data;
 use crate::spell_vfx::registry::Registry;
+use crate::spell_vfx::tests::facing::none_turns;
 use crate::spell_vfx::tests::{
     GLADIATOR, SHARED, applied, apply, frame, gladiators, hit, not_brown, registry, riftcaller,
     spell,
@@ -637,4 +638,75 @@ fn a_blow_that_did_more_shows_more_and_one_that_did_not_never_claims_it() {
         &blow_shows(&[], vec![stopped(), hits()])
     ));
     assert!(!shows("pommel_crack", &blow_shows(&[], vec![hits()])));
+}
+
+/// The Gladiator's layers that still turn with the eye, to be redone.
+const TURNING: &[&str] = &[
+    "gb-body",
+    "gb-left",
+    "gb-plough",
+    "gb-right",
+    "gb-wall",
+    "gc-floor-dust",
+    "gc-knock",
+    "gc-press",
+    "gc-slabs",
+    "gc-smoke",
+    "gc-split",
+    "gd-edge",
+    "gd-line",
+    "gd-lips",
+    "ge-shut",
+    "ge-tooth-one",
+    "ge-tooth-three",
+    "ge-tooth-two",
+    "ge-wound",
+    "gg-dust",
+    "gg-feet",
+    "gg-knock",
+    "gg-ring",
+    "gg-white",
+    "gh-line",
+    "gh-wound",
+    "gk-knock",
+    "gk-shaken",
+    "gl-dust",
+    "gl-kick",
+    "gl-split",
+    "gm-inner",
+    "gm-nick",
+    "gm-settle",
+    "gm-wheel",
+    "gn-dust",
+    "gn-heels",
+    "gn-last",
+    "gp-burst",
+    "gp-knock",
+    "gp-out",
+    "gr-dust",
+    "gr-settle",
+    "gr-shock",
+    "gs-line",
+    "gs-open",
+    "gt-fall",
+    "gt-puff",
+    "gu-cross",
+    "gu-dust",
+    "gu-knock",
+    "gu-off",
+    "gv-heave",
+    "gv-kick",
+    "gv-knock",
+    "gv-slabs",
+    "gv-wave",
+    "gw-foam",
+    "gw-last",
+    "gw-steam",
+    "gx-knock",
+    "gx-thud",
+];
+
+#[test]
+fn no_layer_of_the_gladiator_turns_with_the_eye() {
+    none_turns("gladiator", TURNING);
 }

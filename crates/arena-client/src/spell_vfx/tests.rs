@@ -27,6 +27,7 @@ use arena_sim::{
 };
 use registry::{ClipName, EMBEDDED, NO_SCHOOL};
 
+mod facing;
 mod gladiator;
 mod necromancer;
 mod nightblade;

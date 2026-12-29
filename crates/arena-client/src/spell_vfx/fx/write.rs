@@ -202,6 +202,13 @@ pub(super) fn axes(
                 across * half,
             )
         }
+        Align::Along => {
+            let way = Vec3::new(motion.x, 0.0, motion.z).normalize_or(Vec3::X);
+            (
+                way * (half + motion.length() * stretch * 0.5),
+                Vec3::Y.cross(way) * half,
+            )
+        }
         // A scar's own axes are its line's (`scar`).
         Align::Ground | Align::Path => {
             let (sin, cos) = rot.sin_cos();
@@ -252,7 +259,7 @@ pub(super) fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, vie
         p.position(),
         view,
     );
-    if e.align == Align::Ground {
+    if matches!(e.align, Align::Ground | Align::Along) {
         centre.y = centre.y.max(view.floor(centre, size));
     }
     let (mut across, high) = axes(e.align, view, size, p.rot, p.vel, e.stretch);

@@ -20,6 +20,10 @@
 //! with no kit (a summon's stand-in) has no regions, and shows none.
 //! Presentation only: it reads the auras the server sent, like the motes.
 //!
+//! A `wound` is a skin too: a cut in the body on the side it was struck
+//! from, worn with an aura or, as an impact's `mark`, for as long as that
+//! impact lasts ([`mark`]). So it turns with the body and not with the eye.
+//!
 //! What is worn is part of the frame's effects ([`super::Effects`]): a new
 //! match or world, or a slot's new holder, drops it with them, and its
 //! twins go on that frame. Behind a loading screen one twin of each kind of
@@ -64,12 +68,18 @@ pub(crate) struct SkinUniform {
     moves: Vec4,
     origin: Vec4,
     hot: Vec4,
+    /// A wound's: its limb's middle and thickness; its length, width, tilt
+    /// and runs; how many cuts, how far apart, and its turn (radians).
+    limb: Vec4,
+    cut: Vec4,
+    cuts: Vec4,
 }
 
 impl SkinUniform {
     /// `skin` on the body, or on its `hair`.
     pub(crate) fn of(skin: &Skin, hair: bool) -> Self {
         let (point, reach) = skin.from.point();
+        let wound = skin.wound;
         Self {
             color: skin.color.extend(skin.opacity),
             deep: skin.deep.extend(skin.gloss),
@@ -78,6 +88,13 @@ impl SkinUniform {
             moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), skin.dust),
             origin: Vec3::from(point).extend(reach),
             hot: skin.hot.extend(0.0),
+            limb: wound.map_or(Vec4::ZERO, |w| Vec3::from(w.axis).extend(w.radius)),
+            cut: wound.map_or(Vec4::ZERO, |w| {
+                Vec4::new(w.length, w.width, w.tilt.to_radians(), w.runs)
+            }),
+            cuts: wound.map_or(Vec4::ZERO, |w| {
+                Vec4::new(w.count as f32, w.apart, w.turn.to_radians(), 0.0)
+            }),
         }
     }
 }
@@ -158,6 +175,9 @@ pub(crate) struct Worn {
     age: f32,
     ending: Option<f32>,
     twins: Vec<(Entity, Entity)>,
+    /// How long it is worn at all (s), for a blow's mark; `None` for one
+    /// that goes with its aura.
+    life: Option<f32>,
     /// The last blow its bearer took: which way it came from, as a sixteenth
     /// of a turn round the body from its front to its left, and how much of
     /// it still glows, 0 to 1 (above it while its projectile flies).
@@ -227,6 +247,69 @@ impl Worn {
     }
 }
 
+/// Marks worn at once on one body: a new one takes the oldest's place.
+const MAX_MARKS: usize = 2;
+
+/// The mark a blow of `look` leaves on `actor` for `life` seconds, on the
+/// side it came from: `toward`, in the body's own frame. A second blow of
+/// the same look opens it anew where that fell.
+pub(super) fn mark(
+    skins: &mut Vec<Worn>,
+    actor: usize,
+    (look, skin): (&str, Skin),
+    toward: Vec3,
+    life: f32,
+    seed: u32,
+) {
+    let look = format!("{look} mark");
+    let of = |worn: &Worn| worn.actor == actor && worn.life.is_some();
+    let anew = Worn {
+        actor,
+        look,
+        skin,
+        seed,
+        age: 0.0,
+        ending: None,
+        twins: Vec::new(),
+        life: Some(life),
+        blow: (sixteenth(toward), 0.0),
+        burning: Burning::default(),
+    };
+    if let Some(worn) = skins.iter_mut().find(|w| of(w) && w.look == anew.look) {
+        let twins = std::mem::take(&mut worn.twins);
+        *worn = Worn { twins, ..anew };
+        return;
+    }
+    if skins.iter().filter(|worn| of(worn)).count() >= MAX_MARKS
+        && let Some(oldest) = skins.iter().position(of)
+    {
+        // Its twins go in `wear`, as nobody's.
+        skins.remove(oldest);
+    }
+    skins.push(anew);
+}
+
+/// Which way `toward`, in a body's own frame (its front is -Z), lies: in
+/// sixteenths of a turn from its front to its left.
+fn sixteenth(toward: Vec3) -> u8 {
+    // In the rest pose the front is +Z and its left +X.
+    let way = (-toward.x).atan2(-toward.z);
+    let sixteenth = (way / std::f32::consts::TAU * 16.0).round() as i32;
+    sixteenth.rem_euclid(16) as u8
+}
+
+/// The way from `target` to `actor`, in `target`'s own frame, and how far;
+/// `None` when the viewer is not shown who that is.
+fn way_to(practice: &Practice, target: usize, actor: usize) -> Option<Vec3> {
+    let fighters = practice.arena.fighters();
+    let (from, on) = (fighters.get(actor)?, fighters.get(target)?);
+    if !practice.shows(actor) {
+        return None;
+    }
+    let toward = crate::world(from.position) - crate::world(on.position);
+    Some(Quat::from_rotation_y(-crate::drawn_facing(practice, target)) * toward)
+}
+
 /// Flares the slag on `target` where a blow from `actor` fell: on the side
 /// it came from, or its front when the viewer is not shown who struck
 /// (nothing drawn may say where a hidden one stands, ADR 0112).
@@ -245,22 +328,13 @@ pub(crate) fn struck(
     if actor == target || !practice.vfx.skins.iter().any(burns) {
         return;
     }
-    let fighters = practice.arena.fighters();
-    let (way, wait) = match (fighters.get(actor), fighters.get(target)) {
-        (Some(from), Some(on)) if practice.shows(actor) => {
-            let toward = crate::world(from.position) - crate::world(on.position);
-            let facing = crate::drawn_facing(practice, target);
-            let wait = flies.map_or(0.0, |(speed, most)| (toward.length() / speed).min(most));
-            // Turned into its own frame, whose front is -Z.
-            let own = Quat::from_rotation_y(-facing) * toward;
-            // In the rest pose the front is +Z and its left +X.
-            ((-own.x).atan2(-own.z), wait)
-        }
-        _ => (0.0, 0.0),
-    };
-    let sixteenth = (way / std::f32::consts::TAU * 16.0).round() as i32;
+    let toward = way_to(practice, target, actor);
+    let wait = toward.zip(flies).map_or(0.0, |(toward, (speed, most))| {
+        (toward.length() / speed).min(most)
+    });
+    let way = toward.map_or(0, sixteenth);
     for worn in practice.vfx.skins.iter_mut().filter(|worn| burns(worn)) {
-        worn.blow = (sixteenth.rem_euclid(16) as u8, 1.0 + wait / FLARE);
+        worn.blow = (way, 1.0 + wait / FLARE);
     }
 }
 
@@ -351,6 +425,16 @@ pub(crate) fn borne(
         found.push((look.id.clone(), skin, seed));
     }
     found
+}
+
+/// Who laid the aura on `actor` that draws `look`.
+fn caster_of(practice: &Practice, registry: &Registry, actor: usize, look: &str) -> Option<usize> {
+    let auras = &practice.arena.fighters().get(actor)?.auras;
+    auras
+        .iter()
+        .find(|aura| super::aura_look(registry, aura.spell, aura.effect).0.id == look)
+        .map(|aura| aura.caster)
+        .filter(|caster| *caster != actor)
 }
 
 /// Which of [`REGIONS`] `part` lies in, as a bit: by its own name or a
@@ -456,7 +540,9 @@ pub(crate) fn warm(
     let registry = Registry::embedded();
     let skins = arena_sim::spells::SpellId::all()
         .iter()
-        .filter_map(|&spell| registry.look(spell).fx.as_ref()?.skin);
+        .filter_map(|&spell| registry.look(spell).fx.as_ref())
+        .flat_map(|look| [look.skin, look.mark])
+        .flatten();
     let mut any = None;
     let mut regions = 0;
     for skin in skins {
@@ -556,9 +642,12 @@ pub(crate) fn wear(
     // has (at once from a unit no longer shown).
     all.retain_mut(|worn| {
         worn.blow.1 = (worn.blow.1 - dt / FLARE).max(0.0);
-        let still = wanted
-            .get(worn.actor)
-            .is_some_and(|list| list.iter().any(|(id, ..)| *id == worn.look));
+        let still = match worn.life {
+            Some(life) => worn.age < life - worn.skin.fade,
+            None => wanted
+                .get(worn.actor)
+                .is_some_and(|list| list.iter().any(|(id, ..)| *id == worn.look)),
+        };
         let shown =
             practice.shows(worn.actor) && crate::shade::look(&practice, worn.actor).is_none();
         let keep = if still {
@@ -585,6 +674,11 @@ pub(crate) fn wear(
                 .iter()
                 .any(|worn| worn.actor == actor && worn.look == look)
             {
+                // A wound that stays is on the side its caster struck from.
+                let struck = (skin.pattern == SkinPattern::Wound)
+                    .then(|| caster_of(&practice, registry, actor, &look))
+                    .flatten()
+                    .and_then(|caster| way_to(&practice, actor, caster));
                 all.push(Worn {
                     actor,
                     look,
@@ -593,7 +687,8 @@ pub(crate) fn wear(
                     age: 0.0,
                     ending: None,
                     twins: Vec::new(),
-                    blow: (0, 0.0),
+                    life: None,
+                    blow: (struck.map_or(0, sixteenth), 0.0),
                     burning: Burning::default(),
                 });
             }
@@ -671,7 +766,7 @@ pub(crate) fn wear(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::spell_vfx::fx_data::region_bits;
+    use crate::spell_vfx::fx_data::{self, region_bits};
     use arena_sim::auras::{Aura, Auras};
     use arena_sim::classes::Class;
     use arena_sim::spells::SpellId;
@@ -725,6 +820,7 @@ mod tests {
                 age: 1.0,
                 ending: None,
                 twins: Vec::new(),
+                life: None,
                 blow: (0, 0.0),
                 burning: Burning::default(),
             })
@@ -957,6 +1053,64 @@ mod tests {
             .map(|piece| twin_of(&mut app, piece).is_some())
             .collect();
         assert_eq!(covered, [true, false, false, false]);
+    }
+
+    fn wound(fade: f32) -> Skin {
+        let file: fx_data::SkinFile = toml::from_str(
+            "regions = [\"chest\"]\npattern = \"wound\"\nwound = { length = 0.5, width = 0.06 }",
+        )
+        .unwrap();
+        Skin {
+            fade,
+            ..file.resolve(&[Vec3::ONE; 3])
+        }
+    }
+
+    #[test]
+    fn a_blows_mark_is_on_the_side_it_came_from_and_goes_in_its_time() {
+        let mut app = app(round());
+        app.init_resource::<Assets<StandardMaterial>>();
+        let parts = body(&mut app, 0);
+        let skins = |app: &mut App, toward: Vec3| {
+            let mut practice = app.world_mut().resource_mut::<Practice>();
+            mark(
+                &mut practice.vfx.skins,
+                0,
+                ("cut", wound(0.2)),
+                toward,
+                0.6,
+                7,
+            );
+        };
+        // From its left, in its own frame, where its front is -Z.
+        skins(&mut app, Vec3::NEG_X);
+        step(&mut app, 0.1);
+        let worn = |app: &App| app.world().resource::<Practice>().vfx.skins.clone();
+        assert_eq!(worn(&app)[0].blow.0, 4);
+        let twin = twin_of(&mut app, parts["Body_Chest"]).expect("on the struck chest");
+        assert!(twin_of(&mut app, parts["Body_UpperArms"]).is_none());
+        // A second blow of the same look opens it anew where that one fell.
+        skins(&mut app, Vec3::Z);
+        step(&mut app, 0.1);
+        assert_eq!(worn(&app).len(), 1);
+        assert_eq!((worn(&app)[0].blow.0, worn(&app)[0].ending), (8, None));
+        assert_eq!(twin_of(&mut app, parts["Body_Chest"]), Some(twin));
+        // It closes over its last 0.2 s and is gone with its moment.
+        step(&mut app, 0.35);
+        assert!(worn(&app)[0].ending.is_some());
+        step(&mut app, 0.25);
+        assert!(worn(&app).is_empty());
+        assert!(twin_of(&mut app, parts["Body_Chest"]).is_none());
+    }
+
+    #[test]
+    fn a_body_carries_two_marks_at_most_and_the_oldest_goes() {
+        let mut skins = Vec::new();
+        for look in ["one", "two", "three"] {
+            mark(&mut skins, 0, (look, wound(0.2)), Vec3::NEG_Z, 1.0, 1);
+        }
+        let looks: Vec<&str> = skins.iter().map(|worn| worn.look.as_str()).collect();
+        assert_eq!(looks, ["two mark", "three mark"]);
     }
 
     #[test]
