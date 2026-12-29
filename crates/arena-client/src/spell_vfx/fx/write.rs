@@ -2,6 +2,7 @@
 //! the [`Shapes`] meshes are made of.
 
 use std::f32::consts::{PI, TAU};
+use std::sync::LazyLock;
 
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
@@ -289,9 +290,50 @@ fn noise_round(e: &Emitter) -> Vec2 {
     )
 }
 
+/// A flying ball's faces round it and from its foot to its top. A fight throws
+/// hundreds of them, each small and soft at its rim, so they are coarser than
+/// the `shell` a single ball wears.
+const BALL: (usize, usize) = (12, 6);
+const BALL_CORNERS: usize = (BALL.0 + 1) * (BALL.1 + 1);
+
+/// The corners of a ball of radius 1 with the place of each on the noise, laid
+/// as on the `shell`, and its faces.
+struct Ball {
+    corners: Vec<(Vec3, Vec2)>,
+    faces: Vec<[usize; 3]>,
+}
+
+static BALL_MESH: LazyLock<Ball> = LazyLock::new(|| {
+    let (around, up) = BALL;
+    let corners = (0..=up)
+        .flat_map(|j| (0..=around).map(move |i| (i, j)))
+        .map(|(i, j)| {
+            let uv = Vec2::new(i as f32 / around as f32, j as f32 / up as f32);
+            let (turn, rise) = ((TAU * uv.x).sin_cos(), (PI * (uv.y - 0.5)).sin_cos());
+            let at = Vec3::new(rise.1 * turn.0, rise.0, -rise.1 * turn.1);
+            // The exported shell counts from its top.
+            (at, Vec2::new(uv.x, 1.0 - uv.y))
+        })
+        .collect();
+    let faces = (0..up)
+        .flat_map(|j| (0..around).map(move |i| (i, j)))
+        .flat_map(|(i, j)| {
+            let at = j * (around + 1) + i;
+            let over = at + around + 1;
+            // At a pole one side of the square is a point.
+            let low = (j > 0).then_some([at, at + 1, over + 1]);
+            let high = (j + 1 < up).then_some([at, over + 1, over]);
+            [low, high]
+        })
+        .flatten()
+        .collect();
+    Ball { corners, faces }
+});
+
 /// A particle that is a ball (`round`), longer the way it flies by its
-/// `stretch`: a body of fire or smoke that rolls by its `spin`.
-fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, shape: &Shape, view: &View) {
+/// `stretch`: a body of fire or smoke that rolls by its `spin`. Only the half
+/// toward the eye is written.
+fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
     let t = p.age / p.life;
     let size = e.size.at(t) * p.size;
     let look = look(e, p.colour(e, t), p.hot, (p.age, t), p.light);
@@ -313,30 +355,42 @@ fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, shape: &Shape,
     let noise = noise_origin(p.seed) + (Vec2::from(e.scroll) * p.age).fract_gl();
     let tiles = noise_round(e);
     let (corner, span) = cell(e.frames, frame_of(e, p.age, t));
-    let base = out.positions.len() as u32;
-    // How far each corner looks to the eye, worked out once: a fight throws
-    // hundreds of balls.
-    let mut facing = Vec::with_capacity(shape.positions.len());
-    for index in 0..shape.positions.len() {
-        let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
-        let normal = (turned * (normal / scale)).normalize_or(Vec3::Y);
-        facing.push(normal.dot(toward));
-        let shown = Vec2::new(normal.dot(right), -normal.dot(above)) * 0.5 + 0.5;
-        out.positions
-            .push((centre + turned * (shape.positions[index] * scale)).to_array());
-        out.uvs.push((corner + shown * span).to_array());
-        out.noise_uvs
-            .push((noise + shape.uvs[index] * tiles).to_array());
-        out.bodies.push(look.body);
-        out.hots.push(look.hot);
-        out.params.push(look.params);
-        out.sheets.push(look.sheet);
+    let turned = Mat3::from_quat(turned);
+    let (place, face) = (
+        turned * Mat3::from_diagonal(scale),
+        turned * Mat3::from_diagonal(scale.recip()),
+    );
+    let ball = &*BALL_MESH;
+    let mut normals = [Vec3::Y; BALL_CORNERS];
+    let mut facing = [0.0; BALL_CORNERS];
+    for (k, (at, _)) in ball.corners.iter().enumerate() {
+        normals[k] = (face * *at).normalize_or(Vec3::Y);
+        facing[k] = normals[k].dot(toward);
     }
-    for face in shape.indices.as_chunks::<3>().0 {
-        if face.iter().map(|k| facing[*k as usize]).sum::<f32>() > 0.0 {
-            out.indices.extend(face.iter().map(|index| base + index));
+    let mut written = [u32::MAX; BALL_CORNERS];
+    for face in &ball.faces {
+        if face.iter().map(|k| facing[*k]).sum::<f32>() <= 0.0 {
+            continue;
+        }
+        for &k in face {
+            if written[k] == u32::MAX {
+                written[k] = out.positions.len() as u32;
+                let (at, uv) = ball.corners[k];
+                let normal = normals[k];
+                let shown = Vec2::new(normal.dot(right), -normal.dot(above)) * 0.5 + 0.5;
+                out.positions.push((centre + place * at).to_array());
+                out.uvs.push((corner + shown * span).to_array());
+                out.noise_uvs.push((noise + uv * tiles).to_array());
+            }
+            out.indices.push(written[k]);
         }
     }
+    // One look for the whole ball.
+    let corners = out.positions.len();
+    out.bodies.resize(corners, look.body);
+    out.hots.resize(corners, look.hot);
+    out.params.resize(corners, look.params);
+    out.sheets.resize(corners, look.sheet);
 }
 
 /// A particle that is a thing of its own (`mesh`: a flying sliver of glass):
@@ -349,7 +403,7 @@ pub(super) fn particle_mesh(
     view: &View,
 ) {
     if e.round {
-        particle_ball(out, e, p, shape, view);
+        particle_ball(out, e, p, view);
         return;
     }
     let t = p.age / p.life;

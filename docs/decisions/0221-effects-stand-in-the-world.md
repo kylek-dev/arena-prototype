@@ -17,7 +17,7 @@ In the looks of the Gladiator, the Sunwarden and (2026-12-29) the Riftcaller not
 | A knock | a burst of small, short sparks thrown out from the point, with or without a light |
 | Dust, smoke, steam | many small clouds let go into the world, each under 0.7 m |
 | A rip in the air | `mesh = "rift"`: two upright sheets crossed, the wide one across the way the caster or the blow faces, so it reads from behind the caster and is never seen edge on |
-| The air bent, a black hole, a glow, a body of fire or thick smoke | a ball: `mesh = "shell"` with `round = true`. Its picture is laid on it as a ball is seen, so its outline is the same from every side; the noise that bends and tears it stays on the ball. Particles may be balls too: Sundering Lance's fire is 22 of them flying |
+| The air bent, a black hole, a glow, a body of fire or thick smoke | a ball: `mesh = "shell"` with `round = true`. Its picture is laid on it as a ball is seen, so its outline is the same from every side; the noise that bends and tears it stays on the ball. Particles may be balls too: Sundering Lance's fire is 22 of them flying. A flying ball is written each frame, so it has a coarser grid than the `shell` (12 by 6) and only its half toward the eye |
 | What stands round a body | meshes with `copies` round it and `far = true`: only the side beyond the body shows |
 | A wide streak along a line | a ribbon with `planes = 2`: crossed sheets |
 | Broken glass | particles with `mesh = "sliver"` that tumble and come to rest on the floor |
