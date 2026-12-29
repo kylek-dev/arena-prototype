@@ -623,12 +623,13 @@ mod tests {
         let sword = back_transform(SWORD, Hand::Right, false);
         let [pommel, middle, head] =
             [-0.48, -0.105, 0.4].map(|along| t.transform_point(Vec3::Y * along));
-        // On the spine, between the shoulder blades and mid-back (ADR 0218).
+        // On the spine, where the staffs have their middle (ADR 0127).
         assert!(middle.x.abs() < 0.01, "{middle}");
-        assert!((0.08..0.13).contains(&middle.y), "{middle}");
-        // Its haft over the right shoulder, its head over the left hip.
-        assert!(pommel.y > 0.35 && pommel.x < -0.15, "{pommel}");
-        assert!((-0.3..-0.1).contains(&head.y) && head.x > 0.2, "{head}");
+        assert!((-0.06..0.0).contains(&middle.y), "{middle}");
+        // Its haft over the right shoulder, its head behind the left hip,
+        // nearer the spine than a staff would have it (ADR 0218).
+        assert!(pommel.y > 0.2 && pommel.x < -0.15, "{pommel}");
+        assert!(head.y < -0.3 && (0.15..0.25).contains(&head.x), "{head}");
         // Its thick head keeps further off the back than a sword's flat.
         assert!(head.z < pommel.z && t.translation.z < sword.translation.z);
         assert!((Mat3::from_quat(t.rotation).determinant() - 1.0).abs() < 1e-5);
