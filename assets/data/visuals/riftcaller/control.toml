@@ -47,7 +47,7 @@ tint = { core = "sky-8", glow = "sky-3", accent = "sky-6" }
 clip = "cast"
 cast = { emit = ["so-hand-cut", "so-hand-light"], flash_ms = 200 }
 impact = { emit = ["so-bend", "so-slam", "so-slam-light", "so-snap-edge", "so-snap-flash", "so-glass", "so-dead-dust", "so-hit-light"], duration_ms = 800, shake = 0.14 }
-aura = { emit = ["so-hush", "so-band", "so-edge-top", "so-edge-low", "so-slivers", "so-thorns", "so-thorns-two", "so-thorn-edges", "so-thorn-edges-two"] }
+aura = { emit = ["so-hush", "so-hush-low", "so-band", "so-edge-top", "so-edge-low", "so-slivers", "so-thorns", "so-thorns-two", "so-thorn-edges", "so-thorn-edges-two"] }
 
 # >>> Riftcaller control
 # -- Unthread, its whole performance in order
@@ -1081,6 +1081,27 @@ alpha = [1.0]
 dissolve = [0.12]
 edge = 0.0
 noise_scale = 1.7
+
+# The same dark on the chest, before the body, below the face.
+[emitters.so-hush-low]
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
+blend = "alpha"
+at = "head"
+offset = [0.0, -0.36, 0.0]
+life = [3.0, 3.0]
+color = ["night-1"]
+hot = "night-1"
+size = [1.6]
+scale = [0.5, 0.42, 0.5]
+alpha = [0.85]
+dissolve = [0.12]
+edge = 0.0
+distort = 0.16
+noise_scale = 1.7
+scroll = [0.05, 0.08]
 
 [emitters.so-band]
 kind = "mesh"

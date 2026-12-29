@@ -494,8 +494,8 @@ color = ["gold-2"]
 brightness = [0.6, 0.0]
 
 # The tear, over every head: a ragged black wound torn open in the air, two
-# torn sheets lying level in a bank of dark smoke, their edges smouldering,
-# with glowing cracks in it. Never a thin
+# torn sheets lying level in a bank of dark smoke, all smouldering at their
+# edges, with glowing cracks in it. Never a thin
 # white line, which reads as lightning.
 [emitters.ab-tear]
 kind = "mesh"
@@ -555,9 +555,11 @@ size = [0.16, 0.27, 0.3]
 size_jitter = 0.4
 scale = [0.5, 0.3, 0.5]
 color = ["night-1"]
-hot = "night-1"
+hot = "gold-2"
+edge = 1.0
+brightness = [1.0]
 alpha = [0.0, 0.95, 0.7, 0.0]
-dissolve = [0.1, 0.25, 0.75]
+dissolve = [0.2, 0.34, 0.8]
 distort = 0.12
 noise_scale = 1.8
 scroll = [0.05, 0.1]
@@ -572,13 +574,15 @@ offset = [0.0, 0.9, 0.0]
 life = [1.7, 1.7]
 color = ["gold-1"]
 hot = "gold-3"
-brightness = [2.4, 3.8, 2.4]
+brightness = [1.8, 2.9, 1.8]
 distort = 0.07
 noise_scale = 1.4
 scroll = [0.1, 0.16]
 dissolve = [0.12]
 size = [1.35]
 scale = [1.0, 1.0, 0.8]
+copies = 2
+tilt = 9.0
 
 # Smoke boiling out of it.
 [emitters.ab-pall]

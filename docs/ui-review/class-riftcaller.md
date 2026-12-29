@@ -76,6 +76,6 @@ Automated Rust tests (schema, particle determinism and caps, the Riftcaller's lo
 - **Tall rips** (Fold Shut, Seamrend, Seam Collapse, the Tears opening and closing). They stand straight up, so off the middle of the screen they lean as a pillar does; the old ones stayed upright on the screen.
 - **Elsewhere.** The hole is a dark ball behind the body with teeth of glass round it. Torn enough at its rim?
 - **Repulse Seam.** The slabs are solid splinters that tumble, and the seam behind the caster is two zigzags crossed.
-- **Ashfall Breach.** The wound in the sky lies level: two torn sheets in a bank of dark smoke. From the game camera it is a little flatter than before; from low and far off its cracks are thinner.
-- **Soundless Rift.** The dark is a ball behind the head; it no longer covers the chest.
+- **Ashfall Breach.** The wound in the sky lies level: two torn sheets and glowing cracks in a bank of smoldering smoke. From the game camera it is a little flatter than before.
+- **Soundless Rift.** The dark is a ball behind the head and a fainter one over the chest.
 - **WebGL2.** Nothing bends there; not looked at.
