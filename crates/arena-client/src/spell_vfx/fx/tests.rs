@@ -232,6 +232,27 @@ fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
     assert!(hots[0][0] > 2.0 * hots[1][0] && bodies[0][0] > bodies[1][0]);
 }
 
+/// A mesh with a speed goes its way, slows and falls; one without stays.
+#[test]
+fn a_mesh_moves_by_its_speed_its_drag_and_its_gravity() {
+    let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
+    e.kind = Kind::Mesh;
+    (e.speed, e.gravity, e.drag) = ([0.0; 2], 0.0, 0.0);
+    e.direction = Direction::Down;
+    let ctx = ctx(1);
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+    e.speed = [2.0, 2.0];
+    assert!((moved(&e, &ctx, 0.5) - Vec3::NEG_Y).length() < 1e-5);
+    // Slowed, it never passes its speed over its drag.
+    e.drag = 4.0;
+    assert!((moved(&e, &ctx, 50.0) - Vec3::NEG_Y * 0.5).length() < 1e-5);
+    (e.speed, e.drag, e.gravity) = ([0.0; 2], 0.0, 10.0);
+    assert!((moved(&e, &ctx, 1.0) - Vec3::NEG_Y * 5.0).length() < 1e-5);
+    // Only a mesh: a particle's own step moves it.
+    e.kind = Kind::Particles;
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+}
+
 /// What crumbles breaks along its faces: those left are whole and
 /// stand exactly where they stood, and one that is gone stays gone.
 #[test]

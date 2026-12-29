@@ -986,7 +986,7 @@ impl Fx {
         let (right, up, forward) = ctx.frame();
         let offset =
             (right * e.offset.x + up * e.offset.y * ctx.stature + forward * e.offset.z) * fit;
-        let at = ctx.point(e.at, &registry.body) + offset;
+        let at = ctx.point(e.at, &registry.body) + offset + moved(e, ctx, age);
         // A ribbon's or a scar's offset moves its whole line.
         let shift = if matches!(e.kind, Kind::Ribbon | Kind::Chain) || e.align == Align::Path {
             offset
@@ -1061,7 +1061,10 @@ impl Fx {
             if e.blend == Blend::Warp && self.bends {
                 return None;
             }
-            let depth = at.distance_squared(view.eye);
+            let mut depth = at.distance_squared(view.eye);
+            if e.kind == Kind::Mesh && e.nearer != 0.0 {
+                depth = (depth.sqrt() - e.nearer).max(0.0).powi(2);
+            }
             match (e.on_floor(), e.covers()) {
                 (true, true) => Some((FLOOR * 2.0 + depth, id)),
                 (true, false) => Some((FLOOR + depth, id)),
@@ -1192,6 +1195,28 @@ const TONGUES: u32 = 1 << 23;
 /// behind all that stands on it; twice for what covers the floor, so light
 /// on the floor falls over it.
 const FLOOR: f32 = 1.0e6;
+
+/// How far a mesh with a `speed` or a `gravity` has gone `age` seconds in.
+fn moved(e: &Emitter, ctx: &Ctx, age: f32) -> Vec3 {
+    if e.kind != Kind::Mesh || (e.speed[0] == 0.0 && e.gravity == 0.0) {
+        return Vec3::ZERO;
+    }
+    let (_, up, forward) = ctx.frame();
+    let way = match e.direction {
+        Direction::Up => up,
+        Direction::Down => -up,
+        Direction::Forward => forward,
+        Direction::Back => -forward,
+        Direction::Path => (ctx.path.1 - ctx.path.0).normalize_or(forward),
+        Direction::Out | Direction::In | Direction::Random => Vec3::ZERO,
+    };
+    let gone = if e.drag > 0.0 {
+        (1.0 - (-e.drag * age).exp()) / e.drag
+    } else {
+        age
+    };
+    way * e.speed[0] * gone - Vec3::Y * 0.5 * e.gravity * age * age
+}
 
 /// Moves `p` on by `dt`: gravity, drag, swirl about its origin's vertical.
 fn step(p: &mut Particle, e: &Emitter, dt: f32) {

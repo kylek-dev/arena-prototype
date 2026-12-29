@@ -403,7 +403,7 @@ pub(super) fn mesh_effect(
         return;
     }
     let spin = Quat::from_rotation_y(-(e.turn * now + e.phase) * std::f32::consts::TAU)
-        * Quat::from_rotation_z(e.tilt);
+        * Quat::from_rotation_z(e.tilt + e.spin[0] * d.age);
     let mut scale = e.scale * size;
     let (origin, basis) = match e.orient {
         Orient::Up => {

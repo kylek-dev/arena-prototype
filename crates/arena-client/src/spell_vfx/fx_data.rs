@@ -550,10 +550,15 @@ pub(crate) enum ShapeName {
     // Three sheets crossed along one line (the emitter's right, turned by
     // its `tilt`): the flash of an edge, a line from every side.
     Cut,
+    // A slab of iron with a torn top and a slanted foot, a dagger along its
+    // right, and small stones scattered in a ball (ADR 0221).
+    Slab,
+    Dagger,
+    Grit,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -578,6 +583,9 @@ impl ShapeName {
         Self::Pour,
         Self::Mat,
         Self::Cut,
+        Self::Slab,
+        Self::Dagger,
+        Self::Grit,
     ];
 
     /// Its mesh's name in the GLB.
@@ -607,6 +615,9 @@ impl ShapeName {
             Self::Pour => "pour",
             Self::Mat => "mat",
             Self::Cut => "cut",
+            Self::Slab => "slab",
+            Self::Dagger => "dagger",
+            Self::Grit => "grit",
         }
     }
 
@@ -669,6 +680,9 @@ pub(crate) struct EmitterFile {
     /// its life while its moment lasts).
     #[serde(default = "life")]
     pub life: [f32; 2],
+    /// A mesh moves too, by the first of each: up, down, forward, back or
+    /// along its line (`direction`), slowed by `drag`, pulled by `gravity`,
+    /// and leaning by `spin` as it goes.
     #[serde(default)]
     pub speed: [f32; 2],
     /// m/s² downward (negative rises).
@@ -828,7 +842,8 @@ pub(crate) struct EmitterFile {
     /// Metres a sprite or particle stands nearer the eye than its place, on
     /// the line of sight: it covers the body it is on from every side and
     /// stays where it is on screen. Below 0 it stands behind: the fog of a
-    /// blade, which is not to hide it.
+    /// blade, which is not to hide it. A mesh stays where it is, and is only
+    /// drawn as if it stood there: a glow round a ball goes behind it.
     #[serde(default)]
     pub nearer: f32,
     /// How a chain hangs, and how hot it is.
@@ -1652,9 +1667,10 @@ pub(crate) fn check_emitter(
     }
     let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
         && !matches!(e.align, Align::Ground | Align::Along | Align::Path);
-    if e.nearer != 0.0 && !(faces && (-0.2..=1.0).contains(&e.nearer)) {
+    let stands = faces || (e.kind == Kind::Mesh && e.orient != Orient::Path);
+    if e.nearer != 0.0 && !(stands && (-0.2..=1.0).contains(&e.nearer)) {
         errors.push(format!(
-            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
+            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye or a mesh"
         ));
     }
     if e.solid && e.kind != Kind::Mesh {
@@ -2428,6 +2444,9 @@ pub(crate) struct WoundFile {
     pub count: u32,
     #[serde(default)]
     pub apart: f32,
+    /// Stitches drawn across it, up to 12: a wound sewn shut.
+    #[serde(default)]
+    pub stitches: u32,
 }
 
 const fn wound_axis() -> [f32; 3] {
@@ -2596,6 +2615,7 @@ fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
         range(errors, &format!("{at}.{field}"), value, low, high);
     }
     count(errors, &format!("{at}.count"), wound.count, 1, MAX_CUTS);
+    count(errors, &format!("{at}.stitches"), wound.stitches, 0, 12);
 }
 
 /// Checks what a `skin` and a `mark` have in common.

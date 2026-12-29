@@ -122,7 +122,8 @@
 #              longest goes down), `axis` and `radius` (the limb: its middle
 #              in the rest pose, left, up and forward, and its thickness; the
 #              chest), `turn` (degrees round it), `count` and `apart`
-#              (several cuts side by side). It opens in the first fifth of
+#              (several cuts side by side), `stitches` (up to 12, sewn across
+#              it). It opens in the first fifth of
 #              `spread_ms`. An `impact` may leave one on the struck body for
 #              its own length: `mark = { regions, pattern = "wound", ... }`
 #              (ADR 0221).
@@ -438,7 +439,13 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               "along": a particle lying on the floor the way it moves.
 #   mesh        "cut" (ADR 0221): three sheets crossed along one line, its
 #               right turned by `tilt`; with `pin`, the flash of an edge
-#               that stands in the world.
+#               that stands in the world. "slab" (an iron slab with a torn
+#               top), "dagger" (a real blade along its right) and "grit"
+#               (small stones scattered in a ball) are solid things.
+#               A mesh moves too: `speed` (its first number) along
+#               `direction`, slowed by `drag`, pulled by `gravity`, leaning
+#               by `spin` radians a second. Its `nearer` only changes what
+#               it is drawn before: a glow round a ball takes one below 0.
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`

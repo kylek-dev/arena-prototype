@@ -48,7 +48,8 @@ struct Skin {
     limb: vec4<f32>,
     // Its length and width (m), its tilt (radians), how far it runs (m).
     cut: vec4<f32>,
-    // How many cuts, how far apart (m), and its turn round the limb.
+    // How many cuts, how far apart (m), its turn round the limb, and how
+    // many stitches hold it shut.
     cuts: vec4<f32>,
 };
 
@@ -565,6 +566,7 @@ fn wound(in: SkinOut, pixel: f32) -> vec4<f32> {
     var side = 0.0;
     var run = 0.0;
     var bead = 0.0;
+    var sewing = 0.0;
     for (var i = 0; i < count; i++) {
         let n = f32(i);
         let off = (n - 0.5 * (skin.cuts.x - 1.0)) * skin.cuts.y;
@@ -589,6 +591,19 @@ fn wound(in: SkinOut, pixel: f32) -> vec4<f32> {
         deep_in = max(deep_in, -past * there);
         lip = max(lip, on_lip);
         near = min(near, max(past, 0.0) + (1.0 - there) * 0.2);
+
+        // Thread across it, each stitch its own length and lean.
+        if skin.cuts.w > 0.5 {
+            let place = (along * 0.5 + 0.5) * skin.cuts.w;
+            let which = floor(place);
+            let own = hash(vec3<f32>(which, n + 5.0, seed));
+            let arm = (1.1 + 0.9 * own) * flesh + 0.012;
+            let beside = (place - which - 0.5 - (own - 0.5) * 0.3) / skin.cuts.w * long + across * (own - 0.5) * 0.9;
+            let sewn = step(abs(along), 0.98) * smoothstep(-0.9, -0.8, 2.0 * opened - 1.0 - along) * shut;
+            let thread = (1.0 - smoothstep(0.006 - soft, 0.006 + soft, abs(beside) + 0.002 * abs(across) / arm))
+                * (1.0 - smoothstep(arm - 0.004, arm + 0.002, abs(across))) * sewn;
+            sewing = max(sewing, thread);
+        }
 
         // Down from it, in threads of their own length and time.
         if skin.cut.w > 0.0 {
@@ -642,11 +657,12 @@ fn wound(in: SkinOut, pixel: f32) -> vec4<f32> {
     let depth = smoothstep(0.004, 0.02 + 0.2 * flesh, deep_in);
     let hue = mix(skin.color.rgb * (0.6 + 0.5 * max(lip, bead)), skin.deep.rgb * (1.0 - 0.75 * depth), raw);
     let shone = hue * (0.42 + 0.1 * n.y + 0.85 * lit) + vec3<f32>(1.0, 0.95, 0.92) * (glint + sky) * (1.0 - raw);
-    let a = clamp(max(max(inside, lip * 0.95), max(stain, run)) * skin.color.w, 0.0, 1.0)
+    let a = clamp(max(max(max(inside, lip * 0.95), max(stain, run)), sewing) * skin.color.w, 0.0, 1.0)
         * (1.0 - smoothstep(0.7, 1.0, gone));
     let heat = skin.edge.rgb * skin.edge.w * (raw * (0.35 + 0.9 * smoothstep(0.45, 0.7, noise(at * 60.0))) + 0.5 * lip)
         * exp(-come * 1.5) * shut;
-    return vec4<f32>(shone * a + heat, a);
+    let sewn = mix(shone, skin.color.rgb * (0.5 + 0.8 * lit) + vec3<f32>(glint + sky), sewing);
+    return vec4<f32>(sewn * a + heat * (1.0 - sewing), a);
 }
 
 // How far out from where it began a point is (0 there, about 1 at the far
