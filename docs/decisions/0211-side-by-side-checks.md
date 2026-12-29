@@ -26,7 +26,7 @@ Measured over 19 successful runs of each workflow, 2026-12-23 to 28 (median, sec
 - **Main trusts a proof, not a guess.** When everything passed, a pull request leaves an artifact named after the tree it tested. After the merge, main skips the parts whose tree has one. It runs in full if the tree differs, if GitHub does not answer, if the artifact came from a fork, or if the push changed a cache key (Cargo files, toolchain, workflows). A pull request never skips by proof.
 - **Main in full every night**, to fill the caches and to notice what changed outside the repository.
 - **Only main saves caches.** The root `Cargo.toml` joins their keys: the action leaves it out, so a changed profile would have compiled every crate again in every run without ever being saved.
-- **Compressed textures are cached** by content. The nightly run makes them afresh and saves one entry of about 0.8 GB.
+- **Compressed textures are cached** by content. The nightly run makes them afresh and saves one entry of about 0.8 GB; a full run of main also does when there is none ([ADR 0217](0217-the-shipped-builds-settings.md)).
 - **Less debug information** in test builds on GitHub (`line-tables-only`): panics still name file and line.
 - **Offline scripts skip the client build**: listed folders only, checked by the test against what the crates and build scripts read. Their Python tests run on every change. `docs/palette.json` and `tests/domain/fixtures`, which client-side tests read, now do start the build; before, a change to them alone was not tested there.
 

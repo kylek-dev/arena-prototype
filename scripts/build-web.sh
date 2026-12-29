@@ -87,7 +87,14 @@ if [[ "$assets_only" == 1 ]]; then
   echo "Prepared web/public/assets only"
   exit 0
 fi
+# A quick engine stays plain: packing takes longer than building it.
+if [[ "${ARENA_WEB_PROFILE:-web}" == web ]]; then
+  node scripts/pack-engine.mjs web/public/pkg
+fi
 echo "Build and bindings: $((SECONDS-start_seconds)) seconds"
 npm run build
 python3 scripts/check-static-assets.py
+if [[ "${ARENA_WEB_PROFILE:-web}" == web ]]; then
+  node scripts/pack-engine.mjs --check dist/pkg
+fi
 echo 'Serve production: npm run serve; UI development: npm run dev'

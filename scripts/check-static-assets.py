@@ -37,6 +37,14 @@ class QuietHandler(SimpleHTTPRequestHandler):
 # A quick build (scripts/build-quick.sh) is for trying a change on this machine.
 if (DIST / 'pkg/QUICK').exists() and os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
     raise SystemExit('dist/ holds a quick engine build, which is never shipped: run scripts/build-web.sh')
+# Packed engines are sent in place of the plain ones (ADR 0217): the shipped
+# build has them all, and a quick one none, which would be of an older engine.
+for name in ('arena_client_bg.wasm', 'arena_client_webgpu_bg.wasm'):
+    for packed in (DIST / f'pkg/{name}.zst', DIST / f'pkg/{name}.br'):
+        if (DIST / 'pkg/QUICK').exists():
+            assert not packed.exists(), f'{packed.name} is left from another build'
+        elif os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
+            assert packed.is_file(), f'{packed.name} is missing: run scripts/build-web.sh'
 # The engine's lines to saved data files (ADR 0210) and changed code (ADR 0216,
 # whose feature brings the first along) are for development alone.
 if os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
