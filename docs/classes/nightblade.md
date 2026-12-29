@@ -145,9 +145,12 @@ seams in the air: those are the Riftcaller's):
 
 - **Steel** (Blade): thin, cold strands, `night-12` to white, that sweep with
   the hand and are gone in a fifth of a second. Never a solid crescent.
+  The thrown and standing blades, the slab and the moon are solid things in
+  the world, with a place and a direction ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)).
 - **Ink** (Umbral): black, torn, dragged upward like wet paper, its edge lit
   `arcane-4` so it shows on the dark floor and the pale one alike. It covers
-  what is behind it (`blend = "alpha"`); it never glows.
+  what is behind it (`blend = "alpha"`); it never glows. It is many torn
+  strokes that stand up in the world, never one picture turned to the camera.
 
 An ember seam is kept for the two killing blows, Quiet Severance and Dusk
 Verdict, and only they cast light. What is pressed all the time is small and
@@ -168,7 +171,7 @@ aura. Pending the user's look.
 | Twinfang Cut | two punctures, one after the other, and what they let out drawn back to the caster | ink |
 | Quiet Severance | one bright line across the body, a beat, then it opens and bleeds down | steel, blood |
 | Hollow Rend | torn out of the chest toward the caster; a black hole that runs down the leg into a pool while it lasts, and stands for the Gloomscar it leaves | ink |
-| Moonless Hour | a black sun with a torn rim over the head | ink, steel |
+| Moonless Hour | a black ball with a torn, lit rim over the head, round from every side | ink, steel |
 | Umbral Double | the ink leaves the body and stands up beside the foe | ink |
 | Twilight Reel | the shadows on the floor wrenched once round, out to its reach; the feet of each one struck pulled with them | ink |
 | Dusk Verdict | a slab of black iron falls on the one judged and stands in a floor broken red | iron, blood, ink |
@@ -179,7 +182,7 @@ aura. Pending the user's look.
 | Crescent Toss | a thin blade out and back on a strand; the shadow dragged at the heels while the slow lasts | steel, ink |
 | Pinned Shadows | a dark stake, and the shadow gripping the feet | ink |
 | Become the Dark | the body sinks into standing ink | ink |
-| Crossed Blades | two dark blades crossed on the body for as long as it guards | steel |
+| Crossed Blades | two dark blades crossed before the chest and two behind the back for as long as it guards | steel |
 | Feast of Fear | dark drawn in from all round, sinking into the chest | ink |
 | Shadeslip | ink left standing, ink where it lands | ink |
 | Draw the Veil | the dark closes from all sides, then almost nothing | ink |

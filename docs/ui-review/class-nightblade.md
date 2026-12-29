@@ -86,3 +86,11 @@ Automated tests passed locally (the loader and the page's filler on synthetic sp
 - **Swings** (daggers, greatsword, the hammer that has no model): a faint short trace behind the blade, in the colours the weapon names (`[weapons.*]` in visuals.toml), its infusion's when it has one, plain steel otherwise. Too faint on the greatsword?
 - **Hiltfall**: a knock, the floor breaks, and stone hangs still round the head for the whole stun, then drops. Does it say "stunned"?
 - **Hollow Rend**: something dark torn out toward the caster, then a hole in the chest that empties until it ends. Gloomscar's scar is not drawn beside it; it shows if the wound is dispelled first.
+
+2026-12-29: **pending the user's look.** All 22 abilities rebuilt so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)); judged by the agent in native VFX lab films only (game camera beside the old look, and once all the way round), no browser was run. `cargo run -p arena-proclab -- --vfx-lab LOOK --film DIR --camera orbit` (`orbit-caster` for what is on the caster) goes round one. To look at:
+- **The ink** (Nightburst, Pall of Night, Become the Dark, Draw the Veil, Shade Pact): torn strokes standing up from the floor instead of a few tall pictures. Still ink, or does it read as grass from close by? Nightburst's near rim is a little thinner than before.
+- **Moonless Hour**: a real black ball. Is its rim torn enough?
+- **Dusk Verdict**: the slab stops above the shoulders, as before, so that it does not hide the one struck. Seen from the side it does not reach the floor.
+- **Severed Word**: the ring of signs is bent round the front of the head. From behind it is seen through from the back, its signs mirrored.
+- **Quiet Severance, Gloomscar, Twinfang Cut**: the cut is in the skin now, so it is no wider than the body and does not show from behind.
+- **Crossed Blades**: two pairs, before the chest and behind the back, so one is seen from every side.
