@@ -1,6 +1,8 @@
 //! Particles, sprites, meshes and ribbons as vertices: [`FxGeometry`], and
 //! the [`Shapes`] meshes are made of.
 
+use std::f32::consts::{PI, TAU};
+
 use bevy::mesh::{Indices, VertexAttributeValues};
 use bevy::prelude::*;
 
@@ -238,15 +240,7 @@ pub(super) fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, vie
     if size <= 0.0 {
         return;
     }
-    let len = usize::from(e.colors.max(1));
-    let body = if len == 1 {
-        p.body[0]
-    } else {
-        let x = t * (len - 1) as f32;
-        let i = (x.floor() as usize).min(len - 2);
-        p.body[i].lerp(p.body[i + 1], x - i as f32)
-    };
-    let look = look(e, body, p.hot, (p.age, t), p.light);
+    let look = look(e, p.colour(e, t), p.hot, (p.age, t), p.light);
     if look.body[3] <= 0.0 {
         return;
     }
@@ -275,6 +269,139 @@ pub(super) fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, vie
         (noise, e.noise_scale),
         &look,
     );
+}
+
+/// The way a ball at `origin` is seen: toward the eye, and right and up
+/// across that line.
+fn seen(origin: Vec3, view: &View) -> [Vec3; 3] {
+    let toward = (view.eye - origin).normalize_or(Vec3::Z);
+    let right = view.up.cross(toward).normalize_or(view.right);
+    [toward, right, toward.cross(right)]
+}
+
+/// How many times the noise lies round a ball and from its top to its foot:
+/// as large as over a sprite of its size, whole ones round it or they would
+/// not meet.
+fn noise_round(e: &Emitter) -> Vec2 {
+    Vec2::new(
+        (e.noise_scale * PI).round().max(1.0),
+        e.noise_scale * PI * 0.5,
+    )
+}
+
+/// A particle that is a ball (`round`), longer the way it flies by its
+/// `stretch`: a body of fire or smoke that rolls by its `spin`.
+fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, shape: &Shape, view: &View) {
+    let t = p.age / p.life;
+    let size = e.size.at(t) * p.size;
+    let look = look(e, p.colour(e, t), p.hot, (p.age, t), p.light);
+    if size <= 0.0 || look.body[3] <= 0.0 {
+        return;
+    }
+    let centre = p.position();
+    let [toward, right, above] = seen(centre, view);
+    let pace = p.vel.length();
+    let (turned, long) = if e.align == Align::Velocity && pace > 1e-3 {
+        (
+            Quat::from_rotation_arc(Vec3::Z, p.vel / pace) * Quat::from_rotation_z(p.rot),
+            pace * e.stretch * 0.5,
+        )
+    } else {
+        (Quat::from_rotation_y(p.rot), 0.0)
+    };
+    let scale = (e.scale * size + Vec3::Z * long).max(Vec3::splat(1e-3));
+    let noise = noise_origin(p.seed) + (Vec2::from(e.scroll) * p.age).fract_gl();
+    let tiles = noise_round(e);
+    let (corner, span) = cell(e.frames, frame_of(e, p.age, t));
+    let base = out.positions.len() as u32;
+    let normal_at = |index: usize| {
+        let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
+        (turned * (normal / scale)).normalize_or(Vec3::Y)
+    };
+    for index in 0..shape.positions.len() {
+        let normal = normal_at(index);
+        let shown = Vec2::new(normal.dot(right), -normal.dot(above)) * 0.5 + 0.5;
+        out.positions
+            .push((centre + turned * (shape.positions[index] * scale)).to_array());
+        out.uvs.push((corner + shown * span).to_array());
+        out.noise_uvs
+            .push((noise + shape.uvs[index] * tiles).to_array());
+        out.bodies.push(look.body);
+        out.hots.push(look.hot);
+        out.params.push(look.params);
+        out.sheets.push(look.sheet);
+    }
+    for face in shape.indices.as_chunks::<3>().0 {
+        let faces: f32 = face
+            .iter()
+            .map(|k| normal_at(*k as usize).dot(toward))
+            .sum();
+        if faces > 0.0 {
+            out.indices.extend(face.iter().map(|index| base + index));
+        }
+    }
+}
+
+/// A particle that is a thing of its own (`mesh`: a flying sliver of glass):
+/// it tumbles about an axis of its own by its `spin`, and rests on the floor.
+pub(super) fn particle_mesh(
+    out: &mut FxGeometry,
+    e: &Emitter,
+    p: &Particle,
+    shape: &Shape,
+    view: &View,
+) {
+    if e.round {
+        particle_ball(out, e, p, shape, view);
+        return;
+    }
+    let t = p.age / p.life;
+    let size = e.size.at(t) * p.size;
+    let look = look(e, p.colour(e, t), p.hot, (p.age, t), p.light);
+    if size <= 0.0 || look.body[3] <= 0.0 {
+        return;
+    }
+    let part = |n: u32| (hash(p.seed, n) >> 8) as f32 / (1 << 24) as f32 * 2.0 - 1.0;
+    let axis = Vec3::new(part(1), part(2), part(3)).normalize_or(Vec3::Y);
+    let turned = Quat::from_axis_angle(axis, p.rot)
+        * Quat::from_euler(EulerRot::YXZ, part(4) * PI, part(5) * PI, part(6) * PI);
+    let scale = e.scale * size;
+    let mut centre = p.position();
+    centre.y = centre.y.max(view.floor(centre, size) + 0.1 * size);
+    let facing = scale.max(Vec3::splat(1e-3)).recip();
+    let noise = noise_origin(p.seed);
+    let sheet = tiled(look.sheet);
+    let base = out.positions.len() as u32;
+    let place = |index: usize| centre + turned * (shape.positions[index] * scale);
+    for index in 0..shape.positions.len() {
+        let at = place(index);
+        let uv = shape.uvs[index];
+        let (body, hot) = match shape.normals.get(index) {
+            Some(normal) if e.facet > 0.0 => {
+                let normal = (turned * (*normal * facing)).normalize_or(Vec3::Y);
+                lit(
+                    &look,
+                    e.facet,
+                    normal,
+                    (view.eye - at).normalize_or(Vec3::Y),
+                )
+            }
+            _ => (look.body, look.hot),
+        };
+        out.positions.push(at.to_array());
+        out.uvs.push((uv * Vec2::from(e.uv_tile)).to_array());
+        out.noise_uvs.push((noise + uv * e.noise_scale).to_array());
+        out.bodies.push(body);
+        out.hots.push(hot);
+        out.params.push(look.params);
+        out.sheets.push(sheet);
+    }
+    for face in shape.indices.as_chunks::<3>().0 {
+        let [a, b, c] = face.map(|index| place(index as usize));
+        if !e.solid || (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
+            out.indices.extend(face.iter().map(|index| base + index));
+        }
+    }
 }
 
 pub(super) fn sprite_quad(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View) {
@@ -402,8 +529,37 @@ pub(super) fn mesh_effect(
     if look.body[3] <= 0.0 {
         return;
     }
-    let spin = Quat::from_rotation_y(-(e.turn * now + e.phase) * std::f32::consts::TAU)
-        * Quat::from_rotation_z(e.tilt);
+    for copy in 0..e.copies.max(1) {
+        let apart = f32::from(copy) / f32::from(e.copies.max(1));
+        let spin = Quat::from_rotation_y(-(e.turn * now + e.phase + apart) * TAU)
+            * Quat::from_rotation_z(e.tilt);
+        mesh_copy(
+            out,
+            e,
+            d,
+            shape,
+            view,
+            &look,
+            size,
+            spin,
+            d.seed ^ (u32::from(copy) << 24),
+        );
+    }
+}
+
+/// One of a mesh effect's `copies`, turned by `spin`.
+#[allow(clippy::too_many_arguments)]
+fn mesh_copy(
+    out: &mut FxGeometry,
+    e: &Emitter,
+    d: &Draw,
+    shape: &Shape,
+    view: &View,
+    look: &Look,
+    size: f32,
+    spin: Quat,
+    seed: u32,
+) {
     let mut scale = e.scale * size;
     let (origin, basis) = match e.orient {
         Orient::Up => {
@@ -432,13 +588,28 @@ pub(super) fn mesh_effect(
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
+    // The ball's middle as the eye sees it, for `round` and `far`.
+    let [toward, right, above] = seen(origin, view);
+    let normal_at = |index: usize| {
+        let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
+        (basis * (spin * (normal * facing))).normalize_or(Vec3::Y)
+    };
     let vertex = |out: &mut FxGeometry, index: usize, look: &Look| {
         let uv = shape.uvs[index];
         let local = spin * (shape.positions[index] * scale);
         let at = origin + basis * local;
         out.positions.push(at.to_array());
-        out.uvs.push((uv * tile + scroll).to_array());
-        out.noise_uvs.push((noise + uv * e.noise_scale).to_array());
+        let (shown, bitten) = if e.round {
+            let normal = normal_at(index);
+            (
+                Vec2::new(normal.dot(right), -normal.dot(above)) * 0.5 + 0.5,
+                uv * noise_round(e),
+            )
+        } else {
+            (uv * tile + scroll, uv * e.noise_scale)
+        };
+        out.uvs.push(shown.to_array());
+        out.noise_uvs.push((noise + bitten).to_array());
         let (body, hot) = match shape.normals.get(index) {
             Some(normal) if e.facet > 0.0 => {
                 let normal = (basis * (spin * (*normal * facing))).normalize_or(Vec3::Y);
@@ -446,6 +617,10 @@ pub(super) fn mesh_effect(
             }
             _ => (look.body, look.hot),
         };
+        let mut body = body;
+        if e.far && !e.round {
+            body[3] *= beyond(basis * local, toward);
+        }
         out.bodies.push(body);
         out.hots.push(hot);
         out.params.push(look.params);
@@ -455,8 +630,8 @@ pub(super) fn mesh_effect(
     if e.crumble && gone > 0.0 {
         // Broken, not eroded: the faces left are whole, each on its own.
         let mut next = base;
-        shape.broken(d.seed, gone, |corners, near| {
-            let mut look = look;
+        shape.broken(seed, gone, |corners, near| {
+            let mut look = *look;
             look.params[1] = 0.0;
             for channel in 0..3 {
                 let glow = look.hot[channel] * e.edge * near;
@@ -472,7 +647,20 @@ pub(super) fn mesh_effect(
         return;
     }
     for index in 0..shape.positions.len() {
-        vertex(out, index, &look);
+        vertex(out, index, look);
+    }
+    if e.round {
+        // One side of the ball: its near one, or with `far` the other.
+        for face in shape.indices.as_chunks::<3>().0 {
+            let faces: f32 = face
+                .iter()
+                .map(|k| normal_at(*k as usize).dot(toward))
+                .sum();
+            if (faces > 0.0) != e.far {
+                out.indices.extend(face.iter().map(|index| base + index));
+            }
+        }
+        return;
     }
     if e.solid {
         // What is painted keeps no depth: its far side would lie over it.
@@ -489,6 +677,17 @@ pub(super) fn mesh_effect(
     }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
+}
+
+/// How much of a point `out` from the middle of what stands round a body
+/// shows, seen from `toward`: all of it beyond the middle, none before.
+fn beyond(out: Vec3, toward: Vec3) -> f32 {
+    let level = |v: Vec3| Vec3::new(v.x, 0.0, v.z);
+    let near = level(out)
+        .normalize_or_zero()
+        .dot(level(toward).normalize_or_zero());
+    let x = ((0.3 - near) / 0.55).clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
 }
 
 /// The point `s` of the way from a ribbon's tail end to its head, on the
@@ -516,7 +715,17 @@ pub(super) fn wander(x: f32, seed: f32) -> f32 {
         + 0.1 * (x * 9.1 + seed * 2.3).sin()
 }
 
-/// A ribbon: a strip facing the camera from its head back along its line,
+/// The way sheet `plane` of a ribbon's `planes` lies across its line
+/// `along`: a fixed way in the world, whoever looks.
+fn crossed(along: Vec3, plane: u8, planes: u8) -> Option<Vec3> {
+    let along = along.try_normalize()?;
+    let level = along.cross(Vec3::Y).normalize_or(Vec3::X);
+    let turn = (f32::from(plane) + 0.5) / f32::from(planes) * PI;
+    Some(level * turn.cos() + level.cross(along) * turn.sin())
+}
+
+/// A ribbon: a strip facing the camera (or with `planes` crossed sheets
+/// that stand in the world) from its head back along its line,
 /// as wide and as coloured as its curves say from head to tail, faded over
 /// its life by the others.
 pub(super) fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, now: f32) {
@@ -584,65 +793,69 @@ pub(super) fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, n
     let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let sheet = tiled(look.sheet);
-    let base = out.positions.len() as u32;
-    let mut side = Vec3::ZERO;
-    let mut gone = 0.0;
     let torn = e.paint == Paint::Torn;
     let thin = torn::slender(e, long);
-    for k in 0..POINTS {
-        let back = share(k);
-        if k > 0 {
-            gone += points[k].distance(points[k - 1]);
-        }
-        let ahead = points[k.saturating_sub(1)];
-        let behind = points[(k + 1).min(POINTS - 1)];
-        let across = (ahead - behind).cross(view.eye - points[k]);
-        // Seen end on it has no side of its own: it keeps the last one,
-        // and never flips over between two points.
-        let turned =
-            across
-                .try_normalize()
-                .unwrap_or(if side == Vec3::ZERO { view.right } else { side });
-        side = if turned.dot(side) < 0.0 {
-            -turned
-        } else {
-            turned
-        };
-        let taper = if e.tip > 0.0 {
-            (gone / e.tip).min(1.0).sqrt()
-        } else {
-            1.0
-        };
-        let mut half = side * e.size.at(back) * d.size * taper * 0.5;
-        if torn {
-            half *= torn::width(e, 1.0 - back, thin);
-        }
-        let colour = e.color_at(&d.colors, back);
-        let [r, g, b, alpha] = look.body;
-        let mut params = look.params;
-        params[1] = 1.0 - (1.0 - params[1]) * (1.0 - e.tail_dissolve * back);
-        for (edge, v) in [(half, 0.0), (-half, 1.0)] {
-            let (uv, streaked) = if torn {
-                torn::uvs(e, 1.0 - back, gone, v)
+    for plane in 0..e.planes.max(1) {
+        let base = out.positions.len() as u32;
+        let mut side = Vec3::ZERO;
+        let mut gone = 0.0;
+        for k in 0..POINTS {
+            let back = share(k);
+            if k > 0 {
+                gone += points[k].distance(points[k - 1]);
+            }
+            let ahead = points[k.saturating_sub(1)];
+            let behind = points[(k + 1).min(POINTS - 1)];
+            let across = (ahead - behind).cross(view.eye - points[k]);
+            // Seen end on it has no side of its own: it keeps the last one,
+            // and never flips over between two points.
+            let turned = if e.planes > 0 {
+                crossed(ahead - behind, plane, e.planes)
             } else {
-                (
-                    Vec2::new(gone * tiles, v * e.uv_tile[1]) + scroll,
-                    Vec2::new(gone * 0.5, v) * e.noise_scale,
-                )
+                across.try_normalize()
+            }
+            .unwrap_or(if side == Vec3::ZERO { view.right } else { side });
+            side = if turned.dot(side) < 0.0 {
+                -turned
+            } else {
+                turned
             };
-            out.positions.push((points[k] + edge).to_array());
-            out.uvs.push(uv.to_array());
-            out.noise_uvs.push((noise + streaked).to_array());
-            out.bodies
-                .push([r * colour.x, g * colour.y, b * colour.z, alpha]);
-            out.hots.push(look.hot);
-            out.params.push(params);
-            out.sheets.push(sheet);
-        }
-        if k > 0 {
-            let at = base + 2 * k as u32;
-            out.indices
-                .extend_from_slice(&[at - 2, at - 1, at + 1, at - 2, at + 1, at]);
+            let taper = if e.tip > 0.0 {
+                (gone / e.tip).min(1.0).sqrt()
+            } else {
+                1.0
+            };
+            let mut half = side * e.size.at(back) * d.size * taper * 0.5;
+            if torn {
+                half *= torn::width(e, 1.0 - back, thin);
+            }
+            let colour = e.color_at(&d.colors, back);
+            let [r, g, b, alpha] = look.body;
+            let mut params = look.params;
+            params[1] = 1.0 - (1.0 - params[1]) * (1.0 - e.tail_dissolve * back);
+            for (edge, v) in [(half, 0.0), (-half, 1.0)] {
+                let (uv, streaked) = if torn {
+                    torn::uvs(e, 1.0 - back, gone, v)
+                } else {
+                    (
+                        Vec2::new(gone * tiles, v * e.uv_tile[1]) + scroll,
+                        Vec2::new(gone * 0.5, v) * e.noise_scale,
+                    )
+                };
+                out.positions.push((points[k] + edge).to_array());
+                out.uvs.push(uv.to_array());
+                out.noise_uvs.push((noise + streaked).to_array());
+                out.bodies
+                    .push([r * colour.x, g * colour.y, b * colour.z, alpha]);
+                out.hots.push(look.hot);
+                out.params.push(params);
+                out.sheets.push(sheet);
+            }
+            if k > 0 {
+                let at = base + 2 * k as u32;
+                out.indices
+                    .extend_from_slice(&[at - 2, at - 1, at + 1, at - 2, at + 1, at]);
+            }
         }
     }
 }

@@ -15,7 +15,9 @@ const SMALL: f32 = 0.3;
 /// Why `e` is seen to turn with the eye; `None` when it is not.
 fn turns(e: &EmitterFile) -> Option<&'static str> {
     let size = e.size.iter().copied().fold(0.0, f32::max);
-    let faces = matches!(e.align, Align::Camera | Align::Upright | Align::Velocity);
+    // A thing of its own that flies (a sliver of glass) has every side.
+    let faces =
+        e.mesh.is_none() && matches!(e.align, Align::Camera | Align::Upright | Align::Velocity);
     match e.kind {
         Kind::Sprite if faces => Some(
             "one picture turned to the eye; a wound is the impact's `mark` or a `skin`, a flash of an edge the mesh `cut`, a knock a burst of small sparks",
@@ -27,7 +29,9 @@ fn turns(e: &EmitterFile) -> Option<&'static str> {
         {
             Some("a flat mesh along a line turns round it to the eye; use `cut` or a round one")
         }
-        Kind::Ribbon if size > SMALL => Some("a ribbon this wide is a sheet turned to the eye"),
+        Kind::Ribbon if size > SMALL && e.planes < 2 => {
+            Some("a ribbon this wide is a sheet turned to the eye")
+        }
         Kind::Particles if faces && size > LARGEST => {
             Some("a particle this large reads as a picture; use more and smaller ones")
         }
@@ -98,6 +102,10 @@ fn a_picture_turned_to_the_eye_is_told_from_what_stands_in_the_world() {
         "kind='particles'\nsprite='smoke-puff'\nburst=20\nsize=[0.3, 0.6]",
         "kind='particles'\nsprite='ember'\nburst=1\nsize=[0.1]",
         "kind='ribbon'\nsprite='streak'\nsize=[0.1]",
+        "kind='ribbon'\nsprite='streak'\nsize=[0.9]\nplanes=2",
+        "kind='particles'\nmesh='sliver'\nsprite='rough-glass'\nburst=2\nsize=[0.9]",
+        "kind='mesh'\nmesh='rift'\nsprite='seam-line'\nsize=[8]",
+        "kind='mesh'\nmesh='shell'\nround=true\nsprite='glow'\nsize=[3]",
     ] {
         assert_eq!(turns(&e(standing)), None, "{standing}");
     }

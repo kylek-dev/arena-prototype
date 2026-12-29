@@ -550,10 +550,16 @@ pub(crate) enum ShapeName {
     // Three sheets crossed along one line (the emitter's right, turned by
     // its `tilt`): the flash of an edge, a line from every side.
     Cut,
+    // Two upright sheets crossed at a right angle, the first across the
+    // moment's forward: a rip in the air. A sliver of glass about its own
+    // middle, and teeth of glass set round a ball, pointing in.
+    Rift,
+    Sliver,
+    Maw,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 24] = [
+    pub(crate) const ALL: [Self; 27] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -578,6 +584,9 @@ impl ShapeName {
         Self::Pour,
         Self::Mat,
         Self::Cut,
+        Self::Rift,
+        Self::Sliver,
+        Self::Maw,
     ];
 
     /// Its mesh's name in the GLB.
@@ -607,6 +616,9 @@ impl ShapeName {
             Self::Pour => "pour",
             Self::Mat => "mat",
             Self::Cut => "cut",
+            Self::Rift => "rift",
+            Self::Sliver => "sliver",
+            Self::Maw => "maw",
         }
     }
 
@@ -834,6 +846,23 @@ pub(crate) struct EmitterFile {
     /// How a chain hangs, and how hot it is.
     #[serde(default)]
     pub chain: Option<ChainFile>,
+    /// Whether the sprite of a `shell` is laid on it as a ball is seen: its
+    /// middle toward the eye, its edge at the ball's outline, the same from
+    /// every side. The noise stays on the ball, so what it bends, bites and
+    /// dissolves stands in the world.
+    #[serde(default)]
+    pub round: bool,
+    /// Whether only the side of a mesh beyond its own middle shows: the far
+    /// wall of what stands round a body, which never hides it.
+    #[serde(default)]
+    pub far: bool,
+    /// How many of a mesh stand evenly round its point.
+    #[serde(default = "one_u32")]
+    pub copies: u32,
+    /// Above 0, a ribbon is this many sheets crossed along its line, each
+    /// turned a fixed way in the world, instead of one turned to the eye.
+    #[serde(default)]
+    pub planes: u32,
 }
 
 impl EmitterFile {
@@ -1027,6 +1056,10 @@ pub(crate) struct Emitter {
     pub chain: Option<Chain>,
     /// The layer a warp bends by; 0 is the noise.
     pub bend: u16,
+    pub round: bool,
+    pub far: bool,
+    pub copies: u8,
+    pub planes: u8,
 }
 
 impl Emitter {
@@ -1275,6 +1308,10 @@ pub(crate) fn resolve_emitters(
             solid: e.solid,
             nearer: e.nearer,
             chain: e.chain.as_ref().map(ChainFile::resolve),
+            round: e.round,
+            far: e.far,
+            copies: e.copies as u8,
+            planes: e.planes as u8,
             bend: e
                 .bend
                 .as_ref()
@@ -1531,9 +1568,9 @@ pub(crate) fn check_emitter(
         (Kind::Mesh, None) => {
             errors.push(format!("{PATH}: `{at}`: a mesh emitter names its `mesh`"))
         }
-        (Kind::Particles | Kind::Sprite | Kind::Ribbon | Kind::Chain, Some(_)) => errors.push(
-            format!("{PATH}: `{at}`: only `kind = \"mesh\"` names a `mesh`"),
-        ),
+        (Kind::Sprite | Kind::Ribbon | Kind::Chain, Some(_)) => errors.push(format!(
+            "{PATH}: `{at}`: only `kind = \"mesh\"` or a particle names a `mesh`"
+        )),
         _ => {}
     }
     if e.align == Align::Path && (e.kind != Kind::Sprite || e.at != At::Origin) {
@@ -1639,7 +1676,7 @@ pub(crate) fn check_emitter(
     );
     range(errors, &format!("{at}.arc"), e.arc, -720.0, 720.0);
     range(errors, &format!("{at}.wash"), e.wash, 0.0, 1.0);
-    if e.facet != 0.0 && (e.kind != Kind::Mesh || e.blend == Blend::Warp) {
+    if e.facet != 0.0 && (e.mesh.is_none() || e.blend == Blend::Warp) {
         errors.push(format!(
             "{PATH}: `{at}`: `facet` lights the faces of a mesh that is painted or added"
         ));
@@ -1657,7 +1694,22 @@ pub(crate) fn check_emitter(
             "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
         ));
     }
-    if e.solid && e.kind != Kind::Mesh {
+    if e.round && (e.mesh != Some(ShapeName::Shell) || e.facet != 0.0) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `round` lays a sprite on a `shell` as a ball is seen, with no `facet`"
+        ));
+    }
+    if (e.far || e.copies != 1) && e.kind != Kind::Mesh {
+        errors.push(format!(
+            "{PATH}: `{at}`: only `kind = \"mesh\"` takes `far` and `copies`"
+        ));
+    }
+    count(errors, &format!("{at}.copies"), e.copies, 1, 6);
+    if e.planes != 0 && e.kind != Kind::Ribbon {
+        errors.push(format!("{PATH}: `{at}`: only a ribbon takes `planes`"));
+    }
+    count(errors, &format!("{at}.planes"), e.planes, 0, 3);
+    if e.solid && e.kind != Kind::Mesh && e.mesh.is_none() {
         errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {

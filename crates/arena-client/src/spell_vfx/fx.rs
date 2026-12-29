@@ -50,7 +50,10 @@ use super::registry::{Body, ClipName, Registry};
 use layers::Stack;
 pub(crate) use layers::{Layers, build_layers};
 pub(crate) use write::{FxGeometry, Shapes, View, copy_shapes};
-use write::{look, mesh_effect, noise_origin, particle_quad, ribbon, sprite_quad, tiled, upright};
+use write::{
+    look, mesh_effect, noise_origin, particle_mesh, particle_quad, ribbon, sprite_quad, tiled,
+    upright,
+};
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
 const NONE: u16 = u16::MAX;
@@ -451,6 +454,17 @@ impl Particle {
     /// Where it is drawn.
     pub(crate) fn position(&self) -> Vec3 {
         self.origin + self.rel
+    }
+
+    /// Its body colour `t` of the way through its life.
+    fn colour(&self, e: &Emitter, t: f32) -> Vec3 {
+        let len = usize::from(e.colors.max(1));
+        if len == 1 {
+            return self.body[0];
+        }
+        let x = t * (len - 1) as f32;
+        let i = (x.floor() as usize).min(len - 2);
+        self.body[i].lerp(self.body[i + 1], x - i as f32)
     }
 
     /// The emitter it came from, by its number in the registry.
@@ -1166,7 +1180,15 @@ impl Fx {
             sprite_quad(out, emitter(d.emitter), d, view);
         } else {
             let p = &self.particles[id as usize];
-            particle_quad(out, emitter(p.emitter), p, view);
+            let e = emitter(p.emitter);
+            match e.mesh {
+                None => particle_quad(out, e, p, view),
+                Some(name) => {
+                    if let Some(shape) = shapes.get(name) {
+                        particle_mesh(out, e, p, shape, view);
+                    }
+                }
+            }
         }
         if !self.bends {
             let warp = match id {
