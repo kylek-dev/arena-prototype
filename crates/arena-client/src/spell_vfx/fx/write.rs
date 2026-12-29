@@ -314,12 +314,13 @@ fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, shape: &Shape,
     let tiles = noise_round(e);
     let (corner, span) = cell(e.frames, frame_of(e, p.age, t));
     let base = out.positions.len() as u32;
-    let normal_at = |index: usize| {
-        let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
-        (turned * (normal / scale)).normalize_or(Vec3::Y)
-    };
+    // How far each corner looks to the eye, worked out once: a fight throws
+    // hundreds of balls.
+    let mut facing = Vec::with_capacity(shape.positions.len());
     for index in 0..shape.positions.len() {
-        let normal = normal_at(index);
+        let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
+        let normal = (turned * (normal / scale)).normalize_or(Vec3::Y);
+        facing.push(normal.dot(toward));
         let shown = Vec2::new(normal.dot(right), -normal.dot(above)) * 0.5 + 0.5;
         out.positions
             .push((centre + turned * (shape.positions[index] * scale)).to_array());
@@ -332,11 +333,7 @@ fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, shape: &Shape,
         out.sheets.push(look.sheet);
     }
     for face in shape.indices.as_chunks::<3>().0 {
-        let faces: f32 = face
-            .iter()
-            .map(|k| normal_at(*k as usize).dot(toward))
-            .sum();
-        if faces > 0.0 {
+        if face.iter().map(|k| facing[*k as usize]).sum::<f32>() > 0.0 {
             out.indices.extend(face.iter().map(|index| base + index));
         }
     }
