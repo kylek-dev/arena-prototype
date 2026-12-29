@@ -1,6 +1,6 @@
 # ADR 0217: The shipped build's settings, and a shorter client build on GitHub
 
-Status: proposed (2026-12-28); the user decides. Follows the [compiler experiments](../research/2026-12-28-compiler-experiments.md), which measured one still scene on one machine. Changes [ADR 0211](0211-side-by-side-checks.md)'s client build.
+Status: accepted by the user (2026-12-28), with the engines packed at build time. Follows the [compiler experiments](../research/2026-12-28-compiler-experiments.md), which measured one still scene on one machine. Changes [ADR 0211](0211-side-by-side-checks.md)'s client build.
 
 ## Decision
 
@@ -9,11 +9,25 @@ Status: proposed (2026-12-28); the user decides. Follows the [compiler experimen
 | | before | now |
 |---|---|---|
 | Processor time a frame | | 9 to 26% less, by scene and machine; no clear change where the graphics card is the limit |
-| Engine download, WebGPU / WebGL2 (as Caddy sends it) | 10.2 / 11.0 MB | 10.5 / 11.4 MB |
+| Engine download, WebGPU / WebGL2 (as Caddy sends it) | 10.2 / 11.0 MB | 6.9 / 7.6 MB, packed at build time (10.5 / 11.4 MB without) |
 | Build after an edit in the client (MacBook) | 32 s | 29 s |
 | Build with nothing cached (MacBook, one engine) | 112 s | 155 s |
 
 `[profile.quick]` no longer inherits from `web`, or it would take over the single units. Cargo's list of what it builds, and how, is the same as before for `quick`.
+
+The shipping build packs both engines once, instead of Caddy on every request at its fast level: zstd at level 19, and Brotli for browsers without zstd (`scripts/pack-engine.mjs`, called by `scripts/build-web.sh`). Caddy sends the packed file as it does the textures' (`precompressed zstd br`).
+
+| Download, WebGPU / WebGL2 | before | new settings | and packed |
+|---|---|---|---|
+| zstd | 10.2 / 11.0 MB | 10.5 / 11.4 MB | **6.9 / 7.6 MB** |
+| Brotli | none, gzip instead: 11.2 / 12.0 MB | | 7.3 / 8.1 MB |
+
+- **It adds 13 to 17 s to the shipping build** (four packings side by side, on the PC while it was busy), and 0.6 s to compare each packed file with its engine. Brotli stays at quality 9: 10 saves another 9% and takes 38 s for one engine instead of 4.
+- **The quick build does not pack.** A packed file left from an earlier build would be sent in place of the newer engine, and the game would not start. So `scripts/build-engine.sh` deletes them before every build, and `scripts/check-static-assets.py` refuses a quick build that has one, or a shipped build that lacks one.
+- A browser with neither gets gzip from Caddy on the fly, as before.
+- **Tried with Caddy 2.11.9 and this Caddyfile:** each answer is byte for byte the packed file, as `application/wasm` with its `Content-Encoding` and `Vary: Accept-Encoding`, and an unchanged one is a 304. In Chrome, with both renderers, `instantiateStreaming` took the engine without falling back, and the loading bar rose in small steps to the engine's full share: it counts unpacked bytes, as `pkg/sizes.json` does.
+
+GitHub keeps `browser-build` for 7 days instead of 90 (1.7 GB for each push). Releases and caches stay as they are.
 
 ## What was tried
 
@@ -72,16 +86,16 @@ What is noise, and what the numbers do not say:
 
 ## Loading
 
-A first visit to the hub on the MacBook, nothing cached, WebGPU, the network held to 50 Mbit/s and 25 ms, three times each; the engine packed as Caddy sends it. The runs of one build differ by 0.03 s up to the first frame and by 0.5 s for the hub.
+A first visit to the hub on the MacBook, nothing cached, WebGPU, the network held to 50 Mbit/s and 25 ms, three times each; the engine as Caddy sends it. The runs of one build differ by 0.03 s up to the first frame and by 0.5 s for the hub.
 
 | | engine | engine there | first state from the engine | loading screen done | in the hub |
 |---|---|---|---|---|---|
 | today | 10.2 MB | 2.48 s | 2.87 s | 21.0 s | 61.5 s |
-| **now** | **10.5 MB** | **2.51 s** | **2.88 s** | **21.0 s** | **61.4 s** |
+| new settings, not packed | 10.5 MB | 2.51 s | 2.88 s | 21.0 s | 61.4 s |
 | 3 / 3 | 12.2 MB | 2.79 s | 3.19 s | 21.3 s | 61.9 s |
-| now, packed once with zstd 19 | 6.9 MB | 1.94 s | 2.32 s | 20.5 s | 60.9 s |
+| **now, packed with zstd 19** | **6.9 MB** | **1.94 s** | **2.32 s** | **20.5 s** | **60.9 s** |
 
-Starting the downloaded engine takes 0.26 to 0.28 s with all of them. The art loaded on the way to the hub is **349 MB**: the engine is 3% of the first visit, and this change adds 0.03 s to it.
+Starting the downloaded engine takes 0.26 to 0.28 s with all of them. The art loaded on the way to the hub is **349 MB**: the engine is 3% of the first visit, and packed it takes half a second off it.
 
 ## GitHub
 
@@ -92,8 +106,3 @@ Times of PR #325, and of the push to main after it.
 - **Estimate**, not seen on GitHub: `wasm` 1.5 min instead of 4.4, the client build about 5.5 min instead of 8. The first pull request before a cache exists still compresses everything.
 - **The checkout that hung for 30 minutes** stood in `git fetch` with no data coming. Git now gives up after 30 s below 1 kB/s (`GIT_HTTP_LOW_SPEED_*`, for every job of both workflows), and `actions/checkout` tries again by itself, three times in all; it passes these settings on to Git and repeats a failed fetch (read in its source). Tried here against a server that stops answering: Git ended after the set time, and without the setting it waited. Each checkout step also has a limit of 3 minutes; they take 6 to 24 s.
 - **When the profile changes**, the caches do what they should: their key holds `Cargo.toml`. The pull request that changes it finds none and compiles everything on each push (the first such run took 15.5 min, the engines 5 and 7 min instead of 2). After the merge, main does not trust the pull request's proof, runs in full and saves new ones; the pull request after that is fast again.
-
-## Left out
-
-- **Packing the engine once, at build time.** Caddy packs it on every request at its fast level. Packed beforehand with zstd level 19 it is 6.9 MB instead of 10.5 (WebGPU) and 7.6 instead of 11.4 (WebGL2). The Caddyfile already sends such files for the textures (`precompressed zstd`), so it takes a `.wasm.zst` beside each engine. It saves ten times what this change adds.
-- **`browser-build` is kept for 90 days**, 1.7 GB for each push.

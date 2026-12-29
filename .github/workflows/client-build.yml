@@ -223,6 +223,7 @@ jobs:
           # Mostly packed art: zipping its 1.7 GB saves a quarter and took most
           # of this step's 48 s.
           compression-level: 0
+          retention-days: 7
   # Always report a required check, even when the expensive jobs are skipped.
   client-build:
     needs: [changes, tools, lint, native, engine, wasm]
