@@ -45,6 +45,13 @@ for name in ('arena_client_bg.wasm', 'arena_client_webgpu_bg.wasm'):
             assert not packed.exists(), f'{packed.name} is left from another build'
         elif os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
             assert packed.is_file(), f'{packed.name} is missing: run scripts/build-web.sh'
+# So are the models (ADR 0221).
+for model in (DIST / 'assets').rglob('*.glb'):
+    packed = model.with_name(f'{model.name}.zst')
+    if (DIST / 'pkg/QUICK').exists():
+        assert not packed.exists(), f'{packed} is left from another build'
+    elif os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':
+        assert packed.is_file(), f'{packed} is missing: run scripts/build-web.sh'
 # The engine's lines to saved data files (ADR 0210) and changed code (ADR 0216,
 # whose feature brings the first along) are for development alone.
 if os.environ.get('ARENA_WEB_PROFILE', 'web') == 'web':

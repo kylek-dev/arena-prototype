@@ -9,6 +9,10 @@ if [[ "$assets_only" != 1 ]]; then
   ./scripts/build-engine.sh
 fi
 mkdir -p web/public/assets/characters
+# Models are written afresh, never into the old file: a quick build's dist/ is
+# hard links to these, and would hold a new model beside the old one's packed
+# copy, which the web server sends in its place (ADR 0221).
+find web/public/assets -name '*.glb' -delete -o -name '*.glb.zst' -delete
 python3 scripts/prepare_character.py
 mkdir -p web/public/assets/licenses
 cp assets/animations/LICENSE.txt web/public/assets/licenses/universal-strafes-MIT.txt
@@ -87,14 +91,14 @@ if [[ "$assets_only" == 1 ]]; then
   echo "Prepared web/public/assets only"
   exit 0
 fi
-# A quick engine stays plain: packing takes longer than building it.
+# A quick build stays plain: packing the engine takes longer than building it.
 if [[ "${ARENA_WEB_PROFILE:-web}" == web ]]; then
-  node scripts/pack-engine.mjs web/public/pkg
+  node scripts/pack-build.mjs web/public
 fi
 echo "Build and bindings: $((SECONDS-start_seconds)) seconds"
 npm run build
 python3 scripts/check-static-assets.py
 if [[ "${ARENA_WEB_PROFILE:-web}" == web ]]; then
-  node scripts/pack-engine.mjs --check dist/pkg
+  node scripts/pack-build.mjs --check dist
 fi
 echo 'Serve production: npm run serve; UI development: npm run dev'
