@@ -13,6 +13,7 @@ In the looks of the Gladiator and the Sunwarden nothing may be seen to turn with
 | What it is | How it is drawn |
 | --- | --- |
 | A wound or a burn on a body | `pattern = "wound"`, a skin ([ADR 0171](0171-skins-drawn-on-the-body.md)): cut into the body's own surface on the side the blow came from. For one blow it is the impact's `mark`; for as long as an aura lasts it is the look's `skin`. It turns and bends with the body, and its far side hides it. It lies on armor too (`regions` with `armor`). |
+| A burn with heat in it | `pattern = "burn"`, placed by the same `wound` table and laid flat on the side the blow came from. `stamp` is its shape: `face` (a hammer's), `sun`, `melt` (sags in `runs`), `spatter` (all round the limb) or `sink` (a band of light down the whole body). It starts white and cools through red to a black scar over `spread_ms`; `keeps = 1` holds its heat for as long as an aura lasts, and it flares at each pulse of that aura. |
 | The flash of an edge, a cut in the air | `mesh = "cut"`: three sheets crossed along one line, with `pin = true`. It is laid across the blow's own line as the blow lands and stays there. It is a line from every side. |
 | A knock | a burst of small, short sparks thrown out from the point, with or without a light |
 | Dust, smoke, steam | many small clouds let go into the world, each under 0.7 m |
@@ -27,4 +28,5 @@ Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refu
 - A wound is only as large as the body. From the game's camera it is smaller than the picture it replaces; the blood that leaves it carries the size.
 - A body without a character kit (a summon) shows no wound.
 - The side a blow came from is kept in sixteenths of a turn. When the player is not shown who struck, the wound is on the front.
+- Armor is one region, so a burn on the chest leaves out what lies more than about 0.3 m to the side: the sleeves.
 - At most two marks lie on one body at once, beside its two aura skins. Each is one more draw for each mesh it lies on.

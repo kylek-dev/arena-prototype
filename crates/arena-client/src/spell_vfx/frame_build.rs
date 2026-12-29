@@ -1333,6 +1333,7 @@ fn build_rest(
                     let of = (look.id.as_str(), mark);
                     skin::mark(skins, impact.unit, of, toward, life, impact.seed);
                 }
+                skin::flare(skins, impact.unit, &look.id);
                 // Every weapon swing would shake the view all through a
                 // fight, so only the player's own do.
                 if !matches!(impact.of, Of::Weapon(_)) || impact.actor == own {

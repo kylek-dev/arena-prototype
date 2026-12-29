@@ -23,6 +23,8 @@
 //! A `wound` is a skin too: a cut in the body on the side it was struck
 //! from, worn with an aura or, as an impact's `mark`, for as long as that
 //! impact lasts ([`mark`]). So it turns with the body and not with the eye.
+//! A `burn` is the same with heat in it, stamped in the shape it names; one
+//! an aura keeps flares with each pulse of that aura ([`flare`]).
 //!
 //! What is worn is part of the frame's effects ([`super::Effects`]): a new
 //! match or world, or a slot's new holder, drops it with them, and its
@@ -87,13 +89,13 @@ impl SkinUniform {
             shape: Vec4::new(skin.cover, skin.scale, skin.lift, skin.pattern.id()),
             moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), skin.dust),
             origin: Vec3::from(point).extend(reach),
-            hot: skin.hot.extend(0.0),
+            hot: skin.hot.extend(wound.map_or(0.0, |w| w.keeps)),
             limb: wound.map_or(Vec4::ZERO, |w| Vec3::from(w.axis).extend(w.radius)),
             cut: wound.map_or(Vec4::ZERO, |w| {
                 Vec4::new(w.length, w.width, w.tilt.to_radians(), w.runs)
             }),
             cuts: wound.map_or(Vec4::ZERO, |w| {
-                Vec4::new(w.count as f32, w.apart, w.turn.to_radians(), 0.0)
+                Vec4::new(w.count as f32, w.apart, w.turn.to_radians(), w.stamp.id())
             }),
         }
     }
@@ -287,6 +289,19 @@ pub(super) fn mark(
         skins.remove(oldest);
     }
     skins.push(anew);
+}
+
+/// Flares the burn `look` keeps on `actor`, as a pulse of it lands, or as it
+/// is laid again.
+pub(super) fn flare(skins: &mut [Worn], actor: usize, look: &str) {
+    for worn in skins.iter_mut().filter(|worn| {
+        worn.actor == actor
+            && worn.look == look
+            && worn.ending.is_none()
+            && worn.skin.pattern == SkinPattern::Burn
+    }) {
+        worn.blow.1 = 1.0;
+    }
 }
 
 /// Which way `toward`, in a body's own frame (its front is -Z), lies: in
@@ -674,8 +689,8 @@ pub(crate) fn wear(
                 .iter()
                 .any(|worn| worn.actor == actor && worn.look == look)
             {
-                // A wound that stays is on the side its caster struck from.
-                let struck = (skin.pattern == SkinPattern::Wound)
+                // A wound or a burn that stays is on the side its caster struck from.
+                let struck = matches!(skin.pattern, SkinPattern::Wound | SkinPattern::Burn)
                     .then(|| caster_of(&practice, registry, actor, &look))
                     .flatten()
                     .and_then(|caster| way_to(&practice, actor, caster));

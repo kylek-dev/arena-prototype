@@ -2274,6 +2274,11 @@ pub(crate) enum SkinPattern {
     /// it was struck from, dark (`deep`) inside, wet (`color`) at its lips
     /// and in what runs down from it, `edge` its glow (`glow` 0 for none).
     Wound,
+    /// Heat stamped into the body on the side it was struck from: `wound`
+    /// says where, how large and in what shape. `hot` at first, it cools
+    /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
+    /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
+    Burn,
 }
 
 impl SkinPattern {
@@ -2285,6 +2290,7 @@ impl SkinPattern {
             Self::Plain => 2.0,
             Self::Slag => 3.0,
             Self::Wound => 4.0,
+            Self::Burn => 5.0,
         }
     }
 }
@@ -2428,6 +2434,43 @@ pub(crate) struct WoundFile {
     pub count: u32,
     #[serde(default)]
     pub apart: f32,
+    /// What a `burn` was made with, and how much of its heat it keeps once it
+    /// has come, 0 (it cools over the skin's `spread_ms`) to 1.
+    #[serde(default)]
+    pub stamp: Stamp,
+    #[serde(default)]
+    pub keeps: f32,
+}
+
+/// The shape of a `burn`.
+#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum Stamp {
+    /// A hammer's face: a square with its corners beaten off, sunk in.
+    #[default]
+    Face,
+    /// A disc with uneven rays: the sun, branded.
+    Sun,
+    /// A soft, glowing place that sags in `runs`.
+    Melt,
+    /// Clots of slag all round the limb.
+    Spatter,
+    /// No mark of its own size: a band of light that sinks through all the
+    /// skin's regions, from the head to the soles.
+    Sink,
+}
+
+impl Stamp {
+    /// Its number in `skin.wesl`.
+    pub(crate) const fn id(self) -> f32 {
+        match self {
+            Self::Face => 0.0,
+            Self::Sun => 1.0,
+            Self::Melt => 2.0,
+            Self::Spatter => 3.0,
+            Self::Sink => 4.0,
+        }
+    }
 }
 
 const fn wound_axis() -> [f32; 3] {
@@ -2499,7 +2542,7 @@ pub(crate) struct Skin {
     pub fade: f32,
     /// The flames off the body that wears it, if its look has any.
     pub flames: Option<Flames>,
-    /// Its cut, for the `wound` pattern.
+    /// Its cut, for the `wound` and `burn` patterns.
     pub wound: Option<WoundFile>,
 }
 
@@ -2547,12 +2590,12 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
     check_skin_parts(&at, skin, errors);
 }
 
-/// Checks an impact's `mark`: a wound, gone when its moment is.
+/// Checks an impact's `mark`: a wound or a burn, gone when its moment is.
 fn check_mark(at: &str, mark: &SkinFile, lasts: u32, errors: &mut Vec<String>) {
     let at = format!("{at}.impact.mark");
-    if mark.pattern != SkinPattern::Wound {
+    if !matches!(mark.pattern, SkinPattern::Wound | SkinPattern::Burn) {
         errors.push(format!(
-            "{PATH}: `{at}`: a blow leaves a mark of `pattern = \"wound\"`; what covers a body goes with an aura, as `skin`"
+            "{PATH}: `{at}`: a blow leaves a mark of `pattern = \"wound\"` or `\"burn\"`; what covers a body goes with an aura, as `skin`"
         ));
     }
     if mark.fade_ms > lasts {
@@ -2564,14 +2607,15 @@ fn check_mark(at: &str, mark: &SkinFile, lasts: u32, errors: &mut Vec<String>) {
     check_skin_parts(&at, mark, errors);
 }
 
-/// Checks a skin's cut: only a `wound` has one, and it needs it.
+/// Checks a skin's cut: only a `wound` or a `burn` has one, and needs it.
 fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
-    let wound = match (&skin.wound, skin.pattern == SkinPattern::Wound) {
+    let marks = matches!(skin.pattern, SkinPattern::Wound | SkinPattern::Burn);
+    let wound = match (&skin.wound, marks) {
         (Some(wound), true) => wound,
         (None, false) => return,
         _ => {
             errors.push(format!(
-                "{PATH}: `{at}`: `pattern = \"wound\"` and a `wound` go together"
+                "{PATH}: `{at}`: `pattern = \"wound\"` or `\"burn\"` and a `wound` go together"
             ));
             return;
         }
@@ -2592,6 +2636,7 @@ fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
         ("turn", wound.turn, -180.0, 180.0),
         ("runs", wound.runs, 0.0, 1.0),
         ("apart", wound.apart, 0.0, 0.5),
+        ("keeps", wound.keeps, 0.0, 1.0),
     ] {
         range(errors, &format!("{at}.{field}"), value, low, high);
     }
