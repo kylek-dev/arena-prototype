@@ -1,16 +1,16 @@
 # UI review: Sunwarden
 
-2026-12-29: **built, pending the user's look.** The approved effects made again so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what they tell, their timing, colors and sounds are the same. Seen by an agent in films of the game's native renderer with the camera going all the way round, not in a browser. To look at:
+2026-12-29: **Accepted 2026-12-29:** the user said of all four classes together on the local site "everything else is good", "merge it all"; what was not looked at one by one is listed below. The approved effects made again so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what they tell, their timing, colors and sounds are the same. Seen by an agent in films of the game's native renderer with the camera going all the way round, not in a browser. To look at:
 
 - **Burnt into the body:** Anvil Blow leaves the hammer's face, Searbrand a sun with rays, Crucible Blow a soft place that sags in runs, Slagburn clots of slag all round under its lumps. Each is on the side the blow came from (Slagburn's all round), bends with the body and lies on armor too (seen on both human bodies, bare and in the Gladiator's and the Sunwarden's sets, and on her in the Nightblade's). From behind you do not see it. The sleeves get soot from Slagburn, no fire, as bare arms do.
 - **Sundown:** a band of light now sinks through the body itself, from the head to the soles, and leaves it dark for a moment, helmet and hair included.
 - **As strong as before from the game's camera?** The white flash of each blow is now white sparks and the white-hot mark. A mark is only as large as the chest.
 - **Smoke and dust:** more and smaller clouds, in the same places.
 
-2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer hanging by the middle of its handle with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
+2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer on the back with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
 - the finished set beside its picture, and from the game's camera on her and on him;
 - the brow band (accepted 2026-12-29) with your own hairstyles, close up at the mirror;
-- the hammer: turned straighter on 2026-12-29 so that its head hangs a bit nearer the spine: the middle of the handle on the spine as the staffs, the head behind the left hip;
+- the hammer's place on the back, haft over the right shoulder and head at the lower back: accepted in the game on 2026-12-29. Still to see: on him, and in a jump;
 - the nine item pictures at the mirror.
 
 2026-12-28: **approved by the user:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Not yet seen in a match or in both browser builds. What was shown:

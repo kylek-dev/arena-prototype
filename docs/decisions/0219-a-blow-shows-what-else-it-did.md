@@ -1,6 +1,6 @@
 # ADR 0219: A blow shows what else it did
 
-Status: proposed (2026-12-28).
+Status: accepted (2026-12-29; proposed 2026-12-28). The user said of the joined build on the local site: "everything else is good", "merge it all".
 
 ## Problem
 

@@ -723,13 +723,13 @@ mod tests {
     #[test]
     fn a_weapon_read_alone_is_as_the_whole_file_has_it() {
         let from =
-            "carved = true\nback = { tilt = 31.0, lean = -19.0, grip = [-0.051, -0.12, -0.144] }";
+            "carved = true\nback = { tilt = 30.0, lean = -14.0, grip = [0.142, 0.113, -0.087] }";
         assert_eq!(EMBEDDED.matches(from).count(), 1);
         let with = |section: &str| EMBEDDED.replacen(from, section, 1);
         let hammer = "weapons/sunwarden-hammer.glb";
         let mut looks = Looks::default();
         for section in [
-            "carved = true\nback = { tilt = 31.0, lean = -19.0, grip = [-0.051, 0.28, -0.144] }",
+            "carved = true\nback = { tilt = 30.0, lean = -14.0, grip = [0.142, 0.28, -0.087] }",
             "carved = false",
             "swing = { core = \"night-12\", glow = \"night-10\" }",
         ] {
@@ -747,7 +747,7 @@ mod tests {
             );
         }
         let raised = with(
-            "carved = true\nback = { tilt = 31.0, lean = -19.0, grip = [-0.051, 0.28, -0.144] }",
+            "carved = true\nback = { tilt = 30.0, lean = -14.0, grip = [0.142, 0.28, -0.087] }",
         );
         let raised = looks.read(&raised).unwrap().unwrap();
         assert_eq!(raised.back_pose(hammer).unwrap().grip[1], 0.28);

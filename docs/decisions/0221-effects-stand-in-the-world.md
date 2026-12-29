@@ -1,6 +1,6 @@
 # ADR 0221: Effects stand in the world, not before the eye
 
-Status: proposed (2026-12-28).
+Status: accepted (2026-12-29; proposed 2026-12-28). The user said of the joined build on the local site: "everything else is good", "merge it all".
 
 ## Problem
 

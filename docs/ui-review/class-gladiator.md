@@ -1,6 +1,6 @@
 # UI review: Gladiator
 
-2026-12-28: **pending the user's look.** Nothing of the Gladiator turns with the camera any more ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)), after the user's words: "i also don't like any of the new effects that turn with the camera, like we fixed on the infusions". What each ability says, its timing, colors and sounds are as approved. Seen by an agent in films of the native renderer, not in a browser. Turn the camera round each one while it stands:
+2026-12-29: **accepted by the user with the joined build** ("everything else is good", "merge it all"). Nothing of the Gladiator turns with the camera any more ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)), after the user's words: "i also don't like any of the new effects that turn with the camera, like we fixed on the infusions". What each ability says, its timing, colors and sounds are as approved. Seen by an agent in films of the native renderer, not in a browser. Turn the camera round each one while it stands:
 
 - **Wounds** (Sweeping Cut, Millwheel, Decapitate, Heel Cutter, Serrated Draw) are cut into the skin or the armor and go out of sight with the side that was struck. Large enough from the normal camera?
 - **Edges** (Sweeping Cut, Crowd-Pleaser, Decapitate, Heel Cutter) and Champion's Guard's crossed steel stand where the blow fell.
