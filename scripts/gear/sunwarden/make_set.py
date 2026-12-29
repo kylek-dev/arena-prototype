@@ -14,7 +14,7 @@ import forge
 
 forge.REACH = {base.STEEL: .0052, base.RIM: .0036, base.CLOTH: .0070, base.LEATHER: .0055, base.IRON: .0020, base.ROPE: .0040, base.TABARD: .0060, base.MAIL: .0060}
 # outermost last: a piece may ask an earlier one for its shape
-PIECES = ["tunic", "breeches", "highboots", "hauberk", "girdle", "splints", "handwraps", "cowl", "pauldrons"]
+PIECES = ["tunic", "breeches", "highboots", "hauberk", "girdle", "splints", "handwraps", "brow", "pauldrons"]
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -26,7 +26,6 @@ if __name__ == "__main__":
     for n in PIECES if a.pieces == "all" else a.pieces.split(","):
         t0 = time.time()
         m = importlib.import_module(n)
-        forge.REACH[base.CLOTH] = .0105 if n == "cowl" else .0070        # the hood's folds stand farther off
         work = os.path.join(a.root, n)
         forge.save_low(m.parts(False, body()), work, a.size, None, 0.0, getattr(m, "OPEN", {}))
         if not a.low_only:

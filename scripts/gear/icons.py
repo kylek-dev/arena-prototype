@@ -46,15 +46,6 @@ for slot, (turn, height, side) in VIEW.items():
         if ob.name.startswith("Icosphere") or " when:" in ob.name or (slot == "shoulders" and " unless:" in ob.name):
             ob.hide_render = True
             continue
-        if slot == "head" and SET == "sunwarden":
-            # A coif is closed behind the face, by a fan the head hides: without a head the picture would show it.
-            shell = bmesh.new()
-            shell.from_mesh(ob.data)
-            bmesh.ops.remove_doubles(shell, verts=shell.verts, dist=1e-5)
-            bmesh.ops.delete(shell, geom=[v for v in shell.verts if len(v.link_edges) > 24], context="VERTS")
-            shell.to_mesh(ob.data)
-            depsgraph = bpy.context.evaluated_depsgraph_get()
-            shell.free()
         if side:
             half = bmesh.new()
             half.from_mesh(ob.data)

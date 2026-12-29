@@ -1,8 +1,9 @@
 # UI review: Sunwarden
 
-2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, and the hammer hanging straighter with every outfit ([ADR 0218](../decisions/0218-mail-is-painted-and-the-hammer-hangs-straighter.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
+2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer hanging by the middle of its handle with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
 - the finished set beside its picture, and from the game's camera on her and on him;
-- the hammer: straighter and 12 cm higher, its haft standing over the head;
+- the brow band with your own hairstyles, close up at the mirror;
+- the hammer: the middle of its handle on the spine as the staffs, its head at the left hip;
 - the nine item pictures at the mirror.
 
 2026-12-28: **pending the user's look:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Check, from the normal camera:

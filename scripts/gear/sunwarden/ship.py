@@ -16,10 +16,10 @@ import json
 from kitpose import KIT_ID, REPO, Kit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SLOT = {"cowl": "head", "pauldrons": "shoulders", "hauberk": "chest", "tunic": "shirt", "splints": "wrists", "handwraps": "hands",
+SLOT = {"brow": "head", "pauldrons": "shoulders", "hauberk": "chest", "tunic": "shirt", "splints": "wrists", "handwraps": "hands",
         "girdle": "waist", "breeches": "legs", "highboots": "feet"}
-# what a sheet ships at: 1024, or what keeps it over 10.24 px a cm; the mask is small
-TEX = {"cowl": 1120, "tunic": 1808, "breeches": 1392, "hauberk": 2176, "handwraps": 1232, "highboots": 1552}
+# what a sheet ships at: 1024, or what keeps it over 10.24 px a cm; the mask is small, and so is the brow band
+TEX = {"brow": 512, "tunic": 1808, "breeches": 1392, "hauberk": 2176, "handwraps": 1232, "highboots": 1552}
 
 
 def faces(piece, low, hides):
@@ -52,7 +52,7 @@ def main():
         if not a.no_textures:
             export.pictures(os.path.join(work, "maps"), TEX.get(n, 1024), os.path.join(out, "textures"), slot)
         export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow, os.path.join(out, KIT_ID[a.body], slot + ".glb"),
-                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), getattr(importlib.import_module(n), "TELLS", None))
+                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), tells(a.body) if callable(tells := getattr(importlib.import_module(n), "TELLS", None)) else tells)
 
 
 if __name__ == "__main__":

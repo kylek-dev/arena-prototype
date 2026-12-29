@@ -11,17 +11,17 @@ swing = { core = "arcane-6", glow = "arcane-4", accent = "arcane-2" }
 # set into that instead of lying over the whole part.
 # `back`: how it lies put away, when not as a sword does: `tilt` degrees from
 # vertical, `lean` degrees its tip comes in, `grip` where the grip sits from the
-# upper back (out from the spine, up, forward). The hammer hangs nearly straight and
-# high, its head over the small of the back: hips tilt under a runner, and lower it
-# sank into them. 1 to 5 cm off both human bodies standing; strafing in the
-# Gladiator's armor it sinks 1 cm in at worst.
+# upper back (out from the spine, up, forward). The hammer hangs by the middle of its
+# handle, 10 cm behind the grip: that lies on the spine at the staffs' height, in the
+# bell staff's slant, and the head hangs low at the left hip, where `lean` keeps it
+# off the hips of a runner.
 # A staff: place it by its middle, not its grip. From behind, the middle between
 # its head's top and its foot lies on the spine or up to 6 cm to the bearer's left,
 # between the shoulder blades and mid-back. Then clear hands and calves
 # (weapon_clear.py NAME --back), and look at head and hair: they are not in it.
 [weapons.sunwarden-hammer]
 carved = true
-back = { tilt = 28.0, lean = -3.0, grip = [0.12, 0.25, -0.08] }
+back = { tilt = 38.0, lean = -12.0, grip = [-0.063, -0.116, -0.1] }
 
 # The casters' weapons: held, never swung. `carry`: how the hand stands one up
 # over clips posed with empty hands (`staff_carry.rs`; degrees up, out to the

@@ -168,6 +168,7 @@ struct Extras {
 struct Covers {
     hides: Vec<String>,
     tuck: Option<Tuck>,
+    bind: Option<Bind>,
     /// How far (m) what lies on the back stands off it over this piece.
     #[serde(default)]
     behind: f32,
@@ -185,6 +186,36 @@ pub(crate) struct Tuck {
     wide: f32,
     /// Heights and depths behind the model's middle, from the top down.
     line: Vec<[f32; 2]>,
+}
+
+/// Hair a band round the head presses to it (`bound` in
+/// scripts/gear/kitpose.py), measured on the model at rest.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+pub(crate) struct Bind {
+    /// As in [`Covers::hides`].
+    what: String,
+    /// The band's height, and how far ahead of the model's middle its own is.
+    middle: [f32; 2],
+    half: f32,
+    /// How thick (m) the hair may lie under it.
+    room: f32,
+    /// How far out its inner face is, at its lower and its upper edge, from
+    /// behind round the model's right side.
+    inner: [Vec<f32>; 2],
+    /// As `inner`, the skin's outline under the band: from its lower edge down
+    /// to `deep` (m) below it.
+    skin: Vec<Vec<f32>>,
+    deep: f32,
+    /// Hair tied over the band, which falls outside it from so far (m) off the
+    /// head on.
+    loose: Vec<(String, f32)>,
+}
+
+/// What holds the hair of a fighter.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Hold {
+    tuck: Option<Tuck>,
+    bind: Option<Bind>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -251,7 +282,7 @@ pub(crate) struct Dressed {
     shown: Slots,
     applied: Option<u64>,
     covered: Vec<Entity>,
-    tuck: Option<Tuck>,
+    hold: Hold,
     behind: f32,
 }
 
@@ -618,14 +649,15 @@ pub(crate) fn dress(
         }
         let mut hides: Vec<&str> = Vec::new();
         let mut parts = Vec::new();
-        let (mut tuck, mut behind) = (None, 0.0_f32);
+        let (mut hold, mut behind) = (Hold::default(), 0.0_f32);
         for (root, worn) in worn.iter().filter(on) {
             let seen = shown.has(worn.piece.slot);
             if let Ok((_, mut visibility)) = nodes.get_mut(root) {
                 visibility.set_if_neq(shows(seen));
             }
             if seen {
-                tuck = tuck.or_else(|| worn.covers.tuck.clone());
+                hold.tuck = hold.tuck.or_else(|| worn.covers.tuck.clone());
+                hold.bind = hold.bind.or_else(|| worn.covers.bind.clone());
                 behind = behind.max(worn.covers.behind);
                 hides.extend(
                     worn.covers
@@ -655,7 +687,7 @@ pub(crate) fn dress(
             shown,
             applied: instance.applied,
             covered,
-            tuck,
+            hold,
             behind,
         };
     }
@@ -674,8 +706,82 @@ impl Tuck {
         let most = most * (1.0 - (x / self.wide).powi(2)).max(0.0).sqrt();
         Some([x, y, -depth.min(most.max(self.from))])
     }
+}
 
-    /// A copy of `whole` with its hair tucked in, if it can be read.
+impl Bind {
+    /// Beside the band the hair stays flat for so far (m), since its triangles
+    /// are long; then it swells by so much a metre, and is as it was after
+    /// so far.
+    const FLAT: f32 = 0.012;
+    const SWELL: f32 = 0.5;
+    const BULGE: f32 = 0.055;
+
+    /// Where a point of the hair goes: under the band it lies inside it, and
+    /// swells out again above and below. What lay further out still does.
+    fn place(&self, [x, y, z]: [f32; 3]) -> [f32; 3] {
+        let smooth = |share: f32| share * share * (3.0 - 2.0 * share);
+        let ([height, ahead], [low, top]) = (self.middle, &self.inner);
+        let (up, depth) = (y - height, z - ahead);
+        let over = (up.abs() - self.half - Self::FLAT).max(0.0) / Self::BULGE;
+        let places = low.len().min(top.len());
+        let far = x.hypot(depth);
+        if over >= 1.0 || places == 0 || far < 1e-6 {
+            return [x, y, z];
+        }
+        let turn = (x.atan2(depth) + std::f32::consts::PI) / std::f32::consts::TAU;
+        let at = turn * places as f32;
+        let (i, part) = (at as usize % places, at.fract());
+        let round = |edge: &[f32]| edge[i].lerp(edge[(i + 1) % places], part);
+        let lift = ((up + self.half) / (2.0 * self.half)).clamp(0.0, 1.0);
+        let mut foot = round(low).lerp(round(top), lift) - self.room;
+        let under = ((-up - self.half) / self.deep).clamp(0.0, 1.0);
+        if under > 0.0 && self.skin.len() > 1 {
+            let row = under * (self.skin.len() - 1) as f32;
+            let above = (row as usize).min(self.skin.len() - 2);
+            let [skin, below] = [above, above + 1].map(|row| round(&self.skin[row]));
+            foot = foot.max(skin.lerp(below, row - above as f32));
+        }
+        let thick = far - foot;
+        if thick <= 0.0 {
+            return [x, y, z];
+        }
+        let room = self.room + Self::SWELL * over * Self::BULGE;
+        let held = room * (1.0 - (-thick / room).exp());
+        let free = self.loose.iter().map(|(_, far)| {
+            let past = (thick - 0.7 * far) / (0.6 * far);
+            smooth(past.clamp(0.0, 1.0))
+        });
+        let held = held.lerp(thick, free.fold(smooth(over), f32::max));
+        let share = (foot + held) / far;
+        [x * share, y, ahead + depth * share]
+    }
+}
+
+impl Hold {
+    /// What of it holds the hair named `name`.
+    fn of(&self, name: &str) -> Self {
+        Self {
+            tuck: self.tuck.clone().filter(|by| covers(&by.what, name)),
+            bind: self
+                .bind
+                .clone()
+                .filter(|by| covers(&by.what, name))
+                .map(|mut by| {
+                    by.loose.retain(|(what, _)| name.starts_with(what.as_str()));
+                    by
+                }),
+        }
+    }
+
+    fn place(&self, point: [f32; 3]) -> Option<[f32; 3]> {
+        let point = match &self.tuck {
+            Some(tuck) => tuck.place(point)?,
+            None => point,
+        };
+        Some(self.bind.as_ref().map_or(point, |bind| bind.place(point)))
+    }
+
+    /// A copy of `whole` with its hair held, if it can be read.
     fn mesh(&self, whole: &Mesh) -> Option<Mesh> {
         let Some(VertexAttributeValues::Float32x3(points)) =
             whole.attribute(Mesh::ATTRIBUTE_POSITION)
@@ -701,10 +807,11 @@ impl Tuck {
     }
 }
 
-/// A hair mesh, how it is tucked in and its copy that is so.
-type TuckedCopy = (AssetId<Mesh>, Tuck, Handle<Mesh>);
+/// A hair mesh, what holds it and its copy that is held.
+type TuckedCopy = (AssetId<Mesh>, Hold, Handle<Mesh>);
 
-/// Tucks the hair into a hood that is seen, and lets it out again.
+/// Tucks the hair into a hood and under a band that are seen, and lets it out
+/// again.
 pub(crate) fn tuck(
     mut commands: Commands,
     kits: Query<(Entity, &Dressed), Changed<Dressed>>,
@@ -721,12 +828,11 @@ pub(crate) fn tuck(
                 continue;
             };
             let whole = tucked.map_or_else(|| mesh.0.clone(), |tucked| tucked.0.clone());
-            let of = |tuck: &&Tuck| {
-                names
-                    .get(node)
-                    .is_ok_and(|name| covers(&tuck.what, name.as_str()))
-            };
-            let Some(tuck) = dressed.tuck.as_ref().filter(of) else {
+            let hold = names
+                .get(node)
+                .map(|name| dressed.hold.of(name.as_str()))
+                .unwrap_or_default();
+            if hold == Hold::default() {
                 if tucked.is_some() {
                     mesh.0 = whole;
                     commands.entity(node).remove::<Tucked>();
@@ -735,16 +841,16 @@ pub(crate) fn tuck(
             };
             let known = made
                 .iter()
-                .find(|(id, by, _)| *id == whole.id() && by == tuck)
+                .find(|(id, by, _)| *id == whole.id() && *by == hold)
                 .map(|(.., mesh)| mesh.clone());
             let own = known.or_else(|| {
-                let own = tuck.mesh(meshes.get(&whole)?)?;
+                let own = hold.mesh(meshes.get(&whole)?)?;
                 let own = meshes.add(own);
-                made.push((whole.id(), tuck.clone(), own.clone()));
+                made.push((whole.id(), hold.clone(), own.clone()));
                 Some(own)
             });
             let Some(own) = own else {
-                warn!("worn gear: hair that cannot be tucked in");
+                warn!("worn gear: hair that cannot be held");
                 continue;
             };
             if mesh.0 != own {
@@ -987,6 +1093,52 @@ mod tests {
         app.update();
         assert_eq!(drawn(&app), whole);
         assert_eq!(app.world().get::<Dressed>(kit).unwrap().behind(), 0.0);
+    }
+
+    #[test]
+    fn a_brow_band_presses_the_hair_under_it_and_lets_it_swell_beside_it() {
+        let bind = Bind {
+            what: "Hair_*".into(),
+            middle: [1.72, -0.01],
+            half: 0.01,
+            room: 0.005,
+            inner: [vec![0.1; 8], vec![0.09; 8]],
+            skin: vec![vec![0.095; 8], vec![0.1; 8]],
+            deep: 0.05,
+            loose: vec![("Hair_HighTail".into(), 0.02)],
+        };
+        let far = |[x, _, z]: [f32; 3]| x.hypot(z + 0.01);
+        let tail = bind.clone();
+        let bind = Hold {
+            tuck: None,
+            bind: Some(bind),
+        }
+        .of("Hair_Waves.Hair")
+        .bind
+        .unwrap();
+        // Under the band the thickest hair lies inside it, in its own order.
+        let mut last = 0.0;
+        for out in [0.08, 0.095, 0.1, 0.12, 0.16] {
+            let now = far(bind.place([out, 1.72, -0.01]));
+            assert!(now > last && now < 0.095, "{out}: {now}");
+            last = now;
+        }
+        // Beside it the hair swells out, and further off it is as it was.
+        let beside = far(bind.place([0.0, 1.76, -0.14]));
+        assert!(beside > last && beside < 0.13);
+        assert_eq!(bind.place([0.0, 1.6, -0.14]), [0.0, 1.6, -0.14]);
+        assert_eq!(bind.place([0.05, 1.72, 0.0]), [0.05, 1.72, 0.0]);
+        // It never sinks into the skull, wider under the band.
+        assert!(far(bind.place([0.0, 1.695, -0.11])) > 0.0975);
+        // A tail tied over the band falls outside it.
+        assert!((far(tail.place([0.0, 1.72, -0.16])) - 0.15).abs() < 1e-5);
+        // Only what it names, and beside a hood that also holds the hair.
+        let hold = Hold {
+            tuck: None,
+            bind: Some(bind),
+        };
+        assert_eq!(hold.of("Hair_Waves.Hair"), hold);
+        assert_eq!(hold.of("Beard_Full"), Hold::default());
     }
 
     #[test]

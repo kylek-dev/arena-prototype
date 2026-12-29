@@ -1,4 +1,4 @@
-"""The mail's rings, worked out for any point of it: one ring size on the coif, the coat and the knees.
+"""The mail's rings, worked out for any point of it: one ring size on the coat, the mantle and the knees.
 
 They are finer than a dense mesh is worth, so they are laid straight on the texture sheet (paint_ash.py). A row of rings
 runs level round her; every row has as many as fit its girth, as a mail maker adds and drops rings, so none is stretched.
@@ -6,7 +6,6 @@ Each ring leans over the row below it and reaches into the two rows beside its o
 from scipy.ndimage import map_coordinates
 
 from base import *
-import cowl
 import hauberk
 
 PITCH, ROW, RING, WIRE = .0112, .0076, .0054, .00140                # ring to ring, row to row, a ring's middle radius, half its wire
@@ -70,12 +69,6 @@ def _mantle():
     return Level(lambda a_, v: hauberk.mantle_at(a_, np.interp(a_, a, lo) + np.interp(a_, a, hi - lo) * v / high), -.02, high * 1.1), a, lo, hi, high
 
 
-@lru_cache(None)
-def _coif():
-    t = Wrap(body().cloud(["Body_Head"]), [[0, .012, 1.775], [0, .012, 1.53]], hull=True, soft=(.008, .10))
-    return Level(lambda a, v: t.at(np.clip(1.775 - v, 0, t.len), a, .005), 1.44, 1.762)
-
-
 def coat(p):
     return _coat().rings(angle(p), p[:, 2])
 
@@ -87,10 +80,6 @@ def mantle(p):
     return level.rings(b, (up - l) / (h - l) * high)
 
 
-def coif(p):
-    return _coif().rings(angle(p, .012), p[:, 2])
-
-
 def knee(p):
     return rings(np.abs(p[:, 0]) - .124, p[:, 2] + .3 * (np.abs(p[:, 0]) - .124) ** 2 / .05, lambda z: np.ones(np.shape(z)))
 
@@ -99,8 +88,6 @@ def on(p, piece):
     """The rings at points of a piece's mail."""
     if piece == "breeches":
         return knee(p)
-    if piece == "cowl":
-        return coif(p)
     a, up, r, lo = hauberk.seen(p)
     over = (np.abs(r - np.linalg.norm(hauberk.mantle_at(a, up) - hauberk.MID, axis=-1)) < .0035) & (up > lo - .02) & (p[:, 2] > 1.33)
     return tuple(np.where(over, x, y) for x, y in zip(mantle(p), coat(p)))

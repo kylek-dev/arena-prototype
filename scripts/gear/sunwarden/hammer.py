@@ -13,7 +13,7 @@ from kitpose import G2B, REPO, Kit, accessor, read_glb
 from PIL import Image
 from scipy.spatial import cKDTree
 
-PIECES = "tunic breeches hauberk girdle pauldrons cowl".split()
+PIECES = "tunic breeches hauberk girdle pauldrons brow".split()
 
 
 def hung(tilt, lean, roll, *grip):
