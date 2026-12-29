@@ -2166,6 +2166,9 @@ pub(crate) const REGIONS: [(&str, &str); 13] = [
 /// The region `hair` of a `skin`: whichever hair and beard the kit wears.
 /// Only [`SkinPattern::Slag`] has a look for it.
 pub(crate) const HAIR: u16 = 1 << REGIONS.len();
+/// The region `armor` of a `skin`: every piece of armor worn but the
+/// helmet, which would otherwise hide what lies on the body under it.
+pub(crate) const ARMOR: u16 = HAIR << 1;
 /// What the kits' nodes and meshes of hair begin with ...
 const HAIR_NODES: [&str; 2] = ["Hair_", "Beard_"];
 /// ... and those among them that only shade the skin: painted on it with a
@@ -2209,6 +2212,9 @@ const REGION_GROUPS: [(&str, &[&str]); 4] = [
 pub(crate) fn region_bits(name: &str) -> Option<u16> {
     if name == "hair" {
         return Some(HAIR);
+    }
+    if name == "armor" {
+        return Some(ARMOR);
     }
     if let Some(i) = REGIONS.iter().position(|(id, _)| *id == name) {
         return Some(1 << i);
@@ -2302,7 +2308,8 @@ impl SkinFrom {
 #[serde(deny_unknown_fields)]
 pub(crate) struct SkinFile {
     /// The body regions it lies on: [`REGIONS`]' names, or `arms`, `legs`,
-    /// `torso` and `body` (all but the head); for `slag` also `hair`.
+    /// `torso` and `body` (all but the head); `armor`, what is worn over
+    /// them; for `slag` also `hair`.
     pub regions: Vec<String>,
     #[serde(default)]
     pub pattern: SkinPattern,
@@ -2329,6 +2336,10 @@ pub(crate) struct SkinFile {
     /// 0 (matt) to 1 (glossy, near metallic).
     #[serde(default = "skin_gloss")]
     pub gloss: f32,
+    /// How much pale dust lies in its cracks and on it, 0 to 1: dry stone
+    /// that stays light in the shade and from afar (not for `slag`).
+    #[serde(default)]
+    pub dust: f32,
     /// How bright its wet edge glows: cracks, veins, the crawling front.
     #[serde(default = "skin_glow")]
     pub glow: f32,
@@ -2399,6 +2410,7 @@ pub(crate) struct Skin {
     pub opacity: f32,
     pub scale: f32,
     pub gloss: f32,
+    pub dust: f32,
     pub glow: f32,
     pub pulse: [f32; 2],
     pub lift: f32,
@@ -2429,6 +2441,7 @@ impl SkinFile {
             opacity: self.opacity,
             scale: self.scale,
             gloss: self.gloss,
+            dust: self.dust,
             glow: self.glow,
             pulse: self.pulse,
             lift: self.lift,
@@ -2458,7 +2471,7 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
                 .iter()
                 .map(|(id, _)| *id)
                 .chain(REGION_GROUPS.iter().map(|(id, _)| *id))
-                .chain(["hair"])
+                .chain(["armor", "hair"])
                 .collect();
             errors.push(format!(
                 "{PATH}: `{at}.regions` `{name}` is not a body region; one of {}",
@@ -2487,6 +2500,7 @@ fn check_skin(at: &str, skin: &SkinFile, aura: bool, errors: &mut Vec<String>) {
     range(errors, &format!("{at}.opacity"), skin.opacity, 0.0, 1.0);
     range(errors, &format!("{at}.scale"), skin.scale, 0.5, 60.0);
     range(errors, &format!("{at}.gloss"), skin.gloss, 0.0, 1.0);
+    range(errors, &format!("{at}.dust"), skin.dust, 0.0, 1.0);
     range(
         errors,
         &format!("{at}.glow"),

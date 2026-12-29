@@ -43,10 +43,10 @@ use bevy::{
 
 use super::{
     flames::Burning,
-    fx_data::{Flames, HAIR, REGIONS, Skin, SkinPattern, hair_covered},
+    fx_data::{ARMOR, Flames, HAIR, REGIONS, Skin, SkinPattern, hair_covered},
     registry::Registry,
 };
-use crate::{FighterVisual, Practice};
+use crate::{FighterVisual, Practice, worn_gear};
 
 /// Skins drawn at once on one body.
 pub(crate) const MAX_SKINS: usize = 2;
@@ -75,7 +75,7 @@ impl SkinUniform {
             deep: skin.deep.extend(skin.gloss),
             edge: skin.edge.extend(skin.glow),
             shape: Vec4::new(skin.cover, skin.scale, skin.lift, skin.pattern.id()),
-            moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), 0.0),
+            moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), skin.dust),
             origin: Vec3::from(point).extend(reach),
             hot: skin.hot.extend(0.0),
         }
@@ -355,8 +355,19 @@ pub(crate) fn borne(
 
 /// Which of [`REGIONS`] `part` lies in, as a bit: by its own name or a
 /// near ancestor's (a kit's region node, or one of its primitives); hair is
-/// [`HAIR`].
-fn region_of(part: Entity, names: &Query<&Name>, parents: &Query<&ChildOf>) -> Option<u16> {
+/// [`HAIR`], and a piece of armor below the head [`ARMOR`].
+fn region_of(
+    part: Entity,
+    names: &Query<&Name>,
+    parents: &Query<&ChildOf>,
+    armor: &Query<&worn_gear::Worn>,
+) -> Option<u16> {
+    let piece = parents
+        .iter_ancestors(part)
+        .find_map(|over| armor.get(over).ok());
+    if let Some(piece) = piece {
+        return (piece.slot() != worn_gear::Slot::Head).then_some(ARMOR);
+    }
     let mut at = part;
     for _ in 0..REGION_DEPTH {
         if let Ok(name) = names.get(at) {
@@ -429,6 +440,7 @@ pub(crate) fn warm(
     parts: Query<(Part, &InheritedVisibility), With<MeshMaterial3d<StandardMaterial>>>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
+    armor: Query<&worn_gear::Worn>,
     alive: Query<(), With<WarmTwin>>,
 ) {
     let warmth = &mut *warmth;
@@ -462,7 +474,7 @@ pub(crate) fn warm(
         let Ok((of, seen)) = parts.get(part) else {
             continue;
         };
-        let region = region_of(part, &names, &parents).filter(|bit| regions & bit != 0);
+        let region = region_of(part, &names, &parents, &armor).filter(|bit| regions & bit != 0);
         let Some(region) = region.filter(|_| seen.get()) else {
             continue;
         };
@@ -517,6 +529,7 @@ pub(crate) fn wear(
     seen: Query<&InheritedVisibility>,
     names: Query<&Name>,
     parents: Query<&ChildOf>,
+    armor: Query<&worn_gear::Worn>,
     mut twins: Query<
         (Entity, &mut MeshTag, &mut Mesh3d),
         (With<SkinTwin>, Without<MeshMaterial3d<StandardMaterial>>),
@@ -620,7 +633,7 @@ pub(crate) fn wear(
             let Ok(of) = parts.get(part) else {
                 continue;
             };
-            let region = region_of(part, &names, &parents);
+            let region = region_of(part, &names, &parents, &armor);
             let Some(region) = region.filter(|bit| worn.skin.regions & bit != 0) else {
                 continue;
             };
@@ -911,6 +924,39 @@ mod tests {
         for skin in [tithe, coagulant] {
             assert!(skin.spread > 0.0 && skin.fade > 0.0);
         }
+    }
+
+    /// What is worn hides the body: a skin that names `armor` lies on that
+    /// too, all but the helmet, and one that does not leaves it alone.
+    #[test]
+    fn grit_lies_over_the_armor_and_other_skins_do_not() {
+        use worn_gear::{Slot, Worn};
+        let mut practice = round();
+        bear(&mut practice, 0, &["grit"]);
+        bear(&mut practice, 1, &["coagulant_skin"]);
+        let mut app = app(practice);
+        app.init_resource::<Assets<StandardMaterial>>();
+        let mut pieces = Vec::new();
+        for actor in [0, 1] {
+            let parts = body(&mut app, actor);
+            let world = app.world_mut();
+            let kit = world.get::<ChildOf>(parts["Body_Chest"]).unwrap().parent();
+            let kit = world.get::<ChildOf>(kit).unwrap().parent();
+            let material = world.resource_mut::<Assets<StandardMaterial>>();
+            let material = material.into_inner().add(StandardMaterial::default());
+            for slot in [Slot::Chest, Slot::Head] {
+                let piece = world.spawn((Worn::on(kit, slot), ChildOf(kit))).id();
+                let node = world.spawn((Name::new("Gear"), ChildOf(piece))).id();
+                let mesh = (Mesh3d(Handle::default()), MeshMaterial3d(material.clone()));
+                pieces.push(world.spawn((mesh, ChildOf(node))).id());
+            }
+        }
+        step(&mut app, 0.2);
+        let covered: Vec<bool> = pieces
+            .into_iter()
+            .map(|piece| twin_of(&mut app, piece).is_some())
+            .collect();
+        assert_eq!(covered, [true, false, false, false]);
     }
 
     #[test]

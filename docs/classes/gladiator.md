@@ -50,10 +50,10 @@ as the pilot (2026-12-13). What is implemented:
   approved by the user that day). Crowd-Pleaser on a stunned target, Guardbreaker
   on a shield and Pommel Crack on a cast show more, and only then
   ([ADR 0219](../decisions/0219-a-blow-shows-what-else-it-did.md)). The other
-  7 followed the same day and wait for the user's look: petals and jumping
+  7 followed and were approved the same day: petals and jumping
   dust for Roar of the Stands, sand in the eyes, a half circle of broken
-  floor before Champion's Guard, a cracked stone crust for Grit, spilled
-  wine and steam for Victor's Draught, burst irons for Unchained, and a
+  floor before Champion's Guard, a pale stone crust for Grit, a raised
+  cup and steam for Victor's Draught, burst irons for Unchained, and a
   greatsword hung over the one challenged.
   The clips are placeholders: strikes and swings play the kits' unarmed
   Attack at 1.3×, shouts and stances the Cast gesture. Pending human review.
@@ -319,7 +319,8 @@ what plays.
 - **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
-- **Effects:** 6 s guard stance, visible as a half circle of broken floor in front: weapon
+- **Effects:** 6 s guard stance; the floor breaks in a half circle before the Gladiator and
+  sparks fly off the blade on the guarded side: weapon
   blows and melee abilities from enemies in front (180°) are parried and
   deal no damage; all other damage taken is reduced by 30%. Each parry
   grants 10 Momentum.

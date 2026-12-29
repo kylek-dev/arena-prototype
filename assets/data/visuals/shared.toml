@@ -104,7 +104,8 @@
 # as the aura begins and crumbles off as it ends. Only `regions` is needed:
 #   regions    the body regions it lies on: head, neck, chest, abdomen,
 #              shoulders, upper_arms, forearms, hands, knees, calves, shins,
-#              feet, trunks; or arms, legs, torso, body (all but the head).
+#              feet, trunks; or arms, legs, torso, body (all but the head);
+#              and armor, what is worn over them but the helmet.
 #   pattern    "slag" (the skin burnt to black broken rock over fire that
 #              drifts and breathes in its cracks: a burning front, a flare
 #              where each enemy hit falls, cooling from the feet before the
@@ -119,8 +120,9 @@
 #              obsidian-1, core).
 #   cover      how much of its regions it covers, 0 to 1 (1); opacity, how
 #              solid where it does (0.95); scale, plates or veins a metre
-#              (9); gloss, 0 matt to 1 near metallic (0.6); glow, the wet
-#              edge's brightness (1.5); pulse, [depth 0 to 1, beats a
+#              (9); gloss, 0 matt to 1 near metallic (0.6); dust, pale dust in
+#              its cracks and on it, light in the shade (0, not for slag);
+#              glow, the wet edge's brightness (1.5); pulse, [depth 0 to 1, beats a
 #              second] of a heartbeat running out over it ([0.4, 1.0]);
 #              lift, metres off the skin (0.004).
 #   from       where it starts crawling from: "chest" (default), "feet",

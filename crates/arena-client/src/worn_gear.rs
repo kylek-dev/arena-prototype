@@ -235,6 +235,24 @@ pub(crate) struct Worn {
     covers: Covers,
 }
 
+impl Worn {
+    pub(crate) fn slot(&self) -> Slot {
+        self.piece.slot
+    }
+
+    /// A piece already on `kit`.
+    #[cfg(test)]
+    pub(crate) fn on(kit: Entity, slot: Slot) -> Self {
+        let set = SETS[0].0;
+        Self {
+            kit,
+            piece: Piece { set, slot },
+            state: Fit::On,
+            covers: Covers::default(),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Fit {
     Loading,

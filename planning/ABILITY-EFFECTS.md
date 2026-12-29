@@ -50,8 +50,9 @@ Decapitate and Serrated Draw once it is in main; do not make it twice.
 ## Gladiator
 
 Built 2026-12-28 as the last column says (`assets/data/visuals/gladiator/`).
-The user approved the first 12, looks and sounds, the same day; the last
-seven, from Roar of the Stands on, wait for the user's look. "Draws today"
+The user approved all 19, looks and sounds, the same day, and asked for
+changes to Champion's Guard, Grit and Victor's Draught; those are built and
+wait for the user's look. "Draws today"
 is what each drew before.
 
 | Ability | Does | Draws today | Should show |
@@ -70,9 +71,9 @@ is what each drew before.
 | Guardbreaker | breaks shields, purges, 1,800 | swept arc 140° overhead | the shield itself shatters off the victim in plates; a dull thud when there is none |
 | Roar of the Stands | 12 s: +20% damage, Momentum gains doubled, Vaulting Strike's landing hurts | gold burst; 12 motes round the body | the stands stamping: dust and grit jump off the floor round the feet on each beat, petals thrown down |
 | Fistful of Sand | enemy within 5 m incapacitated (blinded) 3 s, broken by damage | an orb thrown; 6 motes at the face | a ragged spray of grit from hand to eyes; it cakes the face and runs down it until the blindness ends |
-| Champion's Guard | 6 s: parries weapon blows from the front 180°, other damage -30%, +10 Momentum a parry | two glints circling the chest | a half circle of floor broken in front, where it guards and nowhere else; steel on steel at each parry |
-| Grit | 6 s: damage taken -30%, +5 Momentum a hit taken | 4 grey motes | feet set; stone and dirt caked on the body in a cracked crust, shedding, broken off at the end |
-| Victor's Draught | heals 2,100, then 262 a second for 8 s | gold burst; 3 rising motes | wine drunk and spilled, the cup broken on the floor; steam off the shoulders with each second's healing |
+| Champion's Guard | 6 s: parries weapon blows from the front 180°, other damage -30%, +10 Momentum a parry | two glints circling the chest | a half circle of floor broken in front, left where it broke; sparks off the blade on the side it guards, turning with it; steel on steel, seen and heard, at each parry |
+| Grit | 6 s: damage taken -30%, +5 Momentum a hit taken | 4 grey motes | feet set; pale grey stone caked on body and armor in a cracked crust, lighter than the floor, shedding, broken off at the end |
+| Victor's Draught | heals 2,100, then 262 a second for 8 s | gold burst; 3 rising motes | a gilt cup raised overhead and emptied, pale ale splashing, the cup broken on the floor; a gust of steam with each second's healing; nothing red |
 | Unchained | removes roots and slows, immune to them and +30% speed for 5 s | 5 pale motes at the feet | irons burst off the ankles and are left lying; dust kicked off the heels while it runs free |
 | Champion's Challenge | enemy within 20 m deals -30% to all but the Gladiator for 6 s; its hits on them give +5 Momentum | an ember mark turning over the head | a gauntlet thrown at its feet, a greatsword hung point down over its head for as long as it is called out |
 

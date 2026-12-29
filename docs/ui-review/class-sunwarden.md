@@ -5,7 +5,7 @@
 - the hammer: straighter and 12 cm higher, its haft standing over the head;
 - the nine item pictures at the mirror.
 
-2026-12-28: **pending the user's look:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Check, from the normal camera:
+2026-12-28: **approved by the user:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Not yet seen in a match or in both browser builds. What was shown:
 
 - **Chainbite:** a thin, hot chain snapped at the throat and gone in under half a second. Light breaks out of the mouth and hands only when it stops a cast.
 - **Shackle Wrap:** a heavy, dark chain to the weapon hand; it stays wound on the forearm, two loops hanging, for the 2.5 s, and follows the hand as it moves.

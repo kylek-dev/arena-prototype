@@ -183,13 +183,22 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
     // nowhere behind; each parry has its burst.
     assert!(lasts("champions_guard").iter().all(|e| e.offset[2] >= 0.0));
     assert!(fx("champions_guard").impact.is_some());
+    // The floor it breaks stays where it broke; nothing of the floor goes
+    // along with him.
+    let floor = |e: &fx_data::EmitterFile| e.align == fx_data::Align::Ground;
+    let broken = fx("champions_guard").cast.unwrap().flash.unwrap();
+    let broken: Vec<_> = broken.iter().map(|name| &file.emitters[name]).collect();
+    assert!(broken.iter().any(|e| floor(e)));
+    assert!(broken.iter().all(|e| e.pin));
+    assert!(!lasts("champions_guard").iter().any(|e| floor(e)));
     // Fistful of Sand flies, and stays about the eyes.
     let sand = lasts("fistful_of_sand");
     assert!(fx("fistful_of_sand").projectile.is_some());
     assert!(sand.iter().all(|e| e.at == fx_data::At::Head));
     // Grit is worn; Champion's Challenge hangs over the one called out.
     lasts("grit");
-    assert!(fx("grit").skin.is_some());
+    let crust = fx("grit").skin.unwrap();
+    assert!(crust.regions.iter().any(|r| r == "armor") && crust.dust > 0.5);
     let called = lasts("champions_challenge");
     let over = |e: &&fx_data::EmitterFile| e.at == fx_data::At::Head && e.offset[1] >= 0.3;
     assert!(called.iter().all(over));
@@ -204,6 +213,16 @@ fn the_gladiators_signature_looks_have_the_parts_its_kit_file_describes() {
     // Victor's Draught shows again with each second's healing.
     lasts("victors_draught");
     assert!(impact("victors_draught").periodic > 0.0);
+    // A drink, not a wound: nothing of it is red.
+    let draught = fx("victors_draught");
+    assert!(emitters_of(&draught).iter().all(|name| {
+        let e = &file.emitters[name];
+        !e.color
+            .iter()
+            .chain([&e.hot])
+            .any(|c| c.starts_with("ember-"))
+    }));
+    assert!(!draught.skin.unwrap().color.starts_with("ember-"));
 }
 
 #[test]

@@ -37,7 +37,8 @@ struct Skin {
     // How much it covers, its grain a metre, how far it stands off (m),
     // its pattern.
     shape: vec4<f32>,
-    // The heartbeat's depth and beats a second; z: 1 on hair.
+    // The heartbeat's depth and beats a second; z: 1 on hair; w: the pale
+    // dust in its cracks and on it.
     moves: vec4<f32>,
     // Where it crawls out from (rest pose, m); w: the farthest it reaches.
     origin: vec4<f32>,
@@ -750,8 +751,11 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     );
     // Metal takes its colour into what it reflects; the coat does not.
     let tint = mix(skin.color.rgb * 2.2, vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.6))), 0.35) + vec3<f32>(0.05);
-    let ambient = 0.18 + 0.12 * up;
-    let surface = albedo * (ambient * open + 0.6 * lit * mix(0.5, 1.0, open))
+    // Dust fills the cracks, and is lighter than the floor in shade and sun.
+    let dust = skin.moves.w;
+    open = mix(open, 1.0, 0.8 * dust);
+    let ambient = 0.18 + 0.12 * up + 0.4 * dust;
+    let surface = albedo * (ambient * open + (0.6 + 0.5 * dust) * lit * mix(0.5, 1.0, open))
         + vec3<f32>(1.0, 0.97, 0.95) * coat * open
         + tint * metal * open
         + sky * rim * gloss * open * sheen * (1.0 + fresh)
