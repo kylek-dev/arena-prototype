@@ -120,6 +120,10 @@ is what each drew before.
 
 ## Riftcaller
 
+2026-12-29: every layer that turned with the camera is rebuilt to stand in the world
+([ADR 0221](../docs/decisions/0221-effects-stand-in-the-world.md)); looks, times, colors and sizes are
+meant to be the same. Rips stand, bent air and fire are round, glass flies. Pending the user's look.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Rift Bolt | 2,100; +15 Flux | projectile 2×ribbon-energy/ribbon-fire; impact 1×ribbon-fire; impact rift-cut | keep: approved kit; the tears are the class's matter, not blades |

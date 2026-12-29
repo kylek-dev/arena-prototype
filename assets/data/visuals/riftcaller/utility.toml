@@ -261,17 +261,18 @@ crumble = true
 tilt = 13.0
 
 [emitters.pa-cut]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "chest"
 offset = [0.0, -0.1, -0.3]
-align = "upright"
 life = [0.14, 0.14]
 size = [2.2, 2.0, 1.4]
 color = ["sky-5"]
 hot = "white"
 brightness = [7.0, 3.0, 0.0]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.pa-slivers]
 kind = "particles"
@@ -314,7 +315,6 @@ kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "from"
 offset = [0.0, -0.05, 0.0]
 life = [0.4, 0.4]
@@ -327,13 +327,14 @@ alpha = [1.0]
 dissolve = [0.2, 0.36, 0.6, 1.0]
 edge = 2.0
 noise_scale = 1.1
+copies = 3
+far = true
 
 [emitters.cs-from-plate-one]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "from"
 offset = [0.0, 0.0, 0.0]
 life = [0.42, 0.42]
@@ -349,13 +350,14 @@ scale = [0.8, 1.9, 0.6]
 edge = 0.4
 dissolve = [0.25, 0.3, 0.5, 0.9]
 noise_scale = 1.8
+copies = 3
+far = true
 
 [emitters.cs-from-plate-two]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "from"
 offset = [0.0, 0.0, 0.0]
 life = [0.42, 0.42]
@@ -371,25 +373,39 @@ scale = [0.75, 1.4, 0.6]
 edge = 0.4
 dissolve = [0.3, 0.36, 0.55, 0.9]
 noise_scale = 1.8
+copies = 3
+far = true
 
 [emitters.cs-from-break]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 blend = "alpha"
 at = "from"
-life = [0.5, 0.5]
-size = [1.8, 3.4]
 color = ["night-3"]
 hot = "sky-6"
-brightness = [1.4, 0.8]
-alpha = [1.0, 0.8, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 30
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.375, 0.675]
+speed = [3.0, 9.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.32, 0.32, 0.26]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 [emitters.cs-to-tear]
 kind = "mesh"
 mesh = "pane"
 sprite = "smoke"
 blend = "alpha"
-orient = "camera"
 at = "to"
 offset = [0.0, -0.05, 0.0]
 life = [0.4, 0.4]
@@ -402,13 +418,14 @@ alpha = [1.0]
 dissolve = [0.2, 0.36, 0.6, 1.0]
 edge = 2.0
 noise_scale = 1.1
+copies = 3
+far = true
 
 [emitters.cs-to-plate-one]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "to"
 offset = [0.0, 0.0, 0.0]
 life = [0.42, 0.42]
@@ -424,13 +441,14 @@ scale = [0.8, 1.9, 0.6]
 edge = 0.4
 dissolve = [0.25, 0.3, 0.5, 0.9]
 noise_scale = 1.8
+copies = 3
+far = true
 
 [emitters.cs-to-plate-two]
 kind = "mesh"
 mesh = "pane"
 sprite = "shard"
 blend = "alpha"
-orient = "camera"
 at = "to"
 offset = [0.0, 0.0, 0.0]
 life = [0.42, 0.42]
@@ -446,18 +464,33 @@ scale = [0.75, 1.4, 0.6]
 edge = 0.4
 dissolve = [0.3, 0.36, 0.55, 0.9]
 noise_scale = 1.8
+copies = 3
+far = true
 
 [emitters.cs-to-break]
-kind = "sprite"
-sprite = "shatter"
+kind = "particles"
+mesh = "sliver"
+sprite = "rough-glass"
 blend = "alpha"
 at = "to"
-life = [0.5, 0.5]
-size = [1.8, 3.4]
 color = ["night-3"]
 hot = "sky-6"
-brightness = [1.4, 0.8]
-alpha = [1.0, 0.8, 0.0]
+brightness = [1.7, 1.3]
+alpha = [1.0, 1.0, 1.0, 0.0]
+solid = true
+facet = 1.0
+burst = 30
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.375, 0.675]
+speed = [3.0, 9.0]
+drag = 2.6
+gravity = 5.0
+spin = [-11.0, 11.0]
+size = [0.32, 0.32, 0.26]
+size_jitter = 0.55
+scale = [1.0, 1.0, 1.0]
 
 # Grit and splinters pulled along between them.
 [emitters.cs-grit]
@@ -467,17 +500,18 @@ blend = "alpha"
 shape = "line"
 direction = "path"
 cone = 10.0
-burst = 16
+burst = 33
 life = [0.3, 0.6]
 speed = [2.0, 6.0]
 drag = 3.5
 spin = [-0.5, 0.5]
-size = [0.35, 0.8, 1.0]
+size = [0.22, 0.5, 0.62]
 size_jitter = 0.4
 color = ["stone-2", "stone-4"]
 hot = "sky-6"
 wash = 0.15
 alpha = [0.0, 0.45, 0.2, 0.0]
+radius = 0.22
 
 [emitters.cs-splinters]
 kind = "particles"
@@ -611,16 +645,17 @@ noise_scale = 2.4
 # clear. Nothing bends the view: a player stands in it and must see out.
 
 [emitters.bh-flick]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
-align = "upright"
 life = [0.2, 0.2]
 size = [1.8, 1.3]
 color = ["sky-4"]
 hot = "white"
 brightness = [8.0, 0.0]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.bh-flick-light]
 kind = "light"

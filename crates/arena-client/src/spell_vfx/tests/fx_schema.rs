@@ -23,8 +23,8 @@ fn unknown_keys_are_refused_in_every_new_table() {
     // An emitter, a look, a moment and the assets each refuse a key they
     // do not know, naming it.
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"",
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nglitter = 2",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nglitter = 2",
     );
     mentions(&errors, &["glitter"]);
     let errors = refused(
@@ -49,7 +49,7 @@ fn unknown_keys_are_refused_in_every_new_table() {
     );
     mentions(&errors, &["stealth"]);
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"",
         "[emitters.rb-palm-core]\nkind = \"strand\"",
     );
     mentions(&errors, &["strand"]);
@@ -60,24 +60,24 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
     let cases: [(&str, &str, &[&str]); 9] = [
         // A size curve of more than four keys, a negative size.
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.3, 0.65, 0.7, 0.8, 0.9]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
             &["rb-palm-core", "size"],
         ),
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [-0.3, 0.65]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [-0.3, 0.65]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
             &["rb-palm-core", "size"],
         ),
         // Brightness past the HDR ceiling, an alpha past 1, a dissolve past 1.
         (
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
-            "size = [0.08, 0.2, 0.36]\nspin = [2.5, 2.5]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [2.0, 4.0, 7.0]",
+            "size = [0.08, 0.2, 0.36]\ncolor = [\"gold-2\"]\nhot = \"gold-5\"\nbrightness = [1.6, 99.0]",
             &["rb-palm-core", "brightness"],
         ),
         (
-            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.62]",
-            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [1.5]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.0, 0.5, 0.0]",
+            "color = [\"night-1\"]\nhot = \"night-3\"\nalpha = [0.0, 1.5, 0.0]",
             &["ew-dark", "alpha"],
         ),
         (
@@ -103,8 +103,8 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
         ),
         // A flipbook of three cells.
         (
-            "frames = 4\nfps = 16",
-            "frames = 3\nfps = 16",
+            "align = \"velocity\"\nfps = 26\nsize = [0.18, 0.36, 0.2]",
+            "align = \"velocity\"\nframes = 3\nfps = 26\nsize = [0.18, 0.36, 0.2]",
             &["rb-palm-fire", "frames"],
         ),
     ];
@@ -126,8 +126,8 @@ fn numbers_out_of_range_are_refused_naming_the_field() {
 fn missing_textures_shapes_emitters_and_swatches_are_refused() {
     // A sprite no layer of the texture holds: a missing texture.
     let errors = refused(
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"flash\"",
-        "[emitters.rb-palm-core]\nkind = \"sprite\"\nsprite = \"lens-flare\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nmesh = \"shell\"\nround = true\nsprite = \"flash\"",
+        "[emitters.rb-palm-core]\nkind = \"mesh\"\nmesh = \"shell\"\nround = true\nsprite = \"lens-flare\"",
     );
     mentions(&errors, &["rb-palm-core", "lens-flare"]);
     // A layer list that does not start with the noise, a repeated layer.
@@ -261,7 +261,7 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_850_000 && glb.len() < 300_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 350_000);
 }
 
 #[test]

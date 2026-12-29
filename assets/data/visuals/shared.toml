@@ -411,6 +411,18 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               behind it, so its colour holds on the pale floor. `wash`,
 #               0 to 1: `hot` falls on a painted one (smoke) as light.
 #   solid       a closed mesh (a stone): faces turned from the eye are left out
+#   round       a `shell` (only it) wears its sprite as a ball is seen, its
+#               middle to the eye, so it looks the same from every side while
+#               the noise that bends, bites and dissolves it stays on the
+#               ball (ADR 0221): the bend of the air, a hole, a glow, a body
+#               of fire or smoke. `scale = [0.5, 0.5, 0.5]` makes `size` its
+#               width. Of particles, each is a ball that flies; with `align =
+#               "velocity"` and `stretch` it is longer the way it goes.
+#   far         only the side of a mesh beyond its own middle shows, so what
+#               stands round a body never hides it
+#   copies      1 to 6 of a mesh, evenly round its point
+#   planes      0 to 3: a ribbon is that many sheets crossed along its line
+#               that stand in the world, not one strip turned to the eye
 #   nearer      0 to 1 metres a sprite or particle that faces the eye stands
 #               nearer to it than its place, so it covers the body it is on
 #   facet       0 to 1, for a mesh: its faces catch one fixed light, so
@@ -445,7 +457,12 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               "along": a particle lying on the floor the way it moves.
 #   mesh        "cut" (ADR 0221): three sheets crossed along one line, its
 #               right turned by `tilt`; with `pin`, the flash of an edge
-#               that stands in the world.
+#               that stands in the world. "rift": two upright sheets
+#               crossed, 1 m square, a rip that stands: the first lies across
+#               the way it faces, and `scale = [1, 1, 0.6]` narrows the other.
+#               "maw": teeth of glass on a ball, pointing in. Particles may
+#               name one too: "sliver", a splinter of glass, tumbles as it
+#               flies (`spin`, `scale`, `solid`, `facet`).
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`

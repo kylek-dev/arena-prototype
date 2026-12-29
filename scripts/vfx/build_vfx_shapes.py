@@ -41,6 +41,9 @@ Frames and conventions
     splinters   nine slivers hanging in a circle of 1 m: U across, V along each
     chunk       one lump of glass about 1 m long: a tile a metre on each face
     broken_ring slabs of a ring kicked up, some missing: U around, V inner -> outer
+    rift        two crossed upright sheets, 1 by 1: U across, V up
+    sliver      one splinter of glass 1 m long about its middle: a tile a metre
+    maw         teeth of glass on a ball of 1 m, pointing in: a tile a metre
     cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
@@ -735,6 +738,60 @@ def cut():
     return Facets(faces)
 
 
+def rift():
+    """Two upright sheets through one line, square to each other: a rip in the air
+    whose first sheet lies across the way it was made (Z) and whose second is what
+    shows of it from the side."""
+    faces = []
+    for ax, az in ((1.0, 0.0), (0.0, 1.0)):
+        rows = [[(ax * u, y, az * u) for u in (-0.5, 0.5)] for y in (-0.5, 0.5)]
+        uvs = [[(u, v) for u in (0.0, 1.0)] for v in (1.0, 0.0)]
+        faces += lattice(rows, uvs, closed=False)
+    return Facets(faces)
+
+
+def spike(top, low, belt, rng):
+    """A solid from `top` to `low` round the points of `belt`."""
+    middle = (Vector(top) + Vector(low)) / 2
+    faces = []
+    for p, q in zip(belt, belt[1:] + belt[:1]):
+        for end in (top, low):
+            ps = [Vector(p), Vector(q), Vector(end)]
+            normal = (ps[1] - ps[0]).cross(ps[2] - ps[0])
+            if normal.dot(sum(ps, Vector()) / 3 - middle) < 0:
+                ps.reverse()
+                normal = -normal
+            faces.append(list(zip([tuple(v) for v in ps], flat_uv(ps, normal, (rng.random(), rng.random())))))
+    return faces
+
+
+def sliver():
+    rng = random.Random(SEED + 31)
+    belt = [(-0.17, -0.10, 0.012), (0.02, 0.06, 0.05), (0.15, 0.13, -0.01), (0.01, -0.05, -0.045)]
+    return Facets(spike((0.05, 0.5, 0.0), (-0.03, -0.5, 0.01), belt, rng))
+
+
+def maw():
+    rng = random.Random(SEED + 32)
+    faces, count = [], 34
+    for k in range(count):
+        y = 1.0 - 2.0 * (k + 0.5) / count + rng.uniform(-0.03, 0.03)
+        turn = k * 2.399963 + rng.uniform(-0.25, 0.25)
+        ring = math.sqrt(max(0.0, 1.0 - y * y))
+        out = Vector((ring * math.sin(turn), y, -ring * math.cos(turn)))
+        side = out.cross(Vector((0, 1, 0))).normalized()
+        up = side.cross(out)
+        roll = rng.uniform(-0.9, 0.9)
+        side, up = side * math.cos(roll) + up * math.sin(roll), up * math.cos(roll) - side * math.sin(roll)
+        root = out * rng.uniform(0.98, 1.12)
+        point = root - out * rng.uniform(0.22, 0.5) + up * rng.uniform(-0.34, 0.34)
+        wide, thick = rng.uniform(0.05, 0.10), rng.uniform(0.14, 0.26)
+        neck = root - out * 0.08
+        belt = [neck + side * wide, neck + up * thick, neck - side * wide * 0.7, neck - up * thick * 0.8]
+        faces += spike(point, root + out * 0.05, belt, rng)
+    return Facets(faces)
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -760,6 +817,9 @@ SHAPES = {
     "pour": pour,
     "mat": mat,
     "cut": cut,
+    "rift": rift,
+    "sliver": sliver,
+    "maw": maw,
 }
 
 

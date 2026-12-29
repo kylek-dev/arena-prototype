@@ -129,7 +129,7 @@ fn the_pool_never_grows_and_drops_its_oldest_when_full() {
     assert!(fx.particles().all(|p| !first.contains(&p.seed)));
     assert_eq!(fx.capacity(), before);
     // Sprites and meshes past their caps a frame are skipped.
-    let sprites = [emitter("rb-palm-core")];
+    let sprites = [emitter("sr-floor")];
     let meshes = [emitter("sr-seams")];
     for unit in 0..10 {
         fx.run(registry(), &sprites, &ctx(unit), (0.0, 0.1), Run::Lasting);
@@ -147,7 +147,7 @@ fn steady_play_reuses_its_buffers() {
         emitter("sr-fire"),
         emitter("sr-embers"),
         emitter("sr-seams"),
-        emitter("rb-palm-core"),
+        emitter("sr-floor"),
     ];
     let shapes = Shapes::with(
         ShapeName::Beam,
@@ -249,6 +249,7 @@ fn a_crumbling_mesh_breaks_along_its_faces() {
     let shown = |crumble: bool, dissolve: f32| {
         let mut e = registry().emitters()[usize::from(emitter("is-snap-one"))];
         (e.crumble, e.dissolve) = (crumble, crate::spell_vfx::fx_data::Curve::new(&[dissolve]));
+        (e.copies, e.far) = (1, false);
         let mut out = FxGeometry::default();
         mesh_effect(&mut out, &e, &still(), &shape, &view(), 0.0);
         assert_eq!(out.positions.len(), out.hots.len());
@@ -411,7 +412,7 @@ fn cost_at_the_caps() {
         emitter("ab-pall"),
         emitter("fl-wake"),
     ];
-    let sprites = [emitter("rb-palm-core"), emitter("te-bend")];
+    let sprites = [emitter("sr-floor"), emitter("br-floor")];
     let meshes = [emitter("sr-seams")];
     let shape = Shape {
         // The beam's size: 256 triangles.

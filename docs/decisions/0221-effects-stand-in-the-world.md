@@ -8,7 +8,7 @@ The user, on the Gladiator's and the Sunwarden's new effects: "i also don't like
 
 ## Decision
 
-In the looks of the Gladiator and the Sunwarden nothing may be seen to turn with the camera. The older classes are not held to it. Four ways take the place of the turned picture:
+In the looks of the Gladiator, the Sunwarden and (2026-12-29) the Riftcaller nothing may be seen to turn with the camera. These ways take the place of the turned picture:
 
 | What it is | How it is drawn |
 | --- | --- |
@@ -17,9 +17,14 @@ In the looks of the Gladiator and the Sunwarden nothing may be seen to turn with
 | The flash of an edge, a cut in the air | `mesh = "cut"`: three sheets crossed along one line, with `pin = true`. It is laid across the blow's own line as the blow lands and stays there. It is a line from every side. |
 | A knock | a burst of small, short sparks thrown out from the point, with or without a light |
 | Dust, smoke, steam | many small clouds let go into the world, each under 0.7 m |
+| A rip in the air | `mesh = "rift"`: two upright sheets crossed, the wide one across the way the caster or the blow faces, so it reads from behind the caster and is never seen edge on |
+| The air bent, a black hole, a glow, a body of fire or thick smoke | a ball: `mesh = "shell"` with `round = true`. Its picture is laid on it as a ball is seen, so its outline is the same from every side; the noise that bends and tears it stays on the ball. Particles may be balls too: Sundering Lance's fire is 22 of them flying. A flying ball is written each frame, so it has a coarser grid than the `shell` (12 by 6) and only its half toward the eye |
+| What stands round a body | meshes with `copies` round it and `far = true`: only the side beyond the body shows |
+| A wide streak along a line | a ribbon with `planes = 2`: crossed sheets |
+| Broken glass | particles with `mesh = "sliver"` that tumble and come to rest on the floor |
 | A furrow in the floor | particles with `align = "along"`: flat on the floor, the picture's length the way they move |
 
-Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refuses, in both classes, a single sprite turned to the camera, a mesh with `orient = "camera"`, a flat mesh along a line, a wide ribbon, a facing particle over 0.7 m, and so few facing particles that each is seen as a picture. Each class's list `TURNING` names the layers still to be redone; the test fails when a name on it is no longer needed. The Gladiator's is empty and gone since its looks were redone.
+Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refuses, in these classes, a single sprite turned to the camera, a mesh with `orient = "camera"`, a flat mesh along a line, a wide ribbon without `planes`, a facing particle over 0.7 m, and so few facing particles that each is seen as a picture. Each class's list `TURNING` names the layers still to be redone; the test fails when a name on it is no longer needed. The Gladiator's is empty and gone since its looks were redone.
 
 `arena-proclab --vfx-lab LOOK --camera orbit` (or `orbit-caster`) goes once round the struck unit (or the caster) in two seconds, to see it.
 
@@ -30,6 +35,8 @@ Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refu
 - The side a blow came from is kept in sixteenths of a turn. When the player is not shown who struck, the wound is on the front.
 - Armor is one region, so a burn on the chest ends, with a torn edge and soot, where the sleeves begin (about 0.25 m to the side). A bare arm has none of it either.
 - What is worn on the head is a region of its own, `helmet`: only a burn that goes over the whole body (`sink`) names it, and `hair` with it. A burn on the chest leaves the face and the helmet free.
+- The picture on a ball (`round`) is laid by the eye. Only pictures that are alike all round (a glow, a dark disc, the bend of a glass ball) are used so.
+- A crossed rip seen half way between its sheets shows both, a little apart at its ends.
 - At most two marks lie on one body at once, beside its two aura skins. Each is one more draw for each mesh it lies on.
 - An emitter starts at most 48 particles in one frame, whatever its `burst` says. A thicker cloud is a burst of 48 and a short stream after it (`rate`, `emit_ms`).
 
