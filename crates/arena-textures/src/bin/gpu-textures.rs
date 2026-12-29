@@ -5,11 +5,15 @@
 //! packed for the way, `<image>.ktx2.zst`, which the web server sends as a
 //! zstd encoded response. Copies are kept in `<cache>` by content, so only a
 //! texture that changed is compressed again.
+//!
+//! And the spell effects' stacked PNGs, cut into layers the same two ways:
+//! `vfx/sheets-03.rgba` and `.rgba.zst` (ADR 0222).
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use arena_textures::gpu::{Role, VERSION, compress, plan, sweep};
+use arena_textures::layers;
 
 const PACKING: i32 = 19;
 
@@ -48,6 +52,47 @@ fn copy(image: &Path, role: Role, cache: &Path) -> Result<(u64, u64, bool), Stri
     Ok((raw, sent, cached))
 }
 
+/// Cuts one stack into its layers, each plain and packed; the bytes to
+/// download.
+fn cut(stack: &Path, cache: &Path) -> Result<u64, String> {
+    let error = |e: std::io::Error| format!("{}: {e}", stack.display());
+    let png = std::fs::read(stack).map_err(error)?;
+    let cut = layers::cut(&png).map_err(|e| format!("{}: {e}", stack.display()))?;
+    let work = Mutex::new(cut.into_iter().enumerate());
+    let one = |layer: usize, texels: &[u8]| -> Result<u64, String> {
+        let mut key = DefaultHasher::new();
+        (PACKING, texels).hash(&mut key);
+        let kept = cache.join(format!("{:016x}-{}.rgba.zst", key.finish(), texels.len()));
+        if !kept.is_file() {
+            write(&kept, &zstd::encode_all(texels, PACKING).map_err(error)?)?;
+        }
+        let plain = layers::path(stack, layer);
+        write(&plain, texels)?;
+        let packed = beside(&plain, ".zst");
+        let sent = std::fs::copy(&kept, beside(&packed, ".part")).map_err(error)?;
+        std::fs::rename(beside(&packed, ".part"), &packed).map_err(error)?;
+        Ok(sent)
+    };
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    std::thread::scope(|scope| {
+        let worker = || -> Result<u64, String> {
+            let mut sent = 0;
+            loop {
+                let next = work.lock().map_err(|e| e.to_string())?.next();
+                let Some((layer, texels)) = next else {
+                    return Ok(sent);
+                };
+                sent += one(layer, &texels)?;
+            }
+        };
+        let workers: Vec<_> = (0..threads).map(|_| scope.spawn(worker)).collect();
+        workers.into_iter().try_fold(0, |sent, worker| {
+            let done = worker.join();
+            Ok(sent + done.unwrap_or_else(|_| Err("a worker panicked".into()))?)
+        })
+    })
+}
+
 fn run(root: &Path, cache: &Path) -> Result<(), String> {
     std::fs::create_dir_all(cache).map_err(|e| format!("{}: {e}", cache.display()))?;
     sweep(root)?;
@@ -81,6 +126,16 @@ fn run(root: &Path, cache: &Path) -> Result<(), String> {
         raw / 1_000_000,
         sent / 1_000_000
     );
+    for stack in layers::STACKS.map(|stack| root.join(stack)) {
+        if stack.is_file() {
+            let sent = cut(&stack, cache)?;
+            println!(
+                "{} in layers: {} MB to download",
+                stack.display(),
+                sent / 1_000_000
+            );
+        }
+    }
     Ok(())
 }
 

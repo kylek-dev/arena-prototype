@@ -308,6 +308,10 @@ pub struct Desired {
     lent: [Option<usize>; MAX_FIGHTERS],
     /// Bumped per actor whenever the look it wears changes, so only that fighter re-applies.
     generations: [u64; MAX_FIGHTERS],
+    /// Nobody but the player is on show, so no other body is loaded: on the
+    /// launcher page and on the way into the hub the practice round behind
+    /// is never seen, nor is its opponent behind the character maker.
+    alone: bool,
 }
 
 impl Default for Desired {
@@ -317,6 +321,7 @@ impl Default for Desired {
             specs: std::array::from_fn(|_| None),
             lent: [None; MAX_FIGHTERS],
             generations: [0; MAX_FIGHTERS],
+            alone: false,
         }
     }
 }
@@ -425,6 +430,12 @@ pub struct KitInstance {
     pub ready: bool,
     pub meshes: usize,
     pub applied: Option<u64>,
+    /// Who wears it in a hub world: their slot's id. None in a match or
+    /// practice, where nobody takes another's place.
+    holder: Option<u32>,
+    /// The pictures of the look it is about to wear and that look's
+    /// generation, until they are in.
+    awaited: Option<(u64, Vec<Handle<Image>>)>,
     slot_materials: HashMap<
         String,
         (
@@ -453,9 +464,79 @@ impl KitInstance {
             ready: false,
             meshes: 0,
             applied: None,
+            holder: None,
+            awaited: None,
             slot_materials: HashMap::new(),
         }
     }
+}
+
+/// Whether `actor` is drawn in a kit: nobody in an empty slot, and not a
+/// practice post, which has a wooden figure of its own. Their looks are the
+/// default one, whose body would load for no one to wear.
+fn wears_a_kit(desired: &Desired, practice: &crate::Practice, actor: usize) -> bool {
+    use arena_sim::arena::Occupant;
+    if actor != 0 && desired.alone {
+        return false;
+    }
+    practice
+        .arena
+        .slots()
+        .get(actor)
+        .is_none_or(|slot| match slot.occupant {
+            Occupant::Vacant => false,
+            _ if slot.occupant.is_post() => practice
+                .zone
+                .as_ref()
+                .is_some_and(|zone| !zone.wooden(actor)),
+            _ => true,
+        })
+}
+
+/// Whether nothing of `id`, its parts included, is still on its way. What
+/// failed is not, nor what was never asked for.
+fn is_in<A: Asset>(server: &AssetServer, id: AssetId<A>) -> bool {
+    use bevy::asset::{LoadState, RecursiveDependencyLoadState};
+    match server.get_load_state(id) {
+        None | Some(LoadState::Failed(_)) => true,
+        Some(LoadState::NotLoaded | LoadState::Loading) => false,
+        Some(LoadState::Loaded) => !matches!(
+            server.get_recursive_dependency_load_state(id),
+            Some(RecursiveDependencyLoadState::Loading)
+        ),
+    }
+}
+
+/// How many of the fighters drawn in a kit wear theirs as they should, and
+/// how many there are: a match's loading screen waits for them (ADR 0222).
+/// One whose file failed keeps the plain figure and counts.
+pub(crate) fn dressed<'a>(
+    desired: &Desired,
+    practice: &crate::Practice,
+    kits: Option<&KitCache>,
+    instances: impl Iterator<Item = &'a KitInstance>,
+) -> (usize, usize) {
+    let wearing: std::collections::HashSet<usize> = instances
+        .filter(|kit| {
+            kit.applied.is_some()
+                && desired
+                    .spec_for(kit.actor)
+                    .is_some_and(|spec| spec.kit.path == kit.path)
+        })
+        .map(|kit| kit.actor)
+        .collect();
+    let failed = |spec: &Spec| {
+        kits.and_then(|kits| kits.get(&spec.kit.path))
+            .is_some_and(|kit| kit.failed_logged)
+    };
+    let count = practice.arena.fighters().len().min(MAX_FIGHTERS);
+    (0..count)
+        .filter(|&actor| wears_a_kit(desired, practice, actor))
+        .filter_map(|actor| Some((actor, desired.spec_for(actor)?)))
+        .fold((0, 0), |(done, all), (actor, spec)| {
+            let is_done = wearing.contains(&actor) || failed(spec);
+            (done + usize::from(is_done), all + 1)
+        })
 }
 
 /// The local player's body carrier (used by lightning hand tagging).
@@ -466,13 +547,32 @@ pub struct PlayerBody;
 #[derive(Component, Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FighterBody(pub usize);
 
-pub fn read(mut desired: ResMut<Desired>, mut preview: ResMut<Preview>, time: Res<Time>) {
+pub(crate) fn read(
+    mut desired: ResMut<Desired>,
+    mut preview: ResMut<Preview>,
+    time: Res<Time>,
+    net: Option<Res<crate::network::receive::Net>>,
+    practice: Option<Res<crate::Practice>>,
+    package: Option<Res<crate::map_package::Package>>,
+) {
     let next = crate::platform::read_preview();
     let shown = preview.shown_zoom;
     *preview = Preview {
         shown_zoom: shown + (next.zoom - shown) * (1.0 - (-8.0 * time.delta_secs()).exp()),
         ..next
     };
+    // Until the server has said who is there and how they look, practice's
+    // fighters still are.
+    let connected = net
+        .as_ref()
+        .and_then(|net| net.session.as_ref())
+        .is_some_and(crate::network::Session::peopled);
+    let proving = practice.is_some_and(|practice| practice.zone.is_some());
+    let arena = package.is_none_or(|package| package.wanted()) && !preview.open;
+    let alone = !(connected || proving || arena);
+    if desired.alone != alone {
+        desired.alone = alone;
+    }
     let Some((revision, json)) = crate::platform::read_appearance() else {
         return;
     };
@@ -570,7 +670,9 @@ pub fn switch_kit(
     mut model: ResMut<CharacterModel>,
     mut kit_cache: ResMut<KitCache>,
     bodies: Query<(Entity, &FighterBody)>,
-    instances: Query<&KitInstance>,
+    mut instances: Query<(Entity, &mut KitInstance)>,
+    mut fallbacks: Query<(&FallbackActor, &mut Visibility)>,
+    mut carriers: Query<&mut crate::animation::Animator>,
 ) {
     // Only kit-built clients spawn kits; legacy single models stay as they are.
     if !model.kit {
@@ -579,15 +681,45 @@ pub fn switch_kit(
     let active_count = practice.arena.fighters().len().min(MAX_FIGHTERS);
     for (body_entity, body) in &bodies {
         let actor = body.0;
-        if actor >= active_count {
+        if actor >= active_count || !wears_a_kit(&desired, &practice, actor) {
             continue;
         }
         let Some(spec) = desired.spec_for(actor) else {
             continue;
         };
-        let already_spawned = instances
-            .iter()
-            .any(|inst| inst.actor == actor && inst.path == spec.kit.path);
+        let holder = practice.arena.slots().get(actor).map(|slot| slot.id);
+        let mut already_spawned = false;
+        for (kit, mut instance) in &mut instances {
+            if instance.actor != actor {
+                continue;
+            }
+            // Someone else stands here now. They are not shown in the last
+            // one's body, but as the plain figure until theirs is in
+            // (`apply`, this same frame if it already is). The player is
+            // always actor 0, and keeps the old body until the new one is in.
+            if actor != 0 && instance.holder != holder {
+                instance.holder = holder;
+                instance.applied = None;
+                commands.entity(kit).insert(Visibility::Hidden);
+                // A mirror wears its owner's, which is there (`lend`).
+                let plain = desired.lent[actor].is_none();
+                for (fallback, mut visibility) in &mut fallbacks {
+                    if fallback.0 == actor && plain {
+                        *visibility = Visibility::Inherited;
+                    }
+                }
+                if instance.path != spec.kit.path {
+                    commands.entity(kit).despawn();
+                    for mut carrier in &mut carriers {
+                        if carrier.actor == actor {
+                            carrier.authored = false;
+                        }
+                    }
+                    continue;
+                }
+            }
+            already_spawned |= instance.path == spec.kit.path;
+        }
         if already_spawned {
             continue;
         }
@@ -607,7 +739,10 @@ pub fn switch_kit(
                     WorldAssetRoot(scene),
                     profile.transform(),
                     Visibility::Hidden,
-                    KitInstance::new_for(actor, profile.path),
+                    KitInstance {
+                        holder,
+                        ..KitInstance::new_for(actor, profile.path)
+                    },
                 ))
                 .observe(crate::character::on_ready);
         });
@@ -652,6 +787,25 @@ pub fn apply(
         // Only style the instance matching the currently desired kit path; an
         // outgoing kit keeps its look until the replacement is ready.
         if instance.path != spec.kit.path {
+            continue;
+        }
+        // A body whose pictures are still on their way is not drawn at all:
+        // whoever shows until now stays, the plain figure or the last look.
+        // Asked for once a look: asking again for one that failed would start
+        // it over, for ever.
+        if (instance.awaited.as_ref()).is_none_or(|(of, _)| *of != generation) {
+            let pictures = (spec.materials.iter())
+                .filter_map(|change| Some(server.load(change.texture.clone()?)))
+                .collect();
+            instance.awaited = Some((generation, pictures));
+        }
+        let kit = kit_cache
+            .as_deref()
+            .and_then(|kits| kits.get(&spec.kit.path));
+        let pictures = instance.awaited.iter().flat_map(|(_, pictures)| pictures);
+        if !kit.is_none_or(|kit| is_in(&server, kit.asset.id()))
+            || !{ pictures }.all(|image| is_in(&server, image.id()))
+        {
             continue;
         }
         instance.applied = Some(generation);
@@ -746,6 +900,8 @@ pub fn apply(
             handle.0 = slot_handle.clone();
             updated_slots.insert(material_name.0.clone(), slot_handle);
         }
+        // Its materials hold them now.
+        instance.awaited = None;
     }
     // Drop the looks no fighter wears any longer.
     if restyled {
@@ -813,6 +969,17 @@ fn overridden(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    impl Desired {
+        /// Only `actor` has a look.
+        pub(crate) fn wearing(actor: usize) -> Self {
+            let mut desired = Self::default();
+            let mut roster = vec![None; actor];
+            roster.push(Some(Spec::parse(SPEC).unwrap()));
+            desired.set_roster(roster);
+            desired
+        }
+    }
 
     const SPEC: &str = r#"{"kit":{"id":"human-male","path":"characters/kits/human-male.glb","sole":-0.0095,"top":1.8,"ancestry":"human","body":"male"},
         "parts":[["Hair_Long",true],["Body_Torso",false]],
@@ -1152,7 +1319,7 @@ mod tests {
             (head, chest, feet, eyes)
         };
         let (own, other) = (body(&mut app, 0), body(&mut app, 1));
-        app.update();
+        dress(&mut app);
         app.update();
         let weights = |app: &App, e| {
             let weights = app.world().get::<MorphWeights>(e).unwrap();
@@ -1181,6 +1348,7 @@ mod tests {
         for muscle in [0.25, 1.0, 0.5] {
             let look = [spec(muscle, [0, 1, 0, 0]), spec(0.8, [1, 0, 0, 1])];
             app.world_mut().resource_mut::<Desired>().set_roster(look);
+            dress(&mut app);
             app.update();
             assert_eq!(
                 weights(&app, own.0),
@@ -1196,6 +1364,7 @@ mod tests {
         // Back to 0 is the body as built again.
         let look = [spec(0.0, [0, 1, 0, 0])];
         app.world_mut().resource_mut::<Desired>().set_roster(look);
+        dress(&mut app);
         app.update();
         assert_eq!(weights(&app, own.1), [0.0]);
         assert_eq!(weights(&app, own.0)[9], 0.0);
@@ -1248,6 +1417,8 @@ mod tests {
         let scene = gltf.scenes[0].clone();
         let mut spec = Spec::parse(SPEC).unwrap();
         spec.shapes = shapes.clone();
+        // Nothing here loads a picture.
+        spec.materials.clear();
         let mut desired = Desired::default();
         desired.set_roster([Some(spec)]);
         let kit = KitInstance::new_for(0, "characters/kits/human-male.glb");
@@ -1411,7 +1582,7 @@ mod tests {
                 ready: true,
                 meshes: 1,
                 applied: Some(0),
-                slot_materials: HashMap::new(),
+                ..KitInstance::new_for(0, "")
             })
             .id();
         let mut hair0 = Entity::PLACEHOLDER;
@@ -1463,7 +1634,7 @@ mod tests {
             })
             .id();
 
-        app.update();
+        dress(&mut app);
         let world = app.world();
         assert_eq!(world.get::<Visibility>(hair0), Some(&Visibility::Inherited));
         assert_eq!(world.get::<Visibility>(torso0), Some(&Visibility::Hidden));
@@ -1516,13 +1687,13 @@ mod tests {
         // never editing the one it wore, and leaves actor 1 alone.
         let own0_handle = own0_a.clone();
         let own1_handle = own1.clone();
-        app.update();
+        dress(&mut app);
         {
             let mut desired = app.world_mut().resource_mut::<Desired>();
             desired.specs[0].as_mut().unwrap().materials[0].tint = [0.5, 0.5, 0.5];
             desired.generations[0] += 1;
         }
-        app.update();
+        dress(&mut app);
         let world = app.world();
         let restyled = world
             .get::<MeshMaterial3d<StandardMaterial>>(skin0_a)
@@ -1573,8 +1744,8 @@ mod tests {
                     ))
                     .id();
             });
-        app.update();
-        app.update();
+        dress(&mut app);
+        dress(&mut app);
         let world = app.world();
         assert_eq!(
             world
@@ -1588,8 +1759,8 @@ mod tests {
         // handle does.
         let old = own0_handle.id();
         drop(own0_handle);
-        app.update();
-        app.update();
+        dress(&mut app);
+        dress(&mut app);
         let materials = app.world().resource::<Assets<StandardMaterial>>();
         assert!(materials.get(old).is_none(), "an unworn look is dropped");
         assert!(materials.get(&restyled).is_some());
@@ -1756,6 +1927,181 @@ mod tests {
         assert_eq!(spawned_actors, vec![0, 1, 2, 3, 4, 5]);
     }
 
+    /// Updates until every kit wears its fighter's look: its pictures, which
+    /// are not there to load, have to fail first.
+    fn dress(app: &mut App) {
+        for _ in 0..5_000 {
+            app.update();
+            let world = app.world_mut();
+            let mut kits = world.query::<&KitInstance>();
+            let desired = world.resource::<Desired>();
+            if kits.iter(world).all(|kit| {
+                let generation = desired.generation_for(kit.actor);
+                let worn = desired.spec_for(kit.actor);
+                worn.is_none_or(|spec| spec.kit.path != kit.path) || kit.applied == Some(generation)
+            }) {
+                return;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        panic!("a look was never worn");
+    }
+
+    /// The player's own body, a post, an empty slot and three others in a hub
+    /// world, all with the looks of the page's practice partners or the
+    /// default one.
+    fn hub_app() -> (App, Vec<usize>) {
+        let mut world = arena_sim::arena::Arena::hub();
+        let me = world.join().unwrap();
+        for _ in 0..2 {
+            world.join().unwrap();
+        }
+        let order = crate::network::world_order(me, world.fighters().len());
+        let slots: Vec<_> = order.iter().map(|&slot| world.slots()[slot]).collect();
+        let fighters: Vec<_> = order
+            .iter()
+            .map(|&slot| world.fighters()[slot].clone())
+            .collect();
+        let players = (0..slots.len())
+            .filter(|&actor| slots[actor].occupant == arena_sim::arena::Occupant::Player)
+            .collect();
+        let mut practice = crate::Practice::new(&arena_map::colosseum(), 1);
+        practice.arena =
+            arena_sim::arena::Arena::restore_hub(0, slots, fighters, world.next_id()).unwrap();
+        let mut app = App::new();
+        app.add_plugins((MinimalPlugins, AssetPlugin::default()))
+            .init_asset::<WorldAsset>()
+            .init_asset::<Gltf>()
+            .init_asset::<AnimationClip>()
+            .init_asset::<AnimationGraph>()
+            .init_asset::<Image>()
+            .init_asset::<StandardMaterial>()
+            .insert_resource(practice)
+            .insert_resource(KitCache::default())
+            .insert_resource(CharacterModel::ready(kit_profile(
+                &Spec::parse(SPEC_FEMALE).unwrap().kit,
+            )))
+            .add_systems(Update, (switch_kit, apply).chain());
+        (app, players)
+    }
+
+    #[test]
+    fn only_bodies_somebody_wears_are_loaded_in_a_hub() {
+        let (mut app, players) = hub_app();
+        assert_eq!(players.len(), 3);
+        // A woman among women; posts and empty slots have the default look.
+        let woman = Spec::parse(SPEC_FEMALE).unwrap();
+        let man = Spec::parse(SPEC).unwrap();
+        let count = app
+            .world()
+            .resource::<crate::Practice>()
+            .arena
+            .slots()
+            .len();
+        let mut desired = Desired::default();
+        desired.set_roster((0..count.min(MAX_FIGHTERS)).map(|actor| {
+            let worn = if players.contains(&actor) {
+                &woman
+            } else {
+                &man
+            };
+            Some(worn.clone())
+        }));
+        app.insert_resource(desired);
+        for actor in 0..count.min(MAX_FIGHTERS) {
+            app.world_mut().spawn(FighterBody(actor));
+        }
+        app.update();
+        let kits = app.world().resource::<KitCache>();
+        assert_eq!(kits.len(), 1, "one body worn, one loaded");
+        assert!(kits.get(&woman.kit.path).is_some());
+        // A match's screen waits for just those.
+        let practice = app.world().resource::<crate::Practice>();
+        let desired = app.world().resource::<Desired>();
+        assert_eq!(
+            dressed(desired, practice, Some(kits), std::iter::empty()),
+            (0, 3)
+        );
+    }
+
+    #[test]
+    fn practice_partners_load_only_once_practice_is_on_show() {
+        let (mut app, _) = hub_app();
+        app.insert_resource(crate::Practice::new(&arena_map::colosseum(), 1));
+        let (man, woman) = (
+            Spec::parse(SPEC).unwrap(),
+            Spec::parse(SPEC_FEMALE).unwrap(),
+        );
+        let mut desired = Desired::default();
+        desired.set_roster([Some(man), Some(woman)]);
+        desired.alone = true;
+        app.insert_resource(desired);
+        for actor in 0..2 {
+            app.world_mut().spawn(FighterBody(actor));
+        }
+        app.update();
+        assert_eq!(app.world().resource::<KitCache>().len(), 1);
+        app.world_mut().resource_mut::<Desired>().alone = false;
+        app.update();
+        assert_eq!(app.world().resource::<KitCache>().len(), 2);
+    }
+
+    #[test]
+    fn a_newcomer_is_the_plain_figure_until_their_own_body_is_in() {
+        let (mut app, players) = hub_app();
+        let actor = players[1];
+        let (woman, man) = (
+            Spec::parse(SPEC_FEMALE).unwrap(),
+            Spec::parse(SPEC).unwrap(),
+        );
+        let wear = |app: &mut App, spec: &Spec| {
+            let mut roster = vec![None; MAX_FIGHTERS];
+            roster[actor] = Some(spec.clone());
+            app.world_mut().resource_mut::<Desired>().set_roster(roster);
+        };
+        app.init_resource::<Desired>();
+        wear(&mut app, &woman);
+        let figure = app
+            .world_mut()
+            .spawn((FallbackActor(actor), Visibility::Inherited))
+            .id();
+        let body = app.world_mut().spawn(FighterBody(actor)).id();
+        let holder = |app: &App| {
+            let practice = app.world().resource::<crate::Practice>();
+            Some(practice.arena.slots()[actor].id)
+        };
+        let mut kit = KitInstance::new_for(actor, &woman.kit.path);
+        (kit.ready, kit.holder) = (true, holder(&app));
+        let kit = app
+            .world_mut()
+            .spawn((kit, Visibility::Hidden, ChildOf(body)))
+            .id();
+        dress(&mut app);
+        let shown = |app: &App, entity| app.world().get::<Visibility>(entity).copied();
+        assert_eq!(shown(&app, kit), Some(Visibility::Inherited));
+        assert_eq!(shown(&app, figure), Some(Visibility::Hidden));
+
+        // They leave, and a woman takes the place: her body is there, so
+        // nobody sees anything else.
+        app.world_mut().get_mut::<KitInstance>(kit).unwrap().holder = Some(9_999);
+        app.update();
+        assert_eq!(shown(&app, kit), Some(Visibility::Inherited));
+        assert_eq!(shown(&app, figure), Some(Visibility::Hidden));
+
+        // Then a man, whose body has yet to load: not in hers.
+        app.world_mut().get_mut::<KitInstance>(kit).unwrap().holder = Some(9_999);
+        wear(&mut app, &man);
+        app.update();
+        assert!(app.world().get_entity(kit).is_err(), "hers is gone");
+        assert_eq!(shown(&app, figure), Some(Visibility::Inherited));
+        assert!(
+            app.world()
+                .resource::<KitCache>()
+                .get(&man.kit.path)
+                .is_some()
+        );
+    }
+
     #[test]
     fn reverting_actor_0_back_to_a_ready_kit_restores_character_model_status() {
         let mut app = App::new();
@@ -1792,7 +2138,7 @@ mod tests {
         ready_a.meshes = 12;
         app.world_mut()
             .spawn((ready_a, Visibility::Inherited, ChildOf(body0)));
-        app.update();
+        dress(&mut app);
         assert_eq!(app.world().resource::<CharacterModel>().status(), "ready");
 
         // Switch actor 0 to Kit B: CharacterModel transitions to loading for Kit B.
@@ -1804,7 +2150,7 @@ mod tests {
             None,
             None,
         ]);
-        app.update();
+        dress(&mut app);
         assert_eq!(app.world().resource::<CharacterModel>().status(), "loading");
         assert_eq!(
             app.world()
@@ -1823,7 +2169,7 @@ mod tests {
             None,
             None,
         ]);
-        app.update();
+        dress(&mut app);
         assert_eq!(app.world().resource::<CharacterModel>().status(), "ready");
         assert_eq!(
             app.world()

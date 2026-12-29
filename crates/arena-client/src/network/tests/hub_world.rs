@@ -42,7 +42,7 @@ fn a_hub_world_puts_this_player_first_and_relays_who_holds_each_slot() {
         0.0,
         &layout(),
     );
-    assert!(session.is_hub());
+    assert!(session.is_hub() && session.peopled());
     assert_eq!(session.phase, Phase::Playing);
     assert_eq!(session.stats.hash_mismatches, 0);
     let view = session.view(0.0, 0.0).unwrap();

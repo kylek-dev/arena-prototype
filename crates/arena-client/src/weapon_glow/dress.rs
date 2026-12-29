@@ -44,7 +44,7 @@ pub(super) fn vivid(c: Vec3, by: f32) -> Vec3 {
 pub(crate) struct Glows {
     pub(super) materials: HashMap<(u16, Draw), (GlowUniform, Handle<GlowMaterial>)>,
     /// [`ART`], in its order.
-    pub(super) art: [Handle<Image>; 5],
+    pub(super) art: Option<[Handle<Image>; 5]>,
     pub(super) parts: HashMap<String, Part>,
     pub(super) blades: HashMap<(String, AssetId<Mesh>), Handle<Mesh>>,
     pub(super) auras: HashMap<String, Handle<Mesh>>,
@@ -70,10 +70,15 @@ impl Glows {
         index: u16,
         glow: &Glow,
         draw: Draw,
-        made: &mut Assets<GlowMaterial>,
+        (made, server): (&mut Assets<GlowMaterial>, Option<&AssetServer>),
     ) -> Handle<GlowMaterial> {
         let look = GlowUniform::of(glow, draw);
-        let art = |k: usize| Some(self.art[k].clone());
+        // Asked for by the first glow that draws them: none does while each
+        // has a coat and no halo.
+        if self.art.is_none() && (glow.coat.is_none() || glow.halo > 0.0) {
+            self.art = server.map(super::fetch);
+        }
+        let art = |k: usize| self.art.as_ref().map(|art| art[k].clone());
         let (skin, parts) = match glow.air.form {
             AirForm::Haze | AirForm::Maw => (None, None),
             AirForm::Clots => (art(0), art(1)),
@@ -358,8 +363,9 @@ pub(crate) fn dress(
             {
                 // A reloaded file may have changed how it shines.
                 let look = &registry.glows()[usize::from(glow)];
-                glows.material(glow, look, Draw::Shell, &mut made);
-                glows.material(glow, look, Draw::Aura, &mut made);
+                let server = coats.server.as_deref();
+                glows.material(glow, look, Draw::Shell, (&mut made, server));
+                glows.material(glow, look, Draw::Aura, (&mut made, server));
                 coats.of(&mut glows, glow, look);
                 if coats
                     .carved(&mut glows, (glow, look), weapon.model(), None)
@@ -473,7 +479,8 @@ pub(crate) fn dress(
                 .id();
             glowing.light = Some(lamp);
         }
-        let shell = glows.material(glowing.glow, look, Draw::Shell, &mut made);
+        let server = coats.server.as_deref();
+        let shell = glows.material(glowing.glow, look, Draw::Shell, (&mut made, server));
         // What is worn whole is set in; a coat stays on the head.
         let rest = rest
             .into_iter()
@@ -612,7 +619,8 @@ pub(crate) fn dress(
                 .entry(model.to_owned())
                 .or_insert_with(|| meshes.add(aura_mesh(&part)))
                 .clone();
-            let aura = glows.material(glowing.glow, look, Draw::Aura, &mut made);
+            let server = coats.server.as_deref();
+            let aura = glows.material(glowing.glow, look, Draw::Aura, (&mut made, server));
             let twin = twin(&mut commands, entity, quad, aura, glowing.seed);
             glowing.twins.push(twin);
             glowing.aura = Some(twin);

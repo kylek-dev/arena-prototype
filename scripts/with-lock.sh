@@ -196,7 +196,10 @@ admit() {
       # First come, first served among the big ones, so a stream of lesser
       # jobs never keeps out one that needs much memory.
       wait.big.*|wait.exclusive.*)
-        if [[ "${name##*.}" < "${me##*.}" ]]; then ahead="${ahead:-$t}"; fi ;;
+        # One that wants the machine alone outranks a big one also ahead: the
+        # card's jobs and small ones wait for that one only.
+        if [[ "${name##*.}" < "${me##*.}" ]] &&
+          [[ -z "$ahead" || "$name" == wait.exclusive.* ]]; then ahead="$t"; fi ;;
     esac
   done
   case "$blocker" in */run.exclusive.*) cat "$blocker" 2>/dev/null; return 1 ;; esac

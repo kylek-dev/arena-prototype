@@ -206,7 +206,7 @@ pub(crate) fn draw(
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
     mut fx_batches: Query<(&fx::FxBatch, &mut Visibility), Without<Batch>>,
     mut warps: Query<(&fx::WarpBatch, &mut Visibility), (Without<Batch>, Without<fx::FxBatch>)>,
-    shapes: Option<Res<fx::Shapes>>,
+    (shapes, layers): (Option<Res<fx::Shapes>>, Option<Res<fx::Layers>>),
     mut meshes: ResMut<Assets<Mesh>>,
     mut shake: Option<ResMut<crate::camera_shake::CameraShake>>,
     cameras: Query<&GlobalTransform, With<Camera3d>>,
@@ -300,7 +300,12 @@ pub(crate) fn draw(
     };
     fx_geometry.clear();
     warp_geometry.clear();
-    if let Some(shapes) = shapes {
+    // Without all of their art they would be drawn wrong: not at all, then
+    // (ADR 0222). A match and practice start with it.
+    let whole = |shapes: &Res<fx::Shapes>| {
+        shapes.loaded() && layers.as_ref().is_none_or(|layers| layers.whole())
+    };
+    if let Some(shapes) = shapes.filter(whole) {
         let fx_view = fx::View {
             eye: view.eye,
             right: view.right,

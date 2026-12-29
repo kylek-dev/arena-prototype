@@ -1,7 +1,9 @@
 use super::*;
 use crate::loading::LayerQueue;
 use crate::spell_vfx::fx::layers::SHEET_LEVELS;
-use crate::spell_vfx::fx::layers::{MipWork, array_of, empty_array, level_bytes, padded};
+use crate::spell_vfx::fx::layers::{
+    MipWork, Source, Stack, Texels, array_of, empty_array, layer_path, level_bytes, padded,
+};
 use crate::spell_vfx::fx::write::TILED;
 use crate::spell_vfx::fx::write::sheet_cells;
 
@@ -62,11 +64,19 @@ fn stack(side: u32, layers: u32, paint: impl Fn(u32, u32, u32) -> [u8; 4]) -> Im
     array_of(side, layers, 1, Some(data))
 }
 
+/// The layer `work` makes next, as it is in `image`: nothing past its last.
+fn layer_of<'a>(image: &'a Image, work: &MipWork) -> &'a [u8] {
+    let bytes = level_bytes(work.side, 0);
+    let data = image.data.as_ref().unwrap();
+    data.get(work.at.0 * bytes..)
+        .map_or(&[], |rest| &rest[..rest.len().min(bytes)])
+}
+
 fn mipped(image: &Image, levels: Option<u32>) -> Image {
     let mut work = MipWork::new(image, levels).unwrap();
     let (mut data, mut steps, mut made) = (Vec::new(), 0, 0);
     while !work.done() {
-        if let Some((layer, texels)) = work.step(image.data.as_ref().unwrap()) {
+        if let Some((layer, texels)) = work.step(layer_of(image, &work)) {
             assert_eq!(layer, made, "in order, each once");
             made += 1;
             data.extend(texels);
@@ -147,15 +157,25 @@ fn webgl2_arrays_are_never_mistaken_for_an_image_or_a_cube_map() {
 fn an_array_is_handed_over_once_every_layer_is_on_the_gpu() {
     let (side, layers) = (2048, 2);
     let mut images = Assets::<Image>::default();
+    let mut texels = Assets::<Texels>::default();
     let source = images.add(stack(side, layers, |_, _, l| [l as u8; 4]));
     let mut sheets = Stack {
-        source: Some(source.clone()),
+        source: Source::Image(source.clone()),
         ..default()
     };
     let queue = LayerQueue::default();
     let (mut sent, mut frames) = (0, 0);
     let array = loop {
-        let made = sheets.advance(&[], &mut images, &queue, Some(SHEET_LEVELS), &(|| false));
+        let levels = Some(SHEET_LEVELS);
+        let made = sheets.advance(
+            &[],
+            &mut images,
+            &mut texels,
+            None,
+            &queue,
+            levels,
+            &(|| false),
+        );
         if let Some(array) = made {
             break array;
         }
@@ -175,11 +195,63 @@ fn an_array_is_handed_over_once_every_layer_is_on_the_gpu() {
     assert!(frames >= layers);
     // Nothing more until its PNG changes; then a new one, the same way.
     let mut next = |changed: &[AssetId<Image>]| {
-        sheets.advance(changed, &mut images, &queue, Some(SHEET_LEVELS), &|| false)
+        let levels = Some(SHEET_LEVELS);
+        sheets.advance(
+            changed,
+            &mut images,
+            &mut texels,
+            None,
+            &queue,
+            levels,
+            &|| false,
+        )
     };
     assert_eq!(next(&[]), None);
     assert_eq!(next(&[source.id()]), None);
     assert!(queue.full());
+}
+
+/// As the browser gets it: the same array as of the whole PNG, a layer that
+/// has not come holds up those after it, and nothing of a finished one stays.
+#[test]
+fn a_stack_cut_into_layers_makes_the_same_array() {
+    let whole = stack(8, 3, |x, y, l| [x as u8, y as u8, l as u8, 0]);
+    let expected = mipped(&whole, None).data.unwrap();
+    let mut images = Assets::<Image>::default();
+    let mut texels = Assets::<Texels>::default();
+    let cut = whole.data.as_ref().unwrap().as_chunks::<{ 8 * 8 * 4 }>().0;
+    let late = texels.reserve_handle();
+    let mut coming: Vec<_> = (cut.iter().take(2))
+        .map(|layer| texels.add(Texels(layer.to_vec())))
+        .collect();
+    coming.push(late.clone());
+    let mut sheets = Stack {
+        source: Source::Cut {
+            path: "vfx/sheets.png".into(),
+            next: 3,
+            coming: coming.into(),
+        },
+        count: 3,
+        side: 8,
+        ..default()
+    };
+    let queue = LayerQueue::default();
+    let mut sent = Vec::new();
+    let mut frame = |texels: &mut Assets<Texels>| {
+        let array = sheets.advance(&[], &mut images, texels, None, &queue, None, &|| false);
+        queue.drain_for_tests(&mut sent);
+        array
+    };
+    for _ in 0..3 {
+        assert_eq!(frame(&mut texels), None);
+    }
+    assert!(texels.is_empty(), "the finished ones are gone");
+    let last = Texels(cut[2].to_vec());
+    texels.insert(late.id(), last).unwrap();
+    assert_eq!(frame(&mut texels), None, "not before it is on the GPU");
+    assert!(frame(&mut texels).is_some());
+    assert_eq!(sent, expected);
+    assert_eq!(layer_path("vfx/sheets.png", 3), "vfx/sheets-03.rgba");
 }
 
 /// What building one 2048 px sheet costs: `cargo test -p arena-client
@@ -193,7 +265,7 @@ fn cost_of_a_sheets_mips() {
     let (mut longest, mut bytes) = (0.0_f64, 0);
     while !work.done() {
         let step = std::time::Instant::now();
-        let made = work.step(image.data.as_ref().unwrap());
+        let made = work.step(layer_of(&image, &work));
         longest = longest.max(step.elapsed().as_secs_f64() * 1000.0);
         bytes += made.map_or(0, |(_, texels)| texels.len());
     }

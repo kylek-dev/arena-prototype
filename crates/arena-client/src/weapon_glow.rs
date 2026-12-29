@@ -243,7 +243,7 @@ impl Plugin for WeaponGlowPlugin {
             .add_plugins(coat::plugin)
             .init_resource::<Trying>()
             .init_resource::<Glows>()
-            .add_systems(Startup, (ask, fetch));
+            .add_systems(Startup, ask);
     }
 }
 
@@ -263,13 +263,10 @@ const ART: [&str; 5] = [
     "textures/infusions/ice-data.png",
 ];
 
-/// Asks for them with the rest of the game's textures, so an infusion met
-/// later is there at once. Linear data; a skin runs on along the blade.
-fn fetch(server: Option<Res<AssetServer>>, mut glows: ResMut<Glows>) {
-    let Some(server) = server else {
-        return;
-    };
-    glows.art = ART.map(|path| {
+/// Asks for them, once a glow draws them (`Glows::material`). Linear data; a
+/// skin runs on along the blade.
+fn fetch(server: &AssetServer) -> [Handle<Image>; 5] {
+    ART.map(|path| {
         server
             .load_builder()
             .with_settings(|settings: &mut ImageLoaderSettings| {
@@ -284,7 +281,7 @@ fn fetch(server: Option<Res<AssetServer>>, mut glows: ResMut<Glows>) {
                 });
             })
             .load(path)
-    });
+    })
 }
 
 /// On a held weapon that wears a glow: which, its twins, and its trail.
