@@ -22,6 +22,8 @@ use bevy::image::{
 };
 use bevy::prelude::*;
 
+use crate::sharpen::{self, Parts};
+
 /// How every KTX2 file begins.
 const KTX2: [u8; 12] = [
     0xAB, 0x4B, 0x54, 0x58, 0x20, 0x32, 0x30, 0xBB, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -47,7 +49,7 @@ fn has_copy(path: &Path) -> bool {
 }
 
 /// `a/b.jpg` to `a/b.jpg.ktx2`.
-fn copy_of(path: &Path) -> PathBuf {
+pub(crate) fn copy_of(path: &Path) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(".ktx2");
     name.into()
@@ -86,6 +88,7 @@ impl Support {
 struct Reader {
     files: Box<dyn ErasedAssetReader>,
     support: Support,
+    parts: Parts,
 }
 
 impl Reader {
@@ -99,7 +102,19 @@ impl Reader {
         let mut file = self.files.read(&copy).await.ok()?;
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).await.ok()?;
-        bytes.starts_with(&KTX2).then_some(bytes)
+        if !bytes.starts_with(&KTX2) {
+            return None;
+        }
+        // A large one is half the texture (ADR 0223).
+        if self.parts.whole() && sharpen::mark(&bytes).is_some() {
+            let mut top = Vec::new();
+            if let Ok(mut file) = self.files.read(&sharpen::top_of(&copy)).await
+                && file.read_to_end(&mut top).await.is_ok()
+            {
+                bytes = sharpen::join(bytes, &top);
+            }
+        }
+        Some(bytes)
     }
 }
 
@@ -133,7 +148,7 @@ impl AssetReader for Reader {
 
 /// Bevy's image loader for JPEG and PNG names that may hold a KTX2 file.
 #[derive(TypePath)]
-struct Loader(ImageLoader);
+struct Loader(ImageLoader, Parts);
 
 impl AssetLoader for Loader {
     type Asset = Image;
@@ -149,6 +164,7 @@ impl AssetLoader for Loader {
         let mut bytes = Vec::new();
         reader.read_to_end(&mut bytes).await?;
         let copy = bytes.starts_with(&KTX2);
+        let half = copy.then(|| sharpen::mark(&bytes)).flatten();
         let mut settings = settings.clone();
         if copy {
             settings.format = ImageFormatSetting::Format(ImageFormat::Ktx2);
@@ -160,6 +176,9 @@ impl AssetLoader for Loader {
         let mut image = self.0.load(&mut bytes, &settings, context).await?;
         if copy {
             crate::textures::anisotropic(&mut image.sampler);
+        }
+        if let Some(mark) = half {
+            self.1.enlarge(context.path().path(), mark, &mut image);
         }
         Ok(image)
     }
@@ -174,15 +193,19 @@ impl AssetLoader for Loader {
 pub(crate) fn read_from(app: &mut App, folder: &str) {
     let support = Support::default();
     let shared = support.clone();
+    let parts = Parts::default();
+    let for_reader = parts.clone();
     let mut files = AssetSource::get_default_reader(folder.to_owned());
     let source = AssetSourceBuilder::new(move || {
         Box::new(Reader {
             files: files(),
             support: shared.clone(),
+            parts: for_reader.clone(),
         })
     });
     app.register_asset_source(AssetSourceId::Default, source)
-        .insert_resource(Copies(support));
+        .insert_resource(Copies(support))
+        .insert_resource(parts);
 }
 
 /// What [`GpuTexturesPlugin`] tells the reader through.
@@ -202,7 +225,8 @@ impl Plugin for GpuTexturesPlugin {
             .get_resource::<CompressedImageFormatSupport>()
             .map_or(CompressedImageFormats::NONE, |support| support.0);
         // Before the first image is asked for, or it would find Bevy's.
-        app.register_asset_loader(Loader(ImageLoader::new(formats)));
+        let parts = app.world().resource::<Parts>().clone();
+        app.register_asset_loader(Loader(ImageLoader::new(formats), parts));
         let wanted = crate::loading::Settings::get().compressed_textures();
         let supported = wanted && formats.contains(CompressedImageFormats::BC);
         info!("Compressed textures: {supported}");
@@ -248,6 +272,115 @@ mod tests {
         file
     }
 
+    /// The two parts the build makes of an 8 x 8 texture (`gpu::split`), and
+    /// the file they are of. The levels' blocks are all 1, 2, 3 and 4.
+    fn parts() -> (Vec<u8>, Vec<u8>, Vec<u8>) {
+        let small = ktx2();
+        let descriptor = &small[104..148];
+        let head = |side: u32, levels: u32, list: &[u8]| {
+            let mut file = small[..80].to_vec();
+            for (at, word) in [(20, side), (24, side), (40, levels), (48, 152)] {
+                file[at..at + 4].copy_from_slice(&word.to_le_bytes());
+            }
+            file.extend(list);
+            file.extend(descriptor);
+            file.resize(200, 0);
+            file
+        };
+        let level = |from: u64, size: u64| [from, size, size].map(u64::to_le_bytes).concat();
+        let mut whole = head(
+            8,
+            3,
+            &[level(216, 32), level(208, 8), level(200, 8)].concat(),
+        );
+        whole.extend([3; 8]);
+        whole.extend([2; 8]);
+        whole.extend([1; 32]);
+        let mark = [&b"PITBTOP1"[..], &[7; 8], &32u64.to_le_bytes()].concat();
+        let mut half = head(4, 2, &[&level(208, 8)[..], &level(200, 8), &mark].concat());
+        half.extend([3; 8]);
+        half.extend([2; 8]);
+        (half, [&mark[..], &[1; 32]].concat(), whole)
+    }
+
+    #[test]
+    fn two_parts_are_the_texture_again_and_a_stranger_leaves_the_half() {
+        let (half, top, whole) = parts();
+        let mark = sharpen::mark(&half).unwrap();
+        assert!(sharpen::mark(&whole).is_none() && top.starts_with(&mark));
+        let joined = sharpen::join(half.clone(), &top);
+        assert_eq!(joined, whole);
+        let mut other = top.clone();
+        other[8] = 9;
+        assert_eq!(sharpen::join(half.clone(), &other), half);
+        // The reader asks for both only while textures are wanted whole.
+        let files: [(&str, &[u8]); 3] = [
+            ("hub/a.jpg.ktx2", &half),
+            ("hub/a.jpg.ktx2.top", &top),
+            ("hub/b.jpg.ktx2", &half),
+        ];
+        let reader = reader(&files);
+        reader.support.settle(true);
+        for (at_once, a) in [(false, &half), (true, &whole)] {
+            reader.parts.set_whole(at_once);
+            assert_eq!(&bytes(&reader, "hub/a.jpg"), a);
+            assert_eq!(bytes(&reader, "hub/b.jpg"), half, "its other part is gone");
+        }
+    }
+
+    /// Everything about it but the largest level is the whole texture's, so
+    /// that nothing changes when that one comes: its size, and how a model
+    /// says it repeats.
+    #[test]
+    fn a_half_is_made_as_the_whole_texture_without_its_largest_level() {
+        let (half, ..) = parts();
+        let mut app = App::new();
+        let root = Dir::default();
+        root.insert_asset(Path::new("hub/a.jpg"), half);
+        app.register_asset_source(
+            AssetSourceId::Default,
+            AssetSourceBuilder::new(move || Box::new(MemoryAssetReader { root: root.clone() })),
+        )
+        .add_plugins((MinimalPlugins, AssetPlugin::default()))
+        .init_asset::<Image>()
+        .register_asset_loader(Loader(
+            ImageLoader::new(CompressedImageFormats::BC),
+            Parts::default(),
+        ));
+        let repeat = |settings: &mut ImageLoaderSettings| {
+            let mut sampler = bevy::image::ImageSamplerDescriptor::linear();
+            sampler.set_address_mode(bevy::image::ImageAddressMode::Repeat);
+            settings.sampler = bevy::image::ImageSampler::Descriptor(sampler);
+        };
+        let image: Handle<Image> = (app.world().resource::<AssetServer>())
+            .load_builder()
+            .with_settings(repeat)
+            .load("hub/a.jpg");
+        let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while app
+            .world()
+            .resource::<Assets<Image>>()
+            .get(&image)
+            .is_none()
+        {
+            assert!(std::time::Instant::now() < end, "it never came");
+            app.update();
+        }
+        let image = app.world().resource::<Assets<Image>>().get(&image).unwrap();
+        let descriptor = &image.texture_descriptor;
+        assert_eq!((descriptor.size.width, descriptor.size.height), (8, 8));
+        assert_eq!(descriptor.mip_level_count, 3);
+        assert_eq!(image.data.as_ref().unwrap()[..], [[2; 8], [3; 8]].concat());
+        let view = image.texture_view_descriptor.as_ref().unwrap();
+        assert_eq!(view.base_mip_level, 1);
+        let bevy::image::ImageSampler::Descriptor(sampler) = &image.sampler else {
+            panic!("the model's sampler is gone");
+        };
+        let repeats = bevy::image::ImageAddressMode::Repeat;
+        assert_eq!(sampler.address_mode_u, repeats);
+        assert_eq!(sampler.address_mode_v, repeats);
+    }
+
     fn reader(files: &[(&str, &[u8])]) -> Reader {
         let root = Dir::default();
         for (path, bytes) in files {
@@ -256,6 +389,7 @@ mod tests {
         Reader {
             files: Box::new(MemoryAssetReader { root }),
             support: Support::default(),
+            parts: Parts::default(),
         }
     }
 
@@ -314,7 +448,10 @@ mod tests {
         )
         .add_plugins((MinimalPlugins, AssetPlugin::default()))
         .init_asset::<Image>()
-        .register_asset_loader(Loader(ImageLoader::new(CompressedImageFormats::BC)));
+        .register_asset_loader(Loader(
+            ImageLoader::new(CompressedImageFormats::BC),
+            Parts::default(),
+        ));
         let image: Handle<Image> = app.world().resource::<AssetServer>().load("hub/a.jpg");
         let end = std::time::Instant::now() + std::time::Duration::from_secs(10);
         loop {

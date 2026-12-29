@@ -68,6 +68,7 @@ mod scene_setup;
 pub mod scenery;
 mod shade;
 mod shadow_casters;
+mod sharpen;
 mod shoulders;
 mod sky;
 mod skylight;
@@ -136,7 +137,7 @@ pub fn run() {
     let build = if lab { infusion_lab::build } else { build };
     build(
         &mut app,
-        "assets",
+        ASSETS,
         DefaultPlugins
             .set(AssetPlugin {
                 // These static GLBs use default loader settings, with no .meta sidecars.
@@ -161,6 +162,9 @@ pub fn run() {
     }
     app.run();
 }
+
+/// The folder of the page the browser build reads its files from.
+pub(crate) const ASSETS: &str = "assets";
 
 /// The whole client but its window: resources, plugins and systems.
 /// `assets` is the folder they are read from; `plugins` is Bevy's default group, set up for a browser canvas by `run`
@@ -199,6 +203,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<hub::HealingShades>()
         .add_plugins(plugins)
         .add_plugins(gpu_textures::GpuTexturesPlugin)
+        .add_plugins(sharpen::SharpenPlugin)
         .add_plugins(startup::StartupPlugin)
         .add_plugins(loading::GpuPacingPlugin)
         .add_plugins(map_package::MapPackagePlugin)

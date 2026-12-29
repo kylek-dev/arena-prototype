@@ -51,6 +51,15 @@ mip_budget_ms = 6
 # (loading.rs, `LayerQueue`). 0 for no limit.
 texture_upload_kib_per_frame = 8192
 
+# Large textures come at half their size behind the loading screen and get
+# their largest level later, one at a time, while the player walks about
+# (ADR 0223). KiB of it sent in one frame: all of a 2048 texture (4 MB) at
+# once, the few of 4096 in four frames. 0 for all at once.
+sharpen_kib_per_frame = 4096
+# The same in the WebGL2 build, where 4 MB and more at once was a longer
+# frame now and then (up to 26 ms on 2026-12-29).
+sharpen_kib_per_frame_webgl2 = 1024
+
 # Mesh vertex and index data shares a few large GPU buffers ("slabs"), one
 # per vertex layout, that grow as meshes arrive: each growth makes a new,
 # bigger buffer and copies the old one into it. Bevy starts them at 1 MiB

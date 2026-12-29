@@ -56,3 +56,5 @@
 - the same in the WebGL2 build, which draws one sun, its cool light from all round: no hard-edged dark block on any floor, near fires above all.
 
 2026-12-29: **pending human review.** A smaller first download ([ADR 0222](../decisions/0222-a-smaller-first-download.md), scenario 160). Somebody who comes into the hub with a body nobody there has yet is a plain dark figure until theirs has loaded. Painted effects are missing for the first seconds in the hub. Judge whether either disturbs.
+
+2026-12-29: **pending human review.** Large textures in two parts ([ADR 0223](../decisions/0223-large-textures-in-two-parts.md), scenario 161). The hub shows with its large textures at half their size, and each is sharpened within the first half minute or so, the nearest first. Judge whether you see it happen, above all on your own character, the forge, the mirror and a wall you stand before.

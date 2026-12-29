@@ -44,6 +44,7 @@ pub(crate) struct Fringe {
     look: FringeUniform,
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     art: Handle<Image>,
     kind: u8,
 }

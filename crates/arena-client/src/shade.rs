@@ -124,6 +124,7 @@ pub(crate) struct ShadeMaterial {
     look: ShadeUniform,
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     pub(crate) own: Option<Handle<Image>>,
     cull: Option<Face>,
     /// The body's depth only, drawn just before its blended colour.
@@ -267,6 +268,7 @@ impl Plugin for ShadePlugin {
     fn build(&self, app: &mut App) {
         bevy::asset::embedded_asset!(app, "shade.wesl");
         app.add_plugins(MaterialPlugin::<ShadeMaterial>::default())
+            .add_plugins(crate::sharpen::follow::<ShadeMaterial>)
             .init_resource::<Shades>()
             .add_systems(
                 PostUpdate,

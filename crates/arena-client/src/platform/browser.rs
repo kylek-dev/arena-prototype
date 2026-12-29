@@ -304,3 +304,48 @@ pub fn read_admin() -> Option<String> {
 pub fn admin_state(json: &str) {
     arena_admin_state(json);
 }
+// A second part stays in the pieces it arrives in: put together, 16 MB held
+// a frame up for 30 ms.
+#[wasm_bindgen(inline_js = "const tops = new Map(); let last = 0; \
+        export function arena_top_ask(url) { \
+            const id = ++last, stop = new AbortController(), top = { stop, parts: [], size: 0, state: -1 }; tops.set(id, top); \
+            (async () => { \
+                const r = await fetch(url, { signal: stop.signal }); if (!r.ok) throw r.status; \
+                const body = r.body.getReader(); \
+                for (let p; !(p = await body.read()).done; top.size += p.value.length) top.parts.push([top.size, p.value]); \
+                top.state = top.size; \
+            })().catch(() => { top.parts = []; top.state = -2; }); \
+            return id; } \
+        export function arena_top_size(id) { return tops.get(id)?.state ?? -1; } \
+        export function arena_top_read(id, from, into) { \
+            const end = from + into.length; \
+            for (const [at, part] of tops.get(id)?.parts ?? []) { \
+                if (at >= end) break; if (at + part.length <= from) continue; \
+                into.set(part.subarray(Math.max(from - at, 0), end - at), Math.max(at - from, 0)); } } \
+        export function arena_top_drop(id) { tops.get(id)?.stop.abort(); tops.delete(id); }")]
+extern "C" {
+    fn arena_top_ask(url: &str) -> u32;
+    fn arena_top_size(id: u32) -> f64;
+    fn arena_top_read(id: u32, from: u32, into: &mut [u8]);
+    fn arena_top_drop(id: u32);
+}
+/// Has the browser fetch the second part of a texture (`sharpen.rs`); what
+/// the others know it by.
+pub fn ask_top(url: &str) -> u32 {
+    arena_top_ask(url)
+}
+/// Its bytes once it is in, `Some(None)` if it failed.
+pub fn top_size(id: u32) -> Option<Option<usize>> {
+    match arena_top_size(id) {
+        -1.0 => None,
+        size if size < 0.0 => Some(None),
+        size => Some(Some(size as usize)),
+    }
+}
+/// Copies what fits `into`, from byte `from` on.
+pub fn read_top(id: u32, from: usize, into: &mut [u8]) {
+    arena_top_read(id, from as u32, into);
+}
+pub fn drop_top(id: u32) {
+    arena_top_drop(id);
+}

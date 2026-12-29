@@ -478,6 +478,9 @@ pub(crate) fn publish(
     if let Some(resident) = &counts.resident {
         let _ = write!(json, r#","resident":{}"#, resident.json());
     }
+    if let Some(sharpening) = &counts.sharpening {
+        let _ = write!(json, r#","sharpening":{}"#, sharpening.json());
+    }
     json.push('}');
     if practice.zone.is_some() {
         json.push_str(r#","proving":true"#);
@@ -497,6 +500,8 @@ pub(crate) struct EngineCounts<'w> {
     pub(crate) draws: Option<Res<'w, render_counts::DrawCounts>>,
     /// Textures and meshes on the graphics card, by owner.
     pub(crate) resident: Option<Res<'w, map_package::Resident>>,
+    /// Large textures still at half their size.
+    pub(crate) sharpening: Option<Res<'w, crate::sharpen::Sharpening>>,
 }
 
 /// The recent cast endings of units the page shows (a vacant world slot

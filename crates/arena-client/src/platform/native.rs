@@ -95,6 +95,15 @@ pub fn read_input() -> crate::controls::Input {
     crate::controls::Input::default()
 }
 pub fn publish(_: &str) {}
+/// A native build takes textures whole and never asks (`sharpen.rs`).
+pub fn ask_top(_: &str) -> u32 {
+    0
+}
+pub fn top_size(_: u32) -> Option<Option<usize>> {
+    Some(None)
+}
+pub fn read_top(_: u32, _: usize, _: &mut [u8]) {}
+pub fn drop_top(_: u32) {}
 /// There is no admin panel natively; `ARENA_PROVING` opens the Proving
 /// Ground there, for offscreen stills.
 pub fn read_admin() -> Option<String> {
