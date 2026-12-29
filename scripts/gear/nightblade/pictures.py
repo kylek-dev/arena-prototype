@@ -83,7 +83,8 @@ def main():
         if a.hair != "none":
             s["hair"] = a.hair
         for p in worn:
-            s.update({x: y for x, y in (getattr(importlib.import_module(p), "TELLS", None) or {}).items() if x == "tuck"})
+            tells = getattr(importlib.import_module(p), "TELLS", None) or {}
+            s.update({x: y for x, y in ({} if callable(tells) else tells).items() if x == "tuck"})
         shots.append(s)
     json.dump(dict(out=f"{a.root}/r", samples=a.samples, world=1.0, clay=CLAY, clay_metal=[0, 4], hair_color=[.75, .75, .77], lights=LIGHTS, shots=shots), open(job, "w"))
     print(job)

@@ -2,8 +2,8 @@
 
     python sunwarden/carry_over.py WORK_ROOT OUT_ROOT [--body human-male]        (numpy, scipy)
 
-Cloth, mail, rope and leather follow the skin near them; a shoulder, the knee's guard, the splint, the head's band, every
-stud and buckle moves whole. Charts, painted maps and weights stay hers. Writes OUT_ROOT/<piece>/{low.npz,normals.npy} and
+Cloth, mail, rope and leather follow the skin near them; a shoulder, the knee's guard, the splint, every
+stud and buckle moves whole. The brow band is made on his own head. Charts, painted maps and weights stay hers. Writes OUT_ROOT/<piece>/{low.npz,normals.npy} and
 OUT_ROOT/follow.json, for ship.py."""
 import argparse
 import importlib.util
@@ -21,8 +21,7 @@ pit = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(pit)
 normals = pit.normals
 # parts that keep their form together, by the starts of their names, each side by itself
-WHOLE = {"pauldrons": [("dome", "plate_", "steel_stud"), ("cap",)], "breeches": [("knee_mail", "knee_frame", "knee_stud")], "splints": [("splint",)],
-         "cowl": [("band",)]}
+WHOLE = {"pauldrons": [("dome", "plate_", "steel_stud"), ("cap",)], "breeches": [("knee_mail", "knee_frame", "knee_stud")], "splints": [("splint",)]}
 SMALL = ("stud", "buckle")
 
 
@@ -78,9 +77,12 @@ def main():
         low = dict(np.load(os.path.join(a.root, n, "low.npz")))
         v, names, joints = low["v"], [str(x) for x in low["names"]], [str(x) for x in low["joints"]]
         q = np.concatenate([change(x, .040) for x in np.array_split(v, max(len(v) // 4000, 1))])
-        done = np.zeros(len(v), bool)
+        if n == "brow":                              # forged anew on his own head
+            import brow
+            q = np.concatenate([p.v for p in brow.parts(False, dst)])
+        done = np.full(len(v), n == "brow")
         for heads in WHOLE.get(n, []):
-            for side in (1, -1) if n != "cowl" else (0,):
+            for side in (1, -1):
                 k = np.flatnonzero(np.isin(low["part"], [i for i, m in enumerate(names) if m.startswith(heads)]) & (v[:, 0] * side >= 0))
                 if len(k):
                     f = pit.as_one(v[k], q[k])

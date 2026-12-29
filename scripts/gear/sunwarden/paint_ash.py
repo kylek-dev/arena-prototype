@@ -2,7 +2,7 @@
 
     python sunwarden/paint_ash.py WORK_DIR OUT_DIR [--sizes 2048,1024]
 
-Ash gray wool and felt, burnt orange linen with the charred sun, worn brown leather, a laid rope, dark satin steel and
+Ash gray wool, burnt orange linen with the charred sun, worn brown leather, a laid rope, dark satin steel and
 mail whose rings are laid here (rings.py). Colors in tone.json, measured against the picked picture."""
 import json
 import os
@@ -33,14 +33,13 @@ def weave(p, size, seed):
 def wool(c):
     """Ash gray, thick and fulled: pale where it rubs, soot in the folds."""
     p, n = c["p"], len(c["p"])
-    felt = PIECE == "cowl"
     broad, mid, fine = fbm(p, .07, 2701, 3), fbm(p, .017, 2702, 4), fbm(p, .0030, 2703, 3)
-    w = noise(p, .0016, 2704) if felt else weave(p, .0021, 2704)
+    w = weave(p, .0021, 2704)
     nap = noise(p, (.0009, .0009, .0050), 2706)
     col = tone("cloth", n) * (1 + .22 * broad + .22 * mid + .20 * w + .16 * fine + .10 * nap)[:, None]
     worn = np.clip(.75 * c["edge"] * (.55 + .7 * mid) + .20 * smooth(mid + .7 * broad, .10, .60), 0, 1)
     col = mix(col, tone("cloth_worn", n) * (1 + .12 * w)[:, None], .62 * worn)
-    ao = np.maximum(c["ao"], .8 * smooth(p[:, 2], 1.605, 1.580)) if felt else c["ao"]                     # the turned hem shades itself in patches
+    ao = c["ao"]
     deep = np.clip(1.35 * (1 - ao) + .72 * c["pull"] + .34 * smooth(-broad + .4 * mid, .10, .60) - .06, 0, 1)
     col = mix(col, tone("cloth_dirt", n), .68 * deep)
     if PIECE == "breeches":

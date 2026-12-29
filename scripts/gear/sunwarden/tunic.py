@@ -50,11 +50,13 @@ def parts(dense, b):
             out.append(skinned(q, b, ["Body_Neck", "Body_Chest"]))
     if dense:
         return out
-    import cowl
-    p = covered(out[0], {1: lambda p: (np.abs(p[:, 0]) < .20) & (p[:, 2] < 1.30) | (np.abs(p[:, 0]) < .162) & (p[:, 2] < 1.40) | (np.abs(p[:, 0]) < .105) & (p[:, 2] < 1.484), 2: lambda p: p[:, 2] > cowl.coif_low(p) - .006})
-    for q in out[1:]:
-        covered(q, {2: lambda p: p[:, 2] > 0})
-    g = smooth(np.abs(p.v[:, 0]), .200, .165)
+    import hauberk
+    p = covered(out[0], {1: lambda p: hauberk.under_mantle(p, .022) & (p[:, 2] > 1.33) | (p[:, 2] > 1.484) & (np.abs(p[:, 0]) < .13) | (np.abs(p[:, 0]) < .20) & (p[:, 2] < 1.30) | (np.abs(p[:, 0]) < .162) & (p[:, 2] < 1.40) | (np.abs(p[:, 0]) < .105) & (p[:, 2] < 1.484)})
+    for q in out[1:]:                                                    # the neckline, inside the collar
+        covered(q, {1: lambda p: p[:, 2] > 0})
+    # with the trunk, as the mail over it; under the mantle, seen only without the mail, with the skin of neck and shoulders
+    _, up, r, lo = hauberk.seen(p.v)
+    g = smooth(np.abs(p.v[:, 0]), .200, .165) * (1 - smooth((up - lo) * r, .004, .040) * smooth(p.v[:, 2], 1.36, 1.41))
     w = trunk_ride(p.v)
     p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
     import pauldrons

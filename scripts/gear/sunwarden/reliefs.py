@@ -1,4 +1,4 @@
-"""What wear leaves on the dense twins of the Sunwarden's set: folds in wool, felt and the tabard, blows in steel, creases
+"""What wear leaves on the dense twins of the Sunwarden's set: folds in wool and the tabard, blows in steel, creases
 in scuffed leather. The mail's rings and the weaves are finer than a dense mesh is worth: rings.py and paint_ash.py lay
 those on the sheet itself. `d` is metres from a panel's cut edge; attributes as in nightblade/leather.py."""
 from base import *
@@ -65,19 +65,3 @@ def tabard(back):
         h = .0044 * r + .0030 * up + .0012 * soft + .0006 * fold - .0009 * hem - .0008 * np.exp(-(d / .0012) ** 2)
         return h, dict(edge=np.clip(.6 * r + .6 * up + .55 * np.exp(-(d / .0022) ** 2), 0, 1), pull=np.clip(.9 * hem + .30 * np.clip(-w, 0, 1) * fall_, 0, 1), hole=0 * h)
     return relief
-
-
-def felt(P, N, x, z):
-    """The hood's felt: `x` 0 at the rim to 1 at the seam behind, `z` height. Long soft folds fall from under the band down
-    and forward from the seam; the seam itself is a groove between two raised edges from the crown to the hem."""
-    low = smooth(z, 1.690, 1.640)
-    u = 3.1 * (1 - x) - (1.69 - z) * 9.0 + .22 * noise(P, .06, 541)
-    w = np.sin(2 * np.pi * u) * smooth(x, .16, .36) * smooth(1 - x, .02, .10)
-    v = np.sin(2 * np.pi * (1.45 * (1 - x) + (1.69 - z) * 5.0 + .35 + .2 * noise(P, .07, 542))) * smooth(x, .16, .34)
-    big = (.0024 * np.sign(w) * np.abs(w) ** .8 + .0030 * v) * low
-    c = creases(P * [1, 1, .7], .040, 543)
-    side = (1 - x) * .28                                                 # metres from the seam, about
-    g, lip = np.exp(-(side / .0017) ** 2), np.exp(-((side - .0055) / .0030) ** 2)
-    h = big + .0010 * c * low + .0008 * fbm(P, .03, 544, 3) - .0022 * g + .0012 * lip
-    return h, dict(edge=np.clip(.5 * np.clip(w, 0, 1) * low + .5 * np.clip(v, 0, 1) * low + .4 * c * low + .6 * lip, 0, 1),
-                   pull=np.clip(.55 * np.clip(-w, 0, 1) * low + .5 * np.clip(-v, 0, 1) * low + .45 * g, 0, 1), hole=0 * h)

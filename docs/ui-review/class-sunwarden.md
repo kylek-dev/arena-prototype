@@ -7,9 +7,10 @@
 - **As strong as before from the game's camera?** The white flash of each blow is now white sparks and the white-hot mark. A mark is only as large as the chest.
 - **Smoke and dust:** more and smaller clouds, in the same places.
 
-2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, and the hammer hanging straighter with every outfit ([ADR 0218](../decisions/0218-mail-is-painted-and-the-hammer-hangs-straighter.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
+2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer hanging by the middle of its handle with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
 - the finished set beside its picture, and from the game's camera on her and on him;
-- the hammer: straighter and 12 cm higher, its haft standing over the head;
+- the brow band with your own hairstyles, close up at the mirror;
+- the hammer: the middle of its handle on the spine as the staffs, its head at the left hip;
 - the nine item pictures at the mirror.
 
 2026-12-28: **approved by the user:** the real chain for Chainbite, Shackle Wrap and Hobbling Chain, which the user asked for the same day ([ADR 0220](../decisions/0220-links-of-iron.md)). Their sounds are the approved ones. Not yet seen in a match or in both browser builds. What was shown:

@@ -121,6 +121,37 @@ def tucked(v, t, tuck):
     return v, t[~gone[t].any(1)]
 
 
+def bound(v, bind, name=""):
+    """Hair (rest vertices in glTF space) as a band round the head presses it; `Bind` in worn_gear.rs is the same."""
+    y0, z0 = bind["middle"]
+    low, top, skin = (np.array(q, float) for q in (*bind["inner"], bind["skin"]))
+    x, z, up = v[:, 0], v[:, 2] - z0, v[:, 1] - y0
+    r, at = np.hypot(x, z), (np.arctan2(x, z) + np.pi) / (2 * np.pi) * len(low)
+    i = np.floor(at).astype(int)
+    f, i, j = at - i, i % len(low), (i + 1) % len(low)
+    t = np.clip((up + bind["half"]) / (2 * bind["half"]), 0, 1)
+    foot = (low[i] * (1 - f) + low[j] * f) * (1 - t) + (top[i] * (1 - f) + top[j] * f) * t - bind["room"]
+    under = np.clip((-up - bind["half"]) / bind["deep"], 0, 1) * (len(skin) - 1)
+    a = np.minimum(under.astype(int), len(skin) - 2)
+    row = lambda n: skin[n, i] * (1 - f) + skin[n, j] * f
+    foot = np.where(under > 0, np.maximum(foot, row(a) * (1 - under + a) + row(a + 1) * (under - a)), foot)
+    over = np.clip(np.abs(up) - bind["half"] - FLAT, 0, None) / BULGE
+    d, room = r - foot, bind["room"] + SWELL * over * BULGE
+    held = room * (1 - np.exp(-np.maximum(d, 0) / room))
+    free = over ** 2 * (3 - 2 * over)
+    for what, far in bind["loose"]:
+        if name.startswith(what):
+            e = np.clip((d - .7 * far) / (.6 * far), 0, 1)
+            free = np.maximum(free, e * e * (3 - 2 * e))
+    held += (d - held) * free
+    k = (d > 0) & (over < 1)
+    v = v.copy()
+    v[k, 0], v[k, 2] = (x * (foot + held) / np.maximum(r, 1e-6))[k], (z0 + z * (foot + held) / np.maximum(r, 1e-6))[k]
+    return v
+
+
+# over and under the band the hair stays flat for FLAT metres, swells out by SWELL a metre, and is as it was after BULGE
+FLAT, SWELL, BULGE = .012, .5, .055
 LATER = ("_Release", "_Land", "_Fall", "/Jump")
 STANDS = 5.0                                         # seconds: a clip this long is a stance somebody stands in
 
@@ -289,7 +320,10 @@ class Kit:
         """A mesh's vertices now, in Blender's space, and its triangles; hair with `tuck` as a hood holds it."""
         v, t, j, w, _ = self.mesh(name)
         if tuck:
-            v, t = tucked(v, t, tuck)
+            if tuck.get("line"):
+                v, t = tucked(v, t, tuck)
+            if tuck.get("bind"):
+                v = bound(v, tuck["bind"], name)
         A = np.stack([M[n] for n in self.joints])[:, :3]
         h = np.c_[v, np.ones(len(v))]
         p = np.einsum("vk,vkij,vj->vi", w, A[j], h)

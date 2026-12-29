@@ -7,7 +7,8 @@ from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
 HIDES = {"body": ["Body_Chest with:shirt"], "tunic": [":1"], "breeches": [":1"]}
-TELLS = {"behind": .025}                         # how far the hammer on her back stands off it
+# how far the hammer on her back stands off it; and the one cut whose ends reach into the collar stays inside it
+TELLS = {"behind": .025, "tuck": {"what": "Hair_Shag*", "from": .045, "wide": .105, "line": [[1.590, .200], [1.562, .0985], [1.500, .0985]]}}
 
 
 @lru_cache(None)
@@ -61,6 +62,13 @@ def mantle():
     lo = np.array([max(UP[np.flatnonzero(z[i] < low[i])[-1]] if (z[i] < low[i]).any() else UP[0], UP[np.flatnonzero(out[i] > REACH)[-1]] if (out[i] > REACH).any() else UP[0]) for i in range(NA)])
     high = np.interp(np.abs(a), [0, .6, 1.4, np.pi], [1.488, 1.500, 1.512, 1.518])
     hi = np.array([UP[np.flatnonzero(z[i] < high[i])[-1]] for i in range(NA)])
+    # beside and behind it goes on up to the leather collar inside it: nothing is worn between the two
+    c = neck_collar(body()).v
+    c = c[(c[:, 2] > 1.50) & (c[:, 2] < 1.54)] - MID
+    at = np.arctan2(c[:, 0], -c[:, 1])
+    ring = np.array([np.hypot(*c[np.abs((at - x + np.pi) % (2 * np.pi) - np.pi) < .20][:, :2].T).max(initial=0) for x in a])
+    for i in np.flatnonzero(np.abs(a) > .75):
+        hi[i] = max(hi[i], np.interp(ring[i] + .0010, out[i][::-1], UP[::-1]))
     return R, gaussian_filter(lo, 3.5, mode="wrap"), gaussian_filter(hi, 3, mode="wrap")
 
 
@@ -133,6 +141,48 @@ def mantle_parts(b, dense=False):
     return out
 
 
+def neck_collar(b, dense=False):
+    """The low standing collar of brown leather inside the mantle, open a little in front."""
+    from helmet import loop_bar
+    c = b.cloud(["Body_Neck", "Body_Chest", "Body_Shoulders", "Body_Head"], lambda p: (p[:, 2] > 1.44) & (p[:, 2] < 1.60) & (np.abs(p[:, 0]) < .13))
+    c = c[(c[:, 1] > -.045) | (c[:, 2] < 1.53)]                           # not the chin
+    y0 = .035
+    ring = np.linspace(-np.pi, np.pi, 120, endpoint=False)
+    way = np.c_[np.sin(ring), -np.cos(ring)]
+
+    def neck(z):
+        q = c[np.abs(c[:, 2] - z) < .006][:, :2] - [0, y0]
+        i = np.argmax(way @ (q / np.linalg.norm(q, axis=1)[:, None]).T, 0)
+        r = np.zeros(120)
+        np.maximum.at(r, i, np.linalg.norm(q, axis=1))
+        ok = r > 0
+        return gaussian_filter1d(np.interp(ring, ring[ok], r[ok], period=2 * np.pi), 3, mode="wrap")
+    stand = neck(1.525)
+    zs = np.linspace(1.47, 1.565, 12)
+    R = np.array([np.maximum(np.minimum(neck(min(z, 1.55)) + .0035, stand + .016), stand + .0060) for z in zs])
+    R = gaussian_filter1d(R, 1.5, axis=0)
+    n = 700 if dense else 34
+    a = np.linspace(.115, 2 * np.pi - .115, n)
+    far = np.pi - np.abs(a - np.pi)
+    top, low = np.interp(far, [0, .5, 1.3, np.pi], [1.512, 1.530, 1.548, 1.556]), np.interp(far, [0, .6, 1.4, np.pi], [1.474, 1.484, 1.496, 1.502])
+    t = .0032
+    sec = np.array([(0, t), (.5, t), (.93, t), (1, t * .55), (.93, 0), (.5, 0), (0, 0)])
+    if dense:
+        L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(np.r_[sec, sec[:1]] * [.05, 1], axis=0), axis=1))]
+        sec = np.stack([gaussian_filter1d(np.interp(np.linspace(0, L[-1], 90, endpoint=False), L, np.r_[sec, sec[:1]][:, i]), 1.0, mode="wrap") for i in (0, 1)], 1)
+    z = low[:, None] + (top - low)[:, None] * sec[None, :, 0]
+    grid = np.concatenate([R, R[:, :1]], 1)
+    r = map_coordinates(grid, [(z - zs[0]) / (zs[-1] - zs[0]) * 11, np.broadcast_to(((a + np.pi) % (2 * np.pi) / (2 * np.pi) * 120)[:, None], z.shape)], order=1, mode="nearest") + sec[None, :, 1]
+    P = np.stack([r * np.sin(a)[:, None], y0 - r * np.cos(a)[:, None], z], -1)
+
+    def worn(p, n_, *_):
+        h, at = strap_relief(p, n_, np.minimum(sec[None, :, 0] * .045, (1 - sec[None, :, 0]) * .045) * np.ones(p.shape[:2]) + .001)
+        return h + .0008 * fbm(p, .025, 951, 3), at
+    q = loop_bar("neck_collar", P, sec * [.05, 1], dense, 1 if dense else 3, ring=False, mat=LEATHER, relief=worn)
+    q.carry = {} if dense else b.carry(q.v, ["Body_Neck", "Body_Chest", "Body_Shoulders"], near=60, keep=4)
+    return q
+
+
 FRONT = [(-15.2, 145.8), (-15.6, 134), (-15.0, 124), (-12.9, 113), (-12.6, 104), (-13.4, 85), (-14.0, 59.4), (-9.0, 58.9), (-6.7, 60.3), (-5.7, 59.0),
          (-4.7, 62.6), (-3.5, 59.6), (-2.2, 61.2), (0, 58.7), (4.2, 58.4), (5.2, 59.4), (8.5, 58.6), (14.0, 58.9), (13.4, 85), (12.7, 104), (12.9, 113), (15.2, 124), (15.8, 134), (15.2, 145.8), (9, 142.8), (0, 141.5), (-9, 142.8)]
 BACK = [(-15.4, 147.0), (-15.8, 134), (-14.6, 122), (-12.8, 112), (-12.8, 104), (-14.6, 84), (-16.6, 60.6), (-8, 60.0), (0, 60.2), (8, 59.9), (16.6, 60.6),
@@ -184,6 +234,7 @@ def parts(dense, b):
             q.mat = LEATHER
             out.append(robed(q))
     out += mantle_parts(b, dense)
+    out.append(neck_collar(b, dense))
     g = robe()
     for n, o, back in (("tabard", FRONT, False), ("tabard_back", BACK, True)):
         o = g.trace(o, back)

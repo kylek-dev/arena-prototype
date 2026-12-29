@@ -71,7 +71,7 @@ const sets: Record<string, ArmorSet> = {
   sunwarden: {
     kits: ["meshy-human-female", "meshy-human-male"],
     names: {
-      head: "Penitent Hood",
+      head: "Penitent Brow Band",
       shoulders: "Penitent Shoulder Guards",
       chest: "Penitent Mail",
       shirt: "Penitent Shirt",
