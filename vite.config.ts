@@ -1,15 +1,22 @@
 import { defineConfig } from "vite";
 import { fontLicences } from "./scripts/font-licences.mjs";
 import { infusionLabServer } from "./scripts/infusion-lab-server.mjs";
+import { liveCodeServer } from "./scripts/live-code-server.mjs";
 import { liveDataServer } from "./scripts/live-data-server.mjs";
 import { mapEditorServer } from "./scripts/map-editor-server.mjs";
 
 export default defineConfig(({ mode }) => ({
   root: "web",
   // Local-only map loading and saving for the in-game editor (dev/preview),
-  // the infusion lab when its script starts it, and data files as they are
-  // saved (dev).
-  plugins: [mapEditorServer(), infusionLabServer(), liveDataServer(), fontLicences()],
+  // the infusion lab when its script starts it, data files as they are saved
+  // and Rust code while the game runs (dev).
+  plugins: [
+    mapEditorServer(),
+    infusionLabServer(),
+    liveDataServer(),
+    liveCodeServer(),
+    fontLicences(),
+  ],
   base: "./",
   publicDir: "public",
   build: {

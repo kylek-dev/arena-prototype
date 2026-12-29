@@ -135,6 +135,8 @@ class ThisRepository(unittest.TestCase):
     def setUpClass(cls):
         cls.crates = []
         for manifest in sorted(ROOT.glob("crates/*/Cargo.toml")):
+            if manifest.parent.name == "arena-live-code":
+                continue  # outside the workspace (ADR 0216)
             needs = set(re.findall(r'^([\w-]+) = \{ path = "\.\./', manifest.read_text(), re.M))
             cls.crates.append(affected.Crate(manifest.parent.name, f"crates/{manifest.parent.name}", needs))
 

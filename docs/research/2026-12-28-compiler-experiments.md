@@ -71,6 +71,8 @@ Code generation is no longer the cost: the size of the crate is.
 
 ## The shipped build
 
+Measured further, in the hub and in fights, and decided in [ADR 0217](../decisions/0217-the-shipped-builds-settings.md) (proposed).
+
 | Option | cold | after an edit | Size MB | gzip MB | Frame ms |
 |---|---|---|---|---|---|
 | `web` today | 116 | 32 | 46.7 | 10.3 | 4.13 |
@@ -154,6 +156,8 @@ loop gains nothing. It could halve a cold Clippy run.
   incremental linking yet. None of them links wasm.
 
 ## Hot patching
+
+Made a tool since: [ADR 0216](../decisions/0216-rust-code-taken-while-the-game-runs.md).
 
 Bevy 0.20.1 has a `hotpatching` feature built on Dioxus's `subsecond`. From the
 sources:

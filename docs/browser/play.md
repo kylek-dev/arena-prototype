@@ -40,6 +40,26 @@ With a quick engine, the game on `npm run dev` takes data files and shaders as t
 
 A note in the lower left corner says which file is shown and how long after its save, or what is wrong with it; a bad file changes nothing. `?live=0` turns all of it off, and shows the data the engine was built with.
 
+### Rust without a reload
+
+```sh
+scripts/live-code.sh            # the page at http://127.0.0.1:8000, WebGPU; Ctrl+C ends it
+scripts/live-code.sh --webgl2   # the same with the WebGL2 engine
+scripts/live-code.sh --no-page  # beside a dev server that already runs in this checkout
+```
+
+The page then takes a saved Rust file in about 5 s while the match goes on, together with the data and shaders above ([ADR 0216](../decisions/0216-rust-code-taken-while-the-game-runs.md)). The first start takes some minutes, later ones about 80 s, and it holds 7 to 8 GB of memory while it runs. A new checkout needs its art first: run `scripts/build-quick.sh` once.
+
+The note in the lower left corner says what became of a change:
+
+- **"running 4.8 s after it was saved":** it is in the game.
+- **A file, a line and an error:** it does not compile; the game goes on with the code it had.
+- **"reload the page to take it", with the line and the reason:** a running game cannot take it, such as a new field in a struct, a new system or a changed query. Reload; no build is needed.
+- **"the world server needs a build":** the change is in the rules. The page has it, the server does not, so only practice matches show it.
+- **"building the game anew":** the change was in the functions shared with the page, or in a `Cargo.toml`. Wait about 80 s and reload.
+
+`?live=0` loads the ordinary engine again. A long session costs memory (see the ADR); a reload frees it. `scripts/live-code.sh` fetches its tool, dx, once into `~/.local/share/pitborn/live-code`, and builds in `target/live-code` (5 to 7 GB). To be rid of it, delete both.
+
 Controls:
 
 - **WASD:** move relative to character facing. W/S move forward/backward; A/D strafe left/right. Movement never turns the character.

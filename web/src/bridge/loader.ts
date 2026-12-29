@@ -23,17 +23,23 @@ export async function loadEngine() {
   const renderer = await chooseRenderer(location.search, gpu);
   window.arenaShell.renderer = renderer;
   console.info(`Pitborn renderer: ${renderer}`);
-  const url = new URL(ENGINE_MODULE[renderer], document.baseURI).href;
-  const { default: init } = await import(/* @vite-ignore */ url);
+  // The engine that takes changed Rust code while it runs (ADR 0216), where
+  // scripts/live-code.sh has one; like live data only on Vite's dev server.
+  const live = import.meta.env.DEV
+    ? await (await import("../../dev/live-code")).engine(renderer)
+    : undefined;
+  const url = live?.module ?? new URL(ENGINE_MODULE[renderer], document.baseURI).href;
+  const engine = await import(/* @vite-ignore */ url);
   // Data files as they are saved, without a build (ADR 0210): only on Vite's
   // dev server; the build leaves this line and the module out.
   if (import.meta.env.DEV) await (await import("../../dev/live-data")).begin();
-  const wasm = new URL(ENGINE_WASM[renderer], document.baseURI);
+  const wasm = live?.wasm ?? new URL(ENGINE_WASM[renderer], document.baseURI);
   const [response, total] = await Promise.all([fetch(wasm), engineSize(wasm)]);
   if (!response.ok) throw new Error(`The game could not be downloaded (${response.status}).`);
   // Streamed: the browser compiles the engine while it downloads, and
   // `init` returns once it is compiled and its start function has run.
-  await init({ module_or_path: counted(response, total) });
+  await engine.default({ module_or_path: counted(response, total) });
+  await live?.start(engine);
   recordPhase("engine");
 }
 

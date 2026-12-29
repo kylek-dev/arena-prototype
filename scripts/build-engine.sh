@@ -53,6 +53,9 @@ if [[ "$webgl2$webgpu" == 11 || ("$webgl2$webgpu" != 00 && "$profile" == web) ]]
   rm -rf web/public/pkg
 fi
 mkdir -p web/public/pkg
+# Packed copies (scripts/pack-engine.mjs) are of the engines before this; the
+# web server would go on sending them.
+rm -f web/public/pkg/*.wasm.zst web/public/pkg/*.wasm.br
 if [[ "$profile" != web ]]; then
   echo "$profile" >web/public/pkg/QUICK
 fi

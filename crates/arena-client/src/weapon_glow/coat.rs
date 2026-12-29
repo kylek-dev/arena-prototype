@@ -147,6 +147,10 @@ pub(super) fn plugin(app: &mut App) {
     ))
     .init_resource::<Paint>()
     .add_systems(Startup, load_shaders);
+    // Code taken while the game runs (ADR 0216) comes with statics of its
+    // own, empty again.
+    #[cfg(feature = "live-code")]
+    app.add_systems(First, load_shaders);
 }
 
 fn load_shaders(server: Option<Res<AssetServer>>) {

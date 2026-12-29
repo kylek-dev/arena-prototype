@@ -32,7 +32,7 @@ The full check for Rust changes is `./scripts/check.sh`; `--wasm` adds both WASM
 
 ## Fast builds
 
-- `./scripts/build-quick.sh` (`--both`, `--ui`) builds the page to try a change; never ship it. With `npm run dev`, saved combat and visuals data show without a build (ADR 0210).
+- `./scripts/build-quick.sh` (`--both`, `--ui`) builds the page to try a change; never ship it. With `npm run dev`, saved combat and visuals data show without a build (ADR 0210). `./scripts/live-code.sh` also takes saved Rust into the running game in about 5 s (ADR 0216).
 - `./scripts/new-worktree.sh NAME` makes a worktree that starts with compiled dependencies. Prefer it to `git worktree add`.
 - `./scripts/farm.sh check|clippy|test|build WORKTREE` sends heavy CPU work to a helper computer, if any are set up; otherwise run it here through `./scripts/with-lock.sh`.
 
@@ -50,6 +50,7 @@ The `codebase-memory-mcp` server in `.mcp.json` holds a graph of the code's func
 - crates/arena-headless: executable scenario runner
 - crates/arena-client: Bevy rendering and narrow browser bridge, a library
 - crates/arena-web: the browser's engine module, only the entry point over arena-client
+- crates/arena-live-code: the same for `scripts/live-code.sh`, outside the workspace and never shipped (ADR 0216)
 - crates/arena-proclab: look-development lab, not shipped: a test town built with the client's scenery generators, and offscreen stills of the client itself (ADRs 0065 and 0066)
 - web: HTML/CSS HUD and browser input
 - tests/unit: deterministic JavaScript input unit tests
