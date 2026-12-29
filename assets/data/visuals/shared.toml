@@ -125,7 +125,13 @@
 #              (several cuts side by side). It opens in the first fifth of
 #              `spread_ms`. An `impact` may leave one on the struck body for
 #              its own length: `mark = { regions, pattern = "wound", ... }`
-#              (ADR 0221).
+#              (ADR 0221). "burn" is placed by the same table and has heat in
+#              it: `hot` at first, then `edge`, then a black scar. Its
+#              `stamp` is "face" (a hammer's), "sun", "melt" (it sags in
+#              `runs`), "spatter" (clots all round the limb) or "sink" (a
+#              band of light down all its regions); `keeps`, 0 to 1, how
+#              much of its heat stays once `spread_ms` is over. `pulse` is
+#              its breath.
 #   color, deep, edge   its lit colour, its colour in the dark, its wet
 #              edge's glow: core, glow, accent, white or a swatch (glow,
 #              obsidian-1, core).
