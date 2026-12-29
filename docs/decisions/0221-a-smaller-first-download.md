@@ -20,7 +20,7 @@ Caddy packs text on the way, but not `model/gltf-binary`, so the models went out
 Four bodies (66 MB with their skins and hair) loaded for a hub in which the player stood alone. There were three causes:
 
 - **A frame of the wrong looks.** The engine read the page's looks before it read the server's news. In the frame the hub stood, its first fighters wore the looks of practice's five partners, and each of their bodies was asked for. Now the server's news is read first (`systems.rs`), and a new connection no longer tells the page "practice" before the looks arrive.
-- **The practice round behind the launcher page.** It has one opponent, whose body loaded although nobody sees that round. Now only the player's own body loads while no hub, match, practice or Proving Ground is on show, nor behind the character maker.
+- **The practice round behind the launcher page.** It has one opponent, whose body loaded although nobody sees that round. Now only the player's own body loads while no hub, match, practice or Proving Ground is on show, nor behind the character maker. A connection that has yet to say who is there counts as none.
 - **Empty places and wooden dummies** wore a look nobody sees. They no longer have a body.
 
 Everyone else's body loads when they come into the hub.
@@ -31,7 +31,7 @@ Everyone else's body loads when they come into the hub.
 
 ## Effects come after the hub
 
-The effects' two pictures (`effects.png`, `sheets.png`, 20 MB) are 250 MB unpacked. Unpacking one takes the page's only thread, which a loading screen hides and a hub does not. So:
+The effects' two pictures (`effects.png` and `sheets.png`) are 250 MB unpacked. Unpacking one takes the page's only thread, which a loading screen hides and a hub does not. So:
 
 - The build cuts them into their 57 layers, `vfx/<name>-NN.rgba`, sent packed (zstd): 19 MB in all, unpacked by the browser on its own threads. The pictures stay the source and are what native builds and the labs read.
 - They load when the hub first shows, or with the map of a match or practice, three at a time. Their mips are made in at most 2 ms of a frame while somebody plays.
