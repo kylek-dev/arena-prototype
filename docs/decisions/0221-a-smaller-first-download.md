@@ -25,7 +25,7 @@ Four bodies (66 MB with their skins and hair) loaded for a hub in which the play
 
 Everyone else's body loads when they come into the hub.
 
-**What is shown meanwhile.** Somebody whose body, skin or hair is not in yet is the plain figure (the simple one built in code that already stood in for a missing model), with their name over it, never bare, nor in the body of whoever stood in that place before. Their own appears in one piece. The player keeps the body they have until a changed one is in; at first entry the loading screen waits for it. A mirror wears its owner's, which is there.
+**What is shown meanwhile.** Somebody whose body, skin or hair is not in yet is the plain figure (the simple one in a bright shirt, built in code, that stands in for pets and for a missing model), with their name over it, never bare, nor in the body of whoever stood in that place before. Their own appears in one piece. The player keeps the body they have until a changed one is in; at first entry the loading screen waits for it. A mirror wears its owner's, which is there.
 
 **A match waits for them.** Its loading screen counts the bodies and the effects as it does the map's textures, and the server starts the round when everyone has loaded, or after its own limit of 45 seconds. A file that never comes holds the screen for a minute at most, counted from the last one that did.
 
@@ -40,3 +40,23 @@ The effects' two pictures (`effects.png` and `sheets.png`) are 250 MB unpacked. 
 ## Five masks without a use
 
 `blood-data.png`, `drops-data.png`, `storm-data.png`, `bolts-data.png` and `ice-data.png` in the infusions' folder loaded with the game. A glow without a coat, or with a halo, would draw them; all sixteen infusions have a coat and no halo. They now load only if a glow asks for them. The files are kept.
+
+## Measured
+
+2026-12-29, shipping builds, RTX 3070 Ti, headless Chrome at 1920x1080, nothing cached, a man alone in the hub. "Before" is main with the packed engine of ADR 0217. Seconds from opening the page to the hub on the screen.
+
+| | Before | After |
+| --- | --- | --- |
+| Requests before the hub shows | 304 to 319 | 238 to 252 |
+| Downloaded before the hub shows | 356 MB | 185 MB |
+| Downloaded after it | 6 MB | 26 MB |
+| WebGPU, local server | 11.6 | 10.3 |
+| WebGPU, 50 Mbit/s | 64.8 | 38.2, 39.5 |
+| WebGL2, local server | 50 to 67 (3 runs) | 16 to 27 (3 runs) |
+| WebGL2, 50 Mbit/s | 111.8 | 45.6, 47.8 |
+
+- The first run in WebGL2 with a new browser profile is far slower, before and after: the driver's shaders are built for the first time, and the page stands still for up to 17 s at a time. The runs above come after one such run. Of three of those, two (one before, one after) lost the connection on the way and ended in practice; the third took 63 s.
+- After the hub shows, the longest frame while the effects load was 40 to 57 ms, before 0 to 35 ms.
+- A 3v3 at 50 Mbit/s opened straight from a link: the effects and bodies were in before the first tick, in both renderers.
+- The quick build is no slower: cutting and packing the layers takes under 0.6 s once cached, and it packs no models.
+- Ten men coming in at once before a woman, at 20 Mbit/s: plain figures for some seconds, then all of them themselves.
