@@ -17,7 +17,7 @@ In the looks of the Gladiator, the Sunwarden and (2026-12-29) the Nightblade not
 | A knock | a burst of small, short sparks thrown out from the point, with or without a light |
 | Dust, smoke, steam | many small clouds let go into the world, each under 0.7 m |
 | A thing: a blade, a stake, a slab, stones, a black moon | a solid mesh with its own place and direction, which may fly, fall and lean (`speed`, `gravity`, `drag`, `spin`) |
-| Ink or fire that stands up | many torn strokes with `align = "velocity"` that rise: their length is their way up in the world |
+| Ink or fire that stands up | fire: many torn strokes with `align = "velocity"` that rise, their length their way up in the world. Ink: small soft billows, and wide tongues that stand in the world (`licks`, `surge`, with `sheer`), never thin strokes |
 | A furrow in the floor | particles with `align = "along"`: flat on the floor, the picture's length the way they move |
 
 Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refuses, in these classes, a single sprite turned to the camera, a mesh with `orient = "camera"`, a flat mesh along a line, a wide ribbon, a facing particle over 0.7 m, and so few facing particles that each is seen as a picture. Each class's list `TURNING` names the layers still to be redone; the test fails when a name on it is no longer needed.

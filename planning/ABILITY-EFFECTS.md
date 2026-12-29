@@ -90,8 +90,8 @@ is what each drew before.
 
 2026-12-29: every layer that turned with the camera is rebuilt to stand in the world
 ([ADR 0221](../docs/decisions/0221-effects-stand-in-the-world.md)); the looks, times and colors are meant
-to be the same. Wounds lie in the body, blades, slab, stones and moon are solid, ink is many
-torn strokes. Pending the user's look. "Draws today" below is how each began.
+to be the same. Wounds lie in the body, blades, slab, stones and moon are solid, ink is soft
+billows with wide tongues. Pending the user's look. "Draws today" below is how each began.
 
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
