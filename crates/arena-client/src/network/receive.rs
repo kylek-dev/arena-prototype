@@ -111,8 +111,12 @@ pub(crate) fn network_receive(
     }
     let appearances_version = session.appearances_version();
     if appearances_version != *last_appearances_version {
-        let json = session.appearances_json();
-        platform::network_appearances(&json);
+        // A new connection knows none yet, and they follow at once: until
+        // then everyone keeps what they wore. "null" would say practice, and
+        // its partners' bodies would load.
+        if !session.appearances.is_empty() {
+            platform::network_appearances(&session.appearances_json());
+        }
         *last_appearances_version = appearances_version;
     }
     if session.handles() != last_handles.as_slice() {

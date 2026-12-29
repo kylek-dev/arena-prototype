@@ -5,6 +5,7 @@
 pub mod character;
 pub mod gpu;
 pub mod granite;
+pub mod layers;
 pub mod sky;
 
 /// How one source texture becomes a runtime texture.

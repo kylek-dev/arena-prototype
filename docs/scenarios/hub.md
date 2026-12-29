@@ -200,3 +200,7 @@
     - **Leaving.** With the Forge window open walk away, get killed, or enter a match: it closes. Escape and **E** close it.
     - **Forging.** Owned infusions first, then by price; too few Materials says how many are missing. A forged one can be worn at once from the Inventory, anywhere.
     - **First character.** In a private window the launcher page offers **Create your character**: × returns to the page, **Enter the game** saves the look and goes into the hub. Afterwards the button is gone. The launcher and chat no longer open either window.
+
+### Scenario 160
+
+160. **A smaller first download (pending human review, [ADR 0221](../decisions/0221-a-smaller-first-download.md), no rules change):** make the shipping build and open the page in a private window, in the WebGPU build and in the WebGL2 one. The hub comes up as before, you in your own body, dressed, from the first moment. Cast an ability right away: its painted effect may be missing for a few seconds, never garbled. Have a friend with another body (a woman beside a man) come into the hub: for a moment they are the plain figure with their name, then themselves in one piece, never bare and never in someone else's body. Then play a match: when its loading screen goes, everyone has their own body and every effect shows. Do the same for practice.

@@ -89,6 +89,14 @@ for image in kit_images:
     for end in ('.ktx2', '.ktx2.zst'):
         assert (DIST / f'{image}{end}').is_file(), f'{image}{end} is missing: run scripts/build-web.sh'
 
+# The spell effects' stacks, cut into the layers the browser takes (ADR 0221).
+effect_layers = []
+for stack in ('effects', 'sheets'):
+    header = (DIST / f'assets/vfx/{stack}.png').read_bytes()[16:24]
+    side, height = (int.from_bytes(header[at:at + 4], 'big') for at in (0, 4))
+    effect_layers += [f'assets/vfx/{stack}-{layer:02}.rgba{end}' for layer in range(height // side)
+                      for end in ('', '.zst')]
+
 paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          'pkg/arena_client_webgpu.js', 'pkg/arena_client_webgpu_bg.wasm', 'pkg/sizes.json',
          'assets/licenses/universal-strafes-MIT.txt',
@@ -133,6 +141,7 @@ if (DIST / 'pkg/QUICK').exists():
     paths = [path for path in paths if not path.startswith('pkg/arena_client')]
     paths += [f'pkg/{name}{end}' for name in built for end in ('.js', '_bg.wasm')]
 paths.extend(characters)
+paths.extend(effect_layers)
 # The sound index is always there; its bundle only with the private sounds
 # (ADR 0135).
 paths.append('assets/audio/index.json')

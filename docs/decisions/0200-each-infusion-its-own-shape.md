@@ -101,7 +101,7 @@ The user's judgment of the first finished set (2026-12-26): Hoarfrost Creep's bi
 - **Hoarfrost Creep** is the dearest: 3 to 5 ms close up and swinging in WebGPU, against 1.4 for plain steel in its own run, and about 0.2 ms more at the game's distance.
 - **Crimson Oath's ropes** take 10 to 18 ms to mesh, once for each weapon, in a native optimized build.
 - **Not measured:** several infused fighters at once, other graphics cards.
-- The five textures of round 9 (`blood-`, `drops-`, `storm-`, `bolts-` and `ice-data.png`) still load with the game, though every infusion now has a coat and draws none of them.
+- The five textures of round 9 (`blood-`, `drops-`, `storm-`, `bolts-` and `ice-data.png`) loaded with the game, though every infusion now has a coat and draws none of them. Since [ADR 0221](0221-a-smaller-first-download.md) they load only if a glow does.
 
 ## How it was judged
 

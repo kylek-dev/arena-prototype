@@ -91,7 +91,6 @@ fn settings() -> Systems {
 /// The page's and the server's news, then the player's input.
 fn what_came_in() -> Systems {
     (
-        appearance::read,
         // The admin panel's asks and the zone's clock (ADR 0194).
         (proving::command, proving::clock).chain(),
         // Before `network_receive`, so a frame that ends a match
@@ -102,6 +101,11 @@ fn what_came_in() -> Systems {
         (network_receive, proving::arrive)
             .chain()
             .run_if(not(resource_exists::<vfx_lab::Lab>)),
+        // After `network_receive`: the looks have to be of whoever stands
+        // there now. Read before it, a hub's or a match's first fighters
+        // wore the practice partners' for a frame, and each of their bodies
+        // was downloaded (ADR 0221).
+        appearance::read,
         grow_fighter_visuals,
         apply_map_edits,
         (hub::venue, proving::make_ink, proving::stage).chain(),

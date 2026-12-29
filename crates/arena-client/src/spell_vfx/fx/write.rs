@@ -696,6 +696,11 @@ impl Shapes {
         self.shapes[name.index()].as_ref()
     }
 
+    /// Whether the file has been read: all its shapes come at once.
+    pub(crate) fn loaded(&self) -> bool {
+        self.shapes.iter().any(Option::is_some)
+    }
+
     /// Copies a loaded mesh's positions, UVs, normals and indices.
     pub(crate) fn copy(mesh: &Mesh) -> Option<Shape> {
         let positions = match mesh.attribute(Mesh::ATTRIBUTE_POSITION)? {
