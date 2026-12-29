@@ -893,3 +893,8 @@ fn a_spell_that_lands_later_flashes_once_as_it_lands() {
 fn world_at(position: Position) -> Vec3 {
     crate::world(position)
 }
+
+#[test]
+fn nothing_of_the_riftcallers_turns_with_the_eye() {
+    super::facing::none_turns("riftcaller", &[]);
+}

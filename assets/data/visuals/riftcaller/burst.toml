@@ -144,11 +144,11 @@ brightness = [0.1, 0.15, 0.1]
 
 # The split: one tall line of white through the body.
 [emitters.sr-open-seam]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "chest"
 offset = [0.0, 0.5, 0.0]
-align = "upright"
 life = [0.34, 0.34]
 size = [2.2, 5.0, 5.4]
 color = ["gold-2"]
@@ -156,13 +156,14 @@ hot = "white"
 brightness = [14.0, 10.0, 3.0, 0.0]
 dissolve = [0.0, 0.0, 0.4, 0.95]
 cover = 0.5
+scale = [1.0, 1.0, 0.7]
 
 [emitters.sr-open-fire]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "chest"
 offset = [0.0, 0.5, 0.0]
-align = "upright"
 delay_ms = 40
 life = [0.36, 0.36]
 size = [4.4, 5.6, 6.2]
@@ -176,22 +177,28 @@ dissolve = [0.1, 0.3, 0.8]
 edge = 0.2
 cover = 0.8
 alpha = [1.0, 0.8, 0.0]
+scale = [1.0, 1.0, 0.7]
 
 [emitters.sr-open-flash]
-kind = "sprite"
-sprite = "flash"
+kind = "mesh"
+mesh = "shell"
+round = true
+sprite = "glow"
 at = "chest"
 life = [0.1, 0.1]
 size = [1.0, 2.0]
 color = ["gold-2"]
 hot = "white"
-brightness = [6.0, 2.0]
+brightness = [10.56, 3.52]
 alpha = [1.0, 0.0]
 cover = 0.4
+scale = [0.5, 0.5, 0.5]
 
 # The air thrown out of the split.
 [emitters.sr-open-bend]
-kind = "sprite"
+kind = "mesh"
+mesh = "shell"
+round = true
 sprite = "shockwave"
 blend = "warp"
 at = "chest"
@@ -202,22 +209,24 @@ distort = 0.14
 hot = "night-12"
 edge = 0.2
 alpha = [1.0, 0.7, 0.0]
+scale = [0.5, 0.5, 0.5]
+far = true
 
 [emitters.sr-open-flames]
 kind = "particles"
 sprite = "fire-lick"
 at = "feet"
 pin = true
-burst = 16
+burst = 96
 shape = "ring"
-radius = 0.4
+radius = 0.45
 direction = "up"
 cone = 16.0
 life = [0.3, 0.6]
-speed = [0.8, 5.0]
+speed = [0.2, 7.5]
 drag = 3.0
 align = "velocity"
-size = [0.9, 1.6, 1.2]
+size = [0.5, 0.7, 0.6]
 size_jitter = 0.4
 color = ["gold-2", "ember-4", "gold-2"]
 hot = "gold-3"
@@ -227,6 +236,7 @@ cover = 0.8
 offset = [0.0, 0.4, 0.0]
 fps = 26
 alpha = [1.0, 1.0, 0.8, 0.0]
+stretch = 0.06
 
 [emitters.sr-open-sparks]
 kind = "particles"
@@ -256,14 +266,14 @@ offset = [0.0, 0.25, 0.0]
 pin = true
 blend = "alpha"
 shape = "ring"
-radius = 0.5
-burst = 20
+radius = 0.94
+burst = 116
 direction = "out"
 life = [0.55, 0.9]
 speed = [4.5, 6.0]
 drag = 3.0
 align = "velocity"
-size = [0.7, 1.6, 2.0]
+size = [0.22, 0.5, 0.62]
 size_jitter = 0.25
 color = ["stone-6"]
 hot = "stone-7"
@@ -381,14 +391,14 @@ blend = "alpha"
 at = "feet"
 offset = [0.0, 0.15, 0.0]
 shape = "ring"
-radius = 0.6
+radius = 0.78
 direction = "up"
 cone = 35.0
-rate = 9
+rate = 14
 life = [0.7, 1.1]
 speed = [0.3, 0.7]
 spin = [-0.3, 0.3]
-size = [0.35, 0.65, 0.8]
+size = [0.26, 0.49, 0.6]
 size_jitter = 0.3
 color = ["night-3", "night-5"]
 hot = "gold-2"
@@ -443,11 +453,11 @@ brightness = [0.22, 0.32, 0.22]
 
 # The hand thrown up at the sky: a short split and sparks rising off it.
 [emitters.ab-hand-seam]
-kind = "sprite"
+kind = "mesh"
+mesh = "rift"
 sprite = "seam-line"
 at = "hand"
 offset = [0.0, 0.5, 0.1]
-align = "upright"
 life = [0.26, 0.26]
 size = [0.8, 2.0, 2.2]
 color = ["gold-2"]
@@ -455,6 +465,7 @@ hot = "white"
 brightness = [10.0, 6.0, 0.5]
 dissolve = [0.0, 0.2, 0.95]
 cover = 0.5
+scale = [1.0, 1.0, 0.6]
 
 [emitters.ab-hand-sparks]
 kind = "particles"
@@ -482,20 +493,17 @@ size = [5.0]
 color = ["gold-2"]
 brightness = [0.6, 0.0]
 
-# The tear, over every head: a ragged black wound torn open in the air, made
-# of pieces that face the viewer, their edges smouldering. Never a thin
+# The tear, over every head: a ragged black wound torn open in the air, two
+# torn sheets lying level in a bank of dark smoke, their edges smouldering,
+# with glowing cracks in it. Never a thin
 # white line, which reads as lightning.
 [emitters.ab-tear]
 kind = "mesh"
-mesh = "pane"
-orient = "camera"
 sprite = "smoke"
 blend = "alpha"
 fit = true
 offset = [0.0, 0.9, 0.0]
 life = [2.0, 2.0]
-size = [0.8]
-scale = [1.0, 0.75, 0.02]
 tilt = 9.0
 color = ["night-1"]
 hot = "gold-2"
@@ -505,18 +513,17 @@ edge = 1.0
 distort = 0.06
 noise_scale = 1.6
 scroll = [0.05, 0.03]
+mesh = "mat"
+size = [1.6]
+scale = [1.0, 1.0, 0.85]
 
 [emitters.ab-tear-torn]
 kind = "mesh"
-mesh = "pane"
-orient = "camera"
 sprite = "smoke"
 blend = "alpha"
 fit = true
 offset = [0.26, 0.96, 0.1]
 life = [2.0, 2.0]
-size = [0.5]
-scale = [1.0, 0.62, 0.02]
 tilt = -16.0
 color = ["night-1"]
 hot = "gold-2"
@@ -526,40 +533,43 @@ edge = 1.0
 distort = 0.08
 noise_scale = 1.2
 scroll = [-0.04, 0.04]
+mesh = "mat"
+size = [1.1]
+scale = [1.0, 1.0, 0.8]
 
 [emitters.ab-tear-torn-low]
-kind = "mesh"
-mesh = "pane"
-orient = "camera"
-sprite = "smoke"
+kind = "particles"
+mesh = "shell"
+round = true
+sprite = "glow"
 blend = "alpha"
 fit = true
-offset = [-0.3, 0.86, -0.1]
-life = [2.0, 2.0]
-size = [0.42]
-scale = [1.0, 0.6, 0.02]
-tilt = 24.0
+offset = [0.0, 0.9, 0.0]
+shape = "disc"
+radius = 0.55
+direction = "random"
+rate = 26
+life = [0.8, 1.3]
+speed = [0.05, 0.25]
+size = [0.16, 0.27, 0.3]
+size_jitter = 0.4
+scale = [0.5, 0.3, 0.5]
 color = ["night-1"]
-hot = "gold-2"
-brightness = [1.0]
-dissolve = [0.16]
-edge = 1.0
-distort = 0.08
-noise_scale = 1.3
-scroll = [0.04, -0.04]
+hot = "night-1"
+alpha = [0.0, 0.95, 0.7, 0.0]
+dissolve = [0.1, 0.25, 0.75]
+distort = 0.12
+noise_scale = 1.8
+scroll = [0.05, 0.1]
 
 # What is behind it: fire far inside, seen through the rents.
 [emitters.ab-tear-deep]
 kind = "mesh"
-mesh = "pane"
-orient = "camera"
+mesh = "mat"
 sprite = "scorch-round"
 fit = true
 offset = [0.0, 0.9, 0.0]
 life = [1.7, 1.7]
-size = [0.66]
-scale = [1.0, 0.62, 0.02]
-tilt = 9.0
 color = ["gold-1"]
 hot = "gold-3"
 brightness = [2.4, 3.8, 2.4]
@@ -567,6 +577,8 @@ distort = 0.07
 noise_scale = 1.4
 scroll = [0.1, 0.16]
 dissolve = [0.12]
+size = [1.35]
+scale = [1.0, 1.0, 0.8]
 
 # Smoke boiling out of it.
 [emitters.ab-pall]
@@ -811,7 +823,7 @@ brightness = [0.4, 0.55, 0.4]
 [emitters.ab-strike]
 kind = "particles"
 sprite = "bolt-head"
-burst = 9
+burst = 14
 offset = [0.0, 2.4, 0.0]
 shape = "disc"
 radius = 0.35
@@ -821,7 +833,7 @@ life = [0.14, 0.24]
 speed = [12.0, 16.0]
 align = "velocity"
 stretch = 0.06
-size = [0.6, 0.9]
+size = [0.5, 0.68]
 size_jitter = 0.3
 color = ["gold-2"]
 hot = "gold-3"
@@ -833,18 +845,21 @@ kind = "particles"
 sprite = "fire-burst"
 delay_ms = 90
 offset = [0.0, 0.35, 0.0]
-life = [0.42, 0.42]
-size = [1.0, 1.5]
 color = ["gold-2", "ember-4", "gold-2"]
 hot = "gold-3"
 brightness = [4.0, 2.6, 1.0]
 dissolve = [0.0, 0.2, 0.9]
 cover = 0.8
-burst = 2
+burst = 16
 direction = "up"
-cone = 25.0
-speed = [0.6, 1.2]
+cone = 40.0
+speed = [0.8, 3.5]
 align = "velocity"
+size = [0.45, 0.6]
+size_jitter = 0.35
+shape = "sphere"
+radius = 0.35
+life = [0.28, 0.42]
 
 [emitters.ab-strike-sparks]
 kind = "particles"
@@ -870,19 +885,21 @@ kind = "particles"
 sprite = "smoke-puff"
 delay_ms = 140
 blend = "alpha"
-burst = 4
+burst = 14
 direction = "up"
 cone = 20.0
 life = [0.5, 0.8]
 speed = [0.8, 2.0]
 drag = 1.5
 spin = [-0.3, 0.3]
-size = [0.6, 1.1, 1.4]
+size = [0.27, 0.49, 0.62]
 size_jitter = 0.3
 color = ["stone-1", "stone-2"]
 hot = "gold-2"
 wash = 0.2
 alpha = [0.0, 0.4, 0.0]
+radius = 0.3
+shape = "sphere"
 
 [emitters.ab-strike-scorch]
 kind = "sprite"
