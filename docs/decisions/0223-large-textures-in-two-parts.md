@@ -1,6 +1,6 @@
 # ADR 0223: Large textures come in two parts
 
-Status: accepted by the user (2026-12-29: "merge the hub download, build step 3"); how it looks in the game is pending human review. Builds on [ADR 0176](0176-compressed-textures.md) and [ADR 0222](0222-a-smaller-first-download.md).
+Status: accepted by the user (2026-12-29: "merge the hub download, build step 3"); after trying it in the hub on the local site: "nothing wrong go ahead". Builds on [ADR 0176](0176-compressed-textures.md) and [ADR 0222](0222-a-smaller-first-download.md).
 
 ## Context
 
