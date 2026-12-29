@@ -8,5 +8,6 @@
 # iron and broken stone; none draws a sweep beside the body.
 # Tints keep to the palette with no browns: sand is the pale sands and
 # golds, blood the embers, steel the stones.
-# The first three files were approved by the user on 2026-12-28;
-# stances.toml is proposed, pending their look (docs/ui-review/).
+# All were approved by the user on 2026-12-28. Since then no layer turns
+# with the eye (ADR 0221): wounds lie on the skin, cuts stand in the world,
+# dust is many small clouds. That rework is proposed (docs/ui-review/).

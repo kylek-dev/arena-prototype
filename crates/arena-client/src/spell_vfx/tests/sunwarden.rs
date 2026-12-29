@@ -8,6 +8,7 @@ use registry::{ClipName, EMBEDDED};
 
 use crate::Practice;
 use crate::spell_vfx::fx_data::{At, Emitter, Kind};
+use crate::spell_vfx::tests::facing::none_turns;
 use crate::spell_vfx::tests::{SHARED, applied, apply, frame, hit, not_brown, registry, spell};
 
 // --- the Sunwarden's looks, swings and clips (Phase 3 step e, ADR 0127) ---
@@ -393,4 +394,57 @@ fn sun_tithe_threads_to_the_shielded_ally_and_white_heat_glows_only_where_seen()
         };
         assert!(frame(&mut practice, 0.01, 0.0).is_empty(), "{id}");
     }
+}
+
+/// The Sunwarden's layers that still turn with the eye, to be redone.
+const TURNING: &[&str] = &[
+    "anvil-dent",
+    "anvil-heat",
+    "anvil-hit",
+    "anvilfall-dust",
+    "anvilfall-fume",
+    "anvilfall-hit",
+    "anvilfall-puff",
+    "bite-snap",
+    "brand-heart",
+    "brand-mark",
+    "brand-press",
+    "brand-scar",
+    "brand-smoke",
+    "crucible-char",
+    "crucible-fume",
+    "crucible-hit",
+    "crucible-last",
+    "crucible-melt",
+    "crucible-puff",
+    "crucible-runs",
+    "crucible-set",
+    "haul-bite",
+    "haul-plow",
+    "haul-stake",
+    "shackle-bite",
+    "slag-flare",
+    "slag-fume",
+    "slag-last",
+    "slag-melt",
+    "slag-puff",
+    "ss-burst",
+    "ss-pall",
+    "ss-soot",
+    "sundown-dusk",
+    "sundown-dust",
+    "sundown-sun",
+    "sundown-torn",
+    "sundown-white",
+    "sweep-dust",
+    "sweep-grit",
+    "sweep-snap",
+    "vault-kick",
+    "vault-land",
+    "vault-skid",
+];
+
+#[test]
+fn no_layer_of_the_sunwarden_turns_with_the_eye() {
+    none_turns("sunwarden", TURNING);
 }

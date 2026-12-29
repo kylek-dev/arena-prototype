@@ -41,6 +41,7 @@ Frames and conventions
     splinters   nine slivers hanging in a circle of 1 m: U across, V along each
     chunk       one lump of glass about 1 m long: a tile a metre on each face
     broken_ring slabs of a ring kicked up, some missing: U around, V inner -> outer
+    cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
   9 vertex rings; cone 6 spans from the apex; shell 12 latitude spans pole to pole;
@@ -720,6 +721,20 @@ def mat():
     return Facets(lattice(rows, uvs, closed=False))
 
 
+
+def cut():
+    """Three sheets through one line, 1 long and 1 across, 60 degrees apart round
+    it: a flash of an edge that stands in the world and is a line from any side."""
+    faces = []
+    for sheet in range(3):
+        turn = math.radians(90.0 + 60.0 * sheet)
+        y, z = math.sin(turn), math.cos(turn)
+        rows = [[(x, y * v, z * v) for x in (-0.5, 0.5)] for v in (-0.5, 0.5)]
+        uvs = [[(x, 0.5 - v) for x in (0.0, 1.0)] for v in (-0.5, 0.5)]
+        faces += lattice(rows, uvs, closed=False)
+    return Facets(faces)
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -744,6 +759,7 @@ SHAPES = {
     "rock_d": lambda: rock("rock_d"),
     "pour": pour,
     "mat": mat,
+    "cut": cut,
 }
 
 

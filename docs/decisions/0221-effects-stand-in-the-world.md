@@ -1,0 +1,35 @@
+# ADR 0221: Effects stand in the world, not before the eye
+
+Status: proposed (2026-12-28).
+
+## Problem
+
+The user, on the Gladiator's and the Sunwarden's new effects: "i also don't like any of the new effects that turn with the camera, like we fixed on the infusions". A wound, the flash of an edge, a star where steel lands and a large puff of dust were each one flat picture turned to the camera. Go round a fighter and the wound goes round with you.
+
+## Decision
+
+In the looks of the Gladiator and the Sunwarden nothing may be seen to turn with the camera. The older classes are not held to it. Four ways take the place of the turned picture:
+
+| What it is | How it is drawn |
+| --- | --- |
+| A wound or a burn on a body | `pattern = "wound"`, a skin ([ADR 0171](0171-skins-drawn-on-the-body.md)): cut into the body's own surface on the side the blow came from. For one blow it is the impact's `mark`; for as long as an aura lasts it is the look's `skin`. It turns and bends with the body, and its far side hides it. It lies on armor too (`regions` with `armor`). |
+| The flash of an edge, a cut in the air | `mesh = "cut"`: three sheets crossed along one line, with `pin = true`. It is laid across the blow's own line as the blow lands and stays there. It is a line from every side. |
+| A knock | a burst of small, short sparks thrown out from the point, with or without a light |
+| Dust, smoke, steam | many small clouds let go into the world, each under 0.7 m |
+| A furrow in the floor | particles with `align = "along"`: flat on the floor, the picture's length the way they move |
+
+Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refuses, in both classes, a single sprite turned to the camera, a mesh with `orient = "camera"`, a flat mesh along a line, a wide ribbon, a facing particle over 0.7 m, and so few facing particles that each is seen as a picture. Each class's list `TURNING` names the layers still to be redone; the test fails when a name on it is no longer needed. The Gladiator's is empty and gone since its looks were redone.
+
+`arena-proclab --vfx-lab LOOK --camera orbit` (or `orbit-caster`) goes once round the struck unit (or the caster) in two seconds, to see it.
+
+## Limits
+
+- A wound is only as large as the body. From the game's camera it is smaller than the picture it replaces; the blood that leaves it carries the size.
+- A body without a character kit (a summon) shows no wound.
+- The side a blow came from is kept in sixteenths of a turn. When the player is not shown who struck, the wound is on the front.
+- At most two marks lie on one body at once, beside its two aura skins. Each is one more draw for each mesh it lies on.
+- An emitter starts at most 48 particles in one frame, whatever its `burst` says. A thicker cloud is a burst of 48 and a short stream after it (`rate`, `emit_ms`).
+
+## Cost
+
+Measured 2026-12-29 on an RTX 3070 Ti at 1920x1080 in the native renderer (WSL), all six fighters bearing the effect, the Gladiator's looks before and after. The card's time for effects: Serrated Draw 0.59 ms and 0.66 ms, Heel Cutter 0.59 ms and 0.67 ms, Roar of the Stands 0.71 ms both times with 693 and 1,267 particles at most. The CPU's time did not change beyond the noise. Browsers were not measured.

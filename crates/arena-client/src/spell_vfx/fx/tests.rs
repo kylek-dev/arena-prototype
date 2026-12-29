@@ -473,3 +473,30 @@ fn cost_at_the_caps() {
     );
     assert_eq!(fx.particle_count(), limits.particles);
 }
+
+/// ADR 0221: a furrow lies the way it was ploughed and an edge's flash
+/// where the blade went, wherever the eye is.
+#[test]
+fn what_lies_along_its_way_and_a_crossed_cut_do_not_turn_with_the_eye() {
+    use crate::spell_vfx::fx::write::axes;
+    use crate::spell_vfx::fx_data::Align;
+    let aside = View {
+        eye: Vec3::new(10.0, 5.0, 0.0),
+        right: Vec3::NEG_Z,
+        ..view()
+    };
+    let way = Vec3::new(3.0, 1.0, 3.0);
+    let lying = |view: &View| axes(Align::Along, view, 2.0, 1.0, way, 0.0);
+    assert_eq!(lying(&view()), lying(&aside));
+    let (along, across) = lying(&view());
+    assert!(
+        along
+            .normalize()
+            .distance(Vec3::new(1.0, 0.0, 1.0).normalize())
+            < 1e-4
+    );
+    assert!(across.y == 0.0 && along.dot(across).abs() < 1e-4);
+    let turned = |align| axes(align, &view(), 2.0, 0.0, way, 0.0);
+    let seen = |align| axes(align, &aside, 2.0, 0.0, way, 0.0);
+    assert_ne!(turned(Align::Upright), seen(Align::Upright));
+}

@@ -162,6 +162,9 @@ pause_ms = 120
 "nightblade-swing/slice-4" = { length_ms = 339 }
 "nightblade-swing/slice-5" = { length_ms = 399 }
 "nightblade-swing/slice-6" = { length_ms = 339 }
+"parries/hit-1" = { length_ms = 428 }
+"parries/hit-2" = { length_ms = 434 }
+"parries/hit-3" = { length_ms = 425 }
 "interrupts/release-shut" = { length_ms = 623 }
 "sweeping-cut/hit-1" = { length_ms = 488 }
 "crowd-pleaser/hit-3" = { length_ms = 1059 }
@@ -961,6 +964,17 @@ layers = [
   { sounds = ["nightblade-swing/slice-1", "nightblade-swing/slice-2", "nightblade-swing/slice-3", "nightblade-swing/slice-4", "nightblade-swing/slice-5", "nightblade-swing/slice-6"], gain = 0.17, pitch = 0.05, volume_db = 1.0 },
 ]
 
+# Every blow a parry stance turns, at the one who turned it: steel on steel,
+# recorded, three in turn (chosen by measurement, not yet heard by the user).
+[parries.hit]
+near = 10
+far = 55
+priority = 40
+voices = 3
+layers = [
+  { sounds = ["parries/hit-1", "parries/hit-2", "parries/hit-3"], gain = 0.5, pitch = 0.04, volume_db = 1.0 },
+]
+
 # Every interrupt, beside its own sounds: air pulled in hard, then shut dead
 # (the user's pick), 2.5 dB under Severed Word's own. Far
 # and important enough to be made out in any fight.
@@ -973,7 +987,7 @@ layers = [
   { sounds = ["interrupts/release-shut"], gain = 0.53, pitch = 0.02 },
 ]
 
-# sweeping-cut, version 1 (chosen by measurement, not yet heard by the user).
+# sweeping-cut, version 1 (chosen by measurement, approved by the user).
 [spells.sweeping_cut.hit]
 near = 8
 far = 40
@@ -983,7 +997,7 @@ layers = [
   { sounds = ["sweeping-cut/hit-1"], gain = 0.42, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# crowd-pleaser, version 3 (chosen by measurement, not yet heard by the user).
+# crowd-pleaser, version 3 (chosen by measurement, approved by the user).
 [spells.crowd_pleaser.hit]
 near = 12
 far = 65
@@ -993,7 +1007,7 @@ layers = [
   { sounds = ["crowd-pleaser/hit-3"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# millwheel, version 2 (the agent's pick among the well measured, not yet heard by the user).
+# millwheel, version 2 (the agent's pick among the well measured, approved by the user).
 [spells.millwheel.hit]
 near = 8
 far = 40
@@ -1003,7 +1017,7 @@ layers = [
   { sounds = ["millwheel/hit-2"], gain = 0.47, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# decapitate, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# decapitate, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.decapitate.hit]
 near = 14
 far = 80
@@ -1013,7 +1027,7 @@ layers = [
   { sounds = ["decapitate/hit-1"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# pommel-crack, version 2 (chosen by measurement, not yet heard by the user).
+# pommel-crack, version 2 (chosen by measurement, approved by the user).
 [spells.pommel_crack.hit]
 near = 10
 far = 55
@@ -1023,7 +1037,7 @@ layers = [
   { sounds = ["pommel-crack/hit-2"], gain = 1.02, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# skull-ringer, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# skull-ringer, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.skull_ringer.hit]
 near = 12
 far = 65
@@ -1033,7 +1047,7 @@ layers = [
   { sounds = ["skull-ringer/hit-1"], gain = 0.77, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# heel-cutter, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# heel-cutter, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.heel_cutter.hit]
 near = 8
 far = 40
@@ -1043,7 +1057,7 @@ layers = [
   { sounds = ["heel-cutter/hit-1"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# broadside, version 3 (chosen by measurement, not yet heard by the user).
+# broadside, version 3 (chosen by measurement, approved by the user).
 [spells.broadside.release]
 near = 12
 far = 65
@@ -1053,7 +1067,7 @@ layers = [
   { sounds = ["broadside/release-3"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# headlong, version 3 (the agent's pick among the well measured, not yet heard by the user).
+# headlong, version 3 (the agent's pick among the well measured, approved by the user).
 [spells.headlong.release]
 near = 10
 far = 55
@@ -1063,7 +1077,7 @@ layers = [
   { sounds = ["headlong/release-3"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# vaulting-strike, version 1 (chosen by measurement, not yet heard by the user).
+# vaulting-strike, version 1 (chosen by measurement, approved by the user).
 [spells.vaulting_strike.release]
 near = 8
 far = 40
@@ -1082,7 +1096,7 @@ layers = [
   { sounds = ["vaulting-strike/ground-end-1"], gain = 0.76, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# serrated-draw, version 2 (the agent's pick among the well measured, not yet heard by the user).
+# serrated-draw, version 2 (the agent's pick among the well measured, approved by the user).
 [spells.serrated_draw.hit]
 near = 10
 far = 55
@@ -1092,7 +1106,7 @@ layers = [
   { sounds = ["serrated-draw/hit-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# guardbreaker, version 2 (chosen by measurement, not yet heard by the user).
+# guardbreaker, version 2 (chosen by measurement, approved by the user).
 [spells.guardbreaker.hit]
 near = 12
 far = 65
@@ -1102,7 +1116,7 @@ layers = [
   { sounds = ["guardbreaker/hit-2"], gain = 1.05, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# gladiator-swing, version 1 and 2 and 3 in turn (chosen by measurement, not yet heard by the user).
+# gladiator-swing, version 1 and 2 and 3 in turn (chosen by measurement, approved by the user).
 [swings.gladiator.hit]
 near = 8
 far = 40
@@ -1405,7 +1419,7 @@ layers = [
   { sounds = ["sunwarden-swing/hit-iron1", "sunwarden-swing/hit-iron2", "sunwarden-swing/hit-iron3"], gain = 0.50, pitch = 0.05, volume_db = 1.0 },
 ]
 
-# roar-of-the-stands, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# roar-of-the-stands, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.roar_of_the_stands.release]
 near = 12
 far = 65
@@ -1415,7 +1429,7 @@ layers = [
   { sounds = ["roar-of-the-stands/release-1"], gain = 0.32, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# fistful-of-sand, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# fistful-of-sand, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.fistful_of_sand.hit]
 near = 8
 far = 40
@@ -1425,7 +1439,7 @@ layers = [
   { sounds = ["fistful-of-sand/hit-1"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# champions-guard, version 2 (the agent's pick among the well measured, not yet heard by the user).
+# champions-guard, version 2 (the agent's pick among the well measured, approved by the user).
 [spells.champions_guard.release]
 near = 10
 far = 55
@@ -1435,7 +1449,7 @@ layers = [
   { sounds = ["champions-guard/release-2"], gain = 0.32, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# grit, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# grit, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.grit.release]
 near = 10
 far = 55
@@ -1445,7 +1459,7 @@ layers = [
   { sounds = ["grit/release-1"], gain = 0.62, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# victors-draught, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# victors-draught, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.victors_draught.release]
 near = 8
 far = 40
@@ -1455,7 +1469,7 @@ layers = [
   { sounds = ["victors-draught/release-1"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# unchained, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# unchained, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.unchained.release]
 near = 10
 far = 55
@@ -1465,7 +1479,7 @@ layers = [
   { sounds = ["unchained/release-1"], gain = 1.03, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# champions-challenge, version 1 (the agent's pick among the well measured, not yet heard by the user).
+# champions-challenge, version 1 (the agent's pick among the well measured, approved by the user).
 [spells.champions_challenge.hit]
 near = 10
 far = 55

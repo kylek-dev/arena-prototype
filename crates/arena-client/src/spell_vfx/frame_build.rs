@@ -16,7 +16,7 @@ use crate::spell_vfx::fx::{Ctx, Fx, Run};
 use crate::spell_vfx::fx_data::At;
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, tow, weapon_tint};
+use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, skin, tow, weapon_tint};
 use crate::{Practice, world};
 /// Share of a swing's life its leading edge takes to cross the arc.
 const SWING_SWEEP: f32 = 0.45;
@@ -1275,6 +1275,7 @@ fn build_rest(
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
     let (blades, glowing, own) = (&effects.blades, &effects.glow_wakes, effects.own);
+    let skins = &mut effects.skins;
     for hold in holds.iter_mut() {
         if hold.wait > 0.0 {
             hold.wait = (hold.wait - dt).max(0.0);
@@ -1323,6 +1324,14 @@ fn build_rest(
                 });
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);
+                }
+                if let Some(mark) = moments.mark.filter(|_| impact.direct) {
+                    // From the front, when who struck is not shown.
+                    let toward = line.map_or(Vec3::NEG_Z, |(from, to)| {
+                        ctx.rotation.inverse() * (from - to)
+                    });
+                    let of = (look.id.as_str(), mark);
+                    skin::mark(skins, impact.unit, of, toward, life, impact.seed);
                 }
                 // Every weapon swing would shake the view all through a
                 // fight, so only the player's own do.

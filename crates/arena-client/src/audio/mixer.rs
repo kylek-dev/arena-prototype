@@ -7,7 +7,7 @@
 //! one nothing of it starts and what plays of it stops (ADR 0112).
 use arena_sim::anchors::AnchorKind;
 use arena_sim::classes::Class;
-use arena_sim::spells::SpellId;
+use arena_sim::spells::{SpellEffect, SpellId};
 use bevy::math::Vec3;
 
 use super::sounds::{Cue, Kind, Of, Share, Sounds};
@@ -232,6 +232,12 @@ enum Started {
     Playing(u32),
     Inaudible,
     Refused,
+}
+
+/// Whether `spell` is a stance that parries.
+fn parries(spell: SpellId) -> bool {
+    let turns = |effect: &&SpellEffect| matches!(effect, SpellEffect::Parry { .. });
+    spell.spell().leaves().iter().any(turns)
 }
 
 /// Who a sound concerns.
@@ -585,6 +591,14 @@ impl Mixer {
                 let who = share(sounds, me, from, Some(unit));
                 self.on_unit(sounds, frame, (spell, Kind::Hit), unit, who);
                 self.on_unit(sounds, frame, (spell, Kind::Aftermath), unit, who);
+                // A stance lands no blow of its own: this is one it turned
+                // (`spell_vfx::on_parried`).
+                if parries(spell)
+                    && let Some(at) = frame.shown(unit)
+                {
+                    let which = (Of::Parry, Kind::Hit);
+                    self.sound(sounds, frame, which, (Some(unit), at), who);
+                }
             }
             Moment::Struck { unit, from, class } => {
                 if let Some(at) = frame.shown(unit) {

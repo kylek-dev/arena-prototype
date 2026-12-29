@@ -42,8 +42,12 @@ default `../pitborn-assets/audio/` beside the repository.
   tool's first choice; nobody had heard them when they were entered.
   The user approved them the same day ("good"). The sounds of its other seven
   abilities, one each, followed from the same plan (324 more credits, 865 in
-  all), five of them again against the tool's first choice. **No person has
-  heard these seven yet.**
+  all), five of them again against the tool's first choice, and the user
+  approved them that day too. The sound every parry shares
+  (`parries/hit-1` to `-3`) is not generated: layered on 2026-12-28 from
+  four recordings of the Sonniss bundle named below (a metal swing's hit, a
+  sword sliding off, a file on iron, a metal thud). **No person has heard it
+  yet.**
   The daggers' hit (`nightblade-swing/slice-1` to `-6`, the user's pick of
   2026-12-20) is not generated: six slices made by layering recordings of the
   Sonniss #GameAudioGDC 2026 bundle (royalty-free, commercial use and changes
@@ -143,6 +147,9 @@ default `../pitborn-assets/audio/` beside the repository.
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
 | `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
 | `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
+| `parries/hit-1` | `20731c328dd0e56fd1cae97c397bfac6850a1c135fade3322fed37da50cc47bf` | `b708dbc547595f07df1b92af1d80bce192d1d7d873c765ab2389d098ce8a3ac8` |
+| `parries/hit-2` | `fb48a8cbb37b4530dc94d860fd0159370d4176b708022f90488c1bc3244fb003` | `77014054193ad27c6596e703285826f6cf9cdd9858ca7a10df49ec0645c4b14c` |
+| `parries/hit-3` | `52db5823e7ac7869dac9543c16c6b116bc5ce0d63e4d02de930875a107941c56` | `2bc681bf0a03df475f9cb31969e3bcf0f343d9fa360f201579fcd737ad7cae05` |
 | `pinned-shadows/hit-stake` | `bfb5da46c5974b6b3bc615fe0d7e5ed0f0a54b9a85c3503f50e4b977e5fc8c1b + 4769629f10c476f826f6d87a9705d883942a1ad1150b1000df0a38e29ce08e70` | `ed5a03787fa9ccf288d9ca202ce162ab387abc5c2faef63f4114088fad36826a` |
 | `pocket-fold/hit-6` | `82b53822070ee92fba56827bb39ebbc5a3609bc5f1c2aeded1d0430f28099467` | `7228818c1047be5fef4922fadda74d134da9a1040bce787a490bf02257889371` |
 | `pommel-crack/hit-2` | `d290855c4a58610573f63cf6955a6d06ea4946adef649bc9a6828a0c8ab3a24f` | `62db05de3beb9b37a52677cd62e7a878d4453431e6f3ebd167622ceb1a51d870` |

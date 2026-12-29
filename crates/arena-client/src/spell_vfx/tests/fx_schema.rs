@@ -460,3 +460,32 @@ fn the_shader_takes_every_gradient_before_it_tells_paints_apart() {
         assert!(!torn.contains(taken), "{taken} in `torn`");
     }
 }
+
+#[test]
+fn a_blows_mark_is_a_wound_that_goes_with_its_impact() {
+    let marked = |mark: &str| {
+        refused(
+            "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4 }",
+            &format!(
+                "\"rk-mend-light\"], duration_ms = 760, periodic = 0.4, mark = {{ {mark} }} }}"
+            ),
+        )
+    };
+    let errors = marked("regions = [\"chest\"], pattern = \"plain\"");
+    mentions(&errors, &["impact.mark", "wound"]);
+    let errors = marked("regions = [\"chest\"], pattern = \"wound\"");
+    mentions(&errors, &["impact.mark", "go together"]);
+    let cut = "regions = [\"chest\"], pattern = \"wound\", wound = { length = 0.5, width = 0.06";
+    let errors = marked(&format!("{cut} }}, fade_ms = 900"));
+    mentions(&errors, &["impact.mark.fade_ms", "900"]);
+    for (field, value) in [("length", "3.0"), ("count", "9"), ("runs", "2.0")] {
+        let other = cut.replace("length = 0.5", "length = 0.4");
+        let cut = if field == "length" {
+            cut.replace("0.5", value)
+        } else {
+            format!("{other}, {field} = {value}")
+        };
+        let errors = marked(&format!("{cut} }}"));
+        mentions(&errors, &[&format!("impact.mark.wound.{field}")]);
+    }
+}

@@ -1,15 +1,21 @@
 # UI review: Gladiator
 
-2026-12-28: **pending the user's look.** The other seven abilities, looks and sounds, made the same way as the approved 12 below ([planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md) says what each should show). Play the Gladiator against a bot and check, from the normal camera:
+2026-12-28: **pending the user's look.** Nothing of the Gladiator turns with the camera any more ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)), after the user's words: "i also don't like any of the new effects that turn with the camera, like we fixed on the infusions". What each ability says, its timing, colors and sounds are as approved. Seen by an agent in films of the native renderer, not in a browser. Turn the camera round each one while it stands:
 
-- **Roar of the Stands:** the floor breaks and jumps, then petals fall and dust beats off the floor for 12 s. Does an enemy notice it, and are the petals petals, not blood?
-- **Fistful of Sand:** pale sand flies to the face and runs down it for the 3 s, and stops at once when damage breaks the blindness.
-- **Champion's Guard:** the broken half circle lies in front of the Gladiator, turns with it and slides along as it moves. Accept that, or should it stay where it was made? A parried blow throws sparks on the side it came from.
-- **Grit:** the body wears a cracked grey crust for 6 s. Is that dirt and stone, or does it look like magic? The armor over it was not seen.
-- **Victor's Draught:** wine down the chin, a cup broken on the floor, steam with each second's healing. The wine is dark red: does it read as a drink, not a wound?
-- **Unchained:** broken irons stay where they burst; low dust at the heels while it runs.
-- **Champion's Challenge:** a greatsword hangs over the enemy for 6 s. Is it readable at 20 m and in a crowd?
-- **Sounds, not heard by anyone yet:** one for each, chosen by measurement. A parry has no sound of its own.
+- **Wounds** (Sweeping Cut, Millwheel, Decapitate, Heel Cutter, Serrated Draw) are cut into the skin or the armor and go out of sight with the side that was struck. Large enough from the normal camera?
+- **Edges** (Sweeping Cut, Crowd-Pleaser, Decapitate, Heel Cutter) and Champion's Guard's crossed steel stand where the blow fell.
+- **Knocks** throw sparks out of the point; the flat white star is gone. Is the blow still strong enough on Skull Ringer and Crowd-Pleaser?
+- **Dust and steam** are many small clouds instead of few large ones. Too thin on Broadside or Headlong?
+- **Furrows** of Broadside and Headlong lie on the floor.
+
+2026-12-28: **pending the user's look.** Three changes the user asked for, and a parry's sound. Seen by an agent in films of the native renderer, not in a browser. From the normal camera:
+
+- **Grit:** pale grey stone now, over the armor too (`?gear=gladiator`), all but the helmet. Light enough in shade and in sun?
+- **Victor's Draught:** a gilt cup raised overhead, pale ale poured and splashed, a gust of steam with each second's healing, nothing red. Does it read as a drink from afar?
+- **Champion's Guard:** the broken floor stays where it broke and fades over its 5 seconds, a second before the guard ends. Sparks fly off the blade and chest on the side it guards and turn with the Gladiator. Is the side clear enough to an enemy?
+- **A parry's sound:** steel on steel, heard by both ([ADR 0135](../decisions/0135-game-audio.md)). No one has heard it yet.
+
+2026-12-28: **approved by the user, looks and sounds**, with the changes above: the other seven abilities, Roar of the Stands, Fistful of Sand, Champion's Guard, Grit, Victor's Draught, Unchained and Champion's Challenge ([planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md) says what each shows). Seen in the before and after film; not yet in a match or in both browser builds.
 
 2026-12-28: **approved by the user ("good"), looks and sounds.** The effects of 12 abilities ([ADR 0219](../decisions/0219-a-blow-shows-what-else-it-did.md); the wanted picture of each is in [planning/ABILITY-EFFECTS.md](../../planning/ABILITY-EFFECTS.md)). No sweep beside the body any more: each shows what it does to the one it hits, in blood, dust, sparks and broken stone. What was to check, from the normal camera:
 
