@@ -1,5 +1,12 @@
 # UI review: Sunwarden
 
+2026-12-29: **built, pending the user's look.** The approved effects made again so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what they tell, their timing, colors and sounds are the same. Seen by an agent in films of the game's native renderer with the camera going all the way round, not in a browser. To look at:
+
+- **Burnt into the body:** Anvil Blow leaves the hammer's face, Searbrand a sun with rays, Crucible Blow a soft place that sags in runs, Slagburn clots of slag all round under its lumps. Each is on the side the blow came from (Slagburn's all round), bends with the body and lies on armor too. From behind you do not see it.
+- **Sundown:** a band of light now sinks through the body itself, from the head to the soles, and leaves it dark for a moment.
+- **As strong as before from the game's camera?** The white flash of each blow is now white sparks and the white-hot mark. A mark is only as large as the chest.
+- **Smoke and dust:** more and smaller clouds, in the same places.
+
 2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, and the hammer hanging straighter with every outfit ([ADR 0218](../decisions/0218-mail-is-painted-and-the-hammer-hangs-straighter.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
 - the finished set beside its picture, and from the game's camera on her and on him;
 - the hammer: straighter and 12 cm higher, its haft standing over the head;

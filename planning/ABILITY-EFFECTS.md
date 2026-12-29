@@ -143,6 +143,10 @@ Built 2026-12-28 as the last column says (`assets/data/visuals/sunwarden/`)
 and approved by the user that day; the last three, added after it, wait for
 their look. "Draws today" is what each drew before.
 
+Redone 2026-12-29 so that no layer turns with the camera (ADR 0221): burns are
+in the body's skin (`pattern = "burn"`), flashes are sparks, and smoke and
+dust are small clouds. What each shows is unchanged; waits for the user's look.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
 | Anvil Blow | 1,500; +20 resource | swept arc 110° | a hammer-face dent of heat on the victim that cools from white to black |

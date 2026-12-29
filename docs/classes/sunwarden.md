@@ -90,12 +90,25 @@ The chain is an emitter of real links between the two bodies
 it takes hold and what stays: Chainbite the throat, nothing; Shackle Wrap the
 weapon arm, wound; Hobbling Chain one ankle, dragging.
 
+Nothing in them turns with the camera
+([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what burns is
+burnt into the body's skin or armor, as a hammer's face (Anvil Blow), a sun
+(Searbrand), a soft place that sags (Crucible Blow), slag all round (Slagburn)
+or a light that sinks from head to soles (Sundown).
+
 What they cost a frame, timed on 2026-12-28 with `arena-proclab --vfx-lab
 sundering-lance --bench` (1920x1080, an RTX 3070 Ti through WSL's OpenGL),
 against nobody casting: six fighters at once under Rescue Chain's links add
 0.8 ms to the game's own work, 0.4 ms to the renderer's and 0.4 ms to the
-card's; six under Slagburn 0.4, 0.2 and 0.2 ms. The short blows and pulls were
-not timed.
+card's. The short blows and pulls were not timed.
+
+Timed again on 2026-12-29, before and after the burns went into the skin, two
+runs each, while other work ran on the computer. Six at once, against nobody
+casting: Slagburn adds 0.3 ms to the card's work (0.2 before) and about 0.7 ms
+to the game's own (0.4 to 0.8 before); Crucible Blow 0.4 ms to the card's (0.1
+to 0.4 before). The runs differ from each other by more than that on the
+processor. What is steady is the time to draw see-through parts, 0.1 ms more
+for each of the two.
 
 ## Identity
 
