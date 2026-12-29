@@ -100,15 +100,23 @@ What they cost a frame, timed on 2026-12-28 with `arena-proclab --vfx-lab
 sundering-lance --bench` (1920x1080, an RTX 3070 Ti through WSL's OpenGL),
 against nobody casting: six fighters at once under Rescue Chain's links add
 0.8 ms to the game's own work, 0.4 ms to the renderer's and 0.4 ms to the
-card's. The short blows and pulls were not timed.
+card's. The pulls were not timed.
 
-Timed again on 2026-12-29, before and after the burns went into the skin, two
-runs each, while other work ran on the computer. Six at once, against nobody
-casting: Slagburn adds 0.3 ms to the card's work (0.2 before) and about 0.7 ms
-to the game's own (0.4 to 0.8 before); Crucible Blow 0.4 ms to the card's (0.1
-to 0.4 before). The runs differ from each other by more than that on the
-processor. What is steady is the time to draw see-through parts, 0.1 ms more
-for each of the two.
+Timed on 2026-12-29 with all layers standing in the world, while other work ran
+on the computer: the mean of three runs each, before and after. Six fighters
+are struck at once, every 1.5 s for a blow (scenes added to the benchmark for
+this and not kept). Milliseconds a frame more than with nobody casting:
+
+| Six at once | Game's own work | Renderer | Card |
+|---|---|---|---|
+| Anvil Blow | 0.1, now 0.2 | 0, now 0.3 | 0, now 0.2 |
+| Searbrand | 0.2, now 0.5 | 0.2, now 0.7 | 0.2, now 0.4 |
+| Crucible Blow | 0, now 0.3 | -0.1, now 0.3 | 0.2, now 0.4 |
+| Slagburn | 0.5, now 0.7 | 0.2, now 0.6 | 0.2, now 0.3 |
+| Sundown | 0.2, now 0.5 | 0.1, now 1.7 | 0.5, now 1.0 |
+
+Sundown costs the most because its light lies on every part of the body. It is
+a finisher on one enemy, for 1.2 s; six at once is the worst there can be.
 
 ## Identity
 
