@@ -408,7 +408,7 @@ role = "damage"
 tint = { core = "gold-6", glow = "gold-3", accent = "ember-3" }
 clip = "attack"
 impact = { emit = ["slag-spit", "slag-gobs", "slag-puff", "slag-blink"], duration_ms = 800, periodic = 0.7, shake = 0.06 }
-skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 7.5, gloss = 0.5, opacity = 1.0, spread_ms = 300, fade_ms = 900, pulse = [0.25, 0.38], wound = { stamp = "spatter", length = 0.6, width = 0.6, keeps = 1 } }
+skin = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "obsidian-3", deep = "obsidian-1", edge = "gold-2", hot = "gold-5", glow = 8.0, gloss = 0.5, opacity = 1.0, spread_ms = 300, fade_ms = 900, pulse = [0.12, 0.38], wound = { stamp = "spatter", length = 0.6, width = 0.6, keeps = 1 } }
 aura = { emit = ["slag-a", "slag-b", "slag-c", "slag-d", "slag-e", "slag-f", "slag-run", "slag-fume", "slag-light"] }
 aura_end = { emit = ["slag-drop", "slag-crust", "slag-last"], duration_ms = 900 }
 

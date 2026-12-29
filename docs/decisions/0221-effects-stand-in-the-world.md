@@ -28,7 +28,8 @@ Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refu
 - A wound is only as large as the body. From the game's camera it is smaller than the picture it replaces; the blood that leaves it carries the size.
 - A body without a character kit (a summon) shows no wound.
 - The side a blow came from is kept in sixteenths of a turn. When the player is not shown who struck, the wound is on the front.
-- Armor is one region, so a burn on the chest leaves out what lies more than about 0.3 m to the side: the sleeves.
+- Armor is one region, so a burn on the chest ends, with a torn edge and soot, where the sleeves begin (about 0.25 m to the side). A bare arm has none of it either.
+- What is worn on the head is a region of its own, `helmet`: only a burn that goes over the whole body (`sink`) names it, and `hair` with it. A burn on the chest leaves the face and the helmet free.
 - At most two marks lie on one body at once, beside its two aura skins. Each is one more draw for each mesh it lies on.
 - An emitter starts at most 48 particles in one frame, whatever its `burst` says. A thicker cloud is a burst of 48 and a short stream after it (`rate`, `emit_ms`).
 
