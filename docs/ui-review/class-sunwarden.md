@@ -9,7 +9,7 @@
 
 2026-12-28: **built, pending the user's look.** The starting set Ashen Penitent on both human bodies, with an iron brow band in place of the refused hood, and the hammer hanging by the middle of its handle with every outfit ([ADR 0218](../decisions/0218-mail-a-brow-band-and-the-hammer.md), scenario 156). Seen by an agent in films of the game's native renderer, not in a browser. To look at:
 - the finished set beside its picture, and from the game's camera on her and on him;
-- the brow band with your own hairstyles, close up at the mirror;
+- the brow band with your own hairstyles, close up at the mirror (the band itself is good: the user, from the film, 2026-12-29);
 - the hammer: the middle of its handle on the spine as the staffs, its head at the left hip;
 - the nine item pictures at the mirror.
 
