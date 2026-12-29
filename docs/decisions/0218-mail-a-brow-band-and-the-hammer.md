@@ -1,6 +1,6 @@
 # ADR 0218: Mail is painted, a brow band presses the hair, and the hammer hangs by its handle
 
-Date: 2026-12-28. **Status: proposed.** The user chose the design (Ashen Penitent, picture 3 of the Sunwarden's set) and approved the rough set's shape. Shown the finished set, the user refused its hood ("a lot of issues", wanted something "significantly smaller/more subtle") and picked a narrow iron brow band from new pictures, and asked for the hammer to hang by the middle of its handle, as the staffs do. How the band, the hammer and the man's version look in the game awaits the user. Builds on [ADR 0129](0129-gear-fits-every-body.md) and [ADR 0208](0208-shoulder-guards-follow-the-arm.md).
+Date: 2026-12-28. **Status: proposed.** The user chose the design (Ashen Penitent, picture 3 of the Sunwarden's set) and approved the rough set's shape. Shown the finished set, the user refused its hood ("a lot of issues", wanted something "significantly smaller/more subtle") and picked a narrow iron brow band from new pictures, and asked for the hammer to hang by the middle of its handle, as the staffs do. On 2026-12-29 the user accepted the brow band and said of the hammer: "hammer is too low now". It was raised 14 cm. How that height and the man's version look in the game awaits the user. Builds on [ADR 0129](0129-gear-fits-every-body.md) and [ADR 0208](0208-shoulder-guards-follow-the-arm.md).
 
 ## Context
 
@@ -15,7 +15,7 @@ The Sunwarden's starting set is the first with mail: a mantle, a skirt to mid-th
 - **Hidden faces may be taken away.** The gate wanted every piece closed. `opened` in a set's `reviewed.json` now allows a piece a counted number of open edges, with the reason. Without it nothing changes for the other sets.
 - **The head piece is a narrow forged iron band**, 21 mm high and 2.3 mm thick, level round the brow, with eight small rivets and one stud. `sunwarden/brow.py` makes it on each body's own head: just over the bold brows, 1 mm or more off the skin of every face, 3.6 mm off the skull at the sides. The mantle got the picture's low collar of brown leather, since no hood covers the neck now, and its mail goes up to that collar. The ends of the one cut that reaches into it (Shag) stay inside.
 - **A band presses the hair; it does not hide it.** The head piece's file tells a `bind`: the band's inner face, the skin under it, how thick hair may lie between. The client moves the points of each hairstyle once, as it does for a lowered hood (`Tuck`): under the band they lie inside it, in their order, and swell out again above and below. A high ponytail, tied over the band, falls outside it. No hairstyle is cut or changed, and it is whole again when the slot is hidden. `bound` in `scripts/gear/kitpose.py` does the same for pictures. A new hairstyle needs nothing, unless it is tied over the band (`loose` in `brow.py`).
-- **The hammer on the back** (`assets/data/visuals/weapons.toml`) hangs by the middle of its handle, on the spine at the staffs' height ([ADR 0127](0127-class-weapons-swings-tints-and-clips.md)), slanted 38 degrees as they are. Its head hangs low at the left hip, and leans out 12 degrees so that a runner's hips pass under it. It hangs so with every outfit. The model is unchanged, and so is the drawing of daggers: the hammer has no such clip, it changes place at once.
+- **The hammer on the back** (`assets/data/visuals/weapons.toml`) hangs by the middle of its handle, on the spine as the staffs do ([ADR 0127](0127-class-weapons-swings-tints-and-clips.md)), slanted 38 degrees as they are. The middle lies between the shoulder blades and mid-back, 14 cm higher than the first try at the staffs' height, which the user found too low: this weapon's weight is all at its lower end. Its head lies left of the small of the back, at the belt, and leans out 12 degrees to stay off the body. Heights 7 and 21 cm up were filmed beside it. It hangs so with every outfit. The model is unchanged, and so is the drawing of daggers: the hammer has no such clip, it changes place at once.
 
 ## What was measured
 
@@ -23,10 +23,10 @@ The Sunwarden's starting set is the first with mail: a mantle, a skirt to mid-th
 - 37,007 triangles seen of 43,632 (budget 52,000), on both bodies.
 - The gear gate passes on both bodies over the clips a Sunwarden plays, highest shoulders included. 34 places on her and 36 on him are reviewed exceptions, each looked at close up.
 - The band's inner face stands 1.0 mm or more off the skin of every face. Of the ten hairstyles, only a few points of two (Waves, Shag) come 0.1 to 0.3 mm past the band's outer face.
-- Hammer to body, standing: 11 mm or more with this set, 24 mm on the bare body and with the Nightblade's. With the Gladiator's set the handle sinks 16 to 22 mm into the shoulder guard; staffs sink up to 16 mm there. The left arm brushes the hammer's head, by about 13 mm, in up to a fifth of a running stride.
+- Hammer to body, standing and running: 36 mm or more on the bare bodies, 26 mm with this set, 24 mm with the Nightblade's, 13 mm with the Gladiator's. The left arm brushes the hammer, by up to 24 mm, in up to a fifth of the moments of her gaits (18 mm and an eighth for him).
 
 ## Known faults
 
 - In the man's deepest landing a small tongue of the left sleeve shows at the leather's rear corner for a moment.
 - In the two-handed blow the hammer's haft passes through the tabard for a moment. That is the weapon's clip.
-- The hammer's head hangs where the left arm swings, so the arm brushes it in a run (see above). The handle's place on the spine was chosen over that.
+- The hammer lies where the left arm swings back, so the arm brushes it in a run (see above). The handle's place on the spine was chosen over that.
