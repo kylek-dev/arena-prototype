@@ -10,7 +10,7 @@ use crate::spell_vfx::tests::{
     NIGHTBLADE, SHARED, applied, apply, bearing, frame, hit, nightblades, not_brown, registry,
     riftcaller, spell,
 };
-use crate::spell_vfx::{blades, fx_data};
+use crate::spell_vfx::{blades, fx_data, skin};
 
 #[test]
 fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() {
@@ -73,6 +73,11 @@ fn every_nightblade_ability_has_its_own_look_in_palette_colours_without_brown() 
 /// How many emitters of the second generation drew anything this frame.
 fn drawn_effects(practice: &Practice) -> usize {
     practice.vfx.fx.drawn_emitters().count() + practice.vfx.fx.particle_count()
+}
+
+#[test]
+fn no_layer_of_the_nightblade_turns_with_the_eye() {
+    crate::spell_vfx::tests::facing::none_turns("nightblade", &[]);
 }
 
 #[test]
@@ -212,7 +217,7 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     assert!(aura("nightburst").iter().any(|n| e(n).offset[2] < 0.0));
     // Twilight Reel goes all the way round; Nightburst goes out along the
     // floor to its 5 m: the mark (which fills about half its square) and
-    // beyond it the flying dark, by its slowest tuft's speed, drag and life.
+    // beyond it the rolling ink, by its slowest cloud's speed, drag and life.
     assert!(fx("twilight_reel").swing.unwrap().emit.iter().any(|n| {
         let e = e(n);
         let turned = (e.spin[0] * e.life[0]).abs();
@@ -223,7 +228,11 @@ fn the_nightblades_signature_looks_have_the_parts_its_kit_file_describes() {
     let out = fx("nightburst").swing.unwrap().emit;
     let floor = out.iter().map(e).find(|e| e.align == Align::Ground);
     assert!((10.0..=12.0).contains(floor.unwrap().size.last().unwrap()));
-    let spikes = out.iter().map(e).find(|e| e.sprite == "ink").unwrap();
+    let spikes = out
+        .iter()
+        .map(e)
+        .find(|e| e.sprite == "coal-billow")
+        .unwrap();
     let life = f32::midpoint(spikes.life[0], spikes.life[1]);
     let reach = |speed: f32| {
         spikes.radius
@@ -377,7 +386,16 @@ fn a_nightblade_swing_and_strike_ask_their_clips_and_burst() {
     };
     let wound = ("hollow_rend", 0, 0);
     assert_eq!(drawn(&[wound]), drawn(&[wound, ("gloomscar", 0, 0)]));
-    assert!(!drawn(&[("gloomscar", 0, 0)]).is_empty());
+    // The seam and the hole are in the body itself, one of them at a time.
+    let skins = |auras: &[(&str, u8, u32)]| -> Vec<String> {
+        let practice = bearing(nightblades(), auras);
+        (0..2)
+            .flat_map(|unit| skin::borne(&practice, registry(), unit))
+            .map(|(look, ..)| look)
+            .collect()
+    };
+    assert_eq!(skins(&[("gloomscar", 0, 0)]), ["gloomscar"]);
+    assert_eq!(skins(&[("gloomscar", 0, 0), wound]), ["hollow-rend"]);
     // Twilight Reel: one spin however many enemies it strikes.
     let mut practice = Practice::new(&arena_map::colosseum(), 2);
     practice.arena = Arena::seated(arena_map::colosseum().layout, &[NIGHTBLADE; 4]).unwrap();

@@ -8,7 +8,7 @@ The user, on the Gladiator's and the Sunwarden's new effects: "i also don't like
 
 ## Decision
 
-In the looks of the Gladiator, the Sunwarden and (2026-12-29) the Riftcaller nothing may be seen to turn with the camera. These ways take the place of the turned picture:
+In the looks of these four classes, the Gladiator, the Sunwarden and (2026-12-29) the Riftcaller and the Nightblade, nothing may be seen to turn with the camera. These ways take the place of the turned picture:
 
 | What it is | How it is drawn |
 | --- | --- |
@@ -22,6 +22,8 @@ In the looks of the Gladiator, the Sunwarden and (2026-12-29) the Riftcaller not
 | What stands round a body | meshes with `copies` round it and `far = true`: only the side beyond the body shows |
 | A wide streak along a line | a ribbon with `planes = 2`: crossed sheets |
 | Broken glass | particles with `mesh = "sliver"` that tumble and come to rest on the floor |
+| A thing: a blade, a stake, a slab, stones, a black moon | a solid mesh with its own place and direction, which may fly, fall and lean (`speed`, `gravity`, `drag`, `spin`) |
+| Ink or fire that stands up | fire: many torn strokes with `align = "velocity"` that rise, their length their way up in the world. Ink: small soft billows, and wide tongues that stand in the world (`licks`, `surge`, with `sheer`), never thin strokes |
 | A furrow in the floor | particles with `align = "along"`: flat on the floor, the picture's length the way they move |
 
 Small particles still face the camera. A test (`spell_vfx/tests/facing.rs`) refuses, in these classes, a single sprite turned to the camera, a mesh with `orient = "camera"`, a flat mesh along a line, a wide ribbon without `planes`, a facing particle over 0.7 m, and so few facing particles that each is seen as a picture. Each class's list `TURNING` names the layers still to be redone; the test fails when a name on it is no longer needed. The Gladiator's is empty and gone since its looks were redone.

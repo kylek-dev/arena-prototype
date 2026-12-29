@@ -44,6 +44,12 @@ Frames and conventions
     rift        two crossed upright sheets, 1 by 1: U across, V up
     sliver      one splinter of glass 1 m long about its middle: a tile a metre
     maw         teeth of glass on a ball of 1 m, pointing in: a tile a metre
+    slab        a slab of iron, its picture's square 1 m: the `verdict` layer as laid
+    dagger      a dagger along X, 1 m long: the iron of the `verdict` layer
+    grit        20 small stones in a ball 1 m across: pieces of the `rubble` layer
+    licks       seven wide tongues round a body, 1 m tall and 0.4 m out, uneven and
+                curled: U across each, V up it (one picture a tongue)
+    surge       26 such tongues in a ring of 1 m, up to 0.2 m tall, leaning outward
     cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
@@ -114,47 +120,58 @@ class Grid:
         self.key = key or (lambda i, j: (i, j))
 
 
-def build_mesh(name, grid):
+class Sheets:
+    """Several lattices in one shape, none joined to another."""
+
+    def __init__(self, grids):
+        self.grids = grids
+
+
+def build_mesh(name, made):
     bm = bmesh.new()
     verts = {}
     pos_game = {}
+    owner = {}
+    grids = made.grids if isinstance(made, Sheets) else [made]
 
-    def vert(i, j):
-        k = grid.key(i, j)
+    def vert(grid, i, j):
+        k = (grids.index(grid), grid.key(i, j))
         if k not in verts:
             p = grid.pos(i, j)
             verts[k] = bm.verts.new(to_blender(p))
             pos_game[verts[k]] = p
+            owner[verts[k]] = grid
         return verts[k]
 
     uv_layer = bm.loops.layers.uv.new("UVMap")
-    for i in range(grid.nu):
-        for j in range(grid.nv):
-            corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-            ring = []
-            for c in corners:
-                v = vert(*c)
-                uv = grid.uv(*c)
-                if ring and ring[-1][0] is v:
-                    prev = ring[-1][1]
-                    ring[-1] = (v, ((prev[0] + uv[0]) / 2, (prev[1] + uv[1]) / 2))
+    for grid in grids:
+        for i in range(grid.nu):
+            for j in range(grid.nv):
+                corners = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
+                ring = []
+                for c in corners:
+                    v = vert(grid, *c)
+                    uv = grid.uv(*c)
+                    if ring and ring[-1][0] is v:
+                        prev = ring[-1][1]
+                        ring[-1] = (v, ((prev[0] + uv[0]) / 2, (prev[1] + uv[1]) / 2))
+                        continue
+                    ring.append((v, uv))
+                if len(ring) > 1 and ring[0][0] is ring[-1][0]:
+                    a, b = ring[0][1], ring[-1][1]
+                    ring[0] = (ring[0][0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+                    ring.pop()
+                if len(ring) < 3:
                     continue
-                ring.append((v, uv))
-            if len(ring) > 1 and ring[0][0] is ring[-1][0]:
-                a, b = ring[0][1], ring[-1][1]
-                ring[0] = (ring[0][0], ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-                ring.pop()
-            if len(ring) < 3:
-                continue
-            face = bm.faces.new([r[0] for r in ring])
-            for loop, (_, uv) in zip(face.loops, ring):
-                loop[uv_layer].uv = uv
-            # Wind the face so its geometric normal agrees with the analytic one.
-            face.normal_update()
-            centre = tuple(sum(pos_game[r[0]][k] for r in ring) / len(ring) for k in range(3))
-            want = to_blender(grid.normal(centre, centre))
-            if face.normal.dot(want) < 0.0:
-                face.normal_flip()
+                face = bm.faces.new([r[0] for r in ring])
+                for loop, (_, uv) in zip(face.loops, ring):
+                    loop[uv_layer].uv = uv
+                # Wind the face so its geometric normal agrees with the analytic one.
+                face.normal_update()
+                centre = tuple(sum(pos_game[r[0]][k] for r in ring) / len(ring) for k in range(3))
+                want = to_blender(grid.normal(centre, centre))
+                if face.normal.dot(want) < 0.0:
+                    face.normal_flip()
 
     bmesh.ops.triangulate(bm, faces=bm.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
     for f in bm.faces:
@@ -164,7 +181,7 @@ def build_mesh(name, grid):
     for f in bm.faces:
         centre = tuple(sum(pos_game[l.vert][k] for l in f.loops) / 3.0 for k in range(3))
         for l in f.loops:
-            corner_normals.append(tuple(to_blender(grid.normal(pos_game[l.vert], centre))))
+            corner_normals.append(tuple(to_blender(owner[l.vert].normal(pos_game[l.vert], centre))))
 
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
@@ -792,6 +809,138 @@ def maw():
     return Facets(faces)
 
 
+def slab():
+    """The iron of the `verdict` layer as a thing: 1 its picture's side, upright
+    and across, 0.07 thick, its foot cut on the slant; its torn top is the
+    picture's own. Its edges wear the iron of its face."""
+    left, right, top = 146 / 512, 366 / 512, 88 / 512
+    foot = lambda s: (462 - (462 - 396) * s) / 512
+    thick, faces = 0.035, []
+    at = lambda px, py, z: ((px - 0.5, 0.5 - py, z), (px, 1.0 - py))
+    across, down = 2, 2
+    grid = [[(left + (right - left) * i / across, top + (foot(i / across) - top) * j / down) for i in range(across + 1)] for j in range(down + 1)]
+    for z in (thick, -thick):
+        rows = [[at(x, y, z)[0] for x, y in row] for row in grid]
+        uvs = [[at(x, y, z)[1] for x, y in row] for row in grid]
+        faces += lattice(rows, uvs, closed=False)
+    lines = [([r[0] for r in grid], (0.09, 0.0)), ([r[-1] for r in grid], (-0.09, 0.0)), (grid[-1], (0.0, -0.09))]
+    for line, (dx, dy) in lines:
+        rows = [[(x - 0.5, 0.5 - y, z) for x, y in line] for z in (thick, -thick)]
+        uvs = [[(x + dx * k, 1.0 - (y + dy * k)) for x, y in line] for k in (0.3, 1.0)]
+        faces += lattice(rows, uvs, closed=False)
+    return Facets(faces, (0.0, 0.04, 0.0))
+
+
+def dagger():
+    """A short blade along +X, 1 from pommel to point: ridged on both sides,
+    a guard, a grip. All of it wears the iron of the `verdict` layer."""
+    faces = []
+    uv = lambda p: (0.5 + 0.42 * p[0], 0.56 + 0.8 * p[1] + 0.8 * p[2])
+    def rings(rings_):
+        for a, b in zip(rings_, rings_[1:]):
+            n = len(a)
+            for i in range(n):
+                k = (i + 1) % n
+                for tri in ((a[i], a[k], b[k]), (a[i], b[k], b[i])):
+                    if (Vector(tri[1]) - Vector(tri[0])).cross(Vector(tri[2]) - Vector(tri[0])).length > 1e-7:
+                        middle = sum(tri_p[0] for tri_p in tri) / 3
+                        faces.append(([(p, uv(p)) for p in tri], middle))
+    # The blade: four faces a length, edge up and down, ridge to both sides.
+    cut = lambda x, h, t, lean=0.0: [(x, h + lean, 0.0), (x, lean, t), (x, -h + lean, 0.0), (x, lean, -t)]
+    rings([cut(-0.16, 0.0, 0.0), cut(-0.16, 0.050, 0.017), cut(0.02, 0.058, 0.018), cut(0.22, 0.052, 0.016, 0.004), cut(0.38, 0.034, 0.011, 0.008), cut(0.50, 0.0, 0.0, 0.014)])
+    # The guard, the grip and the pommel.
+    box = lambda x, h, t: [(x, h, t), (x, -h, t), (x, -h, -t), (x, h, -t)]
+    rings([box(-0.195, 0.0, 0.0), box(-0.195, 0.085, 0.022), box(-0.155, 0.105, 0.022), box(-0.155, 0.0, 0.0)])
+    rings([box(-0.44, 0.0, 0.0), box(-0.44, 0.017, 0.015), box(-0.31, 0.022, 0.019), box(-0.18, 0.016, 0.014), box(-0.18, 0.0, 0.0)])
+    rings([box(-0.50, 0.0, 0.0), box(-0.485, 0.030, 0.026), box(-0.445, 0.030, 0.026), box(-0.43, 0.0, 0.0)])
+    turned = []
+    for corners, x in faces:
+        a, b, c = (Vector(p) for p, _ in corners)
+        out = (a + b + c) / 3 - Vector((x, 0.0, 0.0))
+        # The caps face along the blade: away from the middle of their part.
+        flat = (b - a).cross(c - a)
+        if abs(flat.normalized().x) > 0.95:
+            out = Vector((1.0 if any(abs(x - at) < 1e-3 for at in (-0.155, -0.18, -0.43)) else -1.0, 0.0, 0.0))
+        turned.append(corners if flat.dot(out) > 0 else corners[::-1])
+    return Facets(turned)
+
+
+def tongue(theta, out, wide, tall, lean, curl, skew, turn):
+    """One wide tongue standing `out` from the middle at `theta`: hollow like a
+    petal, broad below its middle, leaning out by `lean` and bending by `curl`
+    toward its tip. `turn` (radians) turns it about its own middle, so a ring of
+    them never shows only edges at its sides."""
+    across, up = 2, 5
+
+    def pos(i, j):
+        s, t = 2 * i / across - 1, j / up
+        half = wide / 2 * (0.7 + 0.5 * math.sin(math.pi * min(t * 1.3, 1.0))) * (1 - 0.35 * t ** 3)
+        far = out + lean * t ** 1.7 - 0.12 * wide * s * s + s * half * math.sin(turn)
+        side = s * half * math.cos(turn) + curl * t * t
+        dx, dz = heading(theta)
+        ax, az = heading(theta + math.pi / 2)
+        return (far * dx + side * ax, tall * t + skew * s * tall * (1 - t), far * dz + side * az)
+
+    # The sheet's own way out at each of its points (`sheer` reads it).
+    ways = {}
+    for i in range(across + 1):
+        for j in range(up + 1):
+            a, b = pos(max(i - 1, 0), j), pos(min(i + 1, across), j)
+            c, d = pos(i, max(j - 1, 0)), pos(i, min(j + 1, up))
+            u, v = [q - p for p, q in zip(a, b)], [q - p for p, q in zip(c, d)]
+            n = norm((u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]))
+            dx, dz = heading(theta)
+            ways[pos(i, j)] = n if n[0] * dx + n[2] * dz >= 0 else tuple(-x for x in n)
+    return Grid(across, up, pos, lambda i, j: (i / across, j / up), lambda p, centre: ways.get(p) or radial_normal(p, centre))
+
+
+def tongues(count, out, wide, tall, lean, turn, seed):
+    """Tongues round the middle, no two of a size, some close together."""
+    rng = random.Random(SEED + seed)
+    made = []
+    for k in range(count):
+        big = 0.45 + 0.55 * rng.random() ** 0.8
+        made.append(tongue(
+            TAU * (k + rng.uniform(-0.38, 0.38)) / count, out * rng.uniform(0.82, 1.1), wide * (0.65 + 0.5 * big),
+            tall * big, lean * rng.uniform(0.3, 1.4), wide * rng.choice((-1, 1)) * rng.uniform(0.25, 0.7), rng.uniform(-0.05, 0.05),
+            turn * rng.choice((-1, 1)) * rng.uniform(0.6, 1.2)))
+    return Sheets(made)
+
+
+def licks():
+    return tongues(7, 0.42, 0.8, 1.0, 0.14, 0.8, 10)
+
+
+def surge():
+    return tongues(26, 0.92, 0.32, 0.2, 0.1, 0.3, 11)
+
+
+def grit():
+    """Broken stone thrown up: 20 bits of unlike size in a ball of 1 across,
+    fewer toward its middle, each wearing a piece of the `rubble` layer."""
+    rng = random.Random(SEED + 9)
+    faces = []
+    for k in range(20):
+        way = Vector([rng.gauss(0, 1) for _ in range(3)]).normalized()
+        at = way * 0.5 * rng.uniform(0.35, 1.0)
+        big = 0.020 + 0.050 * rng.random() ** 2.6
+        turn = Vector([rng.gauss(0, 1) for _ in range(3)]).normalized()
+        side = turn.orthogonal().normalized()
+        other = turn.cross(side)
+        spin = lambda x, y, z: at + (side * x + turn * y + other * z) * big
+        r = lambda: rng.uniform(0.6, 1.25)
+        belt = [spin(r(), rng.uniform(-.3, .3), 0.2), spin(0.2, rng.uniform(-.3, .3), r()), spin(-r(), rng.uniform(-.3, .3), -0.2), spin(-0.2, rng.uniform(-.3, .3), -r())]
+        tips = [spin(rng.uniform(-.3, .3), r() * 0.8, 0.0), spin(rng.uniform(-.3, .3), -r() * 0.8, 0.0)]
+        u, v = rng.uniform(0.1, 0.8), rng.uniform(0.1, 0.8)
+        for tip in tips:
+            for j in range(4):
+                p, q = belt[j], belt[(j + 1) % 4]
+                tri = [(tuple(p), (u, v)), (tuple(q), (u + 0.1, v)), (tuple(tip), (u + 0.05, v + 0.1))]
+                n = (q - p).cross(tip - p)
+                faces.append(tri if n.dot((p + q + tip) / 3 - at) > 0 else tri[::-1])
+    return Facets(faces)
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -820,6 +969,11 @@ SHAPES = {
     "rift": rift,
     "sliver": sliver,
     "maw": maw,
+    "slab": slab,
+    "dagger": dagger,
+    "grit": grit,
+    "licks": licks,
+    "surge": surge,
 }
 
 

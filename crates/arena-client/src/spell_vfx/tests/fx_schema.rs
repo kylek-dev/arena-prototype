@@ -261,7 +261,7 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_850_000 && glb.len() < 350_000);
+    assert!(png.len() < 3_850_000 && glb.len() < 400_000);
 }
 
 #[test]
@@ -432,10 +432,10 @@ fn the_torn_paint_is_for_ribbons_and_its_fields_for_it() {
         mentions(&with(fields).expect_err(fields), &[named]);
     }
     let errors = refused(
-        "[emitters.gs-scar]\nkind = \"sprite\"",
-        "[emitters.gs-scar]\nkind = \"sprite\"\npaint = \"torn\"",
+        "[emitters.dv-dusk]\nkind = \"sprite\"",
+        "[emitters.dv-dusk]\nkind = \"sprite\"\npaint = \"torn\"",
     );
-    mentions(&errors, &["gs-scar", "paint", "ribbon"]);
+    mentions(&errors, &["dv-dusk", "paint", "ribbon"]);
     // Every other emitter that ships is painted as it was.
     let sprite = fx_data::Paint::Sprite;
     let emitters = Registry::embedded().emitters();
@@ -478,7 +478,12 @@ fn a_blows_mark_is_a_wound_that_goes_with_its_impact() {
     let cut = "regions = [\"chest\"], pattern = \"wound\", wound = { length = 0.5, width = 0.06";
     let errors = marked(&format!("{cut} }}, fade_ms = 900"));
     mentions(&errors, &["impact.mark.fade_ms", "900"]);
-    for (field, value) in [("length", "3.0"), ("count", "9"), ("runs", "2.0")] {
+    for (field, value) in [
+        ("length", "3.0"),
+        ("count", "9"),
+        ("runs", "2.0"),
+        ("stitches", "13"),
+    ] {
         let other = cut.replace("length = 0.5", "length = 0.4");
         let cut = if field == "length" {
             cut.replace("0.5", value)
@@ -488,4 +493,10 @@ fn a_blows_mark_is_a_wound_that_goes_with_its_impact() {
         let errors = marked(&format!("{cut} }}"));
         mentions(&errors, &[&format!("impact.mark.wound.{field}")]);
     }
+    // A burn's stamp goes to the shader where a wound's stitches do.
+    let burn = cut.replace("\"wound\"", "\"burn\"");
+    mentions(
+        &marked(&format!("{burn}, stitches = 3 }}")),
+        &["a burn takes no"],
+    );
 }

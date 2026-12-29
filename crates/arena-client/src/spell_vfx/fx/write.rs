@@ -274,7 +274,7 @@ pub(super) fn particle_quad(out: &mut FxGeometry, e: &Emitter, p: &Particle, vie
 
 /// The way a ball at `origin` is seen: toward the eye, and right and up
 /// across that line.
-fn seen(origin: Vec3, view: &View) -> [Vec3; 3] {
+fn ball_axes(origin: Vec3, view: &View) -> [Vec3; 3] {
     let toward = (view.eye - origin).normalize_or(Vec3::Z);
     let right = view.up.cross(toward).normalize_or(view.right);
     [toward, right, toward.cross(right)]
@@ -341,7 +341,7 @@ fn particle_ball(out: &mut FxGeometry, e: &Emitter, p: &Particle, view: &View) {
         return;
     }
     let centre = p.position();
-    let [toward, right, above] = seen(centre, view);
+    let [toward, right, above] = ball_axes(centre, view);
     let pace = p.vel.length();
     let (turned, long) = if e.align == Align::Velocity && pace > 1e-3 {
         (
@@ -540,6 +540,13 @@ pub(super) fn tiled(mut sheet: [u8; 4]) -> [u8; 4] {
     sheet
 }
 
+/// How much of a thin sheet turned to `normal` shows from `to_eye` (both
+/// unit): none from its edge, all of it from about 35 degrees off.
+pub(super) fn seen(normal: Vec3, to_eye: Vec3) -> f32 {
+    let t = ((normal.dot(to_eye).abs() - 0.12) / 0.45).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
 /// What a face turned to `normal`, seen from `to_eye` (both unit), does to a
 /// mesh's `look` by `facet`: its body lit or dark, and its hot colour lit,
 /// flashing where the light bounces to the eye and gleaming seen edge-on.
@@ -583,7 +590,7 @@ pub(super) fn mesh_effect(
     for copy in 0..e.copies.max(1) {
         let apart = f32::from(copy) / f32::from(e.copies.max(1));
         let spin = Quat::from_rotation_y(-(e.turn * now + e.phase + apart) * TAU)
-            * Quat::from_rotation_z(e.tilt);
+            * Quat::from_rotation_z(e.tilt + e.spin[0] * d.age);
         mesh_copy(
             out,
             e,
@@ -640,7 +647,7 @@ fn mesh_copy(
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
     // The ball's middle as the eye sees it, for `round` and `far`.
-    let [toward, right, above] = seen(origin, view);
+    let [toward, right, above] = ball_axes(origin, view);
     let normal_at = |index: usize| {
         let normal = shape.normals.get(index).copied().unwrap_or(Vec3::Y);
         (basis * (spin * (normal * facing))).normalize_or(Vec3::Y)
@@ -662,9 +669,18 @@ fn mesh_copy(
         out.uvs.push(shown.to_array());
         out.noise_uvs.push((noise + bitten).to_array());
         let (body, hot) = match shape.normals.get(index) {
-            Some(normal) if e.facet > 0.0 => {
+            Some(normal) if e.facet > 0.0 || e.sheer => {
                 let normal = (basis * (spin * (*normal * facing))).normalize_or(Vec3::Y);
-                lit(look, e.facet, normal, (view.eye - at).normalize_or(Vec3::Y))
+                let to_eye = (view.eye - at).normalize_or(Vec3::Y);
+                let (mut body, hot) = if e.facet > 0.0 {
+                    lit(look, e.facet, normal, to_eye)
+                } else {
+                    (look.body, look.hot)
+                };
+                if e.sheer {
+                    body[3] *= seen(normal, to_eye);
+                }
+                (body, hot)
             }
             _ => (look.body, look.hot),
         };
@@ -716,10 +732,7 @@ fn mesh_copy(
     if e.solid {
         // What is painted keeps no depth: its far side would lie over it.
         for face in shape.indices.as_chunks::<3>().0 {
-            let [a, b, c] = [0, 1, 2].map(|k| {
-                let local = spin * (shape.positions[face[k] as usize] * scale);
-                origin + basis * local
-            });
+            let [a, b, c] = [0, 1, 2].map(|k| Vec3::from(out.positions[(base + face[k]) as usize]));
             if (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
                 out.indices.extend(face.iter().map(|index| base + index));
             }

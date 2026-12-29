@@ -232,6 +232,27 @@ fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
     assert!(hots[0][0] > 2.0 * hots[1][0] && bodies[0][0] > bodies[1][0]);
 }
 
+/// A mesh with a speed goes its way, slows and falls; one without stays.
+#[test]
+fn a_mesh_moves_by_its_speed_its_drag_and_its_gravity() {
+    let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
+    e.kind = Kind::Mesh;
+    (e.speed, e.gravity, e.drag) = ([0.0; 2], 0.0, 0.0);
+    e.direction = Direction::Down;
+    let ctx = ctx(1);
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+    e.speed = [2.0, 2.0];
+    assert!((moved(&e, &ctx, 0.5) - Vec3::NEG_Y).length() < 1e-5);
+    // Slowed, it never passes its speed over its drag.
+    e.drag = 4.0;
+    assert!((moved(&e, &ctx, 50.0) - Vec3::NEG_Y * 0.5).length() < 1e-5);
+    (e.speed, e.drag, e.gravity) = ([0.0; 2], 0.0, 10.0);
+    assert!((moved(&e, &ctx, 1.0) - Vec3::NEG_Y * 5.0).length() < 1e-5);
+    // Only a mesh: a particle's own step moves it.
+    e.kind = Kind::Particles;
+    assert_eq!(moved(&e, &ctx, 1.0), Vec3::ZERO);
+}
+
 /// What crumbles breaks along its faces: those left are whole and
 /// stand exactly where they stood, and one that is gone stays gone.
 #[test]
@@ -500,4 +521,16 @@ fn what_lies_along_its_way_and_a_crossed_cut_do_not_turn_with_the_eye() {
     let turned = |align| axes(align, &view(), 2.0, 0.0, way, 0.0);
     let seen = |align| axes(align, &aside, 2.0, 0.0, way, 0.0);
     assert_ne!(turned(Align::Upright), seen(Align::Upright));
+}
+
+/// A `sheer` sheet is whole when the eye faces it, from either side, and
+/// gone when it sees only its edge.
+#[test]
+fn a_sheer_sheet_fades_toward_its_edge() {
+    let faced = write::seen(Vec3::Z, Vec3::Z);
+    assert_eq!(faced, 1.0);
+    assert_eq!(write::seen(Vec3::NEG_Z, Vec3::Z), faced);
+    assert_eq!(write::seen(Vec3::X, Vec3::Z), 0.0);
+    let turned = write::seen(Vec3::new(1.0, 0.0, 0.4).normalize(), Vec3::Z);
+    assert!((0.0..1.0).contains(&turned) && turned > 0.0);
 }

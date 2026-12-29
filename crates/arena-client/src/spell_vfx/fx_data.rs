@@ -556,10 +556,18 @@ pub(crate) enum ShapeName {
     Rift,
     Sliver,
     Maw,
+    // A slab of iron with a torn top and a slanted foot, a dagger along its
+    // right, and small stones scattered in a ball (ADR 0221).
+    Slab,
+    Dagger,
+    Grit,
+    // Wide tongues that stand round a body, and a ring of low ones.
+    Licks,
+    Surge,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 27] = [
+    pub(crate) const ALL: [Self; 32] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -587,6 +595,11 @@ impl ShapeName {
         Self::Rift,
         Self::Sliver,
         Self::Maw,
+        Self::Slab,
+        Self::Dagger,
+        Self::Grit,
+        Self::Licks,
+        Self::Surge,
     ];
 
     /// Its mesh's name in the GLB.
@@ -619,6 +632,11 @@ impl ShapeName {
             Self::Rift => "rift",
             Self::Sliver => "sliver",
             Self::Maw => "maw",
+            Self::Slab => "slab",
+            Self::Dagger => "dagger",
+            Self::Grit => "grit",
+            Self::Licks => "licks",
+            Self::Surge => "surge",
         }
     }
 
@@ -681,6 +699,9 @@ pub(crate) struct EmitterFile {
     /// its life while its moment lasts).
     #[serde(default = "life")]
     pub life: [f32; 2],
+    /// A mesh moves too, by the first of each: up, down, forward, back or
+    /// along its line (`direction`), slowed by `drag`, pulled by `gravity`,
+    /// and leaning by `spin` as it goes.
     #[serde(default)]
     pub speed: [f32; 2],
     /// m/s² downward (negative rises).
@@ -837,10 +858,15 @@ pub(crate) struct EmitterFile {
     /// away from the eye are left out, or they would show through it.
     #[serde(default)]
     pub solid: bool,
+    /// Whether a mesh of thin sheets (`licks`, `surge`) fades where the eye
+    /// sees a sheet from its edge, so smoke on it never ends in a hard line.
+    #[serde(default)]
+    pub sheer: bool,
     /// Metres a sprite or particle stands nearer the eye than its place, on
     /// the line of sight: it covers the body it is on from every side and
     /// stays where it is on screen. Below 0 it stands behind: the fog of a
-    /// blade, which is not to hide it.
+    /// blade, which is not to hide it. A mesh stays where it is, and is only
+    /// drawn as if it stood there: a glow round a ball goes behind it.
     #[serde(default)]
     pub nearer: f32,
     /// How a chain hangs, and how hot it is.
@@ -1052,6 +1078,7 @@ pub(crate) struct Emitter {
     pub facet: f32,
     pub crumble: bool,
     pub solid: bool,
+    pub sheer: bool,
     pub nearer: f32,
     pub chain: Option<Chain>,
     /// The layer a warp bends by; 0 is the noise.
@@ -1306,6 +1333,7 @@ pub(crate) fn resolve_emitters(
             facet: e.facet,
             crumble: e.crumble,
             solid: e.solid,
+            sheer: e.sheer,
             nearer: e.nearer,
             chain: e.chain.as_ref().map(ChainFile::resolve),
             round: e.round,
@@ -1689,9 +1717,10 @@ pub(crate) fn check_emitter(
     }
     let faces = matches!(e.kind, Kind::Sprite | Kind::Particles)
         && !matches!(e.align, Align::Ground | Align::Along | Align::Path);
-    if e.nearer != 0.0 && !(faces && (-0.2..=1.0).contains(&e.nearer)) {
+    let stands = faces || (e.kind == Kind::Mesh && e.orient != Orient::Path);
+    if e.nearer != 0.0 && !(stands && (-0.2..=1.0).contains(&e.nearer)) {
         errors.push(format!(
-            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye"
+            "{PATH}: `{at}`: `nearer` is -0.2 to 1 metres, for what faces the eye or a mesh"
         ));
     }
     if e.round && (e.mesh != Some(ShapeName::Shell) || e.facet != 0.0) {
@@ -1711,6 +1740,11 @@ pub(crate) fn check_emitter(
     count(errors, &format!("{at}.planes"), e.planes, 0, 3);
     if e.solid && e.kind != Kind::Mesh && e.mesh.is_none() {
         errors.push(format!("{PATH}: `{at}`: only a mesh is `solid`"));
+    }
+    if e.sheer && (e.kind != Kind::Mesh || e.solid) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `sheer` is for a mesh of thin sheets, not a solid one"
+        ));
     }
     if e.kind == Kind::Particles && e.rate <= 0.0 && e.burst == 0 {
         errors.push(format!(
@@ -2497,6 +2531,9 @@ pub(crate) struct WoundFile {
     pub stamp: Stamp,
     #[serde(default)]
     pub keeps: f32,
+    /// Stitches drawn across it, up to 12: a wound sewn shut.
+    #[serde(default)]
+    pub stitches: u32,
 }
 
 /// The shape of a `burn`.
@@ -2698,6 +2735,10 @@ fn check_wound(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
         range(errors, &format!("{at}.{field}"), value, low, high);
     }
     count(errors, &format!("{at}.count"), wound.count, 1, MAX_CUTS);
+    count(errors, &format!("{at}.stitches"), wound.stitches, 0, 12);
+    if wound.stitches > 0 && skin.pattern == SkinPattern::Burn {
+        errors.push(format!("{PATH}: `{at}`: a burn takes no `stitches`"));
+    }
 }
 
 /// Checks what a `skin` and a `mark` have in common.

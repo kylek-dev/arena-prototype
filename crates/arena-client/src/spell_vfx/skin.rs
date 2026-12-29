@@ -71,7 +71,8 @@ pub(crate) struct SkinUniform {
     origin: Vec4,
     hot: Vec4,
     /// A wound's: its limb's middle and thickness; its length, width, tilt
-    /// and runs; how many cuts, how far apart, and its turn (radians).
+    /// and runs; how many cuts, how far apart, its turn (radians)
+    /// and its stitches (a burn: what it was stamped with).
     limb: Vec4,
     cut: Vec4,
     cuts: Vec4,
@@ -95,7 +96,16 @@ impl SkinUniform {
                 Vec4::new(w.length, w.width, w.tilt.to_radians(), w.runs)
             }),
             cuts: wound.map_or(Vec4::ZERO, |w| {
-                Vec4::new(w.count as f32, w.apart, w.turn.to_radians(), w.stamp.id())
+                Vec4::new(
+                    w.count as f32,
+                    w.apart,
+                    w.turn.to_radians(),
+                    if skin.pattern == SkinPattern::Burn {
+                        w.stamp.id()
+                    } else {
+                        w.stitches as f32
+                    },
+                )
             }),
         }
     }
@@ -442,6 +452,15 @@ pub(crate) fn borne(
             continue;
         };
         if found.iter().any(|(id, ..)| *id == look.id) {
+            continue;
+        }
+        // A wound that another tells, or whose blade is still on its way.
+        if skin.pattern == SkinPattern::Wound
+            && (practice.vfx.unlanded(aura.caster, actor, aura.spell)
+                || fighter.auras.iter().any(|other| {
+                    other.caster == aura.caster && registry.look(other.spell).covers(look)
+                }))
+        {
             continue;
         }
         let seed = super::borne_salt(actor, aura.spell);
