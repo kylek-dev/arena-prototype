@@ -38,6 +38,9 @@ mkdir -p web/public/assets/hub/models/textures
 cp assets/hub/models/*.glb web/public/assets/hub/models/
 # Their shared textures (scripts/hub/share_textures.py), one file each.
 cp assets/hub/models/textures/* web/public/assets/hub/models/textures/
+# The mountains round it (ADR 0224).
+mkdir -p web/public/assets/hub/peaks
+cp assets/hub/peaks/*.jpg assets/hub/peaks/*.png assets/hub/peaks/*.glb web/public/assets/hub/peaks/
 # The arena maps' own models with their textures (scripts/arenas/), and what
 # else the client reads of a map's textures: those its sets.json names are
 # only what the models are built from. The scene.json is in the WASM.
