@@ -13,7 +13,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use arena_textures::gpu::{Role, VERSION, compress, in_parts, plan, split, sweep};
+use arena_textures::gpu::{Role, VERSION, compress, in_parts, is_cube, plan, split, sweep};
 use arena_textures::layers;
 
 const PACKING: i32 = 19;
@@ -47,13 +47,17 @@ fn copy(image: &Path, whole: bool, role: Role, cache: &Path) -> Result<Made, Str
     let bytes = std::fs::read(image).map_err(error)?;
     let mut key = DefaultHasher::new();
     (VERSION, PACKING, role, &bytes).hash(&mut key);
+    let cube = is_cube(image);
+    if cube {
+        cube.hash(&mut key);
+    }
     let number = key.finish();
     let kept = cache.join(format!("{number:016x}-{}.ktx2", bytes.len()));
     let mut cached = kept.is_file();
     let file = if cached {
         std::fs::read(&kept).map_err(error)?
     } else {
-        let made = compress(&bytes, role).map_err(|e| format!("{}: {e}", image.display()))?;
+        let made = compress(&bytes, role, cube).map_err(|e| format!("{}: {e}", image.display()))?;
         write(&kept, &made)?;
         made
     };
