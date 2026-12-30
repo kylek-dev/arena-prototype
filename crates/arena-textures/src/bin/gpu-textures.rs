@@ -3,7 +3,8 @@
 //! Writes a compressed copy, `<image>.ktx2`, beside every texture under
 //! `<assets>` the browser may ask for one of (ADR 0176), and the same file
 //! packed for the way, `<image>.ktx2.zst`, which the web server sends as a
-//! zstd encoded response. Copies are kept in `<cache>` by content, so only a
+//! zstd encoded response. A large one comes in two parts, half its size and
+//! what that lacks, `<image>.ktx2.top` (ADR 0223). Copies are kept in `<cache>` by content, so only a
 //! texture that changed is compressed again.
 //!
 //! And the spell effects' stacked PNGs, cut into layers the same two ways:
@@ -12,7 +13,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-use arena_textures::gpu::{Role, VERSION, compress, plan, sweep};
+use arena_textures::gpu::{Role, VERSION, compress, in_parts, plan, split, sweep};
 use arena_textures::layers;
 
 const PACKING: i32 = 19;
@@ -31,25 +32,69 @@ fn write(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Makes the copies of one texture; the bytes of each and whether they were
-/// already in the cache.
-fn copy(image: &Path, role: Role, cache: &Path) -> Result<(u64, u64, bool), String> {
+/// Bytes of a texture on the card, to download before the hub shows and
+/// after it, and whether all was in the cache.
+struct Made {
+    raw: u64,
+    first: u64,
+    later: u64,
+    cached: bool,
+}
+
+/// Makes the copies of one texture.
+fn copy(image: &Path, whole: bool, role: Role, cache: &Path) -> Result<Made, String> {
     let error = |e: std::io::Error| format!("{}: {e}", image.display());
     let bytes = std::fs::read(image).map_err(error)?;
     let mut key = DefaultHasher::new();
     (VERSION, PACKING, role, &bytes).hash(&mut key);
-    let kept = cache.join(format!("{:016x}-{}.ktx2", key.finish(), bytes.len()));
-    let packed = beside(&kept, ".zst");
-    let cached = kept.is_file() && packed.is_file();
-    if !cached {
+    let number = key.finish();
+    let kept = cache.join(format!("{number:016x}-{}.ktx2", bytes.len()));
+    let mut cached = kept.is_file();
+    let file = if cached {
+        std::fs::read(&kept).map_err(error)?
+    } else {
         let made = compress(&bytes, role).map_err(|e| format!("{}: {e}", image.display()))?;
-        let small = zstd::encode_all(&made[..], PACKING).map_err(error)?;
-        write(&packed, &small)?;
         write(&kept, &made)?;
-    }
-    let raw = std::fs::copy(&kept, beside(image, ".ktx2")).map_err(error)?;
-    let sent = std::fs::copy(&packed, beside(image, ".ktx2.zst")).map_err(error)?;
-    Ok((raw, sent, cached))
+        made
+    };
+    // Each part plain and packed, the packed one from the cache if it was
+    // before. Written beside and renamed: a quick build's dist/ is hard
+    // links to these files.
+    let mut put = |bytes: &[u8], end: &str, name: &str| -> Result<u64, String> {
+        let packed = beside(&kept, name);
+        let small = match std::fs::read(&packed) {
+            Ok(small) => small,
+            Err(_) => {
+                cached = false;
+                let small = zstd::encode_all(bytes, PACKING).map_err(error)?;
+                write(&packed, &small)?;
+                small
+            }
+        };
+        write(&beside(image, end), bytes)?;
+        write(&beside(image, &format!("{end}.zst")), &small)?;
+        Ok(small.len() as u64)
+    };
+    let raw = file.len() as u64;
+    let parts = (!whole).then(|| split(&file, number)).flatten();
+    let (first, later) = if let Some((half, top)) = parts {
+        let first = put(&half, ".ktx2", ".half.zst")?;
+        (first, put(&top, ".ktx2.top", ".top.zst")?)
+    } else {
+        for end in [".ktx2.top", ".ktx2.top.zst"] {
+            let old = beside(image, end);
+            if old.exists() {
+                std::fs::remove_file(&old).map_err(error)?;
+            }
+        }
+        (put(&file, ".ktx2", ".zst")?, 0)
+    };
+    Ok(Made {
+        raw,
+        first,
+        later,
+        cached,
+    })
 }
 
 /// Cuts one stack into its layers, each plain and packed; the bytes to
@@ -99,7 +144,7 @@ fn run(root: &Path, cache: &Path) -> Result<(), String> {
     let plan = plan(root)?;
     let count = plan.len();
     let work = Mutex::new(plan.into_iter());
-    let done = Mutex::new((0, 0, 0));
+    let done = Mutex::new((0, 0, 0, 0));
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     std::thread::scope(|scope| {
         let worker = || -> Result<(), String> {
@@ -108,9 +153,13 @@ fn run(root: &Path, cache: &Path) -> Result<(), String> {
                 let Some((image, role)) = next else {
                     return Ok(());
                 };
-                let (raw, sent, cached) = copy(&image, role, cache)?;
+                let whole = !image.strip_prefix(root).is_ok_and(in_parts);
+                let made = copy(&image, whole, role, cache)?;
                 let mut done = done.lock().map_err(|e| e.to_string())?;
-                *done = (done.0 + raw, done.1 + sent, done.2 + usize::from(cached));
+                done.0 += made.raw;
+                done.1 += made.first;
+                done.2 += made.later;
+                done.3 += usize::from(made.cached);
             }
         };
         let workers: Vec<_> = (0..threads).map(|_| scope.spawn(worker)).collect();
@@ -120,11 +169,12 @@ fn run(root: &Path, cache: &Path) -> Result<(), String> {
                 .unwrap_or_else(|_| Err("a worker panicked".into()))
         })
     })?;
-    let (raw, sent, cached) = *done.lock().map_err(|e| e.to_string())?;
+    let (raw, first, later, cached) = *done.lock().map_err(|e| e.to_string())?;
     println!(
-        "GPU textures: {count} ({cached} from the cache), {} MB on the GPU, {} MB to download",
+        "GPU textures: {count} ({cached} from the cache), {} MB on the GPU, {} MB to download, {} MB of them later",
         raw / 1_000_000,
-        sent / 1_000_000
+        (first + later) / 1_000_000,
+        later / 1_000_000
     );
     for stack in layers::STACKS.map(|stack| root.join(stack)) {
         if stack.is_file() {

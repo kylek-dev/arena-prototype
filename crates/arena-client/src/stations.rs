@@ -328,6 +328,7 @@ pub(crate) struct GlowMaterial {
     look: GlowUniform,
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     colour: Option<Handle<Image>>,
     /// Drawn over the same faces in their own material.
     over: bool,
@@ -533,6 +534,7 @@ impl Plugin for StationsPlugin {
             .add_plugins((
                 MaterialPlugin::<GlowMaterial>::default(),
                 crate::outline::OutlinePlugin,
+                crate::sharpen::follow::<GlowMaterial>,
             ))
             .add_systems(PreUpdate, turn_at_mirror.after(crate::read_controls))
             .add_systems(Update, (update, light).chain());

@@ -50,6 +50,7 @@ pub(crate) struct Air {
     look: AirUniform,
     #[texture(1)]
     #[sampler(2)]
+    #[dependency]
     art: Handle<Image>,
     kind: u8,
 }

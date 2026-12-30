@@ -7,6 +7,10 @@
 //
 //   node scripts/pack-build.mjs [--check] web/public
 //
+// The textures come packed from an earlier step (`gpu-textures`); `--check`
+// compares those as well, and that a texture in two parts (ADR 0223) has the
+// second one its first one names.
+//
 // Packed models are kept by content beside the compressed textures
 // (ARENA_TEXTURE_CACHE), so only a changed one is packed again.
 import assert from "node:assert/strict";
@@ -26,6 +30,7 @@ const folder = args.at(-1);
 const cache = join(process.env.ARENA_TEXTURE_CACHE || join(homedir(), ".cache/pitborn/gpu-textures"), "models");
 const engines = ["pkg/arena_client_bg.wasm", "pkg/arena_client_webgpu_bg.wasm"];
 const models = globSync("assets/**/*.glb", { cwd: folder }).sort();
+const textures = check ? globSync("assets/**/*.{ktx2,ktx2.top}", { cwd: folder }).sort() : [];
 const packings = {
   zst: {
     pack: (bytes) =>
@@ -87,14 +92,34 @@ async function one(file, end) {
   sum[1] += packed.length;
 }
 
+/** What a texture's first part says of its second: 24 bytes, or nothing. */
+function secondPart(ktx2) {
+  const at = 80 + 24 * ktx2.readUInt32LE(40);
+  const mark = ktx2.subarray(at, at + 24);
+  return mark.toString("latin1", 0, 8) === "PITBTOP1" ? mark : null;
+}
+
+/** One texture's file against its packed copy, and against its other part. */
+async function texture(file) {
+  const path = join(folder, file);
+  const plain = await readFile(path);
+  assert(plain.equals(await packings.zst.unpack(await readFile(`${path}.zst`))), `${path}.zst is of another build`);
+  if (file.endsWith(".top")) return;
+  const wanted = secondPart(plain);
+  const top = await readFile(`${path}.top`).catch(() => null);
+  const belongs = wanted ? top?.subarray(0, 24).equals(wanted) : top === null;
+  assert(belongs, `${path}.top is ${top ? "of another build" : "missing"}`);
+}
+
 const start = performance.now();
 if (!check) await mkdir(cache, { recursive: true });
 const work = [
   ...engines.flatMap((engine) => Object.keys(packings).map((end) => [engine, end])),
   ...models.map((model) => [model, "zst"]),
+  ...textures.map((file) => [file]),
 ];
 const worker = async () => {
-  for (let next; (next = work.shift()); ) await one(...next);
+  for (let next; (next = work.shift()); ) await (next.length === 1 ? texture(...next) : one(...next));
 };
 await Promise.all(Array.from({ length: Math.min(availableParallelism(), 8) }, worker));
 for (const [name, sum] of Object.entries(sums)) {
@@ -102,5 +127,5 @@ for (const [name, sum] of Object.entries(sums)) {
   console.log(`${name}: ${plain} MB, ${packed} MB packed`);
 }
 const seconds = ((performance.now() - start) / 1000).toFixed(1);
-const what = `Engines and ${models.length} models`;
+const what = `Engines, ${models.length} models${check ? ` and ${textures.length} textures` : ""}`;
 console.log(check ? `${what} compared with their packed copies in ${seconds} s` : `${what} packed in ${seconds} s`);
