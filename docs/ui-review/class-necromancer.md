@@ -1,6 +1,6 @@
 # UI review: Necromancer
 
-2026-12-31: **the Ghoul's body, pending the user's look** ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer, and in a hidden Chrome with WebGPU and WebGL2 (the lab, two Ghouls raised, one clicked). From the normal camera:
+2026-12-31: **the Ghoul's body, accepted by the user in the game** ("might need to adjust animations in the future but its fine now") ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer, and in a hidden Chrome with WebGPU and WebGL2 (the lab, two Ghouls raised, one clicked). From the normal camera:
 
 - **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn, from above or from the side.
 - **The first second:** it climbs out where it rose, then catches up with where the rules have it, name plate and mark with it. Does it seem to slip?
@@ -10,7 +10,7 @@
 - **Friend or foe:** the body is the same for both. The mark at the feet and the name plate tell them apart, as for players.
 - **Its end:** it falls on its face, lies half a second and sinks.
 
-2026-12-30: **pending the user's look and ear.** All 21 abilities and the Ghoul have new effects and sounds ([ADR 0226](../decisions/0226-the-necromancers-grave-matter.md); [docs/classes/necromancer.md](../classes/necromancer.md#how-it-looks) says what each should read as). They take the place of every spell look described further down. Seen by agents in films of the native renderer, not in a browser. The looks were accepted on 2026-12-31 and the first sounds all refused. Their replacements are in layers: Requiem Spike, Clutching Dead and Sealed Phylactery are approved, the other 18 abilities' are not heard yet. From the normal camera:
+2026-12-30: **accepted by the user, looks and sounds, on 2026-12-31.** All 21 abilities and the Ghoul have new effects and sounds ([ADR 0226](../decisions/0226-the-necromancers-grave-matter.md); [docs/classes/necromancer.md](../classes/necromancer.md#how-it-looks) says what each should read as). They take the place of every spell look described further down. Seen by agents in films of the native renderer, not in a browser. The looks were accepted on 2026-12-31 and the first sounds all refused. Their replacements are in layers: Requiem Spike, Clutching Dead and Sealed Phylactery were approved first, then the other 18 abilities' the same day. What was to look at, from the normal camera:
 
 - **Which curse is it?** Soulwither greys the whole body, Hollow Brand burns a hollow in the breast, Unleash the Starved rakes the chest, Weight of Years sets the legs in clay. Told apart at a glance, also two or three at once? Hollow Brand is the faintest.
 - **Held or slowed?** Clutching Dead (stun) has arms to the chest; Gravemire has hands at the shins while it roots, then only clay on the feet while it slows. Is the field of broken ground too dark?

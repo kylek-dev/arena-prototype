@@ -49,7 +49,7 @@ with the faster recipe (2026-12-14). What is implemented:
   Necromancer section) and a body of its own ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). A claw that
   starts Hollow Brand over flares the brand small instead of making the
   Necromancer cast. The Necromancer holds its scythe and never swings it.
-  Pending the user's look.
+  Accepted 2026-12-31.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (nine placeholders added and `{then}` and
   `{else}` reading a branch's control time,
@@ -794,8 +794,8 @@ class has no execute and a slow opener.
     keeps the Necromancer apart from the Nightblade's violet. Violet
     everywhere instead?
   - *Ghoul look.* Answered 2026-12-31: a model the user chose, without
-    glowing eyes ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md), pending
-    their look in the game).
+    glowing eyes ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)),
+    accepted in the game the same day.
   - *Ghoul claw refreshing Hollow Brand.* The Hollow Host's refresh only
     flares the brand small on its bearer (Hollow Brand's `periodic` burst);
     the Necromancer does not flash or gesture for each claw. A recast of

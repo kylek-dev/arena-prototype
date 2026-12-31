@@ -1,6 +1,6 @@
 # ADR 0230: Summoned units have bodies of their own
 
-Status: proposed (2026-12-31). Waits for the user's look in the game.
+Status: accepted 2026-12-31 (the user, in the game: "might need to adjust animations in the future but its fine now").
 
 ## Problem
 

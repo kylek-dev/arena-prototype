@@ -83,7 +83,7 @@ is what each drew before.
 
 Built 2026-12-30 for all 21 abilities and the Ghoul (`assets/data/visuals/necromancer/`,
 [ADR 0226](../docs/decisions/0226-the-necromancers-grave-matter.md)); what each shows is the table in
-[docs/classes/necromancer.md](../docs/classes/necromancer.md#how-it-looks). Pending the user's look. "Draws today"
+[docs/classes/necromancer.md](../docs/classes/necromancer.md#how-it-looks). Accepted 2026-12-31. "Draws today"
 below is how the four on this list began.
 
 | Ability | Does | Draws today | Should show |

@@ -68,8 +68,8 @@ default `../pitborn-assets/audio/` beside the repository.
   The Tidesinger's 27 sounds, for its 22 abilities, were generated on
   2026-12-30 from the original prompts in
   `scripts/audio/plans/tidesinger.toml` (1,367 credits of a budget of 1,500)
-  and chosen by measurement; Saltmouth's was asked for three times. **No
-  person has heard them yet.**
+  and chosen by measurement; Saltmouth's was asked for three times. The
+  user accepted them on 2026-12-31.
   The Necromancer's 25 sounds for its 21 abilities were generated on 2026-12-30
   from the original prompts in `scripts/audio/plans/necromancer.toml` (963
   credits, the user's cap being 2,500) and chosen by measurement alone.
@@ -80,8 +80,8 @@ default `../pitborn-assets/audio/` beside the repository.
   original prompts with ElevenLabs (2,035 credits; 2,998 for the class, the
   user's cap being 4,000) and recordings of the licensed Sonniss GDC 2026
   bundle, which never went to a generator. The user approved Requiem Spike,
-  Clutching Dead and Sealed Phylactery. **No person has heard the other 18
-  abilities' new sounds yet.** In the table a composed sound has the digests of
+  Clutching Dead and Sealed Phylactery first, and the other 18 abilities' later
+  the same day. In the table a composed sound has the digests of
   its layers.
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
   `scripts/audio/recipes.toml` says (trimmed, scaled to a peak of 1, encoded

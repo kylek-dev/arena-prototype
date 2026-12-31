@@ -55,11 +55,11 @@ with the faster recipe (2026-12-14). What is implemented:
   [ADR 0108](../decisions/0108-resource-systems.md)). Cadence's bar is
   cerulean (`cerulean-1`) and marks 10, the least any spell costs (Saltmouth).
   Every spell plays the Cast clip but Wavecrest Glide, Flowing Stride and Sink
-  Beneath (no clip). The Tidesinger holds a bell staff. Pending human review.
+  Beneath (no clip). The Tidesinger holds a bell staff. Accepted 2026-12-31.
 - **Sounds** (2026-12-30): every ability, planned in
   `scripts/audio/plans/tidesinger.toml`
   ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement,
-  not yet heard by a person.
+  accepted by the user 2026-12-31.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (seven placeholders added for a zone's
   lingering slow, pull and dispel, a broken shield's speed, and a

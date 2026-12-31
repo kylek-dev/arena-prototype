@@ -1,6 +1,6 @@
 # ADR 0226: The Necromancer's grave matter
 
-Status: proposed (2026-12-30). Waits for the user's look and ear.
+Status: accepted 2026-12-31 (the user, in the game, after the sounds were made again in layers).
 
 ## Problem
 

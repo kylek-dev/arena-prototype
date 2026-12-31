@@ -1,6 +1,6 @@
 # UI review: Tidesinger
 
-2026-12-30: **built, pending the user's look.** The effects of all 22 abilities and of the open beat, and the first sounds of the class ([ADR 0225](../decisions/0225-sea-water.md), scenario "The Tidesinger's sea"). They replace the looks described in the entry of 2026-12-14. Seen by an agent in films of the game's native renderer, from the game's camera and with the camera going all the way round, not in a browser. The sounds were chosen by measurement and nobody has heard them. To look at:
+2026-12-30: **accepted by the user, looks and sounds, on 2026-12-31.** The effects of all 22 abilities and of the open beat, and the first sounds of the class ([ADR 0225](../decisions/0225-sea-water.md), scenario "The Tidesinger's sea"). They replace the looks described in the entry of 2026-12-14. Seen by an agent in films of the game's native renderer, from the game's camera and with the camera going all the way round, not in a browser. The sounds were chosen by measurement. What was to look at:
 
 - **Is it water?** Heavy, cold, black-green, dirty foam; not blue light, not jelly. On the pale floor and in the shade.
 - **Help or harm at a glance:** what helps rises from the floor and runs down the skin; what harms comes from the side or above and leaves salt.

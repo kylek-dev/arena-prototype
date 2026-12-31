@@ -1,6 +1,6 @@
 # ADR 0225: Sea water, painted on shapes made in code
 
-Status: proposed (2026-12-30; waits for the user's look).
+Status: accepted 2026-12-31 (the user, in the game).
 
 ## Why
 
