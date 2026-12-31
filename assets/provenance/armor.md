@@ -40,7 +40,7 @@ credits were spent on the models.
   image to image (nano-banana-pro, 9 credits each, 36 in all; this one is task 01a2c008-cce7-77ee-a28b-2283b43a480b) on
   the user's account and picked by the user on 2026-12-28. The band itself is made from code (`sunwarden/brow.py`).
 
-## The Necromancer's starting set, Gravekeeper (2026-12-31, on trial)
+## The Necromancer's starting set, Gravekeeper (2026-12-31, accepted from pictures)
 
 `gear/necromancer/<kit>/*.glb`: nine pieces of armor, a file a slot and body; `gear/necromancer/textures/*.jpg`: their
 textures, shared by the bodies ([ADR 0228](../../docs/decisions/0228-a-long-coat-hangs-in-a-net.md)). Made from code by this
@@ -50,6 +50,9 @@ credits were spent on the models.
 
 - **Reference only:** the design's picture (`~/pitborn-art/gear/necromancer-set/set-4.png`) stays outside Git. Lines, widths
   and colors were read off it by hand and by measuring.
+
+- **The head pieces of this set and the Sunwarden's** also tell the game which hair is thin enough to lie under the band
+  (`scripts/gear/retell.py`), measured on this project's own hairstyles. No outside source.
 
 ## Pictures of the pieces
 

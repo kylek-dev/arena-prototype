@@ -1,5 +1,5 @@
 """The head: a slim dark iron circlet, level round the brow, with one small carved bone in its middle. Its band, and
-how the game presses the hair under it, is the Sunwarden's (brow.py, ADR 0218), slimmer and without rivets."""
+how the hair falls over it, is the Sunwarden's (brow.py, ADR 0228), slimmer and without rivets."""
 import importlib.util
 
 from base import *
