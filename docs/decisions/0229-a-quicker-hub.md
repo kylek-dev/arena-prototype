@@ -1,6 +1,6 @@
 # ADR 0229: A quicker hub
 
-Status: proposed. Builds on [ADR 0195](0195-black-minster-hub.md), [ADR 0161](0161-gpu-occlusion-culling.md) and [ADR 0224](0224-peaks-above-a-sea-of-fog.md).
+Status: accepted 2026-12-31 (the user, in the game: "yes, might need to revisit fps in the future but its fine for now"). Builds on [ADR 0195](0195-black-minster-hub.md), [ADR 0161](0161-gpu-occlusion-culling.md) and [ADR 0224](0224-peaks-above-a-sea-of-fog.md).
 
 ## Context
 
