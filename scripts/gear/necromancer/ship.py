@@ -18,7 +18,7 @@ from kitpose import KIT_ID, REPO, Kit
 SLOT = {"circlet": "head", "boneguards": "shoulders", "coat": "chest", "undercoat": "shirt", "forearms": "wrists", "blackgloves": "hands",
         "waistbelt": "waist", "leggings": "legs", "tallboots": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm
-TEX = {"circlet": 512, "undercoat": 1792, "leggings": 1408, "tallboots": 1568, "coat": 2176, "blackgloves": 1232}
+TEX = {"circlet": 512, "undercoat": 1904, "leggings": 1408, "tallboots": 1616, "coat": 2304, "blackgloves": 1232}
 
 
 def faces(piece, low, hides):
@@ -43,7 +43,7 @@ def main():
     out = os.path.join(REPO, "assets/gear/necromancer")
     mods = {n: importlib.import_module(n) for n in SLOT}
     hides = {n: getattr(m, "HIDES", {}) for n, m in mods.items()}
-    follow = json.load(open(os.path.join(a.root, "follow.json")))["joints"]
+    follow = json.load(open(os.path.join(a.root, "follow.json")))
     kit = Kit(a.body)
     for n in a.pieces:
         work, slot = os.path.join(a.root, n), SLOT[n]
@@ -51,8 +51,8 @@ def main():
         if not a.no_textures:
             export.pictures(os.path.join(work, "maps"), TEX.get(n, 1024), os.path.join(out, "textures"), slot)
         tells = getattr(mods[n], "TELLS", None)
-        export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow, os.path.join(out, KIT_ID[a.body], slot + ".glb"),
-                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), tells(a.body) if callable(tells) else tells)
+        export.write(low, np.load(os.path.join(work, "normals.npy")), kit, follow["joints"], os.path.join(out, KIT_ID[a.body], slot + ".glb"),
+                     f"../textures/{slot}", faces(n, low, hides), hides[n].get("body", []), tells(a.body, *([follow["drape"]] if n == "coat" else [])) if callable(tells) else tells)
 
 
 if __name__ == "__main__":

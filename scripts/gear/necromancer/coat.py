@@ -97,7 +97,12 @@ def net():
     return Net(body().kit, net_points())
 
 
-def tells(name="human-female"):
+def tells(name="human-female", points=None):
+    """`points`: the net's on another body, as carry_over.py put them."""
+    if name != "human-female":
+        from drape import Net
+        from kitpose import Kit
+        return {"drape": Net(Kit(name), points).tells(), "behind": .031}
     # the scythe on her back stands off the cloth (`behind`); a short cut's tips lie inside the collar, not through it: how deep behind her they reach by height
     return {"drape": net().tells(), "behind": .026, "tuck": {"what": "Hair_Shag*", "from": .02, "wide": .115, "line": [[1.600, .400], [1.578, .099], [1.480, .099]]}}
 

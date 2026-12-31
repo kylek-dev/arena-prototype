@@ -112,7 +112,7 @@ const SETS: [(&str, &[&str]); 4] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
     ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
-    ("necromancer", &["meshy-human-female"]),
+    ("necromancer", &["meshy-human-female", "meshy-human-male"]),
 ];
 
 /// One piece of a set.

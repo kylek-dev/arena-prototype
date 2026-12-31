@@ -83,7 +83,7 @@ const sets: Record<string, ArmorSet> = {
     },
   },
   necromancer: {
-    kits: ["meshy-human-female"],
+    kits: ["meshy-human-female", "meshy-human-male"],
     names: {
       head: "Gravekeeper Circlet",
       shoulders: "Gravekeeper Shoulder Guards",
