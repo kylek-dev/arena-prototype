@@ -36,6 +36,7 @@ layout differs.
 | `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
+| `retell.py` | Writes anew what a shipped head piece tells the game about the hair (`TELLS`), without its mesh or textures. |
 | `gate_worn.py` | What `gate.py` runs for `--slot set` (a folder with a set) and for the shoulder slots: the shipped files, moved as the game moves them. |
 | `kitpose.py` | A kit body in any frame of any clip, in numpy, as the game poses it. |
 | `shoot.py` | Pictures of a piece, alone or on a body. |
