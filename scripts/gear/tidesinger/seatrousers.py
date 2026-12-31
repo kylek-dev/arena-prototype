@@ -3,7 +3,7 @@ one strap behind."""
 from tide import *
 import reliefs
 
-HIDES = {"body": ["Trunks", "Body_Knees", "Body_Calves"]}
+HIDES = {"body": ["Trunks", "Body_Knees", "Body_Calves with:feet"]}
 KNEE, END = .6, .395
 
 
