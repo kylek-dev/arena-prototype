@@ -122,36 +122,38 @@ def tucked(v, t, tuck):
 
 
 def bound(v, bind, name=""):
-    """Hair (rest vertices in glTF space) as a band round the head presses it; `Bind` in worn_gear.rs is the same."""
+    """Hair (rest vertices in glTF space) over a band round the head; `Bind` in worn_gear.rs is the same. Hair keeps its shape
+    and falls over the band. Only what is too thin to cover it (`thin`: by hairstyle, how much of it goes and how
+    thick it is, for each way round) is laid under it, in its own order."""
+    thin = next((q for q in bind.get("thin", []) if name.startswith(q[0])), None)
+    if thin is None:
+        return v
     y0, z0 = bind["middle"]
-    low, top, skin = (np.array(q, float) for q in (*bind["inner"], bind["skin"]))
+    low, top, share, thick = (np.array(q, float) for q in (*bind["inner"], *thin[1:]))
     x, z, up = v[:, 0], v[:, 2] - z0, v[:, 1] - y0
     r, at = np.hypot(x, z), (np.arctan2(x, z) + np.pi) / (2 * np.pi) * len(low)
     i = np.floor(at).astype(int)
     f, i, j = at - i, i % len(low), (i + 1) % len(low)
-    t = np.clip((up + bind["half"]) / (2 * bind["half"]), 0, 1)
-    foot = (low[i] * (1 - f) + low[j] * f) * (1 - t) + (top[i] * (1 - f) + top[j] * f) * t - bind["room"]
-    under = np.clip((-up - bind["half"]) / bind["deep"], 0, 1) * (len(skin) - 1)
-    a = np.minimum(under.astype(int), len(skin) - 2)
-    row = lambda n: skin[n, i] * (1 - f) + skin[n, j] * f
-    foot = np.where(under > 0, np.maximum(foot, row(a) * (1 - under + a) + row(a + 1) * (under - a)), foot)
-    over = np.clip(np.abs(up) - bind["half"] - FLAT, 0, None) / BULGE
-    d, room = r - foot, bind["room"] + SWELL * over * BULGE
-    held = room * (1 - np.exp(-np.maximum(d, 0) / room))
-    free = over ** 2 * (3 - 2 * over)
-    for what, far in bind["loose"]:
-        if name.startswith(what):
-            e = np.clip((d - .7 * far) / (.6 * far), 0, 1)
-            free = np.maximum(free, e * e * (3 - 2 * e))
-    held += (d - held) * free
-    k = (d > 0) & (over < 1)
+    row = lambda q: q[i] * (1 - f) + q[j] * f
+    smooth = lambda q: np.clip(q, 0, 1) ** 2 * (3 - 2 * np.clip(q, 0, 1))
+    t, room = np.clip((up + bind["half"]) / (2 * bind["half"]), 0, 1), bind["room"]
+    foot = row(low) * (1 - t) + row(top) * t - room
+    # nor does it sink into the skull, which is wider under the band
+    skin = np.array(bind["skin"], float)
+    down = np.clip((-up - bind["half"]) / bind["deep"], 0, 1) * (len(skin) - 1)
+    a = np.minimum(down.astype(int), len(skin) - 2)
+    foot = np.where(down > 0, np.maximum(foot, (skin[a, i] * (1 - f) + skin[a, j] * f) * (1 - down + a) + (skin[a + 1, i] * (1 - f) + skin[a + 1, j] * f) * (down - a)), foot)
+    d, most = r - foot, np.maximum(row(thick), 1e-4)
+    part = row(share) * (1 - smooth((np.abs(up) - bind["half"]) / REACH)) * (1 - smooth((d / most - 1.25) / .75))
+    # what lies within the band already stays where it is
+    k = (d > room) & (part > 0)
+    far = (foot + np.maximum(d * (1 - part), room))[k] / r[k]
     v = v.copy()
-    v[k, 0], v[k, 2] = (x * (foot + held) / np.maximum(r, 1e-6))[k], (z0 + z * (foot + held) / np.maximum(r, 1e-6))[k]
+    v[k, 0], v[k, 2] = x[k] * far, z0 + z[k] * far
     return v
 
 
-# over and under the band the hair stays flat for FLAT metres, swells out by SWELL a metre, and is as it was after BULGE
-FLAT, SWELL, BULGE = .012, .5, .055
+REACH = .030                                         # so far over and under the band thin hair is laid down less and less
 LATER = ("_Release", "_Land", "_Fall", "/Jump")
 STANDS = 5.0                                         # seconds: a clip this long is a stance somebody stands in
 

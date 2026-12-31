@@ -1,8 +1,8 @@
 """The head: a narrow forged iron band, level round the brow, with small rivets and one round stud at the forehead.
 
 It is measured on the body it is made for (`parts(False, Body("human-male"))`): over the brows of every face, close on the
-forehead, and a hair's thickness off the skull at the sides and behind. The hair is pressed under it by the game (`TELLS`,
-`Bind` in worn_gear.rs)."""
+forehead, and a hair's thickness off the skull at the sides and behind. The hair falls over it; only hair too thin to
+cover it is laid under it, by the game (`TELLS`, `Bind` in worn_gear.rs)."""
 from base import *
 from kitpose import G2B, accessor
 from scipy.ndimage import gaussian_filter1d
@@ -11,11 +11,12 @@ import reliefs
 HIDES = {}
 HIGH, THICK, STUD, SMALL = .021, .0023, .0135, .0066
 PLACE = {"human-female": (1.7222, .014), "human-male": (1.7664, -.004)}      # its middle's height, just over the bold brows; the head's middle
+THIN = .0068, .0078                                            # hair standing off the band's inner face by less lies under it, by more over it
+CROPPED = "Hair_CloseCrop",                                      # tufts of one length, which would come and go over it: under it all round
 FRONT, ROOM = .0012, .0036                                       # off the forehead; off the skull where hair lies between
 RIVETS = (-2.62, -1.95, -1.22, -.56, .56, 1.22, 1.95, 2.62)
 NA = 72
-
-
+UNDER = .0034                                                  # so thick is the hair that lies under the band already
 DEEP = np.linspace(0, .050, 6)                                 # how far under the band's lower edge the skin is told
 
 
@@ -76,13 +77,48 @@ def face(name, a, y, off=0.):
     return np.stack([r * np.sin(a), y0 - r * np.cos(a), z0 + y * HIGH / 2], -1)
 
 
+def thin(name):
+    """The hairstyles that are too thin somewhere to cover the band: how much of them is laid under it there, and how
+    thick they are off the skull, a value for each of NA ways round from behind."""
+    b = body() if name == "human-female" else Body(name)
+    z0, y0 = PLACE[name]
+    low, top = inner(name)
+    wide = lambda g: np.maximum(np.maximum(np.roll(g, 1), np.roll(g, -1)), g)
+
+    def soft(g, times=2):
+        for _ in range(times):
+            g = (np.roll(g, 1) + 2 * g + np.roll(g, -1)) / 4
+        return g
+    out = []
+    for hair in sorted(n for n in b.kit.at if n.startswith("Hair_")):
+        v, t = b.kit.mesh(hair)[:2]
+        T = v[t][np.abs(v[t][:, :, 1] - z0).min(1) < .03]
+        q = np.concatenate([(T[:, 0] * i + T[:, 1] * j + T[:, 2] * (10 - i - j)) / 10 for i in range(11) for j in range(11 - i)])
+        q = q[np.abs(q[:, 1] - z0) < HIGH * .3 + .006] - [0, z0, -y0]
+        at = (np.arctan2(q[:, 0], q[:, 2]) + np.pi) / (2 * np.pi) * NA
+        i, f, lift = np.floor(at).astype(int), at % 1, np.clip(q[:, 1] / HIGH + .5, 0, 1)
+        edge = lambda r: r[i % NA] * (1 - f) + r[(i + 1) % NA] * f
+        off = np.hypot(q[:, 0], q[:, 2]) - edge(low) * (1 - lift) - edge(top) * lift
+
+        def outer(cap):                                               # what stands off further hangs over the hair, as a tail does
+            g = np.full(NA, -.02)
+            np.maximum.at(g, np.round(at[off < cap]).astype(int) % NA, off[off < cap])
+            return g
+        near, full = wide(outer(.016)), soft(wide(wide(outer(.05))), 6)
+        over = 0 if hair in CROPPED else smooth(full, *THIN)
+        less = soft(np.maximum(near + .0003, 0) * (1 - over))
+        thick = near + UNDER + .0004
+        share = np.clip(less / np.maximum(thick, 1e-4), 0, .95)
+        if share.max() > .02:
+            out.append([hair, [round(float(x), 3) for x in share], [round(max(float(x), 0), 4) for x in thick]])
+    return out
+
+
 def tells(name):
     z0, y0 = PLACE[name]
-    line = lambda r, less=0: [round(float(x) - less, 4) for x in r]
-    return {"bind": {"what": "Hair_*", "middle": [z0, -y0], "half": HIGH / 2, "room": .0028, "inner": [line(r, .0004) for r in inner(name)],
-                     "skin": [line(even(outline(name)(-HIGH / 2 - d))) for d in DEEP], "deep": float(DEEP[-1]),
-                     # a tail tied over the band falls outside it
-                     "loose": [["Hair_HighTail", .022]]}}
+    return {"bind": {"what": "Hair_*", "middle": [z0, -y0], "half": HIGH / 2, "room": UNDER,
+                     "inner": [[round(float(x) - .0004, 4) for x in r] for r in inner(name)], "thin": thin(name),
+                     "skin": [[round(float(x), 4) for x in even(outline(name)(-HIGH / 2 - d))] for d in DEEP], "deep": float(DEEP[-1])}}
 
 
 TELLS = tells
