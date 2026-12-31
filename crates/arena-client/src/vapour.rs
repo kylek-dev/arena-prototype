@@ -253,10 +253,10 @@ const BANKS: [Bank; 10] = [
     bank(8.0, 28.0, 4.5, 8.0, 0.9),
     bank(0.0, -17.0, 19.0, 4.5, 0.6),
     Bank {
-        at: [0.0, 0.0],
-        half: [120.0, 120.0],
-        layers: &[-9.0, -6.5, -4.5],
-        thick: 4.0,
+        at: [-3.0, 2.0],
+        half: [78.0, 74.0],
+        layers: &[-13.0, -9.5, -6.5],
+        thick: 5.0,
     },
 ];
 
@@ -277,7 +277,15 @@ pub(crate) fn ground_mist(
                 corners.push([u, v]);
                 // Thinner as it rises.
                 let share = 1.0 - layer as f32 * 0.28;
-                numbers.push([bank.thick * share, (which * 7 + layer * 3) as f32, 0.0, 0.0]);
+                // The cloud under the close (mockup of the hub's peaks): soft
+                // and round, so it melts into the painted sea of fog.
+                let under = if height < 0.0 { 1.0 } else { 0.0 };
+                numbers.push([
+                    bank.thick * share,
+                    (which * 7 + layer * 3) as f32,
+                    under,
+                    0.0,
+                ]);
             }
         }
     }

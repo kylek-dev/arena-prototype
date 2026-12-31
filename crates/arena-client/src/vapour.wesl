@@ -128,6 +128,17 @@ fn mist(in: VertexOutput, away: f32, eye: vec3<f32>) -> vec4<f32> {
     let turn = noise(p * 1.3 + time * 0.02);
     let banks = noise(p + turn * 0.9) * 0.6 + noise(p * 2.6 - turn + time * 0.015) * 0.28 + noise(p * 6.1 + turn) * 0.12;
     let edge = (1.0 - in.at.x * in.at.x) * (1.0 - in.at.y * in.at.y);
+    if in.numbers.z > 0.5 {
+        // The cloud round the crag's foot: broad heaps, gone well before
+        // its sheets end, so no edge or blotch shows on the sea beyond.
+        let q = (in.world.xz - drift * 1.5) * 0.045 + in.numbers.y;
+        let fold = noise(q * 1.7 + time * 0.01);
+        let heaps = noise(q + fold * 0.7) * 0.55 + noise(q * 2.3 - fold) * 0.3 + noise(q * 5.1 + fold) * 0.15;
+        let foot = max(1.0 - dot(in.at, in.at), 0.0);
+        let thick = in.numbers.x * foot * foot * smoothstep(0.15, 0.85, heaps) * min(0.35 / max(abs(eye.y), 0.05), 1.2);
+        let cover = min(1.0 - exp(-vapour.colour.a * thick), 0.75);
+        return vec4(vapour.colour.rgb * vec3(0.62, 0.68, 0.80) * cover, cover);
+    }
     // Seen along its layer there is more of it, up to a point.
     let depth = min(0.35 / max(abs(eye.y), 0.05), 1.6);
     let thick = in.numbers.x * edge * smoothstep(0.38, 0.72, banks) * depth * smoothstep(2.0, 9.0, away);

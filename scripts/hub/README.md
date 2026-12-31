@@ -259,3 +259,11 @@ of the triangles, it broke barrels, bent windows and tore timbers. Reducing
 the full mesh ourselves (`decimate` in a model's recipe) keeps its shapes and
 original UVs; at 120k-250k triangles it is hard to tell from the full mesh up
 close, and at 60k window bars begin to kink.
+
+## The mountains round the hub
+
+`peaks/make.sh` makes the painted mountains, the three spires and the fog's map
+of `assets/hub/peaks/` ([ADR 0224](../../docs/decisions/0224-peaks-above-a-sea-of-fog.md));
+its first lines say what it needs. How the fog moves stands in
+`assets/hub/look.json` under `peaks`. `height` there belongs to the painting:
+another one needs the picture made again (`C['level']` in `peaks/fog.py`).

@@ -141,6 +141,8 @@ paths = ['index.html', 'pkg/arena_client.js', 'pkg/arena_client_bg.wasm',
          # The hub models' shared textures (scripts/hub/share_textures.py).
          *[f'assets/hub/models/textures/{texture.name}'
            for texture in sorted((ROOT / 'assets/hub/models/textures').iterdir())],
+         *[f'assets/hub/peaks/{file.name}' for file in sorted((ROOT / 'assets/hub/peaks').iterdir())
+           if file.suffix in ('.jpg', '.png', '.glb')],
          *parser.urls]
 if (DIST / 'pkg/QUICK').exists():
     # It may hold one renderer's engine; the page needs at least that one.

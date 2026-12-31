@@ -17,7 +17,7 @@
     "sunSpread": 8,
     "shafts": 0.16,
     "air": 0.05,
-    "airAbove": 0.03,
+    "airAbove": 0.01,
     "airLight": 3.0,
     "steps": [6, 24]
   },
@@ -30,6 +30,15 @@
     "mist": 0.48,
     "warm": 0.13,
     "cold": 0.07
+  },
+  "peaks": {
+    "height": -280,
+    "drift": [3.2, -1.4],
+    "seconds": 40,
+    "stray": 40,
+    "eddies": [4, 160, 0.04],
+    "climbs": 70,
+    "ragged": 90
   },
   "contrast": 1.02
 }

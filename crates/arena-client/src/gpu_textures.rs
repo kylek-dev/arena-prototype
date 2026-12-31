@@ -171,6 +171,8 @@ impl AssetLoader for Loader {
             // Nothing reads a compressed texture back: once it is on the GPU
             // the page keeps no second copy.
             settings.asset_usage = RenderAssetUsages::RENDER_WORLD;
+            // A cube's copy is one already (ADR 0224).
+            settings.array_layout = None;
         }
         let mut bytes = VecReader::new(bytes);
         let mut image = self.0.load(&mut bytes, &settings, context).await?;

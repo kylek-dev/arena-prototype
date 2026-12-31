@@ -1,9 +1,12 @@
 //! The painted skies: original cubemaps rendered offline by `arena-textures`
 //! (see `crates/arena-textures/src/sky.rs`) and shipped as vertically
 //! stacked PNGs: the arena's day, or the sky of the map's own scene
-//! (`arena_scene`), and the hub's dusk (ADR 0195). Loading them
+//! (`arena_scene`), and the hub's dusk (ADR 0195). The hub shows its
+//! mountains (`peaks`, ADR 0224) and takes only its light from the dusk,
+//! which then never goes to the graphics card. Loading them
 //! is presentation only; if one fails, the lighting panel's background
 //! colour shows instead.
+use bevy::asset::RenderAssetUsages;
 use bevy::image::{
     ImageAddressMode, ImageArrayLayout, ImageFilterMode, ImageLoaderSettings, ImageSampler,
     ImageSamplerDescriptor,
@@ -11,6 +14,8 @@ use bevy::image::{
 use bevy::light::{EnvironmentMapLight, Skybox};
 use bevy::prelude::*;
 use bevy::render::render_resource::{TextureViewDescriptor, TextureViewDimension};
+
+use crate::peaks::Peaks;
 
 pub(crate) const PATH: &str = "textures/sky.png";
 pub(crate) const DUSK_PATH: &str = "textures/sky-dusk.png";
@@ -34,10 +39,12 @@ struct Look {
 }
 
 impl Look {
-    fn load(server: &AssetServer, path: &'static str) -> Self {
+    /// `usage`: a sky read only for its light stays off the card.
+    fn load(server: &AssetServer, path: &'static str, usage: RenderAssetUsages) -> Self {
         let image = server
             .load_builder()
-            .with_settings(|settings: &mut ImageLoaderSettings| {
+            .with_settings(move |settings: &mut ImageLoaderSettings| {
+                settings.asset_usage = usage;
                 settings.array_layout = Some(ImageArrayLayout::RowCount { rows: 6 });
                 settings.sampler = ImageSampler::Descriptor(ImageSamplerDescriptor {
                     address_mode_u: ImageAddressMode::ClampToEdge,
@@ -112,27 +119,41 @@ pub(crate) struct Sky {
     day: Look,
     /// Loaded as soon as no arena map is in front, and kept.
     dusk: Look,
+    /// What is seen in its place, asked for with it.
+    peaks: Option<Peaks>,
+    /// Everything of [`Self::peaks`] is in, or never will be.
+    peaks_settled: bool,
 }
 
 impl Sky {
     /// Whether the hub's own sky is in place.
     pub(crate) fn dusk_ready(&self) -> bool {
-        self.dusk.done
+        self.dusk.done && self.peaks_settled
+    }
+    pub(crate) fn peaks(&self) -> Option<&Peaks> {
+        self.peaks.as_ref()
     }
     /// Whether `id` is a sky's image, not yet viewed as a cube: it is
     /// kept from the GPU until then (`textures::hold_until_prepared`).
-    pub(crate) fn waiting(&self, id: AssetId<Image>) -> bool {
-        self.day.waiting(id) || self.dusk.waiting(id)
+    pub(crate) fn waiting(&self, id: AssetId<Image>, images: &Assets<Image>) -> bool {
+        let peaks = self.peaks.as_ref();
+        self.day.waiting(id)
+            || self.dusk.waiting(id)
+            || peaks.is_some_and(|peaks| peaks.waiting(id, images))
     }
     /// Whether the sky over what is in front is in place: the day with an
     /// arena map (`map`), else the dusk.
     pub(crate) fn ready_over(&self, map: bool) -> bool {
-        if map { self.day.done } else { self.dusk.done }
+        if map {
+            self.day.done
+        } else {
+            self.dusk_ready()
+        }
     }
     /// The day comes and goes with the arena map under it (`map_package`).
     /// `path` is the Colosseum's ([`PATH`]) or that of the map's scene.
     pub(crate) fn load_day(&mut self, server: &AssetServer, path: &'static str) {
-        self.day = Look::load(server, path);
+        self.day = Look::load(server, path, RenderAssetUsages::default());
     }
     pub(crate) fn drop_day(&mut self) {
         self.day = Look::default();
@@ -202,7 +223,8 @@ pub(crate) fn attach(
 ) {
     let over_map = package.wanted() && !hub.as_deref().is_some_and(crate::hub::Hub::active);
     if sky.dusk.image.is_none() && hub.is_some() && !over_map {
-        sky.dusk = Look::load(&server, DUSK_PATH);
+        sky.dusk = Look::load(&server, DUSK_PATH, RenderAssetUsages::MAIN_WORLD);
+        sky.peaks = Some(Peaks::load(&server));
     }
     // The lit ground's bounce: what walls and undersides see below the
     // horizon in place of the painted sky's underside.
@@ -218,10 +240,31 @@ pub(crate) fn attach(
         changed |= sky.day.settle(&server, &mut images, &mut held, ground);
         changed |= sky.dusk.settle(&server, &mut images, &mut held, flags);
     }
+    if !sky.peaks_settled
+        && let Some(peaks) = &sky.peaks
+    {
+        if peaks.waiting(peaks.painting.id(), &images)
+            && let Some(mut image) = images.get_mut(&peaks.painting)
+        {
+            make_cube(&mut image);
+            held.release(&mut image, peaks.painting.id());
+        }
+        if sky.dusk.done && peaks.settled(&server) {
+            // Without its mountains the hub has the dusk it is lit by.
+            if peaks.failed(&server)
+                && let Some(dusk) = &sky.dusk.image
+                && let Some(mut image) = images.get_mut(dusk)
+            {
+                image.asset_usage = RenderAssetUsages::default();
+            }
+            sky.peaks_settled = true;
+            changed = true;
+        }
+    }
     let usable = |look: &Look| look.done && !look.failed;
     let show = if over_map && usable(&sky.day) {
         Shown::Day
-    } else if !over_map && usable(&sky.dusk) {
+    } else if !over_map && usable(&sky.dusk) && sky.peaks_settled {
         Shown::Dusk
     } else {
         Shown::None
@@ -243,6 +286,13 @@ pub(crate) fn attach(
             crate::lighting::Settings::default().sky(),
         )
     };
+    let mountains = (show == Shown::Dusk)
+        .then_some(sky.peaks.as_ref())
+        .flatten();
+    let seen = mountains
+        .filter(|peaks| peaks.painted(&images))
+        .map(|peaks| peaks.painting.clone())
+        .or_else(|| look.image.clone());
     for camera in &cameras {
         let mut camera = commands.entity(camera);
         if show == Shown::None {
@@ -250,7 +300,7 @@ pub(crate) fn attach(
             continue;
         }
         camera.insert(Skybox {
-            image: look.image.clone(),
+            image: seen.clone(),
             brightness,
             ..default()
         });
@@ -275,7 +325,6 @@ fn make_cube(image: &mut Image) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bevy::asset::RenderAssetUsages;
     use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 
     #[test]

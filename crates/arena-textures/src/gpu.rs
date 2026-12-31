@@ -5,7 +5,9 @@
 //! (two channels; the shader finds the third) and occlusion, one channel,
 //! BC4. glTF materials say what each of their images is; an image no model
 //! names is a normal map if its name ends in `-normal`, data if it ends in
-//! `-data` and colour otherwise.
+//! `-data` and colour otherwise. One whose name ends in `-cube` is the six
+//! faces of a cube, one above the other (+x, -x, +y, -y, +z, -z), and
+//! becomes a cube texture (ADR 0224).
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -77,6 +79,12 @@ pub const TOP_HEADER: usize = 24;
 /// two parts.
 pub fn in_parts(path: &Path) -> bool {
     IN_PARTS.iter().any(|folder| path.starts_with(folder))
+}
+
+/// Whether the image at `path` is six faces of a cube, one above the other.
+pub fn is_cube(path: &Path) -> bool {
+    path.file_stem()
+        .is_some_and(|name| name.to_string_lossy().ends_with("-cube"))
 }
 
 /// A texture's KTX2 file in two parts, if it is large: the same texture at
@@ -242,6 +250,19 @@ struct Level {
     texels: Vec<u8>,
 }
 
+impl Level {
+    fn surface(&self) -> SurfaceRef<'_> {
+        SurfaceRef {
+            data: &self.texels,
+            width: self.width,
+            height: self.height,
+            depth: 1,
+            stride: self.width * 4,
+            slice_stride: 0,
+        }
+    }
+}
+
 /// The image and each half of it down to one texel. Colour is averaged in
 /// linear light, alpha and data as stored: what the client does for itself
 /// when it has no compressed copy (`textures::mip_chain`).
@@ -314,25 +335,26 @@ fn mips(width: u32, height: u32, texels: Vec<u8>, srgb: bool) -> Vec<Level> {
     levels
 }
 
-/// The KTX2 file of an encoded image (PNG or JPEG) holding `role`.
-pub fn compress(bytes: &[u8], role: Role) -> Result<Vec<u8>, String> {
+/// The KTX2 file of an encoded image (PNG or JPEG) holding `role`: a cube's
+/// if it is one's six faces.
+pub fn compress(bytes: &[u8], role: Role, cube: bool) -> Result<Vec<u8>, String> {
     let image = image::load_from_memory(bytes).map_err(|e| e.to_string())?;
     let image = image.to_rgba8();
     let (width, height) = image.dimensions();
     if width % 4 != 0 || height % 4 != 0 {
         return Err(format!("{width} x {height} is not in whole 4 x 4 blocks"));
     }
-    let levels = mips(width, height, image.into_raw(), role.srgb());
-    let surfaces = levels
-        .iter()
-        .map(|level| SurfaceRef {
-            data: &level.texels,
-            width: level.width,
-            height: level.height,
-            depth: 1,
-            stride: level.width * 4,
-            slice_stride: 0,
-        })
+    let faces = if cube { 6 } else { 1 };
+    if cube && height != width * faces {
+        return Err(format!("{width} x {height} is not a cube's six faces"));
+    }
+    let height = height / faces;
+    let face = (width * height * 4) as usize;
+    let levels: Vec<Vec<Level>> = (image.into_raw().chunks_exact(face))
+        .map(|texels| mips(width, height, texels.to_vec(), role.srgb()))
+        .collect();
+    let surfaces = (levels.iter())
+        .map(|levels| levels.iter().map(Level::surface).collect())
         .collect();
     let (format, color_space) = if role.srgb() {
         (Format::R8G8B8A8_SRGB, ColorSpace::Srgb)
@@ -340,8 +362,12 @@ pub fn compress(bytes: &[u8], role: Role) -> Result<Vec<u8>, String> {
         (Format::R8G8B8A8_UNORM, ColorSpace::Linear)
     };
     let image = ImageRef {
-        surfaces: vec![surfaces],
-        kind: TextureKind::Texture2D,
+        surfaces,
+        kind: if cube {
+            TextureKind::Cubemap
+        } else {
+            TextureKind::Texture2D
+        },
         desc: FormatDesc {
             format,
             color_space,
@@ -391,16 +417,21 @@ mod tests {
             (Role::Normal, 141, 16),
             (Role::Occlusion, 139, 8),
         ] {
-            let file = compress(&image, role).unwrap();
+            let file = compress(&image, role, false).unwrap();
             let (found, levels, largest) = read(&file);
             assert_eq!((found, levels, largest.len()), (format, 5, 16 * block));
         }
-        assert!(compress(&png(6, |_, _| [0; 4]), Role::Colour).is_err());
+        assert!(compress(&png(6, |_, _| [0; 4]), Role::Colour, false).is_err());
     }
 
     #[test]
     fn a_large_texture_in_two_parts_is_the_same_texture_once() {
-        let file = compress(&png(1024, |x, y| [x as u8, y as u8, 9, 255]), Role::Data).unwrap();
+        let file = compress(
+            &png(1024, |x, y| [x as u8, y as u8, 9, 255]),
+            Role::Data,
+            false,
+        )
+        .unwrap();
         let (half, top) = split(&file, 77).unwrap();
         assert_eq!(half.len() + top.len(), file.len() + TOP_HEADER);
         // The first is the texture's smaller levels as they were.
@@ -417,10 +448,30 @@ mod tests {
         assert_eq!(top[TOP_HEADER..], *small(&file).2);
         let gap = 80 + 24 * (small(&half).1 as usize);
         assert_eq!(half[gap..gap + TOP_HEADER], top[..TOP_HEADER]);
-        let little = compress(&png(512, |_, _| [9; 4]), Role::Colour).unwrap();
+        let little = compress(&png(512, |_, _| [9; 4]), Role::Colour, false).unwrap();
         assert!(split(&little, 77).is_none());
         assert!(in_parts(Path::new("hub/models/textures/a.jpg")));
         assert!(!in_parts(Path::new("arenas/a/models/textures/a.jpg")));
+    }
+
+    #[test]
+    fn a_cube_keeps_its_six_faces_apart_at_every_level() {
+        let image = image::RgbaImage::from_fn(8, 48, |_, y| image::Rgba([(y / 8 * 40) as u8; 4]));
+        let mut stack = std::io::Cursor::new(Vec::new());
+        image.write_to(&mut stack, image::ImageFormat::Png).unwrap();
+        let file = compress(&stack.into_inner(), Role::Data, true).unwrap();
+        // Six faces, and four levels of each.
+        assert_eq!(file[36..40], 6u32.to_le_bytes());
+        let (_, levels, largest) = read(&file);
+        assert_eq!((levels, largest.len()), (4, 6 * 4 * 16));
+        for (face, blocks) in largest.chunks(4 * 16).enumerate() {
+            let mut texels = [0; 64];
+            bcdec_rs::bc7(&blocks[..16], &mut texels, 16);
+            assert!(texels[0].abs_diff(face as u8 * 40) <= 2, "{face}");
+        }
+        assert!(compress(&png(8, |_, _| [0; 4]), Role::Colour, true).is_err());
+        assert!(is_cube(Path::new("hub/peaks/peaks-cube.jpg")));
+        assert!(!is_cube(Path::new("hub/models/textures/cube.jpg")));
     }
 
     /// Filtering blends it into the edge of a leaf or a hair.
@@ -429,6 +480,7 @@ mod tests {
         let file = compress(
             &png(8, |x, _| [180, 40, 20, (x / 4 * 255) as u8]),
             Role::Colour,
+            false,
         );
         let file = file.unwrap();
         let mut texels = [0; 64];
