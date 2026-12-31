@@ -867,16 +867,6 @@ composition = "necromancer/reapers_crescent.release"
 [sounds."rend-the-ward/hit-layers"]
 composition = "necromancer/rend_the_ward.hit"
 
-# requiem-spike: version in layers, approved by the user.
-[sounds."requiem-spike/charge-layers"]
-composition = "necromancer/requiem_spike.charge"
-
-[sounds."requiem-spike/release-layers"]
-composition = "necromancer/requiem_spike.release"
-
-[sounds."requiem-spike/hit-layers"]
-composition = "necromancer/requiem_spike.hit"
-
 # sealed-phylactery: version in layers, approved by the user.
 [sounds."sealed-phylactery/release-layers"]
 composition = "necromancer/sealed_phylactery.release"
@@ -902,3 +892,13 @@ composition = "necromancer/unleash_the_starved.hit"
 # weight-of-years: version in layers, not yet heard by the user.
 [sounds."weight-of-years/hit-layers"]
 composition = "necromancer/weight_of_years.hit"
+
+# requiem-spike: version in layers, approved by the user.
+[sounds."requiem-spike/charge-layers"]
+composition = "necromancer/requiem_spike.charge"
+
+[sounds."requiem-spike/release-layers"]
+composition = "necromancer/requiem_spike.release"
+
+[sounds."requiem-spike/hit-layers"]
+composition = "necromancer/requiem_spike.hit"

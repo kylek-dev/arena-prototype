@@ -250,9 +250,6 @@ pause_ms = 120
 "pallid-bolt/hit-layers-6" = { length_ms = 1000 }
 "reapers-crescent/release-layers" = { length_ms = 1700 }
 "rend-the-ward/hit-layers" = { length_ms = 1300 }
-"requiem-spike/charge-layers" = { length_ms = 2033 }
-"requiem-spike/release-layers" = { length_ms = 850 }
-"requiem-spike/hit-layers" = { length_ms = 1800 }
 "sealed-phylactery/release-layers" = { length_ms = 1800 }
 "sealed-phylactery/aura-end-layers" = { length_ms = 1800 }
 "soulwither/hit-layers" = { length_ms = 1200 }
@@ -260,6 +257,9 @@ pause_ms = 120
 "stitch-the-vessel/hit-layers" = { length_ms = 900 }
 "unleash-the-starved/hit-layers" = { length_ms = 1300 }
 "weight-of-years/hit-layers" = { length_ms = 1400 }
+"requiem-spike/charge-layers" = { length_ms = 2033 }
+"requiem-spike/release-layers" = { length_ms = 850 }
+"requiem-spike/hit-layers" = { length_ms = 1800 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1744,34 +1744,6 @@ layers = [
   { sounds = ["rend-the-ward/hit-layers"], gain = 0.51, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# requiem-spike, version in layers (approved by the user).
-[spells.requiem_spike.charge]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/charge-layers"], gain = 0.28, volume_db = 0.5 },
-]
-
-[spells.requiem_spike.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/release-layers"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
-]
-
-[spells.requiem_spike.hit]
-near = 14
-far = 80
-priority = 55
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
-]
-
 # sealed-phylactery, version in layers (approved by the user).
 [spells.sealed_phylactery.release]
 near = 12
@@ -1838,4 +1810,32 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["weight-of-years/hit-layers"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
+]
+
+# requiem-spike, version in layers (approved by the user; its launch's dust not yet heard).
+[spells.requiem_spike.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/charge-layers"], gain = 0.28, volume_db = 0.5 },
+]
+
+[spells.requiem_spike.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/release-layers"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.requiem_spike.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
 ]
