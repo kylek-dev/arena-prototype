@@ -147,6 +147,7 @@ fn the_lab_stands_a_caster_where_each_of_its_spells_is_allowed() {
         "bloodbinder",
         "gladiator",
         "sunwarden",
+        "tidesinger",
     ] {
         assert_eq!(refused(class), Vec::<String>::new(), "{class}");
     }

@@ -1,0 +1,23 @@
+# ---- The Tidesinger (docs/classes/tidesinger.md, "Looks"; ADR 0225) ----
+#
+# The sea itself: heavy cold water, black-green in its depth and dirty white
+# where it breaks, with what it carries (silt, salt, shell) and what it leaves
+# (runoff over the stones). No clean blue light, no jelly, no bubble round a
+# body, no ring or note in the air. Its song shows in what it does to water:
+# drops that jump, fog that thickens, a drowned bell that comes down.
+#
+#   water.toml  Mounting Swell, Sunken Bell, Rolling Breaker, Dragging Eddy
+#   heals.toml  Lilting Rill, Brimwater, Floodtide Canticle, Drawn Ashore,
+#               Freshet
+#   walls.toml  Breakwater Veil, Hollow of the Wave
+#   song.toml   Saltlash, Drowned Note, Shoalsleep Air, Saltmouth,
+#               Spindrift Ring
+#   body.toml   Sink Beneath, Nacre Mantle, Wavecrest Glide, Flowing Stride,
+#               the two cleanses, and the open beat (`tempo.beat`)
+#
+# Its water is `paint = "water"` on shapes made in code (fx/sea.rs): breaker,
+# crown (a ring wall thrown up), curl, pool, eddy, and ribbons as ropes. A
+# crown's `scale` is its height, `dissolve` tears it, `lip` is its foam.
+# What helps an ally rises from the floor and runs down the skin (the `sink`
+# mark); what harms comes from the side or from above and stays as salt.
+# Nothing turns with the camera (ADR 0221): no `far`, nothing that faces it.

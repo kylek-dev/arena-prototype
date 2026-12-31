@@ -1,0 +1,1095 @@
+# >>> Tidesinger swell
+
+# Mounting Swell: one heavy swell. It lifts off the floor round the ally to
+# the chest, hangs a moment and falls back, and what it leaves runs away
+# over the stones.
+[fx.mounting-swell]
+role = "utility"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { emit = ["sea-ms-lift", "sea-ms-bead"], flash = ["sea-ms-let", "sea-ms-let-spray"], flash_ms = 500 }
+impact = { emit = ["sea-ms-swell", "sea-ms-inner", "sea-ms-top", "sea-ms-gouts", "sea-ms-fall", "sea-ms-drain", "sea-ms-light"], duration_ms = 1700, shake = 0.06, mark = { regions = ["body", "armor", "helmet", "head"], pattern = "burn", color = "teal-1", deep = "teal-1", edge = "teal-5", hot = "stone-7", glow = 0.35, gloss = 1.0, opacity = 0.55, spread_ms = 1700, fade_ms = 300, wound = { stamp = "sink", length = 0.4, width = 0.4 } } }
+
+# While she sings it up, water stands up round her own feet, higher as the
+# cast fills.
+[emitters.sea-ms-lift]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.5
+at = "feet"
+over = "progress"
+size = [0.62, 0.66, 0.72]
+scale = [1, 1.0, 1]
+alpha = [0.5, 0.9, 1.0]
+dissolve = [0.42, 0.2, 0.04]
+turn = 0.06
+
+[emitters.sea-ms-bead]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "ring"
+radius = 0.5
+direction = "up"
+cone = 8
+life = [0.3, 0.5]
+speed = [1.2, 2.4]
+gravity = 7
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+rate = 36
+
+# It drops as the ally is reached.
+[emitters.sea-ms-let]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [1.3, 1.3]
+size = [0.45, 0.9, 1.0]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+
+[emitters.sea-ms-let-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 6
+shape = "ring"
+radius = 0.5
+direction = "up"
+cone = 60.0
+life = [0.3, 0.7]
+speed = [0.3, 1.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+
+# The swell: up in under half a second, down in as long.
+[emitters.sea-ms-swell]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.75
+at = "feet"
+offset = [0, -1.25, 0]
+direction = "up"
+speed = [5.2, 5.2]
+gravity = 10.5
+life = [1.02, 1.02]
+size = [0.62, 0.7, 0.8, 1.05]
+scale = [1, 2.0, 1]
+dissolve = [0.0, 0.0, 0.1, 0.55]
+turn = 0.12
+
+[emitters.sea-ms-inner]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.5
+at = "feet"
+offset = [0, -1.0, 0]
+direction = "up"
+speed = [4.2, 4.2]
+gravity = 9.0
+delay_ms = 60
+life = [0.95, 0.95]
+size = [0.45, 0.5, 0.6, 0.9]
+scale = [1, 1.9, 1]
+dissolve = [0.05, 0.05, 0.2, 0.7]
+turn = -0.1
+phase = 0.37
+
+[emitters.sea-ms-top]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 14
+shape = "ring"
+radius = 0.62
+direction = "up"
+cone = 50
+life = [0.3, 0.7]
+speed = [0.6, 2.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+delay_ms = 260
+offset = [0, 1.0, 0]
+emit_ms = 160
+rate = 60
+
+[emitters.sea-ms-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 16
+shape = "ring"
+radius = 0.6
+direction = "out"
+cone = 50
+life = [0.35, 0.7]
+speed = [1.0, 2.6]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+delay_ms = 230
+offset = [0, 0.95, 0]
+
+[emitters.sea-ms-fall]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 18
+shape = "ring"
+radius = 0.7
+direction = "out"
+cone = 30
+life = [0.3, 0.7]
+speed = [1.2, 2.6]
+gravity = 2.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+delay_ms = 820
+
+[emitters.sea-ms-drain]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [1.15, 1.15]
+size = [0.855, 1.71, 1.9]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+delay_ms = 520
+
+[emitters.sea-ms-light]
+kind = "light"
+offset = [0, 0.9, -0.5]
+life = [0.9, 0.9]
+size = [4.0]
+color = ["teal-5"]
+brightness = [0.0, 0.03, 0.015, 0.0]
+
+# Sunken Bell: a drowned bell. It comes down over the enemy out of nothing,
+# green with the sea, and hangs there tolling and pouring for as long as
+# they are stunned.
+[fx.sunken-bell]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-sb-hand"], flash_ms = 400 }
+impact = { emit = ["sea-sb-slam", "sea-sb-gouts", "sea-sb-spray", "sea-sb-splash", "sea-sb-drain"], duration_ms = 900, shake = 0.2, hit_pause_ms = 70 }
+aura = { emit = ["sea-sb-bell", "sea-sb-pour", "sea-sb-toll", "sea-sb-pool"], still = true }
+aura_end = { emit = ["sea-sb-last", "sea-sb-last-spray", "sea-sb-last-pool"], duration_ms = 1000 }
+skin = { regions = ["body", "head", "armor"], pattern = "plain", color = "teal-1", deep = "teal-1", edge = "stone-7", opacity = 0.5, gloss = 0.9, glow = 0.0, from = "head", spread_ms = 250, fade_ms = 700 }
+
+# Water jumps off the staff hand.
+[emitters.sea-sb-hand]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 10
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 60.0
+life = [0.3, 0.65]
+speed = [1, 3]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "palm"
+
+# It drops and stops: the water in it goes on down.
+[emitters.sea-sb-slam]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.9
+at = "feet"
+offset = [0, 1.1, 0]
+direction = "down"
+speed = [4.5, 4.5]
+life = [0.34, 0.34]
+size = [0.55, 0.75, 1.0]
+scale = [1, 1.2, 1]
+dissolve = [0.1, 0.25, 0.8]
+
+[emitters.sea-sb-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 22
+shape = "ring"
+radius = 0.35
+direction = "out"
+cone = 60.0
+life = [0.35, 0.7]
+speed = [1.5, 3.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "head"
+offset = [0, 0.2, 0]
+
+[emitters.sea-sb-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 20
+shape = "ring"
+radius = 0.4
+direction = "out"
+cone = 50
+life = [0.3, 0.7]
+speed = [1.5, 4.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "head"
+
+[emitters.sea-sb-splash]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 16
+shape = "ring"
+radius = 0.5
+direction = "out"
+cone = 25
+life = [0.3, 0.7]
+speed = [1.5, 3.2]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+delay_ms = 180
+
+[emitters.sea-sb-drain]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [1.3, 1.3]
+size = [0.7200000000000001, 1.4400000000000002, 1.6]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+delay_ms = 160
+
+# The bell, leaning slowly round; the sea runs from its lip, and each toll
+# shakes the wet off the body.
+[emitters.sea-sb-bell]
+kind = "mesh"
+mesh = "bell"
+sprite = "verdict"
+blend = "alpha"
+at = "head"
+offset = [0, 0.2, 0]
+life = [3.0, 3.0]
+size = [1.25]
+scale = [0.92, 0.86, 0.92]
+solid = true
+facet = 0.75
+color = ["leaf-2"]
+hot = "stone-3"
+brightness = [0.95]
+tilt = 7.0
+turn = 0.33
+
+[emitters.sea-sb-pour]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "ring"
+radius = 0.52
+direction = "down"
+cone = 5
+life = [0.4, 0.6]
+speed = [0.2, 0.9]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.2, 0.14]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "head"
+offset = [0, 0.2, 0]
+rate = 60
+
+[emitters.sea-sb-toll]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "sphere"
+radius = 0.32
+direction = "out"
+cone = 70
+life = [0.2, 0.4]
+speed = [0.8, 2.4]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "chest"
+rate = 30
+
+[emitters.sea-sb-pool]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.6
+at = "feet"
+life = [1.0, 1.0]
+size = [0.62, 0.8, 0.95]
+alpha = [0.0, 0.8, 0.7, 0.0]
+dissolve = [0.0, 0.0, 0.4]
+
+# It goes as water: the metal is gone and its load falls.
+[emitters.sea-sb-last]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 26
+shape = "sphere"
+radius = 0.4
+direction = "down"
+cone = 40
+life = [0.35, 0.7]
+speed = [0.3, 2.0]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "head"
+offset = [0, 0.6, 0]
+
+[emitters.sea-sb-last-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 16
+shape = "sphere"
+radius = 0.4
+direction = "down"
+cone = 60
+life = [0.3, 0.7]
+speed = [0.5, 2.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "head"
+offset = [0, 0.4, 0]
+
+[emitters.sea-sb-last-pool]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.95, 0.95]
+size = [0.63, 1.26, 1.4]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+delay_ms = 0
+
+# Rolling Breaker: one breaker with weight. It draws up before her while she
+# casts, runs down the strip and breaks on whoever stands in it.
+[fx.rolling-breaker]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { emit = ["sea-rb-rear", "sea-rb-draw"], flash = ["sea-rb-wave", "sea-rb-wash", "sea-rb-wash-far", "sea-rb-crest", "sea-rb-lip", "sea-rb-wake"], flash_ms = 1500, shake = 0.1 }
+impact = { emit = ["sea-rb-break", "sea-rb-burst", "sea-rb-lumps", "sea-rb-scraps", "sea-rb-pool"], duration_ms = 1300, shake = 0.22, hit_pause_ms = 50 }
+trail = { emit = ["sea-rb-shove", "sea-rb-shove-lumps"], duration_ms = 700, height = 0.1 }
+
+# The water draws together and rears.
+[emitters.sea-rb-rear]
+kind = "mesh"
+mesh = "breaker"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.45
+at = "feet"
+offset = [0, 0, 1.5]
+over = "progress"
+size = [0.3, 0.65, 0.95, 1.2]
+scale = [2.6, 1.0, 1.1]
+alpha = [0.0, 0.9, 1.0]
+dissolve = [0.5, 0.2, 0.05]
+
+[emitters.sea-rb-draw]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "disc"
+radius = 1.4
+direction = "in"
+cone = 60.0
+life = [0.3, 0.7]
+speed = [0.6, 1.4]
+gravity = 0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.3, 0.4]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+offset = [0, 0.1, 1.2]
+rate = 16
+
+# It runs.
+[emitters.sea-rb-wave]
+kind = "mesh"
+mesh = "breaker"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.85
+at = "feet"
+offset = [0, 0, 1.6]
+pin = true
+direction = "forward"
+speed = [31.0, 31.0]
+life = [0.54, 0.54]
+size = [1.2, 1.45, 1.4, 1.0]
+scale = [2.9, 1.0, 1.2]
+dissolve = [0.0, 0.0, 0.08, 0.75]
+
+[emitters.sea-rb-wash]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.6
+at = "feet"
+offset = [0, 0, 7.0]
+pin = true
+delay_ms = 160
+life = [1.35, 1.35]
+size = [1.9, 2.1, 2.2]
+scale = [1, 1, 3.4]
+alpha = [0.0, 0.9, 0.7, 0.0]
+dissolve = [0.35, 0.15, 0.5, 0.95]
+noise_scale = 3.0
+
+[emitters.sea-rb-wash-far]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.6
+at = "feet"
+offset = [0.2, 0, 12.0]
+pin = true
+delay_ms = 420
+life = [1.15, 1.15]
+size = [1.8, 2.0, 2.1]
+scale = [1, 1, 1.8]
+alpha = [0.0, 0.9, 0.7, 0.0]
+dissolve = [0.4, 0.2, 0.55, 0.95]
+phase = 0.3
+noise_scale = 1.4
+
+[emitters.sea-rb-crest]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 90
+shape = "sphere"
+radius = 1.6
+direction = "forward"
+cone = 12
+life = [0.35, 0.8]
+speed = [16, 32]
+gravity = 2
+drag = 0.5
+spin = [-1.2, 1.2]
+size = [0.15, 0.4, 0.55]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.9, 0.4, 0.0]
+at = "feet"
+offset = [0, 1.2, 1.4]
+pin = true
+
+[emitters.sea-rb-lip]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 40
+shape = "sphere"
+radius = 1.6
+direction = "forward"
+cone = 10
+life = [0.3, 0.7]
+speed = [18, 32]
+gravity = 3
+drag = 0.4
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+offset = [0, 1.25, 1.3]
+pin = true
+
+[emitters.sea-rb-wake]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 26
+shape = "sphere"
+radius = 1.2
+direction = "forward"
+cone = 14
+life = [0.5, 1.0]
+speed = [4, 20]
+gravity = 1
+drag = 1.4
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+offset = [0, 0.2, 2.2]
+pin = true
+
+# It breaks on the body.
+[emitters.sea-rb-break]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+delay_ms = 130
+at = "feet"
+pin = true
+offset = [0, -0.4, 0]
+direction = "up"
+speed = [5.0, 5.0]
+gravity = 11
+life = [0.8, 0.8]
+size = [0.6, 0.9, 1.25]
+scale = [1, 1.7, 1]
+dissolve = [0.0, 0.12, 0.75]
+
+[emitters.sea-rb-burst]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 30
+shape = "sphere"
+radius = 0.4
+direction = "forward"
+cone = 75
+life = [0.3, 0.7]
+speed = [1.5, 6.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+delay_ms = 140
+at = "chest"
+pin = true
+
+[emitters.sea-rb-lumps]
+kind = "mesh"
+mesh = "gouts"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.35
+at = "chest"
+direction = "up"
+speed = [1.6, 1.6]
+gravity = 9.0
+life = [0.6, 0.6]
+size = [0.5, 1.4, 2.0]
+alpha = [1, 1, 1]
+dissolve = [0.0, 0.05, 0.6]
+delay_ms = 140
+pin = true
+
+[emitters.sea-rb-scraps]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 18
+shape = "sphere"
+radius = 0.15
+direction = "forward"
+cone = 70
+life = [0.35, 0.7]
+speed = [2, 6.0]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+delay_ms = 140
+at = "chest"
+pin = true
+
+[emitters.sea-rb-pool]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [1.05, 1.05]
+size = [0.9, 1.8, 2.0]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+delay_ms = 200
+
+# It carries them.
+[emitters.sea-rb-shove]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.35
+direction = "up"
+cone = 60
+life = [0.3, 0.7]
+speed = [0.5, 2.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+rate = 60
+
+[emitters.sea-rb-shove-lumps]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 60
+life = [0.35, 0.7]
+speed = [1, 2.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+rate = 30
+
+# Dragging Eddy: the floor turns to water going round and down. Furrows of
+# foam run in to a black middle, faster than anyone can walk out of it.
+[fx.dragging-eddy]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+decal = "outline"
+cast = { flash = ["sea-de-hand"], flash_ms = 400 }
+ground = { emit = ["sea-de-water", "sea-de-foam", "sea-de-lumps"], phases = [0.5, 0.8, 1.0] }
+ground_open = { emit = ["sea-de-open", "sea-de-open-spray"], duration_ms = 700 }
+ground_end = { emit = ["sea-de-shut", "sea-de-spout", "sea-de-spout-spray"], duration_ms = 1100 }
+aura = { emit = ["sea-de-shins"] }
+aura_end = { emit = ["sea-de-free"], duration_ms = 600 }
+trail = { emit = ["sea-de-drag", "sea-de-drag-lumps"], duration_ms = 500, height = 0.1 }
+
+# Drops off the hand.
+[emitters.sea-de-hand]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 10
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 60.0
+life = [0.3, 0.65]
+speed = [1, 3]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "palm"
+
+# The eddy.
+[emitters.sea-de-water]
+kind = "mesh"
+mesh = "eddy"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.5
+fit = true
+life = [4.0, 4.0]
+size = [0.98]
+scale = [1, 0.7, 1]
+turn = 0.16
+scroll = [0.1, 0.0]
+noise_scale = 2.0
+
+[emitters.sea-de-foam]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "ring"
+radius = 5.2
+direction = "in"
+cone = 60.0
+life = [0.8, 1.4]
+speed = [1.5, 3.2]
+gravity = 0
+drag = 0
+spin = [-1.2, 1.2]
+size = [0.12, 0.3, 0.2]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+rate = 16
+swirl = 0.1
+offset = [0, 0.15, 0]
+
+[emitters.sea-de-lumps]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "ring"
+radius = 3.0
+direction = "in"
+cone = 60.0
+life = [0.8, 1.3]
+speed = [1.0, 2.0]
+gravity = 0
+drag = 0
+spin = [-3, 3]
+size = [0.26, 0.2, 0.1]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+rate = 12
+swirl = 0.18
+offset = [0, 0.12, 0]
+
+# It breaks open.
+[emitters.sea-de-open]
+kind = "mesh"
+mesh = "eddy"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.8
+fit = true
+life = [0.7, 0.7]
+size = [0.3, 0.8, 0.97]
+scale = [1, 1.2, 1]
+turn = 0.3
+dissolve = [0.4, 0.1, 0.0]
+
+[emitters.sea-de-open-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 40
+shape = "ring"
+radius = 2.0
+direction = "out"
+cone = 30
+life = [0.3, 0.7]
+speed = [3, 7]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+
+# It all goes down the middle at once.
+[emitters.sea-de-shut]
+kind = "mesh"
+mesh = "eddy"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.9
+fit = true
+life = [0.6, 0.6]
+size = [0.97, 0.6, 0.12]
+scale = [1, 1.3, 1]
+turn = 0.9
+dissolve = [0.0, 0.1, 0.5]
+
+[emitters.sea-de-spout]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.9
+delay_ms = 320
+offset = [0, -0.8, 0]
+direction = "up"
+speed = [6, 6]
+gravity = 12
+life = [0.75, 0.75]
+size = [0.4, 0.6, 0.9]
+scale = [1, 2, 1]
+dissolve = [0.0, 0.2, 0.8]
+
+[emitters.sea-de-spout-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 24
+shape = "sphere"
+radius = 0.4
+direction = "up"
+cone = 35
+life = [0.3, 0.7]
+speed = [1.5, 4.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+delay_ms = 360
+
+# It pulls at the shins of whoever is slowed in it.
+[emitters.sea-de-shins]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.8
+at = "feet"
+life = [1.0, 1.0]
+size = [0.34]
+scale = [1, 1.0, 1]
+turn = 0.8
+dissolve = [0.25, 0.3, 0.25]
+
+# It lets go of them.
+[emitters.sea-de-free]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 12
+shape = "ring"
+radius = 0.25
+direction = "down"
+cone = 40
+life = [0.25, 0.45]
+speed = [0.2, 1.0]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+offset = [0, 0.3, 0]
+
+# Dragged in.
+[emitters.sea-de-drag]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 60
+life = [0.3, 0.7]
+speed = [0.5, 1.6]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+rate = 50
+
+[emitters.sea-de-drag-lumps]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 50
+life = [0.35, 0.7]
+speed = [0.8, 2.0]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+rate = 24
+
+# <<< Tidesinger swell

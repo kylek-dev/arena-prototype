@@ -1,0 +1,458 @@
+# >>> Tidesinger walls
+
+# Breakwater Veil: a low sea wall. Water stands up in a ring to the ally's
+# hips and holds there, slow and heavy, foam along its top; when it breaks
+# it bursts outward.
+[fx.breakwater-veil]
+role = "defensive"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-bv-hand"], flash_ms = 300 }
+impact = { emit = ["sea-bv-up", "sea-bv-up-spray"], duration_ms = 700 }
+aura = { emit = ["sea-bv-wall", "sea-bv-foot", "sea-bv-fleck"] }
+aura_end = { emit = ["sea-bv-burst", "sea-bv-burst-gouts", "sea-bv-burst-spray", "sea-bv-burst-pool"], duration_ms = 900 }
+
+[emitters.sea-bv-hand]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 8
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 60.0
+life = [0.3, 0.65]
+speed = [0.8, 2.4]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "palm"
+
+# It slams up.
+[emitters.sea-bv-up]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.9
+at = "feet"
+offset = [0, -0.6, 0]
+direction = "up"
+speed = [4.6, 4.6]
+gravity = 9
+life = [0.55, 0.55]
+size = [0.8, 0.85, 0.95]
+scale = [1, 1.3, 1]
+dissolve = [0, 0.1, 0.6]
+
+[emitters.sea-bv-up-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 16
+shape = "ring"
+radius = 0.8
+direction = "up"
+cone = 35
+life = [0.3, 0.7]
+speed = [1.5, 3.4]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+
+# The wall, whole all round, no higher than the hips.
+[emitters.sea-bv-wall]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.75
+at = "feet"
+life = [3.0, 3.0]
+size = [0.88]
+scale = [1, 1.0, 1]
+turn = 0.07
+dissolve = [0.03, 0.08, 0.03]
+
+[emitters.sea-bv-foot]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+life = [3.0, 3.0]
+size = [0.86]
+scale = [1, 0.45, 1]
+turn = -0.06
+phase = 0.3
+dissolve = [0.08, 0.14, 0.08]
+
+[emitters.sea-bv-fleck]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "ring"
+radius = 0.85
+direction = "up"
+cone = 40
+life = [0.3, 0.5]
+speed = [0.5, 1.5]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+rate = 14
+offset = [0, 0.6, 0]
+
+# It breaks.
+[emitters.sea-bv-burst]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+at = "feet"
+life = [0.5, 0.5]
+size = [0.9, 1.1, 1.35]
+scale = [1, 0.7, 1]
+dissolve = [0.0, 0.3, 0.95]
+
+[emitters.sea-bv-burst-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 18
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 40
+life = [0.35, 0.7]
+speed = [1.5, 3.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+offset = [0, 0.4, 0]
+
+[emitters.sea-bv-burst-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 20
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 40
+life = [0.3, 0.7]
+speed = [1.2, 3.2]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+offset = [0, 0.3, 0]
+
+[emitters.sea-bv-burst-pool]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.9, 0.9]
+size = [0.63, 1.26, 1.4]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+
+# Hollow of the Wave: the ally stands in the curl of a breaker that never
+# falls. It stands at their left hand and curls over their head, and stays
+# there whichever way one looks at it.
+[fx.hollow-of-the-wave]
+role = "defensive"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-hw-hand"], flash_ms = 300 }
+impact = { emit = ["sea-hw-up", "sea-hw-rear", "sea-hw-rear-gouts"], duration_ms = 700 }
+aura = { emit = ["sea-hw-wave", "sea-hw-foot", "sea-hw-lip", "sea-hw-drip"] }
+aura_end = { emit = ["sea-hw-down", "sea-hw-fall", "sea-hw-fall-spray", "sea-hw-fall-pool"], duration_ms = 1000 }
+
+[emitters.sea-hw-hand]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 8
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 60.0
+life = [0.3, 0.65]
+speed = [0.8, 2.4]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "palm"
+
+# It rears.
+[emitters.sea-hw-up]
+kind = "mesh"
+mesh = "crown"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.6
+at = "feet"
+life = [0.5, 0.5]
+size = [0.95, 1.1, 1.2]
+scale = [1, 0.8, 1]
+dissolve = [0.3, 0.5, 1.0]
+
+[emitters.sea-hw-rear]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 22
+shape = "ring"
+radius = 0.95
+direction = "up"
+cone = 25
+life = [0.3, 0.7]
+speed = [2.0, 5.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+offset = [0, 0.3, 0]
+
+[emitters.sea-hw-rear-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 16
+shape = "ring"
+radius = 0.95
+direction = "up"
+cone = 25
+life = [0.35, 0.7]
+speed = [3.0, 5.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+offset = [0, 0.3, 0]
+
+# The wave.
+[emitters.sea-hw-wave]
+kind = "mesh"
+mesh = "curl"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.75
+at = "feet"
+life = [4.0, 4.0]
+size = [1.0]
+scale = [1.05, 2.5, 1.25]
+alpha = [0.92]
+dissolve = [0.0, 0.05, 0.0]
+scroll = [0.0, -0.12]
+
+[emitters.sea-hw-foot]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.6
+at = "feet"
+life = [2.0, 2.0]
+size = [1.05, 1.15, 1.05]
+alpha = [0.8]
+dissolve = [0.12, 0.2, 0.12]
+
+[emitters.sea-hw-lip]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.4
+direction = "down"
+cone = 50
+life = [0.3, 0.7]
+speed = [0.3, 1.0]
+gravity = 2.5
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.08, 0.2, 0.3]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+offset = [0.3, 1.9, 0]
+rate = 20
+
+[emitters.sea-hw-drip]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "sphere"
+radius = 0.6
+direction = "down"
+cone = 20
+life = [0.4, 0.6]
+speed = [0.1, 0.6]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+offset = [0.3, 1.85, 0]
+rate = 30
+
+# It falls at last, round them.
+[emitters.sea-hw-down]
+kind = "mesh"
+mesh = "curl"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+at = "feet"
+direction = "down"
+speed = [0.8, 0.8]
+gravity = 9.0
+life = [0.5, 0.5]
+size = [1.0, 1.05, 1.2]
+scale = [1.05, 2.5, 1.25]
+dissolve = [0.0, 0.15, 0.7]
+
+[emitters.sea-hw-fall]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 40
+shape = "sphere"
+radius = 0.8
+direction = "down"
+cone = 50
+life = [0.35, 0.7]
+speed = [0.5, 2.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+offset = [0, 1.6, -0.2]
+
+[emitters.sea-hw-fall-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 40
+shape = "ring"
+radius = 0.7
+direction = "out"
+cone = 35
+life = [0.3, 0.7]
+speed = [1.2, 3.2]
+gravity = 2
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+delay_ms = 250
+
+[emitters.sea-hw-fall-pool]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.8, 0.8]
+size = [0.9, 1.8, 2.0]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+delay_ms = 200
+
+# <<< Tidesinger walls
