@@ -703,7 +703,7 @@ cast = { flash = ["no-in", "no-dust", "no-snap", "no-lit"], flash_ms = 700 }
 trail = { emit = ["no-eaten", "no-fell", "no-husk", "no-crumbs"], duration_ms = 620, height = 1.0 }
 aura = { emit = ["no-cage", "no-breast", "no-yoke-left", "no-spur-left", "no-yoke-right", "no-spur-right", "no-sift"] }
 aura_end = { emit = ["no-apart", "no-fall", "no-bits", "no-puff"], duration_ms = 900 }
-skin = { regions = ["chest", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "crust", edge = "obsidian-1", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "obsidian-11", deep = "obsidian-6", cover = 0.74, scale = 7.0, dust = 0.85, lift = 0.03, spread_ms = 350, fade_ms = 600, from = "chest" }
+skin = { regions = ["chest", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "crust", edge = "obsidian-1", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "sand-7", deep = "obsidian-6", cover = 0.74, scale = 7.0, dust = 0.85, lift = 0.03, spread_ms = 350, fade_ms = 600, from = "chest" }
 
 # Loose bone jumps off the floor and in.
 [emitters.no-in]
