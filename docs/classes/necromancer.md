@@ -98,7 +98,7 @@ its length. Nothing turns with the camera
 | Soulwither | a body dried grey | skin, breath | the whole body, faint | spreads from the chest; a breath leaves at each tick |
 | Requiem Spike | a giant coffin nail | iron, bone, soot | long as a body | grows out of dust; flies; goes in, soot leaves the back |
 | Reaper's Crescent | a torn furrow ahead | soil | the 90° cone | the floor rips open; hands and Ghouls come up |
-| Gravetide | a crown of hands | soil, bone, ash | over the head | the ground heaves; the crown stands for 15 s |
+| Gravetide | a crown of three hands | soil, bone, ash | over the head | the ground heaves; the crown stands for 15 s |
 | Unleash the Starved | four rakes down | open skin, bone | the chest | raked in one stroke; crumbs fall while it lasts |
 | Carrion Bloom | a servant bursting | rot, bone, soil | its 5 m circle | it swells; the floor cracks; it goes off |
 | Hush of the Grave | a hand on the mouth | dead hand, dust | the face | slaps shut; a stopped cast is snuffed in the hands |
@@ -106,15 +106,15 @@ its length. Nothing turns with the camera
 | Dread Visitation | a hanging grave sheet | pale, rotten cloth | head and shoulders | drops over the head; hangs until it ends |
 | Choir of the Unburied | hands holding a skull | breath, dead hands | all round, then the head | one breath outward; hands close on each head |
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
-| Gravemire | a field of hands | soil, dead hands | its 7 m circle | the soil churns; hands rise; three hold each shin |
-| Sealed Phylactery | a sealed bone shell | bone, wax, light | the whole body | slams shut; burns in its cracks; breaks from inside |
-| Ossuary Mantle | bone armor, ribs outside | bone | trunk, arms, shoulders | servants fall to soot; bones fly in; they drop off |
-| Stitch the Vessel | a trunk wound tight | linen, thread | the trunk | winds through the cast; pulled shut; a seam fades |
-| Ashen Flight | a body of ash | ash | the 14 m way | falls to a heap; rushes; is a body again |
+| Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
+| Sealed Phylactery | a cage of bone staves | bone, wax, light | the whole body | slams shut; a light burns between the staves; breaks from inside |
+| Ossuary Mantle | bone armor standing off the body | bone | trunk and shoulders | servants fall to soot; bones fly in; they drop off |
+| Stitch the Vessel | strips winding on | linen, thread | the trunk | six strips, one after another, crossing; pulled shut; a seam fades |
+| Ashen Flight | a body of ash | ash | the 14 m way | falls to a heap; ash tears off head, breast and legs along the way; is a body again |
 | Funeral March | a black burial cloak | cloth, ash | shoulders to knee | thrown on; streams; footprints of ash |
-| Hollow Brand | black cracks spreading | dry skin, dust | the trunk | dust is sucked in; cracks spread; dust sinks out |
+| Hollow Brand | a burnt hollow | char, ash | the breast | dust is sucked in; the breast burns hollow; dust sinks out |
 | Rend the Ward | two hands tearing | dead hands, pale plates | the chest | they grip; they part; the ward falls grey |
-| Grave Wardens | borrowed bone plates | bone | shoulders, arms, shins | fly to the ally; lock on; drop off |
+| Grave Wardens | borrowed bones | bone | collar, shoulders, back | fly to the ally; lock on; drop off |
 
 The Ghoul claws with a scratch and a puff of dust, and rises arm first out of
 a hole. It has no model: a black grave cloth hangs over the stand-in body
