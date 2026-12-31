@@ -54,6 +54,18 @@ credits were spent on the models.
 - **The head pieces of this set and the Sunwarden's** also tell the game which hair is thin enough to lie under the band
   (`scripts/gear/retell.py`), measured on this project's own hairstyles. No outside source.
 
+## The Tidesinger's starting set, Tidewarden (2026-12-31, approved)
+
+`gear/tidesinger/meshy-human-female/*.glb` and `gear/tidesinger/meshy-human-male/*.glb`: nine pieces of armor, a file a
+slot and body; `gear/tidesinger/textures/*.jpg`: their textures, shared by the bodies
+([ADR 0227](../../docs/decisions/0227-plates-that-turn-about-their-own-place.md)). Made from code by this
+project: shapes, dense models, mail rings, bakes and paint all come from `scripts/gear` (`tidesinger/`, `sunwarden/`,
+`smithkit.py`, `bodywrap.py`, `bake.py`, `paint.py`, `export.py`). No generated mesh or picture is in the files; no
+credits were spent on the models.
+
+- **Reference only:** the design's picture (`~/pitborn-art/gear/tidesinger-set/set-4.png`) stays outside Git. Lines,
+  widths and colors were read off it by measuring.
+
 ## Gloves taken along with mended hands (2026-12-31)
 
 The `hands.glb` of all four sets on `meshy-human-female`, and the Gladiator's on `meshy-human-male`, were fitted again

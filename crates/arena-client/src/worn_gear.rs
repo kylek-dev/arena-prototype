@@ -1,5 +1,5 @@
 //! Armor worn on a body: a development switch until armor is in the game
-//! (`?gear=gladiator`, `nightblade` or `sunwarden`, natively `ARENA_GEAR`; ADR 0208).
+//! (`?gear=gladiator`, `nightblade`, `sunwarden` or `tidesinger`, natively `ARENA_GEAR`; ADR 0208).
 //!
 //! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
 //! (scripts/gear/export.py): skinned meshes whose joints are named
@@ -108,11 +108,12 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 4] = [
+const SETS: [(&str, &[&str]); 5] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
     ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
     ("necromancer", &["meshy-human-female", "meshy-human-male"]),
+    ("tidesinger", &["meshy-human-female", "meshy-human-male"]),
 ];
 
 /// One piece of a set.
@@ -252,6 +253,11 @@ struct Follow {
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 struct Hang {
     bones: [Pusher; 2],
+    /// The second limb is the first's own child, a shin under its thigh: it
+    /// pushes by where it stands, its thigh's swing and its own together, so a
+    /// knee drawn up does not throw the strip out behind.
+    #[serde(default)]
+    chained: bool,
     /// Round the model's x axis, which way it swings out.
     way: f32,
     /// As a [`Follow`]'s.
@@ -391,11 +397,16 @@ impl Pendulum {
 impl Hang {
     /// How far the limbs, at `now` in their parent, push it out.
     fn pushed(&self, now: [Quat; 2]) -> f32 {
-        let push = |(limb, now): (&Pusher, Quat)| {
-            let swing = self.basis * swing(limb.rest, now, limb.axis);
-            limb.gain * (self.way * swing.x - limb.past)
+        let swung = |i: usize| {
+            let limb = &self.bones[i];
+            self.way * (self.basis * swing(limb.rest, now[i], limb.axis)).x
         };
-        self.bones.iter().zip(now).map(push).fold(0.0, f32::max)
+        let (first, second) = (swung(0), swung(1));
+        let second = if self.chained { first + second } else { second };
+        let push = |limb: &Pusher, swing: f32| limb.gain * (swing - limb.past);
+        push(&self.bones[0], first)
+            .max(push(&self.bones[1], second))
+            .max(0.0)
     }
 
     fn rotation(&self, angle: f32) -> Quat {
@@ -1226,6 +1237,7 @@ mod tests {
         };
         let strip = Hang {
             bones: [limb("thigh_l", 1.0, 0.1), limb("thigh_r", 0.5, 0.0)],
+            chained: false,
             way: -1.0,
             basis: Quat::IDENTITY,
             at: Vec3::ZERO,
@@ -1234,6 +1246,34 @@ mod tests {
         assert!((strip.pushed([turn(-0.9), turn(0.4)]) - 0.8).abs() < 1e-4);
         assert!((strip.pushed([turn(0.9), turn(-0.4)]) - 0.2).abs() < 1e-4);
         assert_eq!(strip.pushed([turn(0.9), turn(0.4)]), 0.0);
+    }
+
+    #[test]
+    fn a_shin_pushes_a_chained_strip_by_where_it_stands() {
+        let limb = |bone: &str| Pusher {
+            bone: bone.into(),
+            rest: Quat::IDENTITY,
+            axis: Vec3::NEG_Y,
+            gain: 1.0,
+            past: 0.5,
+        };
+        let strip = Hang {
+            bones: [limb("thigh_l"), limb("calf_l")],
+            chained: true,
+            way: 1.0,
+            basis: Quat::IDENTITY,
+            at: Vec3::ZERO,
+        };
+        let turn = Quat::from_rotation_x;
+        // The heel comes up behind; then the knee is drawn up with the shin
+        // hanging from it.
+        assert!((strip.pushed([turn(0.2), turn(1.3)]) - 1.0).abs() < 1e-4);
+        assert_eq!(strip.pushed([turn(-1.3), turn(1.3)]), 0.0);
+        let apart = Hang {
+            chained: false,
+            ..strip
+        };
+        assert!((apart.pushed([turn(-1.3), turn(1.3)]) - 0.8).abs() < 1e-4);
     }
 
     #[test]
@@ -1331,11 +1371,13 @@ mod tests {
                 }
                 // The Gladiator's seven plates and six strips; the Nightblade's
                 // four plates, which the shirt and the jacket under them bring
-                // too: cloth under a plate goes along with it.
+                // too: cloth under a plate goes along with it. The Tidesinger's
+                // six plates, again in the sleeves, and the coat's seven panels.
                 let moving = match set {
                     "gladiator" => 13,
                     "nightblade" => 12,
                     "necromancer" => 64,
+                    "tidesinger" => 19,
                     _ => 23,
                 };
                 assert_eq!(own, moving, "{set} on {kit}");

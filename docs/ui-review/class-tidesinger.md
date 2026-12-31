@@ -1,5 +1,13 @@
 # UI review: Tidesinger
 
+2026-12-31: **the outfit approved by the user, on her and on him.** The starting set Tidewarden on both human bodies ([ADR 0227](../decisions/0227-plates-that-turn-about-their-own-place.md), scenario 167). The user saw the rough shape and named the front of the shoulders and the belt's hanging end; both are changed. Seen by an agent in pictures and in the game's native renderer; in Chrome only from still pictures and for frame times. Still to look at in the browser:
+
+- the finished set beside its picture, and from the game's camera on her and on him;
+- the front of both shoulders in the run, the strike and the jump;
+- the bell staff on the back beside the right shell, in the run;
+- **changed after the approval, pending the user's look:** the hair at the circlet. It keeps its shape and falls over the band, as the user chose; with the shaggy cut the fringe hides most of the seashell;
+- the nine item pictures at the mirror.
+
 2026-12-30: **accepted by the user, looks and sounds, on 2026-12-31.** The effects of all 22 abilities and of the open beat, and the first sounds of the class ([ADR 0225](../decisions/0225-sea-water.md), scenario "The Tidesinger's sea"). They replace the looks described in the entry of 2026-12-14. Seen by an agent in films of the game's native renderer, from the game's camera and with the camera going all the way round, not in a browser. The sounds were chosen by measurement. What was to look at:
 
 - **Is it water?** Heavy, cold, black-green, dirty foam; not blue light, not jelly. On the pale floor and in the shade.

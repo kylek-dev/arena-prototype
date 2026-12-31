@@ -1,0 +1,722 @@
+{
+ "never_played": {
+  "casting/": "The long charged casts belong to four of the Riftcaller's spells (assets/data/visuals.toml); every Tidesinger spell plays kit/Cast.",
+  "pairs/": "Two daggers: the Nightblade's.",
+  "weapons/": "A dagger's slash: the Nightblade's. The staff's blow is kit/Attack.",
+  "runs/Dagger_": "Runs and jumps with daggers in the hands: the Nightblade's (stances.rs).",
+  "stances/Dagger_Out": "With daggers in the hands. Of the stances everybody has only Dagger_Away, the rest with the weapon put away.",
+  "stances/Dagger_Ready": "With daggers in the hands.",
+  "stances/Dagger_To": "With daggers in the hands.",
+  "stances/Dagger_Draw": "Draws the daggers.",
+  "stances/Dagger_Stow": "Puts the daggers away."
+ },
+ "opened": {},
+ "human-female": [
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.275,
+    0.068,
+    1.299
+   ],
+   "mm": 40,
+   "seen": "runs/Rest_Fall 0.33",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.229,
+    0.052,
+    1.261
+   ],
+   "mm": 33,
+   "seen": "runs/Rest_Jump_Land 0.16",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.256,
+    0.041,
+    1.265
+   ],
+   "mm": 28,
+   "seen": "kit/Strafe_Left 0.16",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.25,
+    0.132,
+    1.361
+   ],
+   "mm": 26,
+   "seen": "runs/Rest_Jump_Land 0.32",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    -0.25,
+    0.132,
+    1.361
+   ],
+   "mm": 26,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.27,
+    0.043,
+    1.27
+   ],
+   "mm": 24,
+   "seen": "runs/Rest_Jump_Land 0.16",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.188,
+    0.075,
+    1.486
+   ],
+   "mm": 21,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "legs through feet",
+   "where": [
+    -0.084,
+    0.023,
+    0.439
+   ],
+   "mm": 19,
+   "seen": "kit/Jump 1.33",
+   "why": "The knee plate's lower end stands in the boot's top when the leg is straight, or comes out of it as the knee bends: a plate worn over a boot."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.0,
+    0.146,
+    1.065
+   ],
+   "mm": 19,
+   "seen": "kit/Strafe_Right 0.47",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shirt through chest",
+   "where": [
+    0.183,
+    0.053,
+    1.328
+   ],
+   "mm": 17,
+   "seen": "kit/Attack 0.35",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.206,
+    0.127,
+    1.383
+   ],
+   "mm": 17,
+   "seen": "stances/Dagger_Away into kit/Attack 5.27",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "chest through shoulders",
+   "where": [
+    -0.164,
+    0.082,
+    1.492
+   ],
+   "mm": 16,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "The guard's rear or lower rim and the mail's armhole edge pass each other as the arm turns; seen, the one lies over the other and no corner stands in the breast."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.228,
+    0.143,
+    1.325
+   ],
+   "mm": 16,
+   "seen": "kit/Strafe_Left 0.62",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.208,
+    0.064,
+    1.284
+   ],
+   "mm": 16,
+   "seen": "kit/Jump_Start 1.0",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "chest through shirt",
+   "where": [
+    -0.184,
+    0.036,
+    1.329
+   ],
+   "mm": 16,
+   "seen": "kit/Strafe_Left 0.16",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    -0.0,
+    -0.133,
+    1.108
+   ],
+   "mm": 16,
+   "seen": "runs/Rest_Jump_Land 0.16",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "chest through shirt",
+   "where": [
+    0.18,
+    0.036,
+    1.336
+   ],
+   "mm": 14,
+   "seen": "kit/Move_Forward 0.62",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "feet through legs",
+   "where": [
+    -0.085,
+    0.026,
+    0.448
+   ],
+   "mm": 14,
+   "seen": "kit/Jump_Start 0.33",
+   "why": "The knee plate's lower end stands in the boot's top when the leg is straight, or comes out of it as the knee bends: a plate worn over a boot."
+  },
+  {
+   "what": "shirt through legs",
+   "where": [
+    0.066,
+    -0.103,
+    1.034
+   ],
+   "mm": 13,
+   "seen": "kit/Jump_Land 0.16",
+   "why": "The coat and the trousers under it touch at the lap or the hip as the knee rises; seen from outside the coat stays before the trousers but for a hand's breadth in the landing's deepest moment."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.219,
+    -0.024,
+    1.372
+   ],
+   "mm": 12,
+   "seen": "kit/Cast 0.5",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through legs",
+   "where": [
+    -0.042,
+    -0.116,
+    1.035
+   ],
+   "mm": 12,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "The coat and the trousers under it touch at the lap or the hip as the knee rises; seen from outside the coat stays before the trousers but for a hand's breadth in the landing's deepest moment."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    -0.209,
+    -0.033,
+    1.366
+   ],
+   "mm": 11,
+   "seen": "runs/Rest_Fall 1.33",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "legs through feet",
+   "where": [
+    0.08,
+    0.028,
+    0.446
+   ],
+   "mm": 11,
+   "seen": "kit/Jump_Start 0.83",
+   "why": "The knee plate's lower end stands in the boot's top when the leg is straight, or comes out of it as the knee bends: a plate worn over a boot."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.289,
+    0.102,
+    1.336
+   ],
+   "mm": 9,
+   "seen": "kit/Attack 0.52",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.026,
+    -0.132,
+    1.028
+   ],
+   "mm": 9,
+   "seen": "kit/Move_Forward 0.16",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    -0.026,
+    -0.132,
+    1.028
+   ],
+   "mm": 9,
+   "seen": "kit/Move_Forward 0.16",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shoulders through shirt",
+   "where": [
+    0.294,
+    0.132,
+    1.3
+   ],
+   "mm": 9,
+   "seen": "stances/Dagger_Away into kit/Strafe_Right 7.07",
+   "why": "A plate's lower end or the strap lies on the sleeve and comes out from its folds as the arm moves: bronze lying on cloth."
+  },
+  {
+   "what": "shirt through legs",
+   "where": [
+    0.02,
+    -0.12,
+    1.035
+   ],
+   "mm": 9,
+   "seen": "kit/Jump_Land 0.16",
+   "why": "The coat and the trousers under it touch at the lap or the hip as the knee rises; seen from outside the coat stays before the trousers but for a hand's breadth in the landing's deepest moment."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    -0.049,
+    0.153,
+    1.049
+   ],
+   "mm": 9,
+   "seen": "kit/Strafe_Left 0.93",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shirt through chest",
+   "where": [
+    -0.184,
+    0.036,
+    1.351
+   ],
+   "mm": 9,
+   "seen": "kit/Strafe_Left 0.16",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "legs through feet",
+   "where": [
+    0.125,
+    -0.009,
+    0.417
+   ],
+   "mm": 9,
+   "seen": "kit/Strafe_Left 0.16",
+   "why": "The knee plate's lower end stands in the boot's top when the leg is straight, or comes out of it as the knee bends: a plate worn over a boot."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.095,
+    -0.114,
+    1.048
+   ],
+   "mm": 8,
+   "seen": "kit/Move_Forward 0.62",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.164,
+    0.045,
+    1.065
+   ],
+   "mm": 8,
+   "seen": "kit/Jump_Land 0.16",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.304,
+    0.116,
+    1.3
+   ],
+   "mm": 8,
+   "seen": "kit/Attack 0.0",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    -0.289,
+    0.102,
+    1.336
+   ],
+   "mm": 8,
+   "seen": "runs/Rest_Jump_Land 0.16",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "legs through feet",
+   "where": [
+    -0.125,
+    -0.009,
+    0.417
+   ],
+   "mm": 8,
+   "seen": "runs/Rest_Fall 1.5",
+   "why": "The knee plate's lower end stands in the boot's top when the leg is straight, or comes out of it as the knee bends: a plate worn over a boot."
+  }
+ ],
+ "human-male": [
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.222,
+    0.021,
+    1.289
+   ],
+   "mm": 41,
+   "seen": "kit/Cast 0.33",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.251,
+    0.131,
+    1.393
+   ],
+   "mm": 35,
+   "seen": "kit/Attack 0.17",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.211,
+    0.125,
+    1.475
+   ],
+   "mm": 32,
+   "seen": "kit/Jump_Land 0.79",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.226,
+    0.132,
+    1.386
+   ],
+   "mm": 28,
+   "seen": "kit/Jump_Land 0.47",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "chest through shoulders",
+   "where": [
+    -0.169,
+    -0.066,
+    1.439
+   ],
+   "mm": 27,
+   "seen": "kit/Move_Backward 0.62",
+   "why": "The guard's rear or lower rim and the mail's armhole edge pass each other as the arm turns; seen, the one lies over the other and no corner stands in the breast."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.293,
+    0.118,
+    1.379
+   ],
+   "mm": 27,
+   "seen": "kit/Cast 0.17",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.246,
+    0.012,
+    1.32
+   ],
+   "mm": 24,
+   "seen": "kit/Cast 0.33",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shoulders through chest",
+   "where": [
+    0.185,
+    0.121,
+    1.502
+   ],
+   "mm": 24,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "The guard's rear or lower rim and the mail's armhole edge pass each other as the arm turns; seen, the one lies over the other and no corner stands in the breast."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    -0.232,
+    0.141,
+    1.366
+   ],
+   "mm": 22,
+   "seen": "kit/Attack 0.17",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.214,
+    0.018,
+    1.31
+   ],
+   "mm": 20,
+   "seen": "kit/Attack 0.35",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.291,
+    0.019,
+    1.314
+   ],
+   "mm": 18,
+   "seen": "kit/Cast 0.17",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    -0.257,
+    0.005,
+    1.296
+   ],
+   "mm": 16,
+   "seen": "kit/Attack 0.17",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through chest",
+   "where": [
+    0.183,
+    0.039,
+    1.362
+   ],
+   "mm": 16,
+   "seen": "kit/Attack 0.35",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "chest through shirt",
+   "where": [
+    0.184,
+    0.006,
+    1.384
+   ],
+   "mm": 15,
+   "seen": "kit/Move_Forward 0.62",
+   "why": "At the armhole the sleeve goes with the arm and the mail with the breast: the sleeve's fold lies on the mail's edge or under it."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    -0.281,
+    0.133,
+    1.38
+   ],
+   "mm": 14,
+   "seen": "kit/Jump_Start 0.5",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "shoulders through chest",
+   "where": [
+    0.169,
+    0.097,
+    1.534
+   ],
+   "mm": 13,
+   "seen": "kit/Jump_Land 0.32",
+   "why": "The guard's rear or lower rim and the mail's armhole edge pass each other as the arm turns; seen, the one lies over the other and no corner stands in the breast."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.214,
+    0.134,
+    1.423
+   ],
+   "mm": 13,
+   "seen": "kit/Jump_Land 1.11",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "shirt through shoulders",
+   "where": [
+    0.2,
+    0.117,
+    1.492
+   ],
+   "mm": 13,
+   "seen": "kit/Attack 0.87",
+   "why": "The guard stands off the raised arm, so the sleeve or the strap round it shows where a plate lay over it at rest; it passes under the edge, not through a plate's face."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.078,
+    -0.128,
+    1.091
+   ],
+   "mm": 12,
+   "seen": "kit/Jump 2.0",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shoulders through shirt",
+   "where": [
+    -0.238,
+    0.123,
+    1.388
+   ],
+   "mm": 12,
+   "seen": "kit/Attack 0.52",
+   "why": "A plate's lower end or the strap lies on the sleeve and comes out from its folds as the arm moves: bronze lying on cloth."
+  },
+  {
+   "what": "shoulders through shoulders",
+   "where": [
+    0.245,
+    0.149,
+    1.354
+   ],
+   "mm": 11,
+   "seen": "kit/Cast 0.33",
+   "why": "One plate slides out from under the next, or the arm's strap from under the lowest one; the upper plate stays whole."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    -0.064,
+    0.125,
+    1.087
+   ],
+   "mm": 11,
+   "seen": "kit/Move_Forward 0.0",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shoulders through shirt",
+   "where": [
+    0.238,
+    0.123,
+    1.388
+   ],
+   "mm": 11,
+   "seen": "kit/Attack 0.69",
+   "why": "A plate's lower end or the strap lies on the sleeve and comes out from its folds as the arm moves: bronze lying on cloth."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.0,
+    0.134,
+    1.083
+   ],
+   "mm": 11,
+   "seen": "kit/Jump_Start 0.5",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shoulders through shirt",
+   "where": [
+    0.335,
+    0.07,
+    1.322
+   ],
+   "mm": 10,
+   "seen": "kit/Jump_Land 0.16",
+   "why": "A plate's lower end or the strap lies on the sleeve and comes out from its folds as the arm moves: bronze lying on cloth."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    -0.032,
+    -0.135,
+    1.108
+   ],
+   "mm": 10,
+   "seen": "kit/Move_Backward 0.78",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "waist through shirt",
+   "where": [
+    0.032,
+    -0.135,
+    1.108
+   ],
+   "mm": 10,
+   "seen": "kit/Move_Backward 0.78",
+   "why": "The belt's lower edge or its buckle lies on the coat as the hip bends: leather over cloth."
+  },
+  {
+   "what": "shoulders through shirt",
+   "where": [
+    0.304,
+    0.131,
+    1.339
+   ],
+   "mm": 9,
+   "seen": "kit/Move_Backward 0.31",
+   "why": "A plate's lower end or the strap lies on the sleeve and comes out from its folds as the arm moves: bronze lying on cloth."
+  }
+ ]
+}
