@@ -22,7 +22,7 @@ Tried first, with no new code: the coat weighted to pelvis, thighs and calves. A
 - **The same arithmetic twice**: `crates/arena-client/src/worn_gear/drape.rs` for the game, `scripts/gear/necromancer/drape.py` for pictures and checks. A change to one goes into the other.
 - **Trousers under the coat's hips are not drawn** in front and at the sides while the coat is worn; they come back when the chest slot is hidden. The seat is drawn: the back slit opens to right under the belt at a kick, and without it one saw through the body (found in a film of running ahead and to a side).
 - **Long hair goes inside the collar** (`tuck`, the shag cut's tips), and **a weapon on the back stands off the coat** (`behind`: 26 mm on the woman, 31 mm on the man).
-- **The man's is carried over** (`necromancer/carry_over.py`): what hangs is fitted height by height to how wide and deep he is, the net's points by the same map; plates and buckle keep their form. His shoulder plates lie 3 to 11 mm further off, for his arm is thicker raised than at rest. Net, rules and textures are the same.
+- **The man's is carried over** (`necromancer/carry_over.py`): what hangs is fitted height by height to how wide and deep he is, the net's points by the same map; plates and buckle keep their form. His shoulder plates lie 3 to 11 mm further off, for his arm is thicker raised than at rest. Net, rules and textures are the same. His gloves are not carried by the nearest skin, which mixes neighboring fingers and cut his short: both bodies' hands are one mesh, so each point keeps its place on the same triangle of skin and its height over it.
 - It is presentation only. The simulation and the server know nothing of it.
 
 ## What was measured
@@ -36,11 +36,12 @@ On the human female; the rough, unbaked set where nothing else is said.
 - The coat is one skinned mesh of 13,900 triangles and 76 joints, within WebGL2's 256.
 
 - **The man**, same measure of the hem: run 38 % and 140 degrees, backpedal 21 % and 82, left strafe 89 % and 79, right strafe 86 % and 82, landing 39 % and 136. His strafe is a wide side step: the coat lies over the spread legs. Looked at in stills and films, it reads as cloth. Trousers and boots cut it in 8 of 28 moments of run and left strafe, 11 of 28 of the right one, 26 of 38 of the landing, nearly all under the cloth at the hip.
-- **Gate** (`scripts/gear/gate.py`, 6 moments a second, blends between moves on the woman): passes for both bodies. 32 places on her and 30 on him cut deeper than 6 mm; each was looked at and is listed with its reason in `necromancer/reviewed.json`.
+- **Gate** (`scripts/gear/gate.py`, 6 moments a second, blends between moves on the woman): passes for both bodies. 32 places on her and 30 on him cut deeper than 6 mm; each was looked at and is listed with its reason in `necromancer/reviewed.json`. It now also asks of a closed glove that every finger lies on its own finger of the body, within 4.5 mm: his first gloves stood up to 33 mm off, and so do the Gladiator's on the man (30 mm), which are left as they are here.
 - **Films** of the native client: both bodies running, in a strafe, ahead and to a side, and jumping; the woman also backpedaling, back and to a side, and casting. Starting to run, landing and coming to rest show no jump of the cloth.
 
 ## Known faults
 
+- **Her index fingertips** are grown into her middle fingers on both hands. It is the bare body's own mesh; every closed glove shows it.
 - **The scythe in the hand goes through the skirt** at the right side, with the lower end of its shaft, standing and in most gaits. Fifteen other angles and a grip up to 35 cm lower do not keep it out, and cloth that gives way to the shaft made the hem swing wildly. Changing it means changing how the scythe is held. In the heavy attack the shaft also brushes the circlet, and in the right strafe her boot kicks the shaft on her back, as it does without armor.
 - In the deepest squat of a landing the thigh cuts the coat at the hip, black in black; the coat spreads beside the raised knee and a hand goes through it, for about a third of a second.
 - A kicked leg flings the rear corner of one half out level for a few frames a stride; seen from its edge it looks like a ribbon.
