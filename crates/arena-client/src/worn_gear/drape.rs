@@ -709,7 +709,8 @@ mod tests {
             net.step(pelvis, &legs, STEP, Vec3::ZERO, Vec3::ZERO);
         }
         let front = &net.points[3 * net.rows..][..net.rows];
-        assert!(front[2].y - front[3].y > 0.12, "hanging: {front:?}");
+        // Thrown over the thigh, its first length would lean forward.
+        assert!(front[0].y - front[1].y > 0.2, "hanging: {front:?}");
         assert!(front[3].x < 0.0, "on its own side: {front:?}");
     }
 
