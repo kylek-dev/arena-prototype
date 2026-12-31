@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 
 c.PIECES = "seacoat seatrousers seaboots mailcoat seabelt armguards seagloves circlet shellguards".split()
 # what lies over what, by the start of a part's name; the first that fits counts
-c.ORDER = [("shellguards:arm_strap", 2), ("shellguards:dome", 9), ("shellguards:plate_1", 8.5), ("shellguards:", 8), ("seabelt:tail", 7), ("seabelt:", 6),
+c.ORDER = [("shellguards:arm_strap", 2), ("shellguards:dome", 9), ("shellguards:plate_1", 8.5), ("shellguards:", 8), ("seabelt:", 6),
            ("mailcoat:clasp", 5), ("mailcoat:mail", 3), ("mailcoat:", 4), ("seacoat:pennant", 2.5), ("seacoat:skirt", 2), ("seacoat:", 1),
            ("armguards:cuff", 3), ("armguards:", 4), ("seagloves:", 2), ("seatrousers:trousers", 1), ("seatrousers:knee_strap", 2), ("seatrousers:", 3),
            ("seaboots:foot", 1.5), ("seaboots:", 2), ("circlet:", 9)]

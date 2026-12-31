@@ -4,6 +4,7 @@ from tide import *
 
 import marks
 from pauldrons import arm_strap, d
+from scipy.spatial import cKDTree
 from tunic import STRAP
 
 HIDES = {}
@@ -31,8 +32,12 @@ class Shells(d.Form):
     RISE = (0, .66, 1.24)
 
     def surface(self, sig, t, pad=0.0):
-        """Drawn in behind, most at the neck and at the lower corner: the staff on her back passes there."""
+        """Drawn in behind, most at the neck and at the lower corner: the staff on her back passes there. In front the ends
+        stand off her breast: they lay in the mail. Behind they stand farther out: her shoulder blades rise when she reaches
+        forward."""
         p = super().surface(sig, t, pad)
+        p = p + smooth(np.broadcast_to(t, p.shape[:-1]), .45, 1)[..., None] * [.0080, -.0120, 0]
+        p = p + smooth(-np.broadcast_to(t, p.shape[:-1]), .45, 1)[..., None] * [.0120, .0060, 0]
         y, z = p[..., 1], p[..., 2]
         g = smooth(y, .025, .115)
         low = np.maximum(smooth(z, 1.45, 1.51), .75 * smooth(z, 1.40, 1.36))
@@ -74,6 +79,20 @@ def ribbed(sh, ribs=9, high=.0042):
     return q
 
 
+def with_upper(s):
+    """How much of a plate goes with the one above it, by its rows: its covered edge wholly, its free edge not at all. So its top
+    can neither come up through what covers it nor slide out from under it."""
+    return smooth(np.asarray(s, float), .80, .05)
+
+
+def slid(part, i):
+    """Plate `i` (0 the first below the dome), carried so."""
+    s, t = [x.ravel() for x in np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 90))]
+    g = with_upper(s[cKDTree(FORM.plates[i].at(s, t)).query(part.v)[1]])
+    part.carry = {PLATES[i]: g, PLATES[i + 1]: 1 - g}
+    return part
+
+
 WIDE = 1.20                                                  # the shell reaches round to the front and the back
 
 
@@ -112,15 +131,52 @@ def metal(dense):
     for i, sh in enumerate(FORM.plates):
         sh = ribbed(sh)
         one(f"plate_{i + 1}", sh, np.array([0, sh.lap, .62, 1.]), sh.cols, np.array([0, 1.]), ("back", "bottom", "front"), PLATES[i + 1], (sh.lap * .75, 1))
+        if not dense:
+            for p in out[-2:]:
+                slid(p, i)
     return out
 
 
 def parts(dense, b):
     out = metal(dense) + [arm_strap(b, "arm_strap", STRAP, dense)]
     out[-1].mat = EDGE
-    j, e = b.rest["upperarm_l"], b.rest["lowerarm_l"]          # close on the arm: the lowest plate swings over it
-    x = (e - j) / np.linalg.norm(e - j)
-    v = out[-1].v - j
-    r = v - (v @ x)[:, None] * x
-    out[-1].v = out[-1].v - r / np.linalg.norm(r, axis=1)[:, None] * (.0050 + .0045 * smooth(out[-1].v[:, 1], .05, .10))[:, None]
+    out[-1].v = on_sleeve(out[-1].v, b)
+    if not dense:                                                # and it bends with the sleeve
+        import seacoat
+        c = seacoat.parts(False, b)[0]
+        d_, i = cKDTree(c.v).query(out[-1].v, k=4)
+        w = 1 / (d_ + .002)
+        w /= w.sum(1, keepdims=True)
+        out[-1].carry = {n: (np.asarray(x)[i] * w).sum(1) for n, x in c.carry.items() if np.max(np.asarray(x)[i]) > .004}
     return out + mirrored(out)
+
+
+def on_sleeve(v, b, proud=.0036):
+    """The strap laid on the sleeve, which is drawn in under the plates: at one height off the arm it stood in the last plate."""
+    import seacoat
+    j, e = b.rest["upperarm_l"], b.rest["lowerarm_l"]
+    x = (e - j) / np.linalg.norm(e - j)
+    y = np.cross(x, [0, 1., 0]); y /= np.linalg.norm(y)
+    z = np.cross(x, y)
+
+    def polar(p):
+        q = p - j
+        return q @ x, np.arctan2(q @ z, q @ y), np.hypot(q @ y, q @ z)
+    c = seacoat.parts(False, b)[0]                               # the game's own sleeve, its quads filled with points
+    q = c.v[c.f[(c.v[c.f][:, :, 0].min(1) > .16)]]
+    i, k_ = [g.ravel()[None, :, None] for g in np.meshgrid(np.linspace(0, 1, 9), np.linspace(0, 1, 9))]
+    q = ((q[:, :1] * (1 - i) + q[:, 1:2] * i) * (1 - k_) + (q[:, 3:4] * (1 - i) + q[:, 2:3] * i) * k_).reshape(-1, 3)
+    h, a, r = polar(q)
+    ok = (h > .115) & (h < .170) & (r < .095)
+    bins = 90                                                    # the highest place across the strap's width, all the way round
+    n = ((a[ok] + np.pi) / (2 * np.pi) * bins).astype(int) % bins
+    top = np.array([r[ok][n == m].max() for m in range(bins)])
+    top = np.maximum.reduce([np.roll(top, m) for m in (-1, 0, 1)])
+    top = np.mean([np.roll(top, m) for m in (-1, 0, 1)], 0)
+    mid = (np.arange(bins) + .5) / bins * 2 * np.pi - np.pi
+    _, a0, r0 = polar(arm_strap(b, "arm_strap", STRAP, False).v)
+    o = np.argsort(a0)
+    high = np.array([r0[np.abs((a0 - t + np.pi) % (2 * np.pi) - np.pi) < .12].max() for t in a0[o]])
+    h, a, r = polar(v)
+    new = np.interp(a, mid, top, period=2 * np.pi) + proud + r - np.interp(a, a0[o], high, period=2 * np.pi)
+    return j + h[:, None] * x + (np.cos(a) * new)[:, None] * y + (np.sin(a) * new)[:, None] * z

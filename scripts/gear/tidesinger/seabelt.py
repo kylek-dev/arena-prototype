@@ -1,5 +1,5 @@
-"""The belt: one wide near-black strap, level at the waist, with a round bronze buckle; its own end is tucked behind itself
-and hangs a hand long, tipped in bronze. Nothing else is on it."""
+"""The belt: one wide near-black strap, level at the waist, with a round bronze buckle; its own end lies flat
+on it under one keeper. Nothing hangs from it."""
 from tide import *
 
 HIDES = {}
@@ -23,10 +23,10 @@ def parts(dense, b):
     ring = lambda x: np.c_[2 * np.pi * np.asarray(x, float) * w.R, np.full(np.shape(x), GRIP)]
     out = [ribbon("belt", w, ring, HIGH, dense, DARK, lambda x, y: face(2 * np.pi * x * w.R, GRIP + y * HIGH / 2), thick=.0040, low=44, across=4, closed=True, pieces=3, relief=strap_relief)]
     X = lambda x, z: float(w.by_x(x, z))
-    # the end, back through the buckle and laid over to her left, where it is folded down behind the belt
-    q = [(X(.030, GRIP), GRIP - .026), (X(.100, GRIP), GRIP - .036), (X(.122, GRIP), GRIP - .012), (X(.104, GRIP), GRIP + .026), (X(.030, GRIP), GRIP + .026)]
+    # the end, back through the buckle and laid flat along the belt to her left, under a keeper
+    q = [(X(.030, GRIP), GRIP - .0245), (X(.108, GRIP), GRIP - .0245), (X(.121, GRIP), GRIP), (X(.108, GRIP), GRIP + .0245), (X(.030, GRIP), GRIP + .0245)]
     out.append(panel("belt_over", w, q, dense, DARK, lambda u, v: face(u, v) + .0046, thick=.0040, r=.005, step=.024))
-    q = [(X(.070, GRIP), GRIP - .030), (X(.094, GRIP), GRIP - .034), (X(.100, GRIP), GRIP + .036), (X(.076, GRIP), GRIP + .038)]
+    q = [(X(.072, GRIP), GRIP - .0325), (X(.089, GRIP), GRIP - .0325), (X(.089, GRIP), GRIP + .0325), (X(.072, GRIP), GRIP + .0325)]
     out.append(panel("belt_loop", w, q, dense, DARK, lambda u, v: face(u, v) + .0092, thick=.0040, r=.004, step=.024))
     # the buckle
     a = np.linspace(0, 2 * np.pi, 160 if dense else 24, endpoint=False)
@@ -44,16 +44,4 @@ def parts(dense, b):
     out.append(k.tube("buckle_pin", P + O * np.interp(x, [-.047, -.030, .004], [.0040, .0046, -.0030])[:, None], O, (.0032, .0028), FITTING, sides=16 if dense else 5, relief=marks.iron_relief if dense else None))
     for p in out:
         rigid(p, "pelvis")
-    # the end hangs over the coat
-    import seacoat
-    z = np.linspace(GRIP - .024, .908, 14)
-    x = np.interp(z, [.908, GRIP], [.054, .074])
-    u = f.by_x(x, z)
-    off = lambda x_, y_: seacoat.hangs(0, np.interp(x_, [0, 1], [z[0], z[-1]])) + .0062 + .0060 * smooth(x_, .30, .0)
-    tail = [ribbon("tail", f, np.c_[u, z], .044, dense, DARK, off, thick=.0036, low=9, across=2, pieces=1)]
-    e = lambda x_: np.interp(x_, z[::-1], u[::-1])
-    q = [(e(.924) - .0235, .930), (e(.924) - .0235, .912), (e(.90), .893), (e(.924) + .0235, .912), (e(.924) + .0235, .930)]
-    tail.append(panel("tail_tip", f, q, dense, FITTING, lambda u_, v: seacoat.hangs(u_, v) + .0082, thick=.0070, r=.003, step=.02, relief=__import__("reliefs").blows(95, 2)))
-    for p in [] if dense else tail:
-        p.carry = drape(p.v, middle=True)
-    return out + tail
+    return out

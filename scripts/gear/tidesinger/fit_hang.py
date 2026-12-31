@@ -11,12 +11,12 @@ import sys
 
 import tide
 import numpy as np
-from kitpose import B2G, Kit
+from kitpose import B2G
+from played import Kit
 from scipy.optimize import minimize
 from scipy.spatial import cKDTree
 
 PIVOT = np.array([0, .9706, -.0671])
-SKIP = ("pairs/", "weapons/", "runs/Dagger", "stances/Dagger_")
 MARGIN = .008
 MOST = 1.05       # a panel lies on the raised thigh: more, and a deep landing throws it over the belt
 OVER = 4.         # what swinging out for nothing costs beside a leg that comes through (8)
@@ -49,7 +49,7 @@ def needs(root):
         face[n] = cKDTree(np.c_[v[:, 0], r]), s, 0 if n == "hang_f" else .035
     rows = []
     for c in kit.clips:
-        if c.startswith(SKIP) or c.endswith("_Upper"):
+        if c.endswith("_Upper"):
             continue
         for t in kit.frames(c, 4 if kit.clips[c][1] > 5 else 15):
             now = kit.local(c, t)
