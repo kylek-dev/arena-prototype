@@ -221,6 +221,33 @@ pause_ms = 120
 "victors-draught/release-1" = { length_ms = 1174 }
 "unchained/release-1" = { length_ms = 985 }
 "champions-challenge/hit-1" = { length_ms = 877 }
+"lilting-rill/hit-1" = { length_ms = 749 }
+"mounting-swell/hit-2" = { length_ms = 1464 }
+"brimwater/release-1" = { length_ms = 1554 }
+"floodtide-canticle/charge-1" = { length_ms = 3990 }
+"breakwater-veil/release-1" = { length_ms = 1253 }
+"drawn-ashore/release-1" = { length_ms = 1560 }
+"saltlash/hit-3" = { length_ms = 530 }
+"drowned-note/hit-3" = { length_ms = 788 }
+"sunken-bell/hit-3" = { length_ms = 2363 }
+"shoalsleep-air/charge-2" = { length_ms = 1670 }
+"shoalsleep-air/aura-start-2" = { length_ms = 1680 }
+"saltmouth/hit-2" = { length_ms = 756 }
+"dragging-eddy/ground-open-3" = { length_ms = 1760 }
+"dragging-eddy/ground-end-3" = { length_ms = 1464 }
+"spindrift-ring/release-3" = { length_ms = 1480 }
+"rolling-breaker/charge-1" = { length_ms = 1470 }
+"rolling-breaker/release-1" = { length_ms = 1853 }
+"sink-beneath/release-1" = { length_ms = 1378 }
+"sink-beneath/aura-end-1" = { length_ms = 1069 }
+"nacre-mantle/release-1" = { length_ms = 963 }
+"freshet/hit-1" = { length_ms = 880 }
+"wavecrest-glide/release-1" = { length_ms = 748 }
+"flowing-stride/release-3" = { length_ms = 867 }
+"clearwater-rinse/hit-3" = { length_ms = 866 }
+"clearing-refrain/release-1" = { length_ms = 1423 }
+"hollow-of-the-wave/release-3" = { length_ms = 2040 }
+"hollow-of-the-wave/aura-end-3" = { length_ms = 1256 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1487,4 +1514,269 @@ priority = 35
 voices = 3
 layers = [
   { sounds = ["champions-challenge/hit-1"], gain = 0.63, pitch = 0.04, volume_db = 0.5 },
+]
+
+# lilting-rill, version 1 (chosen by measurement, not yet heard by the user).
+[spells.lilting_rill.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["lilting-rill/hit-1"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+# mounting-swell, version 2 (chosen by measurement, not yet heard by the user).
+[spells.mounting_swell.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["mounting-swell/hit-2"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+]
+
+# brimwater, version 1 (chosen by measurement, not yet heard by the user).
+[spells.brimwater.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["brimwater/release-1"], gain = 0.47, pitch = 0.04, volume_db = 0.5 },
+]
+
+# floodtide-canticle, version 1 (chosen by measurement, not yet heard by the user).
+[spells.floodtide_canticle.charge]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["floodtide-canticle/charge-1"], gain = 0.88, volume_db = 0.5 },
+]
+
+# breakwater-veil, version 1 (chosen by measurement, not yet heard by the user).
+[spells.breakwater_veil.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["breakwater-veil/release-1"], gain = 0.36, pitch = 0.04, volume_db = 0.5 },
+]
+
+# drawn-ashore, version 1 (chosen by measurement, not yet heard by the user).
+[spells.drawn_ashore.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["drawn-ashore/release-1"], gain = 0.66, pitch = 0.03, volume_db = 0.5 },
+]
+
+# saltlash, version 3 (chosen by measurement, not yet heard by the user).
+[spells.saltlash.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["saltlash/hit-3"], gain = 0.30, pitch = 0.05, volume_db = 0.5 },
+]
+
+# drowned-note, version 3 (chosen by measurement, not yet heard by the user).
+[spells.drowned_note.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["drowned-note/hit-3"], gain = 0.69, pitch = 0.04, volume_db = 0.5 },
+]
+
+# sunken-bell, version 3 (chosen by measurement, not yet heard by the user).
+[spells.sunken_bell.hit]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["sunken-bell/hit-3"], gain = 1.07, pitch = 0.03, volume_db = 0.5 },
+]
+
+# shoalsleep-air, version 2 (chosen by measurement, not yet heard by the user).
+[spells.shoalsleep_air.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["shoalsleep-air/charge-2"], gain = 0.52, volume_db = 0.5 },
+]
+
+[spells.shoalsleep_air.aura_start]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["shoalsleep-air/aura-start-2"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
+]
+
+# saltmouth, version 2 (chosen by measurement, not yet heard by the user).
+[spells.saltmouth.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["saltmouth/hit-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
+]
+
+# dragging-eddy, version 3 (chosen by measurement, not yet heard by the user).
+[spells.dragging_eddy.ground_open]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["dragging-eddy/ground-open-3"], gain = 0.48, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.dragging_eddy.ground_end]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["dragging-eddy/ground-end-3"], gain = 0.77, pitch = 0.03, volume_db = 0.5 },
+]
+
+# spindrift-ring, version 3 (chosen by measurement, not yet heard by the user).
+[spells.spindrift_ring.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["spindrift-ring/release-3"], gain = 0.61, pitch = 0.03, volume_db = 0.5 },
+]
+
+# rolling-breaker, version 1 (chosen by measurement, not yet heard by the user).
+[spells.rolling_breaker.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["rolling-breaker/charge-1"], gain = 0.25, volume_db = 0.5 },
+]
+
+[spells.rolling_breaker.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["rolling-breaker/release-1"], gain = 0.82, pitch = 0.03, volume_db = 0.5 },
+]
+
+# sink-beneath, version 1 (chosen by measurement, not yet heard by the user).
+[spells.sink_beneath.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["sink-beneath/release-1"], gain = 0.51, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.sink_beneath.aura_end]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["sink-beneath/aura-end-1"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
+]
+
+# nacre-mantle, version 1 (chosen by measurement, not yet heard by the user).
+[spells.nacre_mantle.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["nacre-mantle/release-1"], gain = 0.67, pitch = 0.04, volume_db = 0.5 },
+]
+
+# freshet, version 1 (chosen by measurement, not yet heard by the user).
+[spells.freshet.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["freshet/hit-1"], gain = 0.50, pitch = 0.04, volume_db = 0.5 },
+]
+
+# wavecrest-glide, version 1 (chosen by measurement, not yet heard by the user).
+[spells.wavecrest_glide.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["wavecrest-glide/release-1"], gain = 0.57, pitch = 0.04, volume_db = 0.5 },
+]
+
+# flowing-stride, version 3 (chosen by measurement, not yet heard by the user).
+[spells.flowing_stride.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["flowing-stride/release-3"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+# clearwater-rinse, version 3 (chosen by measurement, not yet heard by the user).
+[spells.clearwater_rinse.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["clearwater-rinse/hit-3"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
+]
+
+# clearing-refrain, version 1 (chosen by measurement, not yet heard by the user).
+[spells.clearing_refrain.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["clearing-refrain/release-1"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+]
+
+# hollow-of-the-wave, version 3 (chosen by measurement, not yet heard by the user).
+[spells.hollow_of_the_wave.release]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["hollow-of-the-wave/release-3"], gain = 0.78, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.hollow_of_the_wave.aura_end]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["hollow-of-the-wave/aura-end-3"], gain = 0.74, pitch = 0.04, volume_db = 0.5 },
 ]

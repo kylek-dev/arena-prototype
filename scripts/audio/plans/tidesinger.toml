@@ -1,0 +1,281 @@
+# The Tidesinger's sounds (spell-sounds skill). What its spells share is heavy
+# cold water: a mass that moves, breaks and drains away over stone, salt and
+# grit in it, close and dry of echo. No bubbling, no tinkling, no splash of a
+# fountain. The heals are the quietest and roundest; what harms has a hard
+# front. A low voice without words lies far under three of them (Floodtide
+# Canticle, Shoalsleep Air, Clearing Refrain), and one drowned bell is struck,
+# by Sunken Bell. Frames are of films that begin 0.5 s in.
+budget = 1500  # aim 1,300; the lead is told before more (its cap: 2,500)
+
+# Pressed the most of all: small, round and quick.
+[spells.lilting_rill.hit]
+weight = "small"
+seconds = 0.8
+frame = 16
+prompts = [
+  "A thin rope of cold water winds quickly round a body and settles: one soft wet rush, round and gentle, gone in half a second.",
+  "One handful of sea water poured over a shoulder, soft and close, immediate, running off in half a second.",
+  "A small smooth wash of water over wet stone, a warm breath in it, immediate, short and quiet.",
+]
+
+[spells.mounting_swell.hit]
+weight = "medium"
+seconds = 1.5
+frame = 76
+prompts = [
+  "One heavy swell of water lifts and folds over a body, immediate, round and full, then runs away over stones.",
+  "A thick wave closes softly round someone, one deep wet embrace, immediate, then drains off with a sigh.",
+  "A big slow surge of sea water, immediate soft weight, no crash, then a thin runoff over cobbles.",
+]
+
+[spells.brimwater.release]
+weight = "medium"
+seconds = 1.6
+frame = 91
+prompts = [
+  "Shallow water over a wide floor leaps up all at once, one broad soft burst, immediate, then falls back and seeps away.",
+  "A whole pool heaves once from below, immediate wide wet thump, spray falling back like short rain.",
+  "One broad surge of water boiling up round many legs, immediate, full, then draining into cracks.",
+]
+
+[spells.floodtide_canticle.charge]
+weight = "heavy"
+seconds = 4.0
+frame = 136
+prompts = [
+  "A flood rising in a stone hall for four seconds, heavy water turning in a circle, a low wordless male choir hum far under it, growing.",
+  "Great slow waves gathering for four seconds, each larger, with one deep human breath-like hum below them, swelling.",
+  "The sea climbing a wall for four seconds, thick churning water, a dark wordless murmur inside it, rising to its height.",
+]
+
+[spells.breakwater_veil.release]
+weight = "medium"
+seconds = 1.3
+frame = 16
+prompts = [
+  "A thick wall of water stands up out of the floor, immediate heavy rush upward, then holds with a low churning.",
+  "A wave strikes a harbor wall and stays there: one dense wet slam, short spray, then a close soft roar.",
+  "Heavy water thrown up in a ring, immediate broad surge, settling at once into slow slapping.",
+]
+
+[spells.drawn_ashore.release]
+weight = "heavy"
+seconds = 1.7
+frame = 16
+prompts = [
+  "A big wave snatches someone up and carries them in: immediate heavy rush racing closer, then it breaks round and drains away.",
+  "One powerful undertow turned forward, thick fast water dragging over stone, ending in a soft heavy wash.",
+  "A long wave rushing up a pebble beach at once, weight and gravel in it, spreading out and sucking back.",
+]
+
+[spells.saltlash.hit]
+physical = true
+weight = "small"
+seconds = 0.7
+frame = 23
+prompts = [
+  "A hard lash of sea water slaps bare skin, one flat wet smack, a few drops and a grain of salt after.",
+  "A soaked heavy rope hits a chest, immediate wet slap with grit in it, dead.",
+  "One bucket of brine thrown hard against a body, dense short smack, drops falling.",
+]
+
+[spells.drowned_note.hit]
+weight = "medium"
+seconds = 0.8
+frame = 16
+prompts = [
+  "A shout cut off by water: one hard gulp of sea rammed into a throat, choked at once, a short wet cough of foam.",
+  "One blunt pulse through shallow water, drops jumping, ending in a smothered wet choke.",
+  "A sudden pressure thump under water, immediate and dull, then a strangled splutter, over.",
+]
+
+# The one bell of the class, its own: not the arena's.
+[spells.sunken_bell.hit]
+weight = "heavy"
+seconds = 2.4
+frame = 16
+prompts = [
+  "A huge cracked bronze bell struck once deep under water, dull and dark, its tone smothered at once by heavy water pouring down.",
+  "One giant drowned bell drops over someone: an immediate thick muffled toll, no bright ring, seawater crashing inside it.",
+  "A corroded ship's bell hit with a wooden beam below the surface, one deep blunt boom sinking away in murky water.",
+]
+
+[spells.shoalsleep_air.charge]
+weight = "small"
+seconds = 1.7
+frame = 67
+prompts = [
+  "Slow sea fog breathing in over calm water for one and a half seconds, a soft wordless low hum in it, thickening.",
+  "A long quiet tide drawing nearer for one and a half seconds, hushed, with a deep sleepy murmur inside.",
+  "Calm water rocking against a hull for one and a half seconds, slower and heavier, a faint humming breath.",
+]
+
+[spells.shoalsleep_air.aura_start]
+weight = "medium"
+seconds = 1.7
+frame = 67
+prompts = [
+  "One soft heavy sigh of fog and slow water settling over someone, sinking lower, everything muffled.",
+  "Thick mist closes softly, a low drowsy breath and one slow wave underneath, fading down.",
+  "A hushed wave rolls over and does not break, a dark sleepy exhale, going quiet.",
+]
+
+[spells.saltmouth.hit]
+weight = "medium"
+seconds = 0.9
+frame = 16
+prompts = [
+  "A heavy wet handful of coarse salt pressed over a mouth: one soft thick thump, a short muffled breath, then stillness.",
+  "One dull damp blow of packed wet sand on skin, immediate, round, then a small slow crunch as it sets hard.",
+  "A voice smothered at once by a thick wet weight, one deep soft slap and a faint grain of salt settling.",
+]
+
+[spells.dragging_eddy.ground_open]
+weight = "heavy"
+seconds = 1.8
+frame = 16
+prompts = [
+  "A stone floor gives way to a whirlpool: immediate deep gulp, thick water starts to turn, dragging grit round and down.",
+  "One heavy suck of water opening in the ground, then a broad churning swirl with sand in it.",
+  "A great drain torn open under the sea, immediate hollow rush, water wheeling round it, coarse and dark.",
+]
+
+[spells.dragging_eddy.ground_end]
+weight = "heavy"
+seconds = 1.5
+frame = 196
+prompts = [
+  "A whirlpool shuts: everything is dragged inward faster and swallowed in one heavy gulp, then a spout slaps down.",
+  "Water races to its middle and is gulped away, one thick closing suck and a dull wet boom.",
+  "The last of a great drain, a rushing spiral pulled tight and one deep swallow, drops falling.",
+]
+
+[spells.spindrift_ring.release]
+weight = "heavy"
+seconds = 1.5
+frame = 16
+prompts = [
+  "A wall of spray bursts outward all round: immediate hard wet blast, foam and shingle tearing away, then falling drops.",
+  "One explosive wave thrown out in every direction, a dense crash with gravel in it, quickly gone.",
+  "Heavy surf hits rock and flies apart, immediate, wide and rough, a short rain of spray after.",
+]
+
+[spells.rolling_breaker.charge]
+weight = "small"
+seconds = 1.5
+frame = 61
+prompts = [
+  "A big wave drawing itself up for one and a half seconds, shingle sucked back under it, rising.",
+  "Undertow dragging pebbles for one and a half seconds, thicker and faster, a wave standing up.",
+  "Heavy water heaping higher for one and a half seconds, a growing dark rush.",
+]
+
+[spells.rolling_breaker.release]
+weight = "heavy"
+seconds = 1.9
+frame = 61
+prompts = [
+  "One huge breaker rolls forward and smashes on a body: immediate weight, a deep crash of water, then a long wash.",
+  "A tall wave falls over at once with a thick thundering slam, racing on over stone, hissing out.",
+  "Tons of sea water break on a stone floor, immediate dense crash, rolling away in foam and gravel.",
+]
+
+[spells.sink_beneath.release]
+weight = "medium"
+seconds = 1.5
+frame = 16
+prompts = [
+  "A body melts down into dark water, one smooth heavy plunge, immediate, then all sound closes over, muffled.",
+  "Someone sinks through a floor turned to sea, a thick soft gulp, the surface shutting above.",
+  "One deep slow dive, immediate rush past the ears, fading into dull underwater hush.",
+]
+
+[spells.sink_beneath.aura_end]
+weight = "medium"
+seconds = 1.1
+frame = 136
+prompts = [
+  "Someone rises out of deep water, one heavy surge breaking the surface, streams running off cloth onto stone.",
+  "A body heaves up through dark water, immediate wet rush, then dripping.",
+  "The surface opens and water pours off a cloak, round and full, short.",
+]
+
+[spells.nacre_mantle.release]
+weight = "medium"
+seconds = 1.0
+frame = 16
+prompts = [
+  "Thick oyster shells close over a body one on another: three dense dull clacks and a grinding fit, short.",
+  "Heavy plates of shell slide shut with wet grit between them, immediate, tight and stony.",
+  "A giant clam snaps slowly closed, one solid chalky clunk, a scrape of shell.",
+]
+
+[spells.freshet.hit]
+weight = "medium"
+seconds = 0.9
+frame = 16
+prompts = [
+  "Jets of cold water burst up out of the ground beside someone, immediate, full and fresh, falling back at once.",
+  "One sudden spring breaking through stone, a round rushing gush, short.",
+  "A sharp upward surge of water with a gasp of cold air in it, immediate, gone in under a second.",
+]
+
+[spells.wavecrest_glide.release]
+weight = "medium"
+seconds = 0.9
+frame = 16
+prompts = [
+  "A wave carries someone fast over stone, immediate sliding rush of foam, passing by and away.",
+  "One quick surf ride, thick water hissing under feet, racing past in half a second.",
+  "A fast low swell shooting forward, immediate smooth roar, tapering off.",
+]
+
+[spells.flowing_stride.release]
+weight = "small"
+seconds = 1.0
+frame = 16
+prompts = [
+  "Quick water swirls round ankles and pulls free, a light rushing surge forward, short.",
+  "Feet break loose from mud and splash away in a fast shallow stream, immediate, light.",
+  "One slick rush of shallow water running ahead over stone, soft, half a second.",
+]
+
+[spells.clearwater_rinse.hit]
+weight = "small"
+seconds = 0.9
+frame = 16
+prompts = [
+  "A bucket of cold water emptied over someone's head, one clean heavy pour, immediate, running off.",
+  "One short sheet of water washes grime off skin, round and full, dripping after.",
+  "Water dropped from above onto a body and stone, immediate wet weight, quickly drained.",
+]
+
+[spells.clearing_refrain.release]
+weight = "medium"
+seconds = 1.5
+frame = 16
+prompts = [
+  "A short hard squall of rain sweeps over several people at once, immediate, dense, with one low wordless hum, then drips.",
+  "One gust of sea rain falls on stone and cloth, wide and full, stops as suddenly, a soft low voice fading under it.",
+  "A sheet of rain dropped at once over a courtyard, a warm dark murmur beneath, over in a second.",
+]
+
+[spells.hollow_of_the_wave.release]
+weight = "finisher"
+seconds = 2.1
+frame = 16
+prompts = [
+  "A giant wave rears up beside someone and curls overhead but never falls: immediate vast rush upward, then a deep hollow roar held like inside a sea cave.",
+  "One enormous swell lifts and arches over, thick and dark, immediate, then the muffled hush inside the tube of a wave.",
+  "Tons of water climb at once and hang there, a huge rising surge that turns hollow and low.",
+]
+
+[spells.hollow_of_the_wave.aura_end]
+weight = "medium"
+seconds = 1.3
+frame = 197
+prompts = [
+  "A great hanging wave at last falls round someone, one heavy round crash, water running away on all sides.",
+  "Tons of water let go and drop on stone, broad and deep, then a long drain.",
+  "A tall wave slumps down, immediate thick thud of water, foam hissing out.",
+]
