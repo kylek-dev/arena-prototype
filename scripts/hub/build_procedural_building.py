@@ -2524,6 +2524,10 @@ def build(model_id, spec):
         # space: x right, z toward the front.
         **({"plan": gltf_plan(plan)} if plan is not None else {}),
     }
+    sys.path.insert(0, str(Path(__file__).parent))
+    import solid_parts
+    # Drawn one-sided (ADR 0229).
+    entry["oneSided"] = solid_parts.solid(OUT / f"{model_id}.glb")
     manifest_path = OUT / "models.json"
     manifest = json.loads(manifest_path.read_text())
     manifest[model_id] = entry

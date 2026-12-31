@@ -94,6 +94,9 @@ pub(crate) struct Manifest {
     /// collision plan (`plan.solids`, ADR 0081); street furniture has none.
     /// A model without a plan meets the camera as its whole size.
     solids: Vec<Option<Vec<[Vec3; 2]>>>,
+    /// The materials of each model's solid parts, whose faces nobody sees
+    /// from behind (`scripts/hub/solid_parts.py`, ADR 0229).
+    one_sided: Vec<Vec<String>>,
 }
 
 pub(crate) static MANIFEST: Data<Manifest> =
@@ -102,6 +105,8 @@ pub(crate) static MANIFEST: Data<Manifest> =
         struct Entry {
             size: [f32; 3],
             front: Option<f32>,
+            #[serde(default, rename = "oneSided")]
+            one_sided: Vec<String>,
             #[serde(default)]
             plan: Plan,
         }
@@ -120,12 +125,14 @@ pub(crate) static MANIFEST: Data<Manifest> =
             sizes: Vec::new(),
             fronts: Vec::new(),
             solids: Vec::new(),
+            one_sided: Vec::new(),
         };
         for (id, entry) in file {
             let entry: Entry =
                 serde_json::from_value(entry).map_err(|error| format!("`{id}`: {error}"))?;
             manifest.sizes.push(entry.size.into());
             manifest.fronts.push(entry.front);
+            manifest.one_sided.push(entry.one_sided);
             manifest.solids.push(entry.plan.solids.map(|solids| {
                 let boxes = solids.into_iter();
                 boxes
@@ -355,6 +362,39 @@ fn limit_draw_reach(
     for entity in children.iter_descendants(ready.entity) {
         if meshes.contains(entity) {
             commands.entity(entity).insert(range.clone());
+        }
+    }
+}
+
+/// Draws a model's solid parts one-sided, as it spawns. Their files say
+/// two-sided, which drew every wall's inside too: hidden, but shaded wherever
+/// it came before the outside (ADR 0229).
+fn close_solids(
+    ready: On<bevy::world_serialization::WorldInstanceReady>,
+    placed: Query<&HubModel>,
+    children: Query<&Children>,
+    parts: Query<(
+        &MeshMaterial3d<StandardMaterial>,
+        &bevy::gltf::GltfMaterialName,
+    )>,
+    materials: Option<ResMut<Assets<StandardMaterial>>>,
+) {
+    let (Ok(&HubModel(model)), Some(mut materials)) = (placed.get(ready.entity), materials) else {
+        return;
+    };
+    let one_sided = &manifest().one_sided[model.0];
+    for part in children.iter_descendants(ready.entity) {
+        let Ok((MeshMaterial3d(material), name)) = parts.get(part) else {
+            continue;
+        };
+        if one_sided.contains(&name.0)
+            && materials
+                .get(material)
+                .is_some_and(|material| material.cull_mode.is_none())
+            && let Some(mut material) = materials.get_mut(material)
+        {
+            material.cull_mode = Some(bevy::render::render_resource::Face::Back);
+            material.double_sided = false;
         }
     }
 }
@@ -901,7 +941,7 @@ fn spawn_plaza(commands: &mut Commands) {
             transform,
             DrawReach(draw_reach(model.size())),
         ));
-        placed.observe(limit_draw_reach);
+        placed.observe(limit_draw_reach).observe(close_solids);
         let station = crate::stations::stations()
             .iter()
             .position(|station| station.model == model && station.transform == transform);
@@ -931,7 +971,8 @@ fn spawn_plaza(commands: &mut Commands) {
                     transform,
                     DrawReach(ALWAYS_REACH),
                 ))
-                .observe(limit_draw_reach);
+                .observe(limit_draw_reach)
+                .observe(close_solids);
         }
     }
 
@@ -1033,6 +1074,52 @@ mod tests {
             materials.get(first[0]).unwrap().base_color,
             shade(Color::srgb(0.5, 0.4, 0.3), HEALING_SHADE)
         );
+    }
+
+    /// Only what the manifest lists is drawn one-sided, and it names
+    /// materials the way the models do.
+    #[test]
+    fn solid_parts_are_drawn_from_outside_only() {
+        use bevy::{gltf::GltfMaterialName, render::render_resource::Face};
+        let (model, solid) = (0..manifest().one_sided.len())
+            .find_map(|model| Some((model, manifest().one_sided[model].first()?.clone())))
+            .expect("a model has solid parts");
+        let mut app = App::new();
+        app.init_resource::<Assets<StandardMaterial>>();
+        let [wall, leaf] = [(); 2].map(|()| {
+            let mut materials = app.world_mut().resource_mut::<Assets<StandardMaterial>>();
+            materials.add(StandardMaterial {
+                cull_mode: None,
+                double_sided: true,
+                ..default()
+            })
+        });
+        let root = app
+            .world_mut()
+            .spawn(HubModel(Model(model)))
+            .with_children(|parent| {
+                parent.spawn((MeshMaterial3d(wall.clone()), GltfMaterialName(solid)));
+                parent.spawn((
+                    MeshMaterial3d(leaf.clone()),
+                    GltfMaterialName("leaf".into()),
+                ));
+            })
+            .observe(close_solids)
+            .id();
+        let instance_id = bevy::world_serialization::WorldInstanceSpawner::default()
+            .spawn(Handle::<WorldAsset>::default());
+        app.world_mut()
+            .trigger(bevy::world_serialization::WorldInstanceReady {
+                entity: root,
+                instance_id,
+            });
+        let materials = app.world().resource::<Assets<StandardMaterial>>();
+        let drawn = |material: &Handle<StandardMaterial>| {
+            let material = materials.get(material).unwrap();
+            (material.cull_mode, material.double_sided)
+        };
+        assert_eq!(drawn(&wall), (Some(Face::Back), false));
+        assert_eq!(drawn(&leaf), (None, true));
     }
 
     #[test]

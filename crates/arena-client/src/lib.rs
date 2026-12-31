@@ -63,6 +63,7 @@ mod prism;
 mod props;
 mod proving;
 mod publish;
+mod quick_shading;
 mod relay_thread;
 mod render_counts;
 mod scene_setup;
@@ -225,6 +226,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
+        .add_plugins(quick_shading::QuickShadingPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
