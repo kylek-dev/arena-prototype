@@ -14,6 +14,8 @@ import kitpose
 from kitpose import G2B, KIT_ID, Kit, accessor, read_glb
 
 PREFIX = "gear:"
+FINGERS = "thumb", "index", "middle", "ring", "pinky"
+OFF_FINGER = .0045        # how far nearly all of a glove's finger may stand off the finger in it
 
 
 class Worn:
@@ -176,6 +178,24 @@ def places(found, reviewed):
     return sorted(out, key=lambda o: -o["deepest_mm"])
 
 
+def fingers(check, body, kit, g):
+    """Every finger of a closed glove lies on its own finger of the body at rest: a glove carried over from another body
+    by the nearest skin mixes neighbors, which no crossing shows. A glove is closed when it hides the hands."""
+    M = kit.skinning(kit.local(), g.followers)
+    v, skin, t = g.at(M), kit.posed("Body_Hands", M)[0], kit.mesh("Body_Hands")[1]
+    j, w = kit.mesh("Body_Hands")[2:4]
+    rides = lambda names, j, w: np.array(names)[j[np.arange(len(j)), w.argmax(1)]]
+    ours, own, far = rides(g.names, g.j, g.w), rides(kit.joints, j, w), {}
+    for finger in FINGERS:
+        for s in "lr":
+            joints = [f"{finger}_02_{s}", f"{finger}_03_{s}"]
+            points, on = v[np.isin(ours, joints)], np.isin(own, joints)
+            bare = tree(skin, t[on[t].all(1)])
+            far[f"{finger}_{s}"] = float(np.quantile([bare.find_nearest(p.tolist())[3] for p in points], .95)) if len(points) else math.inf
+    bad = {n: round(d * 1000, 1) for n, d in far.items() if d > OFF_FINGER}
+    check(f"{body} hands: each finger on its own", not bad, f"at most {max(far.values()) * 1000:.1f} mm off, allowed {OFF_FINGER * 1000:.1f}" + (f": {bad}" if bad else ""))
+
+
 def whole_set(a, budget):
     """A whole set on each body: every file by itself, then, over every clip, what comes out through a layer that covers
     it at rest: the body's skin, or a piece through the piece over it."""
@@ -195,6 +215,8 @@ def whole_set(a, budget):
         r = report["bodies"][body] = {}
         for s, g in worn.items():
             surface(check, f"{body} {s}", g, a, r.setdefault(s, {}), reviewed.get("opened", {}).get(s))
+        if "Body_Hands" in worn["hands"].hides:
+            fingers(check, body, kit, worn["hands"])
         drawn = sum(len(g.shown(SET)) for g in worn.values())
         check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
         hides = {h.partition(" with:")[0] for g in worn.values() for h in g.hides}     # every slot is seen here

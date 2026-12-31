@@ -58,6 +58,7 @@ look at each place it names (`NEW` in its output). Mend what a player can see; w
 clips the class has no ability for, with the reason; the gate prints that it left them out. `opened` allows a piece a number of
 open edges, with the reason: where hidden faces were taken away on purpose. `inside_mm` says how far inside
 the cover's edge the two layers cut each other: a small number is a hem, a large one a hole in the middle of a plate.
+A glove that hides the hands must have each finger on the body's same finger; one carried over by the nearest skin does not.
 Weight cloth under a stiff piece to that piece's joint, as `under` in `nightblade/mantle.py` does, rather than fit shares
 until it stays below.
 
