@@ -60,7 +60,16 @@ Frames and conventions
     shroud      eight torn strips of cloth hanging from y 0 to -1 round a body, gathered
                 over its crown: U
                 across each, the `verdict` layer's torn top their hem
-    wrap        a strip of linen wound three times round a trunk, y 0 to 1
+    wrap        one narrow strip of linen once round a trunk, aslant, its ends crossed and
+                hanging: about 0.2 out, to be worn several times over
+    mantle      bone armor about the middle of a chest: four pairs of broad ribs off the
+                body, a spine, a breastbone, a shoulder blade over each shoulder
+    clutch      two dead hands, no arms, closed on a skull about its middle
+    casket      nine staves of bone shut round a standing body and over its head,
+                2 m at the tallest, light and the body seen between them
+    crown       three dead hands standing round a head, without forearms
+    mire        a field of broken ground, 1 m out to its torn edge: tilted slabs over
+                dark soil, the `rubble` layer's stones and its gaps
     cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
@@ -1024,14 +1033,18 @@ def limb(path, girths, around, uv, place=lambda p: p):
 GRAIN = (0.36, 0.22, 0.24, 0.5)  # the plain middle of the `verdict` layer
 
 
-def dead_hand(rng, bend, splay, place, fine, stout=1.0):
+def dead_hand(rng, bend, splay, place, fine, stout=1.0, stub=False):
     """A forearm out of the ground and a long, knuckled hand on it, 1 m tall;
-    `bend` (degrees) is how far each finger joint closes toward +Z."""
+    `bend` (degrees) is how far each finger joint closes toward +Z. A `stub` has
+    no forearm, only a torn wrist."""
     r = lambda a, b: rng.uniform(a, b)
     sway = r(-0.05, 0.05)
     wrist = Vector((sway, 0.50, 0.0))
     arm = [(-sway, -0.12, -0.05), (0.004, 0.17, -0.045), (0.0, 0.32, -0.03), wrist]
-    parts = [limb(arm, [(0.034 * stout, 0.032 * stout), (0.052 * stout, 0.040 * stout), (0.040 * stout, 0.030 * stout), (0.027 * stout, 0.020 * stout)], 6 if fine else 5, GRAIN, place)]
+    if stub:
+        parts = [limb([wrist - Vector((0.012, 0.14, 0.012)), wrist - Vector((0, 0.07, 0.006)), wrist], [(0.010 * stout, 0.008 * stout), (0.029 * stout, 0.022 * stout), (0.027 * stout, 0.020 * stout)], 5, GRAIN, place)]
+    else:
+        parts = [limb(arm, [(0.034 * stout, 0.032 * stout), (0.052 * stout, 0.040 * stout), (0.040 * stout, 0.030 * stout), (0.027 * stout, 0.020 * stout)], 6 if fine else 5, GRAIN, place)]
     tip = wrist + Vector((0.0, 0.19, 0.035))
     parts.append(limb([wrist - Vector((0, 0.03, 0)), wrist + Vector((0, 0.09, 0.0)), tip], [(0.038 * stout, 0.026 * stout), (0.075 * stout, 0.028 * stout), (0.082 * stout, 0.020 * stout)], 6 if fine else 5, GRAIN, place))
     for k in range(4):
@@ -1146,23 +1159,211 @@ def shroud():
 
 
 def wrap():
-    """One long strip of linen wound three times round a trunk, no turn as wide or as level as the last."""
     rng = random.Random(SEED + 44)
-    turns, steps = 3.1, 44
-    lean = [rng.uniform(-1, 1) for _ in range(6)]
+    steps, turns = 30, 1.12
 
     def pos(i, j):
         t = i / steps
-        theta = TAU * turns * t
-        far = 0.30 + 0.018 * math.sin(2.3 * theta) + 0.02 * t
-        wide = 0.17 + 0.05 * math.sin(theta * 0.71 + 1.0)
-        wide *= min(1.0, 8 * t + 0.3, 8 * (1 - t) + 0.3)
-        mid = 0.08 + 0.84 * t + 0.035 * lean[int(t * 5)] * math.sin(theta)
+        theta = math.pi * 0.86 + TAU * turns * t
         dx, dz = heading(theta)
-        s = j / 2 - 0.5
-        return ((far + 0.012 * (1 - abs(2 * s))) * dx * 1.08, mid + wide * s, far * dz * 0.86)
+        loose = max(0.0, abs(2 * t - 1) - 0.86) / 0.14  # its two ends hang free
+        far = 1.0 + 0.05 * math.sin(3 * theta + 0.6) + 0.10 * t + 0.25 * loose
+        mid = 0.085 * dz + 0.03 * math.sin(theta * 2.3) - 0.10 * loose * loose
+        wide = 0.060 + 0.012 * math.sin(theta * 3.7)
+        return (0.200 * far * dx, mid + wide * (j - 0.5), 0.150 * far * dz)
 
-    return Sheets([Grid(steps, 2, pos, lambda i, j: (0.37 + 0.2 * abs((i % 12) / 6 - 1), 0.25 + 0.2 * j / 2), radial_normal)])
+    return Sheets([Grid(steps, 1, pos, lambda i, j: (0.37 + 0.2 * abs((i % 12) / 6 - 1), 0.25 + 0.12 * j), radial_normal)])
+
+
+def mantle():
+    """Few and large: what a body wears when bones have closed on it."""
+    rng = random.Random(SEED + 45)
+    back = [0.27 - 0.075 * k for k in range(8)]
+    parts = [limb([(0.0, y, 0.250 + 0.022 * (k % 2)) for k, y in enumerate(back)], [(0.058, 0.034) if k % 2 else (0.026, 0.024) for k in range(8)], 5, GRAIN)]
+    for k in range(4):
+        for side in (-1, 1):
+            high = 0.235 - 0.128 * k + rng.uniform(-0.012, 0.012)
+            wide, deep = (0.215, 0.240, 0.238, 0.215)[k], (0.232, 0.262, 0.262, 0.236)[k]
+            end = (158, 160, 146, 112)[k] + rng.uniform(-8, 6) - (58 if (k, side) == (2, 1) else 0)
+            path, girths = [], []
+            for j in range(7):
+                t = j / 6
+                turn = math.radians(8 + (end - 8) * t)
+                drop = 0.10 * t - 0.035 * math.sin(math.pi * t)
+                # Squarer than round, as a chest is: it clears the breast and the back.
+                path.append((side * wide * abs(math.sin(turn)) ** 0.7, high - drop, math.copysign((deep + (0.105 + 0.45 * max(0.0, high - drop) if math.cos(turn) < 0 else 0.0)) * abs(math.cos(turn)) ** 0.7, math.cos(turn))))
+                thick = 0.040 * (0.8 + 0.35 * t) if j < 6 else 0.014
+                girths.append((0.017 if j < 6 else 0.008, thick) if 0 < j else (0.02, 0.024))
+            parts.append(limb(path, girths, 5, GRAIN))
+    # The breastbone: three plates run together, broken off below.
+    parts.append(limb([(0.0, 0.225, -0.390), (0.004, 0.16, -0.420), (0.0, 0.075, -0.400), (0.008, -0.01, -0.352), (0.0, -0.085, -0.322)],
+                      [(0.020, 0.010), (0.070, 0.022), (0.040, 0.020), (0.052, 0.020), (0.012, 0.008)], 6, GRAIN))
+    for side in (-1, 1):
+        # A shoulder blade beaten into a dome over the shoulder, its edge broken.
+        torn = [rng.uniform(-0.10, 0.10) for _ in range(9)]
+        middle = Vector((side * 0.245, 0.185, 0.0))
+        lift = Vector((side * math.sin(0.62), math.cos(0.62), 0.0))
+        cross = Vector((0.0, 0.0, 1.0)).cross(lift)
+
+        def pos(i, j, out=0.0, torn=torn, middle=middle, lift=lift, cross=cross):
+            turn = TAU * (i % 9) / 9
+            fall = (1.32 + torn[i % 9]) * j / 3
+            way = lift * math.cos(fall) + (cross * math.cos(turn) + Vector((0.0, 0.0, 1.0)) * math.sin(turn)) * math.sin(fall)
+            far = 0.150 + out + 0.012 * math.cos(3 * turn) * (j / 3)
+            return tuple(middle + Vector((way.x * far, way.y * far, way.z * far * 1.12)))
+
+        face = lambda p, c, middle=middle: norm(tuple(Vector(p) - middle))
+        weld = lambda i, j: "top" if j == 0 else (i % 9, j)
+        wear = lambda i, j: (0.36 + 0.24 * abs(2 * i / 9 - 1), 0.22 + 0.5 * j / 3)
+        parts.append(Grid(9, 3, pos, wear, face, weld))
+        parts.append(Grid(9, 3, lambda i, j, pos=pos: pos(i, j, -0.02), wear, lambda p, c, face=face: tuple(-Vector(face(p, c))), weld))
+        # Its ridge, a broken spur.
+        parts.append(limb([(side * 0.150, 0.300, 0.03), (side * 0.255, 0.345, 0.035), (side * 0.350, 0.325, 0.04), (side * 0.440, 0.375 if side < 0 else 0.335, 0.05)],
+                          [(0.014, 0.014), (0.030, 0.026), (0.028, 0.024), (0.004, 0.004)], 4, GRAIN))
+    return Sheets(parts)
+
+
+def clutch():
+    """From behind and either side, no two fingers alike; the wrists end in tatters."""
+    rng = random.Random(SEED + 46)
+    parts = []
+    for side, about, tall, tip in ((-1, 104, 0.47, 0.62), (1, 118, 0.44, 0.30)):
+        dx, dz = heading(math.radians(side * about))
+        out = Vector((dx, 0.0, dz))
+        up = (Vector((0.0, math.cos(tip), 0.0)) + Vector((0.0, 0.0, -math.sin(tip)))).normalized()
+        up = (up - out * up.dot(out)).normalized()
+        across = up.cross(-out)
+
+        def place(p, out=out, up=up, across=across, tall=tall):
+            x, y, z = p
+            return out * (0.150 - z * tall) + up * ((y - 0.66) * tall - 0.01) + across * (x * tall)
+
+        parts += dead_hand(rng, 30.0, 17.0, place, False, 1.2, stub=True)
+    return Sheets(parts)
+
+
+def crown():
+    """Three dead hands standing round a head, open to the sky, torn off at the wrist."""
+    rng = random.Random(SEED + 49)
+    parts = []
+    for turn, out, tall, bend in ((28, 0.36, 0.86, 34), (150, 0.40, 1.05, 28), (262, 0.35, 0.72, 44)):
+        dx, dz = heading(math.radians(turn))
+        ax, az = heading(math.radians(turn + 90))
+        lean = rng.uniform(0.12, 0.26)
+
+        def place(p, dx=dx, dz=dz, ax=ax, az=az, out=out, tall=tall, lean=lean):
+            x, y, z = p[0] * tall, (p[1] - 0.36) * tall, p[2] * tall
+            y, z = y * math.cos(lean) - z * math.sin(lean), z * math.cos(lean) + y * math.sin(lean)
+            far = out - z
+            return Vector((dx * far - ax * x, y, dz * far - az * x))
+
+        parts += dead_hand(rng, bend, 17.0, place, False, 1.35, stub=True)
+    return Sheets(parts)
+
+
+def casket():
+    """Nine staves of bone shut round a body, bent in over its head, none like the next."""
+    rng = random.Random(SEED + 48)
+    parts = []
+    for k in range(9):
+        theta = TAU * (k + 0.5 + rng.uniform(-0.16, 0.16)) / 9
+        tall, twist = rng.uniform(1.78, 2.00) - (0.62 if k in (2, 6) else 0.0), rng.uniform(-0.12, 0.12)
+        c, d = math.cos(theta), math.sin(theta)
+
+        def place(p, c=c, d=d):
+            # Built in front (-Z), then turned about the body.
+            x, y, z = p
+            return Vector((x * c - z * d, y, x * d + z * c))
+
+        path, girths = [], []
+        for j in range(6):
+            t = j / 5
+            far = (0.36, 0.45, 0.47, 0.43, 0.30, 0.10)[j] + rng.uniform(-0.02, 0.02)
+            path.append((twist * t + 0.03 * math.sin(5 * t + k), -0.03 + tall * t, -far))
+            # Knuckled: thick at the foot and past the middle, narrow between.
+            girths.append(((0.105, 0.066, 0.078, 0.108, 0.070, 0.012)[j] * rng.uniform(0.88, 1.12), (0.052, 0.036, 0.040, 0.050, 0.034, 0.008)[j]))
+        parts.append(limb(path, girths, 5, GRAIN, place))
+    return Sheets(parts)
+
+
+def mire():
+    """Slabs from uneven cells, each at its own tilt and height, over a bed of soil whose
+    edge no compass drew."""
+    rng = random.Random(SEED + 47)
+    edge = [rng.uniform(-1, 1) for _ in range(5)]
+
+    def reach(theta):
+        return 0.90 + 0.05 * math.sin(3 * theta + edge[0] * 3) + 0.035 * math.sin(7 * theta + edge[1] * 3) + 0.02 * math.sin(13 * theta + edge[2] * 3)
+
+    faces, dark = [], (0.34, 0.47)
+    bitten = [reach(TAU * k / 40) + (0.02 if k % 2 else -0.045) * rng.uniform(0.3, 1.4) for k in range(40)]
+    rim = [(far * math.sin(TAU * k / 40), 0.004, -far * math.cos(TAU * k / 40)) for k, far in enumerate(bitten)]
+    for k in range(40):
+        a, b = rim[k], rim[(k + 1) % 40]
+        faces.append([((0.0, 0.004, 0.0), dark), (b, dark), (a, dark)])
+    # Cells: the points of a shaken grid, each cut by the lines halfway to its neighbors.
+    step = 0.235
+    seeds = []
+    for i in range(-5, 6):
+        for j in range(-5, 6):
+            x, z = (i + (j % 2) * 0.5) * step + rng.uniform(-0.115, 0.115), j * step * 0.9 + rng.uniform(-0.115, 0.115)
+            seeds.append((x, z))
+    stones = ((0.21, 0.53, 0.14, 0.14), (0.53, 0.53, 0.14, 0.14), (0.20, 0.04, 0.13, 0.12), (0.53, 0.07, 0.15, 0.15))
+    for x, z in seeds:
+        if math.hypot(x, z) > reach(math.atan2(x, -z)) - 0.055 or rng.random() < 0.10:
+            continue
+        cell = [(x + c * 0.3, z + d * 0.3) for c, d in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+        for u, w in seeds:
+            if (u, w) == (x, z) or math.hypot(u - x, w - z) > 0.62:
+                continue
+            mx, mz, nx, nz = (x + u) / 2, (z + w) / 2, u - x, w - z
+            cut = []
+            for a, b in zip(cell, cell[1:] + cell[:1]):
+                da, db = (a[0] - mx) * nx + (a[1] - mz) * nz, (b[0] - mx) * nx + (b[1] - mz) * nz
+                if da <= 0:
+                    cut.append(a)
+                if da * db < 0:
+                    t = da / (da - db)
+                    cut.append((a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t))
+            cell = cut
+        if len(cell) < 3:
+            continue
+        # Nothing past the edge: that is where the area ends.
+        cell = [(a * min(1.0, 0.96 / max(0.01, math.hypot(a, b))), b * min(1.0, 0.96 / max(0.01, math.hypot(a, b)))) for a, b in cell]
+        # Corners nearer each other than a hand are one.
+        kept = []
+        for p in cell:
+            if not kept or math.dist(p, kept[-1]) > 0.045:
+                kept.append(p)
+        if len(kept) > 3 and math.dist(kept[0], kept[-1]) <= 0.045:
+            kept.pop()
+        if len(kept) < 3:
+            continue
+        shrink = rng.uniform(0.76, 0.92)
+        high = rng.uniform(0.010, 0.020) + (0.012 if rng.random() < 0.3 else 0.0)
+        lean, way = rng.uniform(0.05, 0.20) + (0.16 if rng.random() < 0.3 else 0.0), rng.uniform(0, TAU)
+        top = []
+        for a, b in kept:
+            c, d = (a - x) * shrink, (b - z) * shrink
+            top.append((x + c, max(0.007, high + lean * (c * math.cos(way) + d * math.sin(way))), z + d))
+        u, v, du, dv = rng.choice(stones)
+        wear = lambda p: (u + du * (0.5 + (p[0] - x) / 0.42), v + dv * (0.5 + (p[2] - z) / 0.42))
+        faces.append([(p, wear(p)) for p in top])
+        for a, b in zip(top, top[1:] + top[:1]):
+            low = lambda p: (x + (p[0] - x) * 1.03, 0.0, z + (p[2] - z) * 1.03)
+            faces.append([(a, dark), (b, dark), (low(b), dark), (low(a), dark)])
+
+    def under(corners):
+        """A point each face looks away from: under its own slab, or under the bed."""
+        n = len(corners)
+        mx, my, mz = (sum(c[0][k] for c in corners) / n for k in range(3))
+        if n == 3 and corners[0][0] == (0.0, 0.004, 0.0) or max(c[0][1] for c in corners) - min(c[0][1] for c in corners) < 0.0001:
+            return (mx, -1.0, mz)
+        near = min(seeds, key=lambda s: math.hypot(s[0] - mx, s[1] - mz))
+        flat = all(c[0][1] > 0.001 for c in corners)
+        return (mx, -1.0, mz) if flat else (near[0], my, near[1])
+
+    return Facets(faces, under)
 
 
 SHAPES = {
@@ -1205,6 +1406,11 @@ SHAPES = {
     "nail": nail,
     "shroud": shroud,
     "wrap": wrap,
+    "mantle": mantle,
+    "clutch": clutch,
+    "casket": casket,
+    "crown": crown,
+    "mire": mire,
 }
 
 

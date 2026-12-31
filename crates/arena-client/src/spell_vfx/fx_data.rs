@@ -574,10 +574,15 @@ pub(crate) enum ShapeName {
     Nail,
     Shroud,
     Wrap,
+    Mantle,
+    Clutch,
+    Casket,
+    Crown,
+    Mire,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 39] = [
+    pub(crate) const ALL: [Self; 44] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -617,6 +622,11 @@ impl ShapeName {
         Self::Nail,
         Self::Shroud,
         Self::Wrap,
+        Self::Mantle,
+        Self::Clutch,
+        Self::Casket,
+        Self::Crown,
+        Self::Mire,
     ];
 
     /// Its mesh's name in the GLB.
@@ -661,6 +671,11 @@ impl ShapeName {
             Self::Nail => "nail",
             Self::Shroud => "shroud",
             Self::Wrap => "wrap",
+            Self::Mantle => "mantle",
+            Self::Clutch => "clutch",
+            Self::Casket => "casket",
+            Self::Crown => "crown",
+            Self::Mire => "mire",
         }
     }
 
