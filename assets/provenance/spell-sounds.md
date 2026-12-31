@@ -66,7 +66,7 @@ default `../pitborn-assets/audio/` beside the repository.
   Anvilfall) lies a recorded thud of the same Sonniss bundle. The user heard and
   approved them all that day.
   The Necromancer's 25 sounds for its 21 abilities were generated on 2026-12-30
-  from the original prompts in `scripts/audio/plans/necromancer.toml` (930
+  from the original prompts in `scripts/audio/plans/necromancer.toml` (963
   credits, the user's cap being 2,500) and chosen by measurement alone.
   Soulwither's prompts were rewritten once. **No person has heard them yet.**
 - **Made ready** by `scripts/audio/prepare_sounds.py` as
@@ -138,7 +138,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `hobbling-chain/hit-3` | `7a0940cd0fffb72b21cff4037a92ad56ed357952471e932dc48e7decc43d369d` | `3aad528baa2ec7958969107ac6f205e23094d9a89f79b65194a634d276fe5bad` |
 | `hollow-brand/hit-3` | `9c437bfc0827bbcf0ea37ea95954d2a1a241435e267fd535a912180f96cb6c77` | `1c9853b6d9262003f6bc9c5fab8a38b0762fc371812a6ce31ebba683362eb4f2` |
 | `hollow-rend/hit-slash` | `b5372859e4a0cf9bb716625e16fa7b138f204ef23003478ee0eec30d7adda172` | `fabeaec2c3890ced24a76a1b4df63967fd58f0ffd675adf44c2581c57f14f161` |
-| `hush-of-the-grave/hit-1` | `67234b4a494eb3ca0dd754eab3c519a11d223b095f892487f620156196f7b822` | `c2fc03e93156fb58cb2346459f1208fbf40584a023cd618d7b750c0cae4bfdd1` |
+| `hush-of-the-grave/hit-2` | `ae5427033411077c9298dc0543759985b06f28fc1f295587ea7e06524df036b9` | `6e64524f414f44457de7b86a8d9f4db3b97de8c28e4f74b4ea0ddb3db76b1b5b` |
 | `interrupts/release-shut` | `c97b38b4d38b8f0efb9c2ad24b6369d1e3c1f57636a3a240374f0b77f4c8c805 + da81ee115a9dc982a81e298c6452cf595f0b93552a63e62155ad51573fcd895c + 039d0efde0ef918c109cd57f09e2bb1d3d10589dd0ce0bc2c8219b016b76d617 + adbc02123f7ea1714098296a29da20b0d4e7ea7e7f052309e81d856d61527a69` | `a70aaaf6ee9b2f65413a0fc734df80cd728e19bcaca3dc2e7a344166873fa5c8` |
 | `interstice/end-3` | `bd3e7f4982254007cb06e64bffe4531f5526ce89ffca495ce6ee69b50fecbb72` | `8eb811b2544dfceb1a2b25ef1cef0dc53003b81dec0b47cecef44e6b350f1340` |
 | `interstice/release-3` | `bc7d22a1772a24af39659f44e943632ea32db82e197901fa22c1be42ecf15524` | `bcf2b772fb955dbe84456e5bca9d05d846b2d2341ea74ca10791454cbb142709` |
@@ -162,7 +162,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `ossuary-mantle/release-1` | `2583a460a196afba7342c97bd9d9ecd9ea07c005a7f9a8c7c772221d08304ea0` | `69d813cd10864c7e6555932c82e240b90e8be6e5130b84490e41bb7bce2f7b81` |
 | `pall-of-night/ground-end-3` | `b6cbd19b800e9542b3408985e7bb7a89300d6fe2bc20e988a2eb98d6f829ac4f` | `a4cd4ab8a5ff39d9d0a665eade728f8b6e0ff690c900db4cf1cf1872027c58ab` |
 | `pall-of-night/ground-open-3` | `4d42efbbf61402d73b1faeb2328b25bc6a684e5e5b0504866c15eab970428598` | `3b2575b03e8faf0deff996f6bb12adbd8f4ede71af42b61588892682a7784191` |
-| `pallid-bolt/hit-2` | `26454f93b0ab2fc0cd57014850b0790725644c3266f12fad55feacd99cf3ab0c` | `73eb12dcd0c103a74cfd15634c6d99064d02543f1488f502b46079464d0bc4d1` |
+| `pallid-bolt/hit-3` | `b23eee03efe106f9ec00c2771f4effced4670b1efdae020c0abd9793ec02df7d` | `c14c17216e60041756a2206772d48445891928e7350bda3144da3e61480959d2` |
 | `pare-away/hit-5` | `895a526dc21f2aa102a513c5004e93062474226e681b1b4caed174f27fa92cca` | `dec08d01aa221399759ea3dbaeb2087ec0de26e904da29dbba98fd74cc62075c` |
 | `pare-away/release-5` | `bd0266397a36a00083939598d44350efa86e2dbaf1397e9baac96185b46a1110` | `a98eaf706a96ba57ee58ec31697725413ad2a5ec5caf9e986d0be857ab1a1acd` |
 | `parries/hit-1` | `20731c328dd0e56fd1cae97c397bfac6850a1c135fade3322fed37da50cc47bf` | `b708dbc547595f07df1b92af1d80bce192d1d7d873c765ab2389d098ce8a3ac8` |
@@ -174,7 +174,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `quiet-severance/hit-leather` | `f51d601389979e8f37ce0d25032241ee0f80d99aae11f63da7789e18da8bc608 + f1de1d7ee49988061b3b4417118fedc4816429f1bd85fb592c3b0c4862603676 + bce2d630e23f6652dce3bb034fb9fdbb528b5f04843d359ad356ddb910ff0874` | `2d73afdf9a9b5f2b97f886d46278ff09f26429147528f86b6a06cee84982118f` |
 | `reapers-crescent/release-3` | `989fb8272e8a696c29585a2a59cd8715faf3f8b25038550aa21c1dcb0358bead` | `06f5579647f067d369d197a18d7c4fff90b5dc692421c2b7e61d01ee70373e12` |
 | `reknit/release-3` | `5fc218fed14434170a3d5be7ca67e53a09e6770942ba90b91292034ae34b10ff` | `5ae62dd5f0f95c495c3b0c799c0e98fdc88131c351cc1ad7cf6d75ad31ae65ea` |
-| `rend-the-ward/hit-3` | `1fe1701c1d6123cb7b5347b322f0c9ad87bb91d4027399bdb43b991bbe095954` | `933506c6eca6f5b60f9a88df1439b23efc088739517fea7caf3aa1179d036fa6` |
+| `rend-the-ward/hit-2` | `68cf8e8859604c0527d2902e643d99482af0eb1395e5096fa62e1af293907c55` | `23c86f932a6af1ed6b165a3ed74ea6480e62dec04f05be6a65a452ebb2d6fd40` |
 | `repulse-seam/release-lance` | `3d7a520fed86162efe0dbfb00d923bc8b46d56b1e9ffca37309f1d51fc5d3099 + fdcbd56c6c1fe74aefa7b285a978d8a3934b27cd597214d407fa2b6c870d9e3b` | `f0999dda2b653f32acc7fcb786530094e2ce8619934574266f7fdfb24255a35e` |
 | `requiem-spike/charge-3` | `28c9abde638a70117793787da101efb0512f5aff1e3b303cbaebd58ee0513091` | `b5ca6769f8b61c2daed67ee9180282a25505ead99711be4b587514571499c453` |
 | `requiem-spike/hit-3` | `0d5969633a35313c9d2851073c2142a95efb4208af0900f9dd8a26915cb4c006` | `b854a18dc3f5d581140590bfff757e3db0c56bd3127a9bf396bfaa83c3d4c610` |
@@ -233,7 +233,7 @@ default `../pitborn-assets/audio/` beside the repository.
 | `twinfang-cut/hit-steel` | `653d93a580cb3bd7f6dff976c1f31c8dfb8bf57cbf0da3088a50a4c45001b1cb + a3bc010569dfaa317e3ae08c65004faa8fb4661e4a7b201e2345409aa8d35f02 + 0896b7342d47b9d3c20212a229960a469f0d419096aafaf4ff9c36eaa02d0bb7 + b0801fc336b79f612ff865acd2701b18c5d9d629d35307f6e96c15925f562e4b` | `b9443f022692b8ae72e5254783a1b76b391c436795c835eb66bcada11f971e90` |
 | `umbral-double/release-2` | `02870cca004dc6c90a8dbfcb80d7096ffcbb8d4103519988463ad7f25627003f` | `21f0f121defd70d2fd034112db0d9ad8c90d92776198de541c25b184dc818911` |
 | `unchained/release-1` | `d12e8ba51562c0e329b92af5690427587f45ad54de0cd366f801f071c2d768f4` | `ffc4e13267d472a652826a92d26f27a46f630abc7500fd8613f65334eb540919` |
-| `unleash-the-starved/hit-2` | `e5ee08e5347c60a539aee372f0c5eb502dd6991f169ce5ab50d41601ddfea5f6` | `82d4eec615badbe882f49614b9bdda430d301b2b183b75f98d27f528dad44c1f` |
+| `unleash-the-starved/hit-1` | `81b2ca5d5addc8463f5c3aee9bb014bfe1c04627adf1d71d5f83d502acf5016d` | `646bb5c3523be443193b522f91a020655ac3719b2c6af6e583f9a5b3ddf56c7c` |
 | `unthread/hit-6` | `5c9a95fce64dfa08557ba185020fe9ab96ce64c0d9555763adb7aee67e09e4a9` | `411bd18d41d298dc7c160c682f2bd86e6d6698e7953892b58099211bf7c286c6` |
 | `unthread/release-6` | `6db7754a78afb46d6eb5369ef85d3f7aff2688ed68d857c799584ee5fade1eea` | `aa7c299bff3b91992e9b68bdd5ccdde3bbaaf5eac673abff17a52b2712e152fa` |
 | `vaulting-strike/ground-end-1` | `fdd296b07ce7f7b3b98c858b424b240d22587c0f8d7e1eb7b54d5decf29f8e53` | `ade84b62055c8ac1c18407fe0efed783ec06461d66af899d6be6be444c2f83e7` |

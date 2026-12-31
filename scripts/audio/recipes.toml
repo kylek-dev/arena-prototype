@@ -752,11 +752,6 @@ onset = true
 take = "champions-challenge/hit-1.mp3"
 onset = true
 
-# pallid-bolt: version 2, chosen by measurement, not yet heard by the user.
-[sounds."pallid-bolt/hit-2"]
-take = "pallid-bolt/hit-2.mp3"
-onset = true
-
 # soulwither: version 3, chosen by measurement, not yet heard by the user.
 [sounds."soulwither/hit-3"]
 take = "soulwither/hit-3.mp3"
@@ -783,19 +778,9 @@ onset = true
 take = "gravetide/release-3.mp3"
 onset = true
 
-# unleash-the-starved: version 2, chosen by measurement, not yet heard by the user.
-[sounds."unleash-the-starved/hit-2"]
-take = "unleash-the-starved/hit-2.mp3"
-onset = true
-
 # carrion-bloom: version 3, chosen by measurement, not yet heard by the user.
 [sounds."carrion-bloom/ground-end-3"]
 take = "carrion-bloom/ground-end-3.mp3"
-onset = true
-
-# hush-of-the-grave: version 1, chosen by measurement, not yet heard by the user.
-[sounds."hush-of-the-grave/hit-1"]
-take = "hush-of-the-grave/hit-1.mp3"
 onset = true
 
 # clutching-dead: version 3, chosen by measurement, not yet heard by the user.
@@ -866,12 +851,27 @@ onset = true
 take = "hollow-brand/hit-3.mp3"
 onset = true
 
-# rend-the-ward: version 3, chosen by measurement, not yet heard by the user.
-[sounds."rend-the-ward/hit-3"]
-take = "rend-the-ward/hit-3.mp3"
-onset = true
-
 # grave-wardens: version 2, chosen by measurement, not yet heard by the user.
 [sounds."grave-wardens/hit-2"]
 take = "grave-wardens/hit-2.mp3"
+onset = true
+
+# pallid-bolt: version 3, chosen by measurement, not yet heard by the user.
+[sounds."pallid-bolt/hit-3"]
+take = "pallid-bolt/hit-3.mp3"
+onset = true
+
+# unleash-the-starved: version 1, chosen by measurement, not yet heard by the user.
+[sounds."unleash-the-starved/hit-1"]
+take = "unleash-the-starved/hit-1.mp3"
+onset = true
+
+# hush-of-the-grave: version 2, chosen by measurement, not yet heard by the user.
+[sounds."hush-of-the-grave/hit-2"]
+take = "hush-of-the-grave/hit-2.mp3"
+onset = true
+
+# rend-the-ward: version 2, chosen by measurement, not yet heard by the user.
+[sounds."rend-the-ward/hit-2"]
+take = "rend-the-ward/hit-2.mp3"
 onset = true

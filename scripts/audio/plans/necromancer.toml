@@ -13,7 +13,7 @@ frame = 69
 prompts = [
   "One thin dry bone snaps on a leather coat: a light brittle crack, two small chips falling, gone in a third of a second.",
   "A small brittle bone splinter breaks against cloth and skin, one dry muffled tick with a tiny crumble, dead at once.",
-  "A dry twig of old bone stuck into padded cloth, one soft short crunch, dead at once.",
+  "A small old bone thuds dully into a thick wool coat: a soft low knock with a faint crumble under it, warm and muffled, settling over half a second.",
 ]
 
 [spells.soulwither.hit]
@@ -74,7 +74,7 @@ weight = "medium"
 seconds = 0.8
 frame = 16
 prompts = [
-  "Four dry claws rake down through leather and skin, one fast coarse ripping scratch, crumbs falling.",
+  "A heavy hand of old bone drags down through thick wet hide: one low, dull tearing pull with weight behind it, muffled, sinking into a soft settling of soil.",
   "A rough bone rake dragged hard down thick hide in one quick stroke, tearing, dry, over at once.",
   "Fingernails and splintered bone ripping heavy cloth downward, fast and harsh but dull, dead at once.",
 ]
@@ -96,7 +96,7 @@ seconds = 0.7
 frame = 16
 prompts = [
   "A dry dead hand clapped hard over a mouth: one flat muffled smack, a breath choked off at once.",
-  "A leathery palm slaps shut on a face, dense and close, air cut short, then nothing.",
+  "A heavy hand in thick cloth closes over a mouth: one low, soft, padded thump, then a short warm breath smothered beneath it, fading.",
   "A thick cloth pad slammed over a mouth, one dull clap and a tiny stifled gasp of air, dead at once.",
 ]
 
@@ -249,7 +249,7 @@ seconds = 0.8
 frame = 16
 prompts = [
   "Bony fingers dig into thick glazed clay and tear a slab off it: one gritty wrench and break, chunks dropping.",
-  "A hard brittle shell ripped open by hand, one chunky dry crack, pieces scattering on stone, short.",
+  "A thick slab of packed clay wrenched off a wall: one low heavy crunch at the very first instant, then dull lumps dropping on earth, dark and muffled.",
   "Thick ice pried apart with bone, one tearing crunch, splinters falling, dead.",
 ]
 

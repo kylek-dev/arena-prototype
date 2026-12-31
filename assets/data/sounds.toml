@@ -221,15 +221,12 @@ pause_ms = 120
 "victors-draught/release-1" = { length_ms = 1174 }
 "unchained/release-1" = { length_ms = 985 }
 "champions-challenge/hit-1" = { length_ms = 877 }
-"pallid-bolt/hit-2" = { length_ms = 472 }
 "soulwither/hit-3" = { length_ms = 691 }
 "requiem-spike/charge-3" = { length_ms = 2000 }
 "requiem-spike/hit-3" = { length_ms = 980 }
 "reapers-crescent/release-3" = { length_ms = 1035 }
 "gravetide/release-3" = { length_ms = 1691 }
-"unleash-the-starved/hit-2" = { length_ms = 764 }
 "carrion-bloom/ground-end-3" = { length_ms = 1265 }
-"hush-of-the-grave/hit-1" = { length_ms = 630 }
 "clutching-dead/hit-3" = { length_ms = 983 }
 "clutching-dead/aura-end-3" = { length_ms = 645 }
 "dread-visitation/hit-1" = { length_ms = 1028 }
@@ -244,8 +241,11 @@ pause_ms = 120
 "ashen-flight/release-1" = { length_ms = 848 }
 "funeral-march/release-3" = { length_ms = 1166 }
 "hollow-brand/hit-3" = { length_ms = 784 }
-"rend-the-ward/hit-3" = { length_ms = 793 }
 "grave-wardens/hit-2" = { length_ms = 864 }
+"pallid-bolt/hit-3" = { length_ms = 546 }
+"unleash-the-starved/hit-1" = { length_ms = 600 }
+"hush-of-the-grave/hit-2" = { length_ms = 540 }
+"rend-the-ward/hit-2" = { length_ms = 678 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1514,16 +1514,6 @@ layers = [
   { sounds = ["champions-challenge/hit-1"], gain = 0.63, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# pallid-bolt, version 2 (chosen by measurement, not yet heard by the user).
-[spells.pallid_bolt.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["pallid-bolt/hit-2"], gain = 0.65, pitch = 0.05, volume_db = 0.5 },
-]
-
 # soulwither, version 3 (chosen by measurement, not yet heard by the user).
 [spells.soulwither.hit]
 near = 8
@@ -1573,16 +1563,6 @@ layers = [
   { sounds = ["gravetide/release-3"], gain = 0.51, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# unleash-the-starved, version 2 (chosen by measurement, not yet heard by the user).
-[spells.unleash_the_starved.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["unleash-the-starved/hit-2"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
-]
-
 # carrion-bloom, version 3 (chosen by measurement, not yet heard by the user).
 [spells.carrion_bloom.ground_end]
 near = 14
@@ -1591,16 +1571,6 @@ priority = 55
 voices = 3
 layers = [
   { sounds = ["carrion-bloom/ground-end-3"], gain = 0.89, pitch = 0.02, volume_db = 0.5 },
-]
-
-# hush-of-the-grave, version 1 (chosen by measurement, not yet heard by the user).
-[spells.hush_of_the_grave.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["hush-of-the-grave/hit-1"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # clutching-dead, version 3 (chosen by measurement, not yet heard by the user).
@@ -1740,16 +1710,6 @@ layers = [
   { sounds = ["hollow-brand/hit-3"], gain = 0.81, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# rend-the-ward, version 3 (chosen by measurement, not yet heard by the user).
-[spells.rend_the_ward.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["rend-the-ward/hit-3"], gain = 1.05, pitch = 0.04, volume_db = 0.5 },
-]
-
 # grave-wardens, version 2 (chosen by measurement, not yet heard by the user).
 [spells.grave_wardens.hit]
 near = 8
@@ -1758,4 +1718,44 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["grave-wardens/hit-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
+]
+
+# pallid-bolt, version 3 (chosen by measurement, not yet heard by the user).
+[spells.pallid_bolt.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["pallid-bolt/hit-3"], gain = 0.67, pitch = 0.05, volume_db = 0.5 },
+]
+
+# unleash-the-starved, version 1 (chosen by measurement, not yet heard by the user).
+[spells.unleash_the_starved.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["unleash-the-starved/hit-1"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
+]
+
+# hush-of-the-grave, version 2 (chosen by measurement, not yet heard by the user).
+[spells.hush_of_the_grave.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["hush-of-the-grave/hit-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
+]
+
+# rend-the-ward, version 2 (chosen by measurement, not yet heard by the user).
+[spells.rend_the_ward.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["rend-the-ward/hit-2"], gain = 0.91, pitch = 0.04, volume_db = 0.5 },
 ]
