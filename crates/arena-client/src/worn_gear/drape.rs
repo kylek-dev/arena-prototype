@@ -38,6 +38,12 @@ const RISE: f32 = 1.0;
 /// How much more to its own half's side than out behind a raised calf sends
 /// the cloth.
 const ASIDE: f32 = 3.0;
+/// It is kicked up from so far (m) behind her hips on, and wholly so much
+/// farther; before that it is folded under her in a squat.
+const BEHIND: [f32; 2] = [0.06, 0.10];
+/// How much more to its own side than out the other half's leg sends the
+/// cloth before her: a thigh raised there would lift it over the knee.
+const OTHER: f32 = 5.0;
 /// How far (m) a point may be moved in a step and still find its balls.
 const SLACK: f32 = 0.15;
 /// Faster than this (m/s) nobody runs: the wearer was put somewhere else.
@@ -201,18 +207,28 @@ impl Net {
         let rows = self.rows;
         self.ways.clear();
         let level = |way: Vec3| (way * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
+        let at = Vec3::from(pelvis.translation);
         let (left, back) = (level(self.turn * Vec3::X), level(self.turn * Vec3::NEG_Z));
         for (column, out) in self.out.iter().enumerate() {
-            let own = if column < self.out.len() / 2 {
-                left
-            } else {
-                -left
-            };
+            let hers = column < self.out.len() / 2;
+            let own = if hers { left } else { -left };
             let out = ((self.turn * *out) * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
-            for (leg, square) in legs.iter().zip(&self.square) {
-                let kicked = ((leg.along.dot(back) - 0.3) / 0.5).clamp(0.0, 1.0);
-                let aside = own * (ASIDE * kicked * out.dot(back).max(0.0));
-                self.ways.push(Ways::new(out, leg.along, *square, aside));
+            let behind = out.dot(back);
+            for (i, (leg, square)) in legs.iter().zip(&self.square).enumerate() {
+                let way = if (i < legs.len() / 2) != hers && behind < 0.0 {
+                    Ways::past(out + own * OTHER, leg.along)
+                } else {
+                    let far = (leg.at - at).dot(back);
+                    let kicked = ((leg.along.dot(back) - 0.3) / 0.5).clamp(0.0, 1.0)
+                        * ((far - BEHIND[0]) / BEHIND[1]).clamp(0.0, 1.0);
+                    Ways::new(
+                        out,
+                        leg.along,
+                        *square,
+                        own * (ASIDE * kicked * behind.max(0.0)),
+                    )
+                };
+                self.ways.push(way);
             }
         }
         let steps = (seconds / STEP - 1e-3).ceil().clamp(0.0, MOST);
@@ -302,6 +318,12 @@ impl Net {
                 above + (self.points[i] - above).normalize_or(Vec3::NEG_Y) * self.lengths[i - 1];
         }
         self.clear(legs);
+        // Not under what she stands on, which some clips sink with her, nor
+        // higher than it hangs from.
+        let lowest = legs.iter().map(|leg| leg.at.y).fold(0.05, f32::min) - 0.03;
+        let highest = (self.points.iter().step_by(rows))
+            .map(|point| point.y)
+            .fold(f32::MIN, f32::max);
         for point in self
             .points
             .iter_mut()
@@ -309,7 +331,7 @@ impl Net {
             .filter(|(i, _)| i % rows != 0)
             .map(|(_, p)| p)
         {
-            point.y = point.y.max(0.02);
+            point.y = point.y.min(highest).max(lowest);
         }
     }
 
@@ -399,11 +421,22 @@ impl Ways {
     fn new(level: Vec3, along: Vec3, square: bool, aside: Vec3) -> Self {
         let mut out = level;
         if square {
+            // Behind a thigh that points away from it: level.
+            let square = 1.0 - ((-level.dot(along) - 0.5) / 0.4).clamp(0.0, 1.0);
             out += Vec3::Y * level.dot(along).max(0.0);
-            out = (out - along * out.dot(along)).normalize_or(level);
+            out = (out - along * out.dot(along) * square).normalize_or(level);
         } else {
             out = (level + aside).normalize_or(level);
         }
+        Self::out(out, along)
+    }
+
+    /// `way`, square to the leg.
+    fn past(way: Vec3, along: Vec3) -> Self {
+        Self::out((way - along * way.dot(along)).normalize_or(way), along)
+    }
+
+    fn out(out: Vec3, along: Vec3) -> Self {
         let side = out.cross(along).normalize_or_zero();
         Self {
             out,
@@ -658,6 +691,26 @@ mod tests {
         let [knee, hem] = [2, 3].map(|row| net.points[2 * net.rows + row]);
         assert!(hem.x > 0.1 + RADIUS * 0.5, "beside the calf: {hem}");
         assert!(knee.y - hem.y > 0.12, "hanging: {knee} {hem}");
+    }
+
+    #[test]
+    fn a_raised_thigh_does_not_lift_the_other_halfs_hem() {
+        let mut net = net();
+        let mut legs = leg(1.2);
+        // The other leg stands; the balls come left leg first.
+        legs.extend(leg(0.0).iter().map(|ball| Pusher {
+            at: ball.at * Vec3::new(-1.0, 1.0, 1.0),
+            along: ball.along,
+        }));
+        net.square = (0..18).map(|i| i % 9 < 4).collect();
+        net.radii = vec![RADIUS; 18];
+        for _ in 0..120 {
+            let pelvis = Affine3A::from_translation(Vec3::Y);
+            net.step(pelvis, &legs, STEP, Vec3::ZERO, Vec3::ZERO);
+        }
+        let front = &net.points[3 * net.rows..][..net.rows];
+        assert!(front[2].y - front[3].y > 0.12, "hanging: {front:?}");
+        assert!(front[3].x < 0.0, "on its own side: {front:?}");
     }
 
     #[test]

@@ -86,7 +86,7 @@ class Net:
         for i in range(0, len(along), len(SPOTS)):
             along[i + 7] = along[i]
         q = np.array([x[2] for x in self.spots])
-        n, side, length = self.ways(self.out, along, np.eye(3))
+        n, side, length = self.ways(self.out, along, np.eye(3), q, r["pelvis"][:3, 3])
         for k in range(self.nr):
             for x in (.5, 1.):
                 d = (self.rest[:, k] * (1 - x) + self.rest[:, k + 1] * x)[:, None] - q[None]
@@ -99,16 +99,24 @@ class Net:
     SEAM = (.012, .045)                                   # so far (m) the halves part behind at the first rows, but for a leg between
     ASIDE = 3.                                            # how much more to its own half's side than out behind a raised calf sends it
 
-    def ways(self, out, bone, turn):
+    BEHIND = .06                                          # it is kicked up when it is this far behind her hips, or folded under her in a squat
+    OTHER = 5.                                            # how much more the other half's leg sends it aside than out
+
+    def ways(self, out, bone, turn, q, hip):
         """Away from a leg on the column's own side: level from a calf, square to a thigh, so over a raised one; and the other
         two. A calf kicked up behind goes out through the slit there: it sends the cloth to its half's side, not up with it."""
         along = np.einsum("ci,qi->cq", out, bone)
         n = out[:, None] + np.maximum(along, 0)[..., None] * UP
-        n = unit(n - (n * bone).sum(-1, keepdims=True) * bone)
+        n = unit(n - (n * bone).sum(-1, keepdims=True) * bone * (1 - np.clip((-along - .5) / .4, 0, 1))[..., None])      # behind a thigh that points away: level
         left, back = unit(turn[:, 0] * [1, 0, 1]), unit(-turn[:, 2] * [1, 0, 1])
-        x = np.clip((bone @ back - .3) / .5, 0, 1)
+        x = np.clip((bone @ back - .3) / .5, 0, 1) * np.clip(((q - hip) @ back - self.BEHIND) / .10, 0, 1)      # in a squat the calves are under her
         half = np.where(np.arange(self.nc) < self.nc // 2, 1, -1)[:, None] * left
         n = np.where(self.thigh[:, None], n, unit(out[:, None] + self.ASIDE * x[None, :, None] * np.maximum(out @ back, 0)[:, None, None] * half[:, None]))
+        # the other half's leg sends it to its own side: a thigh raised there would lift it over the knee
+        other = (np.arange(self.nc) < self.nc // 2)[:, None] != (np.arange(len(self.spots)) < len(self.spots) // 2)
+        other &= ((out @ back) < 0)[:, None]
+        m = out[:, None] + self.OTHER * half[:, None]
+        n = np.where(other[..., None], unit(m - (m * bone).sum(-1, keepdims=True) * bone), n)
         side = unit(np.cross(n, bone))
         return n, side, np.cross(side, n)
 
@@ -117,12 +125,13 @@ class Net:
         R = W["pelvis"] @ self.home
         fix = self.rest[:, 0] @ R[:3, :3].T + R[:3, 3]
         out = unit(self.out @ R[:3, :3].T * [1, 0, 1])
-        self.turn = R[:3, :3]
+        self.turn, self.hip = R[:3, :3], W["pelvis"][:3, 3]
         # the cut: as at rest, but hanging straight down however the hips lean
         yaw = arc(unit(R[:3, :3] @ UP)[None], UP[None])[0] @ R[:3, :3]
         cut = self.dir @ yaw.T
         at = self.kit.rest_world()
         q, r = np.array([(W[a] @ np.linalg.inv(at[a]) @ np.r_[c, 1])[:3] for a, _, c, _ in self.spots]), self.r
+        self.floor = min(q[:, 1].min(), .05) - .03                             # what she stands on, or lower: some clips sink her
         self.bone = unit(np.array([W[b][:3, 3] - W[a][:3, 3] for a, b, *_ in self.spots]))
         for i in range(0, len(self.spots), len(SPOTS)):
             self.bone[i + 7] = self.bone[i]
@@ -170,13 +179,13 @@ class Net:
         for k in range(self.nr):
             p[:, k + 1] = p[:, k] + unit(p[:, k + 1] - p[:, k]) * self.len[:, k:k + 1]
         self.clear(out, q, r)
-        p[:, 1:, 1] = np.maximum(p[:, 1:, 1], .02)
+        p[:, 1:, 1] = np.clip(p[:, 1:, 1], self.floor, p[:, 0, 1].max())                  # nor does it lie higher than it hangs from
 
     BETWEEN = .120                                        # a column answers for the cloth this far (m) to either side of it
 
     def clear(self, out, q, r):
         p = self.p
-        n, side, length = self.ways(out, self.bone, self.turn)
+        n, side, length = self.ways(out, self.bone, self.turn, q, self.hip)
         for k in range(self.nr):
             for x in (.5, 1.):
                 for some in (self.thigh, ~self.thigh):                      # the thigh first: what it lifts, the calf may miss
@@ -245,3 +254,13 @@ def moment(kit, points, clip, time, fps=60):
         _lives[kit.id, clip] = n.names(), out
     names, out = _lives[kit.id, clip]
     return dict(zip(names, out[min(int(round(time * fps)), len(out) - 1)]))
+
+
+def at(kit, points, L, clip=None, time=0.):
+    """The net's joints in pose `L`: at a moment of a clip, or, for a pose of no clip, as it hangs there once it is still."""
+    if clip is not None:
+        return moment(kit, points, clip, time)
+    n = Net(kit, points)
+    for _ in range(20):
+        n.step(kit.world(L), 1 / 60)
+    return dict(zip(n.names(), n.joints().reshape(-1, 4, 4)))
