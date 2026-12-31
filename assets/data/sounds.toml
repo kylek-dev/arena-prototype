@@ -221,31 +221,45 @@ pause_ms = 120
 "victors-draught/release-1" = { length_ms = 1174 }
 "unchained/release-1" = { length_ms = 985 }
 "champions-challenge/hit-1" = { length_ms = 877 }
-"soulwither/hit-3" = { length_ms = 691 }
-"requiem-spike/charge-3" = { length_ms = 2000 }
-"requiem-spike/hit-3" = { length_ms = 980 }
-"reapers-crescent/release-3" = { length_ms = 1035 }
-"gravetide/release-3" = { length_ms = 1691 }
-"carrion-bloom/ground-end-3" = { length_ms = 1265 }
-"clutching-dead/hit-3" = { length_ms = 983 }
-"clutching-dead/aura-end-3" = { length_ms = 645 }
-"dread-visitation/hit-1" = { length_ms = 1028 }
-"choir-of-the-unburied/release-2" = { length_ms = 1441 }
-"weight-of-years/hit-2" = { length_ms = 859 }
-"gravemire/ground-open-2" = { length_ms = 1360 }
-"sealed-phylactery/release-2" = { length_ms = 979 }
-"sealed-phylactery/aura-end-2" = { length_ms = 877 }
-"ossuary-mantle/release-1" = { length_ms = 890 }
-"stitch-the-vessel/charge-1" = { length_ms = 1500 }
-"stitch-the-vessel/hit-1" = { length_ms = 559 }
-"ashen-flight/release-1" = { length_ms = 848 }
-"funeral-march/release-3" = { length_ms = 1166 }
-"hollow-brand/hit-3" = { length_ms = 784 }
-"grave-wardens/hit-2" = { length_ms = 864 }
-"pallid-bolt/hit-3" = { length_ms = 546 }
-"unleash-the-starved/hit-1" = { length_ms = 600 }
-"hush-of-the-grave/hit-2" = { length_ms = 540 }
-"rend-the-ward/hit-2" = { length_ms = 678 }
+"ashen-flight/release-layers" = { length_ms = 1300 }
+"carrion-bloom/release-layers" = { length_ms = 620 }
+"carrion-bloom/ground-end-layers" = { length_ms = 1800 }
+"choir-of-the-unburied/release-layers" = { length_ms = 1800 }
+"clutching-dead/hit-layers" = { length_ms = 1800 }
+"clutching-dead/aura-end-layers" = { length_ms = 1500 }
+"dread-visitation/charge-layers" = { length_ms = 1833 }
+"dread-visitation/hit-layers" = { length_ms = 1700 }
+"funeral-march/release-layers" = { length_ms = 1500 }
+"grave-wardens/hit-layers" = { length_ms = 1300 }
+"gravemire/release-layers" = { length_ms = 1050 }
+"gravemire/ground-open-layers" = { length_ms = 1700 }
+"gravetide/release-layers" = { length_ms = 1800 }
+"hollow-brand/hit-layers" = { length_ms = 1100 }
+"hush-of-the-grave/hit-layers" = { length_ms = 1000 }
+"ossuary-mantle/release-layers" = { length_ms = 1500 }
+"pallid-bolt/charge-layers" = { length_ms = 1533 }
+"pallid-bolt/release-layers-1" = { length_ms = 600 }
+"pallid-bolt/release-layers-2" = { length_ms = 600 }
+"pallid-bolt/release-layers-3" = { length_ms = 600 }
+"pallid-bolt/release-layers-4" = { length_ms = 600 }
+"pallid-bolt/hit-layers-1" = { length_ms = 1000 }
+"pallid-bolt/hit-layers-2" = { length_ms = 1000 }
+"pallid-bolt/hit-layers-3" = { length_ms = 1000 }
+"pallid-bolt/hit-layers-4" = { length_ms = 1000 }
+"pallid-bolt/hit-layers-5" = { length_ms = 1000 }
+"pallid-bolt/hit-layers-6" = { length_ms = 1000 }
+"reapers-crescent/release-layers" = { length_ms = 1700 }
+"rend-the-ward/hit-layers" = { length_ms = 1300 }
+"requiem-spike/charge-layers" = { length_ms = 2033 }
+"requiem-spike/release-layers" = { length_ms = 850 }
+"requiem-spike/hit-layers" = { length_ms = 1800 }
+"sealed-phylactery/release-layers" = { length_ms = 1800 }
+"sealed-phylactery/aura-end-layers" = { length_ms = 1800 }
+"soulwither/hit-layers" = { length_ms = 1200 }
+"stitch-the-vessel/charge-layers" = { length_ms = 1533 }
+"stitch-the-vessel/hit-layers" = { length_ms = 900 }
+"unleash-the-starved/hit-layers" = { length_ms = 1300 }
+"weight-of-years/hit-layers" = { length_ms = 1400 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1514,73 +1528,53 @@ layers = [
   { sounds = ["champions-challenge/hit-1"], gain = 0.63, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# soulwither, version 3 (chosen by measurement, not yet heard by the user).
-[spells.soulwither.hit]
+# ashen-flight, version in layers (not yet heard by the user).
+[spells.ashen_flight.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["ashen-flight/release-layers"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
+]
+
+# carrion-bloom, version in layers (not yet heard by the user).
+[spells.carrion_bloom.release]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["soulwither/hit-3"], gain = 0.51, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["carrion-bloom/release-layers"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# requiem-spike, version 3 (chosen by measurement, not yet heard by the user).
-[spells.requiem_spike.charge]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/charge-3"], gain = 0.37, volume_db = 0.5 },
-]
-
-[spells.requiem_spike.hit]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/hit-3"], gain = 1.06, pitch = 0.03, volume_db = 0.5 },
-]
-
-# reapers-crescent, version 3 (chosen by measurement, not yet heard by the user).
-[spells.reapers_crescent.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["reapers-crescent/release-3"], gain = 0.37, pitch = 0.04, volume_db = 0.5 },
-]
-
-# gravetide, version 3 (chosen by measurement, not yet heard by the user).
-[spells.gravetide.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["gravetide/release-3"], gain = 0.51, pitch = 0.03, volume_db = 0.5 },
-]
-
-# carrion-bloom, version 3 (chosen by measurement, not yet heard by the user).
 [spells.carrion_bloom.ground_end]
 near = 14
 far = 80
 priority = 55
 voices = 3
 layers = [
-  { sounds = ["carrion-bloom/ground-end-3"], gain = 0.89, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["carrion-bloom/ground-end-layers"], gain = 0.58, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# clutching-dead, version 3 (chosen by measurement, not yet heard by the user).
-[spells.clutching_dead.hit]
+# choir-of-the-unburied, version in layers (not yet heard by the user).
+[spells.choir_of_the_unburied.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["clutching-dead/hit-3"], gain = 1.15, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["choir-of-the-unburied/release-layers"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
+]
+
+# clutching-dead, version in layers (approved by the user).
+[spells.clutching_dead.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["clutching-dead/hit-layers"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
 ]
 
 [spells.clutching_dead.aura_end]
@@ -1589,57 +1583,203 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["clutching-dead/aura-end-3"], gain = 0.44, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["clutching-dead/aura-end-layers"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# dread-visitation, version 1 (chosen by measurement, not yet heard by the user).
+# dread-visitation, version in layers (not yet heard by the user).
+[spells.dread_visitation.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["dread-visitation/charge-layers"], gain = 0.21, volume_db = 0.5 },
+]
+
 [spells.dread_visitation.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["dread-visitation/hit-1"], gain = 0.78, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["dread-visitation/hit-layers"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# choir-of-the-unburied, version 2 (chosen by measurement, not yet heard by the user).
-[spells.choir_of_the_unburied.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["choir-of-the-unburied/release-2"], gain = 0.67, pitch = 0.03, volume_db = 0.5 },
-]
-
-# weight-of-years, version 2 (chosen by measurement, not yet heard by the user).
-[spells.weight_of_years.hit]
+# funeral-march, version in layers (not yet heard by the user).
+[spells.funeral_march.release]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["weight-of-years/hit-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["funeral-march/release-layers"], gain = 0.40, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# gravemire, version 2 (chosen by measurement, not yet heard by the user).
+# grave-wardens, version in layers (not yet heard by the user).
+[spells.grave_wardens.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["grave-wardens/hit-layers"], gain = 0.33, pitch = 0.05, volume_db = 0.5 },
+]
+
+# gravemire, version in layers (not yet heard by the user).
+[spells.gravemire.release]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["gravemire/release-layers"], gain = 0.26, pitch = 0.05, volume_db = 0.5 },
+]
+
 [spells.gravemire.ground_open]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["gravemire/ground-open-2"], gain = 0.56, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["gravemire/ground-open-layers"], gain = 0.56, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# sealed-phylactery, version 2 (chosen by measurement, not yet heard by the user).
+# gravetide, version in layers (not yet heard by the user).
+[spells.gravetide.release]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["gravetide/release-layers"], gain = 0.62, pitch = 0.03, volume_db = 0.5 },
+]
+
+# hollow-brand, version in layers (not yet heard by the user).
+[spells.hollow_brand.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["hollow-brand/hit-layers"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
+]
+
+# hush-of-the-grave, version in layers (not yet heard by the user).
+[spells.hush_of_the_grave.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["hush-of-the-grave/hit-layers"], gain = 0.41, pitch = 0.04, volume_db = 0.5 },
+]
+
+# ossuary-mantle, version in layers (not yet heard by the user).
+[spells.ossuary_mantle.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["ossuary-mantle/release-layers"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
+]
+
+# pallid-bolt, version in layers (not yet heard by the user).
+[spells.pallid_bolt.charge]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["pallid-bolt/charge-layers"], gain = 0.09, volume_db = 0.5 },
+]
+
+[spells.pallid_bolt.release]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = [
+    "pallid-bolt/release-layers-1",
+    "pallid-bolt/release-layers-2",
+    "pallid-bolt/release-layers-3",
+    "pallid-bolt/release-layers-4",
+  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.pallid_bolt.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = [
+    "pallid-bolt/hit-layers-1",
+    "pallid-bolt/hit-layers-2",
+    "pallid-bolt/hit-layers-3",
+    "pallid-bolt/hit-layers-4",
+    "pallid-bolt/hit-layers-5",
+    "pallid-bolt/hit-layers-6",
+  ], gain = 0.28, pitch = 0.05, volume_db = 0.5 },
+]
+
+# reapers-crescent, version in layers (not yet heard by the user).
+[spells.reapers_crescent.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["reapers-crescent/release-layers"], gain = 0.39, pitch = 0.04, volume_db = 0.5 },
+]
+
+# rend-the-ward, version in layers (not yet heard by the user).
+[spells.rend_the_ward.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["rend-the-ward/hit-layers"], gain = 0.51, pitch = 0.04, volume_db = 0.5 },
+]
+
+# requiem-spike, version in layers (approved by the user).
+[spells.requiem_spike.charge]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/charge-layers"], gain = 0.28, volume_db = 0.5 },
+]
+
+[spells.requiem_spike.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/release-layers"], gain = 0.43, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.requiem_spike.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
+]
+
+# sealed-phylactery, version in layers (approved by the user).
 [spells.sealed_phylactery.release]
 near = 12
 far = 65
 priority = 50
 voices = 3
 layers = [
-  { sounds = ["sealed-phylactery/release-2"], gain = 0.59, pitch = 0.03, volume_db = 0.5 },
+  { sounds = ["sealed-phylactery/release-layers"], gain = 0.57, pitch = 0.03, volume_db = 0.5 },
 ]
 
 [spells.sealed_phylactery.aura_end]
@@ -1648,27 +1788,27 @@ far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["sealed-phylactery/aura-end-2"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["sealed-phylactery/aura-end-layers"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# ossuary-mantle, version 1 (chosen by measurement, not yet heard by the user).
-[spells.ossuary_mantle.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["ossuary-mantle/release-1"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
-]
-
-# stitch-the-vessel, version 1 (chosen by measurement, not yet heard by the user).
-[spells.stitch_the_vessel.charge]
+# soulwither, version in layers (not yet heard by the user).
+[spells.soulwither.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["stitch-the-vessel/charge-1"], gain = 0.59, volume_db = 0.5 },
+  { sounds = ["soulwither/hit-layers"], gain = 0.22, pitch = 0.05, volume_db = 0.5 },
+]
+
+# stitch-the-vessel, version in layers (not yet heard by the user).
+[spells.stitch_the_vessel.charge]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["stitch-the-vessel/charge-layers"], gain = 0.17, volume_db = 0.5 },
 ]
 
 [spells.stitch_the_vessel.hit]
@@ -1677,85 +1817,25 @@ far = 40
 priority = 20
 voices = 3
 layers = [
-  { sounds = ["stitch-the-vessel/hit-1"], gain = 0.33, pitch = 0.05, volume_db = 0.5 },
+  { sounds = ["stitch-the-vessel/hit-layers"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# ashen-flight, version 1 (chosen by measurement, not yet heard by the user).
-[spells.ashen_flight.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["ashen-flight/release-1"], gain = 0.68, pitch = 0.04, volume_db = 0.5 },
-]
-
-# funeral-march, version 3 (chosen by measurement, not yet heard by the user).
-[spells.funeral_march.release]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["funeral-march/release-3"], gain = 0.35, pitch = 0.05, volume_db = 0.5 },
-]
-
-# hollow-brand, version 3 (chosen by measurement, not yet heard by the user).
-[spells.hollow_brand.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["hollow-brand/hit-3"], gain = 0.81, pitch = 0.05, volume_db = 0.5 },
-]
-
-# grave-wardens, version 2 (chosen by measurement, not yet heard by the user).
-[spells.grave_wardens.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["grave-wardens/hit-2"], gain = 0.29, pitch = 0.05, volume_db = 0.5 },
-]
-
-# pallid-bolt, version 3 (chosen by measurement, not yet heard by the user).
-[spells.pallid_bolt.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["pallid-bolt/hit-3"], gain = 0.67, pitch = 0.05, volume_db = 0.5 },
-]
-
-# unleash-the-starved, version 1 (chosen by measurement, not yet heard by the user).
+# unleash-the-starved, version in layers (not yet heard by the user).
 [spells.unleash_the_starved.hit]
 near = 10
 far = 55
 priority = 35
 voices = 3
 layers = [
-  { sounds = ["unleash-the-starved/hit-1"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["unleash-the-starved/hit-layers"], gain = 0.47, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# hush-of-the-grave, version 2 (chosen by measurement, not yet heard by the user).
-[spells.hush_of_the_grave.hit]
-near = 10
-far = 55
-priority = 35
+# weight-of-years, version in layers (not yet heard by the user).
+[spells.weight_of_years.hit]
+near = 8
+far = 40
+priority = 20
 voices = 3
 layers = [
-  { sounds = ["hush-of-the-grave/hit-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
-]
-
-# rend-the-ward, version 2 (chosen by measurement, not yet heard by the user).
-[spells.rend_the_ward.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["rend-the-ward/hit-2"], gain = 0.91, pitch = 0.04, volume_db = 0.5 },
+  { sounds = ["weight-of-years/hit-layers"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
 ]

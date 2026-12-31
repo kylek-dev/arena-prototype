@@ -6,43 +6,51 @@
  "length_ms": 600,
  "fade_out_ms": 250,
  "room": {
-  "seconds": 2.4,
-  "dark": 1500
+  "seconds": 1.2,
+  "dark": 2400
  },
  "waive": {
-  "lufs": "a soft breath has no peaks to reach the peak gate with; the game sets its level"
+  "lufs": "soft, few peaks; the game sets its level"
  },
  "layers": [
   {
    "slot": "body",
-   "job": "breath sucked in, then gone",
-   "path": "generated/necromancer-layers/breath-hollow-3.mp3",
-   "offset_ms": 330,
+   "job": "a heavy fold swings out",
+   "path": "generated/necromancer-layers/shroud-drop-1.mp3",
+   "offset_ms": 20,
    "gain_db": 0,
-   "from_s": 0.1,
-   "to_s": 0.85,
-   "mark_s": 0.1,
-   "reverse": true,
-   "pitch_semitones": 5,
-   "lpf_hz": 5000,
-   "fade_in_ms": 150,
-   "fade_out_ms": 60,
-   "room_db": -7
+   "from_s": 0.142,
+   "to_s": 0.572,
+   "mark_s": 0.172,
+   "pitch_semitones": 7,
+   "hpf_hz": 90,
+   "lpf_hz": 9000,
+   "fade_in_ms": 20,
+   "fade_out_ms": 200,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   },
   {
-   "slot": "sub",
-   "job": "a low push as it goes",
-   "path": "generated/necromancer-layers/rib-breach-2.mp3",
-   "offset_ms": 330,
-   "gain_db": -7,
-   "from_s": 0.08,
-   "to_s": 0.4,
-   "mark_s": 0.13,
-   "pitch_semitones": 2,
-   "lpf_hz": 190,
-   "fade_in_ms": 10,
-   "fade_out_ms": 160
+   "slot": "body",
+   "job": "small bones follow",
+   "path": "generated/necromancer-layers/bones-pouch-1.mp3",
+   "offset_ms": 260,
+   "gain_db": -5,
+   "from_s": 0.526,
+   "to_s": 0.906,
+   "mark_s": 0.606,
+   "pitch_semitones": -9,
+   "lpf_hz": 3600,
+   "fade_in_ms": 50,
+   "fade_out_ms": 150,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   }
  ],
- "game_level_db": -31.5
+ "game_level_db": -31.5,
+ "weight": "faint"
 }

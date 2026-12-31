@@ -69,5 +69,6 @@
    }
   }
  ],
- "game_level_db": -28
+ "game_level_db": -28,
+ "weight": "small"
 }

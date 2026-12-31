@@ -1,0 +1,87 @@
+{
+ "spell": "grave_wardens.hit",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1300,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a warden sets its weight down",
+   "path": "generated/necromancer-layers/knock-cloth-2.mp3",
+   "offset_ms": 5,
+   "gain_db": 0,
+   "from_s": 0.426,
+   "to_s": 0.791,
+   "mark_s": 0.441,
+   "pitch_semitones": 2,
+   "lpf_hz": 6000,
+   "fade_out_ms": 180,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "a plate of bone on the shoulder",
+   "path": "generated/necromancer-layers/ribs-lock-2.mp3",
+   "offset_ms": 190,
+   "gain_db": -2,
+   "from_s": 0.586,
+   "to_s": 1.001,
+   "mark_s": 0.601,
+   "pitch_semitones": -4,
+   "lpf_hz": 9000,
+   "fade_in_ms": 6,
+   "fade_out_ms": 200,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "and the other",
+   "path": "generated/necromancer-layers/cloth-hand-1.mp3",
+   "offset_ms": 370,
+   "gain_db": -4,
+   "from_s": 0.206,
+   "to_s": 0.571,
+   "mark_s": 0.221,
+   "pitch_semitones": -5,
+   "lpf_hz": 8000,
+   "fade_in_ms": 6,
+   "fade_out_ms": 180,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "their cloth settles round him",
+   "path": "generated/necromancer-layers/shroud-drag-2.mp3",
+   "offset_ms": 480,
+   "gain_db": -6,
+   "from_s": 0.311,
+   "to_s": 1.031,
+   "mark_s": 0.431,
+   "pitch_semitones": -4,
+   "lpf_hz": 6500,
+   "fade_in_ms": 120,
+   "fade_out_ms": 350,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  }
+ ],
+ "game_level_db": -26,
+ "weight": "small"
+}

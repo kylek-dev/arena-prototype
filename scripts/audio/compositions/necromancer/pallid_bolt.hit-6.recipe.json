@@ -3,28 +3,28 @@
  "kind": "hit",
  "target_lufs": -16,
  "limiter_ceiling_db": -1.0,
- "length_ms": 1100,
- "fade_out_ms": 350,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
  "room": {
-  "seconds": 2.4,
-  "dark": 1500
+  "seconds": 1.2,
+  "dark": 2400
  },
- "waive": {},
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
  "layers": [
   {
    "slot": "transient",
-   "job": "a joint slips",
-   "path": "generated/necromancer-layers/knock-cloth-3.mp3",
+   "job": "a joint snaps to",
+   "path": "sonniss/caseclosed.wav",
    "offset_ms": 4,
-   "gain_db": -1,
-   "waive": {
-    "attack_ms": "less abrasive wins: a soft start is wanted"
-   },
-   "from_s": 0.5,
-   "to_s": 0.9,
-   "pitch_semitones": -5,
-   "lpf_hz": 3600,
-   "fade_out_ms": 180,
+   "gain_db": -3,
+   "from_s": 0,
+   "to_s": 0.257,
+   "mark_s": 0.007,
+   "pitch_semitones": -8,
+   "lpf_hz": 4000,
+   "fade_out_ms": 120,
    "room_db": -11
   },
   {
@@ -43,19 +43,41 @@
   },
   {
    "slot": "body",
-   "job": "a whisper passes through the target",
-   "path": "generated/necromancer-layers/cold-whisper-3.mp3",
-   "offset_ms": 260,
-   "gain_db": -8,
-   "from_s": 0.2,
-   "to_s": 1.2,
-   "mark_s": 0.62,
+   "job": "something dry crumples",
+   "path": "generated/necromancer-layers/husk-crush-2.mp3",
+   "offset_ms": 50,
+   "gain_db": -6,
+   "from_s": 0.541,
+   "to_s": 0.956,
+   "mark_s": 0.556,
    "pitch_semitones": -7,
-   "lpf_hz": 3600,
-   "fade_in_ms": 140,
-   "fade_out_ms": 350,
-   "room_db": -6
+   "lpf_hz": 3200,
+   "fade_in_ms": 15,
+   "fade_out_ms": 200,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "and slumps in cloth",
+   "path": "sonniss/pat.wav",
+   "offset_ms": 230,
+   "gain_db": -7,
+   "from_s": 0.092,
+   "to_s": 0.407,
+   "mark_s": 0.107,
+   "pitch_semitones": -5,
+   "lpf_hz": 4000,
+   "fade_in_ms": 8,
+   "fade_out_ms": 150,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   }
  ],
- "game_level_db": -27
+ "game_level_db": -27,
+ "weight": "small"
 }

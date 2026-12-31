@@ -120,9 +120,10 @@ The Ghoul claws with a scratch and a puff of dust, and rises arm first out of
 a hole. It has no model: a black grave cloth hangs over the stand-in body
 until there is one.
 
-Sounds are of the same matter: dry bone, packed earth, wet clay, old cloth
-and a cold breath without words
-([ADR 0135](../decisions/0135-game-audio.md); `scripts/audio/plans/necromancer.toml`).
+Sounds are of the same matter, each in layers: dry bone, packed earth, wet
+clay, old cloth and dust, and nothing like a wind instrument
+([ADR 0135](../decisions/0135-game-audio.md);
+`scripts/audio/compositions/necromancer/`).
 
 ## Identity
 

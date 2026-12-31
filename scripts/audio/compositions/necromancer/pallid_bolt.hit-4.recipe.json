@@ -3,11 +3,11 @@
  "kind": "hit",
  "target_lufs": -16,
  "limiter_ceiling_db": -1.0,
- "length_ms": 1100,
- "fade_out_ms": 350,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
  "room": {
-  "seconds": 2.4,
-  "dark": 1500
+  "seconds": 1.2,
+  "dark": 2400
  },
  "waive": {
   "lufs": "soft, few peaks; the game sets its level"
@@ -19,12 +19,12 @@
    "path": "sonniss/woodhit.wav",
    "offset_ms": 6,
    "gain_db": 0,
-   "from_s": 20.83,
-   "to_s": 21.3,
-   "mark_s": 20.87,
-   "pitch_semitones": 5,
-   "hpf_hz": 70,
-   "lpf_hz": 900,
+   "from_s": 20.85,
+   "to_s": 21.315,
+   "mark_s": 20.865,
+   "pitch_semitones": 0,
+   "hpf_hz": 60,
+   "lpf_hz": 1900,
    "fade_out_ms": 250,
    "room_db": -13,
    "waive": {
@@ -35,30 +35,39 @@
    "slot": "body",
    "job": "finger bones shift inside it",
    "path": "generated/necromancer-layers/bones-pouch-2.mp3",
-   "offset_ms": 110,
-   "gain_db": -9,
-   "from_s": 0.25,
-   "to_s": 1.0,
+   "offset_ms": 150,
+   "gain_db": -5,
+   "from_s": 0.595,
+   "to_s": 1.125,
+   "mark_s": 0.675,
    "pitch_semitones": -10,
    "lpf_hz": 3600,
    "fade_in_ms": 40,
    "fade_out_ms": 250,
-   "room_db": -8
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   },
   {
    "slot": "body",
-   "job": "and it exhales",
-   "path": "generated/necromancer-layers/breath-hollow-2.mp3",
-   "offset_ms": 230,
-   "gain_db": -7,
-   "from_s": 0.2,
-   "to_s": 1.1,
+   "job": "soot sinks out",
+   "path": "generated/necromancer-layers/ash-fall-1.mp3",
+   "offset_ms": 260,
+   "gain_db": -9,
+   "from_s": 0.236,
+   "to_s": 0.851,
+   "mark_s": 0.251,
    "pitch_semitones": -3,
-   "lpf_hz": 3600,
-   "fade_in_ms": 140,
-   "fade_out_ms": 350,
-   "room_db": -6
+   "lpf_hz": 5000,
+   "fade_in_ms": 20,
+   "fade_out_ms": 300,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   }
  ],
- "game_level_db": -27
+ "game_level_db": -27,
+ "weight": "small"
 }

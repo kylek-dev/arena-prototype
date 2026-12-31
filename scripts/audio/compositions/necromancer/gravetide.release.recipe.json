@@ -1,0 +1,99 @@
+{
+ "spell": "gravetide.release",
+ "kind": "hit",
+ "target_lufs": -14,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 450,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the slab over them cracks",
+   "path": "sonniss/casedown.wav",
+   "offset_ms": 5,
+   "gain_db": -4,
+   "from_s": 0.002,
+   "to_s": 0.317,
+   "mark_s": 0.017,
+   "pitch_semitones": -9,
+   "hpf_hz": 80,
+   "lpf_hz": 4200,
+   "fade_out_ms": 170,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "the whole grave heaves up",
+   "path": "generated/necromancer-layers/earth-heave-2.mp3",
+   "offset_ms": 70,
+   "gain_db": 1,
+   "from_s": 0.561,
+   "to_s": 1.421,
+   "mark_s": 0.621,
+   "pitch_semitones": -5,
+   "lpf_hz": 3600,
+   "fade_in_ms": 30,
+   "fade_out_ms": 400,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "under it",
+   "path": "sonniss/boom214.wav",
+   "offset_ms": 20,
+   "gain_db": -4,
+   "from_s": 0.251,
+   "to_s": 1.666,
+   "mark_s": 0.266,
+   "lpf_hz": 90,
+   "fade_in_ms": 10,
+   "fade_out_ms": 900,
+   "waive": {}
+  },
+  {
+   "slot": "body",
+   "job": "many hands scrabble out",
+   "path": "generated/necromancer-layers/hands-climb-1.mp3",
+   "offset_ms": 420,
+   "gain_db": -4,
+   "from_s": 0.65,
+   "to_s": 1.6,
+   "mark_s": 0.7,
+   "pitch_semitones": -5,
+   "lpf_hz": 4400,
+   "fade_in_ms": 50,
+   "fade_out_ms": 350,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "their rags come up after them",
+   "path": "generated/necromancer-layers/shroud-drag-2.mp3",
+   "offset_ms": 900,
+   "gain_db": -9,
+   "from_s": 0.281,
+   "to_s": 1.181,
+   "mark_s": 0.431,
+   "pitch_semitones": -4,
+   "lpf_hz": 5000,
+   "fade_in_ms": 150,
+   "fade_out_ms": 450,
+   "room_db": -6,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -19.5,
+ "weight": "heavy"
+}

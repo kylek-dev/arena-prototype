@@ -155,6 +155,59 @@ def abrasion(x):
             'bright_ms': round(int(bright.sum()) * 512 / RATE * 1000)}
 
 
+def held_tone(x):
+    """The steadiest pitch from 250 to 3500 Hz, as a flute or whistle has one:
+    `ms` it stands 13 dB or more out of its surroundings while moving less
+    than a third of a semitone a step, its `hz`, how far it stands out (`over_db`), its
+    share of that band's energy, how many `harmonics` stand with it, and its
+    `level_db` against the whole sound. A
+    knock on wood rings under about 80 ms; a wind instrument goes on."""
+    n, hop = 4096, 512
+    m = x.mean(axis=1)
+    m = np.r_[np.zeros(n // 2), m, np.zeros(n)]
+    f, window = np.fft.rfftfreq(n, 1 / RATE), np.hanning(n)
+    power = np.array([np.abs(np.fft.rfft(m[a:a + n] * window)) ** 2 for a in range(0, len(m) - n, hop)]) + 1e-12
+    band = np.where((f >= 250) & (f <= 3500))[0]
+    live = power[:, band].sum(axis=1)
+    live = live > live.max() * 1e-3
+    spans = [(int(i / 1.19), int(i * 1.19) + 2) for i in range(len(f) + 1)]
+
+    def over(row, i):
+        a, b = spans[i]
+        around = np.r_[row[a:max(a + 1, i - 3)], row[i + 4:b]]
+        return 10 * np.log10(row[i] / np.median(around)) if len(around) else 0.0
+    tracks, open_ = [], []
+    for t in np.where(live)[0]:
+        row = power[t]
+        tops = [i for i in band if row[i] >= row[i - 1] and row[i] > row[i + 1]
+                and row[i] > row[band].max() * 0.03 and over(row, i) >= 13]
+        going = []
+        for i in tops:
+            # to a fraction of a step, so that a slow slide is followed
+            a, b, c = np.log(row[i - 1:i + 2])
+            pitch = i + 0.5 * (a - c) / (a - 2 * b + c - 1e-12)
+            near = [k for k in open_ if t - k[-1][0] <= 2 and abs(k[-1][1] / pitch - 1) < 0.02]
+            track = max(near, key=len) if near else []
+            if not near:
+                tracks.append(track)
+            track.append((t, pitch, over(row, i), row[i - 2:i + 3].sum() / row[band].sum(), i))
+            going.append(track)
+        open_ = going + [k for k in open_ if k not in going and t - k[-1][0] <= 2]
+    if not tracks:
+        return {'ms': 0, 'hz': 0, 'over_db': 0.0, 'share': 0.0, 'harmonics': 0,
+                'level_db': -99.0}
+    best = max(tracks, key=lambda k: (k[-1][0] - k[0][0]) * np.mean([p[3] for p in k]) ** 0.5)
+    middle = best[len(best) // 2]
+    row = power[middle[0]]
+    also = sum(max(over(row, j) for j in range(round(middle[1] * h) - 2, round(middle[1] * h) + 3)) > 10
+               for h in range(2, 6) if middle[1] * h * 1.19 < len(f) - 4)
+    # The window itself is 93 ms long: half of it is no more than its blur.
+    return {'ms': max(0, round((best[-1][0] - best[0][0]) * hop / RATE * 1000 - 30)),
+            'hz': round(middle[1] * RATE / n), 'over_db': round(float(np.mean([p[2] for p in best])), 1),
+            'share': round(float(np.mean([p[3] for p in best])), 2), 'harmonics': int(also),
+            'level_db': round(float(10 * np.log10(sum(power[p[0], p[4] - 2:p[4] + 3].sum() for p in best) / power.sum())), 1)}
+
+
 def bright_together(layers):
     """Share of the sounding time in which two layers or more are bright at
     once: each within 12 dB of the brightest moment over 2 kHz."""
@@ -184,7 +237,7 @@ def analyze(x):
         'onset_strength': round(strength, 2), 'attack_ms': round(attack),
         'spectral_centroid_hz': round(float((total * f).sum() / total.sum())),
         'band_energy': {'low': share(0, 200), 'mid': share(200, 2000), 'high': share(2000, 30000)},
-        'abrasion': None if quiet else abrasion(x),
+        'abrasion': None if quiet else abrasion(x), 'held_tone': None if quiet else held_tone(x),
     }
 
 
@@ -193,6 +246,7 @@ def layer_gates(t, slot=None):
     tests = {
         'peak_dbfs': -24 <= t['peak_dbfs'] <= -0.5, 'rms_dbfs': t['rms_dbfs'] >= -38,
     }
+    tests['held_tone'] = not windy(t)
     if slot == 'transient':
         tests |= {'onset_strength': t['onset_strength'] >= 0.65, 'attack_ms': t['attack_ms'] <= 35}
     if slot == 'sub':
@@ -203,11 +257,18 @@ def layer_gates(t, slot=None):
     return [name for name, passed in tests.items() if not passed]
 
 
+def windy(t):
+    """A steady pitch as a wind instrument's: long, and far out of the rest."""
+    tone = t.get('held_tone')
+    return bool(tone) and tone['ms'] >= 80 and tone['over_db'] >= 19 and tone['share'] >= 0.1 and tone['level_db'] >= -30
+
+
 def mix_gates(t, kind='hit', heavy=False):
     """The skill's gates for a finished mix. A `cast` follows its cast time
     and may begin softly (NOTE.md)."""
     low, high = (-12, -10) if heavy else (-16, -12)
     tests = {'peak_dbfs': -1.5 <= t['true_peak_db'] <= -0.8, 'lufs': low - 0.05 <= t['lufs'] <= high + 0.05}
+    tests['held_tone'] = not windy(t)
     if kind != 'cast':
         tests |= {'leading_silence_ms': t['leading_silence_ms'] <= 15, 'duration_ms': t['duration_ms'] <= 1800}
     return [name for name, passed in tests.items() if not passed]

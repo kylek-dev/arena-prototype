@@ -1,0 +1,83 @@
+{
+ "spell": "gravemire.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1050,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the paving breaks",
+   "path": "sonniss/casedown.wav",
+   "offset_ms": 5,
+   "gain_db": -5,
+   "from_s": 0.002,
+   "to_s": 0.317,
+   "mark_s": 0.017,
+   "pitch_semitones": -10,
+   "hpf_hz": 80,
+   "lpf_hz": 3600,
+   "fade_out_ms": 170,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "slabs grind and tilt",
+   "path": "sonniss/sleigh.wav",
+   "offset_ms": 320,
+   "gain_db": 0,
+   "from_s": 2.845,
+   "to_s": 3.845,
+   "mark_s": 3.145,
+   "pitch_semitones": -8,
+   "lpf_hz": 3600,
+   "fade_in_ms": 120,
+   "fade_out_ms": 250,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the ground slides",
+   "path": "sonniss/metaldrag.wav",
+   "offset_ms": 100,
+   "gain_db": -4,
+   "from_s": 7.26,
+   "to_s": 8.24,
+   "mark_s": 7.34,
+   "lpf_hz": 140,
+   "fade_in_ms": 60,
+   "fade_out_ms": 300
+  },
+  {
+   "slot": "tail",
+   "job": "earth runs into the cracks",
+   "path": "generated/necromancer-layers/soil-soft-1.mp3",
+   "offset_ms": 420,
+   "gain_db": -9,
+   "from_s": 0.601,
+   "to_s": 1.166,
+   "mark_s": 0.616,
+   "pitch_semitones": -6,
+   "lpf_hz": 4200,
+   "fade_in_ms": 10,
+   "fade_out_ms": 300,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -25,
+ "weight": "small"
+}

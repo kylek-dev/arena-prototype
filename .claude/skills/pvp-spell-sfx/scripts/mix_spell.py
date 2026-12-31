@@ -20,7 +20,8 @@ and the recipe:
   kind         "cast" follows the cast time and may begin softly; else "hit"
   heavy        true for the ultimate's loudness; length_ms, fade_out_ms
   game_level_db  how loud the game plays it (sound_taste.loudness), for the
-               gain in sounds.toml; the mixer only keeps it
+               gain in sounds.toml, and `weight`, the row of spell_sounds.WEIGHTS
+               that says how far it carries; the mixer only keeps them
   room         {seconds, dark}; high_shelf_db, a gentle tilt over 2.5 kHz
 """
 import argparse
@@ -41,7 +42,7 @@ RATE = sfx.RATE
 LAYER = {'slot', 'path', 'offset_ms', 'trim_silence_db', 'pitch_semitones', 'hpf_hz', 'lpf_hz', 'gain_db', 'fade_out_ms',
          'job', 'from_s', 'to_s', 'mark_s', 'fade_in_ms', 'swell_db', 'reverse', 'notch_hz', 'room_db', 'pan', 'waive'}
 RECIPE = {'spell', 'target_lufs', 'limiter_ceiling_db', 'layers', 'kind', 'heavy', 'length_ms', 'fade_out_ms', 'room',
-          'high_shelf_db', 'game_level_db', 'waive'}
+          'high_shelf_db', 'game_level_db', 'weight', 'waive'}
 
 
 def source(path):

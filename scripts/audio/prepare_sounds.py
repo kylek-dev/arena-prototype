@@ -63,6 +63,18 @@ def blend(takes, parts):
     return whole
 
 
+def composed(name):
+    """The mix of compositions/NAME.recipe.json, and its sources' files."""
+    sys.path.insert(0, str(ROOT / '.claude/skills/pvp-spell-sfx/scripts'))
+    import mix_spell
+    recipe = json.loads((ROOT / f'scripts/audio/compositions/{name}.recipe.json').read_text())
+    samples, _, missed, _ = mix_spell.mix(recipe)
+    failed = [f'{where}: {gate}' for where, gate, why in missed if not why]
+    if failed:
+        raise SystemExit(f'{name}: {", ".join(failed)}')
+    return samples, [layer['path'] for layer in recipe['layers']], mix_spell.source
+
+
 def make(take, recipe):
     samples = read(take)
     if 'keep_ms' in recipe:
@@ -100,9 +112,13 @@ def main():
     for name, recipe in recipes.items():
         if args.names and name not in args.names:
             continue
-        parts = recipe.get('blend')
-        takes = [part['take'] for part in parts] if parts else [recipe['take']]
-        samples = blend(args.takes, parts) if parts else make(args.takes / takes[0], recipe)
+        parts, find = recipe.get('blend'), args.takes.joinpath
+        if 'composition' in recipe:
+            samples, takes, find = composed(recipe['composition'])
+            samples = samples * recipe.get('level', 1.0)
+        else:
+            takes = [part['take'] for part in parts] if parts else [recipe['take']]
+            samples = blend(args.takes, parts) if parts else make(args.takes / takes[0], recipe)
         path = out / f'{name}.ogg'
         path.parent.mkdir(parents=True, exist_ok=True)
         with sf.SoundFile(path, 'w', RATE, 2, format='OGG', subtype='VORBIS',
@@ -112,7 +128,7 @@ def main():
                 file.write(samples[start:start + 4096])
         record[name] = {
             'take': ' + '.join(takes),
-            'take_sha256': ' + '.join(digest(args.takes / take) for take in takes),
+            'take_sha256': ' + '.join(digest(find(take)) for take in takes),
             'sha256': digest(path), 'bytes': path.stat().st_size,
             'length_ms': round(len(samples) / RATE * 1000),
         }

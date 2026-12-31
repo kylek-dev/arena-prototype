@@ -16,6 +16,9 @@
 #            Each is scaled to a peak of 1, then `gain`; it starts `lead_ms`
 #            before its strike (the first sample over half its peak), `at_ms`
 #            after the start of the whole.
+#   composition  instead of all these but `level`: layers mixed by the spell
+#            sound skill (.claude/skills/pvp-spell-sfx) as
+#            compositions/NAME.recipe.json says.
 #
 # Every sound is scaled to a peak of 1 (before any swell or level), as in the mixes
 # the user approved; its level in the game is `gain` in assets/data/sounds.toml.
@@ -752,126 +755,150 @@ onset = true
 take = "champions-challenge/hit-1.mp3"
 onset = true
 
-# soulwither: version 3, chosen by measurement, not yet heard by the user.
-[sounds."soulwither/hit-3"]
-take = "soulwither/hit-3.mp3"
-onset = true
+# ashen-flight: version in layers, not yet heard by the user.
+[sounds."ashen-flight/release-layers"]
+composition = "necromancer/ashen_flight.release"
 
-# requiem-spike: version 3, chosen by measurement, not yet heard by the user.
-[sounds."requiem-spike/charge-3"]
-take = "requiem-spike/charge-3.mp3"
-keep_ms = 2050
-skip_ms = 50
-swell = [0.25, 1.0]
+# carrion-bloom: version in layers, not yet heard by the user.
+[sounds."carrion-bloom/release-layers"]
+composition = "necromancer/carrion_bloom.release"
 
-[sounds."requiem-spike/hit-3"]
-take = "requiem-spike/hit-3.mp3"
-onset = true
+[sounds."carrion-bloom/ground-end-layers"]
+composition = "necromancer/carrion_bloom.ground_end"
 
-# reapers-crescent: version 3, chosen by measurement, not yet heard by the user.
-[sounds."reapers-crescent/release-3"]
-take = "reapers-crescent/release-3.mp3"
-onset = true
+# choir-of-the-unburied: version in layers, not yet heard by the user.
+[sounds."choir-of-the-unburied/release-layers"]
+composition = "necromancer/choir_of_the_unburied.release"
 
-# gravetide: version 3, chosen by measurement, not yet heard by the user.
-[sounds."gravetide/release-3"]
-take = "gravetide/release-3.mp3"
-onset = true
+# clutching-dead: version in layers, approved by the user.
+[sounds."clutching-dead/hit-layers"]
+composition = "necromancer/clutching_dead.hit"
 
-# carrion-bloom: version 3, chosen by measurement, not yet heard by the user.
-[sounds."carrion-bloom/ground-end-3"]
-take = "carrion-bloom/ground-end-3.mp3"
-onset = true
+[sounds."clutching-dead/aura-end-layers"]
+composition = "necromancer/clutching_dead.aura_end"
 
-# clutching-dead: version 3, chosen by measurement, not yet heard by the user.
-[sounds."clutching-dead/hit-3"]
-take = "clutching-dead/hit-3.mp3"
-onset = true
+# dread-visitation: version in layers, not yet heard by the user.
+[sounds."dread-visitation/charge-layers"]
+composition = "necromancer/dread_visitation.charge"
 
-[sounds."clutching-dead/aura-end-3"]
-take = "clutching-dead/aura-end-3.mp3"
-onset = true
+[sounds."dread-visitation/hit-layers"]
+composition = "necromancer/dread_visitation.hit"
 
-# dread-visitation: version 1, chosen by measurement, not yet heard by the user.
-[sounds."dread-visitation/hit-1"]
-take = "dread-visitation/hit-1.mp3"
-onset = true
+# funeral-march: version in layers, not yet heard by the user.
+[sounds."funeral-march/release-layers"]
+composition = "necromancer/funeral_march.release"
 
-# choir-of-the-unburied: version 2, chosen by measurement, not yet heard by the user.
-[sounds."choir-of-the-unburied/release-2"]
-take = "choir-of-the-unburied/release-2.mp3"
-onset = true
+# grave-wardens: version in layers, not yet heard by the user.
+[sounds."grave-wardens/hit-layers"]
+composition = "necromancer/grave_wardens.hit"
 
-# weight-of-years: version 2, chosen by measurement, not yet heard by the user.
-[sounds."weight-of-years/hit-2"]
-take = "weight-of-years/hit-2.mp3"
-onset = true
+# gravemire: version in layers, not yet heard by the user.
+[sounds."gravemire/release-layers"]
+composition = "necromancer/gravemire.release"
 
-# gravemire: version 2, chosen by measurement, not yet heard by the user.
-[sounds."gravemire/ground-open-2"]
-take = "gravemire/ground-open-2.mp3"
+[sounds."gravemire/ground-open-layers"]
+composition = "necromancer/gravemire.ground_open"
 
-# sealed-phylactery: version 2, chosen by measurement, not yet heard by the user.
-[sounds."sealed-phylactery/release-2"]
-take = "sealed-phylactery/release-2.mp3"
-onset = true
+# gravetide: version in layers, not yet heard by the user.
+[sounds."gravetide/release-layers"]
+composition = "necromancer/gravetide.release"
 
-[sounds."sealed-phylactery/aura-end-2"]
-take = "sealed-phylactery/aura-end-2.mp3"
-onset = true
+# hollow-brand: version in layers, not yet heard by the user.
+[sounds."hollow-brand/hit-layers"]
+composition = "necromancer/hollow_brand.hit"
 
-# ossuary-mantle: version 1, chosen by measurement, not yet heard by the user.
-[sounds."ossuary-mantle/release-1"]
-take = "ossuary-mantle/release-1.mp3"
-onset = true
+# hush-of-the-grave: version in layers, not yet heard by the user.
+[sounds."hush-of-the-grave/hit-layers"]
+composition = "necromancer/hush_of_the_grave.hit"
 
-# stitch-the-vessel: version 1, chosen by measurement, not yet heard by the user.
-[sounds."stitch-the-vessel/charge-1"]
-take = "stitch-the-vessel/charge-1.mp3"
-keep_ms = 1570
-skip_ms = 70
-swell = [0.25, 1.0]
+# ossuary-mantle: version in layers, not yet heard by the user.
+[sounds."ossuary-mantle/release-layers"]
+composition = "necromancer/ossuary_mantle.release"
 
-[sounds."stitch-the-vessel/hit-1"]
-take = "stitch-the-vessel/hit-1.mp3"
-onset = true
+# pallid-bolt: version in layers, not yet heard by the user.
+[sounds."pallid-bolt/charge-layers"]
+composition = "necromancer/pallid_bolt.charge"
 
-# ashen-flight: version 1, chosen by measurement, not yet heard by the user.
-[sounds."ashen-flight/release-1"]
-take = "ashen-flight/release-1.mp3"
-onset = true
+[sounds."pallid-bolt/release-layers-1"]
+composition = "necromancer/pallid_bolt.release-1"
+level = 0.992
 
-# funeral-march: version 3, chosen by measurement, not yet heard by the user.
-[sounds."funeral-march/release-3"]
-take = "funeral-march/release-3.mp3"
-onset = true
+[sounds."pallid-bolt/release-layers-2"]
+composition = "necromancer/pallid_bolt.release-2"
+level = 1.000
 
-# hollow-brand: version 3, chosen by measurement, not yet heard by the user.
-[sounds."hollow-brand/hit-3"]
-take = "hollow-brand/hit-3.mp3"
-onset = true
+[sounds."pallid-bolt/release-layers-3"]
+composition = "necromancer/pallid_bolt.release-3"
+level = 0.968
 
-# grave-wardens: version 2, chosen by measurement, not yet heard by the user.
-[sounds."grave-wardens/hit-2"]
-take = "grave-wardens/hit-2.mp3"
-onset = true
+[sounds."pallid-bolt/release-layers-4"]
+composition = "necromancer/pallid_bolt.release-4"
+level = 0.757
 
-# pallid-bolt: version 3, chosen by measurement, not yet heard by the user.
-[sounds."pallid-bolt/hit-3"]
-take = "pallid-bolt/hit-3.mp3"
-onset = true
+[sounds."pallid-bolt/hit-layers-1"]
+composition = "necromancer/pallid_bolt.hit-1"
+level = 0.919
 
-# unleash-the-starved: version 1, chosen by measurement, not yet heard by the user.
-[sounds."unleash-the-starved/hit-1"]
-take = "unleash-the-starved/hit-1.mp3"
-onset = true
+[sounds."pallid-bolt/hit-layers-2"]
+composition = "necromancer/pallid_bolt.hit-2"
+level = 0.971
 
-# hush-of-the-grave: version 2, chosen by measurement, not yet heard by the user.
-[sounds."hush-of-the-grave/hit-2"]
-take = "hush-of-the-grave/hit-2.mp3"
-onset = true
+[sounds."pallid-bolt/hit-layers-3"]
+composition = "necromancer/pallid_bolt.hit-3"
+level = 1.000
 
-# rend-the-ward: version 2, chosen by measurement, not yet heard by the user.
-[sounds."rend-the-ward/hit-2"]
-take = "rend-the-ward/hit-2.mp3"
-onset = true
+[sounds."pallid-bolt/hit-layers-4"]
+composition = "necromancer/pallid_bolt.hit-4"
+level = 0.826
+
+[sounds."pallid-bolt/hit-layers-5"]
+composition = "necromancer/pallid_bolt.hit-5"
+level = 0.892
+
+[sounds."pallid-bolt/hit-layers-6"]
+composition = "necromancer/pallid_bolt.hit-6"
+level = 0.948
+
+# reapers-crescent: version in layers, not yet heard by the user.
+[sounds."reapers-crescent/release-layers"]
+composition = "necromancer/reapers_crescent.release"
+
+# rend-the-ward: version in layers, not yet heard by the user.
+[sounds."rend-the-ward/hit-layers"]
+composition = "necromancer/rend_the_ward.hit"
+
+# requiem-spike: version in layers, approved by the user.
+[sounds."requiem-spike/charge-layers"]
+composition = "necromancer/requiem_spike.charge"
+
+[sounds."requiem-spike/release-layers"]
+composition = "necromancer/requiem_spike.release"
+
+[sounds."requiem-spike/hit-layers"]
+composition = "necromancer/requiem_spike.hit"
+
+# sealed-phylactery: version in layers, approved by the user.
+[sounds."sealed-phylactery/release-layers"]
+composition = "necromancer/sealed_phylactery.release"
+
+[sounds."sealed-phylactery/aura-end-layers"]
+composition = "necromancer/sealed_phylactery.aura_end"
+
+# soulwither: version in layers, not yet heard by the user.
+[sounds."soulwither/hit-layers"]
+composition = "necromancer/soulwither.hit"
+
+# stitch-the-vessel: version in layers, not yet heard by the user.
+[sounds."stitch-the-vessel/charge-layers"]
+composition = "necromancer/stitch_the_vessel.charge"
+
+[sounds."stitch-the-vessel/hit-layers"]
+composition = "necromancer/stitch_the_vessel.hit"
+
+# unleash-the-starved: version in layers, not yet heard by the user.
+[sounds."unleash-the-starved/hit-layers"]
+composition = "necromancer/unleash_the_starved.hit"
+
+# weight-of-years: version in layers, not yet heard by the user.
+[sounds."weight-of-years/hit-layers"]
+composition = "necromancer/weight_of_years.hit"

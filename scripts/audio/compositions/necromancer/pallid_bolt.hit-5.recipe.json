@@ -3,13 +3,15 @@
  "kind": "hit",
  "target_lufs": -16,
  "limiter_ceiling_db": -1.0,
- "length_ms": 1100,
- "fade_out_ms": 350,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
  "room": {
-  "seconds": 2.4,
-  "dark": 1500
+  "seconds": 1.2,
+  "dark": 2400
  },
- "waive": {},
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
  "layers": [
   {
    "slot": "transient",
@@ -17,7 +19,10 @@
    "path": "generated/necromancer-layers/knock-skull-3.mp3",
    "offset_ms": 4,
    "gain_db": 0,
-   "pitch_semitones": 5,
+   "from_s": 0,
+   "to_s": 0.257,
+   "mark_s": 0.007,
+   "pitch_semitones": 10,
    "lpf_hz": 5000,
    "fade_out_ms": 150,
    "room_db": -10
@@ -36,35 +41,40 @@
    "lpf_hz": 3600,
    "fade_in_ms": 4,
    "fade_out_ms": 90,
-   "room_db": -9
+   "room_db": -9,
+   "waive": {
+    "mud": "one matter, at another moment"
+   }
   },
   {
    "slot": "body",
-   "job": "many breaths, far off, falling",
-   "path": "generated/necromancer-layers/dead-sigh-2.mp3",
-   "offset_ms": 60,
-   "gain_db": -9,
-   "from_s": 1.2,
-   "to_s": 2.4,
-   "pitch_semitones": -6,
-   "lpf_hz": 3200,
-   "fade_in_ms": 100,
-   "fade_out_ms": 500,
-   "room_db": -4,
+   "job": "bone drags down the coat",
+   "path": "generated/necromancer-layers/bone-rake-1.mp3",
+   "offset_ms": 150,
+   "gain_db": -4,
+   "from_s": 0.571,
+   "to_s": 1.151,
+   "mark_s": 0.651,
+   "pitch_semitones": -3,
+   "lpf_hz": 3400,
+   "fade_in_ms": 50,
+   "fade_out_ms": 250,
+   "room_db": -8,
    "waive": {
-    "mud": "the far crowd"
+    "mud": "another matter or moment of the same colour"
    }
   },
   {
    "slot": "tail",
    "job": "dust",
    "path": "generated/necromancer-layers/dust-soft-1.mp3",
-   "offset_ms": 220,
+   "offset_ms": 260,
    "gain_db": -17,
-   "from_s": 0.3,
-   "to_s": 0.9,
+   "from_s": 0.286,
+   "to_s": 0.701,
+   "mark_s": 0.301,
    "pitch_semitones": -9,
-   "lpf_hz": 3200,
+   "lpf_hz": 3400,
    "fade_in_ms": 60,
    "fade_out_ms": 250,
    "room_db": -9,
@@ -73,5 +83,6 @@
    }
   }
  ],
- "game_level_db": -27
+ "game_level_db": -27,
+ "weight": "small"
 }

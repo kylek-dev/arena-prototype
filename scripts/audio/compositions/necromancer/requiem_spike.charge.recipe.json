@@ -100,9 +100,11 @@
    "fade_out_ms": 60,
    "room_db": -6,
    "waive": {
-    "mud": "iron among the voices, by intent"
+    "mud": "iron among the voices, by intent",
+    "held_tone": "approved by the user as it sounds, before the rule on wind instruments"
    }
   }
  ],
- "game_level_db": -25
+ "game_level_db": -25,
+ "weight": "small"
 }

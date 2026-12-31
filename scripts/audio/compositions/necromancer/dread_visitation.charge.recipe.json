@@ -1,0 +1,82 @@
+{
+ "spell": "dread_visitation.charge",
+ "kind": "cast",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1833,
+ "fade_out_ms": 20,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "a burial sheet is dragged nearer",
+   "path": "generated/necromancer-layers/shroud-drag-1.mp3",
+   "offset_ms": 1833,
+   "gain_db": 0,
+   "from_s": 0.1,
+   "to_s": 1.4,
+   "mark_s": 1.4,
+   "pitch_semitones": -6,
+   "lpf_hz": 4200,
+   "swell_db": 16,
+   "fade_in_ms": 400,
+   "fade_out_ms": 10,
+   "room_db": -8
+  },
+  {
+   "slot": "body",
+   "job": "whispers under it",
+   "path": "generated/necromancer-layers/whisper-crowd-1.mp3",
+   "offset_ms": 1833,
+   "gain_db": -6,
+   "from_s": 0.0,
+   "to_s": 1.0,
+   "mark_s": 0.95,
+   "pitch_semitones": -9,
+   "lpf_hz": 2800,
+   "swell_db": 16,
+   "fade_in_ms": 400,
+   "fade_out_ms": 10,
+   "room_db": -5,
+   "waive": {
+    "mud": "one matter, at another moment"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "stone moves far below",
+   "path": "sonniss/metaldrag.wav",
+   "offset_ms": 0,
+   "gain_db": -7,
+   "from_s": 6,
+   "to_s": 8,
+   "lpf_hz": 150,
+   "swell_db": 14,
+   "fade_in_ms": 500,
+   "fade_out_ms": 10
+  },
+  {
+   "slot": "body",
+   "job": "something creaks as it stands up",
+   "path": "generated/necromancer-layers/ribs-bend-2.mp3",
+   "offset_ms": 1500,
+   "gain_db": -12,
+   "from_s": 0.2,
+   "to_s": 0.9,
+   "mark_s": 0.55,
+   "pitch_semitones": -9,
+   "lpf_hz": 2600,
+   "fade_in_ms": 100,
+   "fade_out_ms": 200,
+   "room_db": -6,
+   "waive": {
+    "mud": "one matter, at another moment"
+   }
+  }
+ ],
+ "game_level_db": -27.5,
+ "weight": "small"
+}
