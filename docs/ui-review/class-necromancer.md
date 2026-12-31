@@ -1,8 +1,8 @@
 # UI review: Necromancer
 
-2026-12-31: **outfit accepted by the user from pictures, on the female and the male; pending the user's look in the game.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 164). Not yet seen by the user: how the coat moves in the game, and the icons.
+2026-12-31: **outfit accepted by the user, on the female and the male, once it was playable; which pieces they looked at in the game was not said.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 166). Not yet seen by the user: how the coat moves in the game, and the icons.
 
-- **The circlet under the hair:** the user picked this from pictures of a trial (version A). The finished one, in the game with each of the ten hairstyles, still waits for the user's look. With the shag cut the fringe covers most of it; on the short crop the band lies over the hair.
+- **The circlet under the hair:** the user picked this from pictures of a trial (version A). The finished one, shown before and after on each of the ten hairstyles: "headbands look good" (2026-12-31, from pictures). With the shag cut the fringe covers most of it; on the short crop the band lies over the hair.
 - The scythe in her hand goes through the right side of the skirt; decided on 2026-12-31: it stays so.
 - **The deep landing squat:** the coat spreads beside the raised knee for about a third of a second, and a hand goes through it.
 
