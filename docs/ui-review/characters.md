@@ -1,8 +1,8 @@
 # UI review: bodies, hair, skins and movement
 
-2026-12-31: **mended hands, pending the user's look.** ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md)) Not yet seen in the browser. To look at:
+2026-12-31: **mended hands, accepted by the user:** "hands and circlet are good, leave the finger" (which hands and gloves they looked at in the game was not said). ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md)) What changed:
 - the female's bare hands: index and middle finger apart, on both hands, open and round a weapon;
-- her empty fist, where the index finger stands about 20 degrees outward: accept it, or have the joints straightened and every clip keyed to them;
+- her empty fist, where the index finger stands about 20 degrees outward: decided on 2026-12-31, it stays so;
 - the male Gladiator's gloves: ten whole fingers, no crumpled leather;
 - her gloves in the Gladiator, Nightblade, Sunwarden, Necromancer and Tidesinger sets, which changed with her hands.
 
