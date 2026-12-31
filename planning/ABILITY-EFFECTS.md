@@ -176,14 +176,16 @@ dust are small clouds. What each shows is unchanged; waits for the user's look.
 
 ## Tidesinger
 
-| Ability | Does | Draws today | Should show |
+Built 2026-12-30 with the class's other sixteen ([ADR 0225](../docs/decisions/0225-sea-water.md)), waiting for the user's look. Every ability's picture: [the class's page](../docs/classes/tidesinger.md#looks).
+
+| Ability | Does | Drew before | Shows |
 |---|---|---|---|
-| Floodtide Canticle | heals allies around 1,200 | swept arc 300° | water rising to the knees of each one healed, not a ring |
-| Drawn Ashore | heals an ally 6,000 and pulls them | trail | a wave carrying the ally in and draining off them |
-| Dragging Eddy | an eddy on the ground that slows, and pulls those inside to its middle as it ends | trail | the water turning inward, foam and grit going down its middle |
-| Spindrift Ring | knocks back 8 m | swept arc 360°; trail | a wall of spray that hits and breaks on each victim |
-| Rolling Breaker | 2,400 to the target, knocks back 5 m | trail | one breaker with weight, breaking on the first body |
-| Wavecrest Glide | dashes 12 m | trail | a crest under the feet that collapses at the stop |
+| Floodtide Canticle | heals allies around 1,200 | swept arc 300° | **built**: a wall of churning water stands round the singer; at each pulse water rises to the knees of each one healed |
+| Drawn Ashore | heals an ally 6,000 and pulls them | trail | **built**: one wide breaker behind the ally carries them in, breaks round them and drains off |
+| Dragging Eddy | an eddy on the ground that slows, and pulls those inside to its middle as it ends | trail | **built**: a whirlpool: furrows of foam and grit turn inward; it all goes down the middle and a spout slaps up |
+| Spindrift Ring | knocks back 8 m | swept arc 360°; trail | **built**: a wall of spray tears outward, uneven and broken; each victim thrown sheds water |
+| Rolling Breaker | 2,400 to the target, knocks back 5 m | trail | **built**: one level breaker rears while cast, runs the strip and breaks on the first body |
+| Wavecrest Glide | dashes 12 m | trail | **built**: a small breaker under the feet, which collapses at the stop |
 
 ## Wildkeeper
 

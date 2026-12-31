@@ -24,6 +24,12 @@ downloaded or third-party assets.
   splinter of glass, 8) and maw (34 of them on a ball, 272), slab,
   dagger, grit (twenty small stones in a ball), licks and surge (wide curved
   tongues round a body, and in a ring), from formulas.
+- **Shapes made while the game runs** (2026-12-30, the Tidesinger's sea,
+  [ADR 0225](../../docs/decisions/0225-sea-water.md)): breaker, crown, curl,
+  pool, eddy, bell and gouts, from formulas in
+  `crates/arena-client/src/spell_vfx/fx/sea.rs`, original work with no file,
+  model or texture behind them. Their water is painted by `fx.wesl` from the
+  noise layer that was there.
 - **Flipbooks** (`sheets.png`, twelve 2048 px sheets stacked (the sixth and seventh are the fog above, the last five the
   infusions' smokes above), linear data: red heat, green erosion, blue the light on smoke, alpha coverage; SHA-256
   `a0e348504d9e571c359e9f598af1acf776d81e52fc0131f5c14248793da76426`): `fire-burst`,
