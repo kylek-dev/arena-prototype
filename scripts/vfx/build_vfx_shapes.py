@@ -50,6 +50,17 @@ Frames and conventions
     licks       seven wide tongues round a body, 1 m tall and 0.4 m out, uneven and
                 curled: U across each, V up it (one picture a tongue)
     surge       26 such tongues in a ring of 1 m, up to 0.2 m tall, leaning outward
+    hand        a withered forearm and hand, 1 m from its root (y 0) to its fingertips,
+                the fingers bent toward +Z: the `verdict` layer's grain
+    grasp       five such hands round a body, none alike, their fingers closing on
+                what stands in the middle
+    bone        a long bone, 1 m along Y about its middle
+    ribs        a rib cage about its middle, open in front (-Z), its spine behind
+    nail        a square coffin nail along -Z, 1 m, its point ahead
+    shroud      eight torn strips of cloth hanging from y 0 to -1 round a body, gathered
+                over its crown: U
+                across each, the `verdict` layer's torn top their hem
+    wrap        a strip of linen wound three times round a trunk, y 0 to 1
     cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
@@ -81,7 +92,7 @@ from mathutils.geometry import delaunay_2d_cdt
 
 SEED = 1729
 TAU = 2.0 * math.pi
-MAX_TRIS = 700
+MAX_TRIS = 960  # `grasp`, five hands; all others stay under 700
 
 
 # ---------------------------------------------------------------- helpers
@@ -689,10 +700,37 @@ def broken_dome():
     return Facets(faces, (0.0, 0.0, 0.0))
 
 
+def shipped(name):
+    """The faces of `name` as assets/vfx/shapes.glb has them now."""
+    with open("assets/vfx/shapes.glb", "rb") as file:
+        data = file.read()
+    size = struct.unpack_from("<I", data, 12)[0]
+    gltf, blob = json.loads(data[20:20 + size]), data[28 + size:]
+    part = next(m for m in gltf["meshes"] if m["name"] == name)["primitives"][0]
+
+    def read(index):
+        acc = gltf["accessors"][index]
+        view = gltf["bufferViews"][acc["bufferView"]]
+        kind = {5123: "H", 5125: "I", 5126: "f"}[acc["componentType"]]
+        wide = {"SCALAR": 1, "VEC2": 2, "VEC3": 3}[acc["type"]]
+        at = view.get("byteOffset", 0) + acc.get("byteOffset", 0)
+        flat = struct.unpack_from(f"<{acc['count'] * wide}{kind}", blob, at)
+        return flat if wide == 1 else [flat[i:i + wide] for i in range(0, len(flat), wide)]
+
+    points, uvs = read(part["attributes"]["POSITION"]), read(part["attributes"]["TEXCOORD_0"])
+    order = read(part["indices"])
+    return Facets([[(points[k], (uvs[k][0], 1.0 - uvs[k][1])) for k in order[i:i + 3]]
+                   for i in range(0, len(order), 3)])
+
+
 def rock(name):
     """A stone render_told.py carved and cut down, its baked light in the
-    `rubble` layer; smooth, for that light has its faces in it."""
-    with open("target/vfx-cache/told/rocks.json", encoding="utf-8") as file:
+    `rubble` layer; smooth, for that light has its faces in it. Where its cache is
+    gone, the shipped file still has the stone."""
+    cache = "target/vfx-cache/told/rocks.json"
+    if not os.path.exists(cache):
+        return shipped(name)
+    with open(cache, encoding="utf-8") as file:
         faces = json.load(file)[name]
     corners, uvs = [], []
     for face in faces:
@@ -941,6 +979,192 @@ def grit():
     return Facets(faces)
 
 
+# ---------------------------------------------------------------- bone, dead hands and cloth
+
+def limb(path, girths, around, uv, place=lambda p: p):
+    """A closed tube along `path` (its ends shut), `girths` its half width and half
+    thickness at each point; the first is across the frame's side, which starts
+    along X. `uv` is the (u, v, du, dv) piece of a layer it wears, V along it."""
+    path = [Vector(p) for p in path]
+    girths = [g if isinstance(g, tuple) else (g, g) for g in girths]
+    side, rows = Vector((1.0, 0.0, 0.0)), []
+    for k, p in enumerate(path):
+        way = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
+        side = (side - way * side.dot(way)).normalized()
+        rows.append((p, side, way.cross(side), girths[k]))
+    rows = [(rows[0][0], *rows[0][1:3], (0.0, 0.0))] + rows + [(rows[-1][0], *rows[-1][1:3], (0.0, 0.0))]
+    last = len(rows) - 1
+    ways = {}
+
+    def pos(i, j):
+        p, a, b, (wide, thick) = rows[j]
+        turn = TAU * (i % around) / around
+        at = p + a * math.cos(turn) * wide + b * math.sin(turn) * thick
+        out = a * math.cos(turn) * max(thick, 1e-4) + b * math.sin(turn) * max(wide, 1e-4)
+        if j in (0, last):
+            out = (rows[1][0] - rows[2][0]) if j == 0 else (rows[last - 1][0] - rows[last - 2][0])
+        at = tuple(place(at))
+        ways[at] = norm(tuple(Vector(place(p + out.normalized())) - Vector(place(p))))
+        return at
+
+    def normal(p, centre):
+        if p in ways:
+            return ways[p]
+        near = min(ways, key=lambda q: sum((a - b) ** 2 for a, b in zip(p, q)))
+        return ways[near]
+
+    def key(i, j):
+        return ("end", j) if j in (0, last) else (i % around, j)
+
+    u, v, du, dv = uv
+    # There and back, so the grain meets itself round the back.
+    return Grid(around, last, pos, lambda i, j: (u + du * (1 - abs(2 * i / around - 1)), v + dv * j / last), normal, key)
+
+
+GRAIN = (0.36, 0.22, 0.24, 0.5)  # the plain middle of the `verdict` layer
+
+
+def dead_hand(rng, bend, splay, place, fine, stout=1.0):
+    """A forearm out of the ground and a long, knuckled hand on it, 1 m tall;
+    `bend` (degrees) is how far each finger joint closes toward +Z."""
+    r = lambda a, b: rng.uniform(a, b)
+    sway = r(-0.05, 0.05)
+    wrist = Vector((sway, 0.50, 0.0))
+    arm = [(-sway, -0.12, -0.05), (0.004, 0.17, -0.045), (0.0, 0.32, -0.03), wrist]
+    parts = [limb(arm, [(0.034 * stout, 0.032 * stout), (0.052 * stout, 0.040 * stout), (0.040 * stout, 0.030 * stout), (0.027 * stout, 0.020 * stout)], 6 if fine else 5, GRAIN, place)]
+    tip = wrist + Vector((0.0, 0.19, 0.035))
+    parts.append(limb([wrist - Vector((0, 0.03, 0)), wrist + Vector((0, 0.09, 0.0)), tip], [(0.038 * stout, 0.026 * stout), (0.075 * stout, 0.028 * stout), (0.082 * stout, 0.020 * stout)], 6 if fine else 5, GRAIN, place))
+    for k in range(4):
+        across = (k - 1.5) / 1.5
+        at = tip + Vector((across * 0.066 * stout, -0.012 - 0.018 * across * across, 0.0))
+        lean = math.radians(splay * across + r(-5, 5))
+        tilt, long = math.radians(12 + r(-6, 10)), (0.100, 0.118, 0.112, 0.088)[k] * r(0.92, 1.1)
+        path = [at]
+        for joint, share in enumerate((1.0, 0.72, 0.62)):
+            way = Vector((math.sin(lean) * math.cos(tilt), math.cos(lean) * math.cos(tilt), math.sin(tilt)))
+            if fine:
+                path.append(path[-1] + way * long * share * 0.5)
+            path.append(path[-1] + way * long * share * (0.5 if fine else 1.0))
+            tilt += math.radians(bend * r(0.8, 1.25))
+        thick = [0.021, 0.014, 0.020, 0.012, 0.017, 0.012, 0.004] if fine else [0.021, 0.018, 0.015, 0.004]
+        parts.append(limb(path, [t * stout for t in thick], 4 if fine else 3, GRAIN, place))
+    side = rng.choice((-1, 1))
+    base = wrist + Vector((side * 0.05, 0.05, 0.01))
+    path = [base, base + Vector((side * 0.065, 0.06, 0.045)), base + Vector((side * 0.075, 0.125, 0.105)), base + Vector((side * 0.05, 0.165, 0.165))]
+    parts.append(limb(path, [t * stout for t in (0.022, 0.018, 0.015, 0.004)], 4 if fine else 3, GRAIN, place))
+    return parts
+
+
+def hand():
+    rng = random.Random(SEED + 40)
+    return Sheets(dead_hand(rng, 26.0, 13.0, lambda p: p, True, 1.2))
+
+
+def grasp():
+    """Five arms out of the floor, leaning in from uneven places and heights."""
+    rng = random.Random(SEED + 43)
+    parts = []
+    for turn, out, tall, bend in ((12, 0.34, 0.98, 34), (80, 0.27, 0.56, 46), (148, 0.40, 1.13, 28), (214, 0.27, 0.68, 48), (296, 0.38, 0.84, 38)):
+        theta = math.radians(turn)
+        lean, roll = rng.uniform(0.16, 0.30), rng.uniform(-0.25, 0.25)
+
+        def place(p, theta=theta, out=out, tall=tall, lean=lean, roll=roll):
+            x, y, z = (c * tall for c in p)
+            x, y = x * math.cos(roll) - y * math.sin(roll), y * math.cos(roll) + x * math.sin(roll)
+            y, z = y * math.cos(lean) - z * math.sin(lean), z * math.cos(lean) + y * math.sin(lean)
+            dx, dz = heading(theta)
+            ax, az = heading(theta + math.pi / 2)
+            far = out - z
+            return Vector((dx * far - ax * x, y - 0.06, dz * far - az * x))
+
+        parts += dead_hand(rng, bend, 17.0, place, False, rng.uniform(0.92, 1.3))
+    return Sheets(parts)
+
+
+def bone():
+    path = [(0.0, -0.5, 0.0), (0.012, -0.44, 0.0), (0.006, -0.34, 0.0), (0.02, 0.0, 0.012), (0.004, 0.33, 0.0), (0.0, 0.43, 0.0), (0.012, 0.5, 0.0)]
+    return limb(path, [(0.05, 0.035), (0.085, 0.055), (0.036, 0.034), (0.029, 0.029), (0.036, 0.034), (0.075, 0.052), (0.06, 0.05)], 7, GRAIN)
+
+
+def ribs():
+    rng = random.Random(SEED + 41)
+    back = [0.42 - 0.07 * k for k in range(13)]  # a knuckle at every second point
+    parts = [limb([(0.0, y, 0.265 - 0.05 * abs(y) + 0.02 * (k % 2)) for k, y in enumerate(back)], [(0.05, 0.04) if k % 2 else (0.022, 0.022) for k in range(13)], 5, GRAIN)]
+    for k in range(5):
+        for side in (-1, 1):
+            high = 0.37 - 0.15 * k + rng.uniform(-0.035, 0.035)
+            wide, deep = (0.25, 0.31, 0.335, 0.33, 0.30)[k], (0.20, 0.25, 0.27, 0.26, 0.22)[k]
+            end = (150, 158, 150, 128, 96)[k] + rng.uniform(-14, 8) - (62 if (k, side) in ((1, 1), (3, -1)) else 0)
+            path = []
+            for j in range(8):
+                turn = math.radians(6 + (end - 6) * j / 7)
+                drop = (0.19 - 0.02 * k) * (j / 7) - 0.03 * math.sin(math.pi * j / 7) + 0.05 * (j / 7) ** 2
+                path.append((side * wide * math.sin(turn), high - drop, deep * math.cos(turn)))
+            parts.append(limb(path, [(0.022, 0.030), (0.016, 0.026), (0.015, 0.027), (0.016, 0.029), (0.016, 0.029), (0.015, 0.026), (0.013, 0.021), (0.006, 0.010)], 4, GRAIN))
+    return Sheets(parts)
+
+
+def nail():
+    shaft = [(0.0, 0.0, 0.46), (0.004, 0.0, 0.1), (0.0, 0.006, -0.25), (0.0, 0.0, -0.5)]
+    head = [(0.0, 0.0, 0.5), (0.0, 0.0, 0.485), (0.0, 0.0, 0.45), (0.0, 0.0, 0.435)]
+    return Sheets([limb(shaft, [0.034, 0.030, 0.021, 0.002], 4, GRAIN),
+                   limb(head, [(0.07, 0.055), (0.105, 0.09), (0.11, 0.095), (0.085, 0.07)], 6, GRAIN)])
+
+
+def shroud():
+    """Strips of a winding sheet, each folded along its fall, none as long as the next."""
+    rng = random.Random(SEED + 42)
+    parts = []
+    for k in range(8):
+        theta = TAU * (k + rng.uniform(-0.3, 0.3)) / 8
+        wide, long = rng.uniform(0.24, 0.42), rng.uniform(0.45, 1.0)
+        out, flare = rng.uniform(0.90, 1.05), rng.uniform(0.02, 0.16)
+        waves, fold, slant = rng.uniform(1.2, 2.2), rng.uniform(0.02, 0.045), rng.uniform(-0.12, 0.12)
+        start = rng.uniform(0.32, 0.6)
+
+        def pos(i, j, theta=theta, wide=wide, long=long, out=out, flare=flare, waves=waves, fold=fold, slant=slant):
+            s, t = 2 * i / 4 - 1, j / 6
+            angle = theta + s * wide / 0.6 + slant * t
+            hem = long * (1 + 0.16 * math.sin(3.1 * s + theta * 5) * t)
+            far = 0.30 * out * (0.55 + 0.45 * min(1.0, t * 4)) + flare * t * t + fold * math.sin(math.pi * waves * s + 2.2 * t + theta) * min(1.0, 2 * t + 0.2)
+            dx, dz = heading(angle)
+            # Gathered over the crown, so nothing shows from above.
+            up = 0.13 * max(0.0, 1 - 4 * t)
+            far *= 1 - 0.92 * max(0.0, 1 - 6 * t)
+            return (far * dx, up - hem * t, far * dz)
+
+        ways = {}
+        for i in range(5):
+            for j in range(7):
+                a, b, c, d = pos(max(i - 1, 0), j), pos(min(i + 1, 4), j), pos(i, max(j - 1, 0)), pos(i, min(j + 1, 6))
+                n = (Vector(b) - Vector(a)).cross(Vector(d) - Vector(c)).normalized()
+                p = pos(i, j)
+                ways[p] = tuple(n) if n.x * p[0] + n.z * p[2] >= 0 else tuple(-n)
+        parts.append(Grid(4, 6, pos, lambda i, j, start=start: (start + 0.05 * (i / 4 - 0.5), 0.55 + 0.09 * j / 6),
+                          lambda p, centre, ways=ways: ways.get(p) or radial_normal(p, centre)))
+    return Sheets(parts)
+
+
+def wrap():
+    """One long strip of linen wound three times round a trunk, no turn as wide or as level as the last."""
+    rng = random.Random(SEED + 44)
+    turns, steps = 3.1, 44
+    lean = [rng.uniform(-1, 1) for _ in range(6)]
+
+    def pos(i, j):
+        t = i / steps
+        theta = TAU * turns * t
+        far = 0.30 + 0.018 * math.sin(2.3 * theta) + 0.02 * t
+        wide = 0.17 + 0.05 * math.sin(theta * 0.71 + 1.0)
+        wide *= min(1.0, 8 * t + 0.3, 8 * (1 - t) + 0.3)
+        mid = 0.08 + 0.84 * t + 0.035 * lean[int(t * 5)] * math.sin(theta)
+        dx, dz = heading(theta)
+        s = j / 2 - 0.5
+        return ((far + 0.012 * (1 - abs(2 * s))) * dx * 1.08, mid + wide * s, far * dz * 0.86)
+
+    return Sheets([Grid(steps, 2, pos, lambda i, j: (0.37 + 0.2 * abs((i % 12) / 6 - 1), 0.25 + 0.2 * j / 2), radial_normal)])
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -974,6 +1198,13 @@ SHAPES = {
     "grit": grit,
     "licks": licks,
     "surge": surge,
+    "hand": hand,
+    "grasp": grasp,
+    "bone": bone,
+    "ribs": ribs,
+    "nail": nail,
+    "shroud": shroud,
+    "wrap": wrap,
 }
 
 

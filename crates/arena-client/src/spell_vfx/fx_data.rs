@@ -564,10 +564,20 @@ pub(crate) enum ShapeName {
     // Wide tongues that stand round a body, and a ring of low ones.
     Licks,
     Surge,
+    // Dead things (ADR 0226): a withered hand on its forearm, five of them
+    // closing on what stands in the middle, a long bone, a rib cage open in
+    // front, a coffin nail and strips of torn cloth that hang round a body.
+    Hand,
+    Grasp,
+    Bone,
+    Ribs,
+    Nail,
+    Shroud,
+    Wrap,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 32] = [
+    pub(crate) const ALL: [Self; 39] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -600,6 +610,13 @@ impl ShapeName {
         Self::Grit,
         Self::Licks,
         Self::Surge,
+        Self::Hand,
+        Self::Grasp,
+        Self::Bone,
+        Self::Ribs,
+        Self::Nail,
+        Self::Shroud,
+        Self::Wrap,
     ];
 
     /// Its mesh's name in the GLB.
@@ -637,6 +654,13 @@ impl ShapeName {
             Self::Grit => "grit",
             Self::Licks => "licks",
             Self::Surge => "surge",
+            Self::Hand => "hand",
+            Self::Grasp => "grasp",
+            Self::Bone => "bone",
+            Self::Ribs => "ribs",
+            Self::Nail => "nail",
+            Self::Shroud => "shroud",
+            Self::Wrap => "wrap",
         }
     }
 

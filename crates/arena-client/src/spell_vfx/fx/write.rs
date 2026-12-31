@@ -969,10 +969,20 @@ impl Shape {
 }
 
 /// The effect shapes by [`ShapeName`], as they arrive.
-#[derive(Resource, Clone, Debug, Default)]
+#[derive(Resource, Clone, Debug)]
 pub(crate) struct Shapes {
     pub(super) shapes: [Option<Shape>; ShapeName::ALL.len()],
     pub(super) gltf: Handle<bevy::gltf::Gltf>,
+}
+
+// By hand: arrays longer than 32 have no `Default` of their own.
+impl Default for Shapes {
+    fn default() -> Self {
+        Self {
+            shapes: std::array::from_fn(|_| None),
+            gltf: Handle::default(),
+        }
+    }
 }
 
 impl Shapes {
