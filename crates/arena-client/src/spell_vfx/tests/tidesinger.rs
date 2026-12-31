@@ -180,7 +180,9 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
                     "glow",
                     "accent",
                 ];
-                let known = own.iter().any(|family| colour.starts_with(family));
+                // The rose in old mother-of-pearl, which its paint dulls.
+                let rose = e.paint == fx_data::Paint::Nacre && colour == "ember-6";
+                let known = rose || own.iter().any(|family| colour.starts_with(family));
                 assert!(
                     known && not_brown(colour),
                     "{}: {name}: {colour}",
@@ -261,7 +263,13 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
         assert!(named.contains(region), "{id}: {named}");
     }
     // The defences: shell, banks of water, a wave over the head.
-    assert!(fx("nacre_mantle").skin.is_some());
+    let shells = aura("nacre_mantle");
+    let pearl = |e: &fx_data::EmitterFile| e.paint == fx_data::Paint::Nacre;
+    assert!(
+        shells
+            .iter()
+            .any(|e| pearl(e) && e.mesh == Some(Shape::Valves))
+    );
     assert!(has(&aura("breakwater_veil"), Shape::Lee));
     assert!(has(&aura("hollow_of_the_wave"), Shape::Curl));
     assert!(has(&aura("sink_beneath"), Shape::Pool) && fx("sink_beneath").skin.is_some());

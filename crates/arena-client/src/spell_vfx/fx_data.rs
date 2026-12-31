@@ -382,6 +382,9 @@ pub(crate) enum Paint {
     /// body lit by the sky, `lip` of it foam. On a mesh, or on a ribbon,
     /// which is then a round rope of it.
     Water,
+    /// Mother-of-pearl (`fx.wesl`'s `nacre`, [`super::fx::nacre`]): `color`
+    /// turning to a dull `hot` with the light, on the mesh `valves`.
+    Nacre,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -583,10 +586,12 @@ pub(crate) enum ShapeName {
     // a mound welling up, tongues breaking up off it.
     Lee,
     Boil,
+    // Shells over a body's upper half.
+    Valves,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 41] = [
+    pub(crate) const ALL: [Self; 42] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -628,6 +633,7 @@ impl ShapeName {
         Self::Curl,
         Self::Lee,
         Self::Boil,
+        Self::Valves,
     ];
 
     /// Its mesh's name in the GLB.
@@ -674,6 +680,7 @@ impl ShapeName {
             Self::Curl => "curl",
             Self::Lee => "lee",
             Self::Boil => "boil",
+            Self::Valves => "valves",
         }
     }
 
@@ -1668,7 +1675,8 @@ pub(crate) fn check_emitter(
             ("arc", e.arc != 0.0),
             (
                 "paint",
-                e.paint == Paint::Torn || (e.paint == Paint::Water && e.kind != Kind::Mesh),
+                e.paint == Paint::Torn
+                    || (matches!(e.paint, Paint::Water | Paint::Nacre) && e.kind != Kind::Mesh),
             ),
         ] {
             if set {
@@ -1697,9 +1705,11 @@ pub(crate) fn check_emitter(
             }
         }
     }
-    if e.paint == Paint::Water && (e.blend != Blend::Alpha || e.edge != 0.0 || e.facet != 0.0) {
+    if matches!(e.paint, Paint::Water | Paint::Nacre)
+        && (e.blend != Blend::Alpha || e.edge != 0.0 || e.facet != 0.0)
+    {
         errors.push(format!(
-            "{PATH}: `{at}`: `paint = \"water\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
+            "{PATH}: `{at}`: `paint = \"water\"` or `\"nacre\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
         ));
     }
     range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
@@ -2415,9 +2425,6 @@ pub(crate) enum SkinPattern {
     /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
     /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
     Burn,
-    /// Few large domed plates of shell (`color`), their lips pale, with clear
-    /// dark gaps (`deep`) between them; `cover` below 1 leaves some out.
-    Shell,
     /// Thin runs of water climbing the body, a beat apart: `color` with foam
     /// (`edge`) along them. `cover` is how much of it they take.
     Runs,
@@ -2433,8 +2440,7 @@ impl SkinPattern {
             Self::Slag => 3.0,
             Self::Wound => 4.0,
             Self::Burn => 5.0,
-            Self::Shell => 6.0,
-            Self::Runs => 7.0,
+            Self::Runs => 6.0,
         }
     }
 }

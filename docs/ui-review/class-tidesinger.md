@@ -6,7 +6,7 @@
 - **Help or harm at a glance:** what helps rises from the floor and runs down the skin; what harms comes from the side or above and leaves salt.
 - **The controls for their whole length:** Sunken Bell (the bell over the head), Shoalsleep Air (fog at the knees and shoulders), Saltmouth (a white head), Saltlash (white legs), Dragging Eddy (water at the shins). Saltmouth and Saltlash are both white salt, on other halves of the body: told apart at the game's distance?
 - **Open shapes (repaired the same day):** no wreath round the feet any more. Breakwater Veil stands on two sides, Lilting Rill climbs the skin, Floodtide Canticle sends swells to each ally, Flowing Stride leaves prints. Is each told apart, and does each say what it does?
-- **Nacre Mantle:** large pale plates with dark between them. Shell, or armor?
+- **Nacre Mantle:** overlapping scallops, dull green to rose, dirty and chipped. Shell at the game's distance? They do not bend with the body: does it show too much while running?
 - **Hollow of the Wave:** the wave stands at the ally's left and hangs over the head for 6 s. From some sides one sees the ally through it. Too much covered?
 - **Pressed often:** Lilting Rill and Mounting Swell. Small and quiet enough after a hundred times?
 - **Clearing Refrain** rains only on those it washed something off.

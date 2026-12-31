@@ -9,7 +9,8 @@ use bevy::prelude::*;
 
 use crate::arena_scene::ground::Ground;
 use crate::spell_vfx::fx::{
-    ATTRIBUTE_HOT, ATTRIBUTE_PARAMS, ATTRIBUTE_SHEET, Draw, Particle, frame, hash, lerp, sea, torn,
+    ATTRIBUTE_HOT, ATTRIBUTE_PARAMS, ATTRIBUTE_SHEET, Draw, Particle, frame, hash, lerp, nacre,
+    sea, torn,
 };
 use crate::spell_vfx::fx_data::{Align, Blend, Emitter, Orient, Paint, ShapeName};
 /// How bright a warp with no tint is drawn where it cannot bend anything.
@@ -145,6 +146,7 @@ pub(super) fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), lig
             Paint::Sprite => sheet_cells(e, age, t),
             Paint::Torn => [0, torn::MODE, (e.lip * 255.0).round() as u8, 0],
             Paint::Water => [0, sea::MODE, (e.lip * 255.0).round() as u8, 0],
+            Paint::Nacre => [0, nacre::MODE, 0, 0],
         },
     }
 }
@@ -647,7 +649,8 @@ fn mesh_copy(
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
-    if e.paint == Paint::Water && !(e.crumble || e.round || e.solid || e.far || e.sheer) {
+    let shaded = matches!(e.paint, Paint::Water | Paint::Nacre);
+    if shaded && !(e.crumble || e.round || e.solid || e.far || e.sheer) {
         let turn = basis * Mat3::from_quat(spin);
         let place = turn * Mat3::from_diagonal(scale);
         let face = turn * Mat3::from_diagonal(facing);
@@ -696,7 +699,7 @@ fn mesh_copy(
             _ => (look.body, look.hot),
         };
         let (mut body, mut hot, mut params) = (body, hot, look.params);
-        if e.paint == Paint::Water {
+        if shaded {
             sea::turned(normal_at(index), e.paint, &mut params, &mut hot);
         }
         if e.far && !e.round {

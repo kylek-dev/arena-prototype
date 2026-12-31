@@ -7,7 +7,7 @@ use std::f32::consts::{PI, TAU};
 use bevy::math::{Mat3, Vec2, Vec3};
 
 use super::{
-    Draw, Emitter, hash,
+    Draw, Emitter, hash, nacre,
     write::{FxGeometry, Look, Shape, wander},
 };
 use crate::spell_vfx::fx_data::{Paint, ShapeName};
@@ -21,14 +21,14 @@ pub(super) const SIDES: usize = 6;
 /// `normal` where `water` reads it: the sprite's layer, the noise's bend and
 /// the glow of an eroding edge mean nothing to it.
 pub(super) fn turned(normal: Vec3, paint: Paint, params: &mut [f32; 4], hot: &mut [f32; 4]) {
-    if paint == Paint::Water {
+    if matches!(paint, Paint::Water | Paint::Nacre) {
         (params[0], hot[3], params[2]) = (normal.x, normal.y, normal.z);
     }
 }
 
 /// A sheet of `across` by `down` faces. `at` gives a point and its place in
 /// the noise from two shares, across it and from its crest (0) to its foot (1).
-fn sheet(across: usize, down: usize, at: impl Fn(f32, f32) -> (Vec3, Vec2)) -> Shape {
+pub(super) fn sheet(across: usize, down: usize, at: impl Fn(f32, f32) -> (Vec3, Vec2)) -> Shape {
     let mut shape = Shape::default();
     for j in 0..=down {
         for i in 0..=across {
@@ -56,7 +56,7 @@ fn sheet(across: usize, down: usize, at: impl Fn(f32, f32) -> (Vec3, Vec2)) -> S
 }
 
 /// A point `share` of the way along `way`.
-fn along(way: &[(f32, f32)], share: f32) -> (f32, f32) {
+pub(super) fn along(way: &[(f32, f32)], share: f32) -> (f32, f32) {
     let x = share.clamp(0.0, 1.0) * (way.len() - 1) as f32;
     let k = (x as usize).min(way.len() - 2);
     let f = x - k as f32;
@@ -165,7 +165,7 @@ fn gouts() -> Shape {
 }
 
 /// `more` added to `shape`.
-fn join(shape: &mut Shape, more: Shape) {
+pub(super) fn join(shape: &mut Shape, more: Shape) {
     let base = shape.positions.len() as u32;
     shape.positions.extend(more.positions);
     shape.uvs.extend(more.uvs);
@@ -412,7 +412,7 @@ fn far_first(shape: &Shape, near: &[f32], base: u32, out: &mut Vec<u32>) {
     }
 }
 
-/// Writes a copy of `shape` painted as water: `place` and `face` take its
+/// Writes a copy of `shape` painted as water or shell: `place` and `face` take its
 /// points and normals into the world from `origin`, `eye` sees it.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn body(
@@ -476,6 +476,7 @@ pub(super) fn shape(name: ShapeName) -> Option<Shape> {
         ShapeName::Curl => curl(),
         ShapeName::Lee => lee(),
         ShapeName::Boil => boil(),
+        ShapeName::Valves => nacre::valves(),
         _ => return None,
     })
 }

@@ -118,7 +118,7 @@ on a body is open: no closed band of water stands round anybody.
 | Mounting Swell | swell to chest | dark water, foam | 1.6 m wide | stands up round the singer's feet; lifts round the ally, falls; drains |
 | Brimwater | mound over the feet | welling water | 8 m circle | the circle fills; wells up over the feet of each one healed; seeps away |
 | Floodtide Canticle | low swells to each ally | rolling water, foam | knee high | water wells up under the singer; at each pulse a swell runs from the singer to each ally and laps up on that side; sinks |
-| Breakwater Veil | two waves standing, gaps between | heavy water, foam | thigh high | slam up; stand on two sides, water running down the body; fall outward |
+| Breakwater Veil | two waves standing, gaps between | heavy water, foam | thigh high | slam up; stand on two sides, drops running off the body; fall outward |
 | Drawn Ashore | wave behind ally | one wide breaker | 2.6 m wide | rears on one side; carries the ally in; breaks low and drains |
 | Saltlash | thrown wet rope | brine, then salt | 3 to 4 m long | cracks out; bursts on the chest; salt dries white on the legs, to the hips, while slowed |
 | Drowned Note | drops along line | jumping drops, foam | knee high | drops jump in a line to the enemy; the water bursts at the feet, foam out of the throat; gone |
@@ -129,7 +129,7 @@ on a body is open: no closed band of water stands round anybody.
 | Spindrift Ring | wall of spray | spray, foam | out to 8 m | leaps up; tears outward as mist; breaks on each victim |
 | Rolling Breaker | one level wave | tons of water | 4 m wide | rears; runs the strip; breaks on the first body |
 | Sink Beneath | dark figure, ragged pool | deep still water | 2.5 m pool | goes under; stands dark in the pool; comes up |
-| Nacre Mantle | large pale plates, dark between | mother-of-pearl | chest, arms, thighs | plates close; stay; fall |
+| Nacre Mantle | overlapping shells | old mother-of-pearl, silt | chest, back, shoulders, upper arms | close over the body; stay; break loose and fall |
 | Freshet | wave heaving up one side | spring water, spray | waist to chest | heaves up, a lesser one opposite; thrown off the body, gone to spray; wet stones |
 | Wavecrest Glide | crest under feet | small breaker | 2 m wide | picks up; carries; collapses at the stop |
 | Flowing Stride | wet footprints, spray behind | fast shallow water | feet, wake | breaks loose; prints and spray thrown back; lets go |
@@ -158,7 +158,8 @@ the 7 s, one run each while other work ran on the computer (differences of
 |---|---|---|---|
 | Dragging Eddy | -0.1, now 0.2 | 0.2, now 0.1 | 0.4, now 0.9 |
 | Hollow of the Wave | 0.2, now 0.3 | 0.2, now 0.1 | 0.2, now 0.2 |
-| Breakwater Veil | 0.1, now 0.6 | 0.1, now 1.3 | 0.2, now 0.5 |
+| Breakwater Veil | 0.1, now 0.3 | 0.1, now 0.1 | 0.2, now 0.1 |
+| Nacre Mantle | now 0.3 | now 0.1 | now 0.1 |
 | Floodtide Canticle | 0.4, now 0.2 | 0.6, now 0.1 | 0.4, now 0.1 |
 | Rolling Breaker | 0.2, now 0.1 | 0.3, now -0.1 | 0.1, now 0.2 |
 | Spindrift Ring | 0.1, now 0.1 | 0.1, now 0.0 | 0.1, now 0.1 |
@@ -166,10 +167,9 @@ the 7 s, one run each while other work ran on the computer (differences of
 The shapes are bent on the processor each frame. The first version of the
 water took 2.1 for six eddies: it worked out each face's distance again at
 every comparison while sorting them from far to near. It now sorts in 128
-steps and does not sort lying water. Breakwater Veil's cost to the renderer is
-the wet skin: a body with a `skin` is drawn twice. One Breakwater Veil adds
-0.3, 0.4 and 0.1; one Hollow of the Wave 0.1, 0.1 and 0.1. The browser was not
-timed.
+steps and does not sort lying water. Breakwater Veil lost its wet skin, which
+drew the body a second time (1.3 for the renderer) and was hardly seen. One
+Hollow of the Wave adds 0.1, 0.1 and 0.1. The browser was not timed.
 
 ## Identity
 

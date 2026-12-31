@@ -200,17 +200,16 @@ color = ["stone-7", "stone-7", "stone-6"]
 alpha = [0.0, 0.5, 0.22, 0.0]
 at = "feet"
 
-# Nacre Mantle: shell grows over the shoulders, chest and arms, plate by
-# plate, mother of pearl on its face and gray at its edges, and flakes off
-# when it is done.
+# Nacre Mantle: old shells close over chest, back, shoulders and upper arms,
+# one lying over the next, their pearl dull and dirty; they break loose and
+# fall when it is done.
 [fx.nacre-mantle]
 role = "defensive"
 tint = { core = "arcane-6", glow = "stone-1", accent = "teal-5" }
 clip = "cast"
 cast = { flash = ["sea-nm-silt"], flash_ms = 300 }
-aura = { emit = ["sea-nm-run"] }
-aura_end = { emit = ["sea-nm-fall", "sea-nm-dust"], duration_ms = 900 }
-skin = { regions = ["chest", "abdomen", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "shell", color = "stone-7", deep = "obsidian-2", edge = "teal-5", cover = 1.0, opacity = 1.0, scale = 3.6, gloss = 0.5, dust = 0.6, glow = 0.0, pulse = [0.3, 0.4], lift = 0.008, from = "chest", spread_ms = 450, fade_ms = 500 }
+aura = { emit = ["sea-nm-shells", "sea-nm-run"] }
+aura_end = { emit = ["sea-nm-loose", "sea-nm-fall", "sea-nm-dust"], duration_ms = 900 }
 
 # Silt and chips drawn in.
 [emitters.sea-nm-silt]
@@ -231,7 +230,20 @@ color = ["stone-6", "arcane-6"]
 hot = "night-12"
 alpha = [0, 1, 1]
 
-# Now and then water runs from under a plate.
+# The shells, a little off the body; now and then water runs from under one.
+[emitters.sea-nm-shells]
+kind = "mesh"
+mesh = "valves"
+sprite = "noise"
+blend = "alpha"
+paint = "nacre"
+at = "chest"
+life = [5, 5]
+size = [1.0]
+color = ["teal-5"]
+hot = "ember-6"
+brightness = [0.8]
+
 [emitters.sea-nm-run]
 kind = "particles"
 sprite = "spark-streak"
@@ -254,7 +266,24 @@ alpha = [0.95, 0.9, 0]
 at = "chest"
 rate = 6
 
-# The plates fall.
+# They come loose, break and fall.
+[emitters.sea-nm-loose]
+kind = "mesh"
+mesh = "valves"
+sprite = "noise"
+blend = "alpha"
+paint = "nacre"
+at = "chest"
+direction = "down"
+speed = [0.2, 0.2]
+gravity = 5.0
+life = [0.5, 0.5]
+size = [1.0, 1.12, 1.25]
+color = ["teal-5"]
+hot = "ember-6"
+brightness = [0.8]
+dissolve = [0.0, 0.35, 1.0]
+
 [emitters.sea-nm-fall]
 kind = "particles"
 sprite = "fleck"

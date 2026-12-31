@@ -1,8 +1,8 @@
 # >>> Tidesinger walls
 
 # Breakwater Veil: a sea wall for one. Two heavy banks of water stand up
-# before and behind the ally, open between, and the sea runs down the body
-# for as long as it holds; when it breaks they burst outward.
+# before and behind the ally, open between, and drops run off the body for
+# as long as it holds; when it breaks they burst outward.
 [fx.breakwater-veil]
 role = "defensive"
 tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
@@ -11,7 +11,6 @@ cast = { flash = ["sea-bv-hand"], flash_ms = 300 }
 impact = { emit = ["sea-bv-up-gouts", "sea-bv-up-spray"], duration_ms = 700 }
 aura = { emit = ["sea-bv-bank", "sea-bv-run", "sea-bv-fleck"] }
 aura_end = { emit = ["sea-bv-burst", "sea-bv-burst-gouts", "sea-bv-burst-spray", "sea-bv-burst-pool"], duration_ms = 900 }
-skin = { regions = ["body", "head", "armor"], pattern = "plain", color = "teal-1", deep = "teal-1", edge = "stone-7", opacity = 0.35, gloss = 1.0, glow = 0.0, from = "head", spread_ms = 300, fade_ms = 500 }
 
 [emitters.sea-bv-hand]
 kind = "particles"
@@ -116,8 +115,8 @@ color = ["stone-7"]
 hot = "teal-2"
 alpha = [1, 1, 0]
 at = "chest"
-offset = [0, 0.15, 0]
-rate = 22
+offset = [0, 0.2, 0]
+rate = 34
 
 [emitters.sea-bv-fleck]
 kind = "particles"

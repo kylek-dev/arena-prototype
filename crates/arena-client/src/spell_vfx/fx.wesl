@@ -201,6 +201,67 @@ fn water(in: VertexOutput, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     return vec4<f32>(mix(deep + mirror, froth, foamy) * coverage, coverage);
 }
 
+// The second byte of `sheet` that asks for `nacre`: `fx/nacre.rs` too.
+const NACRE: u32 = 4u;
+
+// Old mother-of-pearl (`paint = "nacre"`): `uv.x` runs across a scallop and
+// `uv.y` from its hinge (0) to its lip (1); the way out comes as for `water`.
+// `body` turns to a dull `hot` as the light and the eye move over it. Ridges
+// fan from the hinge and scallop the lip, dirt lies between them, the rim is
+// chipped, and the hinge is dark under the shell that lies over it.
+@if(!WARP)
+fn nacre(in: VertexOutput, dx: vec2<f32>, dy: vec2<f32>, span: vec2<f32>) -> vec4<f32> {
+    let u = in.uv.x;
+    let v = in.uv.y;
+    let p = in.noise_uv;
+    let broad = textureSampleGrad(layers, layers_sampler, p, 0, dx, dy);
+    let finer = vec2<f32>(3.0, 3.0);
+    let fine = textureSampleGrad(layers, layers_sampler, p * finer + vec2<f32>(0.37, 0.61), 0, dx * finer, dy * finer);
+    let seen_at = (in.clip.xy - view.viewport.xy) / view.viewport.zw * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+    let near = view.world_from_clip * vec4<f32>(seen_at, 0.5, 1.0);
+    let eye = normalize(view.world_position - near.xyz / near.w);
+    var out_way = normalize(vec3<f32>(in.params.x, in.hot.a + 1e-4, in.params.z));
+    let inner = dot(out_way, eye) < 0.0;
+    out_way *= select(1.0, -1.0, inner);
+
+    let turn = u * 6.2831853 * 7.0;
+    let ridge = 0.5 + 0.5 * cos(turn);
+    // Neither ridges nor bands finer than a pixel or two.
+    let ridges = 1.0 - smoothstep(0.25, 0.6, span.x * 7.0);
+    let bands = 1.0 - smoothstep(0.2, 0.5, span.y * 9.0);
+    let across = normalize(cross(vec3<f32>(0.02, 1.0, 0.03), out_way));
+    let n = normalize(out_way + across * sin(turn) * 0.30 * ridges * smoothstep(0.05, 0.4, v));
+
+    // The rim: scalloped, and bitten where the noise says.
+    let bite = 0.10 * smoothstep(0.57, 0.63, broad.r) + 0.02 * smoothstep(0.35, 0.7, fine.g);
+    let rim = min(1.0 - v - 0.045 * (1.0 - ridge), 1.6 * min(u, 1.0 - u) + 0.02) - bite;
+    let gone = in.params.y;
+    let whole = fine.b * 0.5 + broad.r * 0.5 - mix(-0.3, 1.0, gone);
+    let keep = smoothstep(0.0, 0.02 + span.y, rim) * smoothstep(0.0, 0.05, whole);
+
+    let light = max(dot(n, WATER_LIGHT), 0.0);
+    let facing = max(dot(n, eye), 0.0);
+    let shine = max(dot(n, normalize(WATER_LIGHT + eye)), 0.0);
+    // Which of its two colours it shows moves with both.
+    let hue = 0.5 + 0.5 * sin(6.5 * facing + 4.0 * light + 3.2 * v + 5.0 * broad.r - 2.2);
+    // Both dulled: a pearl long out of the sea.
+    let one = mix(vec3<f32>(dot(in.body.rgb, vec3<f32>(0.3, 0.6, 0.1))), in.body.rgb, 0.42);
+    let two = mix(vec3<f32>(dot(in.hot.rgb, vec3<f32>(0.3, 0.6, 0.1))), in.hot.rgb, 0.42);
+    var pearl = mix(one, two, hue * 0.95);
+    pearl *= 0.94 + 0.07 * bands * sin(v * 40.0 + 9.0 * broad.r);
+    // Worn by water: silt in the furrows and in patches, more by the hinge.
+    let silt = clamp((1.0 - ridge) * 0.38 * ridges + smoothstep(0.54, 0.68, fine.r) * 0.40 + 0.35 * (1.0 - smoothstep(0.1, 0.5, v)), 0.0, 0.9);
+    pearl = mix(pearl, one * vec3<f32>(0.26, 0.26, 0.22), silt);
+    // The next shell up shades it; its own lip is worn pale.
+    let under = mix(0.40, 1.0, smoothstep(0.08, 0.50, v));
+    let worn = (1.0 - smoothstep(0.0, 0.07, rim)) * (1.0 - silt);
+    let sheen = mix(one, two, 1.0 - hue) * (0.95 * pow(shine, 12.0) + 0.7 * pow(1.0 - facing, 3.0)) * (1.0 - 0.7 * silt);
+    var colour = (pearl * (0.42 + 0.72 * light) * (1.0 + 0.8 * worn) + sheen) * under;
+    colour *= select(1.0, 0.6, inner);
+    let coverage = clamp(keep * in.body.a, 0.0, 1.0);
+    return vec4<f32>(colour * coverage, coverage);
+}
+
 // The farthest a warp bends, as a share of the view's height.
 @if(WARP) const BEND_LIMIT: f32 = 0.12;
 
@@ -354,6 +415,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         if in.sheet.x == 0u && in.sheet.y == WATER {
             return water(in, along, down);
+        }
+        if in.sheet.x == 0u && in.sheet.y == NACRE {
+            return nacre(in, along, down, span);
         }
     }
     var sprite: vec4<f32>;

@@ -87,8 +87,7 @@ const PLAIN: f32 = 2.0;
 const SLAG: f32 = 3.0;
 const WOUND: f32 = 4.0;
 const BURN: f32 = 5.0;
-const SHELL: f32 = 6.0;
-const RUNS: f32 = 7.0;
+const RUNS: f32 = 6.0;
 
 @if(MORPH_TARGETS)
 fn morph_vertex(vertex_in: UncompressedVertex, instance_index: u32) -> UncompressedVertex {
@@ -1005,33 +1004,6 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
         piece = c.id;
         thin = 0.5 * smoothstep(0.82, 1.0, c.id) * top * (1.0 - 0.6 * dome);
         sheen = mix(0.35, 1.0, top) * (1.0 - 0.6 * pit * pit_shows) * (1.0 + 0.8 * crest);
-        rim_of = 1.0 - smoothstep(width, width + bevel * 1.5, d);
-    } else if abs(pattern - SHELL) < 0.5 {
-        // Few large plates of shell, domed, with a pale lip and lines of
-        // growth, and a dark gap between them that is never finer than a
-        // pixel, so they are told apart from afar.
-        let c = plate(q + (vec3<f32>(noise(q * 0.9), noise(q * 0.9 + vec3(9.4)), noise(q * 0.9 + vec3(5.8))) - 0.5) * 0.5);
-        let d = c.inset;
-        let into = c.inward * scale;
-        let width = 0.010 + pixel * scale * 0.20;
-        let bevel = 0.035;
-        let rise = clamp((d - width) / bevel, 0.0, 1.0);
-        let dome = smoothstep(width, 0.55, d);
-        height = 0.006 * rise + 0.010 * dome;
-        slope = into * (0.006 / bevel * step(width, d) * (1.0 - step(width + bevel, d)) * (1.0 - rise)
-            + 0.010 * smoothstep_slope(width, 0.55, d));
-        let from_heart = length(c.centre);
-        let rings = sin(from_heart * 30.0 + noise(q * 1.7) * 1.5);
-        let ring_shows = shows(scale * 4.8, pixel) * rise;
-        slope += -c.centre / max(from_heart, 1e-3) * scale * 0.0005 * 30.0
-            * cos(from_heart * 30.0 + noise(q * 1.7) * 1.5) * ring_shows;
-        solid = smoothstep(1.0 - cover - 0.04, 1.0 - cover, c.id);
-        open = mix(0.05, 1.0, rise);
-        // The gap is `deep`, the plates `color`, no two quite as pale.
-        light = rise * (0.80 + 0.16 * c.id + 0.06 * rings * ring_shows);
-        worn = rise * (1.0 - smoothstep(0.0, 0.10, d - width - bevel));
-        piece = c.id;
-        sheen = rise * (1.0 + 0.5 * worn);
         rim_of = 1.0 - smoothstep(width, width + bevel * 1.5, d);
     } else if abs(pattern - RUNS) < 0.5 {
         // Water in thin runs, drawn long up the body and wandering, each

@@ -16,6 +16,7 @@
 //! [`torn`] is a second paint for ribbons and wakes.
 pub(crate) mod chain;
 mod layers;
+mod nacre;
 mod sea;
 #[cfg(test)]
 mod sheet_tests;
