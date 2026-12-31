@@ -180,6 +180,18 @@ pub(crate) fn transfers(spell: SpellId) -> bool {
     })
 }
 
+/// Whether `spell` cleanses everybody in an area (Clearing Refrain): it is
+/// cast at a point, so its `Dispelled` is all that says whom it reached, and
+/// draws its impact there, on its caster too.
+pub(crate) fn rinses(spell: SpellId) -> bool {
+    let spell = spell.spell();
+    spell.area.is_some()
+        && spell
+            .leaves()
+            .iter()
+            .any(|effect| matches!(effect, arena_sim::spells::SpellEffect::Cleanse { .. }))
+}
+
 /// What `actor`'s `spell` taking `aura_caster`'s `aura` off `target` draws
 /// (`Dispelled`): a purge or a cleanse that moves harm draws as an aura
 /// laid on `target` ([`on_applied`]); what a cleanse moves onto its caster
@@ -199,6 +211,8 @@ pub(crate) fn on_dispelled(
     }
     if moves || purges(spell) {
         on_applied(practice, actor, target, spell, None);
+    } else if rinses(spell) {
+        strike(practice, actor, target, spell);
     }
 }
 
