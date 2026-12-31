@@ -103,3 +103,7 @@ downloaded or third-party assets.
   Riftcaller pilot; the flipbooks and new layers drawn by Sundering Lance,
   Rift Bolt and Fold Shut, whose looks the user approved on 2026-12-18.
   WebGL2 not yet reviewed.
+
+## The Necromancer's shapes (2026-12-30)
+
+`hand`, `grasp`, `bone`, `ribs`, `nail`, `shroud` and `wrap` in `assets/vfx/shapes.glb`: made from code by this project (`scripts/vfx/build_vfx_shapes.py`, Blender 5.3, seeded), with Anthropic Claude Opus 5.6 assistance. No model, picture, scan or generation service was used. They wear the existing `verdict` layer. Repository MIT license.

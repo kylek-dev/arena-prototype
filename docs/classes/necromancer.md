@@ -38,21 +38,18 @@ with the faster recipe (2026-12-14). What is implemented:
 - **Bots** (step c): [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml)
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a
   proof against the Sunwarden. The class is playable.
-- **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals/necromancer.toml`](../../assets/data/visuals/necromancer.toml): Shadow arts
-  in bone over grave violet (greyer than the Nightblade's violet), Necromancy
-  in soul-light teal, Rend the Ward in the pale gold of the ward it tears.
-  Reaper's Crescent sweeps a scythe through its cone and plays the Attack
-  clip; Ashen Flight and Funeral March play none; every other spell plays
-  the Cast clip. The Ghoul has looks of its own (the registry's new
-  `units` table, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
-  Necromancer section): a short claw arc with the Attack clip, a burst of
-  soul-light as it rises, and two faint teal eyes while it stands; it uses
-  the placeholder summon body. Ossuary Mantle draws each Ghoul it eats
-  streaking to the Necromancer as bone; a claw that starts Hollow Brand over
-  flares the brand small instead of making the Necromancer cast. The
-  Necromancer holds its scythe and never swings it. Pending
-  human review.
+- **Looks, sounds and clips** (step e, redone 2026-12-30): every ability
+  draws a look of its own in
+  [`assets/data/visuals/necromancer/`](../../assets/data/visuals/necromancer/),
+  described in [How it looks](#how-it-looks)
+  ([ADR 0226](../decisions/0226-the-necromancers-grave-matter.md)).
+  Reaper's Crescent plays the Attack clip; Ashen Flight and Funeral March
+  play none; every other spell plays the Cast clip. The Ghoul has looks of its
+  own (the `units` table, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
+  Necromancer section) and uses the placeholder summon body. A claw that
+  starts Hollow Brand over flares the brand small instead of making the
+  Necromancer cast. The Necromancer holds its scythe and never swings it.
+  Pending the user's look.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (nine placeholders added and `{then}` and
   `{else}` reading a branch's control time,
@@ -76,6 +73,56 @@ Not built: a Ghoul model (the Ghoul is the smaller placeholder body with
 its soul-light eyes), the five Soul flames over the resource bar (Souls
 show on the second-resource bar), and the Necromancer's own clips (see
 Open questions).
+
+## How it looks
+
+Grave matter, and nothing borrowed from another class (no ink: that is the
+Nightblade's; no fumes: the Plague Doctor's; no blood: the Bloodbinder's; no
+teal light: the Tidesinger's):
+
+- **Bone**: old, grey, broken. Solid things with a place and a direction.
+- **Soil and clay**: near black, wet, thrown as clods; the floor breaks open.
+- **Cloth and linen**: rotten and heavy, torn at the hem. Never a face in it.
+- **Breath, ash and dust**: many small clouds that sink. Nothing glows green.
+- **Tallow light**: dull, the color of a candle, deep inside things. It is
+  the class's one light: bright for a moment on a blow, dim on what lasts.
+
+The dead are seen by what they do: hands of real shape break the floor and
+hold. A curse sits on the body where it acts, faint enough to live with for
+its length. Nothing turns with the camera
+([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)).
+
+| Ability | Reads as | Matter | Size | Beats |
+|---|---|---|---|---|
+| Pallid Bolt | one thin splinter | bone, breath | small | hangs at the hand; flies; snaps to chips |
+| Soulwither | a body dried grey | skin, breath | the whole body, faint | spreads from the chest; a breath leaves at each tick |
+| Requiem Spike | a giant coffin nail | iron, bone, soot | long as a body | grows out of dust; flies; goes in, soot leaves the back |
+| Reaper's Crescent | a torn furrow ahead | soil | the 90° cone | the floor rips open; hands and Ghouls come up |
+| Gravetide | a crown of hands | soil, bone, ash | over the head | the ground heaves; the crown stands for 15 s |
+| Unleash the Starved | four rakes down | open skin, bone | the chest | raked in one stroke; crumbs fall while it lasts |
+| Carrion Bloom | a servant bursting | rot, bone, soil | its 5 m circle | it swells; the floor cracks; it goes off |
+| Hush of the Grave | a hand on the mouth | dead hand, dust | the face | slaps shut; a stopped cast is snuffed in the hands |
+| Clutching Dead | arms round a body | dead arms, soil | floor to chest | the floor breaks; they hold; they sink back |
+| Dread Visitation | a hanging grave sheet | pale, rotten cloth | head and shoulders | drops over the head; hangs until it ends |
+| Choir of the Unburied | hands holding a skull | breath, dead hands | all round, then the head | one breath outward; hands close on each head |
+| Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
+| Gravemire | a field of hands | soil, dead hands | its 7 m circle | the soil churns; hands rise; three hold each shin |
+| Sealed Phylactery | a sealed bone shell | bone, wax, light | the whole body | slams shut; burns in its cracks; breaks from inside |
+| Ossuary Mantle | bone armor, ribs outside | bone | trunk, arms, shoulders | servants fall to soot; bones fly in; they drop off |
+| Stitch the Vessel | a trunk wound tight | linen, thread | the trunk | winds through the cast; pulled shut; a seam fades |
+| Ashen Flight | a body of ash | ash | the 14 m way | falls to a heap; rushes; is a body again |
+| Funeral March | a black burial cloak | cloth, ash | shoulders to knee | thrown on; streams; footprints of ash |
+| Hollow Brand | black cracks spreading | dry skin, dust | the trunk | dust is sucked in; cracks spread; dust sinks out |
+| Rend the Ward | two hands tearing | dead hands, pale plates | the chest | they grip; they part; the ward falls grey |
+| Grave Wardens | borrowed bone plates | bone | shoulders, arms, shins | fly to the ally; lock on; drop off |
+
+The Ghoul claws with a scratch and a puff of dust, and rises arm first out of
+a hole. It has no model: a black grave cloth hangs over the stand-in body
+until there is one.
+
+Sounds are of the same matter: dry bone, packed earth, wet clay, old cloth
+and a cold breath without words
+([ADR 0135](../decisions/0135-game-audio.md); `scripts/audio/plans/necromancer.toml`).
 
 ## Identity
 

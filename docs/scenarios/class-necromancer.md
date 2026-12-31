@@ -1,0 +1,5 @@
+# Scenarios: Necromancer
+
+### Scenario 163
+
+163. **The Necromancer's effects and sounds (pending the user's look and ear, [ADR 0226](../decisions/0226-the-necromancers-grave-matter.md)):** rebuild the client (the world server is unchanged). Open `?vfxlab=necromancer` in both `&renderer=webgpu` and `&renderer=webgl2`, then play a match as a Necromancer against bots. Each ability matches its row in [docs/classes/necromancer.md](../classes/necromancer.md#how-it-looks). Go round each with the camera while it lasts: nothing swings round with the view. Then check: Carrion Bloom bursts when its Ghoul reaches the end of its swelling, and does not when that Ghoul is killed first; Ossuary Mantle's Ghouls fall to soot where they stood and their bones fly to the Necromancer; Clutching Dead's arms let go the moment the stun ends; a Ghoul's claw puffs dust from a Hollow Brand without the Necromancer casting; a unit in hiding shows and sounds nothing. With the private sounds folder present every ability is heard once at the moment it strikes.
