@@ -14,6 +14,9 @@ mkdir -p web/public/assets/characters
 # copy, which the web server sends in its place (ADR 0222).
 find web/public/assets -name '*.glb' -delete -o -name '*.glb.zst' -delete
 python3 scripts/prepare_character.py
+# The bodies of summoned units (ADR 0230), with their textures beside them.
+rm -rf web/public/assets/characters/units
+cp -R assets/characters/units web/public/assets/characters/units
 mkdir -p web/public/assets/licenses
 cp assets/animations/LICENSE.txt web/public/assets/licenses/universal-strafes-MIT.txt
 cp crates/arena-client/src/spell_vfx/fx/slashfx-LICENSE.txt web/public/assets/licenses/slashfx-MIT.txt

@@ -1,5 +1,14 @@
 # UI review: Necromancer
 
+2026-12-31: **the Ghoul's body, pending the user's look** ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer. From the normal camera:
+
+- **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn.
+- **The first second:** it climbs out where it rose, then catches up with where the rules have it. Does it seem to slip?
+- **On the run** its feet slide a little: the rules move it faster than its legs can go.
+- **Six at once:** too much alike? They rise and strike nearly together, as the rules have them.
+- **Friend or foe:** the body is the same for both. The mark at the feet and the name plate tell them apart, as for players.
+- **Its end:** it falls on its face, lies half a second and sinks.
+
 2026-12-30: **pending the user's look and ear.** All 21 abilities and the Ghoul have new effects and sounds ([ADR 0226](../decisions/0226-the-necromancers-grave-matter.md); [docs/classes/necromancer.md](../classes/necromancer.md#how-it-looks) says what each should read as). They take the place of every spell look described further down. Seen by agents in films of the native renderer, not in a browser. No one has heard the sounds: they were chosen by measurement. From the normal camera:
 
 - **Which curse is it?** Soulwither greys the whole body, Hollow Brand burns a hollow in the breast, Unleash the Starved rakes the chest, Weight of Years sets the legs in clay. Told apart at a glance, also two or three at once? Hollow Brand is the faintest.
@@ -7,7 +16,6 @@
 - **The two fears:** a pale, rotten sheet over the head (Dread Visitation), dead hands on it (Choir of the Unburied).
 - **Ossuary Mantle and Grave Wardens** are both bone worn on the body: clear which is the Necromancer's own? Sealed Phylactery is a cage of bone round the whole body.
 - **Pressed all the time:** Pallid Bolt and Soulwither are small and quiet. Too small?
-- **The Ghoul** is a stand-in body under a black cloth. It needs a model; the cloth was made wider, and a little team color still shows through its slits close by.
 - **Sounds:** listen for one that comes late, rings, or is louder than what it does. Carrion Bloom is the loudest.
 
 2026-12-14: **pending human review (Lane B).** The Necromancer's spell looks, its Ghouls' looks and its clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Necromancer section; Phase 3 Necromancer step e; every look proposed, palette colours only, no browns, no lights). Each of its 21 abilities draws a look of its own, and the Ghoul has a claw, a rising and eyes of its own (`assets/data/visuals.toml`, the Necromancer section and `[units.ghoul]`). Where to see it: the Necromancer is playable, so pick **Necromancer** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=1&classes=necromancer,sunwarden` (`team_size=2&classes=necromancer,sunwarden,necromancer,sunwarden` for Grave Wardens on an ally, Choir and Gravemire on several enemies). Bots play the whole kit (ADR 0126), so watching a bot Necromancer shows every look. What to check, in both the WebGPU and WebGL2 builds:

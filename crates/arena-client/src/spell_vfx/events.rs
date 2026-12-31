@@ -665,6 +665,10 @@ pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
     if why != Despawn::Consumed {
         return;
     }
+    let tick = practice.arena.tick();
+    if let Some(eaten) = practice.vfx.eaten.get_mut(unit) {
+        *eaten = Some(tick);
+    }
     let fighters = practice.arena.fighters();
     let Some(owner) = fighters
         .get(unit)

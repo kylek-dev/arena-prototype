@@ -116,7 +116,7 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
     assert_eq!(claw.parts.clip, Some(ClipName::Attack));
     assert!(ghoul.rise.as_ref().unwrap().parts.impact.is_some());
     assert!(ghoul.body.as_ref().unwrap().parts.aura.is_some());
-    for id in ["ghoul-claw", "ghoul-rise", "ghoul-eyes"] {
+    for id in ["ghoul-claw", "ghoul-rise", "ghoul-shed"] {
         let tint = file.fx[id].tint.clone().unwrap();
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
         assert!(!seen.iter().any(|look| look == id), "{id}");
@@ -414,7 +414,7 @@ fn a_ghoul_spent_by_its_own_area_bursts_and_a_killed_one_does_not() {
 }
 
 #[test]
-fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
+fn ghouls_rise_and_shed_soil_only_where_seen() {
     let (arena, events) = with_ghouls();
     let risen = ghouls(&arena);
     assert_eq!(risen.len(), 2, "Gravetide raised two");
@@ -449,45 +449,42 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
             .iter()
             .all(|impact| impact.unit != risen[0])
     );
-    // Its body's look is on each standing Ghoul, and not on a hidden one.
-    let worn = file_emitter_on_body(kind);
-    let count = |practice: &mut Practice| {
-        let mut drawn = Drawn(
-            (0..arena.fighters().len())
-                .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
-                .collect(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        );
-        let mut out = Geometry::default();
-        build(
-            practice,
-            registry(),
-            &mut drawn,
-            view(),
-            (0.0, 0.0),
-            &mut out,
-        );
-        let of_body = |drawn: &u16| *drawn == worn;
-        practice.vfx.fx.drawn_emitters().filter(of_body).count()
+    // Soil drops off each standing Ghoul, and off no hidden one.
+    let shed_by = |hidden: Vec<bool>| {
+        let mut practice = necromancers();
+        practice.arena = arena.clone();
+        practice.hidden = hidden;
+        for frame in 0..60 {
+            let mut drawn = Drawn(
+                (0..arena.fighters().len())
+                    .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
+                    .collect(),
+                Vec::new(),
+                Vec::new(),
+                Vec::new(),
+            );
+            let time = (1.0 / 30.0, frame as f32 / 30.0);
+            let mut out = Geometry::default();
+            build(
+                &mut practice,
+                registry(),
+                &mut drawn,
+                view(),
+                time,
+                &mut out,
+            );
+        }
+        risen
+            .iter()
+            .map(|&ghoul| {
+                let all = practice.vfx.fx.particle_count();
+                practice.vfx.fx.forget(ghoul);
+                all > practice.vfx.fx.particle_count()
+            })
+            .collect::<Vec<bool>>()
     };
-    let mut practice = necromancers();
-    practice.arena = arena.clone();
-    assert_eq!(count(&mut practice), 2);
-    let mut practice = necromancers();
-    practice.arena = arena.clone();
-    practice.hidden = hidden;
-    assert_eq!(count(&mut practice), 1);
-}
-
-/// The first thing of real shape a summon's body wears.
-fn file_emitter_on_body(kind: SummonId) -> u16 {
-    let look = &registry().unit(kind).unwrap().body.as_ref().unwrap().id;
-    let file = riftcaller::file();
-    let worn = file.fx[look].aura.as_ref().unwrap();
-    let mesh = |name: &&String| file.emitters[*name].kind == fx_data::Kind::Mesh;
-    emitter(worn.emit.iter().find(mesh).unwrap())
+    assert_eq!(shed_by(Vec::new()), [true, true]);
+    assert_eq!(shed_by(hidden), [false, true]);
 }
 
 #[test]

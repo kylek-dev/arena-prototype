@@ -521,27 +521,40 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
     // always has swings to draw.)
     let errors = refused("[units.ghoul]", "[units.ghast]");
     mentions(&errors, &["units.ghast", "not a unit of the combat data"]);
-    let errors = refused(
-        "[units.ghoul]\nswing = \"ghoul-claw\"\nrise = \"ghoul-rise\"\nbody = \"ghoul-eyes\"\n",
-        "[units.ghoul]\n",
-    );
+    let ghoul = &EMBEDDED[EMBEDDED.find("[units.ghoul]").unwrap()..];
+    let legs = ghoul.find("\nlegs = ").unwrap() + 1;
+    let ghoul = &ghoul[..legs + ghoul[legs..].find('\n').unwrap()];
+    let errors = refused(ghoul, "[units.ghoul]");
     mentions(&errors, &["units.ghoul", "names none of"]);
-    let errors = refused("rise = \"ghoul-rise\"", "rise = \"ghoul-eyes\"");
+    // Its model is a file of a size that can be, with a run to its feet.
+    for (from, to, says) in [
+        ("units/ghoul.glb", "units/ghoul.fbx", "no .glb"),
+        (
+            "height = 1.45\nwalk",
+            "height = 145.0\nwalk",
+            "`height` 0.2 to 6",
+        ),
+        ("run = 4.1", "run = 0.0", "`run` are 0.05 to 20"),
+        ("strike = 0.567", "strike = -1.0", "`strike` is 0 to 5"),
+    ] {
+        mentions(&refused(from, to), &["units.ghoul.model", says]);
+    }
+    let errors = refused("rise = \"ghoul-rise\"", "rise = \"ghoul-shed\"");
     mentions(
         &errors,
-        &["units.ghoul.rise", "ghoul-eyes", "no `impact` part"],
+        &["units.ghoul.rise", "ghoul-shed", "no `impact` part"],
     );
-    let errors = refused("body = \"ghoul-eyes\"", "body = \"ghoul-claw\"");
+    let errors = refused("body = \"ghoul-shed\"", "body = \"ghoul-claw\"");
     mentions(
         &errors,
         &["units.ghoul.body", "ghoul-claw", "no `aura` part"],
     );
-    let errors = refused("swing = \"ghoul-claw\"", "swing = \"ghoul-eyes\"");
+    let errors = refused("swing = \"ghoul-claw\"", "swing = \"ghoul-shed\"");
     mentions(
         &errors,
-        &["units.ghoul.swing", "ghoul-eyes", "no `swing` part"],
+        &["units.ghoul.swing", "ghoul-shed", "no `swing` part"],
     );
-    let errors = refused("body = \"ghoul-eyes\"", "body = \"ghoul-glow\"");
+    let errors = refused("body = \"ghoul-shed\"", "body = \"ghoul-glow\"");
     mentions(
         &errors,
         &["units.ghoul.body", "ghoul-glow", "not a look of `vfx`"],

@@ -371,7 +371,7 @@ pub fn on_ready(
             AnimationGraphHandle(graph),
             transitions,
             Controller::new_for(actor, profile.timing, nodes),
-            crate::animation_lod::AnimationLod::default(),
+            crate::animation_lod::AnimationLod::of(actor),
         ));
         instance.ready = true;
         instance.meshes = mesh_count;

@@ -46,7 +46,7 @@ with the faster recipe (2026-12-14). What is implemented:
   Reaper's Crescent plays the Attack clip; Ashen Flight and Funeral March
   play none; every other spell plays the Cast clip. The Ghoul has looks of its
   own (the `units` table, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)'s
-  Necromancer section) and uses the placeholder summon body. A claw that
+  Necromancer section) and a body of its own ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). A claw that
   starts Hollow Brand over flares the brand small instead of making the
   Necromancer cast. The Necromancer holds its scythe and never swings it.
   Pending the user's look.
@@ -69,8 +69,7 @@ with the faster recipe (2026-12-14). What is implemented:
   ([assets/provenance/icons-necromancer.md](../../assets/provenance/icons-necromancer.md), Necromancer icons). Pending
   human review.
 
-Not built: a Ghoul model (the Ghoul is the smaller placeholder body with
-its soul-light eyes), the five Soul flames over the resource bar (Souls
+Not built: the five Soul flames over the resource bar (Souls
 show on the second-resource bar), and the Necromancer's own clips (see
 Open questions).
 
@@ -116,9 +115,10 @@ its length. Nothing turns with the camera
 | Rend the Ward | two hands tearing | dead hands, pale plates | the chest | they grip; they part; the ward falls grey |
 | Grave Wardens | borrowed bones | bone | collar, shoulders, back | fly to the ally; lock on; drop off |
 
-The Ghoul claws with a scratch and a puff of dust, and rises arm first out of
-a hole. It has no model: a black grave cloth hangs over the stand-in body
-until there is one.
+The Ghoul is a starved corpse in a torn black cloth ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)).
+It climbs out of a hole hands first, runs head down with its arms low, claws
+with the right hand and the left in turn (a scratch and a puff of dust), and
+falls on its face and sinks when it is over.
 
 Sounds are of the same matter: dry bone, packed earth, wet clay, old cloth
 and a cold breath without words
@@ -792,11 +792,9 @@ class has no execute and a slow opener.
     kit's icon briefs say violet for the Souls and the Ghouls' eyes; teal
     keeps the Necromancer apart from the Nightblade's violet. Violet
     everywhere instead?
-  - *Ghoul look.* No model: the Ghoul is the placeholder summon body (its
-    team's colour, 0.75 scale) with two faint teal eye motes, a short claw
-    arc in bone and teal, and a soul-light burst as it rises.
-    **Ghoul model (Meshy, ask):** a crouched, starved ghoul would need a
-    paid Meshy generation and rigging; not called.
+  - *Ghoul look.* Answered 2026-12-31: a model the user chose, without
+    glowing eyes ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md), pending
+    their look in the game).
   - *Ghoul claw refreshing Hollow Brand.* The Hollow Host's refresh only
     flares the brand small on its bearer (Hollow Brand's `periodic` burst);
     the Necromancer does not flash or gesture for each claw. A recast of

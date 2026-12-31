@@ -9,7 +9,7 @@ use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellCondition, SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
-use crate::vfx_lab::{Entry, Staging, fight};
+use crate::vfx_lab::{Entry, Staging, fight, horde};
 use crate::{Orbit, Practice};
 
 /// Seconds after its seating that a loop whose cast raised a mirror sends
@@ -162,7 +162,7 @@ pub(crate) fn seat(
             *value = below.map_or(resource.max, |at| resource.max.min(at.saturating_sub(1)));
         }
     }
-    if !staging.fight {
+    if !staging.fight && staging.horde == 0 {
         // Low enough for a finisher that asks for a fifth (Decapitate); no
         // other blow may kill, which would clear what it found.
         let low = entry.spell.spell().conditions.iter().any(finisher);
@@ -298,6 +298,8 @@ pub(crate) fn seat(
         let near = summons_near(&fighters, entry.spell, (caster, struck));
         fighters.extend(near);
     }
+    let raised = horde::raise(&fighters, entry.class, staging.horde);
+    fighters.extend(raised);
     let mut facings = crate::spawn_facings(&fighters);
     if staging.silent() {
         // Along the cameras that go with it, and at the enemy.
@@ -317,7 +319,7 @@ pub(crate) fn seat(
     }
     match Arena::restore(fresh.arena.layout().clone(), 0, fighters, None) {
         Some(mut arena) => {
-            arena.set_auto_attacks(staging.fight);
+            arena.set_auto_attacks(staging.fight || staging.horde > 0);
             fresh.arena = arena;
         }
         None => warn!("the VFX lab could not place its round"),

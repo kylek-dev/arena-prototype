@@ -240,6 +240,9 @@ pub(crate) struct Effects {
     pub(super) gestures: Vec<Option<Gesture>>,
     /// The tick of each actor's last weapon blow.
     pub(super) swung: Vec<Option<u64>>,
+    /// The tick each unit was last eaten by its owner's cast
+    /// (`on_despawned`): its body goes quickly (`unit_body`).
+    pub(super) eaten: Vec<Option<u64>>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     pub(super) struck: Vec<Struck>,
@@ -401,6 +404,7 @@ impl Effects {
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
             swung: vec![None; crate::MAX_ACTORS],
+            eaten: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
@@ -560,6 +564,11 @@ impl Effects {
     /// The clip last asked of `actor`'s character, and on which tick.
     pub(crate) fn gesture(&self, actor: usize) -> Option<Gesture> {
         self.gestures.get(actor).copied().flatten()
+    }
+
+    /// The tick `actor` was last eaten by its owner's cast.
+    pub(crate) fn eaten(&self, actor: usize) -> Option<u64> {
+        self.eaten.get(actor).copied().flatten()
     }
 
     /// The tick of `actor`'s last weapon blow that was seen.

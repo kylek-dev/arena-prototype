@@ -19,9 +19,21 @@
 
 # Per summoned unit (ADR 0110, 0127): `swing`, the look each of its swings
 # draws (its claw); `rise`, the burst drawn on it as it rises; `body`, a
-# look it wears for as long as it stands (a black grave cloth, until it
-# has a model). A unit without an entry draws none of these.
+# look it wears for as long as it stands (soil dropping off it). A unit
+# without an entry draws none of these.
 [units.ghoul]
 swing = "ghoul-claw"
 rise = "ghoul-rise"
-body = "ghoul-eyes"
+body = "ghoul-shed"
+
+# The body it is drawn with, instead of the plain figure (ADR 0230,
+# unit_body.rs; every field is explained at `UnitModel` in registry.rs). The
+# file and its clips are made by scripts/blender/ghoul/. `strike` is when the
+# claw reaches farthest; the rules say when that is.
+[units.ghoul.model]
+file = "characters/units/ghoul.glb"
+height = 1.45
+walk = 0.35
+run = 4.1
+strike = 0.567
+legs = ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]

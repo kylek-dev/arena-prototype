@@ -12,7 +12,7 @@ use crate::{
 };
 
 /// Each actor's drawn height (m), sole to crown; `None` for one drawn
-/// without a kit or character model of its own (a summon, the procedural
+/// without a kit or a model of its own (some summons, the procedural
 /// fallback), which keeps the visuals file's `stature`.
 #[derive(Resource, Clone, Debug, PartialEq)]
 pub(crate) struct Statures([Option<f32>; MAX_ACTORS]);
@@ -52,6 +52,7 @@ impl Statures {
 pub(crate) fn update(
     desired: Option<Res<Desired>>,
     model: Option<Res<CharacterModel>>,
+    practice: Option<Res<crate::Practice>>,
     mut statures: ResMut<Statures>,
 ) {
     let registry = Registry::embedded();
@@ -66,7 +67,12 @@ pub(crate) fn update(
             .as_deref()
             .and_then(|desired| desired.spec_for(actor))
             .map(|spec| registry.height(&spec.kit.ancestry, &spec.kit.body));
-        next.set(actor, kit.or(single.filter(|_| actor == 0)));
+        let unit = practice
+            .as_deref()
+            .and_then(|practice| practice.arena.fighters().get(actor))
+            .and_then(crate::unit_body::model_of)
+            .map(|model| model.height);
+        next.set(actor, unit.or(kit).or(single.filter(|_| actor == 0)));
     }
     if *statures != next {
         *statures = next;

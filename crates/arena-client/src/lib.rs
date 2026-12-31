@@ -90,6 +90,7 @@ mod test_rounds;
 #[cfg(test)]
 mod tests;
 mod textures;
+mod unit_body;
 mod vapour;
 mod venue;
 pub mod vfx_lab;
@@ -192,6 +193,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
+        .init_resource::<unit_body::UnitModels>()
         .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()

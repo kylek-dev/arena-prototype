@@ -18,7 +18,7 @@ use bevy::{
     prelude::*,
 };
 
-use crate::{Practice, character_animation::Controller};
+use crate::Practice;
 
 /// How often characters are posed (`assets/data/animation.toml`).
 /// The whole file: the weapon swings' times (`swing_clip`) and the masks'
@@ -96,12 +96,18 @@ impl Settings {
 /// and the time since its last pose.
 #[derive(Component, Default)]
 pub(crate) struct AnimationLod {
+    /// Whose body it is.
+    actor: usize,
     graph: Option<Handle<AnimationGraph>>,
     since: f32,
     sparse: bool,
 }
 
 impl AnimationLod {
+    pub(crate) fn of(actor: usize) -> Self {
+        Self { actor, ..default() }
+    }
+
     /// Whether it poses every frame, near and in view.
     pub(crate) fn every_frame(&self) -> bool {
         !self.sparse
@@ -166,7 +172,6 @@ fn skip(
     empty: Option<Res<EmptyGraph>>,
     cameras: Query<(&GlobalTransform, &Frustum), With<Camera3d>>,
     mut players: Query<(
-        &Controller,
         &GlobalTransform,
         &mut AnimationGraphHandle,
         &mut AnimationLod,
@@ -181,9 +186,9 @@ fn skip(
     let eye = camera.translation();
     let selected = practice.and_then(|practice| practice.selected);
     let dt = time.delta_secs();
-    for (controller, transform, mut graph, mut lod) in &mut players {
+    for (transform, mut graph, mut lod) in &mut players {
         let at = transform.translation();
-        let actor = controller.actor();
+        let actor = lod.actor;
         let on_screen = frustum.intersects_sphere(
             &Sphere {
                 center: (at + Vec3::Y).into(),

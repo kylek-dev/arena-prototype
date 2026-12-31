@@ -198,7 +198,8 @@ fn a_shade_stands_as_tall_as_its_owner_and_other_summons_are_drawn_smaller() {
     use arena_sim::spells::SummonId;
     for (unit, size) in [
         ("umbral_shade", 1.0),
-        ("ghoul", SUMMON_SCALE),
+        // Its own model is as large as it was made (ADR 0230).
+        ("ghoul", 1.0),
         ("rootbound_hound", SUMMON_SCALE),
     ] {
         let mut practice = Practice::new(&arena_map::colosseum(), 1);
