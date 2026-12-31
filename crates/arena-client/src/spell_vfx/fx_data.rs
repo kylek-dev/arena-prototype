@@ -378,6 +378,10 @@ pub(crate) enum Paint {
     Sprite,
     /// Streaks along it, torn open where it dissolves (`fx.wesl`'s `torn`).
     Torn,
+    /// Sea water (`fx.wesl`'s `water`, [`super::fx::sea`], ADR 0225): a dark
+    /// body lit by the sky, `lip` of it foam. On a mesh, or on a ribbon,
+    /// which is then a round rope of it.
+    Water,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -564,10 +568,21 @@ pub(crate) enum ShapeName {
     // Wide tongues that stand round a body, and a ring of low ones.
     Licks,
     Surge,
+    // Water, and the bell it drowned, made by `super::fx::sea` and not in the
+    // file: a breaking wave 1 across and 1 high that rolls forward, water
+    // standing round a body, shallow water on the floor, water turning into a
+    // hole, a bell with its mouth down.
+    Breaker,
+    Crown,
+    Pool,
+    Eddy,
+    Bell,
+    Gouts,
+    Curl,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 32] = [
+    pub(crate) const ALL: [Self; 39] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -600,6 +615,13 @@ impl ShapeName {
         Self::Grit,
         Self::Licks,
         Self::Surge,
+        Self::Breaker,
+        Self::Crown,
+        Self::Pool,
+        Self::Eddy,
+        Self::Bell,
+        Self::Gouts,
+        Self::Curl,
     ];
 
     /// Its mesh's name in the GLB.
@@ -637,6 +659,13 @@ impl ShapeName {
             Self::Grit => "grit",
             Self::Licks => "licks",
             Self::Surge => "surge",
+            Self::Breaker => "breaker",
+            Self::Crown => "crown",
+            Self::Pool => "pool",
+            Self::Eddy => "eddy",
+            Self::Bell => "bell",
+            Self::Gouts => "gouts",
+            Self::Curl => "curl",
         }
     }
 
@@ -1629,7 +1658,10 @@ pub(crate) fn check_emitter(
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
-            ("paint", e.paint != Paint::Sprite),
+            (
+                "paint",
+                e.paint == Paint::Torn || (e.paint == Paint::Water && e.kind != Kind::Mesh),
+            ),
         ] {
             if set {
                 errors.push(format!(
@@ -1647,7 +1679,7 @@ pub(crate) fn check_emitter(
     } else {
         for (field, set) in [
             ("streaks", e.streaks != 1.0),
-            ("lip", e.lip != 0.0),
+            ("lip", e.lip != 0.0 && e.paint != Paint::Water),
             ("profile", e.profile != 0.0),
         ] {
             if set {
@@ -1656,6 +1688,11 @@ pub(crate) fn check_emitter(
                 ));
             }
         }
+    }
+    if e.paint == Paint::Water && (e.blend != Blend::Alpha || e.edge != 0.0 || e.facet != 0.0) {
+        errors.push(format!(
+            "{PATH}: `{at}`: `paint = \"water\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
+        ));
     }
     range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
     range(errors, &format!("{at}.lip"), e.lip, 0.0, 1.0);

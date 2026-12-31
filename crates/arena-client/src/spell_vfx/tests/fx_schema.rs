@@ -246,6 +246,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
         .filter_map(|mesh| mesh["name"].as_str())
         .collect();
     for shape in fx_data::ShapeName::ALL {
+        if crate::spell_vfx::fx::made(shape) {
+            continue;
+        }
         assert!(names.contains(&shape.name()), "{}: {names:?}", shape.name());
     }
     // The flipbook sheets, when there are any: stacked, each square.

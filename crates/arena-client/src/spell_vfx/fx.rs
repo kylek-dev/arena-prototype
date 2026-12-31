@@ -16,6 +16,7 @@
 //! [`torn`] is a second paint for ribbons and wakes.
 pub(crate) mod chain;
 mod layers;
+mod sea;
 #[cfg(test)]
 mod sheet_tests;
 #[cfg(test)]
@@ -52,6 +53,12 @@ use write::{
     look, mesh_effect, noise_origin, particle_mesh, particle_quad, ribbon, sprite_quad, tiled,
     upright,
 };
+
+/// Whether `shape` is made by [`sea`] and not read from the file.
+#[cfg(test)]
+pub(crate) fn made(shape: super::fx_data::ShapeName) -> bool {
+    sea::shape(shape).is_some()
+}
 
 /// No unit: a ground area's or an anchor's effect, seen by everyone.
 const NONE: u16 = u16::MAX;

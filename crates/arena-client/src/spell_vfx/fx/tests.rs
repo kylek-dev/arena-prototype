@@ -154,6 +154,7 @@ fn steady_play_reuses_its_buffers() {
         Shape {
             positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
             uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+            flow: Vec::new(),
             normals: Vec::new(),
             indices: vec![0, 1, 2],
         },
@@ -215,6 +216,7 @@ fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
     let shape = Shape {
         positions: vec![Vec3::ZERO; 2],
         uvs: vec![Vec2::ZERO; 2],
+        flow: Vec::new(),
         normals: vec![FACET_LIGHT.normalize(), across],
         indices: vec![0, 1, 1],
     };
@@ -264,6 +266,7 @@ fn a_crumbling_mesh_breaks_along_its_faces() {
     let shape = Shape {
         uvs: positions.iter().map(|p| p.truncate()).collect(),
         positions,
+        flow: Vec::new(),
         normals: Vec::new(),
         indices: (0..40).flat_map(|i| [i, i + 1, i + 2]).collect(),
     };
@@ -381,6 +384,7 @@ fn cost_of_six(who: &str, looks: [&str; 12]) {
             Some(Shape {
                 positions: vec![Vec3::ZERO; 135],
                 uvs: vec![Vec2::ZERO; 135],
+                flow: Vec::new(),
                 normals: Vec::new(),
                 indices: (0..672).map(|i| i % 135).collect(),
             })
@@ -439,6 +443,7 @@ fn cost_at_the_caps() {
         // The beam's size: 256 triangles.
         positions: vec![Vec3::ZERO; 153],
         uvs: vec![Vec2::ZERO; 153],
+        flow: Vec::new(),
         normals: Vec::new(),
         indices: (0..768).map(|i| i % 153).collect(),
     };

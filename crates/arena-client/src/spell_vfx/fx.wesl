@@ -11,7 +11,7 @@
 // layer, or a flipbook sheet's cell blended into the next one. No storage
 // buffers, compute or bindless arrays: the same code runs on WebGPU and
 // WebGL2.
-import bevy_pbr::render::mesh_view_bindings::view;
+import bevy_pbr::render::mesh_view_bindings::{view, globals};
 // A warp (`WARP`) reads the scene behind it, drawn so far.
 @if(WARP) import bevy_pbr::render::mesh_view_bindings::{
     view_transmission_texture,
@@ -124,6 +124,81 @@ fn torn(in: VertexOutput, a: f32, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
     let thick = mix(0.85, 1.0, smoothstep(0.0, 0.3, gap));
     let coverage = clamp(keep * thick * in.body.a, 0.0, 1.0);
     return vec4<f32>(colour * coverage, coverage * min(in.params.w, 1.0));
+}
+
+// The second byte of `sheet` that asks for `water`: `fx/sea.rs` too.
+const WATER: u32 = 3u;
+// As `FACET_LIGHT` in `fx/write.rs`.
+const WATER_LIGHT: vec3<f32> = vec3<f32>(-0.46, 0.74, 0.49);
+
+// How high the water stands at `p` of the noise, 0 to 1: long furrows that
+// run with it (`p.y`) and finer ones between them. All its scales are whole,
+// so what goes round and meets itself shows no seam.
+@if(!WARP)
+fn chop(p: vec2<f32>, t: f32, dx: vec2<f32>, dy: vec2<f32>) -> f32 {
+    let slow = textureSampleGrad(layers, layers_sampler, p + vec2<f32>(0.02, -0.12) * t, 0, dx, dy).r;
+    let finer = vec2<f32>(2.0, 2.0);
+    let quick = textureSampleGrad(layers, layers_sampler, p * finer + vec2<f32>(-0.05, -0.31) * t, 0, dx * finer, dy * finer).r;
+    return clamp((slow * 0.62 + quick * 0.38 - 0.24) / 0.5, 0.0, 1.0);
+}
+
+// Heavy sea water (`paint = "water"`): `uv.y` runs from its crest (0) to its
+// foot (1), and the surface's own way out comes in `params.xz` and `hot.a`.
+// Dark where it is deep, green where the light comes through its thin top,
+// the sky on what leans away and one light's broken glint. Dirty foam hangs
+// from the crest in threads and lies in flecks below; crest and foot are
+// never an even line: both are torn, and it goes in holes.
+@if(!WARP)
+fn water(in: VertexOutput, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let t = globals.time;
+    let p = in.noise_uv;
+    let v = in.uv.y;
+    let step_by = 0.03;
+    let high = chop(p, t, dx, dy);
+    let slope = vec2<f32>(chop(p + vec2<f32>(step_by, 0.0), t, dx, dy), chop(p + vec2<f32>(0.0, step_by), t, dx, dy)) - vec2<f32>(high);
+    // Toward the eye from a point on the pixel's line of sight.
+    let seen_at = (in.clip.xy - view.viewport.xy) / view.viewport.zw * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+    let near = view.world_from_clip * vec4<f32>(seen_at, 0.5, 1.0);
+    let eye = normalize(view.world_position - near.xyz / near.w);
+    var out_way = normalize(vec3<f32>(in.params.x, in.hot.a + 1e-4, in.params.z));
+    // It has no thickness: both its sides are its surface.
+    out_way *= select(-1.0, 1.0, dot(out_way, eye) >= 0.0);
+    let round_it = normalize(cross(vec3<f32>(0.02, 1.0, 0.03), out_way));
+    let n = normalize(out_way - (round_it * slope.x + cross(out_way, round_it) * slope.y) * 2.2);
+
+    let threads = vec2<f32>(3.0, 2.0);
+    let lace = textureSampleGrad(layers, layers_sampler, p * threads + vec2<f32>(0.03, -0.22) * t, 0, dx * threads, dy * threads);
+    let fine = clamp((lace.g * 0.6 + lace.b * 0.4 - 0.15) / 0.6, 0.0, 1.0);
+    let lip = f32(in.sheet.z) / 255.0;
+    let crest = 1.0 - smoothstep(0.0, 0.10 + 0.42 * high, v);
+    // Lying on the floor it is thin, and runs out in tongues far in from its rim.
+    let flat_ = smoothstep(0.80, 0.97, abs(out_way.y));
+    let foot = mix(smoothstep(0.62, 0.95, v), sqrt(smoothstep(0.42, 1.0, v)) * 1.12, flat_);
+    let gone = in.params.y;
+    // What is left at `gone`, in torn pieces.
+    let ragged = 1.0 - smoothstep(0.0, 0.22, v);
+    let holds = high * 0.55 + fine * 0.45 - mix(-0.02, 1.05, gone) - 0.30 * ragged * ragged - 0.62 * foot * foot;
+    let keep = smoothstep(-0.05, 0.05, holds);
+    let rim = (1.0 - smoothstep(0.0, 0.14, holds)) * smoothstep(0.42, 0.72, lace.r) * mix(1.0, 0.8, flat_);
+    let flecks = smoothstep(0.62, 0.95, high) * smoothstep(0.35, 0.7, fine);
+    let foamy = smoothstep(0.44, 1.02, lip * (1.45 * crest * (0.12 + 1.1 * fine) + mix(0.55, 0.85, flat_) * flecks + 0.8 * rim));
+
+    let light = max(dot(n, WATER_LIGHT), 0.0);
+    // Lying flat, all of it would flash at once from the one side.
+    let glint = pow(max(dot(n, normalize(WATER_LIGHT + eye)), 0.0), 48.0) * mix(1.0, 0.3, flat_);
+    let graze = pow(1.0 - max(dot(n, eye), 0.0), 4.0);
+    let sky = smoothstep(-0.15, 0.9, reflect(-eye, n).y);
+    let thin = 1.0 - smoothstep(0.02, 0.6, v);
+    let deep = in.body.rgb * (0.50 + 0.75 * light + 1.8 * thin * (0.35 + high));
+    let bright = length(in.hot.rgb) * 0.58;
+    let mirror = (vec3<f32>(0.42, 0.55, 0.58) * sky * (0.09 + 0.7 * graze) + vec3<f32>(0.90, 1.0, 0.96) * glint * 1.1) * bright;
+    // Dirty: silt lies in it in patches.
+    let silt = textureSampleGrad(layers, layers_sampler, p + vec2<f32>(0.37, -0.10 * t), 0, dx, dy).r;
+    let froth = mix(in.body.rgb * 0.9 + in.hot.rgb * 0.05, in.hot.rgb, smoothstep(0.24, 0.55, silt)) * (0.08 + 0.36 * light + 0.50 * fine * fine) + in.body.rgb * 0.25;
+    // Thin at the top and where it runs out over the floor.
+    let covers = mix(clamp(0.90 - 0.30 * thin - 0.22 * foot - 0.12 * flat_ + 0.5 * max(graze, glint), 0.0, 1.0), 0.92, foamy);
+    let coverage = clamp(keep * covers * in.body.a, 0.0, 1.0);
+    return vec4<f32>(mix(deep + mirror, froth, foamy) * coverage, coverage);
 }
 
 // The farthest a warp bends, as a share of the view's height.
@@ -276,6 +351,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     {
         if in.sheet.x == 0u && in.sheet.y == TORN {
             return torn(in, noise.r, along, down);
+        }
+        if in.sheet.x == 0u && in.sheet.y == WATER {
+            return water(in, along, down);
         }
     }
     var sprite: vec4<f32>;
