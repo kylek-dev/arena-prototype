@@ -1,5 +1,6 @@
 """The trousers: plain black wool, straight, with a few folds at the knee, their ends in the boots."""
 from base import *
+import wear
 
 HIDES = {"body": ["Trunks", "Body_Knees", "Body_Calves"]}
 END = .305
@@ -27,5 +28,5 @@ def under_coat(p):
 def parts(dense, b):
     s = shell()
     if dense:
-        return [s.dense("trousers", WOOL, lambda p, n: hide_relief(501, .6, .06, edge=0)(p, n, np.full(len(p), .02)), 4)]
+        return [s.dense("trousers", WOOL, wear.trousers, 4)]
     return [covered(s.part("trousers", WOOL), {1: under_coat})]

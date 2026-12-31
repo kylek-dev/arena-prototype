@@ -229,7 +229,8 @@ class Net:
         return dict(points=self.rest.round(5).tolist(), balls=balls, seam=list(self.SEAM), turn=quat(r["pelvis"][:3, :3]).tolist(), at=r["pelvis"][:3, 3].tolist())
 
 
-SPEED = {"Run_Forward": (0, 0, 6.), "Run_Backward": (0, 0, -3.), "Run_Left": (6., 0, 0), "Run_Right": (-6., 0, 0)}
+SPEED = {"Run_Forward": (0, 0, 6.), "Run_Backward": (0, 0, -3.), "Run_Left": (6., 0, 0), "Run_Right": (-6., 0, 0),
+         "Move_Forward": (0, 0, 6.), "Move_Backward": (0, 0, -3.), "Strafe_Left": (6., 0, 0), "Strafe_Right": (-6., 0, 0)}
 _lives = {}
 
 

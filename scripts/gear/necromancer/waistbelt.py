@@ -1,5 +1,6 @@
 """The belt: one wide strap of black leather, level at the waist, with one large iron buckle and nothing on it."""
 from base import *
+import wear
 
 HIDES = {}
 
@@ -8,12 +9,19 @@ def parts(dense, b):
     w = waist()
     F = .0046
     ring = lambda x: np.c_[2 * np.pi * np.asarray(x, float) * w.R, np.full(np.shape(x), GRIP)]
-    out = [ribbon("belt", w, ring, BELT_HIGH, dense, LEATHER, F, thick=.0040, low=44, across=3, closed=True, pieces=3, relief=strap_relief)]
+    x0 = float(w.by_x(-.004, GRIP))
+    pierced = w.at(x0 + np.array([-.052, -.078, .042]), GRIP, F)
+
+    def strap_(p, n, d):
+        h, a = wear.strap(p, n, d)
+        hole = 1 - smooth(np.min([np.linalg.norm(p - q, axis=-1) for q in pierced], 0), .0022, .0032)
+        return h - .0024 * hole, dict(a, hole=np.maximum(a["hole"], hole))
+    out = [ribbon("belt", w, ring, BELT_HIGH, dense, LEATHER, F, thick=.0040, low=44, across=3, closed=True, pieces=3, relief=strap_)]
     # its end comes through the buckle and lies over it on her left, cut to a point
     u = lambda x: float(w.by_x(x, GRIP))
     h = BELT_HIGH / 2 - .0026
     e = [(u(-.020), GRIP - h), (u(.092), GRIP - h), (u(.118), GRIP), (u(.092), GRIP + h), (u(-.020), GRIP + h)]
-    out.append(panel("belt_end", w, e, dense, LEATHER, F + .0042, thick=.0040, r=.005, step=.026, relief=strap_relief))
+    out.append(panel("belt_end", w, e, dense, LEATHER, F + .0042, thick=.0040, r=.005, step=.026, relief=strap_))
     x0 = u(-.006)
     # the buckle's frame, rounded, as high as the belt and a little more
     a = np.linspace(0, 2 * np.pi, 160 if dense else 20, endpoint=False)

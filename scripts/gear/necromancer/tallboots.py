@@ -1,5 +1,6 @@
 """The boots: worn black leather to below the knee, two straps, and before each shin one long plate of old bone."""
 from base import *
+import wear
 import footwear as _foot
 
 HIDES = {"body": ["Body_Feet", "Body_Shins"], "leggings": []}
@@ -42,6 +43,6 @@ def parts(dense, b):
         out += ride([ribbon(f"strap_{i}", s, lambda x, z=z: np.c_[C * np.asarray(x, float), np.full(np.shape(x), z)], .026, dense, LEATHER, lambda x, y, z=z: off(C * x, z + y * .013) + .0040, thick=.0036, low=20, closed=True, pieces=2)], calf)
     m = C / 2 + .004                                                      # the shin looks a little outward
     q = np.array([(-.030, .426), (0, .432), (.030, .426), (.040, .400), (.037, .350), (.028, .290), (.026, .230), (.033, .185), (.029, .158), (.012, .148), (-.012, .148), (-.029, .158), (-.033, .185), (-.026, .230), (-.028, .290), (-.037, .350), (-.040, .400)]) + [m, 0]
-    out += ride([panel("bone", s, q, dense, BONE, shin, thick=.0060, r=.010, step=.020, relief=old_bone(611))]
+    out += ride([panel("bone", s, q, dense, BONE, shin, thick=.0060, r=.010, step=.020, relief=wear.old_bone(611))]
                 + studs("bone_rivet", s, [(m - .020, .176), (m + .020, .176), (m - .024, .395), (m + .024, .395)], dense, shin, .0105), calf)
     return out + mirrored(out)

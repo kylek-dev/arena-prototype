@@ -2,6 +2,7 @@
 follow shares of the arm's swing (follow.json), as the Nightblade's do (ADR 0208)."""
 from base import *
 import mantle as _m
+import wear
 from scipy.spatial import cKDTree
 
 HIDES = {}
@@ -90,13 +91,13 @@ def parts(dense, b):
         e = np.array(e) * [R, 1]
         n_ = [7, 6, 6][i]
         r = np.r_[np.full(n_, .014), np.full(len(e) - n_, .0016)]
-        p = panel(f"bone_{i}", s, e, dense, BONE, bone_off(i), thick=.0078, r=r, step=.013, relief=old_bone(200 + 10 * i, 1.6))
+        p = panel(f"bone_{i}", s, e, dense, BONE, bone_off(i), thick=.0078, r=r, step=.013, relief=wear.old_bone(200 + 10 * i, 1.6))
         n = "guard_top_l" if i == 0 else "guard_low_l"
         ps = [p]
         for j, (a, v) in enumerate(([(.92, .096), (-.94, .098)], [(.84, .151), (-.86, .151)], [(.78, .194), (-.79, .194)])[i]):
             ps += studs(f"bone_{i}_rivet_{j}", s, [(a * R, v)], dense, bone_off(i), .0105)
+        c = rides(p.v.mean(0)[None])                      # a rivet goes with the plate it holds
         for x in ps:
-            c = rides(x.v.mean(0)[None])
             rigid(x, {n_: float(w[0]) for n_, w in c.items()} if i == 0 else {n: 1.})
         out += ps
     return out + mirrored(out)

@@ -17,6 +17,7 @@ if __name__ == "__main__":
     night.main()
     if sys.argv[2] == "job":
         import circlet
+        import coat
         path = f"{sys.argv[1]}/{sys.argv[3]}.json"
         job = json.load(open(path))
         job["clay_metal"] = [0, 4]
@@ -25,4 +26,6 @@ if __name__ == "__main__":
                 p["follow"] = f"{sys.argv[1]}/follow.json"
             if any("/circlet/" in p["mesh"] for p in [s["piece"], *s["extra"]]):
                 s["tuck"] = {**s.get("tuck", {}), **circlet.tells("human-female")}
+            if s.get("hair", "").startswith("Hair_Shag") and any("/coat/" in p["mesh"] for p in [s["piece"], *s["extra"]]):
+                s["tuck"] = {**s.get("tuck", {}), **coat.tells()["tuck"]}
         json.dump(job, open(path, "w"))

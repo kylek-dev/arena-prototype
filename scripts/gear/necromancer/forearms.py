@@ -1,5 +1,6 @@
 """The forearms: a black leather cuff with two straps, and on its outer side one long plate of old bone."""
 from base import *
+import wear
 from vambraces import OUT, R, arm
 
 HIDES = {"coat": [":2"], "undercoat": [":2"]}
@@ -25,7 +26,7 @@ def parts(dense, b):
     under = (q - [OUT * R, .115]) * [1.30, 1.09] + [OUT * R, .115]
     out.append(panel("bone_bed", s, under, dense, LEATHER, lambda u, v: np.maximum(plate(u, v) - .0068, .0168), thick=.0040, r=.010, step=.020))
     out.append(binding("bone_bed_edge", s, under, dense, lambda u, v: np.maximum(plate(u, v) - .0068, .0168), thick=.0040, r=.010, step=.020, width=.0050, pieces=2))
-    out.append(panel("bone", s, q, dense, BONE, plate, thick=.0058, r=.009, step=.017, relief=old_bone(311)))
+    out.append(panel("bone", s, q, dense, BONE, plate, thick=.0058, r=.009, step=.017, relief=wear.old_bone(311)))
     out += studs("bone_rivet", s, [(OUT * R + d * R, z) for d, z in ((0, .038), (0, .196))], dense, plate, .0105)
     out = ride(out, {"lowerarm_l": 1.})
     return out + mirrored(out)

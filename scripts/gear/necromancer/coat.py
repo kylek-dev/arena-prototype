@@ -2,6 +2,7 @@
 purple; from the belt down two halves lined with the same purple, open before and behind, torn at the hem in a few large
 shapes. The skirt hangs in the net of drape.py."""
 from base import *
+import wear
 import shirt as _shirt
 from undershirt import along
 
@@ -51,8 +52,9 @@ def skirt_off(u, v):
 def outline():
     """Her left half as (angle, height), from the front edge's top: down the edge, along the torn hem, up the slit behind."""
     front = [(.012, SEAM), (.020, 1.04), (.075, .98), (.18, .88), (.32, .74), (.47, .58), (.61, .44), (.665, .388)]
-    hem = [(.765, .368), (.82, .410), (.88, .398), (.93, .445), (1.00, .425), (1.12, .392), (1.24, .420), (1.36, .396), (1.44, .372), (1.53, .418), (1.60, .440), (1.67, .402),
-           (1.80, .372), (1.94, .408), (2.05, .392), (2.13, .432), (2.19, .455), (2.25, .410), (2.36, .378), (2.47, .392), (2.56, .428), (2.63, .398), (2.74, .384), (2.81, .418), (2.87, .378), (2.945, .366)]
+    # five tongues, no two alike, and two rents that run on up
+    hem = [(.755, .366), (.84, .398), (.915, .404), (.955, .438), (.985, .512), (1.015, .428), (1.09, .386), (1.20, .402), (1.31, .396), (1.42, .368), (1.50, .402), (1.57, .450), (1.655, .466), (1.72, .404), (1.80, .370),
+           (1.93, .388), (2.06, .384), (2.125, .420), (2.155, .528), (2.19, .436), (2.26, .400), (2.40, .370), (2.53, .386), (2.62, .424), (2.70, .436), (2.765, .392), (2.86, .374), (2.945, .366)]
     back = [(2.965, .430), (2.955, .462), (2.995, .490), (3.005, .550), (3.035, .566), (3.045, .625), (3.075, .650), (3.100, .700), (np.pi - .001, .725), (np.pi - .001, .925), (np.pi, .940), (np.pi, SEAM)]     # closed, but no seam, above .725: a calf kicked up opens it
     return np.array(front + hem + back), len(front) - 1
 
@@ -96,7 +98,8 @@ def net():
 
 
 def tells(name="human-female"):
-    return {"drape": net().tells()}
+    # the scythe on her back stands off the cloth (`behind`); a short cut's tips lie inside the collar, not through it: how deep behind her they reach by height
+    return {"drape": net().tells(), "behind": .026, "tuck": {"what": "Hair_Shag*", "from": .02, "wide": .115, "line": [[1.600, .400], [1.578, .099], [1.480, .099]]}}
 
 
 TELLS = tells
@@ -143,20 +146,26 @@ def collar(b, dense):
     t = .0036
     sec = np.array([(0, t), (.5, t), (.95, t), (1, t * .5), (.95, 0), (.5, 0), (0, 0)])
     edge = np.array([(0, t + .0010), (1, t + .0010), (1.25, t * .5), (1, -.0010), (0, -.0010)])
-    return [bar("collar", low, top, t, sec, CLOTH), bar("collar_edge", top - .0065, top - .0005, t, edge, PURPLE)]
+    rim = bar("collar_edge", top - .0065, top - .0005, t, edge, PURPLE)
+    rim.scale = {int(c): .5 for c in np.unique(rim.chart)}         # laid out twice as wide as it is
+    return [bar("collar", low, top, t, sec, CLOTH), rim]
 
 
 def parts(dense, b):
     s = bodice()
-    q = s.dense("bodice", CLOTH, lambda p, n: woven(p, n, np.full(len(p), .02)), 4) if dense else s.part("bodice", CLOTH)
+    q = s.dense("bodice", CLOTH, wear.coat, 4) if dense else s.part("bodice", CLOTH)
     if not dense:
+        c = q.v[q.f].mean(1)                              # the body's own sheet draws a forearm smaller than a chest: apart, and larger
+        for n, side in ((20, c[:, 0] > .2), (21, c[:, 0] < -.2)):
+            q.chart[side & (c[:, 2] < 1.29) & (q.chart == 0)] = n
+            q.scale[n] = 1.5
         q.carry = settled(q.v, q.carry)
         import boneguards
         q.carry = boneguards.under(q.v, q.carry)
     out = [q] + collar(b, dense)
     # the edge down the front, from the collar's opening to the belt
     t = Round(Wrap(cloud_of(s, lambda p: (np.abs(p[:, 0]) < .16) & (p[:, 2] < 1.50)), [[0, .045, TOPZ], [0, .045, 1.05]], hull=True, soft=(.006, .05)), .15, TOPZ)
-    strip = ribbon("front_edge", t, lambda x: np.c_[0 * np.asarray(x, float), 1.496 - (1.496 - 1.070) * np.asarray(x, float)], .021, dense, PURPLE, .0022, thick=.0040, low=17, across=2, pieces=1)
+    strip = ribbon("front_edge", t, lambda x: np.c_[0 * np.asarray(x, float), 1.496 - (1.496 - 1.070) * np.asarray(x, float)], .021, dense, PURPLE, .0022, thick=.0040, low=17, across=2, pieces=1, relief=wear.strip)
     if not dense:
         strip.carry = settled(strip.v, b.carry(strip.v * [0, 1, 1], SLEEVED, near=40, keep=4))
     out.append(strip)
@@ -167,13 +176,12 @@ def parts(dense, b):
     at_edge = lambda d: np.array([[u + d * smooth(v, SEAM + .001, SEAM - .03) + .3 * d * (v > SEAM - .03), v] for u, v in e[:corner + 1]])
     cloth = np.r_[at_edge(.0135), e[corner + 1:]]
     r = np.r_[0, np.full(len(cloth) - 2, .006), 0]
-    p = panel("skirt", f, cloth, dense, CLOTH, skirt_off, thick=CUT, r=r, step=.026, relief=woven, inner=.6)
+    p = panel("skirt", f, cloth, dense, CLOTH, skirt_off, thick=CUT, r=r, step=.026, relief=wear.coat, inner=.5)
     # the purple edge is a strip of its own, laid over the cloth's: a wide binding would let the cloth through where it curves
     strip = np.r_[e[:corner + 1], [e[corner] + [.0200, -.0150]], at_edge(.0190)[::-1]]
-    bind = panel("skirt_edge", f, strip, dense, PURPLE, lambda u, v: skirt_off(u, v) + .0012, thick=CUT + .0024, r=0, step=.020, relief=woven, inner=.8)
-    side = [p, bind]
+    bind = panel("skirt_edge", f, strip, dense, PURPLE, lambda u, v: skirt_off(u, v) + .0012, thick=CUT + .0024, r=0, step=.020, relief=wear.strip, inner=.5)
+    side = [*lined(p, PURPLE), bind]
     if not dense:
-        side = [*lined(p, PURPLE), bind]
         for x in side:
             x.carry = hangs(x.v)
     both = side + mirrored(side)

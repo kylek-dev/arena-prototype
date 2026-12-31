@@ -3,6 +3,7 @@ how the game presses the hair under it, is the Sunwarden's (brow.py, ADR 0218), 
 import importlib.util
 
 from base import *
+import wear
 
 _s = importlib.util.spec_from_file_location("sun_brow", os.path.join(HERE, "../sunwarden/brow.py"))
 sys.path.append(os.path.join(HERE, "../sunwarden"))
@@ -28,5 +29,5 @@ def parts(dense, b):
         knuckle = np.exp(-((a - .0070) / .0052) ** 2 - ((v - .0108) / .0066) ** 2)
         shaft = np.sqrt(np.clip(1 - (u / .0078) ** 2, 0, 1)) * smooth(v, .012, -.002) * (.75 + .25 * smooth(v, -.022, -.004))
         return _brow.THICK + .0022 + .0056 * knuckle + .0044 * shaft
-    p = panel("bone", s, q, dense, BONE, dome, thick=.0050, r=.0012, step=.0040, fine=.0005, relief=old_bone(711, .5))
+    p = panel("bone", s, q, dense, BONE, dome, thick=.0050, r=.0012, step=.0040, fine=.0005, relief=wear.old_bone(711, .5))
     return [band, rigid(p, "Head")]

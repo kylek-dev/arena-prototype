@@ -20,7 +20,7 @@ IRON, EDGING, LEATHER, CLOTH, DARK_IRON, BONE, PURPLE, WOOL = range(8)
 STEEL = DARK_IRON                                                # what the Sunwarden's band calls it
 TOPZ, HEM = 1.60, .365                                           # where heights count from; the coat's lowest point
 HINGE = 1.025                                                    # from here down the coat hangs in the net
-GRIP, BELT_HIGH = 1.106, .068                                    # the belt's middle and height
+GRIP, BELT_HIGH = 1.103, .063                                    # the belt's middle and height
 CUT = .0032                                                      # the coat's cloth with its lining
 
 
@@ -50,11 +50,11 @@ def fall():
     w.R = gaussian_filter(w.R, (4, 1.5), mode=("nearest", "wrap"))
     t = waist().w                                                # it starts under the belt
     x = smooth(z, GRIP - BELT_HIGH / 2 - .012, GRIP - BELT_HIGH / 2)[:, None]
-    w.R = w.R * (1 - x) + np.minimum(w.R, t.r(1.20 - z[:, None], a[None]) - .0020) * x
+    w.R = w.R * (1 - x) + np.minimum(w.R, t.r(1.20 - z[:, None], a[None]) - .0036) * x
     return Round(w, .20, 1.20)
 
 
-TILT = .0100                                                     # how much the belt's upper edge is drawn in, a side
+TILT = .0150                                                     # how much the belt's upper edge is drawn in, a side
 
 
 @lru_cache(None)
@@ -97,22 +97,11 @@ def lined(part, mat):
     import copy
     inside = np.isin(part.chart, (1,))
     q = copy.deepcopy(part)
-    q.name, q.mat, q.group = part.name + "_lining", mat, part.group
+    q.name, q.mat, q.group = part.name + "_lining", mat, part.group + "_lining"
     for o, keep in ((part, ~inside), (q, inside)):
         o.f, o.uv, o.chart = o.f[keep], o.uv[keep], o.chart[keep]
         used, back = np.unique(o.f, return_inverse=True)
         o.v, o.f = o.v[used], back.reshape(-1, 4)
-        o.attr = {}
+        o.attr = {n: x[used] for n, x in o.attr.items()}
         o.carry = {n: w[used] for n, w in o.carry.items()}
     return [part, q]
-
-
-def old_bone(seed, pits=1.):
-    """Old bone: long low swells, fine cracks that run with it, and pits where its skin has worn off."""
-    def relief(p, n, d):
-        swell = fbm(p, .045, seed, 3)
-        c = np.clip(1 - np.abs(noise(p * [1.8, 1.8, .55], .020, seed + 1)) * 3.2, 0, 1) ** 3 * smooth(noise(p, .05, seed + 2), -.1, .4)
-        pit = np.clip(noise(p, .0036, seed + 3) - .30, 0, 1) * smooth(noise(p, .03, seed + 4), 0, .5) * pits
-        h = .0016 * swell - .0009 * c - .0016 * pit - .0016 * np.exp(-(d / .0022) ** 2)
-        return h, dict(edge=np.clip(np.exp(-(d / .004) ** 2) + .4 * swell, 0, 1), cut=c, dish=np.clip(pit * 2, 0, 1))
-    return relief

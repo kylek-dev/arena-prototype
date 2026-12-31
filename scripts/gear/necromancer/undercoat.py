@@ -1,5 +1,6 @@
 """The shirt under the coat: thin black wool with a round neck and long sleeves, their ends in the cuffs."""
 from base import *
+import wear
 from undershirt import along
 
 HIDES = {"body": ["Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms", "Body_Forearms with:hands"]}
@@ -18,7 +19,7 @@ def shell():
 
 def parts(dense, b):
     s = shell()
-    out = [s.dense("shirt", WOOL, lambda p, n: hide_relief(801, .5, .05, edge=0)(p, n, np.full(len(p), .02)), 4) if dense else s.part("shirt", WOOL)]
+    out = [s.dense("shirt", WOOL, wear.trousers, 4) if dense else s.part("shirt", WOOL)]
     for i, r in enumerate(s.rims()):
         if s.v[r][:, 2].mean() > 1.45:
             q = bind_edge("neck", s, r, dense, .010, .0012)
