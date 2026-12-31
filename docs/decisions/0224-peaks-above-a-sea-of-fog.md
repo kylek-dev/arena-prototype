@@ -1,6 +1,6 @@
 # ADR 0224: Peaks above a sea of fog
 
-Status: proposed. The user approved the picture this is built from ("yes, build it", 2026-12-29), not yet the game. Builds on [ADR 0195](0195-black-minster-hub.md), [ADR 0176](0176-compressed-textures.md) and [ADR 0223](0223-large-textures-in-two-parts.md).
+Status: accepted. The user approved the picture this is built from ("yes, build it", 2026-12-29) and then the game ("mountains are good", 2026-12-31). Builds on [ADR 0195](0195-black-minster-hub.md), [ADR 0176](0176-compressed-textures.md) and [ADR 0223](0223-large-textures-in-two-parts.md).
 
 ## Context
 
@@ -19,22 +19,19 @@ Round the hub's court there was only a dusk sky. The user chose jagged snowy pea
 
 **A picture named `-cube` becomes a compressed cube texture.** `gpu-textures` cuts it into six faces, each with its own smaller levels, and into two parts as in ADR 0223: the hub shows with faces of 1024 texels and sharpens them later.
 
-**The hub's air above the court is thinner** (`haze.airAbove` 0.03 to 0.01). It is only drawn in WebGPU at High and Ultra. As it was, it veiled the mountains and turned the west brown. The mockups did not have it, so this is a change nobody has seen yet.
+**The hub's air above the court is thinner** (`haze.airAbove` 0.03 to 0.01). It is only drawn in WebGPU at High and Ultra. As it was, it veiled the mountains and turned the west brown. The mockups did not have it, so it was new in the game; the user has walked under it since.
 
 **The numbers** are in `assets/hub/look.json` under `peaks`, and can be changed live.
 
 ## Measured
 
-RTX 3070 Ti, headless Chrome, 1920×1080, without a frame limit; four runs in WebGPU and three in WebGL2, in turns with `main`. The user's own browser was open, so runs vary by more than the difference. Median of the runs' mean frame times:
+RTX 3070 Ti, headless Chrome, 1920×1080, WebGPU at High, without a frame limit, on 2026-12-31 with nothing else running; two runs each, in turns with `main`, 4 s a run, at arrival:
 
-| | WebGPU before | WebGPU now | WebGL2 before | WebGL2 now |
-| --- | --- | --- | --- | --- |
-| Arrival | 3.40 ms | 3.72 ms | 2.10 ms | 1.95 ms |
-| Looking west | 2.51 ms | 2.85 ms | 1.67 ms | 1.64 ms |
-| Looking east | 2.66 ms | 2.80 ms | 1.73 ms | 1.71 ms |
-| At the west edge | 1.87 ms | 2.01 ms | 1.53 ms | 1.56 ms |
+| | Before | Now |
+| --- | --- | --- |
+| Mean frame | 6.85 and 6.82 ms | 6.56 and 7.17 ms |
 
-About 0.1 to 0.3 ms a frame in WebGPU, and nothing that can be told from noise in WebGL2.
+So at arrival the mountains cost nothing that can be told from the spread of the runs. An earlier table here gave about half these times, because its script counted two callers for every frame. It covered other views and WebGL2 too; those have not been measured again.
 
 | | Added |
 | --- | --- |

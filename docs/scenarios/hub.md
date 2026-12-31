@@ -211,7 +211,7 @@
 
 ### Scenario 162
 
-162. **Peaks above a sea of fog (pending human review, [ADR 0224](../decisions/0224-peaks-above-a-sea-of-fog.md), no rules change):** make the shipping build and open the page in a private window, in the WebGPU build and in the WebGL2 one. Enter the hub.
+162. **Peaks above a sea of fog (approved 2026-12-31, [ADR 0224](../decisions/0224-peaks-above-a-sea-of-fog.md), no rules change):** make the shipping build and open the page in a private window, in the WebGPU build and in the WebGL2 one. Enter the hub.
     - **From the court.** Snowy mountains stand round it: a massif in front of the sunset in the west, a cold range in the east. The church's spires stay higher than all of them. The light on the floor and the walls is what it was.
     - **At the edges.** Walk to the west balustrade and along it, then to the east one. Three broken rocks stand in the fog, two west and one east, and shift against the mountains behind as you walk. Their feet go into the mist without a line.
     - **The fog.** Stand still and watch it: it drifts slowly south-east, never jumps, and shows no seam, line or pattern that returns. Look straight down over the wall: heaps of fog with clear shapes. Turn the camera all the way round, up and down: no seam in the sky.
