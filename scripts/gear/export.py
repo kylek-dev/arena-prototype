@@ -84,6 +84,11 @@ def write(low, normals, kit, followers, path, textures, faces, hides, more=None)
                          basis=[float(x) for x in quat(rest[up][:3, :3])], at=[float(x) for x in (np.linalg.inv(rest[up]) @ m)[:3, 3]])
             nodes.append(dict(name=PREFIX + j, translation=m[:3, 3].tolist(), extras=dict(hang=extra)))
             binds.append(np.linalg.inv(m))
+        elif j in follow and "sway" in follow[j]:                          # a joint of a coat's skirt (necromancer/drape.py)
+            m = np.eye(4)
+            m[:3, 3] = follow[j]["pivot"]
+            nodes.append(dict(name=PREFIX + j, translation=m[:3, 3].tolist(), extras=dict(sway=follow[j]["sway"])))
+            binds.append(np.linalg.inv(m))
         elif j in follow:
             f = follow[j]
             up = kit.nodes[kit.above[kit.at[f["bone"]]]]["name"]

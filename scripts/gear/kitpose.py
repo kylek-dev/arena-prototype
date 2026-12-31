@@ -300,6 +300,8 @@ class Kit:
         world, rest = self.world(L), self.rest_world()
         M = {n: world[n] @ b for n, b in self.bind.items()}
         for f in followers:
+            if "sway" in f:                                            # a long coat's: necromancer/drape.py steps those
+                continue
             if "hangs" in f:
                 up = self.nodes[self.above[self.at[f["hangs"][0]]]]["name"]
                 p = np.array(f["pivot"], float)

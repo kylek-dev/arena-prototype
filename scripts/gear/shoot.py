@@ -264,9 +264,14 @@ for shot in job["shots"]:
     extra, joints = [], None
     p = shot.get("piece", job.get("piece"))
     if p and p.get("follow"):
-        extra = json.load(open(p["follow"]))["joints"]
+        own = json.load(open(p["follow"]))
+        extra = own["joints"]
     hidden = set(shot.get("hide_body", []))
     M = body(shot["body"], shot.get("hair"), shot.get("clip"), shot.get("time", 0.), extra, shot.get("tuck")) if shot.get("body") else None
+    if M and p and p.get("follow") and "drape" in own:             # a long coat hangs in a net that lives through the clip
+        sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "necromancer"))
+        import drape
+        M.update(drape.moment(kit(shot["body"]), own["drape"], shot.get("clip"), shot.get("time", 0.)))
     for part in hidden:
         if part in bpy.data.objects:
             bpy.data.objects.remove(bpy.data.objects[part])
