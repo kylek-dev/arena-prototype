@@ -1,7 +1,7 @@
 """The bell staff as it hangs on the back (held_weapon.rs, back_transform), as a piece shoot.py can draw, and how far it
 stands off the set, at rest and moving.
 
-    python tidesinger/staff.py WORK_ROOT        -> WORK_ROOT/staff_back/low.npz"""
+    python tidesinger/staff.py WORK_ROOT [human-male]        -> WORK_ROOT/staff_back/low.npz"""
 import json
 import os
 import sys
@@ -17,8 +17,8 @@ from scipy.spatial import cKDTree
 PIECES = "seacoat mailcoat seabelt shellguards seatrousers circlet".split()
 
 
-def main(root):
-    kit = Kit("human-female")
+def main(root, body="human-female"):
+    kit = Kit(body)
     b = tomllib.load(open(os.path.join(REPO, "assets/data/visuals/weapons.toml"), "rb"))["weapons"]["tidesinger-bell-staff"]["back"]
     doc, blob = read_glb(os.path.join(REPO, "assets/weapons/tidesinger-bell-staff/tidesinger-bell-staff.glb"))
     V, U, T, n = [], [], [], 0
@@ -43,7 +43,7 @@ def main(root):
             Image.open(f"{out}/maps/{name}.bin").convert("RGB").save(f"{out}/maps/{name}.png")
         else:
             Image.new("RGB", (8, 8), {"color": (150, 150, 150), "normal": (128, 128, 255), "orm": (255, 128, 0)}[name]).save(f"{out}/maps/{name}.png")
-    follow = json.load(open(os.path.join(tide.HERE, "follow.json")))["joints"]
+    follow = json.load(open(own if os.path.exists(own := os.path.join(root, "follow.json")) else os.path.join(tide.HERE, "follow.json")))["joints"]
     P = {p: dict(np.load(f"{root}/{p}/low.npz")) for p in PIECES}
     near = v[::max(1, len(v) // 5000)]
     print("mm from the staff to the nearest point of each piece; and how far a piece stands past the staff's near side where they meet (over 0: it cuts)")
@@ -70,4 +70,4 @@ def main(root):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(*sys.argv[1:])

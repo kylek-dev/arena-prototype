@@ -19,9 +19,10 @@ def split(p):
 
 
 def hip(p):
-    """The outer hip and the lap, always under the coat: loose, they came through it in the left strafe."""
+    """The outer hip, the lap and the seat's top, always under the coat: loose, they came through it in the run and the left strafe."""
     x = np.abs(p[:, 0])
-    return smooth(p[:, 2], .800, .860) * smooth(p[:, 2], 1.010, .980) * np.maximum(smooth(x, .140, .175), smooth(x, .030, .050) * smooth(p[:, 1], -.050, -.080) * smooth(p[:, 2], .900, .940))
+    seat = smooth(p[:, 1], .030, .070) * smooth(p[:, 2], .930, .970) * smooth(p[:, 2], 1.068, 1.045)
+    return np.maximum(1.1 * seat, smooth(p[:, 2], .800, .860) * smooth(p[:, 2], 1.010, .980) * np.maximum(smooth(x, .140, .175), smooth(x, .030, .050) * smooth(p[:, 1], -.050, -.080) * smooth(p[:, 2], .900, .940)))
 
 
 @lru_cache(None)

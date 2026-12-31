@@ -116,6 +116,8 @@ def main():
             w = ash.off_skin(v, q, low["f"], hers, his)
             if n == "seacoat":                       # the forearm alone: above it the mail and the guards lie on the sleeve
                 w = q + (w - q) * (pit.smooth(v[:, 2], 1.20, 1.16) * pit.smooth(np.abs(v[:, 0]), .24, .27))[:, None]
+                x = np.abs(w[:, 0])              # beside the collar his neck widens and came through in the landing
+                w = w + his(w)[1] * (.004 * pit.smooth(x, .050, .070) * pit.smooth(x, .140, .115) * pit.smooth(w[:, 2], 1.500, 1.535) * pit.smooth(w[:, 1], -.030, .010))[:, None]
             print(n, "lifted off his skin, at most", round(float(np.linalg.norm(w - q, axis=1).max()) * 1000, 1), "mm")
             q = w
         low["v"] = q

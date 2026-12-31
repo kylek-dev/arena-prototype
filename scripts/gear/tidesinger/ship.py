@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SLOT = {"circlet": "head", "shellguards": "shoulders", "mailcoat": "chest", "seacoat": "shirt", "armguards": "wrists", "seagloves": "hands",
         "seabelt": "waist", "seatrousers": "legs", "seaboots": "feet"}
 # what a sheet ships at: 1024, or what keeps it over 10.24 px a cm; the circlet is small
-TEX = {"circlet": 512, "seacoat": 2480, "seatrousers": 1392, "mailcoat": 1792, "seaboots": 1600}
+TEX = {"circlet": 512, "seacoat": 2688, "seatrousers": 1392, "mailcoat": 1792, "seaboots": 1664}
 
 
 def faces(piece, low, hides):
