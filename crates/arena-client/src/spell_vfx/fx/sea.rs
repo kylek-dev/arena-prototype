@@ -176,7 +176,7 @@ fn join(shape: &mut Shape, more: Shape) {
         .extend(more.indices.iter().map(|index| base + index));
 }
 
-/// How high the water of a `crown` stands at `turn` of the way round: thrown
+/// How high the water of a `splash` stands at `turn` of the way round: thrown
 /// up in a few unlike tongues.
 fn thrown(turn: f32) -> f32 {
     let a = turn * TAU;
@@ -185,7 +185,7 @@ fn thrown(turn: f32) -> f32 {
 
 /// Water standing round a body, 1 out at its foot and up to 1 high: narrower
 /// at the waist, falling open at its uneven top.
-fn crown() -> Shape {
+fn splash() -> Shape {
     sheet(48, 8, |u, v| {
         let (sin, cos) = (u * TAU).sin_cos();
         let rise = 1.0 - v;
@@ -468,7 +468,7 @@ pub(super) fn body(
 pub(super) fn shape(name: ShapeName) -> Option<Shape> {
     Some(match name {
         ShapeName::Breaker => breaker(),
-        ShapeName::Crown => crown(),
+        ShapeName::Splash => splash(),
         ShapeName::Pool => pool(),
         ShapeName::Eddy => eddy(),
         ShapeName::Bell => bell(),

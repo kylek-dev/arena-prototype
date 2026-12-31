@@ -16,8 +16,8 @@
 #               the two cleanses, and the open beat (`tempo.beat`)
 #
 # Its water is `paint = "water"` on shapes made in code (fx/sea.rs): breaker,
-# crown (a ring wall thrown up), curl, pool, eddy, and ribbons as ropes. A
-# crown's `scale` is its height, `dissolve` tears it, `lip` is its foam.
+# splash (a ring wall thrown up), curl, pool, eddy, and ribbons as ropes. A
+# splash's `scale` is its height, `dissolve` tears it, `lip` is its foam.
 # What helps an ally rises from the floor and runs down the skin (the `sink`
 # mark); what harms comes from the side or from above and stays as salt.
 # Nothing turns with the camera (ADR 0221): no `far`, nothing that faces it.

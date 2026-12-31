@@ -89,7 +89,7 @@ dissolve = [0.2, 0.27, 0.2]
 
 [emitters.sea-sk-over]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -658,7 +658,7 @@ at = "palm"
 # The fall of water, from over the head to the floor.
 [emitters.sea-cr-fall]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -720,7 +720,7 @@ delay_ms = 260
 
 [emitters.sea-cr-crown]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"

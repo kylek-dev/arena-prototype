@@ -14,7 +14,7 @@ impact = { emit = ["sea-ms-swell", "sea-ms-inner", "sea-ms-top", "sea-ms-gouts",
 # cast fills.
 [emitters.sea-ms-lift]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -91,7 +91,7 @@ at = "feet"
 # The swell: up in under half a second, down in as long.
 [emitters.sea-ms-swell]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -111,7 +111,7 @@ turn = 0.12
 
 [emitters.sea-ms-inner]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -263,7 +263,7 @@ at = "palm"
 # It drops and stops: the water in it goes on down.
 [emitters.sea-sb-slam]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -679,7 +679,7 @@ pin = true
 # It breaks on the body.
 [emitters.sea-rb-break]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -974,7 +974,7 @@ dissolve = [0.0, 0.1, 0.5]
 
 [emitters.sea-de-spout]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -1014,7 +1014,7 @@ delay_ms = 360
 # It pulls at the shins of whoever is slowed in it.
 [emitters.sea-de-shins]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"

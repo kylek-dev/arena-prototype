@@ -361,7 +361,7 @@ emit_ms = 600
 # The spell it stopped comes up.
 [emitters.sea-dn-burst]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -771,7 +771,7 @@ trail = { emit = ["sea-sr-drag", "sea-sr-drag-gouts"], duration_ms = 500, height
 # The wall, going out and falling to pieces.
 [emitters.sea-sr-wall]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -790,7 +790,7 @@ dissolve = [0.0, 0.05, 0.12, 0.2]
 
 [emitters.sea-sr-leap]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"

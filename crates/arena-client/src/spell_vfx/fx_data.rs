@@ -573,7 +573,7 @@ pub(crate) enum ShapeName {
     // standing round a body, shallow water on the floor, water turning into a
     // hole, a bell with its mouth down.
     Breaker,
-    Crown,
+    Splash,
     Pool,
     Eddy,
     Bell,
@@ -620,7 +620,7 @@ impl ShapeName {
         Self::Licks,
         Self::Surge,
         Self::Breaker,
-        Self::Crown,
+        Self::Splash,
         Self::Pool,
         Self::Eddy,
         Self::Bell,
@@ -666,7 +666,7 @@ impl ShapeName {
             Self::Licks => "licks",
             Self::Surge => "surge",
             Self::Breaker => "breaker",
-            Self::Crown => "crown",
+            Self::Splash => "splash",
             Self::Pool => "pool",
             Self::Eddy => "eddy",
             Self::Bell => "bell",

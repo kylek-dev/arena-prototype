@@ -258,7 +258,7 @@ at = "palm"
 # It rears.
 [emitters.sea-hw-up]
 kind = "mesh"
-mesh = "crown"
+mesh = "splash"
 sprite = "noise"
 blend = "alpha"
 paint = "water"

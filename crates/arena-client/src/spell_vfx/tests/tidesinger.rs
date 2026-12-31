@@ -194,7 +194,7 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
     let has = |list: &[fx_data::EmitterFile], mesh| list.iter().any(|e| water(e, mesh));
     // The heals raise water by the ally, and wash down the skin: none
     // leaves a wound. Each has a shape of its own.
-    assert!(has(&impact("mounting_swell"), Shape::Crown));
+    assert!(has(&impact("mounting_swell"), Shape::Splash));
     assert!(has(&impact("brimwater"), Shape::Boil));
     assert!(has(&impact("freshet"), Shape::Lee));
     let rill = fx("lilting_rill").skin.unwrap();
@@ -207,7 +207,7 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
     for ability in looked().into_iter().filter(|a| a.id != "dragging_eddy") {
         if let Some(worn) = fx(&ability.id).aura {
             let worn = all(&file, &worn.emit);
-            assert!(!has(&worn, Shape::Crown) || ability.id == "sink_beneath");
+            assert!(!has(&worn, Shape::Splash) || ability.id == "sink_beneath");
             assert!(!has(&worn, Shape::Eddy), "{}", ability.id);
         }
     }

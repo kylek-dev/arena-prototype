@@ -477,7 +477,7 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               low ones, 1 m out) are thin sheets, a whole picture on each:
 #               smoke or ink that stands.
 #               For water, made in code (spell_vfx/fx/sea.rs): "breaker" (a
-#               wave 1 m wide and high, rolling forward), "crown" (an uneven
+#               wave 1 m wide and high, rolling forward), "splash" (an uneven
 #               ring wall, 1 m out and high), "curl" (a wave at the body's
 #               left hanging over its head), "pool" (lying, with a frayed
 #               rim), "eddy" (a funnel, turned by `turn`), "gouts" (a lump
