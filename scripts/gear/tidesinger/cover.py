@@ -1,24 +1,31 @@
-"""Marks the cloth and mail that the shoulders and the mail hide through every clip a Tidesinger plays: nightblade/cover.py with
-this set's layers.
+"""Marks the coat that lies well inside the mail's edges, so it is not drawn and cannot come through (`under` 2, the number the
+mail's HIDES names). Run it after make_set.py; ship.py writes what it marks as "unless:chest".
 
-    blender -b --factory-startup -P tidesinger/cover.py -- WORK_ROOT [--fps 12]"""
-import importlib.util
-import os
+    python tidesinger/cover.py WORK_ROOT        (numpy, scipy)
+
+Nothing is left out under the shoulder guards, unlike in the other sets: nightblade/cover.py also took the sleeve's top there,
+which stands out beside a guard when the arm is raised and looks to it like cloth come through."""
 import sys
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-_s = importlib.util.spec_from_file_location("night_cover", os.path.join(HERE, "../nightblade/cover.py"))
-c = importlib.util.module_from_spec(_s)
-_s.loader.exec_module(c)
-c.HERE = HERE
-sys.path.insert(0, HERE)
-c.PAIRS = [("seacoat", "coat", "shellguards", 1), ("seacoat", "coat", "mailcoat", 2)] + [("mailcoat", p, "shellguards", 1) for p in ("mail", "armhole", "neckline")]
-# looked at from up to 50 degrees off straight; further under a plate's edge it is dark
-_z, _a = 1 - .36 * (c.np.arange(12) + .5) / 12, 2.39996 * (c.np.arange(12) + .5)
-c.RAYS = c.np.c_[c.np.sqrt(1 - _z ** 2) * c.np.cos(_a), c.np.sqrt(1 - _z ** 2) * c.np.sin(_a), _z]
+import numpy as np
+from scipy.spatial import cKDTree
 
-import played  # noqa: E402  (on the path since night_cover)
+INSIDE, NEAR = .030, .022                                        # from the mail's nearest edge; from the mail itself
 
-c.Kit = played.Kit
+
+def main(root):
+    coat, mail = (dict(np.load(f"{root}/{p}/low.npz")) for p in ("seacoat", "mailcoat"))
+    names = [str(n) for n in mail["names"]]
+    pick = lambda *starts: cKDTree(mail["v"][np.isin(mail["part"], [i for i, n in enumerate(names) if n.startswith(starts)])])
+    far = lambda p, tree: tree.query(p)[0]
+    mid = coat["v"][coat["f"]].mean(1)
+    cloth = coat["part"][coat["f"][:, 0]] == [str(n) for n in coat["names"]].index("coat")
+    coat["under"] = np.where(cloth & (far(mid, pick("armhole", "neckline", "hem_edge")) > INSIDE) & (far(mid, pick("mail")) < NEAR), 2, 0)
+    mail["under"] = np.zeros_like(mail["under"])
+    for n, d in (("seacoat", coat), ("mailcoat", mail)):
+        np.savez(f"{root}/{n}/low.npz", **d)
+    print("coat left out under the mail:", int((coat["under"] == 2).sum()), "of", int(cloth.sum()), "faces")
+
+
 if __name__ == "__main__":
-    c.main()
+    main(sys.argv[1])

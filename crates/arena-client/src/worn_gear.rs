@@ -1,5 +1,5 @@
 //! Armor worn on a body: a development switch until armor is in the game
-//! (`?gear=gladiator`, `nightblade` or `sunwarden`, natively `ARENA_GEAR`; ADR 0208).
+//! (`?gear=gladiator`, `nightblade`, `sunwarden` or `tidesinger`, natively `ARENA_GEAR`; ADR 0208).
 //!
 //! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
 //! (scripts/gear/export.py): skinned meshes whose joints are named
@@ -105,10 +105,11 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 3] = [
+const SETS: [(&str, &[&str]); 4] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
     ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
+    ("tidesinger", &["meshy-human-female"]),
 ];
 
 /// One piece of a set.

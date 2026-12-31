@@ -7,7 +7,7 @@ from pauldrons import arm_strap, d
 from scipy.spatial import cKDTree
 from tunic import STRAP
 
-HIDES = {"seacoat": [":1"], "mailcoat": [":1"]}                                 # what cover.py found them to hide in every clip
+HIDES = {}
 PLATES = ["shell_dome_l", "shell_plate_1_l", "shell_plate_2_l"]
 SHORT = .40        # the dome ends this much (radians) earlier behind: the staff on her back passes there in the run
 TUCK = .019     # and is drawn in this much there
@@ -163,6 +163,13 @@ def parts(dense, b):
         w = 1 / (d_ + .002)
         w /= w.sum(1, keepdims=True)
         out[-1].carry = {n: (np.asarray(x)[i] * w).sum(1) for n, x in c.carry.items() if np.max(np.asarray(x)[i]) > .004}
+        # but round the outside of the arm it goes with the last plate, which it holds: it came out over it in the landing
+        q, t = [x.ravel() for x in np.meshgrid(np.linspace(0, 1, 60), np.linspace(0, 1, 90))]
+        p, n_, *_ = FORM.plates[-1].frame(q, t)
+        d_, i = cKDTree(p).query(out[-1].v)
+        aside = np.sqrt(np.maximum(d_ ** 2 - ((out[-1].v - p[i]) * n_[i]).sum(1) ** 2, 0))
+        g = smooth(aside, .040, .030) * smooth(np.minimum(t[i], 1 - t[i]), .0, .10)
+        out[-1].carry = {m: x * (1 - g) for m, x in out[-1].carry.items()} | {PLATES[-1]: g}
     return out + mirrored(out)
 
 

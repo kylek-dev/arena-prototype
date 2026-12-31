@@ -82,6 +82,20 @@ const sets: Record<string, ArmorSet> = {
       feet: "Penitent Boots",
     },
   },
+  tidesinger: {
+    kits: ["meshy-human-female"],
+    names: {
+      head: "Tidewarden Circlet",
+      shoulders: "Tidewarden Shoulder Guards",
+      chest: "Tidewarden Mail",
+      shirt: "Tidewarden Coat",
+      wrists: "Tidewarden Bracers",
+      hands: "Tidewarden Gloves",
+      waist: "Tidewarden Belt",
+      legs: "Tidewarden Leggings",
+      feet: "Tidewarden Boots",
+    },
+  },
 };
 
 export interface ArmorPiece {

@@ -49,7 +49,7 @@ def parts(dense, b):
     r = [.004, .02, .010, .02, .02, .02, .02, .004, .02, .02, .02, .02, .010, .02]
     rides = {"calf_l": 1 - KNEE, "thigh_l": KNEE}
     side = ride([panel("knee", g, q, dense, BRONZE, knee, thick=.0030, r=r, step=.020, relief=reliefs.blows(61, 12)),
-                 hard(binding("knee_rim", g, q, dense, knee, thick=.0030, r=r, step=.022, width=.0075, proud=.0024, pieces=2), BRIGHT)], rides)
+                 hard(binding("knee_rim", g, q, dense, knee, thick=.0036, r=r, step=.022, width=.0075, proud=.0024, pieces=2), BRIGHT)], rides)
     near = lambda p: smooth(np.hypot((np.abs(p[:, 0]) - .126) / .078, (p[:, 2] - .502) / .092), 1.5, 1.05) * smooth(p[:, 1], .075, .020)
     for s_, sg in (("l", 1), ("r", -1)):                         # cloth at the plate's edge goes with it
         held(out[0], {f"calf_{s_}": 1 - KNEE, f"thigh_{s_}": KNEE}, lambda p, sg=sg: near(p) * (p[:, 0] * sg > 0))
