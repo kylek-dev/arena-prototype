@@ -2,10 +2,11 @@
 
 2026-12-31: **the Ghoul's body, pending the user's look** ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer, and in a hidden Chrome with WebGPU and WebGL2 (the lab, two Ghouls raised, one clicked). From the normal camera:
 
-- **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn.
-- **The first second:** it climbs out where it rose, then catches up with where the rules have it. Does it seem to slip?
-- **On the run** its feet slide a little: the rules move it faster than its legs can go.
-- **Six at once:** too much alike? They rise and strike nearly together, as the rules have them.
+- **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn, from above or from the side.
+- **The first second:** it climbs out where it rose, then catches up with where the rules have it, name plate and mark with it. Does it seem to slip?
+- **On the run** it leans further and strides longer, so that its feet hold the ground (2 to 4 cm of slip a step). Still a corpse?
+- **Six at once:** each has its own size, pace, way to rise and to strike. Their blows still land when the rules swing. Too much alike?
+- **Carrion Bloom:** the bones that open round the Ghoul sit at its chest, and nothing of it is left after the burst.
 - **Friend or foe:** the body is the same for both. The mark at the feet and the name plate tell them apart, as for players.
 - **Its end:** it falls on its face, lies half a second and sinks.
 

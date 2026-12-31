@@ -69,12 +69,12 @@ Human female faces and neck (ADR 0184, 2026-12-23): the face presets are mixed b
 AI assistance does not establish exclusive rights. Human browser review is
 pending despite numerical checks and Blender pose inspection.
 
-`characters/units/ghoul.glb` (ADR 0230, 2026-12-31): eight clips for the Necromancer's Ghoul on Meshy's own 24 bone skeleton. Bent and timed by `scripts/blender/ghoul/clips.py` from six captured motions of Meshy's library, 3 credits each, applied to the rigged Ghoul:
+`characters/units/ghoul.glb` (ADR 0230, 2026-12-31): eleven clips for the Necromancer's Ghoul on Meshy's own 24 bone skeleton. Bent and timed by `scripts/blender/ghoul/clips.py` from six captured motions of Meshy's library, 3 credits each, applied to the rigged Ghoul:
 
 - `Idle` from motion 0, task `01a2cbef-fed0-779b-8004-5f154f561b0e`
 - `Walk` from 669 "Slow Orc Walk", `01a2cbf0-2a1f-70cb-a984-4ba4f3aac805`
 - `Run` from 512 "Male Head Down Charge", `01a2cbf0-5528-760a-a8d9-0293bf2d06d6`
-- `Strike`, mirrored for `Strike_2`, from 219 "Right Hand Sword Slash", `01a2cbf0-6b98-7117-8db1-8db4fd534727`
-- `Rise` from 345 "Stand Up 2", `01a2cbf0-8290-746f-aa47-bb4a5ee4991c`
+- `Strike` and, bent to come from the side, `Strike_3`, mirrored for `Strike_2` and `Strike_4`, from 219 "Right Hand Sword Slash", `01a2cbf0-6b98-7117-8db1-8db4fd534727`
+- `Rise`, mirrored for `Rise_2`, from 345 "Stand Up 2", `01a2cbf0-8290-746f-aa47-bb4a5ee4991c`
 - `Death` from 8, `01a2cbf0-9995-763c-ad32-5527bd41a477`
 - `Hit` is the idle pose, thrown back by code: no captured motion of its own

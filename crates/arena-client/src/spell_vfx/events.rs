@@ -667,7 +667,7 @@ pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
     }
     let tick = practice.arena.tick();
     if let Some(eaten) = practice.vfx.eaten.get_mut(unit) {
-        *eaten = Some(tick);
+        *eaten = Some((tick, false));
     }
     let fighters = practice.arena.fighters();
     let Some(owner) = fighters
@@ -696,6 +696,9 @@ pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
         });
     let Some(spell) = eater else {
         practice.vfx.edges.note_spent(unit);
+        if let Some(Some((_, burst))) = practice.vfx.eaten.get_mut(unit) {
+            *burst = true;
+        }
         return;
     };
     if Registry::embedded().look(spell).parts.trail.is_none() {

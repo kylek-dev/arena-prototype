@@ -655,7 +655,7 @@ color = ["sand-7"]
 hot = "sand-8"
 brightness = [0.8]
 alpha = [1]
-offset = [0, 0.8, 0]
+offset = [0, 1.1, 0]
 size = [0.9, 1.3]
 life = [0.5, 0.5]
 
@@ -679,7 +679,7 @@ drag = 3.0
 size = [0.16, 0.42]
 size_jitter = 0.3
 rate = 60
-offset = [0, 0.8, 0]
+offset = [0, 1.1, 0]
 
 [emitters.nb-cracks]
 kind = "sprite"

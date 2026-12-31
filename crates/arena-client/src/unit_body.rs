@@ -6,14 +6,15 @@
 //!
 //! The clips are played by the rules' own times and never change them: it
 //! rises for as long as it has stood (where it rose, even if its unit runs off
-//! at once: it has caught up within a second), walks and runs by the ground it
+//! at once: all that is drawn of it stays there with it, and has caught up
+//! within a second), walks and runs by the ground it
 //! is seen to cover, and winds up so that a blow lands on the tick the rules swing. A
 //! blow struck on the run leaves the legs to the gait.
 //!
 //! A unit that falls or whose time is over is gone from the rules at once.
 //! Its body stays where it was ([`Fallen`]), out of the roster, so nothing
 //! can pick it: it falls, sinks into the ground and goes. One its owner's
-//! spell ate goes quickly. Presentation only.
+//! spell ate goes quickly, and of one that burst nothing is left. Presentation only.
 use std::collections::HashMap;
 
 use arena_sim::{TICKS_PER_SECOND, arena::Combatant, spells::SummonId};
@@ -28,19 +29,22 @@ use crate::{
 };
 
 /// The clips a model may have, by their names in the file.
-const CLIPS: [&str; 8] = [
-    "Idle", "Walk", "Run", "Strike", "Strike_2", "Hit", "Rise", "Death",
+const CLIPS: [&str; 11] = [
+    "Idle", "Walk", "Run", "Strike", "Strike_2", "Strike_3", "Strike_4", "Hit", "Rise", "Rise_2",
+    "Death",
 ];
 const IDLE: usize = 0;
 const WALK: usize = 1;
 const RUN: usize = 2;
 const STRIKE: usize = 3;
-const HIT: usize = 5;
-const RISE: usize = 6;
-const DEATH: usize = 7;
+/// Two ways to strike, each with one hand and then the other.
+const STRIKES: usize = 4;
+const HIT: usize = STRIKE + STRIKES;
+const RISE: usize = HIT + 1;
+const DEATH: usize = RISE + 2;
 /// The strikes and the hit once more, without the legs.
 const UPPER: usize = CLIPS.len();
-const NODES: usize = UPPER + 3;
+const NODES: usize = UPPER + STRIKES + 1;
 /// The mask group of a model's `legs`.
 const LEGS: u32 = 0;
 
@@ -52,6 +56,14 @@ const RATES: (f32, f32) = (0.6, 1.35);
 /// Seconds a move takes to come in and to go.
 const COMES: f32 = 0.09;
 const GOES: f32 = 0.16;
+/// How far bodies of a kind differ from each other, each way: their size (and
+/// so their stride), how fast they stand about and rise, and how fast a blow
+/// is wound up; and the longest one waits before it rises (s).
+const SIZES: f32 = 0.04;
+const IDLES: f32 = 0.15;
+const RISES: f32 = 0.08;
+const WINDS: f32 = 0.16;
+const WAITS: f32 = 0.12;
 /// How much of a hit shows, and the least time between two (s).
 const FLINCH: f32 = 0.75;
 const FLINCHES: f32 = 0.7;
@@ -79,6 +91,17 @@ fn who(fighter: &Combatant) -> Option<Who> {
     model_of(fighter)?;
     let unit = fighter.unit.filter(|_| fighter.health > 0)?;
     Some((unit.kind, unit.owner, unit.born))
+}
+
+/// A number of `actor`'s own from −1 to 1, another for each `of`.
+fn own(actor: usize, of: usize) -> f32 {
+    (actor as f32 * 0.618_034 + of as f32 * 0.414_214).fract() * 2.0 - 1.0
+}
+
+/// How long `body`'s unit has stood (s).
+fn stood(body: &UnitBody, practice: &Practice, overstep: f32) -> f32 {
+    let ticks = practice.arena.tick().saturating_sub(body.who.2);
+    (ticks as f32 + overstep) / TICKS_PER_SECOND as f32
 }
 
 /// One kind's file.
@@ -293,18 +316,17 @@ pub(crate) fn dress(
         let same_round = tick
             .checked_sub(body.tick)
             .is_some_and(|gap| gap <= SAME_ROUND);
-        if !same_round || !seen.get() || body.player.is_none() {
+        let eaten = practice.vfx.eaten(body.actor);
+        let eaten = eaten.filter(|&(at, _)| at >= body.tick);
+        let burst = eaten.is_some_and(|(_, burst)| burst);
+        if !same_round || !seen.get() || body.player.is_none() || burst {
             commands.entity(entity).despawn();
             continue;
         }
         *transform = place.compute_transform();
-        let eaten = practice
-            .vfx
-            .eaten(body.actor)
-            .is_some_and(|at| at >= body.tick);
         commands.entity(entity).remove::<ChildOf>().insert(Fallen {
             age: 0.0,
-            haste: if eaten { EATEN } else { 1.0 },
+            haste: if eaten.is_some() { EATEN } else { 1.0 },
         });
     }
     for (place, &FighterBody(actor)) in &places {
@@ -345,7 +367,7 @@ pub(crate) fn dress(
                     WorldAssetRoot(scene),
                     // glTF's front is +Z, a fighter's −Z.
                     Transform::from_rotation(Quat::from_rotation_y(std::f32::consts::PI))
-                        .with_scale(Vec3::splat(look.scale)),
+                        .with_scale(Vec3::splat(look.scale * (1.0 + SIZES * own(actor, 0)))),
                     Visibility::Hidden,
                     UnitBody {
                         actor,
@@ -361,6 +383,36 @@ pub(crate) fn dress(
                 ))
                 .observe(on_ready);
         });
+    }
+}
+
+/// Keeps what is drawn of a unit where it rose while its body climbs out of
+/// there: its name plate, its mark and where it is clicked go with the body.
+/// Right after `present` has put it where the rules have it.
+pub(crate) fn climb(
+    practice: Res<Practice>,
+    fixed: Res<Time<Fixed>>,
+    mut bodies: Query<&mut UnitBody, Without<Fallen>>,
+    mut visuals: Query<(&FighterVisual, &mut Transform)>,
+) {
+    for mut body in &mut bodies {
+        let stood = stood(&body, &practice, fixed.overstep_fraction());
+        if stood >= CLIMBS.1 {
+            continue;
+        }
+        let place = visuals
+            .iter_mut()
+            .find(|(visual, _)| visual.0 == body.actor);
+        let Some((_, mut place)) = place else {
+            continue;
+        };
+        if stood < CLIMBS.0 {
+            body.rose = body.rose.or(Some(place.translation));
+        }
+        if let Some(rose) = body.rose {
+            let caught_up = smooth(stood, CLIMBS.0, CLIMBS.1);
+            place.translation = rose.lerp(place.translation, caught_up);
+        }
     }
 }
 
@@ -460,7 +512,10 @@ struct Frame {
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Blow {
     time: f32,
-    second: bool,
+    /// Which of the strikes: every other one is the other hand's.
+    strike: usize,
+    /// How fast it is wound up.
+    winds: f32,
     landed: bool,
 }
 
@@ -474,9 +529,11 @@ struct Moves {
     goes: f32,
     runs: f32,
     blow: Option<Blow>,
-    /// The hand of its last blow, and how much each hand's shows, where.
-    second: bool,
-    struck: [(f32, f32); 2],
+    /// Whose they are, how many blows it has begun, and how much of each
+    /// strike shows, where.
+    actor: usize,
+    blows: usize,
+    struck: [(f32, f32); STRIKES],
     hit: f32,
     rested: f32,
     /// How much of the fall shows.
@@ -499,15 +556,17 @@ fn toward(value: f32, to: f32, by: f32) -> f32 {
 impl Moves {
     /// Several beside each other are never in step.
     fn new(actor: usize) -> Self {
-        let own = (actor as f32 * 0.618).fract();
+        let phase = |of| own(actor, of) * 0.5 + 0.5;
         Self {
             speed: 0.0,
-            rounds: [own, own, own],
+            rounds: [phase(1), phase(2), phase(3)],
             goes: 0.0,
             runs: 1.0,
             blow: None,
-            second: actor % 4 < 2,
-            struck: [(0.0, 0.0); 2],
+            actor,
+            // The hand and the way of its first.
+            blows: actor + actor / 2,
+            struck: [(0.0, 0.0); STRIKES],
             hit: f32::MAX,
             rested: f32::MAX,
             falls: 0.0,
@@ -531,11 +590,12 @@ impl Moves {
         };
         self.runs = toward(self.runs, running, dt / 0.25);
         let paces = [0.0, look.walk, look.run];
+        let size = look.scale * (1.0 + SIZES * own(self.actor, 0));
         for (clip, pace) in paces.into_iter().enumerate() {
             let rate = if pace > 0.0 {
-                (self.speed / (pace * look.scale)).clamp(RATES.0, RATES.1)
+                (self.speed / (pace * size)).clamp(RATES.0, RATES.1)
             } else {
-                1.0
+                1.0 + IDLES * own(self.actor, 4)
             };
             if lengths[clip] > 0.0 {
                 self.rounds[clip] = (self.rounds[clip] + dt * rate / lengths[clip]).fract();
@@ -543,17 +603,14 @@ impl Moves {
             pose[clip].0 = self.rounds[clip] * lengths[clip];
         }
         // Its blow: wound up so that it lands when the rules swing.
-        let seconds = |second: bool| {
-            let clip = STRIKE + usize::from(second && lengths[STRIKE + 1] > 0.0);
-            (clip - STRIKE, lengths[clip])
-        };
         let every = frame.due.map_or(f32::MAX, |(_, every)| every);
         let pace = (lengths[STRIKE] / every.max(0.1)).max(1.0);
         if let Some(blow) = &mut self.blow {
             match frame.due {
                 // On the rules' time until it lands.
                 Some((left, _)) if !blow.landed && !frame.blow => {
-                    blow.time = (look.strike - left * pace).clamp(blow.time, look.strike);
+                    blow.time =
+                        (look.strike - left * pace * blow.winds).clamp(blow.time, look.strike);
                 }
                 // The enemy is out of reach: it comes to nothing.
                 None if !blow.landed && !frame.blow => self.blow = None,
@@ -565,31 +622,40 @@ impl Moves {
                 blow.time = blow.time.max(look.strike);
                 blow.landed = true;
             }
-            if blow.time >= seconds(blow.second).1 {
+            if blow.time >= lengths[STRIKE + blow.strike] {
                 self.blow = None;
             }
         }
+        // The next: the hands take turns, and so, more slowly, do the ways.
+        let next = self.blows + 1;
+        let winds = 1.0 + WINDS * own(self.actor, 5 + next);
         let winds_up = frame
             .due
-            .is_some_and(|(left, _)| left * pace <= look.strike && left > 0.0);
+            .is_some_and(|(left, _)| left * pace * winds <= look.strike && left > 0.0);
         let free = self.blow.is_none_or(|blow| blow.landed && winds_up);
         if frame.fallen.is_none() && ((frame.blow && self.blow.is_none()) || (free && winds_up)) {
-            self.second = !self.second;
+            self.blows = next;
+            let other = (next / 2 % 2) * 2;
+            let strike = [other + next % 2, next % 2, 0]
+                .into_iter()
+                .find(|strike| lengths[STRIKE + strike] > 0.0)
+                .unwrap_or(0);
             let left = frame.due.map_or(0.0, |(left, _)| left);
             self.blow = Some(Blow {
                 time: if frame.blow {
                     look.strike
                 } else {
-                    look.strike - left * pace
+                    look.strike - left * pace * winds
                 },
-                second: self.second,
+                strike,
+                winds,
                 landed: frame.blow,
             });
         }
-        let now = self.blow.map(|blow| (seconds(blow.second).0, blow.time));
-        for (hand, struck) in self.struck.iter_mut().enumerate() {
+        let now = self.blow.map(|blow| (blow.strike, blow.time));
+        for (strike, struck) in self.struck.iter_mut().enumerate() {
             match now {
-                Some((of, time)) if of == hand => {
+                Some((of, time)) if of == strike => {
                     *struck = (time, toward(struck.1, 1.0, dt / COMES));
                 }
                 _ => struck.1 = toward(struck.1, 0.0, dt / GOES),
@@ -602,14 +668,23 @@ impl Moves {
             (self.hit, self.rested) = (0.0, 0.0);
         }
         let flinch = if lengths[HIT] > 0.0 && self.hit < lengths[HIT] {
-            FLINCH * (1.0 - self.struck[0].1.max(self.struck[1].1))
+            FLINCH
+                * (1.0
+                    - self
+                        .struck
+                        .iter()
+                        .fold(0.0, |most, struck| struck.1.max(most)))
         } else {
             0.0
         };
         // It rises for as long as the clip lasts, sooner if it runs off.
-        let rise = lengths[RISE];
-        let rises = if rise > 0.0 && frame.stood < rise {
-            let up = smooth(frame.stood, rise - 0.2, rise);
+        let mirrored = self.actor % 2 == 1 && lengths[RISE + 1] > 0.0;
+        let from = RISE + usize::from(mirrored);
+        let rise = lengths[from];
+        let waits = WAITS * (own(self.actor, 6) * 0.5 + 0.5);
+        let risen = (frame.stood - waits).max(0.0) * (1.0 + RISES * own(self.actor, 7));
+        let rises = if rise > 0.0 && risen < rise {
+            let up = smooth(risen, rise - 0.2, rise);
             let off = self.goes * smooth(frame.stood, CLIMBS.0, CLIMBS.0 + 0.3);
             1.0 - up.max(off)
         } else {
@@ -628,14 +703,14 @@ impl Moves {
         };
         pose[DEATH].1 = falls;
         left *= 1.0 - falls;
-        pose[RISE] = (frame.stood.min(rise), rises * left);
+        pose[from] = (risen.min(rise), rises * left);
         left *= 1.0 - rises;
-        let struck = self.struck[0].1 + self.struck[1].1;
+        let struck: f32 = self.struck.iter().map(|struck| struck.1).sum();
         let part = struck.max(1.0);
-        for (hand, (time, share)) in self.struck.into_iter().enumerate() {
+        for (strike, (time, share)) in self.struck.into_iter().enumerate() {
             let share = left * share / part;
-            pose[STRIKE + hand] = (time, share * (1.0 - self.goes));
-            pose[UPPER + hand] = (time, share * self.goes);
+            pose[STRIKE + strike] = (time, share * (1.0 - self.goes));
+            pose[UPPER + strike] = (time, share * self.goes);
         }
         left *= 1.0 - struck.min(1.0);
         pose[UPPER + HIT - STRIKE] = (self.hit.min(lengths[HIT]), left * flinch);
@@ -673,13 +748,12 @@ pub(crate) fn animate(
     let mut places = [None; MAX_ACTORS];
     for (visual, transform) in &visuals {
         if let Some(place) = places.get_mut(visual.0) {
-            *place = Some((transform.translation, transform.rotation));
+            *place = Some(transform.translation);
         }
     }
     let roster = practice.arena.fighters();
     let tick = practice.arena.tick();
     let overstep = fixed.overstep_fraction();
-    let second = TICKS_PER_SECOND as f32;
     for (entity, mut body, mut transform, mut visibility, fallen) in &mut bodies {
         let body = &mut *body;
         let actor = body.actor;
@@ -714,19 +788,8 @@ pub(crate) fn animate(
             if practice.vfx.holds(actor) {
                 frame.dt = 0.0;
             }
-            frame.stood = (tick.saturating_sub(body.who.2) as f32 + overstep) / second;
-            let place = places.get(actor).copied().flatten();
-            let at = place.map(|(unit, turned)| {
-                if frame.stood < CLIMBS.0 {
-                    body.rose = body.rose.or(Some(unit));
-                } else if frame.stood >= CLIMBS.1 {
-                    body.rose = None;
-                }
-                let behind = (body.rose.unwrap_or(unit) - unit)
-                    * (1.0 - smooth(frame.stood, CLIMBS.0, CLIMBS.1));
-                transform.translation = turned.inverse() * behind;
-                unit + behind
-            });
+            frame.stood = stood(body, &practice, overstep);
+            let at = places.get(actor).copied().flatten();
             if let (Some(at), Some(before)) = (at, body.at)
                 && time.delta_secs() > 0.0
             {

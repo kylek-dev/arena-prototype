@@ -1,7 +1,7 @@
 use super::*;
 use arena_sim::arena::Position;
 
-const LENGTHS: [f32; CLIPS.len()] = [4.0, 5.5, 1.0, 1.5, 1.5, 0.5, 1.15, 1.05];
+const LENGTHS: [f32; CLIPS.len()] = [4.0, 5.5, 1.07, 1.5, 1.5, 1.5, 1.5, 0.5, 1.15, 1.15, 1.05];
 
 fn ghoul() -> (SummonId, &'static UnitModel) {
     let kind = SummonId::named("ghoul").unwrap();
@@ -54,8 +54,8 @@ fn it_stands_walks_when_slowed_and_runs_at_its_pace() {
 fn a_blow_reaches_as_the_rules_swing() {
     let look = ghoul().1;
     let mut moves = Moves::new(0);
-    let mut hands = Vec::new();
-    for blow in 0..4 {
+    let mut strikes = Vec::new();
+    for blow in 0..8 {
         play(&mut moves, 1.5, |t| Frame {
             blow: blow > 0 && t == 0.0,
             due: Some((1.5 - t, 1.5)),
@@ -63,9 +63,108 @@ fn a_blow_reaches_as_the_rules_swing() {
         });
         let struck = moves.blow.expect("it is striking");
         assert!((struck.time - look.strike).abs() < 0.03, "{struck:?}");
-        hands.push(struck.second);
+        strikes.push(struck.strike);
     }
-    assert!(hands.windows(2).all(|two| two[0] != two[1]), "{hands:?}");
+    let turns = strikes.windows(2).all(|two| two[0] % 2 != two[1] % 2);
+    assert!(turns, "{strikes:?}");
+    assert!((0..STRIKES).all(|one| strikes.contains(&one)), "both ways");
+}
+
+/// Six called together stand, run, rise and strike each in its own way, and
+/// every blow is out as the rules swing.
+#[test]
+fn six_at_once_are_not_in_step() {
+    let strike = ghoul().1.strike;
+    let six = |seconds: f32, frame: &dyn Fn(f32) -> Frame| -> Vec<(Moves, Pose)> {
+        (4..10)
+            .map(|actor| {
+                let mut moves = Moves::new(actor);
+                let pose = play(&mut moves, seconds, frame);
+                (moves, pose)
+            })
+            .collect()
+    };
+    // Their speeds differ too, so two may pass each other: never many at once.
+    let apart = |poses: &[(Moves, Pose)], clip: usize, round: f32| {
+        let mut close = 0;
+        for (i, (_, one)) in poses.iter().enumerate() {
+            for (_, other) in &poses[i + 1..] {
+                let by = (one[clip].0 - other[clip].0).abs() / round;
+                close += usize::from(by.min(1.0 - by) < 0.05);
+            }
+        }
+        assert!(close <= 3, "{clip}: {close} of 15 pairs in step");
+    };
+    apart(&six(2.0, &|_| STANDING), IDLE, LENGTHS[IDLE]);
+    let running = |_| Frame {
+        speed: 7.2,
+        ..STANDING
+    };
+    apart(&six(2.0, &running), RUN, LENGTHS[RUN]);
+    let rising = six(0.6, &|t| Frame {
+        stood: t,
+        ..STANDING
+    });
+    for clip in [RISE, RISE + 1] {
+        let of = rising.iter().filter(|(_, pose)| share(pose, clip) > 0.9);
+        assert_eq!(of.count(), 3, "half rise on each arm");
+    }
+    let due = |t| Frame {
+        due: Some((1.5 - t, 1.5)),
+        ..STANDING
+    };
+    let winding: Vec<_> = (six(1.2, &due).iter())
+        .filter_map(|(moves, _)| moves.blow)
+        .collect();
+    assert!(winding.iter().any(|blow| blow.strike != winding[0].strike));
+    for (moves, _) in six(1.5, &due) {
+        assert!((moves.blow.unwrap().time - strike).abs() < 0.03);
+    }
+}
+
+/// While a body climbs out, what is drawn of its unit is there with it; soon
+/// after it is where the rules have it.
+#[test]
+fn the_place_of_one_that_climbs_out_goes_with_its_body() {
+    let (kind, _) = ghoul();
+    let class = arena_sim::classes::Class::from_id("necromancer").unwrap();
+    let mut app = App::new();
+    app.init_resource::<Time<Fixed>>()
+        .add_systems(Update, climb);
+    let mut practice = Practice::default();
+    let mut fighters = practice.arena.fighters().to_vec();
+    let actor = fighters.len();
+    let unit = Combatant::summoned(kind, actor % 2, class, (Position { x: 0, z: 0 }, 0), 0);
+    let of = who(&unit).unwrap();
+    fighters.push(unit);
+    assert!(practice.arena.restore_in_place(0, &fighters, None));
+    app.insert_resource(practice);
+    let visual = (app.world_mut())
+        .spawn((FighterVisual(actor), Transform::default()))
+        .id();
+    app.world_mut().spawn(UnitBody {
+        actor,
+        who: of,
+        player: None,
+        moves: Moves::new(actor),
+        at: None,
+        rose: None,
+        health: 1,
+        swung: None,
+        tick: 0,
+    });
+    let mut drawn = |tick: u64, at: f32| {
+        let mut practice = app.world_mut().resource_mut::<Practice>();
+        assert!(practice.arena.restore_in_place(tick, &fighters, None));
+        *app.world_mut().get_mut::<Transform>(visual).unwrap() = Transform::from_xyz(at, 0.0, 0.0);
+        app.update();
+        app.world().get::<Transform>(visual).unwrap().translation.x
+    };
+    assert_eq!(drawn(0, 1.0), 1.0);
+    assert_eq!(drawn(9, 3.0), 1.0, "it still climbs");
+    let between = drawn(20, 5.0);
+    assert!(between > 1.0 && between < 5.0, "{between}");
+    assert_eq!(drawn(30, 7.0), 7.0);
 }
 
 #[test]
@@ -105,9 +204,14 @@ fn a_blow_on_the_run_leaves_the_legs_to_the_run() {
         blow: t == 0.0,
         ..running(t)
     });
-    let upper = share(&pose, UPPER) + share(&pose, UPPER + 1);
+    let all = |from: usize| {
+        (from..from + STRIKES)
+            .map(|clip| share(&pose, clip))
+            .sum::<f32>()
+    };
+    let upper = all(UPPER);
     assert!(upper > 0.95, "{pose:?}");
-    assert!(share(&pose, STRIKE) + share(&pose, STRIKE + 1) < 0.01);
+    assert!(all(STRIKE) < 0.01);
     assert!(share(&pose, RUN) > 0.0, "the legs have only the run");
 }
 
@@ -118,7 +222,11 @@ fn it_rises_once_and_falls_when_it_is_gone() {
         stood: t,
         ..STANDING
     });
-    assert!(share(&pose, RISE) > 0.99 && (pose[RISE].0 - 0.48).abs() < 0.02);
+    let into = pose[RISE].0;
+    assert!(
+        share(&pose, RISE) > 0.99 && into > 0.3 && into < 0.55,
+        "{into}"
+    );
     let pose = play(&mut moves, 0.1, |_| STANDING);
     assert_eq!(share(&pose, RISE), 0.0);
     let pose = play(&mut moves, 0.5, |t| Frame {
@@ -269,4 +377,14 @@ fn a_fallen_units_body_stays_a_while_in_a_place_of_its_own() {
     assert!(app.world().get::<Fallen>(own).is_some());
     assert!(app.world().get::<ChildOf>(own).is_none());
     assert_eq!(seen(&app), Visibility::Hidden, "nobody stands there");
+    // Of one that burst nothing is left.
+    let mut whole = app.world_mut().get_mut::<UnitBody>(own).unwrap();
+    (whole.tick, whole.at) = (1, None);
+    app.world_mut().entity_mut(own).remove::<Fallen>();
+    let mut practice = app.world_mut().resource_mut::<Practice>();
+    let consumed = arena_sim::arena::Despawn::Consumed;
+    crate::spell_vfx::on_despawned(&mut practice, place, consumed);
+    assert_eq!(practice.vfx.eaten(place), Some((1, true)));
+    app.update();
+    assert!(app.world().get_entity(own).is_err());
 }

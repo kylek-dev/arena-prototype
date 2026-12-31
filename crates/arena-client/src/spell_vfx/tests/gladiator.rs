@@ -534,7 +534,7 @@ fn a_bad_weapon_swing_or_tint_entry_is_refused() {
             "height = 145.0\nwalk",
             "`height` 0.2 to 6",
         ),
-        ("run = 4.1", "run = 0.0", "`run` are 0.05 to 20"),
+        ("run = 6.0", "run = 0.0", "`run` are 0.05 to 20"),
         ("strike = 0.567", "strike = -1.0", "`strike` is 0 to 5"),
     ] {
         mentions(&refused(from, to), &["units.ghoul.model", says]);

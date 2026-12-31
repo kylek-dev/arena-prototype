@@ -39,7 +39,7 @@ pub(crate) fn add(app: &mut App) {
                 armor(),
                 scene_textures(),
                 loading(),
-                present,
+                (present, unit_body::climb).chain(),
                 markers(),
                 animation::animate,
                 // Then the weapons, where this frame's arms have them.

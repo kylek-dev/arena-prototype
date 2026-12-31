@@ -286,8 +286,12 @@ for l in LEGS:  # longer strides: he covers 7.2 m a second
         d = d if d.w > 0 else -d
         ax, an = d.to_axis_angle()
         f[0][l + 'UpLeg'] = m @ Quaternion(ax, an * 1.28)
-Rsec = (len(R) - 1) / FPS
+up = (MW @ REST[order[0]]).to_3x3().inverted() @ Vector((0, 0, 1))
 trend = R[-1][1] - R[0][1]
+trend -= up * (trend.dot(up) / up.dot(up))
+R = [(f[0], f[1] - trend * (i / (len(R) - 1))) for i, f in enumerate(R)]
+R.append(R[0])  # the capture stops a frame short of its own beginning
+Rsec = (len(R) - 1) / FPS
 
 
 def rn(t):
@@ -297,11 +301,10 @@ def rn(t):
     lame = 0.075
     ph = p + lame * (1 - math.cos(2 * math.pi * p)) / 2
     q = at(R, ph * Rsec)
-    q = (q[0], q[1] - trend * ph)
     M = fk(q)
     dip = 0.5 - 0.5 * math.cos(2 * math.pi * (p + 0.05))
-    shift(M, Vector((0, 0, -0.05 - 0.05 * dip)), roll=5 * dip - 2)
-    hunch(M, 18, face=1.0, arms=0.6)
+    shift(M, Vector((0, 0, -0.07 - 0.05 * dip)), roll=5 * dip - 2, pitch=6)
+    hunch(M, 24, face=1.0, arms=0.6)
     w = 0.5 - 0.5 * math.cos(math.pi * c)  # 0 → 1 → 0 over the two rounds
     low_arms(M, 0.45, 0.35, 0.7, ('Left',))
     low_arms(M, 0.62 - 0.25 * w, 0.45, 0.8, ('Right',))
@@ -311,6 +314,39 @@ def rn(t):
 
 
 bake('Run', 2 * Rsec, rn, True)
+# each foot that bears him goes straight back at one speed, so that it stays where it is on the ground
+RUN = float(os.environ.get('GHOUL_RUN', 6.0))  # m/s, `run` in the look
+HOLDS, EASES, UNDER = 2.0, 3.0, -0.04  # frames before and after the middle, frames in and out, m before the hips
+
+
+def plant(fr):
+    n = len(fr) - 1
+    rest = head(fk(({b: Quaternion() for b in order}, Vector())), 'LeftToeBase').z
+    P = [{l: head(fk(f), l + 'ToeBase') - Vector((0, head(fk(f), 'Hips').y, 0)) for l in LEGS} for f in fr[:n]]
+    out = [fk(f) for f in fr[:n]]
+    for l in LEGS:
+        for i in range(n):
+            y0, y1 = P[i][l].y - UNDER, P[(i + 1) % n][l].y - UNDER
+            low_ = min(p[l].z for p in P) + 0.12
+            if not (y0 < 0 <= y1 and P[i][l].z < low_):
+                continue
+            mid = i - y0 / (y1 - y0)
+            print('plant', l, 'middle', round(mid, 2))
+            for j in range(int(mid - HOLDS - EASES), int(mid + HOLDS + EASES) + 2):
+                w = 1 - smooth(abs(j - mid), HOLDS, HOLDS + EASES)
+                if w <= 0:
+                    continue
+                M = out[j % n]
+                now = head(M, l + 'ToeBase')
+                to = Vector((now.x, head(M, 'Hips').y + UNDER + RUN * (j - mid) / FPS, rest))
+                F = feet(M)[l]
+                by = Matrix.Translation((to - now) * w)
+                ik(M, l, (by @ F[0], by @ F[1]))
+    out = [basis(M) for M in out]
+    return out + [(dict(out[0][0]), out[0][1].copy())]
+
+
+clips['Run'] = plant(clips['Run'])
 # claw
 C = SRC['claw']
 Csec = (len(C) - 1) / FPS
@@ -322,13 +358,18 @@ reach = max(range(pk, min(pk + 7, len(C))), key=lambda i: -hand[i].y)
 info['claw_reach'] = reach / FPS
 
 
-def clw(t):
+def clw(t, rake=0.0):  # `rake`: from the side, lower and further round, at the belly
     q = at(C, t)
     u = smooth(t, 0, 0.12) * (1 - smooth(t, Csec - 0.3, Csec))
     M = fk(q)
     hit = smooth(t, pk / FPS - 0.12, reach / FPS + 0.02) * (1 - smooth(t, reach / FPS + 0.18, reach / FPS + 0.6))
-    shift(M, Vector((0, -0.10 * hit, -0.03 - 0.09 * hit)), pitch=8 * hit)
-    hunch(M, 20 + 16 * hit, face=0.95, arms=0.35)
+    back = rake * smooth(t, 0.05, pk / FPS - 0.1) * (1 - smooth(t, pk / FPS - 0.1, reach / FPS))
+    shift(M, Vector((0, -0.10 * hit, -0.03 - 0.09 * hit - 0.07 * rake * hit)), pitch=8 * hit)
+    hunch(M, 20 + 16 * hit + 14 * rake * hit - 12 * back, face=0.95, arms=0.35)
+    turn(M, 'Spine02', rot(Z, 16 * rake * hit - 20 * back))
+    turn(M, 'RightArm', rot(X, 26 * rake * hit))
+    aim(M, 'RightArm', 'RightForeArm', (-1, 0.2, -0.35), 0.8 * back)  # from the side, not from above
+    aim(M, 'RightForeArm', 'RightHand', (-0.9, -0.3, -0.5), 0.6 * back)
     low_arms(M, 0.45, 0.3, 0.6, ('Left',))
     crook(M, 7)
     return M
@@ -340,6 +381,8 @@ def ends(t, sec, M, a=0.14, b=0.34):  # out of and back into his stand
 
 bake('Strike', Csec, lambda t: ends(t, Csec, clw(t)))
 bake('Strike_2', Csec, lambda t: ends(t, Csec, mirror(clw(t))))
+bake('Strike_3', Csec, lambda t: ends(t, Csec, clw(t, 1.0)))
+bake('Strike_4', Csec, lambda t: ends(t, Csec, mirror(clw(t, 1.0))))
 # hit: the recoil that opens the captured death, small, on his own stand
 D = SRC['dead']
 d0 = at(D, 0)
@@ -363,7 +406,7 @@ rsec = (len(S_) - 1) / FPS
 RISE = 1.15
 
 
-def rise(t):
+def rise(t, other=False):
     src = 0.55 + smooth(t, 0.0, 0.45) * 0.25 + (max(0, t - 0.4) / 0.75) * 1.0
     M = fk(at(S_, min(src, rsec)))
     up = 1 - smooth(t, 0.06, 0.40)
@@ -375,10 +418,12 @@ def rise(t):
     for n in order:
         M[n] = Matrix.Translation((sway, 0, z)) @ M[n]
     hunch(M, 26 * smooth(t, 0.55, 0.85), face=0.8, arms=0.7)
+    M = mirror(M) if other else M
     return mix(basis(M), STAND, smooth(t, 0.62, RISE - 0.03))
 
 
 bake('Rise', RISE, rise)
+bake('Rise_2', RISE, lambda t: rise(t, True))
 # death: to the knees and onto the face
 DIE = 1.05
 a, b = 1.42, 2.62
@@ -410,9 +455,8 @@ def lowest(r, loc):
     return float((np.array(e.matrix_world)[:3, :3] @ co.T)[2].min() + e.matrix_world.translation.z)
 
 
-up = (MW @ REST[order[0]]).to_3x3().inverted() @ Vector((0, 0, 1))
 for name, fr in clips.items():
-    if name == 'Rise':
+    if name in ('Rise', 'Rise_2'):
         continue
     z = [lowest(*f) for f in fr]
     n = len(fr)
@@ -440,6 +484,31 @@ def pace(fr):
 for g in ('Walk', 'Run'):
     info[g] = pace(clips[g])
     print(g, 'm/s median, mean', info[g], 'secs', (len(clips[g]) - 1) / FPS)
+# how far a foot that bears him slips along the ground in a step, played for 7.2 m/s
+def slips(fr, over=7.2, sub=4):
+    n = (len(fr) - 1) * sub
+    rate = max(0.6, min(1.35, over / RUN))
+    out = {l: [] for l in LEGS}
+    P = []
+    for i in range(n + 1):
+        a, u = divmod(i, sub)
+        M = fk(mix(fr[a], fr[min(a + 1, len(fr) - 1)], u / sub))
+        P.append({l: head(M, l + 'ToeBase') for l in LEGS})
+    for l in LEGS:
+        low_ = min(p[l].z for p in P) + 0.03
+        run_ = []
+        for i in range(2 * n):
+            p = P[i % n][l]
+            if p.z <= low_:
+                run_.append(p.y - over * i / (FPS * sub * rate))
+            elif run_:
+                out[l].append((round(100 * (max(run_) - min(run_)), 1), round(1000 * len(run_) / (FPS * sub * rate))))
+                run_ = []
+    return out
+
+
+info['slips'] = slips(clips['Run'])
+print('slip a step (cm, ms on the ground)', info['slips'])
 # ---- write
 rig.animation_data_clear()
 ad = rig.animation_data_create()

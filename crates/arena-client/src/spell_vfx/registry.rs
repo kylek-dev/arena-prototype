@@ -204,8 +204,9 @@ pub(crate) struct UnitLook {
 
 /// The body of a summoned unit (`units.<kind>.model`, ADR 0230):
 /// `unit_body.rs` loads the file and plays its clips by name. `Idle`, `Run`
-/// and `Strike` must be there; `Walk`, `Strike_2` (every other blow), `Hit`,
-/// `Rise` and `Death` play when they are.
+/// and `Strike` must be there; the others play when they are: `Walk`,
+/// `Strike_2` (the other hand's), `Strike_3` and `Strike_4` (another way, with
+/// each hand), `Hit`, `Rise`, `Rise_2` (every other one's) and `Death`.
 #[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct UnitModel {
@@ -221,7 +222,7 @@ pub(crate) struct UnitModel {
     #[serde(default = "one")]
     pub walk: f32,
     pub run: f32,
-    /// Seconds into `Strike` at which the blow lands.
+    /// Seconds into every strike at which the blow lands.
     pub strike: f32,
     /// The bones its gait needs: a blow struck on the run leaves them alone.
     #[serde(default)]

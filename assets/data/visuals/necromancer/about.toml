@@ -34,6 +34,6 @@ body = "ghoul-shed"
 file = "characters/units/ghoul.glb"
 height = 1.45
 walk = 0.35
-run = 4.1
+run = 6.0
 strike = 0.567
 legs = ["Hips", "LeftUpLeg", "LeftLeg", "LeftFoot", "LeftToeBase", "RightUpLeg", "RightLeg", "RightFoot", "RightToeBase"]
