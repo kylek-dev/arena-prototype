@@ -1,6 +1,6 @@
 # UI review: Tidesinger
 
-2026-12-31: **built, pending the user's look.** The starting set Tidewarden on both human bodies ([ADR 0227](../decisions/0227-plates-that-turn-about-their-own-place.md), scenario 164). The user saw the rough shape and named the front of the shoulders and the belt's hanging end; both are changed. Seen by an agent in pictures and in the game's native renderer, not in a browser. To look at:
+2026-12-31: **built, pending the user's look.** The starting set Tidewarden on both human bodies ([ADR 0227](../decisions/0227-plates-that-turn-about-their-own-place.md), scenario 164). The user saw the rough shape and named the front of the shoulders and the belt's hanging end; both are changed. Seen by an agent in pictures and in the game's native renderer; in Chrome only from still pictures and for frame times. To look at:
 
 - the finished set beside its picture, and from the game's camera on her and on him;
 - the front of both shoulders in the run, the strike and the jump;
