@@ -549,14 +549,14 @@ mod tests {
 
     /// Two halves of three columns and one leg on the left.
     fn net() -> Net {
-        net_of(&[0.2, 1.5, 2.9, -0.2, -1.5, -2.9], 9)
+        net_of(&[0.2, 1.5, 2.9, -0.2, -1.5, -2.9], 4, 9)
     }
 
-    fn net_of(halves: &[f32], balls: usize) -> Net {
+    fn net_of(halves: &[f32], points: usize, balls: usize) -> Net {
         let column = |turn: f32| {
             let out = Vec3::new(turn.sin(), 0.0, turn.cos());
             let middle = Vec3::new(0.0, 1.0, -0.045);
-            (0..4)
+            (0..points)
                 .map(|row| middle + out * 0.2 + (Vec3::NEG_Y * 0.21 + out * 0.02) * row as f32)
                 .collect()
         };
@@ -637,6 +637,30 @@ mod tests {
     }
 
     #[test]
+    fn a_calf_kicked_up_behind_leaves_through_the_slit_and_the_hem_hangs() {
+        // The left calf level behind her from the knee; the last of the left
+        // half's columns stands right behind that leg.
+        let pusher = |at, along| Pusher { at, along };
+        let kicked: Vec<Pusher> = (0..9)
+            .map(|i| match i {
+                0..4 => pusher(Vec3::new(0.1, 0.95 - 0.1 * i as f32, -0.03), Vec3::NEG_Y),
+                _ => pusher(
+                    Vec3::new(0.1, 0.55, -0.03 - 0.1 * (i - 4) as f32),
+                    Vec3::NEG_Z,
+                ),
+            })
+            .collect();
+        let mut net = net();
+        for _ in 0..120 {
+            let pelvis = Affine3A::from_translation(Vec3::Y);
+            net.step(pelvis, &kicked, STEP, Vec3::ZERO, Vec3::ZERO);
+        }
+        let [knee, hem] = [2, 3].map(|row| net.points[2 * net.rows + row]);
+        assert!(hem.x > 0.1 + RADIUS * 0.5, "beside the calf: {hem}");
+        assert!(knee.y - hem.y > 0.12, "hanging: {knee} {hem}");
+    }
+
+    #[test]
     fn a_pause_of_the_clock_moves_nothing() {
         let mut net = net();
         step(&mut net, 0.3, 1.0 / 60.0);
@@ -652,7 +676,7 @@ mod tests {
         // as large as the Gravekeeper's coat
         let half = [0.14, 0.5, 0.95, 1.5, 2.05, 2.55, 3.02];
         let halves: Vec<f32> = half.iter().copied().chain(half.map(|turn| -turn)).collect();
-        let mut net = net_of(&halves, 38);
+        let mut net = net_of(&halves, 5, 38);
         let start = std::time::Instant::now();
         for i in 0..10_000 {
             let one = leg((i as f32 * 0.1).sin());
