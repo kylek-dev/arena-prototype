@@ -39,10 +39,22 @@ def cover(b):
     return f
 
 
-def parts(dense, b):
+def shell(b):
     h = b.rest["hand_l"]
     d = (h - b.rest["lowerarm_l"]) / np.linalg.norm(h - b.rest["lowerarm_l"])
-    s = Shell(b, ["Body_Forearms", "Body_Hands"], cover(b), lambda p: .0031 + .0009 * smooth(-((p - h) @ d), -.02, .03) + .0060 * np.exp(-(np.linalg.norm(p - FOLD, axis=1) / .017) ** 2), ease=1)
+    return Shell(b, ["Body_Forearms", "Body_Hands"], cover(b), lambda p: .0031 + .0009 * smooth(-((p - h) @ d), -.02, .03) + .0060 * np.exp(-(np.linalg.norm(p - FOLD, axis=1) / .017) ** 2), ease=1), h, d
+
+
+def under(b):
+    """The point of the skin every point of the finished gloves was made from, in the file's order (refit_gloves.py)."""
+    s = _gloves.thinned(shell(b)[0], 1700)
+    s.v = s.skin
+    q = [s.part("glove", PLUM, tuck=0)]
+    return np.concatenate([p.v for p in q + mirrored(q)])
+
+
+def parts(dense, b):
+    s, h, d = shell(b)
     w = _gloves.worked(b, h, d)
     rims = [r for r in s.rims() if len(r) > 5]
     ends = cKDTree(np.concatenate([s.v[r] for r in rims]))

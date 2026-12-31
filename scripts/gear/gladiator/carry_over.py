@@ -4,7 +4,8 @@
 
 The bodies share their skin vertices one for one, so the skin near a point of the armor says how that point moves: the
 size, turn and shift that take the source's skin there onto the other's. A part the smith made in one (a plate, a rivet, a
-rim) moves by one such change, so its form stays; cloth and leather follow the skin point by point. Charts, painted maps
+rim) moves by one such change, so its form stays; cloth and leather follow the skin point by point, and a glove
+keeps each finger on its own (on_hands.py). Charts, painted maps
 and weights stay the source's. Writes OUT_ROOT/<piece>/{low.npz,normals.npy} and OUT_ROOT/follow.json, for ship.py."""
 import argparse
 import json
@@ -21,6 +22,7 @@ from bodywrap import ALL, Body
 from build import PIECES
 from carry import normals
 from kitpose import B2G, G2B
+from on_hands import on_hands
 from smithkit import smooth
 
 NEAR = 48                                            # skin points that say how one place moves
@@ -95,15 +97,21 @@ def main():
     ap.add_argument("root")
     ap.add_argument("out")
     ap.add_argument("--body", default="human-male")
+    ap.add_argument("--only", choices=PIECES, help="this piece alone; follow.json stays as it is")
     a = ap.parse_args()
     src, dst = Body(), Body(a.body)
     change = Change(src, dst)
     follow = json.load(open(os.path.join(HERE, "../pitwarden/follow.json")))
     moved = {}                                       # joint: how its part moved
-    for n in PIECES:
+    for n in [a.only] if a.only else PIECES:
         low = dict(np.load(os.path.join(a.root, n, "low.npz")))
         v, names, joints = low["v"], [str(x) for x in low["names"]], [str(x) for x in low["joints"]]
         q = change(v)
+        if n == "gloves":                            # the leather, finger by finger; the hand's plate as every other plate
+            import gloves
+            skin = low["skin"] if "skin" in low else gloves.under(src)
+            k = np.isfinite(skin).all(1)
+            q[k] = on_hands(v[k], skin[k], src, dst, change)
         if n == "chest":
             q = breast(src, dst, v, q)
         if n == "pants":                             # a man's thigh fills them: less loose cloth above the knee
@@ -175,6 +183,8 @@ def main():
         np.savez(os.path.join(a.out, n, "low.npz"), **low)
         np.save(os.path.join(a.out, n, "normals.npy"), normals(q, low["f"]).astype(np.float32))
         print(n, "moved", np.round((q - v).mean(0) * 1000, 1), "mm; size", np.round(np.ptp(q, 0) / np.ptp(v, 0), 3), flush=True)
+    if a.only:
+        return
     for f in follow["joints"]:
         p = np.array(f["pivot"])[None] @ G2B[:3, :3].T
         f["pivot"] = np.round(((moved[f["name"]] if f["name"] in moved else change)(p) @ B2G[:3, :3].T)[0], 4).tolist()
