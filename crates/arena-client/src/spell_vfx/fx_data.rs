@@ -205,6 +205,10 @@ pub(crate) struct AuraMoment {
     /// one that stops a body dead (a stun).
     #[serde(default)]
     pub still: bool,
+    /// Drawn beside `emit` only while it holds its bearer: for a spell that
+    /// roots and then slows, whose two auras share this look.
+    #[serde(default)]
+    pub held: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -378,6 +382,13 @@ pub(crate) enum Paint {
     Sprite,
     /// Streaks along it, torn open where it dissolves (`fx.wesl`'s `torn`).
     Torn,
+    /// Sea water (`fx.wesl`'s `water`, [`super::fx::sea`], ADR 0225): a dark
+    /// body lit by the sky, `lip` of it foam. On a mesh, or on a ribbon,
+    /// which is then a round rope of it.
+    Water,
+    /// Mother-of-pearl (`fx.wesl`'s `nacre`, [`super::fx::nacre`]): `color`
+    /// turning to a dull `hot` with the light, on the mesh `valves`.
+    Nacre,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -564,10 +575,42 @@ pub(crate) enum ShapeName {
     // Wide tongues that stand round a body, and a ring of low ones.
     Licks,
     Surge,
+    // Dead things (ADR 0226): a withered hand on its forearm, five of them
+    // closing on what stands in the middle, a long bone, a rib cage open in
+    // front, a coffin nail and strips of torn cloth that hang round a body.
+    Hand,
+    Grasp,
+    Bone,
+    Ribs,
+    Nail,
+    Shroud,
+    Wrap,
+    Mantle,
+    Clutch,
+    Casket,
+    Crown,
+    Mire,
+    // Water, and the bell it drowned, made by `super::fx::sea` and not in the
+    // file: a breaking wave 1 across and 1 high that rolls forward, water
+    // standing round a body, shallow water on the floor, water turning into a
+    // hole, a bell with its mouth down.
+    Breaker,
+    Splash,
+    Pool,
+    Eddy,
+    Bell,
+    Gouts,
+    Curl,
+    // Open round a body: streams that climb it, a bank before one side of it,
+    // a mound welling up, tongues breaking up off it.
+    Lee,
+    Boil,
+    // Shells over a body's upper half.
+    Valves,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 32] = [
+    pub(crate) const ALL: [Self; 54] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -600,6 +643,28 @@ impl ShapeName {
         Self::Grit,
         Self::Licks,
         Self::Surge,
+        Self::Hand,
+        Self::Grasp,
+        Self::Bone,
+        Self::Ribs,
+        Self::Nail,
+        Self::Shroud,
+        Self::Wrap,
+        Self::Mantle,
+        Self::Clutch,
+        Self::Casket,
+        Self::Crown,
+        Self::Mire,
+        Self::Breaker,
+        Self::Splash,
+        Self::Pool,
+        Self::Eddy,
+        Self::Bell,
+        Self::Gouts,
+        Self::Curl,
+        Self::Lee,
+        Self::Boil,
+        Self::Valves,
     ];
 
     /// Its mesh's name in the GLB.
@@ -637,6 +702,28 @@ impl ShapeName {
             Self::Grit => "grit",
             Self::Licks => "licks",
             Self::Surge => "surge",
+            Self::Hand => "hand",
+            Self::Grasp => "grasp",
+            Self::Bone => "bone",
+            Self::Ribs => "ribs",
+            Self::Nail => "nail",
+            Self::Shroud => "shroud",
+            Self::Wrap => "wrap",
+            Self::Mantle => "mantle",
+            Self::Clutch => "clutch",
+            Self::Casket => "casket",
+            Self::Crown => "crown",
+            Self::Mire => "mire",
+            Self::Breaker => "breaker",
+            Self::Splash => "splash",
+            Self::Pool => "pool",
+            Self::Eddy => "eddy",
+            Self::Bell => "bell",
+            Self::Gouts => "gouts",
+            Self::Curl => "curl",
+            Self::Lee => "lee",
+            Self::Boil => "boil",
+            Self::Valves => "valves",
         }
     }
 
@@ -1152,6 +1239,8 @@ pub(crate) struct Moments {
     /// What a direct blow leaves on the struck body ([`ImpactMoment::mark`]).
     pub mark: Option<Skin>,
     pub aura: Vec<u16>,
+    /// Beside `aura` while it holds its bearer ([`AuraMoment::held`]).
+    pub held: Vec<u16>,
     /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
     pub still: bool,
     pub aura_end: Burst,
@@ -1395,6 +1484,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .and_then(|m| m.mark.as_ref())
             .map(|mark| mark.resolve(&colors)),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        held: look.aura.as_ref().map(|m| ids(&m.held)).unwrap_or_default(),
         still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
         ground_open: burst(&look.ground_open),
@@ -1629,7 +1719,11 @@ pub(crate) fn check_emitter(
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
-            ("paint", e.paint != Paint::Sprite),
+            (
+                "paint",
+                e.paint == Paint::Torn
+                    || (matches!(e.paint, Paint::Water | Paint::Nacre) && e.kind != Kind::Mesh),
+            ),
         ] {
             if set {
                 errors.push(format!(
@@ -1647,7 +1741,7 @@ pub(crate) fn check_emitter(
     } else {
         for (field, set) in [
             ("streaks", e.streaks != 1.0),
-            ("lip", e.lip != 0.0),
+            ("lip", e.lip != 0.0 && e.paint != Paint::Water),
             ("profile", e.profile != 0.0),
         ] {
             if set {
@@ -1656,6 +1750,13 @@ pub(crate) fn check_emitter(
                 ));
             }
         }
+    }
+    if matches!(e.paint, Paint::Water | Paint::Nacre)
+        && (e.blend != Blend::Alpha || e.edge != 0.0 || e.facet != 0.0)
+    {
+        errors.push(format!(
+            "{PATH}: `{at}`: `paint = \"water\"` or `\"nacre\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
+        ));
     }
     range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
     range(errors, &format!("{at}.lip"), e.lip, 0.0, 1.0);
@@ -1998,6 +2099,9 @@ pub(crate) fn check_look(
     }
     if let Some(aura) = &look.aura {
         lists.push(("aura.emit", &aura.emit, None));
+        if !aura.held.is_empty() {
+            lists.push(("aura.held", &aura.held, None));
+        }
     }
     if let Some(ground) = &look.ground {
         for (phase, value) in ["telegraph", "warning", "zone"].iter().zip(ground.phases) {
@@ -2370,6 +2474,9 @@ pub(crate) enum SkinPattern {
     /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
     /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
     Burn,
+    /// Thin runs of water climbing the body, a beat apart: `color` with foam
+    /// (`edge`) along them. `cover` is how much of it they take.
+    Runs,
 }
 
 impl SkinPattern {
@@ -2382,6 +2489,7 @@ impl SkinPattern {
             Self::Slag => 3.0,
             Self::Wound => 4.0,
             Self::Burn => 5.0,
+            Self::Runs => 6.0,
         }
     }
 }

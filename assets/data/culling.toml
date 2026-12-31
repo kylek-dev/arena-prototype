@@ -5,3 +5,6 @@
 # the browser's WebGPU through wgpu 30 is not (no `immediates` feature), so
 # there it would only add a depth prepass. Never on in the WebGL2 build.
 occlusion_culling = false
+# Whether solid things draw their depth before their colours where MSAA is on
+# (WebGPU only), so that nothing hidden is shaded four samples deep. ADR 0229.
+depth_first = true

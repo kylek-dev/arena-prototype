@@ -12,7 +12,7 @@ use crate::orbit::{Orbit, SpectatorCamera, preview_camera};
 use crate::practice::Practice;
 use crate::{
     animation, appearance, camera, graphics, hub, humanoid, network, palette, proving, shade,
-    startup, stature, textures,
+    startup, stature, textures, unit_body,
 };
 
 /// Fighters the client can draw at once: a hub world's roster (ADR 0057),
@@ -23,8 +23,8 @@ pub(crate) const MAX_ACTORS: usize = arena_protocol::MAX_WORLD_FIGHTERS;
 /// animator poses every frame).
 pub(crate) const STARTING_VISUALS: usize = 6;
 /// How large a summon's placeholder body is drawn beside a player's (ADR
-/// 0110), until summons have models of their own. Umbral Double's shade is
-/// its owner's body at its full size (`shade`).
+/// 0110) when its kind has no model of its own (`unit_body`). Umbral Double's
+/// shade is its owner's body at its full size (`shade`).
 const SUMMON_SCALE: f32 = 0.75;
 
 /// Builds fighter visuals for a hub world's extra fighters as they first
@@ -281,15 +281,19 @@ pub(crate) fn present(
             continue;
         }
         transform.translation = positions[fighter.0];
-        // A summon (ADR 0110) is drawn as a smaller body of its team's
-        // colour until it has a model of its own; a mirror is its owner's
-        // shadow, as large as its owner.
+        // A summon (ADR 0110) without a model of its own is drawn as a
+        // smaller body of its team's colour; a mirror is its owner's shadow,
+        // as large as its owner.
         transform.scale = Vec3::splat(
             if practice
                 .arena
                 .fighters()
                 .get(fighter.0)
-                .is_some_and(|unit| unit.unit.is_some() && shade::caster_of(unit).is_none())
+                .is_some_and(|unit| {
+                    unit.unit.is_some()
+                        && shade::caster_of(unit).is_none()
+                        && unit_body::model_of(unit).is_none()
+                })
             {
                 SUMMON_SCALE
             } else {

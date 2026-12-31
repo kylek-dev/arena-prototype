@@ -113,7 +113,8 @@
 #              crust breaks off; `hot` is the heart of its glow, white
 #              unless given), "crust" (bevelled lacquered plates of set blood, pitted,
 #              rimmed and crazed, between dark cracks with a wet crimson
-#              thread in the open ones; the default), "veins" (raised
+#              thread in the open ones; the default), "runs" (thin
+#              water climbing the body, foam in `edge`), "veins" (raised
 #              glossy cords pulsing, the skin about them hardened) or
 #              "plain" (an even film: a tint of the body), or "wound" (a
 #              cut or a burn in the body, on the side it was struck from:
@@ -441,6 +442,13 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               `paint = "torn"` draws streaks torn open along it in place
 #               of its sprite, on a blade's wake too: `streaks`, `lip`,
 #               `profile` (spell_vfx/fx/torn.rs).
+#               `paint = "water"` (ADR 0225) makes it a round rope of sea
+#               water, and a mesh a sheet of it: `color` its depth, `hot`
+#               its foam, `lip` how much of it is foam (0 to 1), `dissolve`
+#               tears it, `noise_scale` the size of its chop.
+#               `paint = "nacre"` makes `valves` mother-of-pearl: `color`
+#               turning to a dull `hot` with the light, `dissolve` breaks
+#               it up.
 #               "light": a point light. `size` its range in metres,
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the
@@ -470,6 +478,15 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               tongues round a body, 1 m tall) and "surge" (a ring of 26
 #               low ones, 1 m out) are thin sheets, a whole picture on each:
 #               smoke or ink that stands.
+#               For water, made in code (spell_vfx/fx/sea.rs): "breaker" (a
+#               wave 1 m wide and high, rolling forward), "splash" (an uneven
+#               ring wall, 1 m out and high), "curl" (a wave at the body's
+#               left hanging over its head), "pool" (lying, with a frayed
+#               rim), "eddy" (a funnel, turned by `turn`), "gouts" (a lump
+#               of it), "lee" (a wave bent round one side of a body, open on
+#               the other), "boil" (a mound welling up) and "bell", a solid
+#               drowned bell; and "valves", shells over chest, back,
+#               shoulders and upper arms (`at = "chest"`).
 #               A mesh moves too: `speed` (its first number) along
 #               `direction`, slowed by `drag`, pulled by `gravity`, leaning
 #               by `spin` radians a second. Its `nearer` only changes what

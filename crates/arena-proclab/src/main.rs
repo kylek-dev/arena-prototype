@@ -47,6 +47,7 @@
 //! shows no spell but how the class stands, draws, runs, jumps and strikes
 //! with its weapons, on one timetable of 42 s (ADR 0143); `--fight` its weapon
 //! swings at an enemy in reach, standing and then running round it;
+//! `--horde N` N of its summoned units rising, attacking and going (ADR 0230);
 //! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
 //! caster that way through the cast, facing its enemy, and `--jump` has it
 //! jump just before (ADR 0163); `--hits` has the enemy strike it a few
@@ -189,6 +190,9 @@ impl Options {
                     });
                 }
                 "--stances" => options.staging.stances = true,
+                "--horde" => {
+                    options.staging.horde = number(&flag, &value()).clamp(1.0, 6.0) as usize;
+                }
                 "--fight" => options.staging.fight = true,
                 "--infusions" => options.staging.infusions = true,
                 "--ground" => {
@@ -221,6 +225,7 @@ impl Options {
                         "around" => View::Around,
                         "orbit" => View::Orbit,
                         "orbit-caster" => View::OrbitCaster,
+                        "orbit-ally" => View::OrbitAlly,
                         "front" => View::Front,
                         "side" => View::Side,
                         "back" => View::Back,
@@ -228,7 +233,7 @@ impl Options {
                         "blade" => View::Blade,
                         "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|orbit|orbit-caster|front|side|back|face|blade|across, not `{other}`"
+                            "--camera game|close|impact|around|orbit|orbit-caster|orbit-ally|front|side|back|face|blade|across, not `{other}`"
                         )),
                     }
                 }

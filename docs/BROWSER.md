@@ -38,3 +38,5 @@ What a person tries in the browser, by topic. **A new one goes at the end of its
 | Nightblade | [scenarios/class-nightblade.md](scenarios/class-nightblade.md) | 148 |
 | Gladiator | [scenarios/class-gladiator.md](scenarios/class-gladiator.md) | 154 |
 | Sunwarden | [scenarios/class-sunwarden.md](scenarios/class-sunwarden.md) | 155 |
+| Necromancer | [scenarios/class-necromancer.md](scenarios/class-necromancer.md) | 163 |
+| Tidesinger | [scenarios/class-tidesinger.md](scenarios/class-tidesinger.md) | |

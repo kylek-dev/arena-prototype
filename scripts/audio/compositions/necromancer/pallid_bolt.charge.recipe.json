@@ -1,0 +1,64 @@
+{
+ "spell": "pallid_bolt.charge",
+ "kind": "cast",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1533,
+ "fade_out_ms": 20,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "a burial cloth drawn in",
+   "path": "generated/necromancer-layers/shroud-drag-2.mp3",
+   "offset_ms": 1533,
+   "gain_db": 0,
+   "from_s": 0.2,
+   "to_s": 1.45,
+   "mark_s": 1.45,
+   "pitch_semitones": -3,
+   "lpf_hz": 5000,
+   "swell_db": 16,
+   "fade_in_ms": 350,
+   "fade_out_ms": 10,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "finger bones close on the splinter",
+   "path": "generated/necromancer-layers/bone-rake-2.mp3",
+   "offset_ms": 1500,
+   "gain_db": -7,
+   "from_s": 0.3,
+   "to_s": 1.0,
+   "mark_s": 0.98,
+   "pitch_semitones": -6,
+   "lpf_hz": 3800,
+   "swell_db": 14,
+   "fade_in_ms": 200,
+   "fade_out_ms": 20,
+   "room_db": -7,
+   "waive": {
+    "mud": "bone on cloth"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the floor hums under it",
+   "path": "sonniss/metaldrag.wav",
+   "offset_ms": 0,
+   "gain_db": -9,
+   "from_s": 20,
+   "to_s": 21.5,
+   "lpf_hz": 150,
+   "swell_db": 12,
+   "fade_in_ms": 400,
+   "fade_out_ms": 10
+  }
+ ],
+ "game_level_db": -36,
+ "weight": "faint"
+}

@@ -1,0 +1,266 @@
+# The Necromancer's sounds (spell-sounds skill). What its spells share is a
+# grave: dry bone, packed earth and wet clay, old cloth, and cold breath with
+# no word in it. Heavy and close, never a scream. The two pressed all fight
+# long, Pallid Bolt and Soulwither, are small. Frames are of films that send
+# the cast 0.5 s in.
+# The user refused the sounds made from this plan. The game plays those of
+# compositions/necromancer/ (enter_compositions.py); do not `apply` this one.
+budget = 4000  # the class cap the user set on 2026-12-31; 1,901 spent by then, the layers included
+
+[spells.pallid_bolt.hit]
+physical = true
+weight = "small"
+seconds = 0.6
+frame = 69
+prompts = [
+  "One thin dry bone snaps on a leather coat: a light brittle crack, two small chips falling, gone in a third of a second.",
+  "A small brittle bone splinter breaks against cloth and skin, one dry muffled tick with a tiny crumble, dead at once.",
+  "A small old bone thuds dully into a thick wool coat: a soft low knock with a faint crumble under it, warm and muffled, settling over half a second.",
+]
+
+[spells.soulwither.hit]
+weight = "small"
+seconds = 0.9
+frame = 26
+prompts = [
+  "One soft hoarse breath drawn out of a chest in a middle voice, immediate, dry dust in it, sinking away within a second.",
+  "A warm breathy sigh leaving a body, immediate, with a faint soft rustle of dry skin under it, fading gently.",
+  "One soft push of dusty air through old cloth, a low rustle spreading and settling, immediate, gone in a second.",
+]
+
+[spells.requiem_spike.charge]
+weight = "medium"
+seconds = 2.1
+frame = 76
+prompts = [
+  "Dry grave dust and bone splinters drawn together through the air for two seconds, grinding tighter and tighter into one heavy thing.",
+  "A great rusted nail dragged slowly out of old wood for two seconds, creaking louder, cold air pulled in with it.",
+  "Gravel and ash sucked inward in a slow turning stream for two seconds, a creaking strain growing under it.",
+]
+
+[spells.requiem_spike.hit]
+physical = true
+weight = "heavy"
+seconds = 1.1
+frame = 86
+prompts = [
+  "A huge iron coffin nail driven through a body and out: one massive blunt thud with ribs cracking, then soil and chips scattering behind.",
+  "One brutal hammer blow of a thick spike through oak planks and leather, dense splitting crunch, splinters raining briefly.",
+  "A heavy iron stake slammed into packed earth and bone, one dead crushing impact, a spill of dirt after.",
+]
+
+[spells.reapers_crescent.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 16
+prompts = [
+  "A wide patch of ground torn open in one fast rip: heavy wet earth ripping from near to far, clods landing.",
+  "A broad iron hoe rips through frozen soil and roots in one stroke, coarse and quick, dirt showering down after.",
+  "One quick heavy scrape across a grave, turf tearing, stones and lumps of clay thrown and dropping.",
+]
+
+[spells.gravetide.release]
+weight = "heavy"
+seconds = 1.8
+frame = 16
+prompts = [
+  "A whole grave heaves up at once: a broad thick burst of earth, then many dry hands scrabbling out through falling soil, a long cold exhale settling.",
+  "Packed ground bulges and splits wide, immediate rumbling crack, clods rolling, old bones clattering up, ash drifting down.",
+  "One immediate upward rush of soil and cold air like a tomb opened, stones tumbling, then a slow hollow breath.",
+]
+
+[spells.unleash_the_starved.hit]
+physical = true
+weight = "medium"
+seconds = 0.8
+frame = 16
+prompts = [
+  "A heavy hand of old bone drags down through thick wet hide: one low, dull tearing pull with weight behind it, muffled, sinking into a soft settling of soil.",
+  "A rough bone rake dragged hard down thick hide in one quick stroke, tearing, dry, over at once.",
+  "Fingernails and splintered bone ripping heavy cloth downward, fast and harsh but dull, dead at once.",
+]
+
+[spells.carrion_bloom.ground_end]
+weight = "finisher"
+seconds = 1.3
+frame = 31
+prompts = [
+  "A swollen dead body bursts: one immediate fat wet rupture with bones flung out, clods and rags slapping down around.",
+  "One huge dull pop of rotten flesh and packed earth blown open, ribs cracking, thick matter pattering onto stone.",
+  "A sack of wet soil and bones exploding from inside, dense and immediate, then heavy scattered falling lumps.",
+]
+
+[spells.hush_of_the_grave.hit]
+physical = true
+weight = "medium"
+seconds = 0.7
+frame = 16
+prompts = [
+  "A dry dead hand clapped hard over a mouth: one flat muffled smack, a breath choked off at once.",
+  "A heavy hand in thick cloth closes over a mouth: one low, soft, padded thump, then a short warm breath smothered beneath it, fading.",
+  "A thick cloth pad slammed over a mouth, one dull clap and a tiny stifled gasp of air, dead at once.",
+]
+
+[spells.clutching_dead.hit]
+physical = true
+weight = "heavy"
+seconds = 1.2
+frame = 16
+prompts = [
+  "The ground breaks and five dead hands clamp shut on a body: a cracking burst of earth, then dry bones and leather gripping tight in quick knocks.",
+  "Stone floor split from below, soil thrown up, several heavy bony grabs closing one after another, creaking tight.",
+  "Packed earth punched through from under, then a hard cluster of bone fingers snapping closed on leather, straining.",
+]
+
+[spells.clutching_dead.aura_end]
+weight = "small"
+seconds = 0.7
+frame = 107
+prompts = [
+  "Dry fingers let go and slide back down into loose soil, a short crumbling slither, settling.",
+  "Loose earth pouring softly back into a small hole, one last creak of bone, gone.",
+  "A handful of bones sinking into dirt, soft rustle and trickle of soil, over quickly.",
+]
+
+[spells.dread_visitation.hit]
+weight = "medium"
+seconds = 1.2
+frame = 83
+prompts = [
+  "A rotten burial sheet dropped over a head: one soft heavy flap of wet cloth, then a cold hollow breath right beside the ear.",
+  "Thick damp cloth snaps round and drags tight, immediate, muffling, a slow wavering draught of air inside it.",
+  "One smothering whump of old linen, then a shaky airy exhale from a stone tomb, fading.",
+]
+
+[spells.choir_of_the_unburied.release]
+weight = "heavy"
+seconds = 1.5
+frame = 16
+prompts = [
+  "Many dead lungs breathe out at once in all directions: one immediate wide hoarse gust, dry and wordless, bones rattling in it, thinning out.",
+  "A tomb door bursts and a crowd of cold breaths rushes past on every side, rough airy moan of wind, fading.",
+  "One broad shuddering blast of dusty air through hollow bones, immediate, rushing outward and away.",
+]
+
+[spells.weight_of_years.hit]
+weight = "small"
+seconds = 0.9
+frame = 16
+prompts = [
+  "Wet clay slapping round both legs and setting hard: a thick squelch climbing upward, then a dull tightening creak.",
+  "Heavy mud packed on fast in handfuls, dense and sticky, drying with a short crackle.",
+  "One thick suck of clay pulling at boots, then a stiff grinding set like stone.",
+]
+
+[spells.gravemire.ground_open]
+weight = "heavy"
+seconds = 1.4
+frame = 46
+prompts = [
+  "A wide field of ground turns to grave mud and many hands push up through it, thick bubbling heave growing to a grasping rustle.",
+  "Broad wet earth swells and slides open, sticky and heavy, dry knuckles cracking up through it, growing.",
+  "Deep mud churning wider and wider, roots and bones creaking up from under, growing thick and close.",
+]
+
+[spells.sealed_phylactery.release]
+weight = "heavy"
+seconds = 1.0
+frame = 16
+prompts = [
+  "A heavy stone sarcophagus lid slams shut on bone: one immediate thick thud, plates of bone locking in quick clacks, sealed silence.",
+  "Many bone plates slam together round a body, one dense closing crash, short and dry, then a tight waxy creak.",
+  "A crypt door shut hard, immediate solid boom with grit falling, everything outside cut off.",
+]
+
+[spells.sealed_phylactery.aura_end]
+weight = "medium"
+seconds = 0.9
+frame = 166
+prompts = [
+  "A thick shell of bone and wax breaks open from inside, one crisp crumbling burst, pieces dropping on stone.",
+  "Old plaster and bone cracked apart in one push, chunks clattering down, a breath let out.",
+  "One brittle shattering of a clay shell, dry and chunky, shards landing, gone.",
+]
+
+[spells.ossuary_mantle.release]
+physical = true
+weight = "medium"
+seconds = 1.1
+frame = 16
+prompts = [
+  "A pile of dry bones flies together and locks round a chest, fast rattling clatter tightening into one solid clack.",
+  "Dozens of ribs and splinters snapping into place on leather, quick dry knocks closer and closer, then a firm lock.",
+  "A skeleton collapses and its bones slam onto a coat one after another, hollow, woody, ending in a tight creak.",
+]
+
+[spells.stitch_the_vessel.charge]
+weight = "small"
+seconds = 1.6
+frame = 61
+prompts = [
+  "Strips of old linen wound tighter and tighter round a body for a second and a half, thick thread pulled through leather, straining.",
+  "Coarse cloth wrapping round and round, dry and close, a needle's thread drawing longer, tightening steadily.",
+  "Burial bandages dragged round a chest for a second and a half, rustling faster, a breath drawn slowly in with it.",
+]
+
+[spells.stitch_the_vessel.hit]
+weight = "small"
+seconds = 0.6
+frame = 61
+prompts = [
+  "One strong tug of waxed thread pulling cloth shut, a soft snug thump, warm breath let out.",
+  "Linen jerked tight and knotted, one dull soft snap, relief of air, gone.",
+  "A thick bandage cinched in one pull, short muffled creak and a gentle puff.",
+]
+
+[spells.ashen_flight.release]
+weight = "medium"
+seconds = 0.9
+frame = 16
+prompts = [
+  "A body falls to ash and rushes away over the floor: one immediate soft collapse of dry powder, then a fast sweeping hiss trailing off.",
+  "A sack of ash dropped and blown away by a hard gust, immediate, papery, passing by.",
+  "One sudden puff of cinders and a quick dry stream of dust skimming over stone, gone within a second.",
+]
+
+[spells.funeral_march.release]
+weight = "small"
+seconds = 1.2
+frame = 16
+prompts = [
+  "A heavy black burial cloak thrown over shoulders, one broad soft flap, then two muffled dragging steps in soil.",
+  "Thick old cloth unfurls and settles, immediate, a slow muted drum of feet on packed earth beneath, fading.",
+  "A long damp shroud swept up from the floor, heavy fabric rush, dull thud of earth, gone.",
+]
+
+[spells.hollow_brand.hit]
+weight = "small"
+seconds = 0.8
+frame = 16
+prompts = [
+  "A chest caves in like dry rotten wood: one hollow crumple, dust sucked in, then a dry little cough of air out.",
+  "One soft hollow knock on an empty wooden box that cracks inward, sand trickling into it.",
+  "A dried gourd crushed inward by a thumb, papery crack, a short breath pulled into the hole.",
+]
+
+[spells.rend_the_ward.hit]
+physical = true
+weight = "medium"
+seconds = 0.8
+frame = 16
+prompts = [
+  "Bony fingers dig into thick glazed clay and tear a slab off it: one gritty wrench and break, chunks dropping.",
+  "A thick slab of packed clay wrenched off a wall: one low heavy crunch at the very first instant, then dull lumps dropping on earth, dark and muffled.",
+  "Thick ice pried apart with bone, one tearing crunch, splinters falling, dead.",
+]
+
+[spells.grave_wardens.hit]
+weight = "small"
+seconds = 0.9
+frame = 20
+prompts = [
+  "Plates of old bone and grave clay close over a friend's shoulders, soft sturdy knocks, a calm low creak.",
+  "A row of wooden shields set down gently round someone, immediate, muffled, earthy, firm.",
+  "Two heavy cloaked figures step close and stand, soil crunching once, bone and cloth settling.",
+]

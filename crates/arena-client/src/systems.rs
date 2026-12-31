@@ -20,8 +20,8 @@ use crate::{
     anchor_markers, animation, appearance, arena_scene, bond_tether, character,
     character_animation, face, fire, graphics, ground_areas, ground_reticle, held_weapon, hub,
     humanoid, leap, lighting, lightning, map_package, occlusion, proving, relay_thread, shoulders,
-    sky, spell_vfx, staff_carry, startup, stature, target_marker, textures, venue, vfx_lab, waist,
-    weapon_glow, weapon_hold, worn_gear,
+    sky, spell_vfx, staff_carry, startup, stature, target_marker, textures, unit_body, venue,
+    vfx_lab, waist, weapon_glow, weapon_hold, worn_gear,
 };
 
 type Systems = ScheduleConfigs<ScheduleSystem>;
@@ -39,11 +39,16 @@ pub(crate) fn add(app: &mut App) {
                 armor(),
                 scene_textures(),
                 loading(),
-                present,
+                (present, unit_body::climb).chain(),
                 markers(),
                 animation::animate,
                 // Then the weapons, where this frame's arms have them.
-                (character_animation::animate, held_weapon::place).chain(),
+                (
+                    character_animation::animate,
+                    held_weapon::place,
+                    unit_body::animate,
+                )
+                    .chain(),
                 lightning::tag_hands,
             )
                 .chain(),
@@ -130,9 +135,12 @@ fn map_in_play() -> Systems {
 fn characters() -> Systems {
     (
         (character::resolve_assets, character::check_loading).chain(),
+        // Before a place's next holder is dressed.
+        unit_body::clear,
         appearance::lend,
         appearance::switch_kit,
         humanoid::quiet_stand_ins,
+        (unit_body::load, unit_body::dress).chain(),
         (appearance::apply, stature::update).chain(),
     )
         .chain()

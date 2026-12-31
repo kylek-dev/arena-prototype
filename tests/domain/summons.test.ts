@@ -106,6 +106,8 @@ describe("summons and companions on the page (ADR 0111)", () => {
   it("plates a summon in its own side's colour and ranks it after players for Tab", () => {
     const state = adaptSnapshot(withSummons());
     const roster = unitRoster(state, null);
+    // Tab steps through these.
+    expect(roster.opponents.map((unit) => unit.id)).not.toContain("summon-3");
     const plates = visibleNameplates(
       [
         { tag: "Summon2", x: 0.5, y: 0.5 },

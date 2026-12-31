@@ -1,0 +1,90 @@
+{
+ "spell": "requiem_spike.hit",
+ "kind": "hit",
+ "target_lufs": -12,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 700,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "heavy": true,
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a thick bone gives",
+   "path": "sonniss/stick.wav",
+   "offset_ms": 4,
+   "gain_db": -2,
+   "from_s": 8.56,
+   "to_s": 8.9,
+   "mark_s": 8.585,
+   "pitch_semitones": -7,
+   "hpf_hz": 110,
+   "lpf_hz": 7000,
+   "fade_out_ms": 160,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "driven through, slow and huge",
+   "path": "generated/necromancer-layers/rib-breach-2.mp3",
+   "offset_ms": 14,
+   "gain_db": 1,
+   "from_s": 0.08,
+   "to_s": 1.4,
+   "mark_s": 0.13,
+   "pitch_semitones": -4,
+   "lpf_hz": 8000,
+   "fade_in_ms": 12,
+   "fade_out_ms": 500,
+   "room_db": -12
+  },
+  {
+   "slot": "sub",
+   "job": "the vault answers",
+   "path": "sonniss/boom11.wav",
+   "offset_ms": 15,
+   "gain_db": -5,
+   "from_s": 0.3,
+   "to_s": 2.0,
+   "lpf_hz": 85,
+   "fade_in_ms": 20,
+   "fade_out_ms": 1200
+  },
+  {
+   "slot": "body",
+   "job": "ribs parting after it, further in",
+   "path": "generated/necromancer-layers/staves-shut-1.mp3",
+   "offset_ms": 230,
+   "gain_db": -8,
+   "from_s": 0.02,
+   "to_s": 0.9,
+   "pitch_semitones": -8.5,
+   "lpf_hz": 5500,
+   "fade_in_ms": 30,
+   "fade_out_ms": 400,
+   "room_db": -7
+  },
+  {
+   "slot": "tail",
+   "job": "what was in it leaves: the dead sigh",
+   "path": "generated/necromancer-layers/dead-sigh-2.mp3",
+   "offset_ms": 300,
+   "gain_db": -10,
+   "from_s": 0.3,
+   "to_s": 2.6,
+   "pitch_semitones": -2,
+   "lpf_hz": 4600,
+   "fade_in_ms": 300,
+   "fade_out_ms": 900,
+   "room_db": -6,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -18,
+ "weight": "finisher"
+}

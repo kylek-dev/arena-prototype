@@ -1,0 +1,101 @@
+{
+ "spell": "carrion_bloom.ground_end",
+ "kind": "hit",
+ "target_lufs": -12,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 450,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "heavy": true,
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the body bursts, wet earth and rags",
+   "path": "generated/necromancer-layers/flesh-burst-2.mp3",
+   "offset_ms": 5,
+   "gain_db": 0,
+   "from_s": 0.526,
+   "to_s": 0.891,
+   "mark_s": 0.541,
+   "pitch_semitones": -4,
+   "lpf_hz": 5000,
+   "fade_out_ms": 220,
+   "room_db": -12,
+   "waive": {
+    "onset_strength": "less abrasive wins: a soft start is wanted"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "the ground goes with it",
+   "path": "generated/necromancer-layers/ground-burst-2.mp3",
+   "offset_ms": 14,
+   "gain_db": -1,
+   "from_s": 0.022,
+   "to_s": 0.737,
+   "mark_s": 0.037,
+   "pitch_semitones": -6,
+   "lpf_hz": 2800,
+   "fade_in_ms": 8,
+   "fade_out_ms": 400,
+   "room_db": -12,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "one deep blow",
+   "path": "sonniss/boom11.wav",
+   "offset_ms": 16,
+   "gain_db": -3,
+   "from_s": 0.256,
+   "to_s": 1.571,
+   "mark_s": 0.271,
+   "lpf_hz": 90,
+   "fade_in_ms": 8,
+   "fade_out_ms": 800
+  },
+  {
+   "slot": "body",
+   "job": "ribs knock together in the air",
+   "path": "generated/necromancer-layers/ribs-lock-1.mp3",
+   "offset_ms": 150,
+   "gain_db": -6,
+   "from_s": 0.206,
+   "to_s": 0.721,
+   "mark_s": 0.221,
+   "pitch_semitones": -3,
+   "lpf_hz": 4500,
+   "fade_in_ms": 8,
+   "fade_out_ms": 250,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "bones rain down round it",
+   "path": "generated/necromancer-layers/bones-fall-2.mp3",
+   "offset_ms": 520,
+   "gain_db": -6,
+   "from_s": 0.501,
+   "to_s": 1.616,
+   "mark_s": 0.516,
+   "pitch_semitones": -5,
+   "lpf_hz": 4600,
+   "fade_in_ms": 20,
+   "fade_out_ms": 450,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -17,
+ "weight": "finisher"
+}

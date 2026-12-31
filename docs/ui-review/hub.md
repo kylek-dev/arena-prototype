@@ -64,3 +64,5 @@
 - the three spires shifting as you walk along an edge, and their feet in the mist;
 - the fog's drift: slow, without a jump or a pattern, also straight down over the wall;
 - WebGPU at High and WebGL2 beside each other: the first has the hub's own air before the mountains, thinner than it was.
+
+2026-12-31: **accepted by the user in the game** (frame rate "fine for now", may be looked at again; which renderer was not said). A quicker hub ([ADR 0229](../decisions/0229-a-quicker-hub.md), scenario 163). The agent compared still pictures only; what was to judge in motion: whether a wall or prop shows a hole, an edge flickers, or a light has changed.

@@ -1,0 +1,98 @@
+{
+ "spell": "rend_the_ward.hit",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1300,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a thick glaze cracks",
+   "path": "generated/necromancer-layers/clay-crack-2.mp3",
+   "offset_ms": 5,
+   "gain_db": -1,
+   "from_s": 0.98,
+   "to_s": 1.295,
+   "mark_s": 0.995,
+   "pitch_semitones": -5,
+   "lpf_hz": 4600,
+   "fade_out_ms": 150,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "bone fingers wrench it off",
+   "path": "generated/necromancer-layers/hide-tear-1.mp3",
+   "offset_ms": 90,
+   "gain_db": -3,
+   "from_s": 0.511,
+   "to_s": 0.951,
+   "mark_s": 0.551,
+   "pitch_semitones": -7,
+   "lpf_hz": 4000,
+   "fade_in_ms": 20,
+   "fade_out_ms": 200,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the wrench",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 12,
+   "gain_db": -5,
+   "from_s": 3.205,
+   "to_s": 3.67,
+   "mark_s": 3.22,
+   "pitch_semitones": -2,
+   "lpf_hz": 170,
+   "fade_in_ms": 6,
+   "fade_out_ms": 250
+  },
+  {
+   "slot": "body",
+   "job": "the slab hits the ground",
+   "path": "generated/necromancer-layers/mud-slap-2.mp3",
+   "offset_ms": 300,
+   "gain_db": -6,
+   "from_s": 0.032,
+   "to_s": 0.397,
+   "mark_s": 0.047,
+   "pitch_semitones": -9,
+   "lpf_hz": 3200,
+   "fade_in_ms": 6,
+   "fade_out_ms": 200,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "shards after it",
+   "path": "generated/necromancer-layers/bones-fall-1.mp3",
+   "offset_ms": 460,
+   "gain_db": -10,
+   "from_s": 0.436,
+   "to_s": 1.151,
+   "mark_s": 0.451,
+   "pitch_semitones": -1,
+   "lpf_hz": 4600,
+   "fade_in_ms": 15,
+   "fade_out_ms": 350,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -22,
+ "weight": "medium"
+}

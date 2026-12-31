@@ -45,28 +45,21 @@ with the faster recipe (2026-12-14). What is implemented:
   ([ADR 0126](../decisions/0126-data-driven-bot-priorities.md)), with a new
   `OnBeat` condition (the rule's spell would land on the beat), and a proof
   against the Necromancer in 1v1 and 2v2. The class is playable.
-- **Looks and clips** (step e): every ability draws a look of its own in
-  [`assets/data/visuals/tidesinger.toml`](../../assets/data/visuals/tidesinger.toml) (its
-  Tidesinger section, [ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md)),
-  in the sea's deep blue-green and foam white with pearl highlights (glows
-  `cerulean-1`, `stone-1`, `teal-1` under `night-12`, `stone-7`, `teal-5`
-  or `arcane-6` cores; never the Riftcaller's sky or the Necromancer's
-  teal glows). **Peels read as water moving:** Spindrift Ring sweeps a
-  foam ring round her, and Rolling Breaker, Dragging Eddy's pull, Drawn
-  Ashore and Wavecrest Glide leave a ribbon behind each unit moved;
-  Dragging Eddy turns a whirlpool glyph in its circle; Floodtide Canticle
-  turns a column of water about her while she sings. **Cast footprints:**
-  while Brimwater or Rolling Breaker is cast, its 8 m ring or 18 m strip
-  lies on the ground in the side's colour, as a telegraph
-  ([ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md)'s
-  amendment, for any class). **The beat:** a ring of pearl droplets lies
-  under her while her beat is open, for every viewer (the registry's new
-  `[tempo]`, [ADR 0108](../decisions/0108-resource-systems.md)'s
-  amendment). **Cadence's bar** is cerulean (`cerulean-1`) and marks 10,
-  the least Cadence any spell costs (Saltmouth), lit once Cadence reaches
-  it. Every spell plays the Cast clip but Wavecrest Glide, Flowing Stride
-  and Sink Beneath (no clip). The Tidesinger holds her bell staff. Pending human
-  review.
+- **Looks and clips** (step e, redone 2026-12-30): every ability and the open
+  beat draw a look of their own in `assets/data/visuals/tidesinger/`
+  ([ADR 0225](../decisions/0225-sea-water.md)); see [Looks](#looks). While
+  Brimwater or Rolling Breaker is cast, its 8 m ring or 18 m strip lies on the
+  ground in the side's colour
+  ([ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md)). The beat is
+  drawn for every viewer (`[tempo]`,
+  [ADR 0108](../decisions/0108-resource-systems.md)). Cadence's bar is
+  cerulean (`cerulean-1`) and marks 10, the least any spell costs (Saltmouth).
+  Every spell plays the Cast clip but Wavecrest Glide, Flowing Stride and Sink
+  Beneath (no clip). The Tidesinger holds a bell staff. Accepted 2026-12-31.
+- **Sounds** (2026-12-30): every ability, planned in
+  `scripts/audio/plans/tidesinger.toml`
+  ([ADR 0135](../decisions/0135-game-audio.md)). Chosen by measurement,
+  accepted by the user 2026-12-31.
 - **Tooltips and guide** (step f): every tooltip is a template filled from
   the data, its numbers included (seven placeholders added for a zone's
   lingering slow, pull and dispel, a broken shield's speed, and a
@@ -87,8 +80,8 @@ with the faster recipe (2026-12-14). What is implemented:
   Tidesinger icons); Hollow of the Wave was remade once. Pending human
   review.
 
-Not built: the Tidesinger's own clips, a beat tell on the page, a water
-surface for Sink Beneath, and a held item (see Open questions).
+Not built: the Tidesinger's own clips and a beat tell on the page (see Open
+questions).
 
 **Numbers:** the amounts below are the design intent, written as
 percentages of the 30,000 reference pool. The source of every number in
@@ -99,6 +92,84 @@ breaks in [`combat.toml`](../../assets/data/combat.toml)): tune there, not
 here. The data matches this file as of 2026-12-14, with the differences
 listed under Open questions; where they ever differ, the data is what
 plays.
+
+## Looks
+
+Real sea water: heavy, cold, black-green in its depth and dirty white where it
+breaks, with silt, salt and shell in it, and runoff that drains away over the
+stones. No clean blue light, no jelly, no bubble round a body. The song shows
+in what it does to water: drops jump, fog thickens, a drowned bell comes down.
+What helps rises from the floor and runs down the skin; what harms comes from
+the side or from above and stays as salt. Water that heals is
+lighter and has more foam than water that harms; none of it glows. What lasts
+on a body is open: no closed band of water stands round anybody.
+
+| File | Looks |
+|---|---|
+| `water.toml` | Mounting Swell, Sunken Bell, Rolling Breaker, Dragging Eddy |
+| `heals.toml` | Lilting Rill, Brimwater, Floodtide Canticle, Drawn Ashore, Freshet |
+| `walls.toml` | Breakwater Veil, Hollow of the Wave |
+| `song.toml` | Saltlash, Drowned Note, Shoalsleep Air, Saltmouth, Spindrift Ring |
+| `body.toml` | Sink Beneath, Nacre Mantle, Wavecrest Glide, Flowing Stride, Clearwater Rinse, Clearing Refrain, the open beat |
+
+| Ability | Outline | Matter | Size | Beats |
+|---|---|---|---|---|
+| Lilting Rill | runs of water on the body | thin foamy water | the skin and clothes | a low wave laps at one foot at each beat; runs climb the skin; let go |
+| Mounting Swell | swell to chest | dark water, foam | 1.6 m wide | stands up round the singer's feet; lifts round the ally, falls; drains |
+| Brimwater | mound over the feet | welling water | 8 m circle | the circle fills; wells up over the feet of each one healed; seeps away |
+| Floodtide Canticle | low swells to each ally | rolling water, foam | knee high | water wells up under the singer; at each pulse a swell runs from the singer to each ally and laps up on that side; sinks |
+| Breakwater Veil | two waves standing, gaps between | heavy water, foam | thigh high | slam up; stand on two sides, drops running off the body; fall outward |
+| Drawn Ashore | wave behind ally | one wide breaker | 2.6 m wide | rears on one side; carries the ally in; breaks low and drains |
+| Saltlash | thrown wet rope | brine, then salt | 3 to 4 m long | cracks out; bursts on the chest; salt dries white on the legs, to the hips, while slowed |
+| Drowned Note | drops along line | jumping drops, foam | knee high | drops jump in a line to the enemy; the water bursts at the feet, foam out of the throat; gone |
+| Sunken Bell | bell over head | verdigris, sea water | 1 m bell | drops; hangs and pours while stunned; lifts off |
+| Shoalsleep Air | fog at knees, shoulders | sea fog, slow water | 1.5 m wide | gathers; lies low and slow while they sleep; blows off |
+| Saltmouth | white head | crust of salt | face, throat, shoulders | grows on; stays while silenced; crumbles |
+| Dragging Eddy | wheel of furrows | foam, grit | 7 m circle | breaks open; turns inward; goes down the middle with a spout |
+| Spindrift Ring | wall of spray | spray, foam | out to 8 m | leaps up; tears outward as mist; breaks on each victim |
+| Rolling Breaker | one level wave | tons of water | 4 m wide | rears; runs the strip; breaks on the first body |
+| Sink Beneath | dark figure, ragged pool | deep still water | 2.5 m pool | goes under; stands dark in the pool; comes up |
+| Nacre Mantle | overlapping shells | old mother-of-pearl, silt | chest, back, shoulders, upper arms | close over the body; stay; break loose and fall |
+| Freshet | wave heaving up one side | spring water, spray | waist to chest | heaves up, a lesser one opposite; thrown off the body, gone to spray; wet stones |
+| Wavecrest Glide | crest under feet | small breaker | 2 m wide | picks up; carries; collapses at the stop |
+| Flowing Stride | wet footprints, spray behind | fast shallow water | feet, wake | breaks loose; prints and spray thrown back; lets go |
+| Clearwater Rinse | bucket from above | one sheet of water | head to floor | drops; washes down; dirt runs off |
+| Clearing Refrain | rods of rain | hard short rain | 1.5 m each | falls on each one it cleansed; wets the floor; stops |
+| Hollow of the Wave | wave over head | one standing breaker | 2.5 m high | rears at the ally's left; hangs; falls |
+| The open beat | wet jumping stones | film of water | under the feet | as long as the beat is open |
+
+The controls are told apart by where they sit: a stun has the bell over the
+head and a body stopped dead, sleep has fog at the knees and off the shoulders,
+silence a white head, a slow white legs (Saltlash) or water at the shins
+(Dragging Eddy).
+
+The water is a paint of its own on shapes made in code
+([ADR 0225](../decisions/0225-sea-water.md)). Nothing turns with the camera
+([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)).
+
+What they cost, timed on 2026-12-30 with `arena-proclab --vfx-lab
+sundering-lance --bench` (1920x1080, through WSL's OpenGL) with scenes of this
+class added for it and not kept. All six fighters cast the spell at once,
+every 7 s. Milliseconds a frame more than with nobody casting, the mean over
+the 7 s, one run each while other work ran on the computer (differences of
+0.3 or less are noise):
+
+| Six at once | Game's own work | Renderer | Card |
+|---|---|---|---|
+| Dragging Eddy | -0.1, now 0.2 | 0.2, now 0.1 | 0.4, now 0.9 |
+| Hollow of the Wave | 0.2, now 0.3 | 0.2, now 0.1 | 0.2, now 0.2 |
+| Breakwater Veil | 0.1, now 0.3 | 0.1, now 0.1 | 0.2, now 0.1 |
+| Nacre Mantle | now 0.3 | now 0.1 | now 0.1 |
+| Floodtide Canticle | 0.4, now 0.2 | 0.6, now 0.1 | 0.4, now 0.1 |
+| Rolling Breaker | 0.2, now 0.1 | 0.3, now -0.1 | 0.1, now 0.2 |
+| Spindrift Ring | 0.1, now 0.1 | 0.1, now 0.0 | 0.1, now 0.1 |
+
+The shapes are bent on the processor each frame. The first version of the
+water took 2.1 for six eddies: it worked out each face's distance again at
+every comparison while sorting them from far to near. It now sorts in 128
+steps and does not sort lying water. Breakwater Veil lost its wet skin, which
+drew the body a second time (1.3 for the renderer) and was hardly seen. One
+Hollow of the Wave adds 0.1, 0.1 and 0.1. The browser was not timed.
 
 ## Identity
 

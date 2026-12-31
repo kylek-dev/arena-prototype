@@ -1,0 +1,110 @@
+{
+ "spell": "requiem_spike.charge",
+ "kind": "cast",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 2033,
+ "fade_out_ms": 20,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "drone: the vault opens",
+   "path": "sonniss/drone.wav",
+   "offset_ms": 0,
+   "gain_db": -5,
+   "waive": {
+    "mud": "the floor under the voices"
+   },
+   "from_s": 20,
+   "to_s": 22.4,
+   "pitch_semitones": -12,
+   "lpf_hz": 500,
+   "swell_db": 14,
+   "fade_in_ms": 600,
+   "fade_out_ms": 10
+  },
+  {
+   "slot": "body",
+   "job": "the dead breathe in together",
+   "path": "generated/necromancer-layers/dead-inhale-2.mp3",
+   "offset_ms": 2033,
+   "gain_db": 0,
+   "waive": {
+    "mud": "the floor and the voices"
+   },
+   "from_s": 0.1,
+   "to_s": 1.6,
+   "mark_s": 1.6,
+   "pitch_semitones": -4,
+   "lpf_hz": 5500,
+   "swell_db": 16,
+   "fade_in_ms": 300,
+   "fade_out_ms": 10,
+   "room_db": -7
+  },
+  {
+   "slot": "body",
+   "job": "a lower crowd under them",
+   "path": "generated/necromancer-layers/dead-inhale-1.mp3",
+   "offset_ms": 2033,
+   "gain_db": -4,
+   "from_s": 0,
+   "to_s": 1.2,
+   "mark_s": 1.2,
+   "pitch_semitones": -10,
+   "lpf_hz": 2500,
+   "swell_db": 18,
+   "fade_in_ms": 400,
+   "fade_out_ms": 10,
+   "room_db": -6,
+   "waive": {
+    "mud": "the same breath two octaves of men deep, by intent"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "bones gather, far down",
+   "path": "generated/necromancer-layers/bone-gather-1.mp3",
+   "offset_ms": 1950,
+   "gain_db": -12,
+   "from_s": 0.9,
+   "to_s": 2.7,
+   "mark_s": 2.53,
+   "pitch_semitones": -7,
+   "lpf_hz": 3600,
+   "swell_db": 14,
+   "fade_in_ms": 300,
+   "fade_out_ms": 60,
+   "room_db": -3,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "iron groaning",
+   "path": "generated/necromancer-layers/iron-strain-1.mp3",
+   "offset_ms": 1960,
+   "gain_db": -9,
+   "from_s": 0.8,
+   "to_s": 2.4,
+   "mark_s": 2.25,
+   "pitch_semitones": -11,
+   "lpf_hz": 2300,
+   "swell_db": 12,
+   "fade_in_ms": 400,
+   "fade_out_ms": 60,
+   "room_db": -6,
+   "waive": {
+    "mud": "iron among the voices, by intent",
+    "held_tone": "approved by the user as it sounds, before the rule on wind instruments"
+   }
+  }
+ ],
+ "game_level_db": -25,
+ "weight": "small"
+}

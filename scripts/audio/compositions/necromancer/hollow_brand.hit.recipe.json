@@ -1,0 +1,84 @@
+{
+ "spell": "hollow_brand.hit",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1100,
+ "fade_out_ms": 300,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the breast is knocked in, hollow",
+   "path": "generated/necromancer-layers/knock-skull-2.mp3",
+   "offset_ms": 5,
+   "gain_db": -1,
+   "from_s": 0.017,
+   "to_s": 0.382,
+   "mark_s": 0.032,
+   "pitch_semitones": -4,
+   "lpf_hz": 5000,
+   "fade_out_ms": 180,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "it crumples like dry wood",
+   "path": "generated/necromancer-layers/husk-crush-1.mp3",
+   "offset_ms": 50,
+   "gain_db": -10,
+   "from_s": 0.541,
+   "to_s": 1.006,
+   "mark_s": 0.556,
+   "pitch_semitones": -9,
+   "lpf_hz": 2600,
+   "fade_in_ms": 12,
+   "fade_out_ms": 200,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "soot falls in the hole",
+   "path": "generated/necromancer-layers/dust-puff-3.mp3",
+   "offset_ms": 130,
+   "gain_db": -9,
+   "from_s": 0.187,
+   "to_s": 0.652,
+   "mark_s": 0.202,
+   "pitch_semitones": -9,
+   "lpf_hz": 2500,
+   "fade_in_ms": 30,
+   "fade_out_ms": 250,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "and trickles on",
+   "path": "generated/necromancer-layers/ash-fall-3.mp3",
+   "offset_ms": 380,
+   "gain_db": -10,
+   "from_s": 0.326,
+   "to_s": 0.941,
+   "mark_s": 0.341,
+   "pitch_semitones": -1,
+   "lpf_hz": 5000,
+   "fade_in_ms": 20,
+   "fade_out_ms": 350,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -26.5,
+ "weight": "small"
+}

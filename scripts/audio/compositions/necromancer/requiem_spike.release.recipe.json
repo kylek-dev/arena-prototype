@@ -1,0 +1,64 @@
+{
+ "spell": "requiem_spike.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 850,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "sub",
+   "job": "the vault lets go",
+   "path": "generated/necromancer-layers/rib-breach-2.mp3",
+   "offset_ms": 20,
+   "gain_db": -6,
+   "from_s": 0.08,
+   "to_s": 0.5,
+   "mark_s": 0.13,
+   "pitch_semitones": -6,
+   "lpf_hz": 220,
+   "fade_in_ms": 10,
+   "fade_out_ms": 200
+  },
+  {
+   "slot": "body",
+   "job": "grave dust torn along behind it",
+   "path": "generated/necromancer-layers/dust-puff-1.mp3",
+   "offset_ms": 240,
+   "gain_db": -3,
+   "from_s": 0.13,
+   "to_s": 0.6,
+   "mark_s": 0.26,
+   "pitch_semitones": -8,
+   "hpf_hz": 120,
+   "lpf_hz": 2300,
+   "fade_in_ms": 130,
+   "fade_out_ms": 300,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "the mass going by, torn cloth on it",
+   "path": "generated/necromancer-layers/nail-flight-2.mp3",
+   "offset_ms": 200,
+   "gain_db": 0,
+   "from_s": 0.2,
+   "to_s": 1.1,
+   "mark_s": 0.37,
+   "pitch_semitones": -6,
+   "lpf_hz": 8000,
+   "fade_in_ms": 110,
+   "fade_out_ms": 250,
+   "room_db": -12,
+   "waive": {
+    "mud": "one mass and the dust in it"
+   }
+  }
+ ],
+ "game_level_db": -24,
+ "weight": "medium"
+}

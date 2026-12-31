@@ -63,6 +63,7 @@ mod prism;
 mod props;
 mod proving;
 mod publish;
+mod quick_shading;
 mod relay_thread;
 mod render_counts;
 mod scene_setup;
@@ -91,6 +92,7 @@ mod test_rounds;
 #[cfg(test)]
 mod tests;
 mod textures;
+mod unit_body;
 mod vapour;
 mod venue;
 pub mod vfx_lab;
@@ -193,6 +195,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<appearance::Desired>()
         .init_resource::<appearance::Preview>()
         .init_resource::<stature::Statures>()
+        .init_resource::<unit_body::UnitModels>()
         .init_resource::<spell_vfx::palms::Palms>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
@@ -225,6 +228,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         ))
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
+        .add_plugins(quick_shading::QuickShadingPlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)

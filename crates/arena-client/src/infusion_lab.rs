@@ -203,6 +203,7 @@ pub(crate) fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroup
         spell_vfx::fx::FxPlugin,
         weapon_glow::WeaponGlowPlugin,
         crate::character_light::CharacterLightPlugin,
+        crate::quick_shading::QuickShadingPlugin,
         field_of_view::FieldOfViewPlugin,
         reload::ReloadPlugin::Lab,
     ))

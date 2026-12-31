@@ -9,7 +9,7 @@ use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellCondition, SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
-use crate::vfx_lab::{Entry, Staging, fight};
+use crate::vfx_lab::{Entry, Staging, fight, horde};
 use crate::{Orbit, Practice};
 
 /// Seconds after its seating that a loop whose cast raised a mirror sends
@@ -162,7 +162,7 @@ pub(crate) fn seat(
             *value = below.map_or(resource.max, |at| resource.max.min(at.saturating_sub(1)));
         }
     }
-    if !staging.fight {
+    if !staging.fight && staging.horde == 0 {
         // Low enough for a finisher that asks for a fifth (Decapitate); no
         // other blow may kill, which would clear what it found.
         let low = entry.spell.spell().conditions.iter().any(finisher);
@@ -294,6 +294,12 @@ pub(crate) fn seat(
             flare: None,
         }];
     }
+    if !staging.plain && !staging.silent() {
+        let near = summons_near(&fighters, entry.spell, (caster, struck));
+        fighters.extend(near);
+    }
+    let raised = horde::raise(&fighters, entry.class, staging.horde);
+    fighters.extend(raised);
     let mut facings = crate::spawn_facings(&fighters);
     if staging.silent() {
         // Along the cameras that go with it, and at the enemy.
@@ -313,7 +319,7 @@ pub(crate) fn seat(
     }
     match Arena::restore(fresh.arena.layout().clone(), 0, fighters, None) {
         Some(mut arena) => {
-            arena.set_auto_attacks(staging.fight);
+            arena.set_auto_attacks(staging.fight || staging.horde > 0);
             fresh.arena = arena;
         }
         None => warn!("the VFX lab could not place its round"),
@@ -333,6 +339,58 @@ pub(crate) fn seat(
         pitch: if apart_mm > 13_000 { 0.42 } else { start.pitch },
         ..start
     };
+}
+
+/// The caster's summons that `spell` spends, sends or finds beside its
+/// target: at the enemy's sides for one cast at it, else at the caster's.
+fn summons_near(
+    fighters: &[arena_sim::arena::Combatant],
+    spell: SpellId,
+    (caster, struck): (usize, usize),
+) -> Vec<arena_sim::arena::Combatant> {
+    let definition = spell.definition();
+    let spent = spell.spell().summons.map(|of| of.summon);
+    let burst = definition.area.and_then(|area| match area.shape {
+        Shape::Circle {
+            centre: Centre::Summon { kind, .. },
+            ..
+        } => Some(kind),
+        _ => None,
+    });
+    let sent = spell
+        .spell()
+        .leaves()
+        .iter()
+        .find_map(|effect| match effect {
+            SpellEffect::CommandSummons { summon, .. } => Some(*summon),
+            _ => None,
+        });
+    let Some(kind) = spent.or(burst).or(sent) else {
+        return Vec::new();
+    };
+    let at_enemy = definition.target == SpellTarget::Enemy;
+    let of = fighters[if at_enemy { struck } else { caster }].position;
+    let one = |owner: usize, x, z| {
+        let place = Position {
+            x: of.x + x,
+            z: of.z + z,
+        };
+        let class = fighters[owner].class;
+        arena_sim::arena::Combatant::summoned(kind, owner, class, (place, 0), 0)
+    };
+    // A place's parity is its team's: a fallen one of the other team's
+    // stands between the two.
+    let mut gone = one(struck, 0, 0);
+    gone.health = 0;
+    let mut near = vec![
+        one(caster, -1_500, 700),
+        gone.clone(),
+        one(caster, 1_600, 300),
+    ];
+    if caster % 2 != fighters.len() % 2 {
+        near.insert(0, gone);
+    }
+    near
 }
 
 /// Whether `condition` asks for a target low on health.
