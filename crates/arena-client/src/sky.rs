@@ -249,7 +249,7 @@ pub(crate) fn attach(
             make_cube(&mut image);
             held.release(&mut image, peaks.painting.id());
         }
-        if peaks.settled(&server) {
+        if sky.dusk.done && peaks.settled(&server) {
             // Without its mountains the hub has the dusk it is lit by.
             if peaks.failed(&server)
                 && let Some(dusk) = &sky.dusk.image

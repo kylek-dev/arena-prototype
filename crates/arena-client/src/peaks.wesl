@@ -149,12 +149,11 @@ fn noise(p: vec3<f32>) -> f32 {
 
 @fragment
 fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
+    // Every texture is read before the branch: WebGPU asks for it.
     let stone = textureSample(rock, rock_sampler, in.uv).rgb;
     let behind = painted(in.world);
-    var colour: vec3<f32>;
-    if in.uv.x < 0.0 {
-        colour = sea(in.world.xz);
-    } else {
+    var colour = sea(in.world.xz);
+    if in.uv.x >= 0.0 {
         // Mist climbs the spire's foot and drifts past it, until there is
         // only the fog the painting has there.
         let drift = vec3(peaks.drift.x, -0.4, peaks.drift.y) * globals.time;

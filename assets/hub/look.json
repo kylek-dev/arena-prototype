@@ -17,7 +17,7 @@
     "sunSpread": 8,
     "shafts": 0.16,
     "air": 0.05,
-    "airAbove": 0.03,
+    "airAbove": 0.01,
     "airLight": 3.0,
     "steps": [6, 24]
   },

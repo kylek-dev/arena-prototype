@@ -846,11 +846,13 @@ mod tests {
     /// Bevy draws no sky that is not viewed as a cube.
     #[test]
     fn a_cube_stays_one_as_it_is_sharpened() {
-        let mut sky = Image::default();
-        sky.texture_view_descriptor = Some(TextureViewDescriptor {
-            dimension: Some(TextureViewDimension::Cube),
+        let mut sky = Image {
+            texture_view_descriptor: Some(TextureViewDescriptor {
+                dimension: Some(TextureViewDimension::Cube),
+                ..default()
+            }),
             ..default()
-        });
+        };
         let mut wall = Image::default();
         for (image, dimension) in [
             (&mut sky, Some(TextureViewDimension::Cube)),
