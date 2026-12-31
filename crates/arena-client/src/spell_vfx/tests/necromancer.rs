@@ -87,11 +87,15 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
         });
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
         // A caster: every spell gestures; the scythe sweep strikes; the
-        // dash and the sprint play none (the run plays from the movement).
+        // dash and the sprint play none (the run plays from the movement), nor
+        // does the phylactery: its bearer stands still as it was, and a cast
+        // would freeze with an arm out through the bones.
         let clip = look.parts.clip;
         match id {
             "reapers_crescent" => assert_eq!(clip, Some(ClipName::Attack), "{id}"),
-            "ashen_flight" | "funeral_march" => assert_eq!(clip, None, "{id}"),
+            "ashen_flight" | "funeral_march" | "sealed_phylactery" => {
+                assert_eq!(clip, None, "{id}")
+            }
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }

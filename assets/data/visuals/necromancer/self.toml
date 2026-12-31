@@ -6,7 +6,6 @@
 [fx.sealed-phylactery]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
-clip = "cast"
 cast = { flash = ["nx-shut", "nx-shut-dust", "nx-knock", "nx-lit"], flash_ms = 700, shake = 0.12 }
 aura = { emit = ["nx-casket", "nx-smoke", "nx-tallow", "nx-wax"], still = true }
 aura_end = { emit = ["nx-burst", "nx-break", "nx-break-bits", "nx-break-dust", "nx-out"], duration_ms = 1000 }
