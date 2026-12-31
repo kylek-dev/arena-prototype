@@ -340,7 +340,7 @@ fn a_self_blow_or_an_area_blow_bursts_without_a_flight() {
         .iter()
         .copied()
         .find(|&s| {
-            s.spell().area.is_some() && {
+            s.spell().area.is_some() && s.spell().channel.is_none() && {
                 let parts = &registry().look(s).parts;
                 parts.projectile.is_some() && parts.impact.is_some()
             }
@@ -350,6 +350,19 @@ fn a_self_blow_or_an_area_blow_bursts_without_a_flight() {
     apply(&mut practice, vec![hit(0, 1, Source::Spell(area))]);
     assert!(practice.vfx.projectiles.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
+}
+
+/// A channel over an area sends each pulse from who channels it to everybody
+/// it reaches; on themselves it lands at once.
+#[test]
+fn the_pulses_of_a_channel_over_an_area_fly_to_each_it_reaches() {
+    let song = SpellId::named("floodtide_canticle");
+    assert!(song.spell().area.is_some() && song.spell().channel.is_some());
+    let mut practice = Practice::new(&arena_map::colosseum(), 1);
+    apply(&mut practice, vec![hit(0, 0, Source::Spell(song))]);
+    assert!(practice.vfx.projectiles.is_empty());
+    apply(&mut practice, vec![hit(0, 1, Source::Spell(song))]);
+    assert_eq!(practice.vfx.projectiles.len(), 1);
 }
 
 #[test]

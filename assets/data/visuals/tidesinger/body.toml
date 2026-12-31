@@ -9,7 +9,7 @@ tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
 cast = { flash = ["sea-sk-hand"], flash_ms = 300 }
 impact = { emit = ["sea-sk-in", "sea-sk-in-spray"], duration_ms = 900 }
 aura = { emit = ["sea-sk-pool", "sea-sk-over", "sea-sk-run"] }
-aura_end = { emit = ["sea-sk-off", "sea-sk-off-crown", "sea-sk-off-pool", "sea-sk-off-spray"], duration_ms = 1000 }
+aura_end = { emit = ["sea-sk-off", "sea-sk-off-burst", "sea-sk-off-pool", "sea-sk-off-spray"], duration_ms = 1000 }
 skin = { regions = ["body", "head", "armor", "helmet"], pattern = "plain", color = "teal-1", deep = "obsidian-1", edge = "teal-5", cover = 1.0, opacity = 1.0, gloss = 1.0, glow = 0.15, scale = 14.0, from = "feet", spread_ms = 350, fade_ms = 450 }
 
 [emitters.sea-sk-hand]
@@ -37,7 +37,7 @@ at = "chest"
 # She drops into it.
 [emitters.sea-sk-in]
 kind = "mesh"
-mesh = "crown"
+mesh = "lee"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -46,9 +46,9 @@ hot = "stone-7"
 lip = 0.8
 at = "feet"
 life = [0.6, 0.6]
-size = [0.6, 1.0, 1.5]
-scale = [1, 0.8, 1]
-dissolve = [0, 0.2, 0.9]
+size = [0.6, 1.1, 1.5]
+scale = [1, 0.7, 1]
+dissolve = [0, 0.1, 0.9]
 
 [emitters.sea-sk-in-spray]
 kind = "particles"
@@ -73,20 +73,19 @@ at = "feet"
 # The pool, black in its middle, and what runs down her into it.
 [emitters.sea-sk-pool]
 kind = "mesh"
-mesh = "eddy"
+mesh = "pool"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
 color = ["teal-1"]
 hot = "stone-7"
-lip = 0.6
+lip = 0.75
 at = "feet"
 life = [2.0, 2.0]
-size = [1.35]
-scale = [1, 0.9, 1]
-turn = 0.14
-noise_scale = 1.0
-dissolve = [0.24]
+size = [1.3, 1.38, 1.3]
+scale = [1.1, 1, 0.9]
+noise_scale = 1.7
+dissolve = [0.2, 0.27, 0.2]
 
 [emitters.sea-sk-over]
 kind = "mesh"
@@ -149,9 +148,9 @@ hot = "teal-2"
 alpha = [1, 1, 0]
 at = "chest"
 
-[emitters.sea-sk-off-crown]
+[emitters.sea-sk-off-burst]
 kind = "mesh"
-mesh = "crown"
+mesh = "lee"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -161,9 +160,9 @@ lip = 0.9
 at = "feet"
 delay_ms = 100
 life = [0.6, 0.6]
-size = [0.6, 1.1, 1.6]
+size = [0.6, 1.1, 1.5]
 scale = [1, 0.55, 1]
-dissolve = [0, 0.25, 0.95]
+dissolve = [0, 0.2, 0.95]
 
 [emitters.sea-sk-off-pool]
 kind = "mesh"
@@ -211,7 +210,7 @@ clip = "cast"
 cast = { flash = ["sea-nm-silt"], flash_ms = 300 }
 aura = { emit = ["sea-nm-run"] }
 aura_end = { emit = ["sea-nm-fall", "sea-nm-dust"], duration_ms = 900 }
-skin = { regions = ["chest", "abdomen", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "crust", color = "night-12", deep = "arcane-6", edge = "teal-5", cover = 1.0, scale = 9.0, gloss = 0.7, dust = 0.35, glow = 0.3, pulse = [0.3, 0.4], lift = 0.008, from = "chest", spread_ms = 450, fade_ms = 500 }
+skin = { regions = ["chest", "abdomen", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "shell", color = "stone-7", deep = "obsidian-2", edge = "teal-5", cover = 1.0, opacity = 1.0, scale = 3.6, gloss = 0.5, dust = 0.0, glow = 0.0, pulse = [0.3, 0.4], lift = 0.008, from = "chest", spread_ms = 450, fade_ms = 500 }
 
 # Silt and chips drawn in.
 [emitters.sea-nm-silt]
@@ -308,19 +307,20 @@ trail = { emit = ["sea-wg-crest", "sea-wg-crest-spray", "sea-wg-run", "sea-wg-cr
 # It lifts where she stood.
 [emitters.sea-wg-lift]
 kind = "mesh"
-mesh = "crown"
+mesh = "lee"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
 color = ["teal-1"]
 hot = "stone-7"
 lip = 0.9
+phase = 0.5
 at = "feet"
 pin = true
 life = [0.6, 0.6]
-size = [0.5, 0.9, 1.4]
+size = [0.5, 0.9, 1.3]
 scale = [1, 0.8, 1]
-dissolve = [0, 0.2, 0.95]
+dissolve = [0, 0.15, 0.95]
 
 [emitters.sea-wg-lift-spray]
 kind = "particles"
@@ -345,7 +345,7 @@ pin = true
 
 [emitters.sea-wg-stop]
 kind = "mesh"
-mesh = "crown"
+mesh = "breaker"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
@@ -353,11 +353,14 @@ color = ["teal-1"]
 hot = "stone-7"
 lip = 1.0
 at = "feet"
+offset = [0, -0.05, 0.3]
+direction = "forward"
+speed = [2.6, 2.6]
 delay_ms = 400
-life = [0.65, 0.65]
-size = [0.6, 1.1, 1.7]
-scale = [1, 0.7, 1]
-dissolve = [0, 0.2, 0.95]
+life = [0.6, 0.6]
+size = [1.0, 1.1, 1.2]
+scale = [2.0, 0.55, 1.2]
+dissolve = [0.05, 0.2, 0.95]
 
 [emitters.sea-wg-stop-spray]
 kind = "particles"
@@ -471,41 +474,43 @@ alpha = [1, 1, 0]
 rate = 50
 offset = [0, 0.3, -0.2]
 
-# Flowing Stride: shallow water runs with her feet. It splashes up her shins
-# at each step and lies behind her for a moment.
+# Flowing Stride: her feet run in water. Every step throws a sheet of spray
+# back from the heel and leaves a wet print; nothing goes round her.
 [fx.flowing-stride]
 role = "mobility"
 tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
 cast = { flash = ["sea-fs-wash", "sea-fs-wash-spray"], flash_ms = 400 }
-aura = { emit = ["sea-fs-ankles", "sea-fs-wake", "sea-fs-splash", "sea-fs-mist", "sea-fs-wet"] }
+aura = { emit = ["sea-fs-print", "sea-fs-heel", "sea-fs-heel-drops", "sea-fs-heel-mist"] }
 aura_end = { emit = ["sea-fs-out"], duration_ms = 700 }
 skin = { regions = ["calves", "shins", "feet", "knees"], pattern = "plain", color = "teal-1", deep = "teal-1", edge = "stone-7", opacity = 0.6, gloss = 1.0, glow = 0.0, from = "feet", spread_ms = 200, fade_ms = 600 }
 
 # What held her is washed off.
 [emitters.sea-fs-wash]
 kind = "mesh"
-mesh = "crown"
+mesh = "lee"
 sprite = "noise"
 blend = "alpha"
 paint = "water"
 color = ["teal-1"]
-hot = "stone-7"
+hot = "stone-6"
 lip = 0.9
+brightness = [2.3]
+phase = 0.5
 at = "feet"
 life = [0.4, 0.4]
-size = [0.35, 0.6, 0.9]
+size = [0.35, 0.7, 0.95]
 scale = [1, 0.7, 1]
-dissolve = [0, 0.2, 0.95]
+dissolve = [0, 0.1, 0.9]
 
 [emitters.sea-fs-wash-spray]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-burst = 10
-shape = "ring"
+burst = 12
+shape = "disc"
 radius = 0.3
-direction = "out"
-cone = 50
+direction = "up"
+cone = 60
 life = [0.3, 0.7]
 speed = [1, 2.6]
 gravity = 6.0
@@ -517,101 +522,90 @@ color = ["stone-7", "stone-7", "stone-6"]
 alpha = [0.0, 0.5, 0.22, 0.0]
 at = "feet"
 
-# Water at the ankles, and what it throws up behind.
-[emitters.sea-fs-ankles]
-kind = "mesh"
-mesh = "crown"
-sprite = "noise"
-blend = "alpha"
-paint = "water"
-color = ["teal-1"]
-hot = "stone-7"
-lip = 0.9
-at = "feet"
-life = [0.45, 0.45]
-size = [0.26, 0.36, 0.48]
-scale = [1, 0.85, 1]
-turn = 0.7
-alpha = [0.7, 1.0, 0.9]
-dissolve = [0.05, 0.15, 0.6]
-
-[emitters.sea-fs-wake]
-kind = "mesh"
-mesh = "pool"
-sprite = "noise"
-blend = "alpha"
-paint = "water"
-color = ["teal-1"]
-hot = "stone-7"
-lip = 0.8
-at = "feet"
-offset = [0, 0, -0.55]
-life = [0.8, 0.8]
-size = [0.75, 0.85, 0.75]
-scale = [0.8, 1, 1.7]
-alpha = [0.9]
-dissolve = [0.15, 0.25, 0.15]
-noise_scale = 2.0
-
-[emitters.sea-fs-splash]
-kind = "particles"
-sprite = "fleck"
-blend = "alpha"
-shape = "sphere"
-radius = 0.2
-direction = "up"
-cone = 45
-life = [0.25, 0.45]
-speed = [0.8, 2.2]
-gravity = 9.8
-drag = 0.6
-spin = [-3, 3]
-size = [0.18, 0.12]
-size_jitter = 0.5
-color = ["stone-7"]
-hot = "teal-2"
-alpha = [1, 1, 0]
-at = "feet"
-rate = 34
-offset = [0, 0.08, 0]
-
-[emitters.sea-fs-mist]
-kind = "particles"
-sprite = "smoke-puff"
-blend = "alpha"
-shape = "sphere"
-radius = 0.2
-direction = "up"
-cone = 60
-life = [0.3, 0.7]
-speed = [0.3, 1.0]
-gravity = 6.0
-drag = 2.0
-spin = [-1.2, 1.2]
-size = [0.1, 0.26, 0.36]
-size_jitter = 0.5
-color = ["stone-7", "stone-7", "stone-6"]
-alpha = [0, 0.8, 0.35, 0]
-at = "feet"
-rate = 32
-offset = [0, 0.1, 0]
-
-[emitters.sea-fs-wet]
+# Wet prints, and what the heels throw back.
+[emitters.sea-fs-print]
 kind = "particles"
 sprite = "pour"
 blend = "alpha"
 at = "feet"
 align = "ground"
-rate = 7
+rate = 9
 shape = "disc"
-radius = 0.12
+radius = 0.16
 direction = "up"
-life = [0.6, 0.9]
+life = [1.0, 1.5]
 speed = [0, 0]
-size = [0.4, 0.65]
+size = [0.46, 0.55, 0.58]
+size_jitter = 0.3
 color = ["teal-1"]
-hot = "stone-6"
-alpha = [0.8, 0.6, 0]
+hot = "stone-7"
+alpha = [1, 0.9, 0]
+
+[emitters.sea-fs-heel]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "sphere"
+radius = 0.14
+direction = "back"
+cone = 32
+life = [0.35, 0.6]
+speed = [1.2, 3.4]
+gravity = 6
+drag = 0.6
+spin = [-3, 3]
+size = [0.28, 0.18]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "feet"
+rate = 80
+offset = [0, 0.08, -0.12]
+
+[emitters.sea-fs-heel-drops]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "sphere"
+radius = 0.14
+direction = "back"
+cone = 38
+life = [0.25, 0.5]
+speed = [2.0, 5.0]
+gravity = 7
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.18, 0.1]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+rate = 80
+offset = [0, 0.12, -0.12]
+
+[emitters.sea-fs-heel-mist]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.16
+direction = "back"
+cone = 40
+life = [0.3, 0.7]
+speed = [0.8, 2.4]
+gravity = 1.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.16, 0.4, 0.6]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0, 0.95, 0.45, 0]
+at = "feet"
+rate = 60
+offset = [0, 0.12, -0.15]
 
 # It runs out.
 [emitters.sea-fs-out]

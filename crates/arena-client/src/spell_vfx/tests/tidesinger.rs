@@ -192,10 +192,24 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
     let impact = |id: &str| all(&file, &fx(id).impact.unwrap().emit);
     let aura = |id: &str| all(&file, &fx(id).aura.unwrap().emit);
     let has = |list: &[fx_data::EmitterFile], mesh| list.iter().any(|e| water(e, mesh));
-    // The heals raise water round the ally, and wash down the skin: none
-    // leaves a wound.
-    for id in ["mounting_swell", "floodtide_canticle"] {
-        assert!(has(&impact(id), Shape::Crown), "{id}");
+    // The heals raise water by the ally, and wash down the skin: none
+    // leaves a wound. Each has a shape of its own.
+    assert!(has(&impact("mounting_swell"), Shape::Crown));
+    assert!(has(&impact("brimwater"), Shape::Boil));
+    assert!(has(&impact("freshet"), Shape::Lee));
+    let rill = fx("lilting_rill").skin.unwrap();
+    assert_eq!(rill.pattern, fx_data::SkinPattern::Runs);
+    // The song's swells go out from the singer to each ally.
+    let song = fx("floodtide_canticle").projectile.unwrap();
+    assert!(has(&all(&file, &song.emit), Shape::Breaker));
+    // Nothing that lasts closes round a body (the slowed shins in the eddy
+    // aside).
+    for ability in looked().into_iter().filter(|a| a.id != "dragging_eddy") {
+        if let Some(worn) = fx(&ability.id).aura {
+            let worn = all(&file, &worn.emit);
+            assert!(!has(&worn, Shape::Crown) || ability.id == "sink_beneath");
+            assert!(!has(&worn, Shape::Eddy), "{}", ability.id);
+        }
     }
     for id in [
         "mounting_swell",
@@ -246,11 +260,11 @@ fn the_tidesingers_signature_looks_have_the_parts_its_kit_file_describes() {
         let named = format!("{:?}", skin.regions).to_lowercase();
         assert!(named.contains(region), "{id}: {named}");
     }
-    // The defences: shell, a ring wall, a wave over the head.
+    // The defences: shell, banks of water, a wave over the head.
     assert!(fx("nacre_mantle").skin.is_some());
-    assert!(has(&aura("breakwater_veil"), Shape::Crown));
+    assert!(has(&aura("breakwater_veil"), Shape::Lee));
     assert!(has(&aura("hollow_of_the_wave"), Shape::Curl));
-    assert!(has(&aura("sink_beneath"), Shape::Eddy) && fx("sink_beneath").skin.is_some());
+    assert!(has(&aura("sink_beneath"), Shape::Pool) && fx("sink_beneath").skin.is_some());
     // What lasts comes to an end that is seen.
     for ability in looked() {
         let look = fx(&ability.id);
