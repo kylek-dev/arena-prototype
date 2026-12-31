@@ -27,6 +27,10 @@ const DIAMOND_ASPECT: f32 = 0.38;
 /// Shortest projectile flight (s), so a point-blank one still shows.
 const MIN_FLIGHT: f32 = 0.04;
 
+/// How long (s) after a cast down a line was last drawn its release still goes
+/// that way.
+const AIM_KEPT: f32 = 0.5;
+
 /// The age (s) a burst may have on the frame its projectile arrives.
 pub(super) const LANDED: f32 = 0.02;
 
@@ -334,6 +338,12 @@ fn build_rest(
                 *charged = Some((ctx.palm.at, now));
             }
             ctx.progress = progress;
+            if let Some(along) = crate::ground_areas::aim(&practice.arena, actor, shows) {
+                ctx.forward = along;
+                if let Some(aim) = practice.vfx.aims.get_mut(actor) {
+                    *aim = Some((cast.spell, along, now));
+                }
+            }
             // Its line runs to the chest of the target, if that is shown, so
             // an emitter may gather there (`at = "to"`).
             if let Some(target) = cast.target.filter(|&target| target != actor)
@@ -450,6 +460,7 @@ fn build_rest(
 
     // Flashes: an instant cast's brief glow on the hand, fading.
     let charged = &practice.vfx.charged;
+    let aims = &practice.vfx.aims;
     practice.vfx.flashes.retain_mut(|flash| {
         let look = registry.look(flash.spell);
         let (Some(part), Some(unit)) = (look.parts.cast, drawn.at(flash.unit)) else {
@@ -469,6 +480,12 @@ fn build_rest(
             ctx.palm = *flash
                 .palm
                 .get_or_insert_with(|| let_go(charged, flash.unit, palm, now));
+            if let Some((spell, along, at)) = aims.get(flash.unit).copied().flatten()
+                && spell == flash.spell
+                && (0.0..AIM_KEPT).contains(&(now - flash.age - at))
+            {
+                ctx.forward = along;
+            }
             ctx.pin = Some(*flash.began.get_or_insert_with(|| ctx.place()));
             fx.run(
                 registry,

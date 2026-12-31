@@ -87,6 +87,7 @@ const PLAIN: f32 = 2.0;
 const SLAG: f32 = 3.0;
 const WOUND: f32 = 4.0;
 const BURN: f32 = 5.0;
+const RUNS: f32 = 6.0;
 
 @if(MORPH_TARGETS)
 fn morph_vertex(vertex_in: UncompressedVertex, instance_index: u32) -> UncompressedVertex {
@@ -915,6 +916,8 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     var sheen = 1.0;
     var rim_of = 0.0;
     var worn = 0.0;
+    var paint = vec3<f32>(0.0);
+    var painted = 0.0;
     if abs(pattern - CRUST) < 0.5 {
         // The cells warped, so plates run long and curved, not tiles.
         let warp = vec3<f32>(noise(q * 0.7 + vec3(3.1)), noise(q * 0.7 + vec3(9.4)), noise(q * 0.7 + vec3(5.8))) - 0.5;
@@ -1002,6 +1005,27 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
         thin = 0.5 * smoothstep(0.82, 1.0, c.id) * top * (1.0 - 0.6 * dome);
         sheen = mix(0.35, 1.0, top) * (1.0 - 0.6 * pit * pit_shows) * (1.0 + 0.8 * crest);
         rim_of = 1.0 - smoothstep(width, width + bevel * 1.5, d);
+    } else if abs(pattern - RUNS) < 0.5 {
+        // Water in thin runs, drawn long up the body and wandering, each
+        // swelling and thinning as more of it climbs.
+        let wander = 0.5 * noise(vec3<f32>(q.x * 0.6, q.y * 0.9 - t * 0.35, q.z * 0.6));
+        let n = noised(vec3<f32>(q.x + wander, q.y * 0.22 - t * 0.12, q.z + wander));
+        let along = noise(vec3<f32>(q.x * 0.5, q.y * 0.4 - t * 1.5, q.z * 0.5) + vec3(4.2));
+        let line = 1.0 - abs(n.x * 2.0 - 1.0);
+        let least = 1.0 - cover * (0.25 + 0.75 * along);
+        let blur = 0.03 + pixel * scale * 0.8;
+        solid = smoothstep(least - blur, least + blur, line);
+        let inner = smoothstep(least, 1.0, line);
+        height = 0.006 * inner;
+        slope = -sign(n.x - 0.5) * 2.0 * vec3<f32>(n.y, 0.22 * n.z, n.w) * scale
+            * 0.006 * smoothstep_slope(least, 1.0, line);
+        // Foam in flecks along its middle, more where it swells.
+        let foam = smoothstep(0.22, 0.45, noise(vec3<f32>(q.x * 1.5, q.y * 0.8 - t * 2.6, q.z * 1.5)) * (0.6 + 0.6 * along));
+        light = 0.25 + 0.75 * inner;
+        paint = skin.edge.rgb;
+        painted = foam * inner;
+        piece = along;
+        sheen = 1.0;
     } else if abs(pattern - VEINS) < 0.5 {
         let big = noised(q);
         let small = noised(q * 2.3 + vec3(7.1));
@@ -1091,11 +1115,12 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
     let fresh_hue = skin.edge.rgb * 0.45;
     // Worn edges pale toward steel, not toward a brighter red.
     let steel = vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.5))) + vec3<f32>(0.03);
-    let albedo = mix(
+    let bare = mix(
         mix(mix(skin.deep.rgb, skin.color.rgb, clamp(light, 0.0, 1.0)), steel, worn * 0.2),
         fresh_hue,
         fresh * 0.7,
     );
+    let albedo = mix(bare, paint, painted);
     // Metal takes its colour into what it reflects; the coat does not.
     let tint = mix(skin.color.rgb * 2.2, vec3<f32>(dot(skin.color.rgb, vec3<f32>(0.6))), 0.35) + vec3<f32>(0.05);
     // Dust fills the cracks, and is lighter than the floor in shade and sun.

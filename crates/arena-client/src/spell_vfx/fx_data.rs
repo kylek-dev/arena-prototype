@@ -382,6 +382,13 @@ pub(crate) enum Paint {
     Sprite,
     /// Streaks along it, torn open where it dissolves (`fx.wesl`'s `torn`).
     Torn,
+    /// Sea water (`fx.wesl`'s `water`, [`super::fx::sea`], ADR 0225): a dark
+    /// body lit by the sky, `lip` of it foam. On a mesh, or on a ribbon,
+    /// which is then a round rope of it.
+    Water,
+    /// Mother-of-pearl (`fx.wesl`'s `nacre`, [`super::fx::nacre`]): `color`
+    /// turning to a dull `hot` with the light, on the mesh `valves`.
+    Nacre,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -583,10 +590,27 @@ pub(crate) enum ShapeName {
     Casket,
     Crown,
     Mire,
+    // Water, and the bell it drowned, made by `super::fx::sea` and not in the
+    // file: a breaking wave 1 across and 1 high that rolls forward, water
+    // standing round a body, shallow water on the floor, water turning into a
+    // hole, a bell with its mouth down.
+    Breaker,
+    Splash,
+    Pool,
+    Eddy,
+    Bell,
+    Gouts,
+    Curl,
+    // Open round a body: streams that climb it, a bank before one side of it,
+    // a mound welling up, tongues breaking up off it.
+    Lee,
+    Boil,
+    // Shells over a body's upper half.
+    Valves,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 44] = [
+    pub(crate) const ALL: [Self; 54] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -631,6 +655,16 @@ impl ShapeName {
         Self::Casket,
         Self::Crown,
         Self::Mire,
+        Self::Breaker,
+        Self::Splash,
+        Self::Pool,
+        Self::Eddy,
+        Self::Bell,
+        Self::Gouts,
+        Self::Curl,
+        Self::Lee,
+        Self::Boil,
+        Self::Valves,
     ];
 
     /// Its mesh's name in the GLB.
@@ -680,6 +714,16 @@ impl ShapeName {
             Self::Casket => "casket",
             Self::Crown => "crown",
             Self::Mire => "mire",
+            Self::Breaker => "breaker",
+            Self::Splash => "splash",
+            Self::Pool => "pool",
+            Self::Eddy => "eddy",
+            Self::Bell => "bell",
+            Self::Gouts => "gouts",
+            Self::Curl => "curl",
+            Self::Lee => "lee",
+            Self::Boil => "boil",
+            Self::Valves => "valves",
         }
     }
 
@@ -1675,7 +1719,11 @@ pub(crate) fn check_emitter(
             ("wobble", e.wobble != 0.0),
             ("tail_dissolve", e.tail_dissolve != 0.0),
             ("arc", e.arc != 0.0),
-            ("paint", e.paint != Paint::Sprite),
+            (
+                "paint",
+                e.paint == Paint::Torn
+                    || (matches!(e.paint, Paint::Water | Paint::Nacre) && e.kind != Kind::Mesh),
+            ),
         ] {
             if set {
                 errors.push(format!(
@@ -1693,7 +1741,7 @@ pub(crate) fn check_emitter(
     } else {
         for (field, set) in [
             ("streaks", e.streaks != 1.0),
-            ("lip", e.lip != 0.0),
+            ("lip", e.lip != 0.0 && e.paint != Paint::Water),
             ("profile", e.profile != 0.0),
         ] {
             if set {
@@ -1702,6 +1750,13 @@ pub(crate) fn check_emitter(
                 ));
             }
         }
+    }
+    if matches!(e.paint, Paint::Water | Paint::Nacre)
+        && (e.blend != Blend::Alpha || e.edge != 0.0 || e.facet != 0.0)
+    {
+        errors.push(format!(
+            "{PATH}: `{at}`: `paint = \"water\"` or `\"nacre\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
+        ));
     }
     range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);
     range(errors, &format!("{at}.lip"), e.lip, 0.0, 1.0);
@@ -2419,6 +2474,9 @@ pub(crate) enum SkinPattern {
     /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
     /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
     Burn,
+    /// Thin runs of water climbing the body, a beat apart: `color` with foam
+    /// (`edge`) along them. `cover` is how much of it they take.
+    Runs,
 }
 
 impl SkinPattern {
@@ -2431,6 +2489,7 @@ impl SkinPattern {
             Self::Slag => 3.0,
             Self::Wound => 4.0,
             Self::Burn => 5.0,
+            Self::Runs => 6.0,
         }
     }
 }
