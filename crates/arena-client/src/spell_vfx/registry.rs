@@ -166,17 +166,19 @@ pub(crate) struct ClassLook {
 
 /// A summoned unit's own looks (ADR 0110, 0127): each optional, each a
 /// look of `vfx` tinted by its own `tint` or else the unit's school.
-#[derive(Clone, Debug, Default, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct UnitLook {
+    /// The body it is drawn with, instead of the plain figure (ADR 0230).
+    #[serde(default)]
+    pub model: Option<UnitModel>,
     /// The look of each of its swings (a Ghoul's claw).
     #[serde(default)]
     pub swing: Option<String>,
     /// The burst drawn on it as it rises (its `impact`).
     #[serde(default)]
     pub rise: Option<String>,
-    /// Motes circling it for as long as it stands (its `aura`): its mark
-    /// until it has a model of its own.
+    /// What it wears or sheds for as long as it stands (its `aura`).
     #[serde(default)]
     pub body: Option<String>,
     /// A companion's orders (ADR 0111) on the units they mark, drawn for
@@ -198,6 +200,55 @@ pub(crate) struct UnitLook {
     /// The same while it harries.
     #[serde(default)]
     pub harry_sign: Option<String>,
+}
+
+/// The body of a summoned unit (`units.<kind>.model`, ADR 0230):
+/// `unit_body.rs` loads the file and plays its clips by name. `Idle`, `Run`
+/// and `Strike` must be there; the others play when they are: `Walk`,
+/// `Strike_2` (the other hand's), `Strike_3` and `Strike_4` (another way, with
+/// each hand), `Hit`, `Rise`, `Rise_2` (every other one's) and `Death`.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct UnitModel {
+    /// The model under the served assets, its front toward glTF's +Z.
+    pub file: String,
+    /// How large it is drawn: 1 is as it was made, in metres.
+    #[serde(default = "one")]
+    pub scale: f32,
+    /// How tall it stands as drawn (m): where its nameplate, its hover box
+    /// and the effects on it are.
+    pub height: f32,
+    /// The ground its walk and its run cover (m/s) at their own speed.
+    #[serde(default = "one")]
+    pub walk: f32,
+    pub run: f32,
+    /// Seconds into every strike at which the blow lands.
+    pub strike: f32,
+    /// The bones its gait needs: a blow struck on the run leaves them alone.
+    #[serde(default)]
+    pub legs: Vec<String>,
+}
+
+const fn one() -> f32 {
+    1.0
+}
+
+impl UnitModel {
+    /// What is wrong with it, if anything.
+    fn fault(&self) -> Option<&'static str> {
+        let within = |x: f32, low: f32, high: f32| x.is_finite() && x >= low && x <= high;
+        if !self.file.ends_with(".glb") {
+            Some("`file` is no .glb")
+        } else if !within(self.scale, 0.1, 10.0) || !within(self.height, 0.2, 6.0) {
+            Some("`scale` is 0.1 to 10 and `height` 0.2 to 6")
+        } else if !within(self.walk, 0.05, 20.0) || !within(self.run, 0.05, 20.0) {
+            Some("`walk` and `run` are 0.05 to 20")
+        } else if !within(self.strike, 0.0, 5.0) {
+            Some("`strike` is 0 to 5")
+        } else {
+            None
+        }
+    }
 }
 
 /// A ground anchor kind's look (ADR 0117, 0127): `look`, a look of `vfx`
@@ -254,6 +305,7 @@ struct ClassLooks {
 /// A unit's resolved looks.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct UnitLooks {
+    pub model: Option<UnitModel>,
     pub swing: Option<Look>,
     pub rise: Option<Look>,
     pub body: Option<Look>,
@@ -899,6 +951,7 @@ impl Registry {
                         .map(|id| look_of(&file, id, false, (&school.core, &school.glow)))
                 };
                 UnitLooks {
+                    model: entry.model.clone(),
                     swing: resolve(&entry.swing),
                     rise: resolve(&entry.rise),
                     body: resolve(&entry.body),
@@ -1071,6 +1124,11 @@ impl Registry {
     /// The looks of units of `kind`: none for a unit without an entry.
     pub(crate) fn unit(&self, kind: SummonId) -> Option<&UnitLooks> {
         self.units.get(kind.index())
+    }
+
+    /// The body units of `kind` are drawn with, if they have one of their own.
+    pub(crate) fn unit_model(&self, kind: SummonId) -> Option<&UnitModel> {
+        self.unit(kind)?.model.as_ref()
     }
 
     /// The look of anchors of `kind`: none for a kind without an entry.
@@ -1264,6 +1322,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                     .and_then(|m| m.more.as_ref())
                     .map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
+                look.aura.as_ref().map(|m| m.held.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
                 look.aura_end.as_ref().map(|m| m.emit.as_slice()),
                 look.ground_open.as_ref().map(|m| m.emit.as_slice()),
@@ -1441,10 +1500,17 @@ fn check(file: &File, data: &CombatData, errors: &mut Vec<String>) {
             continue;
         };
         let unit = &data.units()[index];
-        if entry.swing.is_none() && entry.rise.is_none() && entry.body.is_none() {
+        if entry.model.is_none()
+            && entry.swing.is_none()
+            && entry.rise.is_none()
+            && entry.body.is_none()
+        {
             errors.push(format!(
-                "{PATH}: `{at}` names none of `swing`, `rise` or `body`"
+                "{PATH}: `{at}` names none of `model`, `swing`, `rise` or `body`"
             ));
+        }
+        if let Some(fault) = entry.model.as_ref().and_then(UnitModel::fault) {
+            errors.push(format!("{PATH}: `{at}.model`: {fault}"));
         }
         if !file.schools.contains_key(&unit.school) {
             // Reported with the schools above.

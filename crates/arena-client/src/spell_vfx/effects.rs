@@ -240,6 +240,10 @@ pub(crate) struct Effects {
     pub(super) gestures: Vec<Option<Gesture>>,
     /// The tick of each actor's last weapon blow.
     pub(super) swung: Vec<Option<u64>>,
+    /// The tick each unit was last eaten by its owner's cast
+    /// (`on_despawned`), and whether it burst: its body goes quickly, or at
+    /// once (`unit_body`).
+    pub(super) eaten: Vec<Option<(u64, bool)>>,
     /// The blows (caster, target, spell) and flashes (caster, caster,
     /// spell) already drawn, by tick.
     pub(super) struck: Vec<Struck>,
@@ -302,6 +306,10 @@ pub(crate) struct Effects {
     /// palm's projectile leave from, since the gesture that follows a
     /// completed cast moves the hand at once.
     pub(super) charged: Vec<Option<([f32; 3], f32)>>,
+    /// The way each unit's cast down a line went as it was last drawn, and
+    /// when: what it lets go runs down the strip that was shown, wherever
+    /// its caster faces (Rolling Breaker).
+    pub(super) aims: Vec<Option<(SpellId, Vec3, f32)>>,
 }
 
 /// Where `actor`'s cast lets go of its palm, `palm` its palm now: where
@@ -401,6 +409,7 @@ impl Effects {
             swings: Vec::with_capacity(limits.swings),
             gestures: vec![None; crate::MAX_ACTORS],
             swung: vec![None; crate::MAX_ACTORS],
+            eaten: vec![None; crate::MAX_ACTORS],
             struck: Vec::with_capacity(limits.projectiles + limits.flashes),
             arrived: Vec::with_capacity(limits.projectiles),
             returning: Vec::with_capacity(limits.projectiles),
@@ -417,6 +426,7 @@ impl Effects {
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             charged: vec![None; crate::MAX_ACTORS],
+            aims: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
@@ -562,6 +572,12 @@ impl Effects {
         self.gestures.get(actor).copied().flatten()
     }
 
+    /// The tick `actor` was last eaten by its owner's cast, and whether it
+    /// burst.
+    pub(crate) fn eaten(&self, actor: usize) -> Option<(u64, bool)> {
+        self.eaten.get(actor).copied().flatten()
+    }
+
     /// The tick of `actor`'s last weapon blow that was seen.
     pub(crate) fn swung(&self, actor: usize) -> Option<u64> {
         self.swung.get(actor).copied().flatten()
@@ -595,6 +611,9 @@ impl Effects {
         }
         if let Some(charged) = self.charged.get_mut(actor) {
             *charged = None;
+        }
+        if let Some(aim) = self.aims.get_mut(actor) {
+            *aim = None;
         }
         if let Some(hold) = self.holds.get_mut(actor) {
             *hold = Hold::default();

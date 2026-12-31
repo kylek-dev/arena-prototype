@@ -1,0 +1,98 @@
+{
+ "spell": "weight_of_years.hit",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1400,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "clay slaps round the shins",
+   "path": "generated/necromancer-layers/mud-slap-1.mp3",
+   "offset_ms": 5,
+   "gain_db": -2,
+   "from_s": 0.032,
+   "to_s": 0.347,
+   "mark_s": 0.047,
+   "pitch_semitones": -6,
+   "lpf_hz": 4000,
+   "fade_out_ms": 160,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "it climbs, thick",
+   "path": "generated/necromancer-layers/mud-pull-1.mp3",
+   "offset_ms": 90,
+   "gain_db": 0,
+   "from_s": 0.216,
+   "to_s": 0.856,
+   "mark_s": 0.256,
+   "pitch_semitones": -4,
+   "lpf_hz": 4000,
+   "fade_in_ms": 20,
+   "fade_out_ms": 250,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the legs grow heavy",
+   "path": "sonniss/shuffle.wav",
+   "offset_ms": 20,
+   "gain_db": -6,
+   "from_s": 0.665,
+   "to_s": 1.18,
+   "mark_s": 0.68,
+   "pitch_semitones": -6,
+   "lpf_hz": 170,
+   "fade_in_ms": 10,
+   "fade_out_ms": 250
+  },
+  {
+   "slot": "body",
+   "job": "and sets hard",
+   "path": "generated/necromancer-layers/clay-crack-1.mp3",
+   "offset_ms": 520,
+   "gain_db": -6,
+   "from_s": 0.795,
+   "to_s": 1.31,
+   "mark_s": 0.81,
+   "pitch_semitones": -7,
+   "lpf_hz": 3400,
+   "fade_in_ms": 8,
+   "fade_out_ms": 250,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "crumbs fall",
+   "path": "generated/necromancer-layers/soil-soft-3.mp3",
+   "offset_ms": 820,
+   "gain_db": -13,
+   "from_s": 0.636,
+   "to_s": 1.151,
+   "mark_s": 0.651,
+   "pitch_semitones": -2,
+   "lpf_hz": 4500,
+   "fade_in_ms": 8,
+   "fade_out_ms": 300,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -26,
+ "weight": "small"
+}

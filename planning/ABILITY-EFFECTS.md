@@ -81,12 +81,17 @@ is what each drew before.
 
 ## Necromancer
 
+Built 2026-12-30 for all 21 abilities and the Ghoul (`assets/data/visuals/necromancer/`,
+[ADR 0226](../docs/decisions/0226-the-necromancers-grave-matter.md)); what each shows is the table in
+[docs/classes/necromancer.md](../docs/classes/necromancer.md#how-it-looks). Accepted 2026-12-31. "Draws today"
+below is how the four on this list began.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
-| Reaper's Crescent | 2,400 shadow around, raises a Ghoul beside each one hit | swept arc 90° | grave cold drawn out of the victims into the floor, where the servant claws up |
-| Choir of the Unburied | fear around, 3 s | swept arc 360° | faces and hands pressing out of the dark at each victim, no ring |
-| Ossuary Mantle | eats Ghouls to absorb damage for 12 s | trail | the eaten Ghouls' bones locking round the body, one breaking off per blow taken |
-| Ashen Flight | dashes 14 m, frees from controls | trail | the body falls to ash and gathers again; the broken control stays behind in it |
+| Reaper's Crescent | 2,400 shadow around, raises a Ghoul beside each one hit | swept arc 90° | **done**: the floor torn open ahead, dead hands and the servants coming up in it |
+| Choir of the Unburied | fear around, 3 s | swept arc 360° | **done**: one breath outward, then dead hands closed on each victim's head for as long as it flees |
+| Ossuary Mantle | eats Ghouls to absorb damage for 12 s | trail | **done**: the eaten Ghouls fall to soot, their bones lock on as armor. One breaking off per blow needs an event for an absorbed blow |
+| Ashen Flight | dashes 14 m, frees from controls | trail | **done**: the body falls to ash, goes over the floor as ash and gathers again |
 
 ## Nightblade
 
@@ -176,14 +181,16 @@ dust are small clouds. What each shows is unchanged; waits for the user's look.
 
 ## Tidesinger
 
-| Ability | Does | Draws today | Should show |
+Built 2026-12-30 with the class's other sixteen ([ADR 0225](../docs/decisions/0225-sea-water.md)), waiting for the user's look. Every ability's picture: [the class's page](../docs/classes/tidesinger.md#looks).
+
+| Ability | Does | Drew before | Shows |
 |---|---|---|---|
-| Floodtide Canticle | heals allies around 1,200 | swept arc 300° | water rising to the knees of each one healed, not a ring |
-| Drawn Ashore | heals an ally 6,000 and pulls them | trail | a wave carrying the ally in and draining off them |
-| Dragging Eddy | an eddy on the ground that slows, and pulls those inside to its middle as it ends | trail | the water turning inward, foam and grit going down its middle |
-| Spindrift Ring | knocks back 8 m | swept arc 360°; trail | a wall of spray that hits and breaks on each victim |
-| Rolling Breaker | 2,400 to the target, knocks back 5 m | trail | one breaker with weight, breaking on the first body |
-| Wavecrest Glide | dashes 12 m | trail | a crest under the feet that collapses at the stop |
+| Floodtide Canticle | heals allies around 1,200 | swept arc 300° | **built**: a wall of churning water stands round the singer; at each pulse water rises to the knees of each one healed |
+| Drawn Ashore | heals an ally 6,000 and pulls them | trail | **built**: one wide breaker behind the ally carries them in, breaks round them and drains off |
+| Dragging Eddy | an eddy on the ground that slows, and pulls those inside to its middle as it ends | trail | **built**: a whirlpool: furrows of foam and grit turn inward; it all goes down the middle and a spout slaps up |
+| Spindrift Ring | knocks back 8 m | swept arc 360°; trail | **built**: a wall of spray tears outward, uneven and broken; each victim thrown sheds water |
+| Rolling Breaker | 2,400 to the target, knocks back 5 m | trail | **built**: one level breaker rears while cast, runs the strip and breaks on the first body |
+| Wavecrest Glide | dashes 12 m | trail | **built**: a small breaker under the feet, which collapses at the stop |
 
 ## Wildkeeper
 

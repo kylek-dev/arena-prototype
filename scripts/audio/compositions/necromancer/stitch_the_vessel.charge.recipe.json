@@ -1,0 +1,64 @@
+{
+ "spell": "stitch_the_vessel.charge",
+ "kind": "cast",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1533,
+ "fade_out_ms": 20,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "linen is wound round the chest, tighter",
+   "path": "generated/necromancer-layers/linen-wrap-1.mp3",
+   "offset_ms": 1533,
+   "gain_db": 0,
+   "from_s": 0.3,
+   "to_s": 1.6,
+   "mark_s": 1.5,
+   "pitch_semitones": -6,
+   "lpf_hz": 2900,
+   "swell_db": 14,
+   "fade_in_ms": 300,
+   "fade_out_ms": 15,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "thread drawn through leather",
+   "path": "generated/necromancer-layers/hide-tear-2.mp3",
+   "offset_ms": 1480,
+   "gain_db": -9,
+   "from_s": 0.1,
+   "to_s": 0.9,
+   "mark_s": 0.86,
+   "pitch_semitones": -9,
+   "lpf_hz": 2800,
+   "swell_db": 12,
+   "fade_in_ms": 250,
+   "fade_out_ms": 30,
+   "room_db": -9,
+   "waive": {
+    "mud": "one matter, at another moment"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "low, under it",
+   "path": "sonniss/metaldrag.wav",
+   "offset_ms": 0,
+   "gain_db": -12,
+   "from_s": 20,
+   "to_s": 21.5,
+   "lpf_hz": 150,
+   "swell_db": 10,
+   "fade_in_ms": 500,
+   "fade_out_ms": 10
+  }
+ ],
+ "game_level_db": -29,
+ "weight": "faint"
+}

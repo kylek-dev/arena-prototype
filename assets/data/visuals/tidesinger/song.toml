@@ -1,0 +1,1021 @@
+# >>> Tidesinger song and salt
+
+# Saltlash: a lash of sea water thrown from the hand. It bursts on the
+# chest, and the salt it leaves dries white on the legs for as long as they
+# are slow.
+[fx.saltlash]
+role = "damage"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-sl-hand"], flash_ms = 250 }
+projectile = { emit = ["sea-sl-lash", "sea-sl-lash-b", "sea-sl-lash-c", "sea-sl-lash-spray", "sea-sl-shed"], speed = 34.0, max_flight_ms = 340, arc = 0.35, from = "palm" }
+impact = { emit = ["sea-sl-gouts", "sea-sl-spray", "sea-sl-salt"], duration_ms = 700, shake = 0.05, mark = { regions = ["chest", "abdomen", "shoulders", "trunks", "armor"], pattern = "burn", color = "stone-6", deep = "teal-1", edge = "stone-6", hot = "stone-7", glow = 0.0, gloss = 0.6, opacity = 0.8, spread_ms = 600, fade_ms = 150, wound = { stamp = "spatter", length = 0.4, width = 0.5 } } }
+aura = { emit = ["sea-sl-flake"] }
+aura_end = { emit = ["sea-sl-off"], duration_ms = 700 }
+skin = { regions = ["trunks", "calves", "shins", "feet", "knees"], pattern = "crust", color = "night-12", deep = "stone-3", edge = "teal-1", cover = 0.95, scale = 16.0, gloss = 0.35, dust = 0.8, glow = 0.0, from = "feet", spread_ms = 250, fade_ms = 400 }
+
+[emitters.sea-sl-hand]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 6
+shape = "sphere"
+radius = 0.15
+direction = "forward"
+cone = 40
+life = [0.3, 0.65]
+speed = [2, 5]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "palm"
+
+# The lash, thick at its head, whipping.
+[emitters.sea-sl-lash]
+kind = "ribbon"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+length = 3.4
+tip = 0.35
+wobble = 0.22
+wobble_speed = 9.0
+size = [0.26, 0.15, 0.03]
+tail_dissolve = 0.9
+dissolve = [0.12]
+life = [0.4, 0.4]
+
+[emitters.sea-sl-lash-b]
+kind = "ribbon"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+length = 2.6
+tip = 0.2
+wobble = 0.42
+wobble_speed = 12.0
+size = [0.13, 0.09, 0.02]
+tail_dissolve = 0.9
+dissolve = [0.15]
+life = [0.4, 0.4]
+
+[emitters.sea-sl-lash-c]
+kind = "ribbon"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+length = 4.2
+tip = 0.3
+wobble = 0.55
+wobble_speed = 7.0
+size = [0.09, 0.07, 0.02]
+tail_dissolve = 0.9
+dissolve = [0.2]
+life = [0.4, 0.4]
+
+[emitters.sea-sl-lash-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.12
+direction = "back"
+cone = 40
+life = [0.15, 0.35]
+speed = [0.5, 2.5]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.8, 0.3, 0.0]
+rate = 130
+
+[emitters.sea-sl-shed]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "sphere"
+radius = 0.08
+direction = "back"
+cone = 50
+life = [0.25, 0.45]
+speed = [0.5, 2.5]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+rate = 110
+
+# Water and salt off the body.
+[emitters.sea-sl-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 12
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 80
+life = [0.35, 0.7]
+speed = [1.5, 4.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "chest"
+offset = [0, 0, -0.15]
+
+[emitters.sea-sl-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 12
+shape = "sphere"
+radius = 0.2
+direction = "out"
+cone = 80
+life = [0.25, 0.5]
+speed = [1.0, 3.5]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "chest"
+offset = [0, 0, -0.15]
+
+[emitters.sea-sl-salt]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "chest"
+burst = 8
+shape = "sphere"
+radius = 0.15
+direction = "out"
+cone = 80.0
+life = [0.35, 0.6]
+speed = [1.0, 3.0]
+gravity = 9.0
+spin = [-6, 6]
+size = [0.13, 0.1]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# Salt flaking from the shins at each step.
+[emitters.sea-sl-flake]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.4, 0]
+rate = 16
+shape = "sphere"
+radius = 0.18
+direction = "down"
+cone = 40.0
+life = [0.4, 0.7]
+speed = [0.1, 0.5]
+gravity = 4.0
+spin = [-4, 4]
+size = [0.09, 0.07]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# The crust breaks off.
+[emitters.sea-sl-off]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "feet"
+offset = [0, 0.3, 0]
+burst = 16
+shape = "sphere"
+radius = 0.2
+direction = "out"
+cone = 60.0
+life = [0.35, 0.6]
+speed = [0.4, 1.4]
+gravity = 6.0
+spin = [-5, 5]
+size = [0.12, 0.08]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# Drowned Note: a note too low to hear goes along the floor, and every drop
+# on it jumps; the enemy's throat fills and the spell comes up as sea water.
+[fx.drowned-note]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-dn-throat"], flash_ms = 250 }
+impact = { emit = ["sea-dn-jump", "sea-dn-jump-mist", "sea-dn-choke", "sea-dn-chin"], more = { when = "interrupted", emit = ["sea-dn-gush", "sea-dn-gush-water", "sea-dn-gush-mist", "sea-dn-burst"], shake = 0.12 }, duration_ms = 900, hit_pause_ms = 50 }
+
+# The wet jumps off her.
+[emitters.sea-dn-throat]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 8
+shape = "sphere"
+radius = 0.15
+direction = "forward"
+cone = 30
+life = [0.3, 0.65]
+speed = [1, 3]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "head"
+offset = [0, -0.15, 0.2]
+
+# Along the line from her to them, then at the throat.
+[emitters.sea-dn-jump]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 128
+shape = "line"
+radius = 0.3
+direction = "up"
+cone = 12
+life = [0.25, 0.5]
+speed = [1.6, 4.2]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.18, 0.1]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+offset = [0, -1.1, 0]
+
+[emitters.sea-dn-jump-mist]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 60
+shape = "line"
+radius = 0.2
+direction = "up"
+cone = 30
+life = [0.3, 0.55]
+speed = [0.5, 1.9]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.12, 0.3, 0.4]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0, 0.8, 0.35, 0]
+offset = [0, -1.1, 0]
+
+[emitters.sea-dn-choke]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 12
+shape = "sphere"
+radius = 0.05
+direction = "back"
+cone = 35
+life = [0.35, 0.7]
+speed = [1.2, 2.8]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.2, 0.14]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "head"
+offset = [0, -0.08, -0.12]
+
+[emitters.sea-dn-chin]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+shape = "sphere"
+radius = 0.05
+direction = "down"
+cone = 25
+life = [0.3, 0.55]
+speed = [0.3, 1.2]
+gravity = 9.8
+drag = 0.8
+align = "velocity"
+stretch = 0.012
+size = [0.15, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "head"
+offset = [0, -0.12, -0.1]
+rate = 60
+emit_ms = 600
+
+# The spell it stopped comes up.
+[emitters.sea-dn-burst]
+kind = "mesh"
+mesh = "splash"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+at = "head"
+offset = [0, -0.45, 0]
+pin = true
+delay_ms = 50
+direction = "up"
+speed = [2.4, 2.4]
+gravity = 9
+life = [0.5, 0.5]
+size = [0.22, 0.6, 1.0]
+scale = [1, 0.9, 1]
+dissolve = [0.0, 0.2, 0.9]
+
+[emitters.sea-dn-gush]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 40
+shape = "sphere"
+radius = 0.06
+direction = "back"
+cone = 30
+life = [0.35, 0.7]
+speed = [2.0, 4.5]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.2]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "head"
+offset = [0, -0.08, -0.12]
+delay_ms = 60
+
+[emitters.sea-dn-gush-water]
+kind = "mesh"
+mesh = "gouts"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.35
+at = "head"
+direction = "up"
+speed = [0.8, 0.8]
+gravity = 9.0
+life = [0.6, 0.6]
+size = [0.325, 0.9099999999999999, 1.3]
+alpha = [1, 1, 1]
+dissolve = [0.0, 0.05, 0.6]
+offset = [0, -0.1, -0.2]
+pin = true
+delay_ms = 60
+
+[emitters.sea-dn-gush-mist]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 14
+shape = "sphere"
+radius = 0.08
+direction = "back"
+cone = 35
+life = [0.3, 0.6]
+speed = [1.5, 4.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "head"
+offset = [0, -0.08, -0.15]
+delay_ms = 60
+
+# Shoalsleep Air: the sea lies down round them. Fog rolls in to the knees
+# and slow shallow water swells and sinks under it, and nothing else moves
+# until they are hurt.
+[fx.shoalsleep-air]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { emit = ["sea-ss-draw"], flash = ["sea-ss-go"], flash_ms = 400 }
+impact = { emit = ["sea-ss-roll"], duration_ms = 900 }
+aura = { emit = ["sea-ss-water", "sea-ss-fog", "sea-ss-shoulders"] }
+aura_end = { emit = ["sea-ss-run", "sea-ss-drain"], duration_ms = 900 }
+
+# Sea fog drawn slowly up about her.
+[emitters.sea-ss-draw]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+at = "feet"
+rate = 14
+shape = "ring"
+radius = 0.9
+offset = [0, 0.15, 0]
+direction = "in"
+cone = 20.0
+life = [0.8, 1.3]
+speed = [0.3, 0.7]
+gravity = -0.5
+spin = [-0.4, 0.4]
+size = [0.25, 0.5, 0.6]
+size_jitter = 0.3
+color = ["stone-6"]
+alpha = [0, 0.5, 0.3, 0]
+
+# It goes from her.
+[emitters.sea-ss-go]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+at = "feet"
+burst = 12
+offset = [0, 0.25, 0.4]
+shape = "sphere"
+radius = 0.4
+direction = "forward"
+cone = 16.0
+life = [0.5, 0.9]
+speed = [3.0, 9.0]
+drag = 2.0
+spin = [-0.4, 0.4]
+size = [0.3, 0.55, 0.6]
+size_jitter = 0.3
+color = ["stone-6"]
+alpha = [0, 0.5, 0.3, 0]
+
+# It rolls in from all sides.
+[emitters.sea-ss-roll]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+at = "feet"
+burst = 22
+offset = [0, 0.2, 0]
+shape = "ring"
+radius = 1.3
+direction = "in"
+cone = 15.0
+life = [0.7, 1.1]
+speed = [0.8, 1.6]
+drag = 0.8
+spin = [-0.3, 0.3]
+size = [0.3, 0.55, 0.65]
+size_jitter = 0.3
+color = ["stone-6", "stone-3"]
+alpha = [0, 0.7, 0.5, 0]
+
+# The shoal: water rising and sinking as slowly as breath, fog over it, a
+# little of it off the shoulders.
+[emitters.sea-ss-water]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.35
+at = "feet"
+life = [3.0, 3.0]
+size = [1.45, 1.65, 1.45]
+scale = [1, 1.6, 1]
+alpha = [0.9]
+dissolve = [0.1, 0.02, 0.1]
+noise_scale = 0.7
+
+[emitters.sea-ss-fog]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+at = "feet"
+rate = 34
+offset = [0, 0.24, 0]
+shape = "disc"
+radius = 1.0
+direction = "out"
+cone = 30.0
+life = [1.6, 2.6]
+speed = [0.05, 0.22]
+swirl = 0.03
+spin = [-0.15, 0.15]
+size = [0.42, 0.66, 0.7]
+size_jitter = 0.2
+color = ["night-12", "stone-7"]
+alpha = [0, 0.95, 0.8, 0]
+
+[emitters.sea-ss-shoulders]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+at = "chest"
+rate = 22
+offset = [0, 0.42, 0]
+shape = "sphere"
+radius = 0.26
+direction = "down"
+cone = 40.0
+life = [1.2, 1.8]
+speed = [0.08, 0.25]
+gravity = 0.12
+spin = [-0.2, 0.2]
+size = [0.22, 0.42, 0.52]
+size_jitter = 0.3
+color = ["night-12", "stone-7"]
+alpha = [0, 0.85, 0.6, 0]
+
+# Broken: it runs off at once.
+[emitters.sea-ss-run]
+kind = "particles"
+sprite = "fog-well"
+blend = "alpha"
+at = "feet"
+burst = 16
+offset = [0, 0.15, 0]
+shape = "ring"
+radius = 0.5
+direction = "out"
+cone = 12.0
+life = [0.5, 0.85]
+speed = [1.0, 2.4]
+drag = 1.5
+spin = [-0.3, 0.3]
+size = [0.35, 0.55, 0.62]
+size_jitter = 0.3
+color = ["stone-6"]
+alpha = [0, 0.5, 0.25, 0]
+
+[emitters.sea-ss-drain]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.85, 0.85]
+size = [0.675, 1.35, 1.5]
+alpha = [0.0, 0.85, 0.7, 0.0]
+dissolve = [0.0, 0.05, 0.45, 0.95]
+
+# Saltmouth: salt grows out of the mouth. In a blink it has shut the face
+# and the throat and lies white on the shoulders, for as long as the silence
+# lasts, and cracks off in lumps.
+[fx.saltmouth]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-sm-hand"], flash_ms = 250 }
+impact = { emit = ["sea-sm-slap", "sea-sm-chips"], duration_ms = 700, hit_pause_ms = 30 }
+aura = { emit = ["sea-sm-grains"] }
+aura_end = { emit = ["sea-sm-crack", "sea-sm-dust"], duration_ms = 800 }
+skin = { regions = ["head", "neck", "shoulders", "chest", "armor"], pattern = "crust", color = "night-12", deep = "stone-5", edge = "teal-1", cover = 0.9, scale = 20.0, gloss = 0.3, dust = 1.0, glow = 0.0, lift = 0.008, from = "head", spread_ms = 180, fade_ms = 300 }
+
+[emitters.sea-sm-hand]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "palm"
+burst = 5
+shape = "sphere"
+radius = 0.08
+direction = "forward"
+cone = 50.0
+life = [0.25, 0.45]
+speed = [1.0, 3.0]
+gravity = 8.0
+spin = [-6, 6]
+size = [0.1, 0.07]
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# In the face.
+[emitters.sea-sm-slap]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 26
+shape = "sphere"
+radius = 0.1
+direction = "out"
+cone = 80
+life = [0.25, 0.5]
+speed = [1.0, 3.0]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.12, 0.3, 0.4]
+size_jitter = 0.5
+color = ["night-12", "stone-7"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "head"
+offset = [0, -0.05, -0.12]
+
+[emitters.sea-sm-chips]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+offset = [0, -0.05, -0.12]
+burst = 26
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 80.0
+life = [0.35, 0.7]
+speed = [1.0, 3.4]
+gravity = 9.0
+spin = [-6, 6]
+size = [0.2, 0.14]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# Grains fall from the crust.
+[emitters.sea-sm-grains]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+offset = [0, -0.2, 0]
+rate = 26
+shape = "sphere"
+radius = 0.13
+direction = "down"
+cone = 30.0
+life = [0.4, 0.7]
+speed = [0.1, 0.4]
+gravity = 5.0
+spin = [-4, 4]
+size = [0.15, 0.11]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+# It cracks off.
+[emitters.sea-sm-crack]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+offset = [0, -0.08, 0]
+burst = 22
+shape = "sphere"
+radius = 0.14
+direction = "out"
+cone = 80.0
+life = [0.45, 0.8]
+speed = [0.6, 2.0]
+gravity = 9.0
+spin = [-7, 7]
+size = [0.17, 0.13]
+size_jitter = 0.6
+color = ["stone-7", "stone-6"]
+hot = "night-12"
+alpha = [1, 1, 0]
+
+[emitters.sea-sm-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 8
+shape = "sphere"
+radius = 0.12
+direction = "out"
+cone = 80
+life = [0.3, 0.7]
+speed = [0.4, 1.2]
+gravity = 1.5
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.12, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "head"
+offset = [0, -0.05, 0]
+
+# Spindrift Ring: the water she stands in is struck like a drum. It leaps up
+# round her and goes out over the floor as a torn wall of spray, and breaks
+# on the two it throws.
+[fx.spindrift-ring]
+role = "control"
+tint = { core = "stone-7", glow = "teal-1", accent = "teal-5" }
+clip = "cast"
+cast = { flash = ["sea-sr-wall", "sea-sr-leap", "sea-sr-throw", "sea-sr-spray", "sea-sr-spray-more", "sea-sr-drops", "sea-sr-wet"], flash_ms = 1000, shake = 0.2 }
+impact = { emit = ["sea-sr-hit", "sea-sr-hit-gouts", "sea-sr-hit-burst"], duration_ms = 800, shake = 0.12 }
+trail = { emit = ["sea-sr-drag", "sea-sr-drag-gouts"], duration_ms = 500, height = 0.1 }
+
+# The wall, going out and falling to pieces.
+[emitters.sea-sr-wall]
+kind = "mesh"
+mesh = "splash"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.4, 0.4]
+size = [0.9, 2.9, 4.6, 5.8]
+scale = [1, 0.3, 1]
+turn = 0.1
+noise_scale = 1.0
+alpha = [1.0, 0.85, 0.45, 0.0]
+dissolve = [0.0, 0.05, 0.12, 0.2]
+
+[emitters.sea-sr-leap]
+kind = "mesh"
+mesh = "splash"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+at = "feet"
+pin = true
+offset = [0, -0.4, 0]
+direction = "up"
+speed = [3.0, 3.0]
+gravity = 12
+life = [0.38, 0.38]
+size = [0.6, 1.0, 1.7]
+scale = [1, 0.9, 1]
+alpha = [1.0, 0.9, 0.5, 0.0]
+dissolve = [0, 0.1, 0.7]
+
+[emitters.sea-sr-throw]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 50
+shape = "sphere"
+radius = 0.6
+direction = "up"
+cone = 70
+life = [0.35, 0.7]
+speed = [2.0, 5.5]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "feet"
+pin = true
+
+[emitters.sea-sr-spray]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 128
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 14
+life = [0.45, 0.8]
+speed = [10, 17]
+gravity = 1.5
+drag = 1.6
+spin = [-1.2, 1.2]
+size = [0.25, 0.5, 0.7]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0, 0.9, 0.5, 0]
+at = "feet"
+pin = true
+offset = [0, 0.35, 0]
+
+[emitters.sea-sr-spray-more]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "ring"
+radius = 0.9
+direction = "out"
+cone = 20
+life = [0.4, 0.75]
+speed = [7, 15]
+gravity = 3
+drag = 1.7
+spin = [-1.2, 1.2]
+size = [0.2, 0.5, 0.7]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0, 0.75, 0.4, 0]
+at = "feet"
+pin = true
+offset = [0, 0.5, 0]
+rate = 400
+emit_ms = 200
+
+[emitters.sea-sr-drops]
+kind = "particles"
+sprite = "spark-streak"
+blend = "alpha"
+burst = 48
+shape = "ring"
+radius = 0.8
+direction = "out"
+cone = 25
+life = [0.3, 0.65]
+speed = [7, 15]
+gravity = 9.8
+drag = 1.2
+align = "velocity"
+stretch = 0.012
+size = [0.16, 0.09]
+size_jitter = 0.6
+color = ["stone-7"]
+hot = "night-12"
+alpha = [0.95, 0.9, 0]
+at = "feet"
+pin = true
+offset = [0, 0.4, 0]
+
+[emitters.sea-sr-wet]
+kind = "mesh"
+mesh = "pool"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 0.7
+at = "feet"
+pin = true
+life = [0.95, 0.95]
+size = [1.2, 4.6, 6.4, 7.0]
+noise_scale = 4.0
+alpha = [0.7, 0.8, 0.5, 0.0]
+dissolve = [0.05, 0.22, 0.5, 0.98]
+
+# It breaks on each.
+[emitters.sea-sr-hit]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+burst = 26
+shape = "sphere"
+radius = 0.35
+direction = "forward"
+cone = 70
+life = [0.3, 0.7]
+speed = [1.5, 5.5]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+at = "chest"
+offset = [0, -0.3, 0]
+pin = true
+
+[emitters.sea-sr-hit-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+burst = 18
+shape = "sphere"
+radius = 0.3
+direction = "forward"
+cone = 60
+life = [0.35, 0.7]
+speed = [2, 6]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+at = "chest"
+offset = [0, -0.3, 0]
+pin = true
+
+[emitters.sea-sr-hit-burst]
+kind = "mesh"
+mesh = "lee"
+sprite = "noise"
+blend = "alpha"
+paint = "water"
+color = ["teal-1"]
+hot = "stone-7"
+lip = 1.0
+at = "feet"
+pin = true
+life = [0.5, 0.5]
+size = [0.5, 0.8, 1.1]
+scale = [1, 1.2, 1]
+dissolve = [0.0, 0.15, 0.95]
+
+# Water dragged after them.
+[emitters.sea-sr-drag]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 60
+life = [0.3, 0.7]
+speed = [0.4, 1.8]
+gravity = 6.0
+drag = 2.0
+spin = [-1.2, 1.2]
+size = [0.1, 0.26, 0.36]
+size_jitter = 0.5
+color = ["stone-7", "stone-7", "stone-6"]
+alpha = [0.0, 0.5, 0.22, 0.0]
+rate = 60
+
+[emitters.sea-sr-drag-gouts]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+shape = "sphere"
+radius = 0.3
+direction = "up"
+cone = 60
+life = [0.35, 0.7]
+speed = [0.8, 2.4]
+gravity = 9.8
+drag = 0.6
+spin = [-3, 3]
+size = [0.3, 0.22]
+size_jitter = 0.5
+color = ["stone-7"]
+hot = "teal-2"
+alpha = [1, 1, 0]
+rate = 26
+
+# <<< Tidesinger song and salt

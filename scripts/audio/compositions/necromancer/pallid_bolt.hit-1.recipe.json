@@ -1,0 +1,88 @@
+{
+ "spell": "pallid_bolt.hit-1",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a small dry bone cracks",
+   "path": "sonniss/stick.wav",
+   "offset_ms": 4,
+   "gain_db": -3,
+   "from_s": 2.55,
+   "to_s": 2.77,
+   "mark_s": 2.57,
+   "pitch_semitones": -6,
+   "hpf_hz": 160,
+   "lpf_hz": 5000,
+   "fade_out_ms": 90,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "a hollow chest knocks back",
+   "path": "generated/necromancer-layers/knock-skull-1.mp3",
+   "offset_ms": 8,
+   "gain_db": 0,
+   "from_s": 0,
+   "to_s": 0.402,
+   "mark_s": 0.002,
+   "pitch_semitones": -4,
+   "lpf_hz": 3200,
+   "fade_in_ms": 4,
+   "fade_out_ms": 250,
+   "room_db": -12,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "old dust leaves it",
+   "path": "generated/necromancer-layers/dust-puff-1.mp3",
+   "offset_ms": 75,
+   "gain_db": -10,
+   "from_s": 0.311,
+   "to_s": 0.776,
+   "mark_s": 0.326,
+   "pitch_semitones": -9,
+   "lpf_hz": 3400,
+   "fade_in_ms": 30,
+   "fade_out_ms": 250,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "earth falls off it",
+   "path": "generated/necromancer-layers/soil-soft-2.mp3",
+   "offset_ms": 210,
+   "gain_db": -12,
+   "from_s": 0.491,
+   "to_s": 1.006,
+   "mark_s": 0.506,
+   "pitch_semitones": -3,
+   "lpf_hz": 4600,
+   "fade_in_ms": 8,
+   "fade_out_ms": 250,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -27,
+ "weight": "small"
+}

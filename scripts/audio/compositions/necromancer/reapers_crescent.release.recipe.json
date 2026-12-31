@@ -1,0 +1,99 @@
+{
+ "spell": "reapers_crescent.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1700,
+ "fade_out_ms": 450,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the ground gives",
+   "path": "generated/necromancer-layers/soil-soft-1.mp3",
+   "offset_ms": 5,
+   "gain_db": 0,
+   "from_s": 0.601,
+   "to_s": 0.916,
+   "mark_s": 0.616,
+   "pitch_semitones": -5,
+   "lpf_hz": 4500,
+   "fade_out_ms": 160,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "a wide strip is ripped up, near to far",
+   "path": "generated/necromancer-layers/turf-rip-1.mp3",
+   "offset_ms": 160,
+   "gain_db": -2,
+   "from_s": 0.83,
+   "to_s": 1.57,
+   "mark_s": 0.97,
+   "pitch_semitones": -7,
+   "lpf_hz": 2700,
+   "fade_in_ms": 80,
+   "fade_out_ms": 300,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the stroke under it",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 14,
+   "gain_db": -4,
+   "from_s": 1.159,
+   "to_s": 1.674,
+   "mark_s": 1.174,
+   "pitch_semitones": -2,
+   "lpf_hz": 170,
+   "fade_in_ms": 6,
+   "fade_out_ms": 300,
+   "waive": {}
+  },
+  {
+   "slot": "body",
+   "job": "old bones thrown out",
+   "path": "generated/necromancer-layers/bones-fall-1.mp3",
+   "offset_ms": 330,
+   "gain_db": -6,
+   "from_s": 0.436,
+   "to_s": 1.251,
+   "mark_s": 0.451,
+   "pitch_semitones": -6,
+   "lpf_hz": 4200,
+   "fade_in_ms": 10,
+   "fade_out_ms": 300,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "clods land",
+   "path": "generated/necromancer-layers/soil-soft-3.mp3",
+   "offset_ms": 700,
+   "gain_db": -9,
+   "from_s": 0.636,
+   "to_s": 1.351,
+   "mark_s": 0.651,
+   "pitch_semitones": -4,
+   "lpf_hz": 4600,
+   "fade_in_ms": 8,
+   "fade_out_ms": 400,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -22,
+ "weight": "medium"
+}

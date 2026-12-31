@@ -1,0 +1,57 @@
+{
+ "spell": "carrion_bloom.release",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 620,
+ "fade_out_ms": 80,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "leading_silence_ms": "it swells up from nothing",
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "it swells",
+   "path": "generated/necromancer-layers/mud-pull-2.mp3",
+   "offset_ms": 330,
+   "gain_db": 0,
+   "from_s": 0.116,
+   "to_s": 0.696,
+   "mark_s": 0.396,
+   "pitch_semitones": -6,
+   "lpf_hz": 3400,
+   "fade_in_ms": 150,
+   "fade_out_ms": 120,
+   "swell_db": 8,
+   "room_db": -10,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "skin and rags strain",
+   "path": "generated/necromancer-layers/grip-strain-1.mp3",
+   "offset_ms": 440,
+   "gain_db": -8,
+   "from_s": 0.835,
+   "to_s": 1.285,
+   "mark_s": 1.035,
+   "pitch_semitones": -9,
+   "lpf_hz": 2600,
+   "fade_in_ms": 120,
+   "fade_out_ms": 100,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  }
+ ],
+ "game_level_db": -26,
+ "weight": "small"
+}

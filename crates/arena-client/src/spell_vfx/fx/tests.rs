@@ -154,8 +154,10 @@ fn steady_play_reuses_its_buffers() {
         Shape {
             positions: vec![Vec3::ZERO, Vec3::X, Vec3::Y],
             uvs: vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+            flow: Vec::new(),
             normals: Vec::new(),
             indices: vec![0, 1, 2],
+            level: false,
         },
     );
     let mut fx = Fx::new(1200, 192, 48);
@@ -215,8 +217,10 @@ fn faces_catch_the_light_each_their_own_way_and_only_when_asked() {
     let shape = Shape {
         positions: vec![Vec3::ZERO; 2],
         uvs: vec![Vec2::ZERO; 2],
+        flow: Vec::new(),
         normals: vec![FACET_LIGHT.normalize(), across],
         indices: vec![0, 1, 1],
+        level: false,
     };
     let shown = |facet: f32| {
         let mut e = registry().emitters()[usize::from(emitter("fs-cage"))];
@@ -264,8 +268,10 @@ fn a_crumbling_mesh_breaks_along_its_faces() {
     let shape = Shape {
         uvs: positions.iter().map(|p| p.truncate()).collect(),
         positions,
+        flow: Vec::new(),
         normals: Vec::new(),
         indices: (0..40).flat_map(|i| [i, i + 1, i + 2]).collect(),
+        level: false,
     };
     let shown = |crumble: bool, dissolve: f32| {
         let mut e = registry().emitters()[usize::from(emitter("is-snap-one"))];
@@ -381,8 +387,10 @@ fn cost_of_six(who: &str, looks: [&str; 12]) {
             Some(Shape {
                 positions: vec![Vec3::ZERO; 135],
                 uvs: vec![Vec2::ZERO; 135],
+                flow: Vec::new(),
                 normals: Vec::new(),
                 indices: (0..672).map(|i| i % 135).collect(),
+                level: false,
             })
         }),
         ..Shapes::default()
@@ -439,8 +447,10 @@ fn cost_at_the_caps() {
         // The beam's size: 256 triangles.
         positions: vec![Vec3::ZERO; 153],
         uvs: vec![Vec2::ZERO; 153],
+        flow: Vec::new(),
         normals: Vec::new(),
         indices: (0..768).map(|i| i % 153).collect(),
+        level: false,
     };
     let shapes = Shapes::with(ShapeName::Beam, shape);
     let mut out = FxGeometry::default();
@@ -533,4 +543,43 @@ fn a_sheer_sheet_fades_toward_its_edge() {
     assert_eq!(write::seen(Vec3::X, Vec3::Z), 0.0);
     let turned = write::seen(Vec3::new(1.0, 0.0, 0.4).normalize(), Vec3::Z);
     assert!((0.0..1.0).contains(&turned) && turned > 0.0);
+}
+
+/// Water hides what is behind it, its own far side too, so its faces go out
+/// from the farthest to the nearest, to within a step, and none is lost.
+#[test]
+fn water_is_painted_from_its_far_side_to_its_near_one() {
+    let e = Registry::embedded()
+        .emitters()
+        .iter()
+        .find(|e| e.mesh == Some(ShapeName::Curl))
+        .unwrap();
+    let shape = sea::shape(ShapeName::Curl).unwrap();
+    let (mut out, view) = (FxGeometry::default(), view());
+    write::mesh_effect(&mut out, e, &still(), &shape, &view, 0.0);
+    assert_eq!(out.indices.len(), shape.indices.len());
+    let far: Vec<f32> = out
+        .indices
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|face| {
+            let middle: Vec3 = face
+                .iter()
+                .map(|k| Vec3::from(out.positions[*k as usize]))
+                .sum();
+            (middle / 3.0).distance(view.eye)
+        })
+        .collect();
+    let (near, away) = far
+        .iter()
+        .fold((f32::MAX, 0.0_f32), |(n, a), d| (n.min(*d), a.max(*d)));
+    for pair in far.windows(2) {
+        assert!(pair[1] <= pair[0] + (away - near) / 40.0, "{pair:?}");
+    }
+    let mut faces = out.indices.as_chunks::<3>().0.to_vec();
+    let mut whole = shape.indices.as_chunks::<3>().0.to_vec();
+    faces.sort_unstable();
+    whole.sort_unstable();
+    assert_eq!(faces, whole);
 }

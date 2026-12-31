@@ -246,6 +246,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
         .filter_map(|mesh| mesh["name"].as_str())
         .collect();
     for shape in fx_data::ShapeName::ALL {
+        if crate::spell_vfx::fx::made(shape) {
+            continue;
+        }
         assert!(names.contains(&shape.name()), "{}: {names:?}", shape.name());
     }
     // The flipbook sheets, when there are any: stacked, each square.
@@ -260,8 +263,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
         );
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
-    // The rough glass ones are busy all over and pack worst.
-    assert!(png.len() < 3_850_000 && glb.len() < 400_000);
+    // The rough glass ones are busy all over and pack worst. The shapes are
+    // 0.47 MB since the Necromancer's hands, ribs and cloth (ADR 0226).
+    assert!(png.len() < 3_850_000 && glb.len() < 610_000);
 }
 
 #[test]

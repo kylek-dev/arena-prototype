@@ -9,7 +9,8 @@ use bevy::prelude::*;
 
 use crate::arena_scene::ground::Ground;
 use crate::spell_vfx::fx::{
-    ATTRIBUTE_HOT, ATTRIBUTE_PARAMS, ATTRIBUTE_SHEET, Draw, Particle, frame, hash, lerp, torn,
+    ATTRIBUTE_HOT, ATTRIBUTE_PARAMS, ATTRIBUTE_SHEET, Draw, Particle, frame, hash, lerp, nacre,
+    sea, torn,
 };
 use crate::spell_vfx::fx_data::{Align, Blend, Emitter, Orient, Paint, ShapeName};
 /// How bright a warp with no tint is drawn where it cannot bend anything.
@@ -144,6 +145,8 @@ pub(super) fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), lig
         sheet: match e.paint {
             Paint::Sprite => sheet_cells(e, age, t),
             Paint::Torn => [0, torn::MODE, (e.lip * 255.0).round() as u8, 0],
+            Paint::Water => [0, sea::MODE, (e.lip * 255.0).round() as u8, 0],
+            Paint::Nacre => [0, nacre::MODE, 0, 0],
         },
     }
 }
@@ -646,6 +649,16 @@ fn mesh_copy(
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
+    let shaded = matches!(e.paint, Paint::Water | Paint::Nacre);
+    if shaded && !(e.crumble || e.round || e.solid || e.far || e.sheer) {
+        let turn = basis * Mat3::from_quat(spin);
+        let place = turn * Mat3::from_diagonal(scale);
+        let face = turn * Mat3::from_diagonal(facing);
+        let noise = (noise, e.noise_scale);
+        let at = (origin, place, face);
+        sea::body(out, shape, look, at, (scroll, tile), noise, sheet, view.eye);
+        return;
+    }
     // The ball's middle as the eye sees it, for `round` and `far`.
     let [toward, right, above] = ball_axes(origin, view);
     let normal_at = |index: usize| {
@@ -664,7 +677,8 @@ fn mesh_copy(
                 uv * noise_round(e),
             )
         } else {
-            (uv * tile + scroll, uv * e.noise_scale)
+            let flow = shape.flow.get(index).copied().unwrap_or(uv);
+            (uv * tile + scroll, flow * e.noise_scale)
         };
         out.uvs.push(shown.to_array());
         out.noise_uvs.push((noise + bitten).to_array());
@@ -684,13 +698,16 @@ fn mesh_copy(
             }
             _ => (look.body, look.hot),
         };
-        let mut body = body;
+        let (mut body, mut hot, mut params) = (body, hot, look.params);
+        if shaded {
+            sea::turned(normal_at(index), e.paint, &mut params, &mut hot);
+        }
         if e.far && !e.round {
             body[3] *= beyond(basis * local, toward);
         }
         out.bodies.push(body);
         out.hots.push(hot);
-        out.params.push(look.params);
+        out.params.push(params);
         out.sheets.push(sheet);
     };
     let gone = look.params[1];
@@ -857,6 +874,10 @@ pub(super) fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, n
     let scroll = (Vec2::from(e.uv_scroll) * d.clock).fract_gl();
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let sheet = tiled(look.sheet);
+    if e.paint == Paint::Water {
+        sea::rope(out, e, d, &points, share, &look, noise, now);
+        return;
+    }
     let torn = e.paint == Paint::Torn;
     let thin = torn::slender(e, long);
     for plane in 0..e.planes.max(1) {
@@ -929,9 +950,13 @@ pub(super) fn ribbon(out: &mut FxGeometry, e: &Emitter, d: &Draw, view: &View, n
 pub(crate) struct Shape {
     pub positions: Vec<Vec3>,
     pub uvs: Vec<Vec2>,
+    /// Where each point lies on the noise, when that is not its `uvs`.
+    pub flow: Vec<Vec2>,
     /// What `facet` lights it by; empty for a mesh without any.
     pub normals: Vec<Vec3>,
     pub indices: Vec<u32>,
+    /// It lies flat: seen from above, no part of it hides another.
+    pub level: bool,
 }
 
 impl Shape {
@@ -969,10 +994,20 @@ impl Shape {
 }
 
 /// The effect shapes by [`ShapeName`], as they arrive.
-#[derive(Resource, Clone, Debug, Default)]
+#[derive(Resource, Clone, Debug)]
 pub(crate) struct Shapes {
     pub(super) shapes: [Option<Shape>; ShapeName::ALL.len()],
     pub(super) gltf: Handle<bevy::gltf::Gltf>,
+}
+
+// By hand: arrays longer than 32 have no `Default` of their own.
+impl Default for Shapes {
+    fn default() -> Self {
+        Self {
+            shapes: std::array::from_fn(|_| None),
+            gltf: Handle::default(),
+        }
+    }
 }
 
 impl Shapes {
@@ -1012,8 +1047,10 @@ impl Shapes {
         Some(Shape {
             positions,
             uvs,
+            flow: Vec::new(),
             normals,
             indices,
+            level: false,
         })
     }
 
@@ -1151,13 +1188,14 @@ pub(crate) fn copy_shapes(
         if !changed && shapes.shapes[name.index()].is_some() {
             continue;
         }
-        let shape = gltf
-            .named_meshes
-            .get(name.name())
-            .and_then(|handle| gltf_meshes.get(handle))
-            .and_then(|mesh| mesh.primitives.first())
-            .and_then(|primitive| meshes.get(&primitive.mesh))
-            .and_then(Shapes::copy);
+        let shape = sea::shape(name).or_else(|| {
+            gltf.named_meshes
+                .get(name.name())
+                .and_then(|handle| gltf_meshes.get(handle))
+                .and_then(|mesh| mesh.primitives.first())
+                .and_then(|primitive| meshes.get(&primitive.mesh))
+                .and_then(Shapes::copy)
+        });
         if shape.is_some() {
             shapes.shapes[name.index()] = shape;
         }

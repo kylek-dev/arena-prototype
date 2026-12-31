@@ -1,0 +1,75 @@
+{
+ "spell": "sealed_phylactery.aura_end",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 450,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the first stave gives",
+   "path": "generated/necromancer-layers/cage-burst-2.mp3",
+   "offset_ms": 6,
+   "gain_db": -1,
+   "from_s": 0.8,
+   "to_s": 1.15,
+   "mark_s": 0.82,
+   "pitch_semitones": -7,
+   "hpf_hz": 120,
+   "lpf_hz": 5200,
+   "fade_out_ms": 200,
+   "room_db": -10
+  },
+  {
+   "slot": "body",
+   "job": "burst from inside",
+   "path": "generated/necromancer-layers/rib-breach-1.mp3",
+   "offset_ms": 30,
+   "gain_db": 1,
+   "from_s": 0.12,
+   "to_s": 1.0,
+   "mark_s": 0.17,
+   "lpf_hz": 4600,
+   "fade_in_ms": 8,
+   "fade_out_ms": 400,
+   "room_db": -13
+  },
+  {
+   "slot": "body",
+   "job": "heavy shards land",
+   "path": "sonniss/casedown.wav",
+   "offset_ms": 430,
+   "gain_db": -7,
+   "from_s": 0,
+   "to_s": 0.8,
+   "pitch_semitones": -9,
+   "lpf_hz": 3600,
+   "fade_in_ms": 8,
+   "fade_out_ms": 350,
+   "room_db": -8
+  },
+  {
+   "slot": "tail",
+   "job": "bone dust and chips",
+   "path": "generated/necromancer-layers/soil-soft-3.mp3",
+   "offset_ms": 620,
+   "gain_db": -9,
+   "from_s": 0.75,
+   "to_s": 1.5,
+   "lpf_hz": 5500,
+   "fade_in_ms": 40,
+   "fade_out_ms": 400,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -22,
+ "weight": "medium"
+}

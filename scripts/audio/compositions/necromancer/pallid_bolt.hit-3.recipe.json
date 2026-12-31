@@ -1,0 +1,87 @@
+{
+ "spell": "pallid_bolt.hit-3",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a small dry bone cracks",
+   "path": "sonniss/stick.wav",
+   "offset_ms": 4,
+   "gain_db": -1,
+   "from_s": 6.45,
+   "to_s": 6.67,
+   "mark_s": 6.47,
+   "pitch_semitones": -2,
+   "hpf_hz": 160,
+   "lpf_hz": 5900,
+   "fade_out_ms": 90,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "soft weight behind it",
+   "path": "sonniss/books.wav",
+   "offset_ms": 12,
+   "gain_db": -2,
+   "from_s": 1.638,
+   "to_s": 1.903,
+   "mark_s": 1.653,
+   "pitch_semitones": -3,
+   "lpf_hz": 700,
+   "fade_in_ms": 4,
+   "fade_out_ms": 150,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "the ribs settle, one knock",
+   "path": "generated/necromancer-layers/ribs-lock-1.mp3",
+   "offset_ms": 270,
+   "gain_db": -3,
+   "from_s": 0.895,
+   "to_s": 1.26,
+   "mark_s": 0.91,
+   "pitch_semitones": 3,
+   "lpf_hz": 4500,
+   "fade_in_ms": 6,
+   "fade_out_ms": 180,
+   "room_db": -8,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "a chip lands",
+   "path": "sonniss/handle.wav",
+   "offset_ms": 330,
+   "gain_db": -13,
+   "from_s": 0.047,
+   "to_s": 0.182,
+   "mark_s": 0.062,
+   "pitch_semitones": -3,
+   "lpf_hz": 4500,
+   "fade_out_ms": 60,
+   "room_db": -7,
+   "waive": {
+    "duration_ms": "one chip, its tail is the room",
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -27,
+ "weight": "small"
+}
