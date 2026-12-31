@@ -289,8 +289,11 @@ class Kit:
     def pushed(self, L, f):
         """How far the limbs behind a hanging strip push it out from straight down (radians, its own way): the farther of
         them, each by its share of what it swings past `from`. The game lets it fall back slower than the limb does
-        (`worn_gear.rs`)."""
-        return max(0.0, *(g * (f["way"] * self.swung(L, b)[0] - o) for b, g, o in zip(f["hangs"], f["gains"], f["from"])))
+        (`worn_gear.rs`). `chained`: the second is the first's child, and pushes by both their swings."""
+        x = [f["way"] * self.swung(L, b)[0] for b in f["hangs"]]
+        if f.get("chained"):
+            x[1] += x[0]
+        return max(0.0, *(g * (a - o) for a, g, o in zip(x, f["gains"], f["from"])))
 
     def skinning(self, L, followers=()):
         """Rest-to-now matrix of every joint by name (glTF space). `followers` are the joints a piece brings: each
