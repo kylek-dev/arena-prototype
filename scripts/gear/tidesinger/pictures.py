@@ -1,8 +1,8 @@
 """Pictures of the Tidesinger's set: nightblade/pictures.py with this set's pieces, joints and rough colors.
 
-    python tidesinger/pictures.py WORK_ROOT job|tile NAME VIEW[;VIEW...] [the same options] [--staff]
+    python tidesinger/pictures.py WORK_ROOT job|tile NAME VIEW[;VIEW...] [the same options] [--staff] [--male]
 
---staff hangs the bell staff on her back (staff.py writes it first)."""
+--staff hangs the bell staff on her back (staff.py writes it first). --male: WORK_ROOT is carry_over.py's OUT_ROOT."""
 import importlib.util
 import json
 import os
@@ -51,8 +51,8 @@ def rings(path, px=96):
 
 
 if __name__ == "__main__":
-    staff = "--staff" in sys.argv
-    sys.argv = [x for x in sys.argv if x != "--staff"]
+    staff, male = "--staff" in sys.argv, "--male" in sys.argv
+    sys.argv = [x for x in sys.argv if x not in ("--staff", "--male")]
     night.main()
     path = f"{sys.argv[1]}/{sys.argv[3]}.json"
     if sys.argv[2] == "job":
@@ -63,7 +63,12 @@ if __name__ == "__main__":
         job["clay_tiles"] = {"7": rings(f"{sys.argv[1]}/rings.png")}
         for s in job["shots"]:
             if any("/circlet/" in p["mesh"] for p in [s["piece"], *s["extra"]]):
-                s["tuck"] = circlet.tells("human-female")
+                s["tuck"] = circlet.tells("human-male" if male else "human-female")
+            if male:
+                s["body"] = "human-male"
+                for p in [s["piece"], *s["extra"]]:
+                    if "follow" in p:
+                        p["follow"] = f"{sys.argv[1]}/follow.json"
             if staff:
                 s["extra"].append(dict(mesh=f"{sys.argv[1]}/staff_back/low.npz", maps=f"{sys.argv[1]}/staff_back/maps"))
         json.dump(job, open(path, "w"))

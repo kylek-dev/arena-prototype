@@ -125,7 +125,7 @@ def main(root):
 
     def lifted(edge, plate, i):
         """How much farther than at rest a rim stands from the plate below it, past a finger's thickness."""
-        return np.clip(cKDTree(plate).query(edge)[0] - away[i] - .008, 0, .06)
+        return np.clip(cKDTree(plate).query(edge)[0] - away[i] - .003, 0, .06)
     down = F[0][0][(F[0][4] < .10) & (F[0][5] > .3) & (F[0][5] < .7)]    # the dome's neck side
     low = F[2][0][(F[2][4] > .9) & (F[2][5] > .2) & (F[2][5] < .8)]      # the last plate's edge
     stand = cKDTree(rest_pts[0]).query(low)[0].mean()
@@ -157,11 +157,11 @@ def main(root):
             near = place(down, 0)
             out.append([rms(over(to(one, 0), F[0], .001)), rms(over(to(two, 1), F[1], .001)), rms(over(to(two, 0), F[0], .001)), rms(over(to(sleeve, 2), F[2], .003)), rms(over(to(sleeve, 1), F[1], .003)),
                         rms(over(to(chest, 0), F[0], .003, True)), rms(over(to(chest, 1), F[1], .003, True)), rms(bare(to(slid(top[1], over_[1], 1), 0), F[0])), rms(bare(to(slid(top[2], over_[2], 2), 1), F[1])),
-                        np.clip(np.linalg.norm(near - down, axis=1).mean() - .035, 0, None),
+                        np.clip(np.linalg.norm(near - down, axis=1).mean() - .022, 0, None),
                         rms(over(to(strap, 2), F[2], .001)), rms(over(to(strap, 1), F[1], .001)), np.clip(cKDTree(sleeve).query(place(low, 2))[0].mean() - stand - .012, 0, None),
                         rms(lifted(place(rim[0], 0), slid(all_[1], full_[1], 1), 1)), rms(lifted(slid(rim[1], edge_[1], 1), slid(all_[2], full_[2], 2), 2)), rms(over(to(sleeve, 0), F[0], .003, True)), 0 if staff is None else into(place(shell, 0) @ FLIP, staff)])
         return np.array(out)
-    weigh = np.array([1.2, 1.2, 1, 1.2, 1, 1.6, 1, .8, .8, .5, 1.2, 1, .8, 1., 1., 1.6, 1.6])
+    weigh = np.array([1.2, 1.2, 1, 1.2, 1, 1.6, 1, .8, .8, 1., 1.2, 1, .8, 2.5, 2.5, 1.6, 3.])
 
     def score(x):
         q = x.reshape(3, 9)
@@ -174,6 +174,8 @@ def main(root):
             print(f"  {n:26s} mean {r[:, i].mean():5.1f} mm, 95% {np.quantile(r[:, i], .95):5.1f}, worst {r[w, i]:5.1f} {told[w]}")
     print("before", round((score(x0) ** 2).sum(), 1)); tell(x0)
     lo, hi = np.tile([0.] * 6 + [-.9, -.5, -.6], 3), np.tile([1.02] * 6 + [.3, .8, .6], 3)
+    if "--plates" in sys.argv:                                              # the dome stays as it is: only the plates close up to it
+        lo[:9], hi[:9] = x0[:9] - .002, x0[:9] + .002
     best = None
     for start in (x0,):
         q = least_squares(score, np.clip(start, lo + 1e-3, hi - 1e-3), bounds=(lo, hi), diff_step=.01, x_scale=.3, max_nfev=int(os.environ.get('TRIES', 14)))

@@ -83,7 +83,7 @@ const sets: Record<string, ArmorSet> = {
     },
   },
   tidesinger: {
-    kits: ["meshy-human-female"],
+    kits: ["meshy-human-female", "meshy-human-male"],
     names: {
       head: "Tidewarden Circlet",
       shoulders: "Tidewarden Shoulder Guards",

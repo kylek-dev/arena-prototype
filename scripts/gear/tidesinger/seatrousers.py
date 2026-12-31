@@ -18,11 +18,17 @@ def split(p):
     return smooth(np.abs(p[:, 0]), .100, .065) * smooth(p[:, 1], .030, .065) * smooth(p[:, 2], .600, .650) * smooth(p[:, 2], .850, .790)
 
 
+def hip(p):
+    """The outer hip and the lap, always under the coat: loose, they came through it in the left strafe."""
+    x = np.abs(p[:, 0])
+    return smooth(p[:, 2], .800, .860) * smooth(p[:, 2], 1.010, .980) * np.maximum(smooth(x, .140, .175), smooth(x, .030, .050) * smooth(p[:, 1], -.050, -.080) * smooth(p[:, 2], .900, .940))
+
+
 @lru_cache(None)
 def shell():
     keep = lambda p: np.minimum(p[:, 2] - END, 1.070 - p[:, 2])
     off = lambda p: np.interp(p[:, 2], [END, .440, .455, .480, .515, .55, .60, .66, .74, .90, .97, 1.07], [.0022, .0024, .0110, .0165, .0120, .0085, .0095, .0085, .0050, .0036, .0026, .0014])
-    return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves"], keep, off, ease=3).fold(lambda p: .0036 * rolls(p) - .012 * split(p))
+    return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves"], keep, off, ease=3).fold(lambda p: .0036 * rolls(p) - .012 * split(p) - .008 * hip(p))
 
 
 @lru_cache(None)
