@@ -692,8 +692,9 @@ alpha = [1, 0.8, 0]
 size = [2.9]
 life = [0.8, 0.8]
 
-# Ossuary Mantle: the bones of the Ghouls it eats fly in and lock round the
-# body as a second rib cage, worn outside.
+# Ossuary Mantle: the bones of the Ghouls it eats fly in and lock on as
+# armor: cracked plates over chest, shoulders and arms, a second rib cage
+# round the trunk, broken bone at the shoulders.
 [fx.ossuary-mantle]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }

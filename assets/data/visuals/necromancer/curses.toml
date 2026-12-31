@@ -94,9 +94,9 @@ cone = 16.0
 # It snaps.
 [emitters.np-lit]
 kind = "light"
-size = [2.2]
+size = [2.0]
 color = ["sand-6"]
-brightness = [0.4, 0.1, 0]
+brightness = [0.16, 0.05, 0]
 life = [0.14, 0.14]
 offset = [0, 0.1, -0.7]
 
@@ -341,9 +341,9 @@ size_jitter = 0.5
 at = "chest"
 cone = 50.0
 
-# Hollow Brand: a pit in the breast that will not close: black inside, its
-# dry lips cracked. Healing goes in and is gone. A Ghoul's claw knocks dust
-# out of it.
+# Hollow Brand: the breast has gone hollow. Black cracks run from it over
+# neck, shoulders and belly and dark dust sinks out: healing goes in and is
+# gone. A Ghoul's claw knocks more dust out of it.
 [fx.hollow-brand]
 role = "damage"
 tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
