@@ -1,0 +1,15 @@
+{"joints": [
+  {"name": "shell_dome_r", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.989, 0.284, 0.443, 0.414, 0.578, 0.544]},
+  {"name": "shell_dome_l", "bone": "upperarm_l", "pivot": [0.1633, 1.4172, -0.0423], "gains": [0.989, 0.578, 0.544, 0.414, 0.284, 0.443]},
+  {"name": "shell_plate_1_r", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.989, 0.66, 0.698, 0.888, 0.586, 0.73], "whole": [95, 135]},
+  {"name": "shell_plate_1_l", "bone": "upperarm_l", "pivot": [0.1633, 1.4172, -0.0423], "gains": [0.989, 0.586, 0.73, 0.888, 0.66, 0.698], "whole": [95, 135]},
+  {"name": "shell_plate_2_r", "bone": "upperarm_r", "pivot": [-0.1633, 1.4172, -0.0423], "gains": [0.952, 0.732, 0.79, 0.923, 0.734, 0.793], "whole": [95, 135]},
+  {"name": "shell_plate_2_l", "bone": "upperarm_l", "pivot": [0.1633, 1.4172, -0.0423], "gains": [0.952, 0.734, 0.793, 0.923, 0.732, 0.79], "whole": [95, 135]},
+  {"name": "hang_f", "hangs": ["thigh_l", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [0.72, 0.72], "from": [0.1, 0.1]},
+  {"name": "hang_fl", "hangs": ["thigh_l", "thigh_l"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [1.08, 1.08], "from": [0.03, 0.03]},
+  {"name": "hang_fr", "hangs": ["thigh_r", "thigh_r"], "pivot": [0, 0.9706, -0.0671], "way": -1, "gains": [1.08, 1.08], "from": [0.03, 0.03]},
+  {"name": "hang_sl", "bone": "thigh_l", "pivot": [0.111, 0.9706, -0.0671], "gains": [0.75, 0, 1.4, 0.75, 0, 0.7]},
+  {"name": "hang_sr", "bone": "thigh_r", "pivot": [-0.111, 0.9706, -0.0671], "gains": [0.75, 0, 0.7, 0.75, 0, 1.4]},
+  {"name": "hang_bl", "hangs": ["thigh_l", "calf_l"], "pivot": [0, 0.9706, -0.0671], "way": 1, "gains": [1.0, 0.85], "from": [0.08, 0.62]},
+  {"name": "hang_br", "hangs": ["thigh_r", "calf_r"], "pivot": [0, 0.9706, -0.0671], "way": 1, "gains": [1.0, 0.85], "from": [0.08, 0.62]}
+]}
