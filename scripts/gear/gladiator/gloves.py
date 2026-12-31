@@ -159,12 +159,27 @@ def worked(b, h, d):
     return relief
 
 
-def parts(dense, b):
+def shell(b):
     e, h = b.rest["lowerarm_l"], b.rest["hand_l"]
     d = (h - e) / np.linalg.norm(h - e)
     keep = lambda p: (p[:, 0] > 0) & (((p - h) @ d) > -.095)
     s = Shell(b, ["Body_Forearms", "Body_Hands"], keep, lambda p: .0030 + .0012 * smooth(-((p - h) @ d), -.02, .03), ease=1)
-    s = cut(s, lambda p: (p - h) @ d + .055)
+    return cut(s, lambda p: (p - h) @ d + .055), h, d
+
+
+def under(b):
+    """The point of the skin every point of the finished leather was made from, in the file's order; a plate's points are
+    not a number (carry_over.py, refit_gloves.py)."""
+    s = thinned(shell(b)[0], 1740)
+    s.v = s.skin
+    q = s.part("glove", k.BROWN, tuck=0)
+    left = np.full((sum(len(p.v) for p in parts(False, b)) // 2, 3), np.nan)
+    left[:len(q.v)] = q.v
+    return np.concatenate([left, left * [-1, 1, 1]])
+
+
+def parts(dense, b):
+    s, h, d = shell(b)
     out = [s.dense("glove", k.BROWN, worked(b, h, d), levels=3) if dense else thinned(s, 1740).part("glove", k.BROWN)]
     c = b.cloud(["Body_Hands", "Body_Forearms"], lambda p: (p[:, 0] > 0) & (p[:, 2] > .87))
     m = b.rest["middle_01_l"]

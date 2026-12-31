@@ -38,6 +38,9 @@ layout differs.
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
 | `retell.py` | Writes anew what a shipped head piece tells the game about the hair (`TELLS`), without its mesh or textures. |
 | `gate_worn.py` | What `gate.py` runs for `--slot set` (a folder with a set) and for the shoulder slots: the shipped files, moved as the game moves them. |
+| `on_hands.py` | A glove from one hand onto another of the same mesh, each finger on its own: another body's (`carry_over.py`), or the same body's when its hands changed shape. |
+| `refit_gloves.py` | Takes a finished set's gloves along when the hands they were made on change shape: `refit_gloves.py SET MODULE WORK_ROOT KITS_BEFORE`, then `ship.py --no-textures`. |
+| `check_fingers.py` | How far neighboring fingers are apart, bare and in a set's gloves, at rest, over every clip and in every weapon's hold. |
 | `kitpose.py` | A kit body in any frame of any clip, in numpy, as the game poses it. |
 | `shoot.py` | Pictures of a piece, alone or on a body. |
 | `meshy_low.py`, `meshy_place.py` | A generated model brought to the same budget and place, for comparison. |

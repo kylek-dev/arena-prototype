@@ -23,6 +23,14 @@ def shell():
     return s.fold(lambda p: .0018 * (1 - np.abs(2 * (turn(p, h, d) % 1) - 1))), h, d
 
 
+def under(b):
+    """The point of the skin every point of the finished bands was made from, in the file's order (refit_gloves.py)."""
+    s = _gloves.thinned(shell()[0], 1100)
+    s.v = s.skin
+    q = [s.part("wrap", LEATHER, tuck=0)]
+    return np.concatenate([p.v for p in q + mirrored(q)])
+
+
 def turn(p, h, d):
     """Which turn of the band a point lies on, counted up the hand."""
     a = np.arctan2(p[:, 0] - h[0], -(p[:, 1] - h[1]))

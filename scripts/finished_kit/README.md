@@ -102,6 +102,7 @@ stages. To change one thing, re-run its stage and every later stage.
 | Her hairstyles (on an installed kit, before or after `female_faces.py`) | `hair_fit.py`, `hair_build.py`, then `hair_install.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Her faces beside Chiseled (on an installed kit, last of those that change its shape) | `female_faces.py` | `assets/characters/kits/meshy-human-female/*.glb`, `kit.json` |
 | Her neck without hard colour edges (on an installed kit, any time) | `neck_skin.py` | `assets/characters/kits/meshy-human-female/*.glb` |
+| Whole index and middle fingers for her (on an installed kit, after `slim.py`) | `fingers.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | Hands closed on a weapon | `weapon_hold.py` | `assets/data/weapon_holds.toml` |
 | Strafes from the run ahead (on an installed kit) | `side_run.py` | `assets/characters/kits/meshy-human-female/*.glb` |
 | The walk backwards (on an installed kit) | `backpedal.py` | `assets/characters/kits/meshy-human-female/*.glb` |
@@ -200,6 +201,20 @@ on the kit's own two colour pictures, before or after the other scripts, and
 only once (`asset.extras.neckSkin`). `mend.py` writes the body's picture from the
 masters again, so after it the neck has to be mended again. The male's neck has
 no such edges.
+
+`fingers.py [--kit DIR]` gives the female whole index and middle fingers
+([ADR 0228](../../docs/decisions/0228-a-long-coat-hangs-in-a-net.md)). Her
+sculpt has the two in one lump; `fit_pose.py` split it across the middle and
+aimed the index finger into its neighbour, on both hands. The script lays the
+male kit's fingers on her knuckles, to her length and thickness; the hands are
+one mesh, so joints, weights and vertex order stay. It runs once and says so in
+the kit (`asset.extras.fingers`). Her joints still lean to the middle finger as
+the lump did, so the finger is a compromise: `BESIDE` further out parts the
+fingers more when the hand hangs open and spreads the index finger more in an
+empty fist (about 20 degrees now). `scripts/gear/check_fingers.py` measures the
+gaps over every clip and weapon hold. Gloves made before it follow with
+`scripts/gear/refit_gloves.py`. `weapon_holds.toml` was not solved anew: with
+the old holds both fingers still lie on every grip, at most 2 mm pressed in.
 
 ### Ear fold
 
