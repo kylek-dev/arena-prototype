@@ -210,7 +210,7 @@ clip = "cast"
 cast = { flash = ["sea-nm-silt"], flash_ms = 300 }
 aura = { emit = ["sea-nm-run"] }
 aura_end = { emit = ["sea-nm-fall", "sea-nm-dust"], duration_ms = 900 }
-skin = { regions = ["chest", "abdomen", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "shell", color = "stone-7", deep = "obsidian-2", edge = "teal-5", cover = 1.0, opacity = 1.0, scale = 3.6, gloss = 0.5, dust = 0.0, glow = 0.0, pulse = [0.3, 0.4], lift = 0.008, from = "chest", spread_ms = 450, fade_ms = 500 }
+skin = { regions = ["chest", "abdomen", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "shell", color = "stone-7", deep = "obsidian-2", edge = "teal-5", cover = 1.0, opacity = 1.0, scale = 3.6, gloss = 0.5, dust = 0.6, glow = 0.0, pulse = [0.3, 0.4], lift = 0.008, from = "chest", spread_ms = 450, fade_ms = 500 }
 
 # Silt and chips drawn in.
 [emitters.sea-nm-silt]

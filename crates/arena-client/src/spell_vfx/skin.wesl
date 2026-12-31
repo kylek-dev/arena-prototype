@@ -1013,8 +1013,8 @@ fn fragment(in: SkinOut) -> @location(0) vec4<f32> {
         let c = plate(q + (vec3<f32>(noise(q * 0.9), noise(q * 0.9 + vec3(9.4)), noise(q * 0.9 + vec3(5.8))) - 0.5) * 0.5);
         let d = c.inset;
         let into = c.inward * scale;
-        let width = 0.018 + pixel * scale * 0.28;
-        let bevel = 0.05;
+        let width = 0.010 + pixel * scale * 0.20;
+        let bevel = 0.035;
         let rise = clamp((d - width) / bevel, 0.0, 1.0);
         let dome = smoothstep(width, 0.55, d);
         height = 0.006 * rise + 0.010 * dome;
