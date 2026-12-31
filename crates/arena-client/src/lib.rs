@@ -50,6 +50,7 @@ mod occlusion;
 mod orbit;
 mod outline;
 mod palette;
+mod peaks;
 mod pipeline_pacing;
 #[cfg(not(target_arch = "wasm32"))]
 #[path = "platform/native.rs"]
@@ -221,6 +222,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             proving::ProvingPlugin,
             haze::HazePlugin,
             vapour::VapourPlugin,
+            peaks::PeaksPlugin,
             arena_scene::ArenaScenePlugin,
         ))
         .add_plugins(vfx_lab::LabPlugin)

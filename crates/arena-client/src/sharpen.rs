@@ -36,7 +36,7 @@ use bevy::render::{
     },
     render_resource::{
         DefaultImageSampler, Extent3d, Origin3d, TexelCopyBufferLayout, TexelCopyTextureInfo,
-        Texture, TextureAspect, TextureUsages, TextureViewDescriptor,
+        Texture, TextureAspect, TextureUsages, TextureViewDescriptor, TextureViewDimension,
     },
     renderer::{RenderDevice, RenderQueue},
     texture::GpuImage,
@@ -138,12 +138,22 @@ impl Parts {
         descriptor.size.height *= 2;
         descriptor.mip_level_count += 1;
         descriptor.usage |= TextureUsages::COPY_DST;
-        image.texture_view_descriptor = Some(TextureViewDescriptor {
-            base_mip_level: 1,
-            ..default()
-        });
+        let view = image.texture_view_descriptor.get_or_insert_default();
+        view.base_mip_level = 1;
         self.marks().insert(path.to_owned(), mark);
     }
+}
+
+/// How the whole texture is viewed that was `half` until now: a cube stays
+/// one, everything else needs no view of its own.
+fn whole_view(
+    half: Option<&TextureViewDescriptor<'static>>,
+) -> Option<TextureViewDescriptor<'static>> {
+    let dimension = half?.dimension?;
+    (dimension != TextureViewDimension::D2).then(|| TextureViewDescriptor {
+        dimension: Some(dimension),
+        ..default()
+    })
 }
 
 /// Whether `image` lacks its largest level.
@@ -175,6 +185,7 @@ impl Top {
     /// Whether it is the second part `image` was promised.
     fn fits(&self, size: usize, mark: Mark, image: &Image) -> bool {
         let (_, _, bytes) = level_bytes(image, 0);
+        let bytes = bytes * image.texture_descriptor.size.depth_or_array_layers as usize;
         if !is_half(image) || size != mark.len() + bytes {
             return false;
         }
@@ -262,7 +273,7 @@ fn remake<M: Asset, T: Textures<M>>(
 struct Job {
     image: AssetId<Image>,
     top: Top,
-    /// The next row of blocks.
+    /// The next row of blocks, counted on through the layers.
     row: u32,
 }
 
@@ -540,7 +551,8 @@ fn drive(
                 work.sent = None;
                 // As the renderer has it now. No event: it need not be told.
                 if let Some(image) = images.get_mut_untracked(*id) {
-                    image.texture_view_descriptor = None;
+                    image.texture_view_descriptor =
+                        whole_view(image.texture_view_descriptor.as_ref());
                 }
                 sharpened.write(Sharpened(*id));
                 now.done += 1;
@@ -553,7 +565,8 @@ fn drive(
     }
 }
 
-/// Bytes across a row of blocks, rows of blocks, and bytes in all of `level`.
+/// Bytes across a row of blocks, rows of blocks, and bytes in one layer of
+/// `level`.
 fn level_bytes(image: &Image, level: u32) -> (u32, u32, usize) {
     let descriptor = &image.texture_descriptor;
     let (wide, high) = descriptor.format.block_dimensions();
@@ -563,11 +576,12 @@ fn level_bytes(image: &Image, level: u32) -> (u32, u32, usize) {
     (across, down, across as usize * down as usize)
 }
 
-/// Writes `rows` rows of blocks, from row `from`, into a level of `texture`.
+/// Writes `rows` rows of blocks, from row `from`, into a level of one layer
+/// of `texture`.
 fn write_rows(
     queue: &RenderQueue,
     texture: &Texture,
-    (level, across): (u32, u32),
+    (layer, level, across): (u32, u32, u32),
     (from, rows): (u32, u32),
     data: &[u8],
 ) {
@@ -581,7 +595,7 @@ fn write_rows(
             origin: Origin3d {
                 x: 0,
                 y: from * high,
-                z: 0,
+                z: layer,
             },
             aspect: TextureAspect::All,
         },
@@ -632,11 +646,14 @@ fn make_halves(
         let mut at = 0;
         for level in 1..image.texture_descriptor.mip_level_count {
             let (across, down, bytes) = level_bytes(&image, level);
-            let Some(texels) = data.get(at..at + bytes) else {
-                break;
-            };
-            write_rows(&queue, &texture, (level, across), (0, down), texels);
-            at += bytes;
+            for layer in 0..image.texture_descriptor.size.depth_or_array_layers {
+                let Some(texels) = data.get(at..at + bytes) else {
+                    break;
+                };
+                let place = (layer, level, across);
+                write_rows(&queue, &texture, place, (0, down), texels);
+                at += bytes;
+            }
         }
         *written += data.len();
         let view = image.texture_view_descriptor.as_ref();
@@ -689,21 +706,24 @@ fn write_top(
     let across = size.width.div_ceil(wide) * format.block_copy_size(None).unwrap_or(4);
     let down = size.height.div_ceil(high);
     let cap = crate::loading::Settings::get().sharpen_bytes_per_frame();
-    let rows = rows_now(down - job.row, across, cap);
+    // A cube's faces follow one another; a write stays within one.
+    let (layer, row) = (job.row / down, job.row % down);
+    let rows = rows_now(down - row, across, cap);
     let from = size_of::<Mark>() + job.row as usize * across as usize;
     texels.resize(rows as usize * across as usize, 0);
     job.top.read(from, &mut texels);
     write_rows(
         &queue,
         &image.texture,
-        (0, across),
-        (job.row, rows),
+        (layer, 0, across),
+        (row, rows),
         &texels,
     );
     job.row += rows;
-    if job.row == down {
-        image.texture_view_descriptor = None;
-        image.texture_view = (image.texture).create_view(&TextureViewDescriptor::default());
+    if job.row == down * size.depth_or_array_layers {
+        image.texture_view_descriptor = whole_view(image.texture_view_descriptor.as_ref());
+        let view = image.texture_view_descriptor.clone().unwrap_or_default();
+        image.texture_view = image.texture.create_view(&view);
         work.job = None;
         work.sent = Some(id);
     }
@@ -820,6 +840,31 @@ mod tests {
                 textured.iter().any(|found| found == name),
                 "{name} not seen"
             );
+        }
+    }
+
+    /// Bevy draws no sky that is not viewed as a cube.
+    #[test]
+    fn a_cube_stays_one_as_it_is_sharpened() {
+        let mut sky = Image {
+            texture_view_descriptor: Some(TextureViewDescriptor {
+                dimension: Some(TextureViewDimension::Cube),
+                ..default()
+            }),
+            ..default()
+        };
+        let mut wall = Image::default();
+        for (image, dimension) in [
+            (&mut sky, Some(TextureViewDimension::Cube)),
+            (&mut wall, None),
+        ] {
+            Parts::default().enlarge(Path::new("hub/a.png"), Mark::default(), image);
+            assert!(is_half(image));
+            let half = image.texture_view_descriptor.as_ref();
+            assert_eq!(half.and_then(|view| view.dimension), dimension);
+            let whole = whole_view(half);
+            assert_eq!(whole.as_ref().and_then(|view| view.dimension), dimension);
+            assert!(whole.is_none_or(|view| view.base_mip_level == 0));
         }
     }
 

@@ -230,7 +230,7 @@ pub fn hold_until_prepared(
         let model = model.filter(|&linear_too| wants_mips(image, linear_too));
         let changes = model.is_some()
             || arena_normal.is_some_and(|normal| wants_mips(image, normal))
-            || sky.as_ref().is_some_and(|sky| sky.waiting(id));
+            || sky.as_ref().is_some_and(|sky| sky.waiting(id, &images));
         if let Some(linear_too) = model {
             mips.waiting.push_back((id, linear_too));
         }

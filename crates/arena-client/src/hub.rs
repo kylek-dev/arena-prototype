@@ -632,6 +632,7 @@ pub(crate) struct Look {
     pub contrast: f32,
     pub haze: crate::haze::Haze,
     pub vapour: crate::vapour::Air,
+    pub peaks: crate::peaks::Fog,
 }
 
 pub(crate) static LOOK: Data<Look> = Data::new(
