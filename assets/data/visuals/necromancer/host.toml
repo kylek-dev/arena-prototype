@@ -436,7 +436,7 @@ at = "feet"
 # The crown.
 [emitters.nv-hands]
 kind = "mesh"
-mesh = "grasp"
+mesh = "crown"
 sprite = "verdict"
 blend = "alpha"
 solid = true
@@ -446,9 +446,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 at = "head"
-offset = [0, 0.0, 0]
+offset = [0, 0.03, 0]
 size = [0.86, 0.9, 0.86]
-scale = [0.85, 0.72, 0.85]
 turn = 0.05
 life = [1.3, 1.3]
 
@@ -462,7 +461,7 @@ color = ["obsidian-3"]
 hot = "obsidian-12"
 brightness = [1.0]
 alpha = [0, 1, 1, 0]
-rate = 44
+rate = 22
 shape = "ring"
 radius = 0.4
 swirl = 0.22
@@ -489,7 +488,7 @@ color = ["obsidian-8"]
 hot = "sand-8"
 brightness = [1.1]
 alpha = [0, 1, 1, 0]
-rate = 12
+rate = 7
 shape = "ring"
 radius = 0.4
 swirl = 0.22
@@ -522,7 +521,7 @@ drag = 0.5
 size = [0.18, 0.44]
 size_jitter = 0.3
 at = "head"
-rate = 16
+rate = 10
 offset = [0, 0.34, 0]
 swirl = 0.2
 space = "local"
@@ -953,19 +952,20 @@ size_jitter = 0.55
 
 # Gravemire: the floor turns to churned grave soil and the dead in it reach
 # up: low, thick, all through the circle. Whoever is caught is held at the
-# shins by three of them, and wades while they stand in it.
+# shins by three of them; then only clay clings to the feet and drags.
 [fx.gravemire]
 role = "control"
 tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
 clip = "cast"
 decal = "outline"
 cast = { flash = ["nm-run"], flash_ms = 260 }
-ground = { emit = ["nm-soil", "nm-break", "nm-crumble", "nm-cold", "nm-reach-0", "nm-reach-1", "nm-reach-2", "nm-reach-3", "nm-reach-4", "nm-reach-5", "nm-reach-6", "nm-reach-7"], phases = [0.8, 1.0, 0.9] }
-ground_open = { emit = ["nm-jump", "nm-jump-dust", "nm-jump-floor"], duration_ms = 700 }
+ground = { emit = ["nm-field", "nm-crumble", "nm-cold", "nm-reach-0", "nm-reach-1", "nm-reach-2", "nm-reach-3", "nm-reach-4", "nm-reach-5", "nm-reach-6", "nm-reach-7"], phases = [0.8, 1.0, 0.9] }
+ground_open = { emit = ["nm-jump", "nm-jump-dust", "nm-jump-field", "nm-lie-field"], duration_ms = 700 }
 ground_end = { emit = ["nm-shut", "nm-shut-dust"], duration_ms = 900 }
 impact = { emit = ["nm-grab", "nm-grab-dust"], duration_ms = 700, shake = 0.12 }
-aura = { emit = ["nm-hold-0", "nm-hold-1", "nm-hold-2", "nm-hold-soil"] }
+aura = { emit = ["nm-clod"], held = ["nm-hold-0", "nm-hold-1", "nm-hold-2", "nm-hold-soil"] }
 aura_end = { emit = ["nm-loose", "nm-loose-dust"], duration_ms = 600 }
+skin = { regions = ["feet", "shins", "armor"], pattern = "crust", edge = "obsidian-1", opacity = 1.0, gloss = 0.0, glow = 0.0, pulse = [0, 0], color = "obsidian-12", deep = "obsidian-8", cover = 0.95, scale = 9.0, dust = 0.5, lift = 0.03, spread_ms = 400, fade_ms = 400, from = "feet" }
 
 # Soil runs through the fingers.
 [emitters.nm-run]
@@ -989,43 +989,22 @@ size = [0.13, 0.1]
 size_jitter = 0.55
 at = "hand"
 
-# Churned soil, and seven that never come further than the elbow.
-[emitters.nm-soil]
-kind = "particles"
-sprite = "dust-roll"
-align = "ground"
+# One field of broken, heaved ground, and the dead reaching up through its
+# cracks.
+[emitters.nm-field]
+kind = "mesh"
+mesh = "mire"
+sprite = "rubble"
 blend = "alpha"
+solid = true
+facet = 0.6
 fit = true
-color = ["obsidian-1"]
-hot = "obsidian-7"
-brightness = [1.0]
-alpha = [0, 0.96, 0.96, 0]
-rate = 60
-shape = "disc"
-radius = 0.84
-offset = [0, 0.004, 0]
-spin = [-0.12, 0.12]
-life = [1.0, 1.4]
-size = [0.24, 0.34, 0.34]
-size_jitter = 0.35
-
-[emitters.nm-break]
-kind = "particles"
-sprite = "crater"
-align = "ground"
-blend = "alpha"
-fit = true
-color = ["obsidian-2"]
-hot = "obsidian-9"
-brightness = [1.0]
-alpha = [0, 1, 1, 0]
-rate = 26
-shape = "disc"
-radius = 0.84
-offset = [0, 0.006, 0]
-life = [1.6, 2.4]
-size = [0.22, 0.28, 0.28]
-size_jitter = 0.4
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.5]
+alpha = [1]
+size = [1.0]
+life = [5, 5]
 
 [emitters.nm-crumble]
 kind = "particles"
@@ -1037,7 +1016,7 @@ brightness = [1.0]
 alpha = [1, 1, 0]
 burst = 0
 shape = "disc"
-radius = 0.92
+radius = 0.9
 direction = "up"
 cone = 38.0
 life = [0.25, 0.5]
@@ -1046,7 +1025,7 @@ gravity = 9.8
 spin = [-5, 5]
 size = [0.024, 0.019]
 size_jitter = 0.55
-rate = 64
+rate = 60
 fit = true
 
 [emitters.nm-cold]
@@ -1085,8 +1064,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [-0.22, -0.02, 0.18]
-scale = [1.6, 1.0, 1.6]
+offset = [-0.22, 0.0, 0.18]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.1885, 0.1794, 0.02]
 phase = 0.1
 tilt = 6.0
@@ -1104,8 +1083,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [0.34, -0.02, 0.4]
-scale = [1.6, 1.0, 1.6]
+offset = [0.34, 0.0, 0.4]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.23199999999999998, 0.2208, 0.02]
 phase = 0.55
 tilt = -9.0
@@ -1123,8 +1102,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [0.66, -0.02, -0.16]
-scale = [1.6, 1.0, 1.6]
+offset = [0.66, 0.0, -0.16]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.1885, 0.1794, 0.02]
 phase = 0.8
 tilt = 11.0
@@ -1142,8 +1121,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [-0.6, -0.02, -0.3]
-scale = [1.6, 1.0, 1.6]
+offset = [-0.6, 0.0, -0.3]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.2465, 0.2346, 0.02]
 phase = 0.3
 tilt = -7.0
@@ -1161,8 +1140,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [0.08, -0.02, -0.62]
-scale = [1.6, 1.0, 1.6]
+offset = [0.08, 0.0, -0.62]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.203, 0.1932, 0.02]
 phase = 0.05
 tilt = 8.0
@@ -1180,8 +1159,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [-0.5, -0.02, 0.62]
-scale = [1.6, 1.0, 1.6]
+offset = [-0.5, 0.0, 0.62]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.2175, 0.207, 0.02]
 phase = 0.65
 tilt = 4.0
@@ -1199,8 +1178,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [0.16, -0.02, 0.8]
-scale = [1.6, 1.0, 1.6]
+offset = [0.16, 0.0, 0.8]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.174, 0.16559999999999997, 0.02]
 phase = 0.4
 tilt = -12.0
@@ -1218,8 +1197,8 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 fit = true
-offset = [-0.86, -0.02, 0.1]
-scale = [1.6, 1.0, 1.6]
+offset = [-0.86, 0.0, 0.1]
+scale = [1.7, 1.0, 1.7]
 size = [0.02, 0.174, 0.16559999999999997, 0.02]
 phase = 0.75
 tilt = 9.0
@@ -1270,42 +1249,58 @@ fit = true
 offset = [0, 0.02, 0]
 cone = 60.0
 
-[emitters.nm-jump-floor]
-kind = "particles"
-sprite = "crater"
-align = "ground"
+[emitters.nm-jump-field]
+kind = "mesh"
+mesh = "mire"
+sprite = "rubble"
 blend = "alpha"
+solid = true
+facet = 0.6
 fit = true
-color = ["obsidian-1"]
-hot = "obsidian-8"
-brightness = [1.0]
-alpha = [1, 1, 1]
-burst = 40
-shape = "disc"
-radius = 0.82
-offset = [0, 0.005, 0]
-life = [0.7, 0.75]
-size = [0.26, 0.32]
-size_jitter = 0.4
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.5]
+alpha = [1]
+size = [1.0]
+life = [0.24, 0.24]
+direction = "up"
+speed = [1.3, 1.3]
+gravity = 10.6
+
+[emitters.nm-lie-field]
+kind = "mesh"
+mesh = "mire"
+sprite = "rubble"
+blend = "alpha"
+solid = true
+facet = 0.6
+fit = true
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.5]
+alpha = [1]
+size = [1.0]
+life = [0.5, 0.5]
+delay_ms = 239
 
 # It goes back to being a floor.
 [emitters.nm-shut]
-kind = "particles"
-sprite = "crater"
-align = "ground"
+kind = "mesh"
+mesh = "mire"
+sprite = "rubble"
 blend = "alpha"
+solid = true
+facet = 0.6
 fit = true
-color = ["obsidian-2"]
-hot = "obsidian-8"
-brightness = [1.0]
-alpha = [0.9, 0.7, 0]
-burst = 36
-shape = "disc"
-radius = 0.82
-offset = [0, 0.005, 0]
-life = [0.6, 0.9]
-size = [0.3, 0.24]
-size_jitter = 0.4
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.5]
+alpha = [1]
+size = [1.0]
+life = [0.85, 0.85]
+dissolve = [0.0, 0.5, 1.0]
+direction = "down"
+speed = [0.12, 0.12]
 
 [emitters.nm-shut-dust]
 kind = "particles"
@@ -1374,7 +1369,34 @@ size_jitter = 0.3
 at = "feet"
 offset = [0, 0.15, 0]
 
-# Three low hands on the shins.
+# Clay on the feet, while it slows.
+[emitters.nm-clod]
+kind = "particles"
+sprite = "verdict"
+mesh = "chunk"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [1, 1, 1, 0]
+burst = 0
+shape = "ring"
+radius = 0.2
+direction = "out"
+cone = 50.0
+life = [0.7, 1.1]
+speed = [0.2, 0.8]
+gravity = 9.8
+spin = [-9, 9]
+size = [0.14]
+size_jitter = 0.6
+at = "feet"
+rate = 9
+offset = [0, 0.16, 0]
+
+# Three hands on the shins, while it roots.
 [emitters.nm-hold-0]
 kind = "mesh"
 mesh = "hand"
@@ -1387,7 +1409,7 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 at = "feet"
-offset = [0.0, -0.16, 0.36]
+offset = [0.0, -0.02, 0.34]
 size = [0.78, 0.8, 0.78]
 scale = [1.5, 1.0, 1.5]
 phase = 0.5
@@ -1406,7 +1428,7 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 at = "feet"
-offset = [-0.32, -0.14, -0.14]
+offset = [-0.32, 0.0, -0.12]
 size = [0.86, 0.84, 0.86]
 scale = [1.5, 1.0, 1.5]
 phase = 0.83
@@ -1425,7 +1447,7 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 at = "feet"
-offset = [0.32, -0.16, -0.12]
+offset = [0.32, -0.02, -0.1]
 size = [0.74, 0.76, 0.74]
 scale = [1.5, 1.0, 1.5]
 phase = 0.15
@@ -1498,9 +1520,8 @@ size_jitter = 0.3
 at = "feet"
 offset = [0, 0.12, 0]
 
-# Grave Wardens: the servants lend their own bones. Plates of old bone lock
-# over the ally's shoulders, forearms and shins, ribs over the collar, two
-# long bones crossed on the back.
+# Grave Wardens: the servants lend their own bones. Ribs lie over the ally's
+# collar and shoulders, two long bones crossed on the back.
 [fx.grave-wardens]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
@@ -1510,7 +1531,6 @@ projectile = { emit = ["nf-bones", "nf-trail"], speed = 24.0, max_flight_ms = 42
 impact = { emit = ["nf-lock", "nf-lock-dust", "nf-lock-bits"], duration_ms = 700 }
 aura = { emit = ["nf-ruff", "nf-cross-a", "nf-cross-b"] }
 aura_end = { emit = ["nf-drop", "nf-drop-bits", "nf-drop-dust"], duration_ms = 800 }
-skin = { regions = ["shoulders", "forearms", "knees", "shins", "armor"], pattern = "crust", edge = "obsidian-3", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "sand-7", deep = "obsidian-11", cover = 0.9, scale = 6.0, dust = 0.9, lift = 0.02, spread_ms = 400, fade_ms = 500, from = "chest" }
 
 # Bones lift off the hand.
 [emitters.nf-lift]
@@ -2032,7 +2052,7 @@ noise_scale = 1.6
 at = "head"
 offset = [0, -0.27, 0.0]
 size = [0.86, 0.88, 0.86]
-scale = [1.0, 1.35, 1.0]
+scale = [1.32, 1.4, 1.2]
 life = [0.9, 0.9]
 phase = 0.3
 
@@ -2049,11 +2069,11 @@ alpha = [1]
 dissolve = [0.05]
 noise_scale = 1.6
 at = "head"
-offset = [0, -0.3, 0.0]
+offset = [0, -0.29, 0.0]
 size = [0.82, 0.8, 0.82]
-scale = [1.0, 1.4, 1.0]
+scale = [1.3, 1.5, 1.2]
 life = [1.1, 1.1]
-phase = 0.37
+phase = 0.55
 
 [emitters.nj-shed]
 kind = "particles"

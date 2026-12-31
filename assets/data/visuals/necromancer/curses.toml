@@ -341,8 +341,8 @@ size_jitter = 0.5
 at = "chest"
 cone = 50.0
 
-# Hollow Brand: the breast has gone hollow. Black cracks run from it over
-# neck, shoulders and belly and dark dust sinks out: healing goes in and is
+# Hollow Brand: the breast has gone hollow. A burnt, sunken place with soft
+# edges of ash, and dark dust sinking out of it: healing goes in and is
 # gone. A Ghoul's claw knocks more dust out of it.
 [fx.hollow-brand]
 role = "damage"
@@ -350,9 +350,9 @@ tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
 clip = "cast"
 cast = { flash = ["nh-shut"], flash_ms = 160 }
 impact = { emit = ["nh-suck", "nh-cough", "nh-crumbs"], duration_ms = 620, periodic = 0.4, shake = 0.05 }
-aura = { emit = ["nh-sink", "nh-run"] }
+aura = { emit = ["nh-sink"] }
 aura_end = { emit = ["nh-last"], duration_ms = 500 }
-skin = { regions = ["chest", "neck", "shoulders", "abdomen", "upper_arms", "armor"], pattern = "veins", edge = "obsidian-1", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "obsidian-1", deep = "obsidian-2", cover = 0.8, scale = 9.0, lift = 0.006, spread_ms = 900, fade_ms = 450, from = "chest" }
+skin = { regions = ["chest", "abdomen", "trunks", "armor", "shoulders"], pattern = "burn", color = "obsidian-7", deep = "obsidian-2", edge = "obsidian-7", hot = "obsidian-10", gloss = 0.0, glow = 0.5, opacity = 0.9, pulse = [0.0, 0.3], spread_ms = 900, fade_ms = 450, wound = { stamp = "melt", length = 0.3, width = 0.27, axis = [0, 1.3, 0], runs = 0.05, keeps = 0.35 } }
 
 # The hand shuts on nothing.
 [emitters.nh-shut]
@@ -471,29 +471,6 @@ rate = 15
 offset = [0, 0.12, 0.2]
 cone = 22.0
 gravity = 0.4
-
-[emitters.nh-run]
-kind = "particles"
-sprite = "stones"
-blend = "alpha"
-color = ["obsidian-3"]
-hot = "obsidian-11"
-brightness = [1.0]
-alpha = [1, 1, 0]
-burst = 0
-shape = "sphere"
-radius = 0.03
-direction = "down"
-cone = 8.0
-life = [0.3, 0.5]
-speed = [0.1, 0.3]
-gravity = 6.0
-spin = [-5, 5]
-size = [0.09, 0.06]
-size_jitter = 0.55
-at = "chest"
-rate = 7
-offset = [0, -0.02, 0.2]
 
 # It closes with a last puff.
 [emitters.nh-last]
@@ -1397,9 +1374,9 @@ cone = 60.0
 role = "control"
 tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
 clip = "cast"
-swing = { emit = ["nk-breath", "nk-breath-late", "nk-soil", "nk-dead-0", "nk-dead-1", "nk-dead-2", "nk-dead-3", "nk-dead-4", "nk-dead-5", "nk-dead-6", "nk-mouth"], duration_ms = 1000 }
+swing = { emit = ["nk-breath", "nk-breath-late", "nk-wave", "nk-wave-low", "nk-soil", "nk-dead-0", "nk-dead-1", "nk-dead-2", "nk-dead-3", "nk-dead-4", "nk-dead-5", "nk-dead-6", "nk-mouth"], duration_ms = 1000 }
 impact = { emit = ["nk-clap", "nk-cry", "nk-heave"], duration_ms = 800, shake = 0.14 }
-aura = { emit = ["nk-left", "nk-right", "nk-wail", "nk-crumbs"] }
+aura = { emit = ["nk-clutch", "nk-wrists", "nk-wail", "nk-crumbs"] }
 aura_end = { emit = ["nk-crumble", "nk-crumble-dust"], duration_ms = 600 }
 
 # Graves breathe out: torn patches at uneven places, no ring.
@@ -1447,6 +1424,49 @@ size_jitter = 0.3
 delay_ms = 130
 offset = [0, 0.1, 0]
 cone = 30.0
+
+[emitters.nk-wave]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+color = ["obsidian-12"]
+hot = "obsidian-12"
+wash = 0.6
+brightness = [1.1]
+alpha = [0, 1.0, 0.7, 0]
+burst = 48
+shape = "ring"
+radius = 0.6
+direction = "out"
+life = [0.5, 0.95]
+speed = [7.0, 19.0]
+drag = 2.2
+gravity = 0.0
+size = [0.34, 0.6, 0.6]
+size_jitter = 0.3
+offset = [0, 0.5, 0]
+
+[emitters.nk-wave-low]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+color = ["obsidian-12"]
+hot = "obsidian-12"
+wash = 0.6
+brightness = [1.1]
+alpha = [0, 0.95, 0.6, 0]
+burst = 48
+shape = "ring"
+radius = 0.6
+direction = "out"
+life = [0.5, 1.0]
+speed = [6.0, 21.0]
+drag = 2.2
+gravity = 0.0
+size = [0.32, 0.6, 0.6]
+size_jitter = 0.3
+delay_ms = 70
+offset = [0, 0.2, 0]
 
 [emitters.nk-soil]
 kind = "particles"
@@ -1696,9 +1716,9 @@ size_jitter = 0.55
 at = "feet"
 
 # Two hands on the skull, from behind; breath torn out of the mouth.
-[emitters.nk-left]
+[emitters.nk-clutch]
 kind = "mesh"
-mesh = "hand"
+mesh = "clutch"
 sprite = "verdict"
 blend = "alpha"
 solid = true
@@ -1708,33 +1728,11 @@ hot = "sand-8"
 brightness = [1.0]
 alpha = [1]
 at = "head"
-offset = [-0.25, -0.98, -0.1]
-size = [1.16, 1.19, 1.16]
-scale = [1.5, 1.0, 1.4]
-tilt = -4.0
-phase = 0.72
+offset = [0, 0.03, 0.2]
+size = [1.12, 1.14, 1.12]
 life = [0.6, 0.6]
 
-[emitters.nk-right]
-kind = "mesh"
-mesh = "hand"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["obsidian-3"]
-hot = "sand-8"
-brightness = [1.0]
-alpha = [1]
-at = "head"
-offset = [0.25, -0.92, -0.12]
-size = [1.12, 1.09, 1.12]
-scale = [1.5, 1.0, 1.4]
-tilt = 4.0
-phase = 0.28
-life = [0.5, 0.5]
-
-[emitters.nk-wail]
+[emitters.nk-wrists]
 kind = "particles"
 sprite = "fog-curl"
 blend = "alpha"
@@ -1742,20 +1740,44 @@ color = ["obsidian-11"]
 hot = "obsidian-12"
 wash = 0.6
 brightness = [1.1]
-alpha = [0, 0.75, 0.45, 0]
+alpha = [0, 0.8, 0.5, 0]
+burst = 0
+shape = "ring"
+radius = 0.17
+direction = "down"
+life = [0.35, 0.65]
+speed = [0.2, 0.7]
+drag = 1.8
+gravity = 0.35
+size = [0.13, 0.3]
+size_jitter = 0.3
+at = "head"
+rate = 26
+offset = [0, -0.2, 0.12]
+cone = 30.0
+
+[emitters.nk-wail]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+color = ["obsidian-12"]
+hot = "obsidian-12"
+wash = 0.6
+brightness = [1.1]
+alpha = [0, 0.95, 0.6, 0]
 burst = 0
 shape = "sphere"
 radius = 0.08
 direction = "forward"
-life = [0.35, 0.65]
-speed = [1.0, 2.2]
+life = [0.4, 0.8]
+speed = [1.4, 3.2]
 drag = 1.8
 gravity = 0.35
-size = [0.1, 0.36]
+size = [0.16, 0.46, 0.6]
 size_jitter = 0.3
 at = "head"
-rate = 13
-offset = [0, -0.1, 0.18]
+rate = 34
+offset = [0, -0.08, 0.3]
 cone = 16.0
 
 [emitters.nk-crumbs]

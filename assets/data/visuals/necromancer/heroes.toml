@@ -693,17 +693,16 @@ size = [2.9]
 life = [0.8, 0.8]
 
 # Ossuary Mantle: the bones of the Ghouls it eats fly in and lock on as
-# armor: cracked plates over chest, shoulders and arms, a second rib cage
-# round the trunk, broken bone at the shoulders.
+# armor: four pairs of broad ribs, a breastbone, a shoulder blade on each
+# shoulder, all standing off the body.
 [fx.ossuary-mantle]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
 clip = "cast"
 cast = { flash = ["no-in", "no-dust", "no-snap", "no-lit"], flash_ms = 700 }
 trail = { emit = ["no-eaten", "no-fell", "no-husk", "no-crumbs"], duration_ms = 620, height = 1.0 }
-aura = { emit = ["no-cage", "no-breast", "no-yoke-left", "no-spur-left", "no-yoke-right", "no-spur-right", "no-sift"] }
+aura = { emit = ["no-armor", "no-sift"] }
 aura_end = { emit = ["no-apart", "no-fall", "no-bits", "no-puff"], duration_ms = 900 }
-skin = { regions = ["chest", "shoulders", "upper_arms", "forearms", "trunks", "armor"], pattern = "crust", edge = "obsidian-1", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "sand-7", deep = "obsidian-6", cover = 0.74, scale = 7.0, dust = 0.85, lift = 0.03, spread_ms = 350, fade_ms = 600, from = "chest" }
 
 # Loose bone jumps off the floor and in.
 [emitters.no-in]
@@ -879,47 +878,10 @@ size = [0.22, 0.5]
 size_jitter = 0.3
 cone = 30.0
 
-# The cage over a body caked in grave soil: ribs, a broken bone on each
-# shoulder, bone dust sifting out.
-[emitters.no-cage]
+# One suit of old bone, standing off the body.
+[emitters.no-armor]
 kind = "mesh"
-mesh = "ribs"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-6"]
-hot = "sand-7"
-brightness = [0.72]
-alpha = [1]
-at = "chest"
-offset = [0, 0.02, -0.01]
-life = [5, 5]
-size = [0.96]
-scale = [0.74, 0.92, 0.9]
-
-[emitters.no-breast]
-kind = "mesh"
-mesh = "ribs"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-6"]
-hot = "sand-7"
-brightness = [0.72]
-alpha = [1]
-at = "chest"
-offset = [0, 0.0, 0.02]
-phase = 0.5
-tilt = 4.0
-life = [5, 5]
-size = [0.88]
-scale = [0.74, 0.8, 0.98]
-
-[emitters.no-yoke-left]
-kind = "mesh"
-mesh = "sliver"
+mesh = "mantle"
 sprite = "verdict"
 blend = "alpha"
 solid = true
@@ -929,65 +891,9 @@ hot = "sand-8"
 brightness = [0.8]
 alpha = [1]
 at = "chest"
-offset = [-0.2, 0.28, 0.0]
-tilt = 52.0
+offset = [0, 0.02, 0.03]
 life = [5, 5]
-size = [0.5]
-scale = [1.7, 1.0, 1.7]
-
-[emitters.no-spur-left]
-kind = "mesh"
-mesh = "sliver"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "chest"
-offset = [-0.16, 0.3, -0.06]
-tilt = 24.0
-life = [5, 5]
-size = [0.34]
-scale = [1.6, 1.0, 1.6]
-
-[emitters.no-yoke-right]
-kind = "mesh"
-mesh = "sliver"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "chest"
-offset = [0.2, 0.26, 0.02]
-tilt = -61.0
-life = [5, 5]
-size = [0.44]
-scale = [1.8, 1.0, 1.8]
-
-[emitters.no-spur-right]
-kind = "mesh"
-mesh = "sliver"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "chest"
-offset = [0.16, 0.3, -0.06]
-tilt = -20.0
-life = [5, 5]
-size = [0.4]
-scale = [1.5, 1.0, 1.5]
+size = [1.0]
 
 [emitters.no-sift]
 kind = "particles"
@@ -999,7 +905,7 @@ brightness = [1.1]
 alpha = [0, 1, 1, 0]
 burst = 0
 shape = "sphere"
-radius = 0.4
+radius = 0.35
 direction = "down"
 life = [0.5, 0.8]
 speed = [0.1, 0.5]
@@ -1009,13 +915,13 @@ spin = [-2, 2]
 size = [0.12]
 size_jitter = 0.5
 at = "chest"
-rate = 7
+rate = 5
 cone = 20.0
 
 # It falls apart.
 [emitters.no-apart]
 kind = "mesh"
-mesh = "ribs"
+mesh = "mantle"
 sprite = "verdict"
 blend = "alpha"
 solid = false
@@ -1026,8 +932,7 @@ brightness = [0.8]
 alpha = [1]
 at = "chest"
 life = [0.45, 0.45]
-size = [0.96, 1.2]
-scale = [0.74, 0.92, 0.9]
+size = [1.0, 1.2]
 dissolve = [0.1, 0.6, 1.0]
 crumble = true
 direction = "down"

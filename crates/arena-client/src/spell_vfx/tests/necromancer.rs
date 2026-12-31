@@ -217,7 +217,10 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
             .collect()
     };
     assert!(shapes("dread_visitation").contains(&fx_data::ShapeName::Shroud));
-    assert!(shapes("choir_of_the_unburied").contains(&fx_data::ShapeName::Hand));
+    assert_eq!(
+        shapes("choir_of_the_unburied"),
+        [fx_data::ShapeName::Clutch]
+    );
     // The hands and the slow hold the feet.
     for id in ["clutching_dead", "gravemire", "weight_of_years"] {
         assert!(aura(id).iter().any(|e| e.at == fx_data::At::Feet), "{id}");
@@ -241,18 +244,26 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
         assert!(fx(id).ground_end.is_some(), "{id}");
     }
     assert!(fx("gravemire").ground_open.is_some());
-    // The self defences: the phylactery shuts the whole body in, unmoving,
-    // its cracks alight; the mantle is worn as ribs, unlit, and draws a
-    // trail for the Ghouls it eats.
-    let (shell, plates) = (
-        fx("sealed_phylactery").skin.unwrap(),
-        fx("ossuary_mantle").skin.unwrap(),
-    );
-    assert!(shell.glow > 0.0 && plates.glow == 0.0);
-    assert!(shell.regions.iter().any(|r| r == "head"));
-    assert!(!plates.regions.iter().any(|r| r == "head" || r == "body"));
+    // Its floor is one field as wide as its area, not a scatter of pits.
+    let field = of(&fx("gravemire").ground.unwrap().emit)
+        .into_iter()
+        .find(|e| e.mesh == Some(fx_data::ShapeName::Mire))
+        .unwrap();
+    assert!(field.fit && field.size == [1.0]);
+    // The self defences are bone standing off the body: staves shut round
+    // the phylactery, unmoving, and ribs and plates worn as a mantle, which
+    // draws a trail for the Ghouls it eats. None paints the skin: a skin
+    // draws every part of its bearer twice (ADR 0226, what it costs).
+    for (id, shape) in [
+        ("sealed_phylactery", fx_data::ShapeName::Casket),
+        ("ossuary_mantle", fx_data::ShapeName::Mantle),
+        ("grave_wardens", fx_data::ShapeName::Ribs),
+        ("gravetide", fx_data::ShapeName::Crown),
+    ] {
+        assert!(shapes(id).contains(&shape), "{id}");
+        assert!(fx(id).skin.is_none(), "{id}");
+    }
     assert!(fx("sealed_phylactery").aura.unwrap().still);
-    assert!(shapes("ossuary_mantle").contains(&fx_data::ShapeName::Ribs));
     assert!(look("ossuary_mantle").parts.trail.is_some());
     // The dash leaves ash along its way.
     assert!(look("ashen_flight").parts.trail.is_some());
@@ -310,6 +321,43 @@ fn the_necromancers_marks_are_not_confused_with_another() {
 #[test]
 fn no_layer_of_the_necromancer_turns_with_the_eye() {
     none_turns("necromancer", &[]);
+}
+
+/// Gravemire roots, then slows, with one look: the dead hold the shins only
+/// while the root does, and the clay stays on the feet for both.
+#[test]
+fn the_hands_of_gravemire_let_go_when_its_root_does() {
+    let mire = spell("gravemire");
+    let hand = emitter("nm-hold-0");
+    let drawn = |effect: u8| {
+        let mut practice = necromancers();
+        let mut fighters = practice.arena.fighters().to_vec();
+        let worn = arena_sim::auras::Aura {
+            spell: mire,
+            effect,
+            caster: 0,
+            remaining_ticks: 30,
+            amount: 0,
+        };
+        fighters[1].auras = arena_sim::auras::Auras::from_list(&[worn]).unwrap();
+        let layout = practice.arena.layout().clone();
+        practice.arena = Arena::restore(layout, 2, fighters, None).unwrap();
+        frame(&mut practice, 0.02, 1.0);
+        practice.vfx.fx.drawn_emitters().any(|drawn| drawn == hand)
+    };
+    let effect = |roots: bool| {
+        (0..8)
+            .find(|e| {
+                arena_sim::auras::aura_spec(mire, *e).is_some_and(|aura| {
+                    matches!(aura.effect, arena_sim::auras::AuraEffect::Control(_)) == roots
+                })
+            })
+            .unwrap()
+    };
+    assert!(drawn(effect(true)), "the root");
+    assert!(!drawn(effect(false)), "the slow");
+    let clay = fx("gravemire").skin.unwrap();
+    assert!(clay.regions.iter().any(|r| r == "feet"), "clay for both");
 }
 
 /// Carrion Bloom's burst is the end of its area, and the area spends the
