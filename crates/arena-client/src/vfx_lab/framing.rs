@@ -23,6 +23,8 @@ pub enum View {
     /// turns with the eye.
     Orbit,
     OrbitCaster,
+    /// The same round the caster's ally (`--ally`), whom a heal lands on.
+    OrbitAlly,
     /// Going along with the player, whole, from before them, from their
     /// right and from behind: to judge how a body stands and moves.
     Front,
@@ -103,12 +105,17 @@ pub(super) fn frame_view(
             crate::world(beside(target.position, BESIDE_MM)),
             lab.clock.max(0.0),
         )
-    } else if matches!(staging.view, View::Orbit | View::OrbitCaster) {
+    } else if matches!(
+        staging.view,
+        View::Orbit | View::OrbitCaster | View::OrbitAlly
+    ) {
         let (caster, target) = (crate::world(viewer.position), crate::world(target.position));
-        let spot = if staging.view == View::Orbit {
-            target
-        } else {
-            caster
+        let spot = match staging.view {
+            View::Orbit => target,
+            View::OrbitAlly => fighters
+                .get(2)
+                .map_or(caster, |ally| crate::world(ally.position)),
+            _ => caster,
         };
         orbit(spot, target - caster, lab.clock - CAST_AT)
     } else {
@@ -186,7 +193,7 @@ pub(super) fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Tran
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
             Transform::from_translation(eye).looking_to(toward, Vec3::Y)
         }
-        View::Impact | View::Around | View::Orbit | View::OrbitCaster => {
+        View::Impact | View::Around | View::Orbit | View::OrbitCaster | View::OrbitAlly => {
             let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
             Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
         }

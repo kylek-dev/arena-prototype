@@ -919,7 +919,11 @@ pub(super) fn throw(
         return;
     }
     let seed = seed(tick, actor, target, spell);
-    let flies = actor != target && practice.shows(actor) && spell.spell().area.is_none();
+    // An area lands on everybody in it at once; a channel's pulses go out to
+    // each from the one who channels (Floodtide Canticle's swells).
+    let def = spell.spell();
+    let sent = def.area.is_none() || def.channel.is_some();
+    let flies = actor != target && practice.shows(actor) && sent;
     if look.parts.projectile.is_some() && flies {
         let limit = practice.vfx.limits.projectiles;
         push_capped(

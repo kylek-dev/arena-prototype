@@ -113,7 +113,9 @@
 #              crust breaks off; `hot` is the heart of its glow, white
 #              unless given), "crust" (bevelled lacquered plates of set blood, pitted,
 #              rimmed and crazed, between dark cracks with a wet crimson
-#              thread in the open ones; the default), "veins" (raised
+#              thread in the open ones; the default), "shell" (few large
+#              domed plates with clear dark gaps), "runs" (thin water
+#              climbing the body, foam in `edge`), "veins" (raised
 #              glossy cords pulsing, the skin about them hardened) or
 #              "plain" (an even film: a tint of the body), or "wound" (a
 #              cut or a burn in the body, on the side it was struck from:
@@ -479,7 +481,9 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               ring wall, 1 m out and high), "curl" (a wave at the body's
 #               left hanging over its head), "pool" (lying, with a frayed
 #               rim), "eddy" (a funnel, turned by `turn`), "gouts" (a lump
-#               of it); and "bell", a solid drowned bell.
+#               of it), "lee" (a wave bent round one side of a body, open on
+#               the other), "boil" (a mound welling up) and "bell", a solid
+#               drowned bell.
 #               A mesh moves too: `speed` (its first number) along
 #               `direction`, slowed by `drag`, pulled by `gravity`, leaning
 #               by `spin` radians a second. Its `nearer` only changes what

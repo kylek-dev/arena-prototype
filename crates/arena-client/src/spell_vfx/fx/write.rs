@@ -647,6 +647,15 @@ fn mesh_copy(
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
+    if e.paint == Paint::Water && !(e.crumble || e.round || e.solid || e.far || e.sheer) {
+        let turn = basis * Mat3::from_quat(spin);
+        let place = turn * Mat3::from_diagonal(scale);
+        let face = turn * Mat3::from_diagonal(facing);
+        let noise = (noise, e.noise_scale);
+        let at = (origin, place, face);
+        sea::body(out, shape, look, at, (scroll, tile), noise, sheet, view.eye);
+        return;
+    }
     // The ball's middle as the eye sees it, for `round` and `far`.
     let [toward, right, above] = ball_axes(origin, view);
     let normal_at = |index: usize| {
@@ -744,23 +753,8 @@ fn mesh_copy(
         }
         return;
     }
-    let first = out.indices.len();
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
-    if e.paint == Paint::Water {
-        // It hides what is behind it, itself too: its far side first.
-        let far = |face: &[u32; 3]| {
-            let middle: Vec3 = face
-                .iter()
-                .map(|k| Vec3::from(out.positions[*k as usize]))
-                .sum();
-            (middle / 3.0).distance_squared(view.eye)
-        };
-        out.indices[first..]
-            .as_chunks_mut::<3>()
-            .0
-            .sort_unstable_by(|a, b| far(b).total_cmp(&far(a)));
-    }
 }
 
 /// How much of a point `out` from the middle of what stands round a body
@@ -958,6 +952,8 @@ pub(crate) struct Shape {
     /// What `facet` lights it by; empty for a mesh without any.
     pub normals: Vec<Vec3>,
     pub indices: Vec<u32>,
+    /// It lies flat: seen from above, no part of it hides another.
+    pub level: bool,
 }
 
 impl Shape {
@@ -1050,6 +1046,7 @@ impl Shapes {
             flow: Vec::new(),
             normals,
             indices,
+            level: false,
         })
     }
 

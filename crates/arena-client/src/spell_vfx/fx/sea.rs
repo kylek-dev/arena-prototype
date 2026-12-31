@@ -4,7 +4,7 @@
 //! body lit by the sky and one fixed light, with foam where it breaks.
 use std::f32::consts::{PI, TAU};
 
-use bevy::math::{Vec2, Vec3};
+use bevy::math::{Mat3, Vec2, Vec3};
 
 use super::{
     Draw, Emitter, hash,
@@ -72,30 +72,32 @@ fn along(way: &[(f32, f32)], share: f32) -> (f32, f32) {
     (bend(p.0, q.0, r.0, s.0), bend(p.1, q.1, r.1, s.1))
 }
 
+/// A breaking wave seen from its end: from the lip back over the crest and
+/// down (height, forward).
+const BACK: [(f32, f32); 8] = [
+    (0.62, 0.50),
+    (0.86, 0.43),
+    (1.00, 0.27),
+    (0.92, 0.08),
+    (0.66, -0.12),
+    (0.40, -0.38),
+    (0.17, -0.74),
+    (-0.04, -1.16),
+];
+/// And from the lip down the hollow to the foot.
+const FACE: [(f32, f32); 7] = [
+    (0.62, 0.50),
+    (0.76, 0.34),
+    (0.76, 0.14),
+    (0.58, 0.01),
+    (0.33, 0.02),
+    (0.12, 0.16),
+    (-0.04, 0.42),
+];
+
 /// A breaking wave, 1 across and 1 high, rolling forward (-Z): a long back, a
 /// crest thrown over and a hollow face. It is lower to its ends, and uneven.
 fn breaker() -> Shape {
-    // From the lip back over the crest and down (height, forward), and from
-    // the lip down the hollow to the foot.
-    const BACK: [(f32, f32); 8] = [
-        (0.62, 0.50),
-        (0.86, 0.43),
-        (1.00, 0.27),
-        (0.92, 0.08),
-        (0.66, -0.12),
-        (0.40, -0.38),
-        (0.17, -0.74),
-        (-0.04, -1.16),
-    ];
-    const FACE: [(f32, f32); 7] = [
-        (0.62, 0.50),
-        (0.76, 0.34),
-        (0.76, 0.14),
-        (0.58, 0.01),
-        (0.33, 0.02),
-        (0.12, 0.16),
-        (-0.04, 0.42),
-    ];
     let side = |way: &'static [(f32, f32)], wide: f32, reach: f32| {
         sheet(28, 12, move |u, v| {
             let s = 2.0 * u - 1.0;
@@ -120,6 +122,7 @@ impl Shape {
     /// rest.
     fn lying(mut self) -> Self {
         self.normals.fill(Vec3::Y);
+        self.level = true;
         for uv in &mut self.uvs {
             uv.y = 1.0 - 0.70 * uv.y;
         }
@@ -240,6 +243,47 @@ fn curl() -> Shape {
     })
 }
 
+/// A breaking wave bent about one side of a body (forward, -Z), some 1 out and
+/// up to 1 high: its back to the body, its crest thrown out away from it. It
+/// runs down to nothing at both ends.
+fn lee() -> Shape {
+    let side = |way: &'static [(f32, f32)], reach: f32| {
+        sheet(20, 8, move |u, v| {
+            let s = 2.0 * u - 1.0;
+            let (sin, cos) = (s * 0.98).sin_cos();
+            let tall = (1.0 - s.abs().powi(5)).max(0.0)
+                * (0.90 + 0.05 * (s * 4.3 + 0.6).sin() + 0.04 * (s * 9.3).sin());
+            let (high, ahead) = along(way, v);
+            let out = 0.86 + ahead * 0.42 * (0.35 + 0.65 * tall) + 0.03 * (s * 7.0 + 1.0).sin();
+            (
+                Vec3::new(sin * out, high * tall, -cos * out),
+                Vec2::new(u * 3.0, v * reach),
+            )
+        })
+    };
+    let mut wave = side(&FACE, 0.35);
+    join(&mut wave, side(&BACK, 1.0));
+    wave
+}
+
+/// Water welling up through the floor, 1 out and 1 high: one uneven mound.
+fn boil() -> Shape {
+    let mut mound = sheet(30, 9, |u, v| {
+        let a = u * TAU;
+        let (sin, cos) = a.sin_cos();
+        let edge = 0.90 + 0.06 * (2.0 * a + 1.1).sin() + 0.05 * (3.0 * a + 0.2).sin();
+        let lumps = 0.80 + 0.16 * v * (3.0 * a + 0.9).sin() + 0.10 * v * (5.0 * a + 2.0).sin();
+        let high = (0.5 + 0.5 * (v * PI).cos()) * lumps;
+        let at = Vec3::new(sin * v * edge, high - 0.02, -cos * v * edge);
+        (at, Vec2::new(at.x, at.z) * 0.9)
+    });
+    for uv in &mut mound.uvs {
+        // Its middle is its top, not a torn crest.
+        uv.y = 0.24 + 0.76 * uv.y;
+    }
+    mound
+}
+
 /// Shallow water on the floor, 1 out: an uneven, rounded rim and a level
 /// middle. Its noise lies flat, so it can stand still while its unit turns.
 fn pool() -> Shape {
@@ -261,7 +305,7 @@ fn pool() -> Shape {
 /// Water turning into a hole, 1 out: a raised, uneven rim, and long furrows
 /// wound down to its middle. It is meant to be turned clockwise, as seen from above.
 fn eddy() -> Shape {
-    sheet(56, 12, |u, v| {
+    let mut eddy = sheet(56, 12, |u, v| {
         let out = 1.0 - v * 0.985;
         // Two arms stand higher than the water between them.
         let wound = u * TAU + 2.4 * (1.0 - out).powf(0.8);
@@ -275,7 +319,9 @@ fn eddy() -> Shape {
             // Furrows: long round it, close together across.
             Vec2::new(out * 2.6, u * 3.0 + 1.15 * (1.0 - out).powf(0.8)),
         )
-    })
+    });
+    eddy.level = true;
+    eddy
 }
 
 /// A bell, its mouth down at 0 and its crown at 1, with a clapper. It wears a
@@ -332,6 +378,92 @@ fn bell() -> Shape {
     bell
 }
 
+/// The farthest first, of `faces` of `shape`: painted over one another, they
+/// hide what is behind them, the shape's own far side too. `near` is how far
+/// each point of it is from the eye (squared). In `STEPS` steps from the
+/// nearest to the farthest, a hand's width at most, instead of face by face.
+fn far_first(shape: &Shape, near: &[f32], base: u32, out: &mut Vec<u32>) {
+    const STEPS: usize = 128;
+    let (low, high) = near
+        .iter()
+        .fold((f32::MAX, f32::MIN), |(l, h), d| (l.min(*d), h.max(*d)));
+    let scale = (STEPS - 1) as f32 / (3.0 * (high - low).max(1e-6));
+    let faces = shape.indices.as_chunks::<3>().0;
+    let step = |face: &[u32; 3]| {
+        let sum = near[face[0] as usize] + near[face[1] as usize] + near[face[2] as usize];
+        STEPS - 1 - (((sum - 3.0 * low) * scale) as usize).min(STEPS - 1)
+    };
+    let mut starts = [0usize; STEPS + 1];
+    for face in faces {
+        starts[step(face) + 1] += 1;
+    }
+    for k in 0..STEPS {
+        starts[k + 1] += starts[k];
+    }
+    let first = out.len();
+    out.resize(first + faces.len() * 3, 0);
+    for face in faces {
+        let at = &mut starts[step(face)];
+        let to = first + *at * 3;
+        *at += 1;
+        for (slot, index) in out[to..to + 3].iter_mut().zip(face) {
+            *slot = base + index;
+        }
+    }
+}
+
+/// Writes a copy of `shape` painted as water: `place` and `face` take its
+/// points and normals into the world from `origin`, `eye` sees it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn body(
+    out: &mut FxGeometry,
+    shape: &Shape,
+    look: &Look,
+    (origin, place, face): (Vec3, Mat3, Mat3),
+    (scroll, tile): (Vec2, Vec2),
+    (noise, scale): (Vec2, f32),
+    sheet: [u8; 4],
+    eye: Vec3,
+) {
+    let base = out.positions.len() as u32;
+    let count = shape.positions.len();
+    let mut near = Vec::with_capacity(count);
+    out.positions.extend(shape.positions.iter().map(|point| {
+        let at = origin + place * *point;
+        near.push(at.distance_squared(eye));
+        at.to_array()
+    }));
+    out.uvs
+        .extend(shape.uvs.iter().map(|uv| (*uv * tile + scroll).to_array()));
+    let flow = if shape.flow.len() == count {
+        &shape.flow
+    } else {
+        &shape.uvs
+    };
+    out.noise_uvs
+        .extend(flow.iter().map(|at| (noise + *at * scale).to_array()));
+    let [_, gone, _, solid] = look.params;
+    let [r, g, b, _] = look.hot;
+    for normal in &shape.normals {
+        let n = (face * *normal).normalize_or(Vec3::Y);
+        // As `turned`.
+        out.params.push([n.x, gone, n.z, solid]);
+        out.hots.push([r, g, b, n.y]);
+    }
+    let whole = out.positions.len();
+    out.params.resize(whole, look.params);
+    out.hots.resize(whole, look.hot);
+    out.bodies.resize(whole, look.body);
+    out.sheets.resize(whole, sheet);
+    if shape.level {
+        // Nothing of it stands before the rest of it.
+        out.indices
+            .extend(shape.indices.iter().map(|index| base + index));
+    } else {
+        far_first(shape, &near, base, &mut out.indices);
+    }
+}
+
 /// The shapes this file makes.
 pub(super) fn shape(name: ShapeName) -> Option<Shape> {
     Some(match name {
@@ -342,6 +474,8 @@ pub(super) fn shape(name: ShapeName) -> Option<Shape> {
         ShapeName::Bell => bell(),
         ShapeName::Gouts => gouts(),
         ShapeName::Curl => curl(),
+        ShapeName::Lee => lee(),
+        ShapeName::Boil => boil(),
         _ => return None,
     })
 }

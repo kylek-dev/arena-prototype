@@ -579,10 +579,14 @@ pub(crate) enum ShapeName {
     Bell,
     Gouts,
     Curl,
+    // Open round a body: streams that climb it, a bank before one side of it,
+    // a mound welling up, tongues breaking up off it.
+    Lee,
+    Boil,
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 39] = [
+    pub(crate) const ALL: [Self; 41] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -622,6 +626,8 @@ impl ShapeName {
         Self::Bell,
         Self::Gouts,
         Self::Curl,
+        Self::Lee,
+        Self::Boil,
     ];
 
     /// Its mesh's name in the GLB.
@@ -666,6 +672,8 @@ impl ShapeName {
             Self::Bell => "bell",
             Self::Gouts => "gouts",
             Self::Curl => "curl",
+            Self::Lee => "lee",
+            Self::Boil => "boil",
         }
     }
 
@@ -2407,6 +2415,12 @@ pub(crate) enum SkinPattern {
     /// through `edge` to a black scar (`color`, `deep`); an aura's keeps its
     /// heat (`keeps`), beats by `pulse` and flares at each pulse of the aura.
     Burn,
+    /// Few large domed plates of shell (`color`), their lips pale, with clear
+    /// dark gaps (`deep`) between them; `cover` below 1 leaves some out.
+    Shell,
+    /// Thin runs of water climbing the body, a beat apart: `color` with foam
+    /// (`edge`) along them. `cover` is how much of it they take.
+    Runs,
 }
 
 impl SkinPattern {
@@ -2419,6 +2433,8 @@ impl SkinPattern {
             Self::Slag => 3.0,
             Self::Wound => 4.0,
             Self::Burn => 5.0,
+            Self::Shell => 6.0,
+            Self::Runs => 7.0,
         }
     }
 }
