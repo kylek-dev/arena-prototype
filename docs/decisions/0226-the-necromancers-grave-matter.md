@@ -18,6 +18,19 @@ The Necromancer's 21 abilities drew motes, rings and glyphs in teal and violet. 
 
 `shapes.glb` grows from 382 to 465 KB, and the test's limit from 400 to 470 KB. Rules, numbers and timing are unchanged.
 
+Six of a kind worn at once, milliseconds a frame over the same run with no effects (2026-12-30, the lab's bench at 1920x1080 on an RTX 3070 Ti through WSL's OpenGL, other work on the machine, so about 0.1 is noise):
+
+| Look | Processor, old | Processor, new | Card, old | Card, new |
+| --- | --- | --- | --- | --- |
+| Clutching Dead | 0.3 | 0.4 | 0.1 | 0.2 |
+| Gravemire, on the body | 0.2 | 0.4 | 0.1 | 0.1 |
+| Gravetide | 0.2 | 1.4 | 0.1 | 0.2 |
+| Ossuary Mantle | 0.1 | 1.4 | 0.1 | 0.8 |
+| Sealed Phylactery | 0.2 | 1.8 | 0.0 | 2.2 |
+| Grave Wardens | 0.2 | 1.0 | 0.0 | 0.3 |
+
+Sealed Phylactery is the heaviest: a sixth of it, about 0.4 ms on the card, is what one costs. The strikes, the ground areas and a browser were not timed. The bench has no scenes for this class; a scratch copy added them.
+
 ## Not done
 
 The Ghoul has no model; it needs a paid generation, which is the user's call. Gravemire's root and its slow look the same, since they are one aura's look.
