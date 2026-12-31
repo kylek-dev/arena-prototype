@@ -205,6 +205,10 @@ pub(crate) struct AuraMoment {
     /// one that stops a body dead (a stun).
     #[serde(default)]
     pub still: bool,
+    /// Drawn beside `emit` only while it holds its bearer: for a spell that
+    /// roots and then slows, whose two auras share this look.
+    #[serde(default)]
+    pub held: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -1191,6 +1195,8 @@ pub(crate) struct Moments {
     /// What a direct blow leaves on the struck body ([`ImpactMoment::mark`]).
     pub mark: Option<Skin>,
     pub aura: Vec<u16>,
+    /// Beside `aura` while it holds its bearer ([`AuraMoment::held`]).
+    pub held: Vec<u16>,
     /// Whether its aura holds its bearer's animation ([`AuraMoment::still`]).
     pub still: bool,
     pub aura_end: Burst,
@@ -1434,6 +1440,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .and_then(|m| m.mark.as_ref())
             .map(|mark| mark.resolve(&colors)),
         aura: look.aura.as_ref().map(|m| ids(&m.emit)).unwrap_or_default(),
+        held: look.aura.as_ref().map(|m| ids(&m.held)).unwrap_or_default(),
         still: look.aura.as_ref().is_some_and(|aura| aura.still),
         aura_end: burst(&look.aura_end),
         ground_open: burst(&look.ground_open),
@@ -2037,6 +2044,9 @@ pub(crate) fn check_look(
     }
     if let Some(aura) = &look.aura {
         lists.push(("aura.emit", &aura.emit, None));
+        if !aura.held.is_empty() {
+            lists.push(("aura.held", &aura.held, None));
+        }
     }
     if let Some(ground) = &look.ground {
         for (phase, value) in ["telegraph", "warning", "zone"].iter().zip(ground.phases) {

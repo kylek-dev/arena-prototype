@@ -1264,6 +1264,7 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
                     .and_then(|m| m.more.as_ref())
                     .map(|m| m.emit.as_slice()),
                 look.aura.as_ref().map(|m| m.emit.as_slice()),
+                look.aura.as_ref().map(|m| m.held.as_slice()),
                 look.ground.as_ref().map(|m| m.emit.as_slice()),
                 look.aura_end.as_ref().map(|m| m.emit.as_slice()),
                 look.ground_open.as_ref().map(|m| m.emit.as_slice()),
