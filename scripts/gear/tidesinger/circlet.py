@@ -1,5 +1,6 @@
 """The head: a slim bronze circlet, level and low on the brow, with one small seashell plate at the forehead. Made on each
-body's own head and pressing the hair as the Sunwarden's brow band does (sunwarden/brow.py, ADR 0218)."""
+body's own head like the Sunwarden's brow band (sunwarden/brow.py): hair keeps its shape and falls over the band, and only
+hair too thin to cover it is laid under it."""
 from tide import *
 import brow
 

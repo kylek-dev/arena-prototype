@@ -40,7 +40,7 @@ credits were spent on the models.
   image to image (nano-banana-pro, 9 credits each, 36 in all; this one is task 01a2c008-cce7-77ee-a28b-2283b43a480b) on
   the user's account and picked by the user on 2026-12-28. The band itself is made from code (`sunwarden/brow.py`).
 
-## The Tidesinger's starting set, Tidewarden (2026-12-31, on trial)
+## The Tidesinger's starting set, Tidewarden (2026-12-31, approved)
 
 `gear/tidesinger/meshy-human-female/*.glb` and `gear/tidesinger/meshy-human-male/*.glb`: nine pieces of armor, a file a
 slot and body; `gear/tidesinger/textures/*.jpg`: their textures, shared by the bodies

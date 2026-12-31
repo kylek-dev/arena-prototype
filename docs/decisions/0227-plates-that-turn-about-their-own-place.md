@@ -1,6 +1,6 @@
 # ADR 0227: Each plate turns about its own place, and a split coat hangs in chains
 
-Date: 2026-12-31. **Status: proposed.** The user picked the design (Tidewarden, picture 4 of the Tidesinger's set) and, shown the rough set, named two things: "it's got a problem with the front of the shoulders clipping. yes remove the hanging belt thing". Both are done here. The finished set awaits the user. Builds on [ADR 0208](0208-shoulder-guards-follow-the-arm.md) and [ADR 0218](0218-mail-a-brow-band-and-the-hammer.md).
+Date: 2026-12-31. **Status: accepted (2026-12-31).** The user approved the finished outfit on her and on him. The user picked the design (Tidewarden, picture 4 of the Tidesinger's set) and, shown the rough set, named two things: "it's got a problem with the front of the shoulders clipping. yes remove the hanging belt thing". Both are done here. Builds on [ADR 0208](0208-shoulder-guards-follow-the-arm.md) and [ADR 0218](0218-mail-a-brow-band-and-the-hammer.md).
 
 ## Context
 
@@ -28,7 +28,7 @@ The Tidesinger's guards are the largest so far: a dome with a seashell and two p
 
 ## Known faults and open points
 
-- **The hair at the circlet** is pressed as under the Sunwarden's band, which the user refused. The repair is made for all sets at once with the Necromancer's; two small dark gaps under the band in the man's swept-back hair belong to it.
+- **The hair at the circlet** keeps its shape and falls over the band; only hair too thin to cover the band is laid under it (the user's choice of 2026-12-31, made for all sets at once; `scripts/gear/retell.py tidesinger circlet`). Under the shaggy cut's fringe most of the seashell is hidden, and its tip shows between the strands.
 - **The raised guard stands near the cheek** in a strike and a cast. Lowered, it goes into the breast again, by 27 mm.
 - **In the landing's deepest moment** the trousers come through the coat behind the thigh for a few frames, and in the strafes for one or two at the thigh.
 - **Her fingertips** go through the raised rear panel for a moment in the right strafe.

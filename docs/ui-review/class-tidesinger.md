@@ -1,11 +1,11 @@
 # UI review: Tidesinger
 
-2026-12-31: **built, pending the user's look.** The starting set Tidewarden on both human bodies ([ADR 0227](../decisions/0227-plates-that-turn-about-their-own-place.md), scenario 164). The user saw the rough shape and named the front of the shoulders and the belt's hanging end; both are changed. Seen by an agent in pictures and in the game's native renderer; in Chrome only from still pictures and for frame times. To look at:
+2026-12-31: **the outfit approved by the user, on her and on him.** The starting set Tidewarden on both human bodies ([ADR 0227](../decisions/0227-plates-that-turn-about-their-own-place.md), scenario 164). The user saw the rough shape and named the front of the shoulders and the belt's hanging end; both are changed. Seen by an agent in pictures and in the game's native renderer; in Chrome only from still pictures and for frame times. Still to look at in the browser:
 
 - the finished set beside its picture, and from the game's camera on her and on him;
 - the front of both shoulders in the run, the strike and the jump;
 - the bell staff on the back beside the right shell, in the run;
-- **open:** how the hair lies at the circlet. It still presses the hair as the Sunwarden's band does, which the user refused; the shared repair comes with the Necromancer's set;
+- **changed after the approval, pending the user's look:** the hair at the circlet. It keeps its shape and falls over the band, as the user chose; with the shaggy cut the fringe hides most of the seashell;
 - the nine item pictures at the mirror.
 
 2026-12-14: **pending human review (Lane B).** The Tidesinger's spell looks, its peels, its cast footprints, its beat, its Cadence bar and its clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Tidesinger section; [ADR 0102](../decisions/0102-telegraphs-and-ground-zones.md) and [ADR 0108](../decisions/0108-resource-systems.md) as amended; Phase 3 Tidesinger step e; every look proposed, palette colours only, no browns, no lights). Each of its 22 abilities draws a look of its own (`assets/data/visuals.toml`, the Tidesinger section, and `[tempo]` for the beat). Where to see it: the Tidesinger is playable, so pick **Tidesinger** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=2&classes=tidesinger,gladiator,tidesinger,gladiator` (an ally for the heals, Breakwater Veil, Drawn Ashore and Hollow of the Wave; two melee close together for Spindrift Ring, Rolling Breaker and Dragging Eddy). Bots play the whole kit (ADR 0126), so watching a bot Tidesinger shows every look. What to check, in both the WebGPU and WebGL2 builds:
