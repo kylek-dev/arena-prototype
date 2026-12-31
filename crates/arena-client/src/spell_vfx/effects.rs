@@ -302,6 +302,10 @@ pub(crate) struct Effects {
     /// palm's projectile leave from, since the gesture that follows a
     /// completed cast moves the hand at once.
     pub(super) charged: Vec<Option<([f32; 3], f32)>>,
+    /// The way each unit's cast down a line went as it was last drawn, and
+    /// when: what it lets go runs down the strip that was shown, wherever
+    /// its caster faces (Rolling Breaker).
+    pub(super) aims: Vec<Option<(SpellId, Vec3, f32)>>,
 }
 
 /// Where `actor`'s cast lets go of its palm, `palm` its palm now: where
@@ -417,6 +421,7 @@ impl Effects {
             seen: vec![None; crate::MAX_ACTORS],
             orders: vec![None; crate::MAX_ACTORS],
             charged: vec![None; crate::MAX_ACTORS],
+            aims: vec![None; crate::MAX_ACTORS],
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
@@ -595,6 +600,9 @@ impl Effects {
         }
         if let Some(charged) = self.charged.get_mut(actor) {
             *charged = None;
+        }
+        if let Some(aim) = self.aims.get_mut(actor) {
+            *aim = None;
         }
         if let Some(hold) = self.holds.get_mut(actor) {
             *hold = Hold::default();

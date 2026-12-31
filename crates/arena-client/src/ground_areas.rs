@@ -171,60 +171,70 @@ pub(crate) fn flaring(arena: &Arena) -> Vec<Decal> {
 /// Rolling Breaker). Instant
 /// casts land at once and draw none; other shapes draw none yet.
 pub(crate) fn casting(arena: &Arena, shows: impl Fn(usize) -> bool) -> Vec<Decal> {
+    (0..arena.fighters().len())
+        .filter_map(|caster| telegraph(arena, caster, &shows))
+        .collect()
+}
+
+/// `caster`'s own, of [`casting`].
+fn telegraph(arena: &Arena, caster: usize, shows: impl Fn(usize) -> bool) -> Option<Decal> {
     let own = arena.team(0);
     let fighters = arena.fighters();
-    fighters
-        .iter()
-        .enumerate()
-        .filter_map(|(caster, fighter)| {
-            let cast = fighter.active_cast?;
-            if cast.total_ticks == 0 || fighter.health == 0 || !shows(caster) {
-                return None;
-            }
-            let area = cast.spell.spell().area.as_ref()?;
-            let hostile = arena.team(caster) != own;
-            let from = world(fighter.position);
-            let (at, footprint) = match area.shape {
-                Shape::Circle {
-                    centre: Centre::Point,
-                    radius,
-                } => (world(cast.point?), Footprint::Circle { radius_mm: radius }),
-                Shape::Line { length, width, aim } => {
-                    let facing =
-                        Quat::from_rotation_y(crate::network::yaw(fighter.facing)) * Vec3::NEG_Z;
-                    let toward = match (aim, cast.target) {
-                        // A target hidden from this viewer is not aimed
-                        // at (its position may be withheld): the facing.
-                        (Aim::Target, Some(target)) if shows(target) => fighters
-                            .get(target)
-                            .map(|target| world(target.position) - from)
-                            .filter(|step| step.length_squared() > 1e-6),
-                        _ => None,
-                    };
-                    let along = toward
-                        .unwrap_or(facing)
-                        .with_y(0.0)
-                        .normalize_or(Vec3::NEG_Z);
-                    (
-                        from,
-                        Footprint::Strip {
-                            length_mm: length,
-                            width_mm: width,
-                            along,
-                        },
-                    )
-                }
-                _ => return None,
+    let fighter = fighters.get(caster)?;
+    let cast = fighter.active_cast?;
+    if cast.total_ticks == 0 || fighter.health == 0 || !shows(caster) {
+        return None;
+    }
+    let area = cast.spell.spell().area.as_ref()?;
+    let hostile = arena.team(caster) != own;
+    let from = world(fighter.position);
+    let (at, footprint) = match area.shape {
+        Shape::Circle {
+            centre: Centre::Point,
+            radius,
+        } => (world(cast.point?), Footprint::Circle { radius_mm: radius }),
+        Shape::Line { length, width, aim } => {
+            let facing = Quat::from_rotation_y(crate::network::yaw(fighter.facing)) * Vec3::NEG_Z;
+            let toward = match (aim, cast.target) {
+                // A target hidden from this viewer is not aimed
+                // at (its position may be withheld): the facing.
+                (Aim::Target, Some(target)) if shows(target) => fighters
+                    .get(target)
+                    .map(|target| world(target.position) - from)
+                    .filter(|step| step.length_squared() > 1e-6),
+                _ => None,
             };
-            Some(Decal {
-                at,
-                footprint,
-                hostile,
-                phase: Phase::Telegraph,
-                outline: outline(cast.spell),
-            })
-        })
-        .collect()
+            let along = toward
+                .unwrap_or(facing)
+                .with_y(0.0)
+                .normalize_or(Vec3::NEG_Z);
+            (
+                from,
+                Footprint::Strip {
+                    length_mm: length,
+                    width_mm: width,
+                    along,
+                },
+            )
+        }
+        _ => return None,
+    };
+    Some(Decal {
+        at,
+        footprint,
+        hostile,
+        phase: Phase::Telegraph,
+        outline: outline(cast.spell),
+    })
+}
+
+/// The way `caster`'s cast under way will go when it goes down a line
+/// ([`casting`]'s strip), so that what runs down it runs where it is shown.
+pub(crate) fn aim(arena: &Arena, caster: usize, shows: impl Fn(usize) -> bool) -> Option<Vec3> {
+    match telegraph(arena, caster, shows)?.footprint {
+        Footprint::Strip { along, .. } => Some(along),
+        _ => None,
+    }
 }
 
 /// Which part of a decal an entity draws, and which decal (by order).
