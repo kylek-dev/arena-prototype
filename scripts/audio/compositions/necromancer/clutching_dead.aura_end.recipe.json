@@ -1,0 +1,73 @@
+{
+ "spell": "clutching_dead.aura_end",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1500,
+ "fade_out_ms": 450,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the grip lets go",
+   "path": "generated/necromancer-layers/knock-cloth-3.mp3",
+   "offset_ms": 5,
+   "gain_db": -2,
+   "from_s": 0.5,
+   "to_s": 0.9,
+   "pitch_semitones": 2,
+   "lpf_hz": 4200,
+   "fade_out_ms": 160,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "finger bones slide down",
+   "path": "generated/necromancer-layers/hands-sink-2.mp3",
+   "offset_ms": 80,
+   "gain_db": -6,
+   "from_s": 0.75,
+   "to_s": 1.5,
+   "mark_s": 0.79,
+   "pitch_semitones": -11,
+   "lpf_hz": 3600,
+   "fade_in_ms": 12,
+   "fade_out_ms": 300,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "soft earth takes them",
+   "path": "generated/necromancer-layers/ground-burst-2.mp3",
+   "offset_ms": 140,
+   "gain_db": -1,
+   "from_s": 0.5,
+   "to_s": 1.7,
+   "pitch_semitones": -5,
+   "lpf_hz": 700,
+   "fade_in_ms": 120,
+   "fade_out_ms": 600
+  },
+  {
+   "slot": "tail",
+   "job": "last grains",
+   "path": "generated/necromancer-layers/soil-soft-1.mp3",
+   "offset_ms": 560,
+   "gain_db": -9,
+   "from_s": 0.75,
+   "to_s": 1.5,
+   "pitch_semitones": -5,
+   "lpf_hz": 4200,
+   "fade_in_ms": 60,
+   "fade_out_ms": 400,
+   "room_db": -7,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -28
+}

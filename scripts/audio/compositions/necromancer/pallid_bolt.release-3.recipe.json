@@ -1,0 +1,50 @@
+{
+ "spell": "pallid_bolt.release-3",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 600,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {
+  "lufs": "a soft breath has no peaks to reach the peak gate with; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "an old throat groans, sinking",
+   "path": "generated/necromancer-layers/breath-throat-3.mp3",
+   "offset_ms": 150,
+   "gain_db": 0,
+   "from_s": 0.05,
+   "to_s": 1.0,
+   "mark_s": 0.45,
+   "pitch_semitones": 3,
+   "lpf_hz": 9000,
+   "fade_in_ms": 90,
+   "fade_out_ms": 250,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "cloth after it",
+   "path": "generated/necromancer-layers/cloak-pass-1.mp3",
+   "offset_ms": 200,
+   "gain_db": -4,
+   "from_s": 0.05,
+   "to_s": 0.7,
+   "mark_s": 0.3,
+   "pitch_semitones": -6,
+   "lpf_hz": 3400,
+   "fade_in_ms": 90,
+   "fade_out_ms": 200,
+   "waive": {
+    "mud": "cloth under the voice"
+   }
+  }
+ ],
+ "game_level_db": -31.5
+}

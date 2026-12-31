@@ -1,0 +1,62 @@
+{
+ "spell": "pallid_bolt.hit-2",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1100,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {},
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "two wrapped bones meet",
+   "path": "generated/necromancer-layers/knock-cloth-1.mp3",
+   "offset_ms": 4,
+   "gain_db": 0,
+   "hpf_hz": 150,
+   "from_s": 0.45,
+   "to_s": 0.95,
+   "pitch_semitones": 5,
+   "lpf_hz": 6000,
+   "fade_out_ms": 200,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "and meet again, lower",
+   "path": "generated/necromancer-layers/knock-cloth-2.mp3",
+   "offset_ms": 125,
+   "gain_db": -4,
+   "hpf_hz": 130,
+   "from_s": 0.6,
+   "to_s": 1.0,
+   "pitch_semitones": -3,
+   "lpf_hz": 4000,
+   "fade_in_ms": 8,
+   "fade_out_ms": 200,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "a throat groans under it",
+   "path": "generated/necromancer-layers/breath-throat-1.mp3",
+   "offset_ms": 150,
+   "gain_db": -7,
+   "from_s": 0.1,
+   "to_s": 1.1,
+   "pitch_semitones": -4,
+   "lpf_hz": 6000,
+   "fade_in_ms": 90,
+   "fade_out_ms": 350,
+   "room_db": -7,
+   "waive": {
+    "mud": "a voice after two knocks"
+   }
+  }
+ ],
+ "game_level_db": -27
+}

@@ -1,0 +1,48 @@
+{
+ "spell": "pallid_bolt.release-4",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 600,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {
+  "lufs": "a soft breath has no peaks to reach the peak gate with; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "breath sucked in, then gone",
+   "path": "generated/necromancer-layers/breath-hollow-3.mp3",
+   "offset_ms": 330,
+   "gain_db": 0,
+   "from_s": 0.1,
+   "to_s": 0.85,
+   "mark_s": 0.1,
+   "reverse": true,
+   "pitch_semitones": 5,
+   "lpf_hz": 5000,
+   "fade_in_ms": 150,
+   "fade_out_ms": 60,
+   "room_db": -7
+  },
+  {
+   "slot": "sub",
+   "job": "a low push as it goes",
+   "path": "generated/necromancer-layers/rib-breach-2.mp3",
+   "offset_ms": 330,
+   "gain_db": -7,
+   "from_s": 0.08,
+   "to_s": 0.4,
+   "mark_s": 0.13,
+   "pitch_semitones": 2,
+   "lpf_hz": 190,
+   "fade_in_ms": 10,
+   "fade_out_ms": 160
+  }
+ ],
+ "game_level_db": -31.5
+}
