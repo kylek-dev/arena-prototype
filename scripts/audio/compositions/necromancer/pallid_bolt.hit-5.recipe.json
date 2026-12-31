@@ -1,0 +1,77 @@
+{
+ "spell": "pallid_bolt.hit-5",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1100,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {},
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a small empty skull",
+   "path": "generated/necromancer-layers/knock-skull-3.mp3",
+   "offset_ms": 4,
+   "gain_db": 0,
+   "pitch_semitones": 5,
+   "lpf_hz": 5000,
+   "fade_out_ms": 150,
+   "room_db": -10
+  },
+  {
+   "slot": "body",
+   "job": "its crack runs on",
+   "path": "sonniss/stick.wav",
+   "offset_ms": 95,
+   "gain_db": -7,
+   "from_s": 5.02,
+   "to_s": 5.2,
+   "mark_s": 5.04,
+   "pitch_semitones": -11,
+   "hpf_hz": 140,
+   "lpf_hz": 3600,
+   "fade_in_ms": 4,
+   "fade_out_ms": 90,
+   "room_db": -9
+  },
+  {
+   "slot": "body",
+   "job": "many breaths, far off, falling",
+   "path": "generated/necromancer-layers/dead-sigh-2.mp3",
+   "offset_ms": 60,
+   "gain_db": -9,
+   "from_s": 1.2,
+   "to_s": 2.4,
+   "pitch_semitones": -6,
+   "lpf_hz": 3200,
+   "fade_in_ms": 100,
+   "fade_out_ms": 500,
+   "room_db": -4,
+   "waive": {
+    "mud": "the far crowd"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "dust",
+   "path": "generated/necromancer-layers/dust-soft-1.mp3",
+   "offset_ms": 220,
+   "gain_db": -17,
+   "from_s": 0.3,
+   "to_s": 0.9,
+   "pitch_semitones": -9,
+   "lpf_hz": 3200,
+   "fade_in_ms": 60,
+   "fade_out_ms": 250,
+   "room_db": -9,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -27
+}

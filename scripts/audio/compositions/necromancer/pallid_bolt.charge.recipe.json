@@ -1,0 +1,67 @@
+{
+ "spell": "pallid_bolt.charge",
+ "kind": "cast",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1533,
+ "fade_out_ms": 20,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "one dead voice breathes in",
+   "path": "generated/necromancer-layers/dead-inhale-1.mp3",
+   "offset_ms": 1533,
+   "gain_db": 0,
+   "from_s": 0,
+   "to_s": 1.1,
+   "mark_s": 1.1,
+   "pitch_semitones": -5,
+   "lpf_hz": 4200,
+   "swell_db": 14,
+   "fade_in_ms": 300,
+   "fade_out_ms": 10,
+   "room_db": -5
+  },
+  {
+   "slot": "body",
+   "job": "drone",
+   "path": "sonniss/drone.wav",
+   "offset_ms": 0,
+   "gain_db": -8,
+   "waive": {
+    "mud": "the floor under the voice"
+   },
+   "from_s": 30,
+   "to_s": 31,
+   "pitch_semitones": -9,
+   "lpf_hz": 400,
+   "swell_db": 10,
+   "fade_in_ms": 500,
+   "fade_out_ms": 10
+  },
+  {
+   "slot": "tail",
+   "job": "dry sinew bends",
+   "path": "generated/necromancer-layers/ribs-bend-1.mp3",
+   "offset_ms": 1380,
+   "gain_db": -13,
+   "from_s": 0.1,
+   "to_s": 0.9,
+   "mark_s": 0.62,
+   "pitch_semitones": -6,
+   "lpf_hz": 2700,
+   "swell_db": 8,
+   "fade_in_ms": 120,
+   "fade_out_ms": 60,
+   "room_db": -5,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -36
+}

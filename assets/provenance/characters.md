@@ -165,6 +165,15 @@ assistance does not establish exclusive rights.
 - **Paint:** the skin, head, underclothes and iris textures are computed. A Cycles occlusion bake, mesh curvature and noise lay palette colours (docs/palette.json) over the human's own painted shading, and wounds, bones, teeth, stitches and ragged hems are drawn as shapes. No image generation, photographs or other sources. The complexions (`*-skin-*.jpg`) and eye glows (`*-eyes-*.png`) in `textures/` are the same painting in other palette colours.
 - **License:** derived from the human kits, so their Meshy terms carry over as `LicenseRef-Meshy-Pro-private` (see above). The added paint and shape changes are original.
 
+## The Necromancer's Ghoul (2026-12-31)
+
+- **File:** `assets/characters/units/ghoul.glb` with three 1024 px textures beside it ([ADR 0230](../../docs/decisions/0230-summoned-units-have-bodies.md)).
+- **Concept and model:** the user chose "ghoul 1". Concepts made in Meshy (18 credits). Model: Meshy image to 3D, latest geometry, 4K texture, 30 credits, task `01a2cbe2-1ff9-76dd-b16c-1dd2175d9e4d`.
+- **Rig and motions:** Meshy rigging, 5 credits, task `01a2cbed-c5a6-727b-91d6-98fd399941f3`. Six library motions, 3 credits each; see [animations.md](animations.md).
+- **Made from it here:** cut down from 1.2 million triangles to 11,968, a new UV layout, and color, normal, roughness and occlusion baked from the full model (`scripts/blender/ghoul/`, Blender 5.3). Meshy's low-poly option was not used. Anthropic Claude Opus 5.6 (Claude Code) wrote the scripts.
+- **Sources outside Git:** the concept, the full model, the rigged copy, the motions and the `.blend` files.
+- **License:** as the other Meshy models of the paid plan (`LicenseRef-Meshy-Pro-private`, see above).
+
 ## Quaternius character customization kits (2026-11-14)
 
 At the user's request for a customization screen with "all the options

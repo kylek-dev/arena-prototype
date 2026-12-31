@@ -1,0 +1,96 @@
+{
+ "spell": "sealed_phylactery.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 400,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {},
+ "layers": [
+  {
+   "slot": "tail",
+   "job": "bones rush in from all sides",
+   "path": "generated/necromancer-layers/bone-gather-2.mp3",
+   "offset_ms": 205,
+   "gain_db": -8,
+   "from_s": 1.7,
+   "to_s": 2.3,
+   "mark_s": 2.3,
+   "pitch_semitones": 2,
+   "hpf_hz": 160,
+   "lpf_hz": 4800,
+   "swell_db": 16,
+   "fade_in_ms": 50,
+   "fade_out_ms": 20,
+   "waive": {
+    "duration_ms": "a lead-in, 0.2 s as seen",
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  },
+  {
+   "slot": "transient",
+   "job": "hard hollow bone, stave after stave",
+   "path": "sonniss/books.wav",
+   "offset_ms": 203,
+   "gain_db": -3,
+   "from_s": 0.88,
+   "to_s": 1.9,
+   "mark_s": 0.9,
+   "pitch_semitones": 1.5,
+   "hpf_hz": 110,
+   "lpf_hz": 5500,
+   "fade_out_ms": 300,
+   "room_db": -10,
+   "waive": {
+    "onset_strength": "less abrasive wins: a soft start is wanted"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "nine staves close round it",
+   "path": "generated/necromancer-layers/staves-shut-2.mp3",
+   "offset_ms": 200,
+   "gain_db": 2,
+   "from_s": 0.08,
+   "to_s": 1.2,
+   "mark_s": 0.1,
+   "pitch_semitones": -2,
+   "lpf_hz": 5000,
+   "fade_in_ms": 8,
+   "fade_out_ms": 450,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "it settles and creaks, once",
+   "path": "generated/necromancer-layers/ribs-bend-2.mp3",
+   "offset_ms": 640,
+   "gain_db": -11,
+   "from_s": 0.3,
+   "to_s": 1.0,
+   "pitch_semitones": -7,
+   "lpf_hz": 3200,
+   "fade_in_ms": 80,
+   "fade_out_ms": 300,
+   "room_db": -7
+  },
+  {
+   "slot": "sub",
+   "job": "inside: a heart",
+   "path": "generated/necromancer-layers/life-sealed-2.mp3",
+   "offset_ms": 1080,
+   "gain_db": -3,
+   "from_s": 1.5,
+   "to_s": 2.4,
+   "mark_s": 1.57,
+   "lpf_hz": 300,
+   "fade_in_ms": 40,
+   "fade_out_ms": 300
+  }
+ ],
+ "game_level_db": -19.5
+}

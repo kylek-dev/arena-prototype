@@ -77,6 +77,8 @@ struct Scene {
     skin: &'static str,
     /// Which of its effects lays that aura.
     effect: u8,
+    /// How many Ghouls run at the enemy and claw it.
+    units: usize,
 }
 
 const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
@@ -90,10 +92,11 @@ const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
         worn: 0,
         skin: "slagskin",
         effect: 0,
+        units: 0,
     }
 }
 
-const SCENES: [Scene; 13] = [
+const SCENES: [Scene; 14] = [
     scene("no effects", 0, 0),
     Scene {
         worn: 1,
@@ -124,6 +127,10 @@ const SCENES: [Scene; 13] = [
         worn: FIGHTERS,
         skin: "slagburn",
         ..scene("six slagburns", 0, 0)
+    },
+    Scene {
+        units: FIGHTERS,
+        ..scene("six ghouls", 0, 0)
     },
     scene("one lance", 1, 1),
     scene("all six", FIGHTERS, 3),
@@ -424,8 +431,9 @@ fn retarget(
     }
 }
 
-/// Three a side, 9 m apart, the player in the middle of the near side.
-fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile) {
+/// Three a side, 9 m apart, the player in the middle of the near side, with
+/// `units` Ghouls of its own.
+fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile, units: usize) {
     let mut fresh = Practice::seated(map, vec![Class::Riftcaller; FIGHTERS]);
     let mut fighters = fresh.arena.fighters().to_vec();
     for (i, fighter) in fighters.iter_mut().enumerate() {
@@ -436,6 +444,14 @@ fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile) {
         };
         fighter.motion = None;
     }
+    // Their own lifetime outlasts the scene.
+    let raised = super::horde::raise(&fighters, Class::Necromancer, units);
+    fighters.extend(raised.into_iter().map(|mut one| {
+        if let Some(unit) = one.unit.as_mut() {
+            unit.expires = unit.born + u64::from(unit.kind.unit().lifetime_ticks);
+        }
+        one
+    }));
     let facings = crate::spawn_facings(&fighters);
     for (fighter, facing) in fighters.iter_mut().zip(&facings) {
         fighter.facing = crate::binary_angle(*facing);
@@ -444,7 +460,7 @@ fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile) {
         error!("the benchmark could not place its round");
         return;
     };
-    arena.set_auto_attacks(false);
+    arena.set_auto_attacks(units > 0);
     fresh.arena = arena;
     fresh.facing = facings[0];
     fresh.facings = facings;
@@ -489,6 +505,12 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
         let casting = fighter
             .active_cast
             .map_or(begins, |cast| Some(cast.spell.key()));
+        if i >= FIGHTERS {
+            if fighter.health > 0 {
+                fighter.health = fighter.max_health();
+            }
+            continue;
+        }
         fighter.health = fighter.max_health();
         if casting == Some(ROTATION[2]) {
             fighter.health = fighter.health * 29 / 100;
@@ -590,7 +612,7 @@ fn step(
     let main = bench.main_began.elapsed().as_secs_f32() * 1000.0;
     let Some(playing) = bench.playing else {
         if practice.arena.fighters().len() != FIGHTERS {
-            seat(&mut practice, &mut orbit, &map.0);
+            seat(&mut practice, &mut orbit, &map.0, 0);
         }
         let dressed = kits.iter().filter(|kit| kit.applied.is_some()).count();
         if !startup.watching() && dressed >= FIGHTERS && layers.whole() {
@@ -599,8 +621,10 @@ fn step(
                 bench.size.x, bench.size.y, adapter.name, adapter.driver_info, adapter.backend
             );
             report_loading(&timings.get().loading);
-            seat(&mut practice, &mut orbit, &map.0);
-            bench.playing = Some(next_scene(0));
+            let first = next_scene(0);
+            let units = SCENES.get(first).map_or(0, |scene| scene.units);
+            seat(&mut practice, &mut orbit, &map.0, units);
+            bench.playing = Some(first);
             bench.ticks = 0;
         } else if bench.began.elapsed() > PATIENCE {
             error!("gave up loading: {dressed} dressed; {}", startup.json());
@@ -625,9 +649,10 @@ fn step(
         bench.samples[playing].push(sample);
     }
     if bench.ticks >= (WARM_UP + TIMED) * rotation() {
-        seat(&mut practice, &mut orbit, &map.0);
-        bench.ticks = 0;
         let next = next_scene(playing + 1);
+        let units = SCENES.get(next).map_or(0, |scene| scene.units);
+        seat(&mut practice, &mut orbit, &map.0, units);
+        bench.ticks = 0;
         bench.playing = Some(next);
         if next == SCENES.len() {
             report(&bench);

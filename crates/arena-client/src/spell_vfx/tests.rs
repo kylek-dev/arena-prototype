@@ -1251,7 +1251,7 @@ fn marks(class: &arena_sim::data::ClassData) -> Vec<Mark> {
             &looks.guard_sign,
             &looks.harry_sign,
         ];
-        for look in worn.into_iter().flatten() {
+        for look in worn.into_iter().flatten().filter(|look| look.fx.is_none()) {
             let (Some(aura), Some(tint)) = (look.parts.aura, look.parts.tint.clone()) else {
                 continue;
             };

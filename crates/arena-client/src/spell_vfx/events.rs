@@ -658,11 +658,16 @@ pub(crate) fn on_summoned(practice: &mut Practice, unit: usize) {
 /// What a unit gone without being killed draws (`Despawned`, ADR 0110):
 /// one its owner's cast ate this tick (Ossuary Mantle) streaks from where
 /// it was last drawn to its owner along that cast's trail, when the viewer
-/// sees the owner. Any other end (expired, replaced, its owner fallen, or
-/// spent by an area, Carrion Bloom's burst) draws nothing of its own.
+/// sees the owner. One spent by an area ends that area (Carrion Bloom's
+/// burst is its `ground_end`). Any other end (expired, replaced, its owner
+/// fallen) draws nothing of its own.
 pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
     if why != Despawn::Consumed {
         return;
+    }
+    let tick = practice.arena.tick();
+    if let Some(eaten) = practice.vfx.eaten.get_mut(unit) {
+        *eaten = Some((tick, false));
     }
     let fighters = practice.arena.fighters();
     let Some(owner) = fighters
@@ -690,6 +695,10 @@ pub(crate) fn on_despawned(practice: &mut Practice, unit: usize, why: Despawn) {
                 .is_some_and(|summons| summons.consume > 0 || summons.consume_all)
         });
     let Some(spell) = eater else {
+        practice.vfx.edges.note_spent(unit);
+        if let Some(Some((_, burst))) = practice.vfx.eaten.get_mut(unit) {
+            *burst = true;
+        }
         return;
     };
     if Registry::embedded().look(spell).parts.trail.is_none() {

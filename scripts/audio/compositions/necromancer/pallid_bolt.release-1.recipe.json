@@ -1,0 +1,46 @@
+{
+ "spell": "pallid_bolt.release-1",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 600,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {
+  "lufs": "a soft breath has no peaks to reach the peak gate with; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "body",
+   "job": "a hollow breath goes with it",
+   "path": "generated/necromancer-layers/breath-hollow-1.mp3",
+   "offset_ms": 170,
+   "gain_db": 0,
+   "from_s": 0.1,
+   "to_s": 1.0,
+   "mark_s": 0.4,
+   "pitch_semitones": 2,
+   "lpf_hz": 4600,
+   "fade_in_ms": 110,
+   "fade_out_ms": 250,
+   "room_db": -10
+  },
+  {
+   "slot": "sub",
+   "job": "a low push",
+   "path": "generated/necromancer-layers/nail-flight-1.mp3",
+   "offset_ms": 110,
+   "gain_db": -6,
+   "from_s": 0.2,
+   "to_s": 0.8,
+   "mark_s": 0.37,
+   "lpf_hz": 240,
+   "fade_in_ms": 70,
+   "fade_out_ms": 200
+  }
+ ],
+ "game_level_db": -31.5
+}

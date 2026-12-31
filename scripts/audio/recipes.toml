@@ -751,3 +751,127 @@ onset = true
 [sounds."champions-challenge/hit-1"]
 take = "champions-challenge/hit-1.mp3"
 onset = true
+
+# soulwither: version 3, chosen by measurement, not yet heard by the user.
+[sounds."soulwither/hit-3"]
+take = "soulwither/hit-3.mp3"
+onset = true
+
+# requiem-spike: version 3, chosen by measurement, not yet heard by the user.
+[sounds."requiem-spike/charge-3"]
+take = "requiem-spike/charge-3.mp3"
+keep_ms = 2050
+skip_ms = 50
+swell = [0.25, 1.0]
+
+[sounds."requiem-spike/hit-3"]
+take = "requiem-spike/hit-3.mp3"
+onset = true
+
+# reapers-crescent: version 3, chosen by measurement, not yet heard by the user.
+[sounds."reapers-crescent/release-3"]
+take = "reapers-crescent/release-3.mp3"
+onset = true
+
+# gravetide: version 3, chosen by measurement, not yet heard by the user.
+[sounds."gravetide/release-3"]
+take = "gravetide/release-3.mp3"
+onset = true
+
+# carrion-bloom: version 3, chosen by measurement, not yet heard by the user.
+[sounds."carrion-bloom/ground-end-3"]
+take = "carrion-bloom/ground-end-3.mp3"
+onset = true
+
+# clutching-dead: version 3, chosen by measurement, not yet heard by the user.
+[sounds."clutching-dead/hit-3"]
+take = "clutching-dead/hit-3.mp3"
+onset = true
+
+[sounds."clutching-dead/aura-end-3"]
+take = "clutching-dead/aura-end-3.mp3"
+onset = true
+
+# dread-visitation: version 1, chosen by measurement, not yet heard by the user.
+[sounds."dread-visitation/hit-1"]
+take = "dread-visitation/hit-1.mp3"
+onset = true
+
+# choir-of-the-unburied: version 2, chosen by measurement, not yet heard by the user.
+[sounds."choir-of-the-unburied/release-2"]
+take = "choir-of-the-unburied/release-2.mp3"
+onset = true
+
+# weight-of-years: version 2, chosen by measurement, not yet heard by the user.
+[sounds."weight-of-years/hit-2"]
+take = "weight-of-years/hit-2.mp3"
+onset = true
+
+# gravemire: version 2, chosen by measurement, not yet heard by the user.
+[sounds."gravemire/ground-open-2"]
+take = "gravemire/ground-open-2.mp3"
+
+# sealed-phylactery: version 2, chosen by measurement, not yet heard by the user.
+[sounds."sealed-phylactery/release-2"]
+take = "sealed-phylactery/release-2.mp3"
+onset = true
+
+[sounds."sealed-phylactery/aura-end-2"]
+take = "sealed-phylactery/aura-end-2.mp3"
+onset = true
+
+# ossuary-mantle: version 1, chosen by measurement, not yet heard by the user.
+[sounds."ossuary-mantle/release-1"]
+take = "ossuary-mantle/release-1.mp3"
+onset = true
+
+# stitch-the-vessel: version 1, chosen by measurement, not yet heard by the user.
+[sounds."stitch-the-vessel/charge-1"]
+take = "stitch-the-vessel/charge-1.mp3"
+keep_ms = 1570
+skip_ms = 70
+swell = [0.25, 1.0]
+
+[sounds."stitch-the-vessel/hit-1"]
+take = "stitch-the-vessel/hit-1.mp3"
+onset = true
+
+# ashen-flight: version 1, chosen by measurement, not yet heard by the user.
+[sounds."ashen-flight/release-1"]
+take = "ashen-flight/release-1.mp3"
+onset = true
+
+# funeral-march: version 3, chosen by measurement, not yet heard by the user.
+[sounds."funeral-march/release-3"]
+take = "funeral-march/release-3.mp3"
+onset = true
+
+# hollow-brand: version 3, chosen by measurement, not yet heard by the user.
+[sounds."hollow-brand/hit-3"]
+take = "hollow-brand/hit-3.mp3"
+onset = true
+
+# grave-wardens: version 2, chosen by measurement, not yet heard by the user.
+[sounds."grave-wardens/hit-2"]
+take = "grave-wardens/hit-2.mp3"
+onset = true
+
+# pallid-bolt: version 3, chosen by measurement, not yet heard by the user.
+[sounds."pallid-bolt/hit-3"]
+take = "pallid-bolt/hit-3.mp3"
+onset = true
+
+# unleash-the-starved: version 1, chosen by measurement, not yet heard by the user.
+[sounds."unleash-the-starved/hit-1"]
+take = "unleash-the-starved/hit-1.mp3"
+onset = true
+
+# hush-of-the-grave: version 2, chosen by measurement, not yet heard by the user.
+[sounds."hush-of-the-grave/hit-2"]
+take = "hush-of-the-grave/hit-2.mp3"
+onset = true
+
+# rend-the-ward: version 2, chosen by measurement, not yet heard by the user.
+[sounds."rend-the-ward/hit-2"]
+take = "rend-the-ward/hit-2.mp3"
+onset = true

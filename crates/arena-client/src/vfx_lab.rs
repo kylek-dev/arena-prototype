@@ -34,6 +34,7 @@ mod fight;
 #[cfg(not(target_arch = "wasm32"))]
 mod film;
 mod framing;
+mod horde;
 mod infusions;
 #[cfg(not(target_arch = "wasm32"))]
 mod kits;
@@ -148,6 +149,8 @@ pub struct Staging {
     /// No spell: the class's weapon swings at an enemy in reach
     /// ([`fight`]).
     pub fight: bool,
+    /// No spell: this many of the class's summoned units ([`horde`]).
+    pub horde: usize,
     /// No spell: every infusion in turn on the class's weapons, held and
     /// then swung ([`infusions`]).
     pub infusions: bool,
@@ -178,7 +181,7 @@ pub struct Staging {
 impl Staging {
     /// Whether the lab shows something other than a spell being cast.
     const fn silent(self) -> bool {
-        self.stances || self.fight || self.infusions
+        self.stances || self.fight || self.infusions || self.horde > 0
     }
 
     /// The actor that casts and the one struck. The player, actor 0, is the
@@ -212,6 +215,7 @@ impl Default for Staging {
             jump: false,
             stances: false,
             fight: false,
+            horde: 0,
             infusions: false,
             ground: None,
             female: false,
@@ -303,6 +307,8 @@ impl Plugin for LabPlugin {
             stances::only(&mut lab);
         } else if staging.is_some_and(|staging| staging.fight) {
             fight::only(&mut lab);
+        } else if staging.is_some_and(|staging| staging.horde > 0) {
+            horde::only(&mut lab);
         } else if staging.is_some_and(|staging| staging.infusions) {
             infusions::only(&mut lab);
         }
@@ -332,7 +338,13 @@ impl Plugin for LabPlugin {
             .add_systems(Update, (keys, drive).chain())
             .add_systems(
                 FixedPreUpdate,
-                (run, stances::steer, fight::steer, infusions::steer),
+                (
+                    run,
+                    stances::steer,
+                    fight::steer,
+                    infusions::steer,
+                    horde::hurt,
+                ),
             )
             .add_systems(
                 Update,

@@ -81,12 +81,17 @@ is what each drew before.
 
 ## Necromancer
 
+Built 2026-12-30 for all 21 abilities and the Ghoul (`assets/data/visuals/necromancer/`,
+[ADR 0226](../docs/decisions/0226-the-necromancers-grave-matter.md)); what each shows is the table in
+[docs/classes/necromancer.md](../docs/classes/necromancer.md#how-it-looks). Pending the user's look. "Draws today"
+below is how the four on this list began.
+
 | Ability | Does | Draws today | Should show |
 |---|---|---|---|
-| Reaper's Crescent | 2,400 shadow around, raises a Ghoul beside each one hit | swept arc 90° | grave cold drawn out of the victims into the floor, where the servant claws up |
-| Choir of the Unburied | fear around, 3 s | swept arc 360° | faces and hands pressing out of the dark at each victim, no ring |
-| Ossuary Mantle | eats Ghouls to absorb damage for 12 s | trail | the eaten Ghouls' bones locking round the body, one breaking off per blow taken |
-| Ashen Flight | dashes 14 m, frees from controls | trail | the body falls to ash and gathers again; the broken control stays behind in it |
+| Reaper's Crescent | 2,400 shadow around, raises a Ghoul beside each one hit | swept arc 90° | **done**: the floor torn open ahead, dead hands and the servants coming up in it |
+| Choir of the Unburied | fear around, 3 s | swept arc 360° | **done**: one breath outward, then dead hands closed on each victim's head for as long as it flees |
+| Ossuary Mantle | eats Ghouls to absorb damage for 12 s | trail | **done**: the eaten Ghouls fall to soot, their bones lock on as armor. One breaking off per blow needs an event for an absorbed blow |
+| Ashen Flight | dashes 14 m, frees from controls | trail | **done**: the body falls to ash, goes over the floor as ash and gathers again |
 
 ## Nightblade
 

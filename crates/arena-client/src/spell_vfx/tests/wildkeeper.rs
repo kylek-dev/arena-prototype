@@ -614,8 +614,8 @@ fn a_bad_order_look_is_refused_naming_it() {
     mentions(&errors, &["units.rootbound_hound.harry_sign", "aura"]);
     // Only a companion takes orders by target.
     let errors = refused(
-        "body = \"ghoul-eyes\"",
-        "body = \"ghoul-eyes\"\nheel = \"hound-heel\"",
+        "body = \"ghoul-shed\"",
+        "body = \"ghoul-shed\"\nheel = \"hound-heel\"",
     );
     mentions(&errors, &["units.ghoul", "only a companion"]);
 }

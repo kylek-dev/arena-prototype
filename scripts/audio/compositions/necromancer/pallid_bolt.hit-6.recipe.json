@@ -1,0 +1,61 @@
+{
+ "spell": "pallid_bolt.hit-6",
+ "kind": "hit",
+ "target_lufs": -16,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1100,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "waive": {},
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a joint slips",
+   "path": "generated/necromancer-layers/knock-cloth-3.mp3",
+   "offset_ms": 4,
+   "gain_db": -1,
+   "waive": {
+    "attack_ms": "less abrasive wins: a soft start is wanted"
+   },
+   "from_s": 0.5,
+   "to_s": 0.9,
+   "pitch_semitones": -5,
+   "lpf_hz": 3600,
+   "fade_out_ms": 180,
+   "room_db": -11
+  },
+  {
+   "slot": "sub",
+   "job": "the blow behind it",
+   "path": "generated/necromancer-layers/rib-breach-1.mp3",
+   "offset_ms": 14,
+   "gain_db": -3,
+   "from_s": 0.12,
+   "to_s": 0.6,
+   "mark_s": 0.17,
+   "pitch_semitones": 3,
+   "lpf_hz": 170,
+   "fade_in_ms": 8,
+   "fade_out_ms": 220
+  },
+  {
+   "slot": "body",
+   "job": "a whisper passes through the target",
+   "path": "generated/necromancer-layers/cold-whisper-3.mp3",
+   "offset_ms": 260,
+   "gain_db": -8,
+   "from_s": 0.2,
+   "to_s": 1.2,
+   "mark_s": 0.62,
+   "pitch_semitones": -7,
+   "lpf_hz": 3600,
+   "fade_in_ms": 140,
+   "fade_out_ms": 350,
+   "room_db": -6
+  }
+ ],
+ "game_level_db": -27
+}

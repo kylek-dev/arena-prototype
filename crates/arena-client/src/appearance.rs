@@ -471,12 +471,17 @@ impl KitInstance {
     }
 }
 
-/// Whether `actor` is drawn in a kit: nobody in an empty slot, and not a
-/// practice post, which has a wooden figure of its own. Their looks are the
+/// Whether `actor` is drawn in a kit: nobody in an empty slot, not a summoned
+/// unit with a body of its own (`unit_body`), and not a practice post, which
+/// has a wooden figure of its own. Their looks are the
 /// default one, whose body would load for no one to wear.
-fn wears_a_kit(desired: &Desired, practice: &crate::Practice, actor: usize) -> bool {
+pub(crate) fn wears_a_kit(desired: &Desired, practice: &crate::Practice, actor: usize) -> bool {
     use arena_sim::arena::Occupant;
     if actor != 0 && desired.alone {
+        return false;
+    }
+    let fighter = practice.arena.fighters().get(actor);
+    if fighter.and_then(crate::unit_body::model_of).is_some() {
         return false;
     }
     practice

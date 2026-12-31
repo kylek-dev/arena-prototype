@@ -1,0 +1,345 @@
+# The Necromancer's sounds, composed (compose_sounds.py). One world for all of
+# them, a crypt: old bone, grave earth, rusted iron, torn cloth, the breath of
+# the dead far off, and the same stone room behind everything. No bell, no
+# tune. Pilot of 2026-12-31: four abilities, two versions each.
+#   a  the grave itself: near, heavy, real things breaking and moving
+#   b  what is in it: slower and lower, dead voices and a drone in a deep vault
+# `level` is the loudness it is laid at, so that the blow itself is as strong
+# as in the version it replaces.
+# Pallid Bolt has three variations of each (a1 to a3), for the game to turn.
+
+[rooms.crypt]
+seconds = 1.3
+dark = 3200
+[rooms.vault]
+seconds = 2.8
+dark = 1900
+before = 0.035
+
+# --- Requiem Spike: 2 s of cast, 0.33 s of flight in the film, the blow ---
+
+[requiem_spike.charge.a]
+level = -25
+length = 2.03
+room = "crypt"
+out = 0.02
+layers = [
+  { job = "weight: a stone floor dragged under it", src = "lib/metaldrag", from = 6.0, to = 8.0, at = 0, db = -7, high = 170, swell = 26, fade = [0.5, 0.01] },
+  { job = "character: bone and grit pulled together", src = "gen/bone-gather-2", from = 0.55, to = 2.95, mark = 2.95, at = 2030, db = 0, speed = 1.18, swell = 24, low = 160, wet = -14, fade = [0.2, 0.01] },
+  { job = "strain: the iron twists as it forms", src = "gen/iron-strain-2", from = 0.45, to = 2.6, mark = 2.43, at = 1870, db = -3, high = 3400, notch = [474], swell = 24, wet = -12, fade = [0.3, 0.05] },
+  { job = "detail: single bones locking in, faster and faster", src = "lib/egg", from = 0.15, to = 1.0, mark = 0.65, at = 1180, db = -11, speed = 0.55, low = 250, high = 5000, wet = -8, fade = [0.02, 0.2] },
+  { job = "the catch before it goes: air sucked in", src = "gen/dead-sigh-1", from = 1.0, to = 2.2, reverse = true, mark = 1.0, at = 2030, db = -4, speed = 1.7, swell = 18, fade = [0.2, 0.01] },
+]
+
+[requiem_spike.charge.b]
+level = -25
+length = 2.03
+room = "vault"
+out = 0.02
+layers = [
+  { job = "drone: the vault opens", src = "lib/drone", from = 20.0, to = 22.4, at = 0, db = -5, speed = 0.5, high = 900, swell = 14, fade = [0.6, 0.01] },
+  { job = "voices: the dead breathe in together", src = "gen/dead-inhale-2", from = 0.1, to = 1.6, mark = 1.6, at = 2030, db = 0, speed = 0.8, swell = 15, wet = -7, fade = [0.3, 0.01] },
+  { job = "a lower crowd under them", src = "gen/dead-inhale-1", from = 0.0, to = 1.2, mark = 1.2, at = 2030, db = -4, speed = 0.55, swell = 18, high = 1500, wet = -6, fade = [0.4, 0.01] },
+  { job = "character: bones gather, far down", src = "gen/bone-gather-1", from = 0.9, to = 2.7, mark = 2.53, at = 1950, db = -6, speed = 0.85, high = 3800, swell = 12, wet = -4, fade = [0.2, 0.05] },
+  { job = "strain: iron groaning", src = "gen/iron-strain-1", from = 0.8, to = 2.4, mark = 2.25, at = 1960, db = -6, speed = 0.7, high = 2200, swell = 10, wet = -6, fade = [0.3, 0.05] },
+]
+
+[requiem_spike.release.a]
+level = -23
+length = 0.75
+room = "crypt"
+layers = [
+  { job = "the heave that sends it", src = "lib/swinghit", from = 9.05, to = 9.5, mark = 9.12, at = 25, db = -3, high = 700, fade = [0.01, 0.2] },
+  { job = "winding sheet cracks open", src = "lib/canvas", from = 0.09, to = 0.6, mark = 0.16, at = 45, db = -5, speed = 0.8, low = 150, high = 6000, wet = -14 },
+  { job = "the mass going by", src = "gen/nail-flight-1", from = 0.1, to = 1.0, mark = 0.37, at = 230, db = 0, speed = 0.9, wet = -14, fade = [0.12, 0.2] },
+]
+
+[requiem_spike.release.b]
+level = -23
+length = 0.85
+room = "vault"
+layers = [
+  { job = "the vault lets go", src = "gen/rib-breach-2", from = 0.08, to = 0.5, mark = 0.13, at = 25, db = -6, speed = 0.7, high = 260, fade = [0.01, 0.2] },
+  { job = "a harsh wordless breath thrown after it", src = "lib/whisper", from = 0.2, to = 1.7, mark = 0.95, at = 250, db = -3, speed = 0.9, high = 3600, low = 200, wet = -12, fade = [0.2, 0.3] },
+  { job = "the mass going by, torn cloth on it", src = "gen/nail-flight-2", from = 0.2, to = 1.1, mark = 0.37, at = 200, db = 0, speed = 0.75, wet = -12, fade = [0.1, 0.25] },
+]
+
+[requiem_spike.hit.a]
+level = -17
+length = 2.7
+room = "crypt"
+out = 0.6
+layers = [
+  { job = "attack: iron point through the breastbone", src = "lib/gore", from = 0.0, to = 0.35, mark = 0.01, at = 6, db = -2, low = 60, high = 6500, wet = -14, fade = [0.001, 0.12] },
+  { job = "body: the ribcage gives way", src = "gen/rib-breach-1", from = 0.12, to = 1.3, mark = 0.17, at = 14, db = 2, wet = -14, fade = [0.004, 0.4] },
+  { job = "weight: the blow in the floor", src = "lib/boom214", from = 0.24, to = 1.4, mark = 0.26, at = 10, db = -6, high = 95, fade = [0.004, 0.7] },
+  { job = "character: bone crushed and split, a second after the first", src = "lib/icecrush", from = 1.2, to = 2.3, mark = 1.26, at = 60, db = -3, speed = 0.78, low = 180, high = 5200, wet = -11, fade = [0.004, 0.4] },
+  { job = "detail: soil and bone thrown out of the back, raining down", src = "gen/grave-spill-2", from = 0.08, to = 2.2, mark = 0.12, at = 190, db = -6, high = 7000, wet = -8, fade = [0.01, 0.6] },
+]
+
+[requiem_spike.hit.b]
+level = -15.5
+length = 3.4
+room = "vault"
+out = 0.9
+layers = [
+  { job = "attack: a slab of bone snaps", src = "lib/icesnap", from = 0.5, to = 1.5, mark = 0.53, at = 5, db = 4, speed = 0.72, high = 4800, wet = -16, fade = [0.001, 0.4] },
+  { job = "body: driven through, slow and huge", src = "gen/rib-breach-2", from = 0.08, to = 1.4, mark = 0.13, at = 20, db = 1, speed = 0.78, wet = -14, fade = [0.004, 0.5] },
+  { job = "weight: the vault answers", src = "lib/boom11", from = 0.3, to = 2.7, mark = 0.3, at = 15, db = -5, high = 85, fade = [0.02, 1.6] },
+  { job = "what was in it leaves: the dead sigh", src = "gen/dead-sigh-2", from = 0.3, to = 3.2, at = 260, db = -11, speed = 0.9, wet = -7, fade = [0.35, 1.2] },
+  { job = "detail: earth settling, far off", src = "gen/grave-spill-1", from = 0.9, to = 2.6, at = 520, db = -12, speed = 0.85, high = 3500, wet = -8, fade = [0.1, 0.6] },
+]
+
+# --- Pallid Bolt: pressed all fight long; short, quiet, still three things ---
+
+[pallid_bolt.charge.a]
+level = -36
+length = 1.53
+room = "crypt"
+out = 0.02
+layers = [
+  { job = "a splinter works loose", src = "gen/bone-gather-1", from = 1.1, to = 2.6, mark = 2.53, at = 1450, db = 0, low = 350, high = 5200, swell = 12, wet = -12, fade = [0.2, 0.05] },
+  { job = "breath behind the teeth", src = "gen/dead-inhale-2", from = 0.1, to = 1.6, mark = 1.6, at = 1530, db = -5, high = 1800, swell = 14, fade = [0.4, 0.01] },
+  { job = "low pull", src = "lib/metaldrag", from = 20.0, to = 21.5, at = 0, db = -9, high = 160, swell = 12, fade = [0.4, 0.01] },
+]
+
+[pallid_bolt.charge.b]
+level = -36
+length = 1.53
+room = "vault"
+out = 0.02
+layers = [
+  { job = "one dead voice breathes in", src = "gen/dead-inhale-1", from = 0.0, to = 1.1, mark = 1.1, at = 1530, db = 0, speed = 0.75, swell = 14, wet = -5, fade = [0.3, 0.01] },
+  { job = "drone", src = "lib/drone", from = 30.0, to = 31.0, at = 0, db = -8, speed = 0.6, high = 700, swell = 10, fade = [0.5, 0.01] },
+  { job = "dry sinew creaks", src = "gen/grip-strain-1", from = 0.5, to = 1.7, mark = 1.63, at = 1380, db = -10, speed = 0.8, high = 3000, swell = 6, wet = -5, fade = [0.05, 0.05] },
+]
+
+[pallid_bolt.release.a1]
+level = -31
+length = 0.45
+room = "crypt"
+layers = [
+  { job = "it leaves the hand: a tick of bone", src = "lib/stick", from = 2.55, to = 2.69, mark = 2.57, at = 6, db = -6, speed = 1.25, low = 400, high = 5000, wet = -10, fade = [0.001, 0.08] },
+  { job = "a thin rush", src = "gen/nail-flight-2", from = 0.15, to = 0.8, mark = 0.37, at = 150, db = 0, speed = 1.60, low = 250, high = 5000, wet = -14, fade = [0.08, 0.15] },
+]
+
+[pallid_bolt.hit.a1]
+level = -26
+length = 0.95
+room = "crypt"
+out = 0.3
+layers = [
+  { job = "attack: the splinter goes in", src = "lib/stick", from = 2.55, to = 2.82, mark = 2.57, at = 5, db = -2, speed = 0.72, low = 120, high = 4500, wet = -12, fade = [0.001, 0.12] },
+  { job = "body: a small dull knock in cloth and chest", src = "gen/rib-breach-1", from = 0.12, to = 0.6, mark = 0.17, at = 8, db = 0, speed = 1.45, high = 1500, fade = [0.003, 0.25] },
+  { job = "character: old bone cracks", src = "lib/icecrush", from = 1.24, to = 1.66, mark = 1.26, at = 22, db = -5, speed = 1.05, low = 300, high = 6000, wet = -11, fade = [0.002, 0.2] },
+  { job = "detail: slivers skitter away", src = "gen/splinter-1", from = 0.45, to = 1.20, mark = 0.52, at = 110, db = -10, speed = 0.85, high = 5500, wet = -9, fade = [0.03, 0.25] },
+]
+
+[pallid_bolt.release.b1]
+level = -31
+length = 0.6
+room = "vault"
+layers = [
+  { job = "a cold breath goes with it", src = "gen/cold-whisper-1", from = 0.1, to = 1.2, mark = 0.66, at = 170, db = 0, speed = 1.3, high = 3000, wet = -12, fade = [0.12, 0.25] },
+  { job = "a low push", src = "gen/nail-flight-1", from = 0.2, to = 0.8, mark = 0.37, at = 120, db = -5, speed = 1.10, high = 900, fade = [0.08, 0.2] },
+]
+
+[pallid_bolt.hit.b1]
+level = -24.5
+length = 1.3
+room = "vault"
+out = 0.5
+layers = [
+  { job = "attack: a brittle snap", src = "lib/icesnap", from = 0.5, to = 0.85, mark = 0.53, at = 5, db = 3, speed = 1.00, low = 100, high = 4500, wet = -13, fade = [0.001, 0.2] },
+  { job = "body: a hollow knock, like a chest with nothing in it", src = "gen/staves-shut-2", from = 0.08, to = 0.5, mark = 0.1, at = 10, db = -1, speed = 1.25, high = 1100, wet = -14, fade = [0.003, 0.25] },
+  { job = "voice: a breath knocked out", src = "gen/dead-sigh-1", from = 0.8, to = 2.1, at = 70, db = -12, speed = 1.30, high = 2400, wet = -8, fade = [0.06, 0.6] },
+  { job = "detail: dust", src = "gen/grave-spill-1", from = 1.28, to = 1.80, at = 130, db = -11, speed = 0.9, high = 3500, wet = -9, fade = [0.02, 0.3] },
+]
+
+[pallid_bolt.release.a2]
+level = -31
+length = 0.45
+room = "crypt"
+layers = [
+  { job = "it leaves the hand: a tick of bone", src = "lib/stick", from = 3.44, to = 3.58, mark = 3.46, at = 6, db = -6, speed = 1.15, low = 400, high = 5000, wet = -10, fade = [0.001, 0.08] },
+  { job = "a thin rush", src = "gen/nail-flight-2", from = 0.15, to = 0.8, mark = 0.37, at = 150, db = 0, speed = 1.47, low = 250, high = 5000, wet = -14, fade = [0.08, 0.15] },
+]
+
+[pallid_bolt.hit.a2]
+level = -26
+length = 0.95
+room = "crypt"
+out = 0.3
+layers = [
+  { job = "attack: the splinter goes in", src = "lib/stick", from = 3.44, to = 3.71, mark = 3.46, at = 5, db = -2, speed = 0.66, low = 120, high = 4500, wet = -12, fade = [0.001, 0.12] },
+  { job = "body: a small dull knock in cloth and chest", src = "gen/rib-breach-1", from = 0.12, to = 0.6, mark = 0.17, at = 8, db = 0, speed = 1.33, high = 1500, fade = [0.003, 0.25] },
+  { job = "character: old bone cracks", src = "lib/icecrush", from = 0.40, to = 0.84, mark = 0.44, at = 22, db = -5, speed = 0.97, low = 300, high = 6000, wet = -11, fade = [0.002, 0.2] },
+  { job = "detail: slivers skitter away", src = "gen/splinter-2", from = 0.72, to = 1.20, mark = 0.77, at = 110, db = -10, speed = 0.85, high = 5500, wet = -9, fade = [0.03, 0.25] },
+]
+
+[pallid_bolt.release.b2]
+level = -31
+length = 0.6
+room = "vault"
+layers = [
+  { job = "a cold breath goes with it", src = "gen/cold-whisper-2", from = 0.1, to = 1.2, mark = 0.54, at = 170, db = 0, speed = 1.3, high = 3000, wet = -12, fade = [0.12, 0.25] },
+  { job = "a low push", src = "gen/nail-flight-1", from = 0.2, to = 0.8, mark = 0.37, at = 120, db = -5, speed = 1.01, high = 900, fade = [0.08, 0.2] },
+]
+
+[pallid_bolt.hit.b2]
+level = -24.5
+length = 1.3
+room = "vault"
+out = 0.5
+layers = [
+  { job = "attack: a brittle snap", src = "lib/icesnap", from = 1.83, to = 2.2, mark = 1.85, at = 5, db = 3, speed = 0.92, low = 100, high = 4500, wet = -13, fade = [0.001, 0.2] },
+  { job = "body: a hollow knock, like a chest with nothing in it", src = "gen/staves-shut-2", from = 0.08, to = 0.5, mark = 0.1, at = 10, db = -1, speed = 1.15, high = 1100, wet = -14, fade = [0.003, 0.25] },
+  { job = "voice: a breath knocked out", src = "gen/dead-sigh-2", from = 0.8, to = 2.1, at = 70, db = -12, speed = 1.20, high = 2400, wet = -8, fade = [0.06, 0.6] },
+  { job = "detail: dust", src = "gen/grave-spill-1", from = 0.41, to = 1.00, at = 130, db = -11, speed = 0.9, high = 3500, wet = -9, fade = [0.02, 0.3] },
+]
+
+[pallid_bolt.release.a3]
+level = -31
+length = 0.45
+room = "crypt"
+layers = [
+  { job = "it leaves the hand: a tick of bone", src = "lib/stick", from = 6.45, to = 6.59, mark = 6.47, at = 6, db = -6, speed = 1.34, low = 400, high = 5000, wet = -10, fade = [0.001, 0.08] },
+  { job = "a thin rush", src = "gen/nail-flight-2", from = 0.15, to = 0.8, mark = 0.37, at = 150, db = 0, speed = 1.71, low = 250, high = 5000, wet = -14, fade = [0.08, 0.15] },
+]
+
+[pallid_bolt.hit.a3]
+level = -26
+length = 0.95
+room = "crypt"
+out = 0.3
+layers = [
+  { job = "attack: the splinter goes in", src = "lib/stick", from = 6.45, to = 6.72, mark = 6.47, at = 5, db = -2, speed = 0.77, low = 120, high = 4500, wet = -12, fade = [0.001, 0.12] },
+  { job = "body: a small dull knock in cloth and chest", src = "gen/rib-breach-1", from = 0.12, to = 0.6, mark = 0.17, at = 8, db = 0, speed = 1.55, high = 1500, fade = [0.003, 0.25] },
+  { job = "character: old bone cracks", src = "lib/icesnap", from = 0.62, to = 1.06, mark = 0.66, at = 22, db = -5, speed = 1.12, low = 300, high = 6000, wet = -11, fade = [0.002, 0.2] },
+  { job = "detail: slivers skitter away", src = "gen/splinter-3", from = 0.27, to = 1.00, mark = 0.30, at = 110, db = -17, speed = 0.85, high = 5500, wet = -9, fade = [0.03, 0.25] },
+]
+
+[pallid_bolt.release.b3]
+level = -31
+length = 0.6
+room = "vault"
+layers = [
+  { job = "a cold breath goes with it", src = "gen/cold-whisper-3", from = 0.1, to = 1.2, mark = 0.62, at = 170, db = 0, speed = 1.3, high = 2000, wet = -12, fade = [0.12, 0.25] },
+  { job = "a low push", src = "gen/nail-flight-1", from = 0.2, to = 0.8, mark = 0.37, at = 120, db = -5, speed = 1.18, high = 900, fade = [0.08, 0.2] },
+]
+
+[pallid_bolt.hit.b3]
+level = -24.5
+length = 1.3
+room = "vault"
+out = 0.5
+layers = [
+  { job = "attack: a brittle snap", src = "lib/icesnap", from = 0.5, to = 0.85, mark = 0.53, at = 5, db = 3, speed = 1.07, low = 100, high = 4500, wet = -13, fade = [0.001, 0.2] },
+  { job = "body: a hollow knock, like a chest with nothing in it", src = "gen/staves-shut-2", from = 0.08, to = 0.5, mark = 0.1, at = 10, db = -1, speed = 1.34, high = 1100, wet = -14, fade = [0.003, 0.25] },
+  { job = "voice: a breath knocked out", src = "gen/dead-sigh-1", from = 0.8, to = 2.1, at = 70, db = -12, speed = 1.39, high = 2400, wet = -8, fade = [0.06, 0.6] },
+  { job = "detail: dust", src = "gen/grave-spill-1", from = 1.08, to = 1.70, at = 130, db = -11, speed = 0.9, high = 3500, wet = -9, fade = [0.02, 0.3] },
+]
+
+# --- Clutching Dead: the floor opens under the target, hands climb and hold ---
+
+[clutching_dead.hit.a]
+level = -15.5
+length = 2.3
+room = "crypt"
+out = 0.7
+layers = [
+  { job = "attack: the floor breaks", src = "lib/icefast", from = 0.29, to = 1.1, mark = 0.32, at = 5, db = 3, speed = 0.7, low = 90, high = 5000, wet = -14, fade = [0.001, 0.4] },
+  { job = "body: packed earth torn open", src = "gen/ground-burst-2", from = 0.01, to = 1.7, mark = 0.03, at = 10, db = 1, wet = -14, fade = [0.004, 0.6] },
+  { job = "weight", src = "lib/woodhit", from = 2.24, to = 3.2, mark = 2.3, at = 15, db = -5, speed = 0.8, high = 120, fade = [0.004, 0.6] },
+  { job = "character: bony hands climb and catch hold", src = "gen/hands-climb-2", from = 0.14, to = 1.5, mark = 0.27, at = 230, db = -2, speed = 0.9, low = 120, high = 6500, wet = -10, fade = [0.03, 0.3] },
+  { job = "detail: soil running off them", src = "gen/grave-spill-1", from = 0.45, to = 2.3, mark = 0.48, at = 330, db = -9, high = 6000, wet = -9, fade = [0.05, 0.7] },
+]
+
+[clutching_dead.hit.b]
+level = -15.5
+length = 2.8
+room = "vault"
+out = 0.9
+layers = [
+  { job = "attack: a deep knock from under the floor", src = "gen/staves-shut-1", from = 0.02, to = 0.5, mark = 0.03, at = 5, db = 5, speed = 0.62, high = 900, wet = -14, fade = [0.002, 0.3] },
+  { job = "body: the ground heaves", src = "gen/ground-burst-1", from = 0.15, to = 1.9, mark = 0.17, at = 20, db = 0, speed = 0.8, wet = -14, fade = [0.01, 0.7] },
+  { job = "weight", src = "lib/boom75", from = 0.3, to = 2.2, at = 0, db = -7, high = 90, fade = [0.03, 1.3] },
+  { job = "character: many fingers rattle shut", src = "gen/hands-climb-1", from = 0.6, to = 1.9, mark = 0.7, at = 260, db = -2, speed = 0.8, high = 4500, wet = -10, fade = [0.05, 0.4] },
+  { job = "voices: the buried cry out from below", src = "lib/grim", from = 0.0, to = 1.6, at = 150, db = -15, speed = 0.62, high = 1300, wet = -5, fade = [0.25, 0.9] },
+]
+
+[clutching_dead.aura_end.a]
+level = -24
+length = 1.6
+room = "crypt"
+out = 0.5
+layers = [
+  { job = "attack: the grip snaps loose", src = "gen/grip-strain-2", from = 1.63, to = 2.0, mark = 1.66, at = 5, db = -1, speed = 0.8, high = 5000, wet = -10, fade = [0.002, 0.15] },
+  { job = "character: finger bones fall and slide down", src = "gen/hands-sink-2", from = 0.75, to = 2.1, mark = 0.79, at = 70, db = -1, speed = 0.7, high = 4500, wet = -10, fade = [0.01, 0.4] },
+  { job = "body: soft earth takes them", src = "gen/ground-burst-2", from = 0.5, to = 1.7, at = 120, db = -2, speed = 0.8, high = 900, fade = [0.12, 0.7] },
+  { job = "detail: last grains", src = "gen/grave-spill-2", from = 1.05, to = 2.0, mark = 1.11, at = 520, db = -9, high = 5000, wet = -8, fade = [0.05, 0.5] },
+]
+
+[clutching_dead.aura_end.b]
+level = -21.5
+length = 2.0
+room = "vault"
+out = 0.7
+layers = [
+  { job = "attack: a hollow knock, let go", src = "lib/woodhit", from = 20.8, to = 21.4, mark = 20.88, at = 8, db = 0, speed = 0.8, high = 500, wet = -12, fade = [0.003, 0.4] },
+  { job = "character: hands sink away", src = "gen/hands-sink-1", from = 0.7, to = 2.0, mark = 0.77, at = 50, db = -4, speed = 0.55, high = 3200, wet = -9, fade = [0.02, 0.6] },
+  { job = "voices: a sigh going down", src = "gen/dead-sigh-1", from = 0.7, to = 2.6, at = 40, db = -8, speed = 0.8, wet = -8, fade = [0.2, 1.0] },
+  { job = "earth closes", src = "gen/ground-burst-1", from = 1.0, to = 2.1, at = 260, db = -5, speed = 0.7, high = 700, wet = -14, fade = [0.1, 0.6] },
+]
+
+# --- Sealed Phylactery: bones rush in for 0.2 s, shut; a life goes on inside ---
+
+[sealed_phylactery.release.a]
+level = -18
+length = 2.8
+room = "crypt"
+out = 0.8
+layers = [
+  { job = "lead-in: bones rush in from all sides", src = "gen/bone-gather-2", from = 1.7, to = 2.3, mark = 2.3, at = 205, db = -5, speed = 1.6, swell = 18, low = 200, fade = [0.05, 0.02] },
+  { job = "body: nine staves slam round it", src = "gen/staves-shut-2", from = 0.08, to = 1.5, mark = 0.1, at = 200, db = 2, wet = -13, fade = [0.004, 0.5] },
+  { job = "character: hard hollow bone, stave after stave", src = "lib/books", from = 0.85, to = 1.9, mark = 0.88, at = 215, db = -4, speed = 1.1, low = 120, wet = -11, fade = [0.003, 0.3] },
+  { job = "it locks and creaks", src = "gen/grip-strain-2", from = 0.86, to = 1.9, mark = 0.9, at = 620, db = -9, speed = 0.7, high = 3500, wet = -8, fade = [0.02, 0.5] },
+  { job = "inside: a heart, twice", src = "gen/life-sealed-2", from = 1.5, to = 3.1, mark = 1.57, at = 1150, db = -4, high = 420, fade = [0.05, 0.4] },
+]
+
+[sealed_phylactery.release.b]
+level = -15.5
+length = 3.6
+room = "vault"
+out = 1.1
+layers = [
+  { job = "lead-in: the last breath is pulled in", src = "gen/dead-sigh-1", from = 0.9, to = 1.8, mark = 0.9, reverse = true, at = 210, db = -7, speed = 2.2, swell = 14, fade = [0.05, 0.02] },
+  { job = "body: one enormous lid", src = "gen/tomb-lid-1", from = 1.24, to = 1.76, mark = 1.27, notch = [1200], at = 215, db = 1, speed = 0.7, wet = -13, fade = [0.004, 0.35] },
+  { job = "weight: the chamber under it", src = "lib/boom214", from = 0.24, to = 2.6, mark = 0.26, at = 215, db = -4, high = 90, fade = [0.004, 1.6] },
+  { job = "character: staves lock, far slower", src = "gen/staves-shut-1", from = 0.02, to = 1.6, mark = 0.03, at = 225, db = -3, speed = 0.7, high = 2400, wet = -12, fade = [0.004, 0.6] },
+  { job = "voices: the rest of the breath, outside the lid", src = "gen/dead-sigh-2", from = 0.8, to = 3.2, at = 520, db = -14, speed = 0.8, high = 1200, wet = -7, fade = [0.4, 1.3] },
+]
+
+[sealed_phylactery.aura_end.a]
+level = -19.5
+length = 2.3
+room = "crypt"
+out = 0.6
+layers = [
+  { job = "attack: the first stave gives", src = "gen/cage-burst-2", from = 0.8, to = 2.2, mark = 0.82, at = 6, db = 2, speed = 0.82, wet = -11, fade = [0.002, 0.4] },
+  { job = "body: burst from inside", src = "gen/rib-breach-1", from = 0.12, to = 1.0, mark = 0.17, at = 30, db = 0, speed = 1.1, wet = -14, fade = [0.004, 0.4] },
+  { job = "heavy shards land", src = "lib/casedown", from = 0.0, to = 0.9, mark = 0.02, at = 420, db = -6, speed = 0.7, high = 3500, wet = -9, fade = [0.004, 0.4] },
+  { job = "detail: bone dust and chips", src = "gen/grave-spill-2", from = 0.4, to = 2.1, mark = 0.44, at = 250, db = -7, wet = -9, fade = [0.03, 0.6] },
+]
+
+[sealed_phylactery.aura_end.b]
+level = -16.5
+length = 2.9
+room = "vault"
+out = 0.9
+layers = [
+  { job = "attack: a crack runs through it", src = "lib/icefast", from = 0.29, to = 1.2, mark = 0.32, at = 5, db = 3, speed = 0.65, high = 4200, wet = -13, fade = [0.001, 0.5] },
+  { job = "body: the lid is thrown off", src = "gen/tomb-lid-1", from = 1.0, to = 2.5, mark = 1.03, at = 25, db = 0, speed = 0.8, wet = -13, fade = [0.004, 0.6] },
+  { job = "voices: the breath comes back out", src = "gen/dead-sigh-1", from = 0.5, to = 3.0, at = 60, db = -9, speed = 1.0, wet = -8, fade = [0.12, 1.2] },
+  { job = "character: staves fall apart", src = "gen/cage-burst-1", from = 0.7, to = 2.0, mark = 0.72, at = 210, db = -6, speed = 0.7, high = 3600, wet = -10, fade = [0.02, 0.5] },
+]

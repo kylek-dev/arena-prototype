@@ -172,15 +172,24 @@ fn fx_aura(
     salt: u32,
 ) -> bool {
     let colors = look.fx.as_ref().map(|moments| moments.colors);
-    fx_aura_in(fx, registry, (look, colors, None), unit, at, clock, salt)
+    fx_aura_in(
+        fx,
+        registry,
+        (look, colors, None, false),
+        unit,
+        at,
+        clock,
+        salt,
+    )
 }
 
 /// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own,
-/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]).
+/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), and what shows only
+/// while it holds its bearer when `holds`.
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
-    (look, colors, palm): (&Look, Option<[Vec3; 3]>, Option<[f32; 3]>),
+    (look, colors, palm, holds): (&Look, Option<[Vec3; 3]>, Option<[f32; 3]>, bool),
     unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
     (dt, now): (f32, f32),
@@ -209,6 +218,9 @@ fn fx_aura_in(
         };
     }
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
+    if holds {
+        fx.run(registry, &moments.held, &ctx, (now - dt, now), Run::Lasting);
+    }
     true
 }
 
@@ -563,7 +575,12 @@ fn build_rest(
             if !fx_aura_in(
                 fx,
                 registry,
-                (look, colors, drawn.palm(actor, fx::Side::Right, unit)),
+                (
+                    look,
+                    colors,
+                    drawn.palm(actor, fx::Side::Right, unit),
+                    held(&aura),
+                ),
                 Some((actor, unit, drawn.stature(actor))),
                 unit.translation(),
                 (dt, now),
