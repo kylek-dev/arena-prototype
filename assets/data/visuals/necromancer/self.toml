@@ -1,0 +1,709 @@
+# >>> Necromancer self
+
+# Sealed Phylactery: the life goes in and the lid shuts. The whole body
+# stands stock still inside a shell of old bone and wax, and in its cracks
+# the candle that is the life goes on burning.
+[fx.sealed-phylactery]
+role = "defensive"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+cast = { flash = ["nx-shut", "nx-shut-dust", "nx-knock", "nx-lit"], flash_ms = 700, shake = 0.12 }
+aura = { emit = ["nx-smoke", "nx-tallow", "nx-wax"], still = true }
+aura_end = { emit = ["nx-break", "nx-break-bits", "nx-break-dust", "nx-out"], duration_ms = 1000 }
+skin = { regions = ["body", "head", "armor", "helmet"], pattern = "crust", edge = "sand-6", opacity = 1.0, gloss = 0.1, glow = 6.0, pulse = [0.5, 0.45], color = "sand-7", deep = "obsidian-11", cover = 1.0, scale = 4.6, dust = 0.65, lift = 0.03, spread_ms = 350, fade_ms = 700, from = "chest" }
+
+# Bone slams shut from all sides.
+[emitters.nx-shut]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+burst = 16
+shape = "sphere"
+radius = 1.25
+direction = "in"
+life = [0.22, 0.3]
+speed = [4.0, 4.8]
+gravity = 0.0
+drag = 0.0
+spin = [-9, 9]
+size = [0.5]
+size_jitter = 0.35
+at = "chest"
+
+[emitters.nx-shut-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 26
+shape = "sphere"
+radius = 0.4
+direction = "out"
+life = [0.4, 0.75]
+speed = [1.0, 3.0]
+drag = 3.0
+size = [0.24, 0.6]
+size_jitter = 0.3
+at = "chest"
+delay_ms = 210
+
+[emitters.nx-knock]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.2
+burst = 20
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.06, 0.16]
+speed = [1, 9]
+drag = 4
+spin = [-20, 20]
+size = [0.2, 0.07]
+size_jitter = 0.8
+color = ["sand-7"]
+hot = "white"
+brightness = [5, 2]
+alpha = [1]
+at = "chest"
+delay_ms = 210
+
+[emitters.nx-lit]
+kind = "light"
+size = [4.6]
+color = ["sand-6"]
+brightness = [1.0, 0.35, 0]
+life = [0.45, 0.45]
+offset = [0, 0.3, 1.0]
+at = "chest"
+delay_ms = 200
+
+# It drips and smoulders; little else moves.
+[emitters.nx-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0, 0.6, 0.35, 0]
+burst = 0
+shape = "sphere"
+radius = 0.06
+direction = "up"
+life = [0.8, 1.3]
+speed = [0.35, 0.7]
+drag = 0.3
+size = [0.08, 0.3]
+size_jitter = 0.3
+at = "head"
+rate = 5
+offset = [0, 0.16, 0]
+cone = 8.0
+
+[emitters.nx-tallow]
+kind = "light"
+size = [3.4]
+color = ["sand-6"]
+brightness = [0.4, 0.52, 0.36, 0.4]
+life = [2.2, 2.2]
+offset = [0, 0.1, 0.8]
+at = "chest"
+
+[emitters.nx-wax]
+kind = "particles"
+sprite = "gobs"
+blend = "alpha"
+at = "feet"
+align = "ground"
+offset = [0, 0.03, 0]
+color = ["obsidian-10"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [0, 1, 1, 0]
+rate = 5
+shape = "disc"
+radius = 0.3
+life = [1.4, 2.0]
+size = [0.24, 0.34]
+size_jitter = 0.4
+
+# It is broken from inside.
+[emitters.nx-break]
+kind = "particles"
+sprite = "verdict"
+mesh = "chunk"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-9"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1, 1, 1, 0]
+burst = 26
+shape = "sphere"
+radius = 0.34
+direction = "out"
+cone = 80.0
+life = [0.6, 0.9]
+speed = [1.6, 4.2]
+gravity = 9.8
+spin = [-9, 9]
+size = [0.17]
+size_jitter = 0.6
+at = "chest"
+
+[emitters.nx-break-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 24
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.4, 0.8]
+speed = [1.6, 4.6]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.19]
+size_jitter = 0.6
+at = "chest"
+
+[emitters.nx-break-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 22
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.45, 0.85]
+speed = [0.8, 2.6]
+drag = 3.0
+size = [0.24, 0.58]
+size_jitter = 0.3
+at = "chest"
+
+[emitters.nx-out]
+kind = "light"
+size = [4.0]
+color = ["sand-6"]
+brightness = [0.8, 0.2, 0]
+life = [0.4, 0.4]
+offset = [0, 0.3, 0.9]
+at = "chest"
+
+# Stitch the Vessel: the caster is sewn shut like a corpse for burial.
+# Strips of linen are drawn in round the trunk, and one long stitched seam
+# stays on the breast a moment and fades.
+[fx.stitch-the-vessel]
+role = "defensive"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+cast = { emit = ["nl-wind", "nl-lint", "nl-warm"], flash_ms = 200 }
+impact = { emit = ["nl-bound", "nl-tight", "nl-puff", "nl-rags", "nl-lit"], duration_ms = 1100, mark = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "sand-8", deep = "obsidian-3", edge = "sand-7", gloss = 0.15, glow = 0.0, opacity = 1.0, spread_ms = 700, fade_ms = 350, wound = { length = 0.62, width = 0.075, tilt = 66.0, stitches = 9, runs = 0.0 } } }
+
+# Linen winds round the trunk while it is sewn.
+[emitters.nl-wind]
+kind = "mesh"
+mesh = "wrap"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 0.8
+color = ["obsidian-9"]
+hot = "sand-7"
+brightness = [1.0]
+alpha = [1]
+noise_scale = 1.6
+copies = 3
+at = "chest"
+over = "progress"
+offset = [0, -0.52, 0]
+size = [0.86, 0.8, 0.77]
+turn = 0.55
+dissolve = [1.0, 0.3, 0.0, 0.0]
+
+[emitters.nl-lint]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+burst = 0
+shape = "sphere"
+radius = 0.75
+direction = "in"
+life = [0.4, 0.6]
+speed = [0.8, 1.2]
+gravity = 0.0
+drag = 0.0
+spin = [-2, 2]
+size = [0.11]
+size_jitter = 0.5
+at = "chest"
+rate = 14
+
+[emitters.nl-warm]
+kind = "light"
+size = [2.4]
+color = ["sand-6"]
+brightness = [0.0, 0.06, 0.14]
+life = [0.5, 0.5]
+offset = [0, 0.1, 0.8]
+at = "chest"
+over = "progress"
+
+# Pulled tight.
+[emitters.nl-bound]
+kind = "mesh"
+mesh = "wrap"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 0.8
+color = ["obsidian-9"]
+hot = "sand-7"
+brightness = [1.0]
+alpha = [1]
+noise_scale = 1.6
+copies = 3
+offset = [0, -0.52, 0]
+size = [0.84, 0.76, 0.84]
+life = [1.0, 1.0]
+dissolve = [0.0, 0.0, 0.1, 1.0]
+
+[emitters.nl-tight]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0, 0.85, 0.8]
+burst = 20
+shape = "sphere"
+radius = 0.6
+direction = "in"
+life = [0.2, 0.28]
+speed = [1.6, 2.2]
+drag = 0.0
+size = [0.3, 0.12]
+size_jitter = 0.3
+
+[emitters.nl-puff]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 12
+shape = "sphere"
+radius = 0.25
+direction = "out"
+life = [0.35, 0.65]
+speed = [0.5, 1.5]
+drag = 3.0
+size = [0.18, 0.44]
+size_jitter = 0.3
+delay_ms = 200
+
+[emitters.nl-rags]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-10"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 14
+delay_ms = 190
+shape = "sphere"
+radius = 0.28
+direction = "out"
+life = [0.5, 0.9]
+speed = [0.5, 1.6]
+gravity = 1.6
+drag = 1.2
+spin = [-4, 4]
+size = [0.17]
+size_jitter = 0.5
+
+[emitters.nl-lit]
+kind = "light"
+size = [3.6]
+color = ["sand-6"]
+brightness = [0.8, 0.4, 0]
+life = [0.6, 0.6]
+offset = [0, 0.2, 0.9]
+
+# Ashen Flight: the body falls to ash where it stood, goes over the floor as
+# ash, and is a body again. Whatever held it is left behind in the heap.
+[fx.ashen-flight]
+role = "mobility"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+cast = { flash = ["nz-heap", "nz-fall", "nz-collapse", "nz-left"], flash_ms = 1000 }
+trail = { emit = ["nz-cloud", "nz-dark", "nz-flakes", "nz-drift"], duration_ms = 700, height = 0.7 }
+
+# A heap of ash where it stood.
+[emitters.nz-heap]
+kind = "particles"
+sprite = "dust-roll"
+align = "ground"
+blend = "alpha"
+at = "feet"
+pin = true
+color = ["obsidian-9"]
+hot = "obsidian-12"
+brightness = [1.0]
+alpha = [0, 1, 0.9, 0]
+burst = 9
+shape = "disc"
+radius = 0.35
+offset = [0, 0.03, 0]
+life = [0.8, 1.0]
+size = [0.5, 0.8]
+size_jitter = 0.3
+
+[emitters.nz-fall]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "obsidian-12"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 48
+shape = "sphere"
+radius = 0.45
+direction = "down"
+life = [0.5, 0.9]
+speed = [0.2, 1.2]
+gravity = 3.2
+drag = 1.0
+spin = [-2, 2]
+size = [0.2]
+size_jitter = 0.5
+at = "chest"
+pin = true
+cone = 50.0
+
+[emitters.nz-collapse]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 34
+shape = "sphere"
+radius = 0.45
+direction = "down"
+life = [0.5, 0.95]
+speed = [0.6, 2.4]
+drag = 3.0
+size = [0.34, 0.66]
+size_jitter = 0.3
+at = "chest"
+pin = true
+cone = 60.0
+
+[emitters.nz-left]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 9
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.6, 0.95]
+speed = [0.4, 1.6]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.2]
+size_jitter = 0.6
+at = "feet"
+pin = true
+offset = [0, 0.4, 0]
+
+# Ash along the floor, thick at the head.
+[emitters.nz-cloud]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [1, 0.8, 0]
+burst = 0
+shape = "sphere"
+radius = 0.5
+direction = "random"
+life = [0.4, 0.8]
+speed = [0.2, 1.0]
+drag = 3.0
+size = [0.42, 0.68]
+size_jitter = 0.3
+rate = 330
+at = "chest"
+space = "local"
+offset = [0, 0.0, 0.1]
+
+[emitters.nz-dark]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "obsidian-10"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [1, 0.7, 0]
+burst = 0
+shape = "sphere"
+radius = 0.4
+direction = "random"
+life = [0.4, 0.85]
+speed = [0.2, 1.0]
+drag = 3.0
+size = [0.4, 0.68]
+size_jitter = 0.3
+rate = 300
+at = "to"
+
+[emitters.nz-flakes]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "obsidian-12"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+burst = 0
+shape = "sphere"
+radius = 0.5
+direction = "random"
+life = [0.4, 0.9]
+speed = [0.3, 1.6]
+gravity = 1.0
+drag = 1.0
+spin = [-2, 2]
+size = [0.17]
+size_jitter = 0.5
+at = "to"
+rate = 150
+
+[emitters.nz-drift]
+kind = "particles"
+sprite = "dust-roll"
+align = "ground"
+blend = "alpha"
+at = "to"
+color = ["obsidian-9"]
+hot = "obsidian-12"
+brightness = [1.0]
+alpha = [0, 0.8, 0.6, 0]
+rate = 40
+shape = "disc"
+radius = 0.4
+offset = [0, -0.66, 0]
+life = [0.6, 1.0]
+size = [0.5, 0.9]
+size_jitter = 0.4
+
+# Funeral March: the procession hurries. Grave cloth streams from the
+# shoulders of the caster and every servant, and each step puts down a print
+# of ash.
+[fx.funeral-march]
+role = "mobility"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+cast = { flash = ["ny2-off", "ny2-kick"], flash_ms = 500 }
+aura = { emit = ["ny2-cloth", "ny2-prints", "ny2-heels"] }
+aura_end = { emit = ["ny2-bits"], duration_ms = 700 }
+
+# What held the feet breaks off them.
+[emitters.ny2-off]
+kind = "particles"
+sprite = "verdict"
+mesh = "chunk"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [1, 1, 1, 0]
+burst = 10
+shape = "disc"
+radius = 0.3
+direction = "up"
+cone = 40.0
+life = [0.4, 0.7]
+speed = [1.0, 2.8]
+gravity = 9.8
+spin = [-9, 9]
+size = [0.13]
+size_jitter = 0.6
+at = "feet"
+offset = [0, 0.15, 0]
+
+[emitters.ny2-kick]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 22
+shape = "ring"
+radius = 0.35
+direction = "out"
+life = [0.4, 0.75]
+speed = [0.8, 2.6]
+drag = 3.0
+size = [0.24, 0.56]
+size_jitter = 0.3
+at = "feet"
+offset = [0, 0.12, 0]
+
+# The cloth and the prints.
+[emitters.ny2-cloth]
+kind = "mesh"
+mesh = "shroud"
+sprite = "verdict"
+blend = "alpha"
+facet = 0.8
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [1]
+dissolve = [0.14]
+noise_scale = 1.6
+at = "chest"
+offset = [0, 0.33, -0.05]
+size = [1.0, 1.04, 1.0]
+scale = [1.0, 1.05, 0.95]
+life = [0.55, 0.55]
+
+[emitters.ny2-prints]
+kind = "particles"
+sprite = "dust-roll"
+align = "ground"
+blend = "alpha"
+at = "feet"
+color = ["obsidian-9"]
+hot = "obsidian-12"
+brightness = [1.0]
+alpha = [0, 0.95, 0.7, 0]
+rate = 14
+shape = "disc"
+radius = 0.18
+offset = [0, 0.03, 0]
+life = [1.2, 1.7]
+size = [0.32, 0.42]
+size_jitter = 0.3
+
+[emitters.ny2-heels]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.8, 0.5, 0]
+burst = 0
+shape = "disc"
+radius = 0.2
+direction = "back"
+life = [0.35, 0.65]
+speed = [0.4, 1.4]
+drag = 3.0
+size = [0.16, 0.42]
+size_jitter = 0.3
+at = "feet"
+rate = 40
+offset = [0, 0.08, -0.1]
+cone = 50.0
+
+# The cloth falls to bits.
+[emitters.ny2-bits]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+burst = 20
+shape = "sphere"
+radius = 0.35
+direction = "down"
+life = [0.4, 0.7]
+speed = [0.1, 0.5]
+gravity = 1.8
+drag = 1.0
+spin = [-2, 2]
+size = [0.15]
+size_jitter = 0.5
+at = "chest"
+offset = [0, 0.1, -0.1]
+cone = 60.0
+
+# <<< Necromancer self

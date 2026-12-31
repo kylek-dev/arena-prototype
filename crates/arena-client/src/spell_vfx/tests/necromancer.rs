@@ -1,5 +1,5 @@
 //! The Necromancer's looks, its Ghouls and clips.
-use arena_sim::arena::{Arena, ArenaEvent, Despawn, Position, Source};
+use arena_sim::arena::{Arena, ArenaEvent, Combatant, Despawn, Position, Source};
 use arena_sim::classes::Class;
 use arena_sim::data::CombatData;
 use arena_sim::spells::SummonId;
@@ -11,9 +11,12 @@ use crate::spell_vfx::drawing::Drawn;
 use crate::spell_vfx::effects::{Impact, Of};
 use crate::spell_vfx::events::unnamed_passive;
 use crate::spell_vfx::frame_build::build;
+use crate::spell_vfx::fx_data;
 use crate::spell_vfx::geometry::Geometry;
+use crate::spell_vfx::tests::facing::none_turns;
+use crate::spell_vfx::tests::riftcaller::{self, emitter, emitters_of, fx};
 use crate::spell_vfx::tests::{
-    SHARED, applied, apply, frame, hit, marks_apart, not_brown, registry, spell, view,
+    SHARED, applied, apply, frame, hit, marks, not_brown, registry, spell, view,
 };
 
 // --- the Necromancer's looks, its Ghouls and clips (Phase 3 step e) ---
@@ -105,12 +108,12 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
     let kind = SummonId::named("ghoul").unwrap();
     let ghoul = registry().unit(kind).unwrap();
     let claw = ghoul.swing.as_ref().unwrap();
-    assert!(claw.parts.swing.is_some() && claw.parts.impact.is_some());
+    assert!(claw.fx.is_some() && claw.parts.impact.is_some());
     assert_eq!(claw.parts.clip, Some(ClipName::Attack));
     assert!(ghoul.rise.as_ref().unwrap().parts.impact.is_some());
     assert!(ghoul.body.as_ref().unwrap().parts.aura.is_some());
     for id in ["ghoul-claw", "ghoul-rise", "ghoul-eyes"] {
-        let tint = file.vfx[id].tint.clone().unwrap();
+        let tint = file.fx[id].tint.clone().unwrap();
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
         assert!(!seen.iter().any(|look| look == id), "{id}");
     }
@@ -120,9 +123,18 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
 fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
     let look = |id: &str| registry().look(spell(id)).clone();
     let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow)).unwrap();
+    let file = riftcaller::file();
+    let of = |list: &[String]| -> Vec<fx_data::EmitterFile> {
+        list.iter()
+            .map(|name| file.emitters[name].clone())
+            .collect()
+    };
+    let aura = |id: &str| of(&fx(id).aura.unwrap().emit);
+    let impact = |id: &str| of(&fx(id).impact.unwrap().emit);
+    let bits = |id: &str| impact(id).iter().map(|e| e.burst).sum::<u32>();
     // Shadow arts are bone over grave violet (greyer than the Nightblade's
-    // violet); Necromancy is soul-light teal or bone over teal (ADR 0127,
-    // its Necromancer section). Rend the Ward alone is the ward's gold.
+    // violet); Necromancy is bone over teal (ADR 0127, its Necromancer
+    // section). Rend the Ward alone is the ward's gold.
     let class = CombatData::embedded().class("necromancer").unwrap();
     for ability in class.abilities.iter().filter(|a| !a.passive) {
         let id = ability.id.as_str();
@@ -130,107 +142,223 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
             continue;
         }
         let (core, glow) = tint(id);
-        match ability.school.as_str() {
-            "Shadow" => assert!(
-                core.starts_with("obsidian-") && glow.starts_with("arcane-"),
-                "{id}: {core} {glow}"
-            ),
-            "Necromancy" => assert!(
-                core.starts_with("teal-")
-                    || (core.starts_with("obsidian-") && glow.starts_with("teal-")),
-                "{id}: {core} {glow}"
-            ),
+        let family = match ability.school.as_str() {
+            "Shadow" => "arcane-",
+            "Necromancy" => "teal-",
             school => panic!("{id}: {school}"),
+        };
+        assert!(
+            core.starts_with("obsidian-") && glow.starts_with(family),
+            "{id}: {core} {glow}"
+        );
+    }
+    // All of it is grave matter: bone, soil, ash, cloth and tallow light,
+    // nothing of slime green, ink violet or blood (the ward's own pieces
+    // apart).
+    for ability in class.abilities.iter().filter(|a| !a.passive) {
+        let id = ability.id.as_str();
+        for name in emitters_of(&fx(id)) {
+            let e = &file.emitters[&name];
+            for colour in e.color.iter().chain([&e.hot]) {
+                let grave = ["obsidian-", "sand-", "white", "core"]
+                    .iter()
+                    .any(|family| colour.starts_with(family));
+                assert!(
+                    grave && not_brown(colour) || id == "rend_the_ward",
+                    "{id}: {name}: {colour}"
+                );
+            }
         }
     }
     // Rend the Ward shows the pale gold of the ward it tears, shattering.
     assert_eq!(tint("rend_the_ward").0, "gold-6");
-    assert!(look("rend_the_ward").parts.impact.unwrap().shards >= 14);
-    // The bolts told apart: Requiem Spike the heavy one, Hush of the Grave
-    // the thin, fast dart, Pallid Bolt between.
-    let bolt = look("pallid_bolt").parts.projectile.unwrap();
-    let spike = look("requiem_spike").parts.projectile.unwrap();
-    let hush = look("hush_of_the_grave").parts.projectile.unwrap();
-    assert!(spike.size > bolt.size && bolt.size > hush.size);
-    assert!(hush.speed > bolt.speed && bolt.speed > spike.speed);
-    assert!(
-        look("requiem_spike").parts.impact.unwrap().shards
-            > look("pallid_bolt").parts.impact.unwrap().shards
+    assert!(bits("rend_the_ward") >= 14);
+    // The bolts told apart: Requiem Spike is the heavy one, a nail with
+    // cloth behind it; Pallid Bolt is small and has none. Hush of the Grave
+    // flies no more: its hand is at the mouth at once.
+    let (bolt, spike) = (
+        look("pallid_bolt").parts.projectile.unwrap(),
+        look("requiem_spike").parts.projectile.unwrap(),
     );
-    // Soulwither bursts on each pulse (the Souls it tears out).
+    assert!(bolt.speed > spike.speed);
+    let largest = |id: &str| {
+        of(&fx(id).projectile.unwrap().emit)
+            .iter()
+            .flat_map(|e| e.size.clone())
+            .fold(0.0_f32, f32::max)
+    };
+    assert!(largest("requiem_spike") > 1.5 * largest("pallid_bolt"));
+    assert!(bits("requiem_spike") > 2 * bits("pallid_bolt"));
+    assert!(look("hush_of_the_grave").parts.projectile.is_none());
+    let caught = fx("hush_of_the_grave").impact.unwrap().more.unwrap();
+    assert_eq!(caught.when, fx_data::When::Interrupted);
+    // Soulwither shows each pulse.
     assert!(look("soulwither").parts.impact.unwrap().periodic > 0.0);
-    // The scythe sweeps the cone; the wail rings wide at head height.
-    let scythe = look("reapers_crescent").parts.swing.unwrap();
-    assert!((80.0..=100.0).contains(&scythe.arc) && scythe.radius >= 3.0);
-    let wail = look("choir_of_the_unburied").parts.swing.unwrap();
-    assert!(wail.arc >= 360.0 && wail.radius >= 3.0 && wail.height >= 1.4);
-    // Gravetide's ash crown over the head, drifting (told apart from the
-    // Nightblade's still violet halo).
-    let crown = look("gravetide").parts.aura.unwrap();
-    let halo = look("moonless_hour").parts.aura.unwrap();
-    assert!(crown.height >= 1.9 && crown.bob > halo.bob);
-    assert_ne!(tint("gravetide"), tint("moonless_hour"));
-    // The two fears about the head: a small slow candle against a wide,
-    // loose ring of wailing faces turning backwards.
-    let (candle, faces) = (
-        look("dread_visitation").parts.aura.unwrap(),
-        look("choir_of_the_unburied").parts.aura.unwrap(),
+    // The scythe opens the floor ahead of the Necromancer only; the wail
+    // goes out all round.
+    let swing = |id: &str| of(&fx(id).swing.unwrap().emit);
+    let ahead = |e: &fx_data::EmitterFile| e.direction == fx_data::Direction::Forward;
+    assert!(swing("reapers_crescent").iter().any(ahead));
+    assert!(!swing("choir_of_the_unburied").iter().any(ahead));
+    // Gravetide's crown stands over the head.
+    assert!(
+        aura("gravetide")
+            .iter()
+            .any(|e| e.kind == fx_data::Kind::Mesh && e.at == fx_data::At::Head)
     );
-    assert!(candle.height >= 1.7 && faces.height >= 1.7);
-    assert!(faces.motes > candle.motes && faces.radius > candle.radius + 0.2);
-    assert!(faces.spin < 0.0 && candle.spin > 0.0 && faces.bob > candle.bob);
-    assert_ne!(tint("dread_visitation"), tint("choir_of_the_unburied"));
-    // Soulwither's rising column against Hollow Brand's still ring, both
-    // on the chest.
-    let (wither, brand) = (
-        look("soulwither").parts.aura.unwrap(),
-        look("hollow_brand").parts.aura.unwrap(),
-    );
-    assert!(wither.bob >= brand.bob + 0.3 && wither.radius < brand.radius);
-    // The hands and the slows hold the feet; the stun and the brand come
-    // from no flight.
-    for id in [
-        "clutching_dead",
-        "weight_of_years",
-        "gravemire",
-        "funeral_march",
-    ] {
-        assert!(look(id).parts.aura.unwrap().height <= 0.15, "{id}");
+    // Its two fears are two shapes about the head: a shroud drawn over it,
+    // and hands that hold it.
+    let shapes = |id: &str| -> Vec<fx_data::ShapeName> {
+        let head = |e: &fx_data::EmitterFile| e.kind == fx_data::Kind::Mesh;
+        aura(id)
+            .iter()
+            .filter(|e| head(e))
+            .filter_map(|e| e.mesh)
+            .collect()
+    };
+    assert!(shapes("dread_visitation").contains(&fx_data::ShapeName::Shroud));
+    assert!(shapes("choir_of_the_unburied").contains(&fx_data::ShapeName::Hand));
+    // The hands and the slow hold the feet.
+    for id in ["clutching_dead", "gravemire", "weight_of_years"] {
+        assert!(aura(id).iter().any(|e| e.at == fx_data::At::Feet), "{id}");
     }
+    assert!(shapes("clutching_dead").contains(&fx_data::ShapeName::Grasp));
+    assert!(fx("clutching_dead").aura.unwrap().still);
+    let clay = fx("weight_of_years").skin.unwrap();
+    assert!(clay.regions.iter().any(|r| r == "legs") && !clay.regions.iter().any(|r| r == "chest"));
+    // The stun and the brand come from no flight.
     for id in ["clutching_dead", "hollow_brand"] {
         assert!(look(id).parts.projectile.is_none(), "{id}");
     }
     // Hollow Brand flares small when a claw starts it over.
     let brand = look("hollow_brand").parts.impact.unwrap();
     assert!(brand.periodic > 0.0 && brand.periodic < 0.5);
-    // The ground areas: Gravemire's glyph brightest in its warning,
-    // Carrion Bloom's on the swelling Ghoul's circle.
+    // The ground areas say most in their warning, end by themselves, and
+    // Gravemire opens as it begins to hold.
     for id in ["gravemire", "carrion_bloom"] {
-        let ground = look(id).parts.ground.unwrap();
+        let ground = fx(id).ground.unwrap();
         assert!(ground.phases[1] > ground.phases[2], "{id}");
+        assert!(fx(id).ground_end.is_some(), "{id}");
     }
-    // The self defences: the phylactery's tight, bright shell against the
-    // mantle's large, slow bone plates; the mantle draws a trail for the
-    // Ghouls it eats.
+    assert!(fx("gravemire").ground_open.is_some());
+    // The self defences: the phylactery shuts the whole body in, unmoving,
+    // its cracks alight; the mantle is worn as ribs, unlit, and draws a
+    // trail for the Ghouls it eats.
     let (shell, plates) = (
-        look("sealed_phylactery").parts.aura.unwrap(),
-        look("ossuary_mantle").parts.aura.unwrap(),
+        fx("sealed_phylactery").skin.unwrap(),
+        fx("ossuary_mantle").skin.unwrap(),
     );
-    assert!(shell.motes > plates.motes && shell.brightness > plates.brightness);
-    assert!(plates.size > shell.size && plates.spin < shell.spin);
+    assert!(shell.glow > 0.0 && plates.glow == 0.0);
+    assert!(shell.regions.iter().any(|r| r == "head"));
+    assert!(!plates.regions.iter().any(|r| r == "head" || r == "body"));
+    assert!(fx("sealed_phylactery").aura.unwrap().still);
+    assert!(shapes("ossuary_mantle").contains(&fx_data::ShapeName::Ribs));
     assert!(look("ossuary_mantle").parts.trail.is_some());
-    // The dash leaves a wide ash ribbon; the guards circle the ally.
-    assert!(look("ashen_flight").parts.trail.unwrap().width >= 0.6);
-    assert_eq!(look("grave_wardens").parts.aura.unwrap().motes, 2);
+    // The dash leaves ash along its way.
+    assert!(look("ashen_flight").parts.trail.is_some());
 }
 
-/// The Necromancer's lasting marks are told apart from every other
-/// playable class's (review 2026-12-14: Soulwither read like the
-/// Nightblade's Hollow Rend, Choir of the Unburied's fear like its
-/// Hiltfall stun). See [`marks_apart`].
+/// The Necromancer's lasting marks are told apart (review 2026-12-14:
+/// Soulwither read like the Nightblade's Hollow Rend, Choir of the
+/// Unburied's fear like its Hiltfall stun). They are painted, not motes:
+/// no two are the same matter on the same part of the body, and each says
+/// when it ends.
 #[test]
-fn the_necromancers_marks_are_not_confused_with_another_classs() {
-    marks_apart("necromancer", 12);
+fn the_necromancers_marks_are_not_confused_with_another() {
+    let class = CombatData::embedded().class("necromancer").unwrap();
+    assert!(marks(class).is_empty(), "no mark is motes");
+    let mut worn: Vec<(String, String)> = Vec::new();
+    let mut lasting = 0;
+    for ability in class.abilities.iter().filter(|a| !a.passive) {
+        let look = fx(&ability.id);
+        let Some(aura) = &look.aura else {
+            continue;
+        };
+        lasting += 1;
+        assert!(look.aura_end.is_some(), "{} ends", ability.id);
+        let file = riftcaller::file();
+        let mut meshes: Vec<String> = aura
+            .emit
+            .iter()
+            .filter_map(|name| {
+                let e = &file.emitters[name];
+                e.mesh.map(|mesh| format!("{mesh:?} at {:?}", e.at))
+            })
+            .collect();
+        meshes.sort();
+        meshes.dedup();
+        let skin = look.skin.as_ref().map(|skin| {
+            let mut regions = skin.regions.clone();
+            regions.sort();
+            format!("{:?} {} {regions:?}", skin.pattern, skin.color)
+        });
+        assert!(
+            skin.is_some() || !meshes.is_empty(),
+            "{}: only dust in the air",
+            ability.id
+        );
+        let mark = format!("{skin:?} {meshes:?}");
+        for (theirs, other) in &worn {
+            assert_ne!(other, &mark, "{} looks like {theirs}", ability.id);
+        }
+        worn.push((ability.id.clone(), mark));
+    }
+    assert!(lasting >= 12, "{lasting}");
+}
+
+/// The user, 2026-12-28: no new effect turns with the camera (ADR 0221).
+#[test]
+fn no_layer_of_the_necromancer_turns_with_the_eye() {
+    none_turns("necromancer", &[]);
+}
+
+/// Carrion Bloom's burst is the end of its area, and the area spends the
+/// Ghoul it is on: that is an end, while a Ghoul killed first takes the
+/// area with it and nothing bursts.
+#[test]
+fn a_ghoul_spent_by_its_own_area_bursts_and_a_killed_one_does_not() {
+    let bloom = spell("carrion_bloom");
+    let ends = |spent: bool| {
+        let (arena, _) = with_ghouls();
+        let ghoul = ghouls(&arena)[0];
+        let mut practice = necromancers();
+        let at = |practice: &mut Practice, tick: u64, change: &dyn Fn(&mut Vec<Combatant>)| {
+            let mut fighters = practice.arena.fighters().to_vec();
+            change(&mut fighters);
+            let layout = practice.arena.layout().clone();
+            practice.arena = Arena::restore(layout, tick, fighters, None).unwrap();
+            frame(practice, 0.02, tick as f32 / 30.0);
+        };
+        practice.arena = arena;
+        frame(&mut practice, 0.02, 0.0);
+        at(&mut practice, 2, &|fighters| {
+            let centre = fighters[ghoul].position;
+            fighters[0].areas = vec![arena_sim::zones::GroundArea {
+                spell: bloom,
+                centre,
+                aim: 0,
+                stage: arena_sim::zones::Stage::Telegraph,
+                remaining_ticks: 1,
+                holders: 0,
+                entered: 0,
+                anchor: Some(ghoul),
+            }];
+        });
+        if spent {
+            let why = Despawn::Consumed;
+            apply(
+                &mut practice,
+                vec![ArenaEvent::Despawned { actor: ghoul, why }],
+            );
+        }
+        at(&mut practice, 3, &|fighters| {
+            fighters[0].areas.clear();
+            fighters[ghoul].health = 0;
+        });
+        practice.vfx.edges.playing()
+    };
+    assert_eq!(ends(true), [("ground_end", bloom)]);
+    assert_eq!(ends(false), []);
 }
 
 #[test]
@@ -269,38 +397,45 @@ fn ghouls_rise_in_soul_light_and_their_eyes_glow_only_where_seen() {
             .iter()
             .all(|impact| impact.unit != risen[0])
     );
-    // Its eyes: the body look's motes on each standing Ghoul, beside the
-    // Necromancer's own Gravetide crown, none on a hidden one.
-    let eyes = registry().unit(kind).unwrap().body.as_ref().unwrap();
-    let per_ghoul = eyes.parts.aura.unwrap().motes;
-    let crown = registry()
-        .look(spell("gravetide"))
-        .parts
-        .aura
-        .unwrap()
-        .motes;
-    let mut drawn = Drawn(
-        (0..arena.fighters().len())
-            .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
-            .collect(),
-        Vec::new(),
-        Vec::new(),
-        Vec::new(),
-    );
-    let motes_drawn = |practice: &mut Practice, drawn: &mut Drawn| {
+    // Its body's look is on each standing Ghoul, and not on a hidden one.
+    let worn = file_emitter_on_body(kind);
+    let count = |practice: &mut Practice| {
+        let mut drawn = Drawn(
+            (0..arena.fighters().len())
+                .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
+                .collect(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
         let mut out = Geometry::default();
-        build(practice, registry(), drawn, view(), (0.0, 0.0), &mut out);
-        out.positions.len() as u32
+        build(
+            practice,
+            registry(),
+            &mut drawn,
+            view(),
+            (0.0, 0.0),
+            &mut out,
+        );
+        let of_body = |drawn: &u16| *drawn == worn;
+        practice.vfx.fx.drawn_emitters().filter(of_body).count()
     };
     let mut practice = necromancers();
     practice.arena = arena.clone();
-    let all = motes_drawn(&mut practice, &mut drawn);
-    assert_eq!(all, (crown + 2 * per_ghoul) * 5);
+    assert_eq!(count(&mut practice), 2);
     let mut practice = necromancers();
-    practice.arena = arena;
+    practice.arena = arena.clone();
     practice.hidden = hidden;
-    let fewer = motes_drawn(&mut practice, &mut drawn);
-    assert_eq!(fewer, (crown + per_ghoul) * 5);
+    assert_eq!(count(&mut practice), 1);
+}
+
+/// The first thing of real shape a summon's body wears.
+fn file_emitter_on_body(kind: SummonId) -> u16 {
+    let look = &registry().unit(kind).unwrap().body.as_ref().unwrap().id;
+    let file = riftcaller::file();
+    let worn = file.fx[look].aura.as_ref().unwrap();
+    let mesh = |name: &&String| file.emitters[*name].kind == fx_data::Kind::Mesh;
+    emitter(worn.emit.iter().find(mesh).unwrap())
 }
 
 #[test]

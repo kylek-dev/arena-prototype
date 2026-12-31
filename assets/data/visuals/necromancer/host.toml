@@ -1,0 +1,2080 @@
+# >>> Necromancer host
+
+# Reaper's Crescent: the harvest. One low furrow of grave soil is thrown up
+# across the cone, the warmth is dragged out of whoever stands in it down
+# into the floor, and there the servants claw up.
+[fx.reapers-crescent]
+role = "damage"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "attack"
+swing = { emit = ["ne-soil", "ne-soil-near", "ne-roll", "ne-roll-late", "ne-furrow", "ne-bones"], duration_ms = 900 }
+impact = { emit = ["ne-drawn", "ne-pit", "ne-cut", "ne-heave"], duration_ms = 900, shake = 0.16, hit_pause_ms = 60, mark = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "obsidian-8", deep = "obsidian-1", edge = "sand-7", gloss = 0.15, glow = 0.0, opacity = 1.0, spread_ms = 220, fade_ms = 250, wound = { length = 0.5, width = 0.07, tilt = 8.0, runs = 0.08, axis = [0.0, 1.05, 0.0] } } }
+
+# Soil thrown forward and out, low.
+[emitters.ne-soil]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-12"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 48
+shape = "cone"
+radius = 0.0
+direction = "forward"
+cone = 44.0
+life = [0.45, 0.8]
+speed = [4.0, 14.5]
+gravity = 4.5
+spin = [-5, 5]
+size = [0.34, 0.26]
+size_jitter = 0.55
+offset = [0, 0.25, 0.6]
+
+[emitters.ne-soil-near]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 40
+shape = "cone"
+radius = 0.35
+direction = "forward"
+cone = 46.0
+life = [0.35, 0.65]
+speed = [3.0, 10.0]
+gravity = 5.0
+spin = [-5, 5]
+size = [0.28, 0.22]
+size_jitter = 0.55
+offset = [0, 0.2, 0.6]
+
+[emitters.ne-roll]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.9, 0.7, 0]
+burst = 48
+shape = "cone"
+radius = 0.35
+direction = "forward"
+life = [0.5, 0.95]
+speed = [6.0, 22.0]
+drag = 3.0
+size = [0.32, 0.68]
+size_jitter = 0.3
+cone = 45.0
+offset = [0, 0.25, 0.8]
+
+[emitters.ne-roll-late]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.8, 0.6, 0]
+burst = 40
+shape = "cone"
+radius = 0.35
+direction = "forward"
+life = [0.5, 0.9]
+speed = [5.0, 16.0]
+drag = 2.6
+size = [0.3, 0.64]
+size_jitter = 0.3
+delay_ms = 70
+cone = 42.0
+offset = [0, 0.2, 1.0]
+
+[emitters.ne-furrow]
+kind = "particles"
+sprite = "crater"
+align = "ground"
+blend = "alpha"
+pin = true
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [0, 1, 0.9, 0]
+burst = 48
+shape = "cone"
+cone = 42.0
+direction = "forward"
+offset = [0, 0.03, 0.8]
+life = [0.8, 0.9]
+speed = [3.0, 40.0]
+drag = 4.6
+size = [0.8, 1.55, 1.55]
+size_jitter = 0.4
+
+[emitters.ne-bones]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 16
+shape = "sphere"
+radius = 0.06
+direction = "forward"
+life = [0.5, 0.8]
+speed = [4.0, 11.0]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.24]
+size_jitter = 0.6
+cone = 42.0
+offset = [0, 0.3, 0.6]
+
+# The warmth goes down into the floor.
+[emitters.ne-drawn]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+color = ["obsidian-11"]
+hot = "obsidian-12"
+wash = 0.6
+brightness = [1.1]
+alpha = [0, 0.95, 0.8, 0]
+burst = 26
+shape = "sphere"
+radius = 0.3
+direction = "down"
+life = [0.4, 0.7]
+speed = [1.4, 3.4]
+drag = 0.6
+gravity = 2.0
+size = [0.24, 0.46, 0.2]
+size_jitter = 0.3
+offset = [0, 0.3, 0]
+cone = 22.0
+
+[emitters.ne-pit]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [0, 1, 0.8, 0]
+size = [0.5, 1.5, 1.5]
+life = [0.85, 0.85]
+pin = true
+
+[emitters.ne-cut]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.2
+burst = 14
+shape = "sphere"
+radius = 0.1
+direction = "out"
+life = [0.06, 0.16]
+speed = [1, 9]
+drag = 4
+spin = [-20, 20]
+size = [0.2, 0.07]
+size_jitter = 0.8
+color = ["sand-7"]
+hot = "white"
+brightness = [5, 2]
+alpha = [1]
+offset = [0, -0.1, -0.2]
+
+[emitters.ne-heave]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 18
+shape = "disc"
+radius = 0.4
+direction = "up"
+cone = 38.0
+life = [0.3, 0.6]
+speed = [1.2, 3.4]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.2, 0.16]
+size_jitter = 0.55
+at = "feet"
+delay_ms = 190
+
+# Gravetide: the ground gives up its dead for its master. Soil and bone
+# heave up round the feet and a crown of dead hands stands round the head,
+# ash and bone splinters drifting in it, for the whole of the tide, lit from
+# inside like a tallow candle.
+[fx.gravetide]
+role = "damage"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+cast = { flash = ["nv-heave", "nv-heave-far", "nv-bones", "nv-dust", "nv-rise", "nv-hand-0", "nv-hand-1", "nv-hand-2", "nv-floor", "nv-lit"], flash_ms = 1000, shake = 0.2 }
+aura = { emit = ["nv-hands", "nv-crown", "nv-tines", "nv-smoke", "nv-tallow", "nv-fall"] }
+aura_end = { emit = ["nv-down", "nv-down-bone"], duration_ms = 900 }
+
+# The floor heaves.
+[emitters.nv-heave]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 48
+shape = "disc"
+radius = 1.1
+direction = "up"
+cone = 26.0
+life = [0.45, 0.85]
+speed = [2.0, 5.8]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.24, 0.19]
+size_jitter = 0.55
+at = "feet"
+
+[emitters.nv-heave-far]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 36
+shape = "disc"
+radius = 1.9
+direction = "up"
+cone = 30.0
+life = [0.35, 0.7]
+speed = [1.4, 3.8]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.2, 0.16]
+size_jitter = 0.55
+at = "feet"
+delay_ms = 110
+
+[emitters.nv-bones]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+burst = 9
+shape = "disc"
+radius = 0.9
+direction = "up"
+life = [0.7, 1.1]
+speed = [2.6, 5.4]
+gravity = 9.8
+drag = 0.3
+spin = [-9, 9]
+size = [0.4]
+size_jitter = 0.35
+at = "feet"
+cone = 30.0
+
+[emitters.nv-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 34
+shape = "ring"
+radius = 1.0
+direction = "out"
+life = [0.6, 1.0]
+speed = [1.4, 4.0]
+drag = 3.0
+size = [0.32, 0.66]
+size_jitter = 0.3
+at = "feet"
+offset = [0, 0.15, 0]
+
+[emitters.nv-rise]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 26
+shape = "disc"
+radius = 0.7
+direction = "up"
+life = [0.5, 0.95]
+speed = [2.0, 5.4]
+drag = 3.0
+size = [0.28, 0.6]
+size_jitter = 0.3
+at = "feet"
+delay_ms = 60
+cone = 14.0
+
+[emitters.nv-hand-0]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [-0.95, -0.1, 0.5]
+size = [0.1, 1.1, 1.1, 0.1]
+phase = 0.7
+tilt = 8.0
+delay_ms = 70
+life = [0.85, 0.85]
+
+[emitters.nv-hand-1]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [0.85, -0.1, -0.45]
+size = [0.1, 1.25, 1.2, 0.1]
+phase = 0.2
+tilt = -10.0
+delay_ms = 130
+life = [0.8, 0.8]
+
+[emitters.nv-hand-2]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [0.6, -0.1, 0.95]
+size = [0.1, 0.9, 0.95, 0.1]
+phase = 0.45
+tilt = 5.0
+delay_ms = 190
+life = [0.75, 0.75]
+
+[emitters.nv-floor]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [0, 1, 0.8, 0]
+size = [0.6, 3.4, 3.4]
+life = [1.0, 1.0]
+
+[emitters.nv-lit]
+kind = "light"
+size = [5.0]
+color = ["sand-6"]
+brightness = [0.0, 0.4, 0.18, 0]
+life = [0.9, 0.9]
+offset = [0, 0.8, 0.9]
+at = "feet"
+
+# The crown.
+[emitters.nv-hands]
+kind = "mesh"
+mesh = "grasp"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "head"
+offset = [0, 0.0, 0]
+size = [0.86, 0.9, 0.86]
+scale = [0.85, 0.72, 0.85]
+turn = 0.05
+life = [1.3, 1.3]
+
+[emitters.nv-crown]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+at = "head"
+offset = [0, 0.36, 0]
+color = ["obsidian-3"]
+hot = "obsidian-12"
+brightness = [1.0]
+alpha = [0, 1, 1, 0]
+rate = 44
+shape = "ring"
+radius = 0.4
+swirl = 0.22
+space = "local"
+direction = "up"
+cone = 50.0
+life = [0.7, 1.4]
+speed = [0.05, 0.3]
+gravity = -0.1
+spin = [-2, 2]
+size = [0.26, 0.2]
+size_jitter = 0.5
+
+[emitters.nv-tines]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+solid = true
+facet = 0.9
+blend = "alpha"
+at = "head"
+offset = [0, 0.36, 0]
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+rate = 12
+shape = "ring"
+radius = 0.4
+swirl = 0.22
+space = "local"
+direction = "up"
+cone = 30.0
+life = [1.0, 1.7]
+speed = [0.02, 0.12]
+spin = [-0.6, 0.6]
+size = [0.4]
+size_jitter = 0.5
+
+[emitters.nv-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-5"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0, 0.85, 0.5, 0]
+burst = 0
+shape = "ring"
+radius = 0.34
+direction = "up"
+life = [0.6, 1.0]
+speed = [0.1, 0.45]
+drag = 0.5
+size = [0.18, 0.44]
+size_jitter = 0.3
+at = "head"
+rate = 16
+offset = [0, 0.34, 0]
+swirl = 0.2
+space = "local"
+cone = 30.0
+
+[emitters.nv-tallow]
+kind = "light"
+size = [2.6]
+color = ["sand-6"]
+brightness = [0.16, 0.22, 0.13, 0.16]
+life = [1.7, 1.7]
+offset = [0, 0.4, 0.35]
+at = "head"
+
+[emitters.nv-fall]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "obsidian-11"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+burst = 0
+shape = "sphere"
+radius = 0.45
+direction = "down"
+life = [0.7, 1.3]
+speed = [0.1, 0.5]
+gravity = 0.6
+drag = 1.0
+spin = [-2, 2]
+size = [0.11]
+size_jitter = 0.5
+at = "chest"
+rate = 6
+
+# The crown comes down.
+[emitters.nv-down]
+kind = "particles"
+sprite = "fleck"
+blend = "alpha"
+color = ["obsidian-6"]
+hot = "obsidian-11"
+brightness = [1.1]
+alpha = [0, 1, 1, 0]
+burst = 30
+shape = "ring"
+radius = 0.34
+direction = "down"
+life = [0.5, 0.85]
+speed = [0.2, 0.9]
+gravity = 2.6
+drag = 1.0
+spin = [-2, 2]
+size = [0.17]
+size_jitter = 0.5
+at = "head"
+offset = [0, 0.36, 0]
+cone = 50.0
+
+[emitters.nv-down-bone]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 10
+shape = "ring"
+radius = 0.32
+direction = "out"
+life = [0.5, 0.8]
+speed = [0.3, 1.2]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.2]
+size_jitter = 0.6
+at = "head"
+offset = [0, 0.36, 0]
+
+# Carrion Bloom: the servant bloats till its ribs part, then goes off. The
+# floor cracks out to its reach under it; bone, rot and grave soil fly as
+# far as it hurts.
+[fx.carrion-bloom]
+role = "damage"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+decal = "outline"
+cast = { flash = ["nb-fist"], flash_ms = 200 }
+ground = { emit = ["nb-ribs", "nb-gas", "nb-cracks", "nb-jump", "nb-glow"], phases = [1.0, 1.0, 0.9] }
+ground_end = { emit = ["nb-burst-bones", "nb-burst-bits", "nb-burst-soil", "nb-burst-rot", "nb-burst-rot-low", "nb-burst-knock", "nb-burst-scar", "nb-burst-lit"], duration_ms = 1100 }
+impact = { emit = ["nb-hit-bits", "nb-hit-rot", "nb-hit-soil"], duration_ms = 760, shake = 0.24, hit_pause_ms = 50 }
+
+# A fist is closed.
+[emitters.nb-fist]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 9
+shape = "sphere"
+radius = 0.3
+direction = "in"
+cone = 38.0
+life = [0.18, 0.24]
+speed = [1.0, 1.4]
+gravity = 0.0
+spin = [-5, 5]
+size = [0.12, 0.08]
+size_jitter = 0.55
+at = "hand"
+
+# It swells: ribs open under the skin, gas hisses out, the light inside
+# grows.
+[emitters.nb-ribs]
+kind = "mesh"
+mesh = "ribs"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+offset = [0, 0.8, 0]
+size = [0.9, 1.3]
+life = [0.5, 0.5]
+
+[emitters.nb-gas]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 0
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.25, 0.45]
+speed = [0.8, 2.4]
+drag = 3.0
+size = [0.16, 0.42]
+size_jitter = 0.3
+rate = 60
+offset = [0, 0.8, 0]
+
+[emitters.nb-cracks]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [0.9]
+size = [1.2, 3.0]
+life = [0.5, 0.5]
+
+[emitters.nb-jump]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 0
+shape = "disc"
+radius = 0.9
+direction = "up"
+cone = 38.0
+life = [0.2, 0.4]
+speed = [0.5, 1.6]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.035, 0.028]
+size_jitter = 0.55
+rate = 70
+fit = true
+
+[emitters.nb-glow]
+kind = "light"
+size = [3.4, 5.0]
+color = ["sand-6"]
+brightness = [0.25, 0.9]
+life = [0.5, 0.5]
+offset = [0, 1.2, 0]
+
+# It bursts.
+[emitters.nb-burst-bones]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+burst = 20
+shape = "sphere"
+radius = 0.2
+direction = "up"
+life = [0.6, 1.0]
+speed = [4.0, 8.5]
+gravity = 9.8
+drag = 0.3
+spin = [-9, 9]
+size = [0.42]
+size_jitter = 0.35
+offset = [0, 0.9, 0]
+cone = 80.0
+
+[emitters.nb-burst-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 40
+shape = "sphere"
+radius = 0.06
+direction = "up"
+life = [0.5, 0.9]
+speed = [4.0, 10.0]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.24]
+size_jitter = 0.6
+offset = [0, 0.9, 0]
+cone = 85.0
+
+[emitters.nb-burst-soil]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 48
+shape = "sphere"
+radius = 0.4
+direction = "up"
+cone = 84.0
+life = [0.5, 0.9]
+speed = [3.5, 9.0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.3, 0.22]
+size_jitter = 0.55
+offset = [0, 0.3, 0]
+
+[emitters.nb-burst-rot]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [1, 0.8, 0]
+burst = 48
+shape = "sphere"
+radius = 0.4
+direction = "out"
+life = [0.6, 1.05]
+speed = [4.0, 15.0]
+drag = 3.4
+size = [0.36, 0.69]
+size_jitter = 0.3
+offset = [0, 0.8, 0]
+
+[emitters.nb-burst-rot-low]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.9, 0.7, 0]
+burst = 48
+shape = "ring"
+radius = 0.6
+direction = "out"
+life = [0.5, 0.95]
+speed = [5.0, 15.0]
+drag = 3.2
+size = [0.34, 0.68]
+size_jitter = 0.3
+delay_ms = 40
+offset = [0, 0.25, 0]
+
+[emitters.nb-burst-knock]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.2
+burst = 26
+shape = "sphere"
+radius = 0.35
+direction = "out"
+life = [0.05, 0.13]
+speed = [6, 15]
+drag = 4
+spin = [-20, 20]
+size = [0.24, 0.1]
+size_jitter = 0.8
+color = ["sand-7"]
+hot = "white"
+brightness = [5, 2]
+alpha = [1]
+offset = [0, 0.9, 0]
+
+[emitters.nb-burst-scar]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [1, 0.9, 0]
+size = [3.6]
+life = [1.0, 1.0]
+
+[emitters.nb-burst-lit]
+kind = "light"
+size = [8.0]
+color = ["sand-6"]
+brightness = [1.6, 0.5, 0]
+life = [0.35, 0.35]
+offset = [0, 1.3, 0]
+
+# What it throws, sticking.
+[emitters.nb-hit-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 14
+shape = "sphere"
+radius = 0.06
+direction = "back"
+life = [0.4, 0.8]
+speed = [1.6, 4.6]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.2]
+size_jitter = 0.6
+cone = 70.0
+
+[emitters.nb-hit-rot]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 20
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.8]
+speed = [1.0, 3.4]
+drag = 3.0
+size = [0.24, 0.56]
+size_jitter = 0.3
+
+[emitters.nb-hit-soil]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 16
+shape = "sphere"
+radius = 0.2
+direction = "out"
+cone = 38.0
+life = [0.3, 0.6]
+speed = [1.2, 3.6]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.18, 0.14]
+size_jitter = 0.55
+
+# Gravemire: the floor turns to churned grave soil and the dead in it reach
+# up: low, thick, all through the circle. Whoever is caught is held at the
+# shins by three of them, and wades while they stand in it.
+[fx.gravemire]
+role = "control"
+tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
+clip = "cast"
+decal = "outline"
+cast = { flash = ["nm-run"], flash_ms = 260 }
+ground = { emit = ["nm-soil", "nm-break", "nm-crumble", "nm-cold", "nm-reach-0", "nm-reach-1", "nm-reach-2", "nm-reach-3", "nm-reach-4", "nm-reach-5", "nm-reach-6", "nm-reach-7"], phases = [0.8, 1.0, 0.9] }
+ground_open = { emit = ["nm-jump", "nm-jump-dust", "nm-jump-floor"], duration_ms = 700 }
+ground_end = { emit = ["nm-shut", "nm-shut-dust"], duration_ms = 900 }
+impact = { emit = ["nm-grab", "nm-grab-dust"], duration_ms = 700, shake = 0.12 }
+aura = { emit = ["nm-hold-0", "nm-hold-1", "nm-hold-2", "nm-hold-soil"] }
+aura_end = { emit = ["nm-loose", "nm-loose-dust"], duration_ms = 600 }
+
+# Soil runs through the fingers.
+[emitters.nm-run]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 14
+shape = "sphere"
+radius = 0.1
+direction = "down"
+cone = 16.0
+life = [0.3, 0.6]
+speed = [0.2, 1.2]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.13, 0.1]
+size_jitter = 0.55
+at = "hand"
+
+# Churned soil, and seven that never come further than the elbow.
+[emitters.nm-soil]
+kind = "particles"
+sprite = "dust-roll"
+align = "ground"
+blend = "alpha"
+fit = true
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [1.0]
+alpha = [0, 0.96, 0.96, 0]
+rate = 60
+shape = "disc"
+radius = 0.84
+offset = [0, 0.004, 0]
+spin = [-0.12, 0.12]
+life = [1.0, 1.4]
+size = [0.24, 0.34, 0.34]
+size_jitter = 0.35
+
+[emitters.nm-break]
+kind = "particles"
+sprite = "crater"
+align = "ground"
+blend = "alpha"
+fit = true
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [0, 1, 1, 0]
+rate = 26
+shape = "disc"
+radius = 0.84
+offset = [0, 0.006, 0]
+life = [1.6, 2.4]
+size = [0.22, 0.28, 0.28]
+size_jitter = 0.4
+
+[emitters.nm-crumble]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 0
+shape = "disc"
+radius = 0.92
+direction = "up"
+cone = 38.0
+life = [0.25, 0.5]
+speed = [0.5, 1.9]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.024, 0.019]
+size_jitter = 0.55
+rate = 64
+fit = true
+
+[emitters.nm-cold]
+kind = "particles"
+sprite = "fog-curl"
+blend = "alpha"
+color = ["obsidian-11"]
+hot = "obsidian-12"
+wash = 0.6
+brightness = [1.1]
+alpha = [0, 0.5, 0.35, 0]
+burst = 0
+shape = "disc"
+radius = 0.85
+direction = "up"
+life = [0.8, 1.3]
+speed = [0.1, 0.35]
+drag = 1.8
+gravity = 0.0
+size = [0.04, 0.08]
+size_jitter = 0.3
+rate = 16
+fit = true
+offset = [0, 0.03, 0]
+cone = 70.0
+
+[emitters.nm-reach-0]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [-0.22, -0.02, 0.18]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.1885, 0.1794, 0.02]
+phase = 0.1
+tilt = 6.0
+life = [1.7, 1.7]
+
+[emitters.nm-reach-1]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [0.34, -0.02, 0.4]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.23199999999999998, 0.2208, 0.02]
+phase = 0.55
+tilt = -9.0
+life = [2.3, 2.3]
+
+[emitters.nm-reach-2]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [0.66, -0.02, -0.16]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.1885, 0.1794, 0.02]
+phase = 0.8
+tilt = 11.0
+life = [1.9, 1.9]
+
+[emitters.nm-reach-3]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [-0.6, -0.02, -0.3]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.2465, 0.2346, 0.02]
+phase = 0.3
+tilt = -7.0
+life = [2.6, 2.6]
+
+[emitters.nm-reach-4]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [0.08, -0.02, -0.62]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.203, 0.1932, 0.02]
+phase = 0.05
+tilt = 8.0
+life = [2.1, 2.1]
+
+[emitters.nm-reach-5]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [-0.5, -0.02, 0.62]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.2175, 0.207, 0.02]
+phase = 0.65
+tilt = 4.0
+life = [1.5, 1.5]
+
+[emitters.nm-reach-6]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [0.16, -0.02, 0.8]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.174, 0.16559999999999997, 0.02]
+phase = 0.4
+tilt = -12.0
+life = [2.8, 2.8]
+
+[emitters.nm-reach-7]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+fit = true
+offset = [-0.86, -0.02, 0.1]
+scale = [1.6, 1.0, 1.6]
+size = [0.02, 0.174, 0.16559999999999997, 0.02]
+phase = 0.75
+tilt = 9.0
+life = [2.4, 2.4]
+
+# It takes hold: the whole floor jumps.
+[emitters.nm-jump]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 48
+shape = "disc"
+radius = 0.95
+direction = "up"
+cone = 38.0
+life = [0.35, 0.65]
+speed = [1.6, 4.4]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.036, 0.028]
+size_jitter = 0.55
+fit = true
+
+[emitters.nm-jump-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 48
+shape = "disc"
+radius = 0.95
+direction = "up"
+life = [0.4, 0.68]
+speed = [0.8, 2.6]
+drag = 3.0
+size = [0.045, 0.095]
+size_jitter = 0.3
+fit = true
+offset = [0, 0.02, 0]
+cone = 60.0
+
+[emitters.nm-jump-floor]
+kind = "particles"
+sprite = "crater"
+align = "ground"
+blend = "alpha"
+fit = true
+color = ["obsidian-1"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [1, 1, 1]
+burst = 40
+shape = "disc"
+radius = 0.82
+offset = [0, 0.005, 0]
+life = [0.7, 0.75]
+size = [0.26, 0.32]
+size_jitter = 0.4
+
+# It goes back to being a floor.
+[emitters.nm-shut]
+kind = "particles"
+sprite = "crater"
+align = "ground"
+blend = "alpha"
+fit = true
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [0.9, 0.7, 0]
+burst = 36
+shape = "disc"
+radius = 0.82
+offset = [0, 0.005, 0]
+life = [0.6, 0.9]
+size = [0.3, 0.24]
+size_jitter = 0.4
+
+[emitters.nm-shut-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 30
+shape = "disc"
+radius = 0.9
+direction = "up"
+life = [0.5, 0.85]
+speed = [0.3, 1.1]
+drag = 3.0
+size = [0.04, 0.08]
+size_jitter = 0.3
+fit = true
+offset = [0, 0.02, 0]
+cone = 70.0
+
+# Taken by the shins.
+[emitters.nm-grab]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 22
+shape = "disc"
+radius = 0.45
+direction = "up"
+cone = 38.0
+life = [0.3, 0.6]
+speed = [1.2, 3.4]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.19, 0.15]
+size_jitter = 0.55
+at = "feet"
+
+[emitters.nm-grab-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 12
+shape = "ring"
+radius = 0.35
+direction = "out"
+life = [0.35, 0.65]
+speed = [0.6, 1.8]
+drag = 3.0
+size = [0.22, 0.5]
+size_jitter = 0.3
+at = "feet"
+offset = [0, 0.15, 0]
+
+# Three low hands on the shins.
+[emitters.nm-hold-0]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [0.0, -0.16, 0.36]
+size = [0.78, 0.8, 0.78]
+scale = [1.5, 1.0, 1.5]
+phase = 0.5
+tilt = 5.0
+life = [0.9, 0.9]
+
+[emitters.nm-hold-1]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [-0.32, -0.14, -0.14]
+size = [0.86, 0.84, 0.86]
+scale = [1.5, 1.0, 1.5]
+phase = 0.83
+tilt = -6.0
+life = [1.1, 1.1]
+
+[emitters.nm-hold-2]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+offset = [0.32, -0.16, -0.12]
+size = [0.74, 0.76, 0.74]
+scale = [1.5, 1.0, 1.5]
+phase = 0.15
+tilt = 7.0
+life = [1.0, 1.0]
+
+[emitters.nm-hold-soil]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 0
+shape = "disc"
+radius = 0.35
+direction = "up"
+cone = 38.0
+life = [0.25, 0.45]
+speed = [0.4, 1.2]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.13, 0.1]
+size_jitter = 0.55
+at = "feet"
+rate = 14
+
+# They let go.
+[emitters.nm-loose]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 16
+shape = "disc"
+radius = 0.4
+direction = "up"
+cone = 38.0
+life = [0.3, 0.55]
+speed = [0.6, 1.8]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.16, 0.12]
+size_jitter = 0.55
+at = "feet"
+
+[emitters.nm-loose-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 7
+shape = "ring"
+radius = 0.35
+direction = "out"
+life = [0.3, 0.55]
+speed = [0.3, 1.0]
+drag = 3.0
+size = [0.18, 0.4]
+size_jitter = 0.3
+at = "feet"
+offset = [0, 0.12, 0]
+
+# Grave Wardens: the servants lend their own bones. Plates of old bone lock
+# over the ally's shoulders, forearms and shins, ribs over the collar, two
+# long bones crossed on the back.
+[fx.grave-wardens]
+role = "defensive"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+cast = { flash = ["nf-lift", "nf-lift-dust"], flash_ms = 260 }
+projectile = { emit = ["nf-bones", "nf-trail"], speed = 24.0, max_flight_ms = 420 }
+impact = { emit = ["nf-lock", "nf-lock-dust", "nf-lock-bits"], duration_ms = 700 }
+aura = { emit = ["nf-ruff", "nf-cross-a", "nf-cross-b"] }
+aura_end = { emit = ["nf-drop", "nf-drop-bits", "nf-drop-dust"], duration_ms = 800 }
+skin = { regions = ["shoulders", "forearms", "knees", "shins", "armor"], pattern = "crust", edge = "obsidian-3", opacity = 1.0, gloss = 0.05, glow = 0.0, pulse = [0, 0], color = "sand-7", deep = "obsidian-11", cover = 0.9, scale = 6.0, dust = 0.9, lift = 0.02, spread_ms = 400, fade_ms = 500, from = "chest" }
+
+# Bones lift off the hand.
+[emitters.nf-lift]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+burst = 5
+shape = "sphere"
+radius = 0.12
+direction = "up"
+life = [0.3, 0.45]
+speed = [0.8, 1.8]
+gravity = 2.0
+drag = 0.3
+spin = [-9, 9]
+size = [0.26]
+size_jitter = 0.35
+at = "hand"
+cone = 30.0
+
+[emitters.nf-lift-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 7
+shape = "sphere"
+radius = 0.1
+direction = "out"
+life = [0.3, 0.5]
+speed = [0.4, 1.2]
+drag = 3.0
+size = [0.14, 0.36]
+size_jitter = 0.3
+at = "hand"
+
+# They tumble across.
+[emitters.nf-bones]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+burst = 0
+shape = "sphere"
+radius = 0.18
+direction = "back"
+life = [0.2, 0.32]
+speed = [0.5, 5.0]
+gravity = 0.0
+drag = 4.0
+spin = [-9, 9]
+size = [0.4]
+size_jitter = 0.35
+rate = 60
+cone = 24.0
+
+[emitters.nf-trail]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.7, 0.4, 0]
+burst = 0
+shape = "sphere"
+radius = 0.1
+direction = "back"
+life = [0.3, 0.5]
+speed = [0.4, 9.0]
+drag = 8.0
+size = [0.16, 0.42]
+size_jitter = 0.3
+rate = 70
+cone = 24.0
+
+# They lock on.
+[emitters.nf-lock]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+burst = 9
+shape = "sphere"
+radius = 0.85
+direction = "in"
+life = [0.2, 0.26]
+speed = [3.0, 3.6]
+gravity = 0.0
+drag = 0.0
+spin = [-9, 9]
+size = [0.42]
+size_jitter = 0.35
+
+[emitters.nf-lock-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 16
+shape = "sphere"
+radius = 0.28
+direction = "out"
+life = [0.35, 0.65]
+speed = [0.7, 2.0]
+drag = 3.0
+size = [0.2, 0.48]
+size_jitter = 0.3
+delay_ms = 170
+
+[emitters.nf-lock-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 10
+shape = "sphere"
+radius = 0.28
+direction = "out"
+life = [0.4, 0.8]
+speed = [1.2, 3.2]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.14]
+size_jitter = 0.6
+delay_ms = 170
+
+# Ribs laid over the shoulders, and two long bones crossed on the back.
+[emitters.nf-ruff]
+kind = "mesh"
+mesh = "ribs"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+at = "chest"
+offset = [0, 0.2, 0.0]
+size = [1.12]
+scale = [1.12, 0.5, 1.0]
+life = [5, 5]
+
+[emitters.nf-cross-a]
+kind = "mesh"
+mesh = "bone"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+at = "chest"
+offset = [0, 0.12, -0.27]
+tilt = 52.0
+size = [0.98]
+life = [5, 5]
+
+[emitters.nf-cross-b]
+kind = "mesh"
+mesh = "bone"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1]
+at = "chest"
+offset = [0, 0.12, -0.31]
+tilt = -47.0
+size = [1.02]
+life = [5, 5]
+
+# It drops off.
+[emitters.nf-drop]
+kind = "particles"
+sprite = "verdict"
+mesh = "bone"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["sand-7"]
+hot = "sand-8"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+burst = 8
+shape = "sphere"
+radius = 0.3
+direction = "down"
+life = [0.5, 0.75]
+speed = [0.3, 1.4]
+gravity = 9.8
+drag = 0.3
+spin = [-9, 9]
+size = [0.36]
+size_jitter = 0.35
+at = "chest"
+cone = 70.0
+
+[emitters.nf-drop-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 12
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.7]
+speed = [0.6, 2.0]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.15]
+size_jitter = 0.6
+at = "chest"
+
+[emitters.nf-drop-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 9
+shape = "sphere"
+radius = 0.28
+direction = "out"
+life = [0.35, 0.65]
+speed = [0.3, 1.0]
+drag = 3.0
+size = [0.18, 0.42]
+size_jitter = 0.3
+at = "chest"
+
+# A Ghoul's claw: every second and a half from up to six of them, so nearly
+# nothing: a scratch, dry dust off it.
+[fx.ghoul-claw]
+role = "damage"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "attack"
+swing = { emit = ["na-shaken"], duration_ms = 260 }
+impact = { emit = ["na-dust", "na-bits"], duration_ms = 300, mark = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "obsidian-9", deep = "obsidian-1", edge = "sand-7", gloss = 0.15, glow = 0.0, opacity = 1.0, spread_ms = 100, fade_ms = 120, wound = { length = 0.2, width = 0.035, tilt = 62.0, count = 3, apart = 0.05, axis = [0.0, 1.0, 0.0], runs = 0.03 } } }
+
+# Soil flies off its arm.
+[emitters.na-shaken]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 5
+shape = "sphere"
+radius = 0.12
+direction = "forward"
+cone = 40.0
+life = [0.2, 0.35]
+speed = [0.8, 2.2]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.1, 0.07]
+size_jitter = 0.55
+at = "chest"
+offset = [0, 0.05, -0.3]
+
+# A scratch.
+[emitters.na-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.7, 0.4, 0]
+burst = 5
+shape = "sphere"
+radius = 0.08
+direction = "down"
+life = [0.18, 0.3]
+speed = [0.6, 1.8]
+drag = 3.0
+size = [0.1, 0.26]
+size_jitter = 0.3
+offset = [0, -0.25, -0.16]
+cone = 50.0
+
+[emitters.na-bits]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["obsidian-8"]
+hot = "sand-8"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 3
+shape = "sphere"
+radius = 0.06
+direction = "down"
+life = [0.18, 0.28]
+speed = [0.8, 2.2]
+gravity = 9.8
+drag = 0.6
+spin = [-12, 12]
+size = [0.09]
+size_jitter = 0.6
+offset = [0, -0.25, -0.16]
+cone = 50.0
+
+# A Ghoul rises: soil heaves, an arm comes through, and it stands up out of
+# the hole.
+[fx.ghoul-rise]
+role = "utility"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+impact = { emit = ["ni-hole", "ni-arm", "ni-arm-two", "ni-soil", "ni-lumps", "ni-dust"], duration_ms = 1000 }
+
+# Arm first.
+[emitters.ni-hole]
+kind = "sprite"
+sprite = "crater"
+blend = "alpha"
+align = "ground"
+at = "feet"
+offset = [0, 0.03, 0]
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [0, 1, 0.9, 0]
+size = [0.6, 1.9, 1.9]
+life = [1.0, 1.0]
+pin = true
+
+[emitters.ni-arm]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+pin = true
+offset = [0.34, -0.1, 0.3]
+size = [0.1, 1.05, 1.05, 0.1]
+phase = 0.6
+tilt = -8.0
+life = [0.7, 0.7]
+
+[emitters.ni-arm-two]
+kind = "mesh"
+mesh = "hand"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-3"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1]
+at = "feet"
+pin = true
+offset = [-0.4, -0.1, 0.1]
+size = [0.1, 0.8, 0.85, 0.1]
+phase = 0.15
+tilt = 10.0
+delay_ms = 110
+life = [0.65, 0.65]
+
+[emitters.ni-soil]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 34
+shape = "disc"
+radius = 0.4
+direction = "up"
+cone = 38.0
+life = [0.4, 0.75]
+speed = [1.6, 4.8]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.22, 0.17]
+size_jitter = 0.55
+at = "feet"
+
+[emitters.ni-lumps]
+kind = "particles"
+sprite = "verdict"
+mesh = "chunk"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [1, 1, 1, 0]
+burst = 9
+shape = "disc"
+radius = 0.4
+direction = "up"
+cone = 40.0
+life = [0.6, 1.0]
+speed = [1.8, 3.8]
+gravity = 9.8
+spin = [-9, 9]
+size = [0.17]
+size_jitter = 0.6
+at = "feet"
+
+[emitters.ni-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.95, 0.7, 0]
+burst = 18
+shape = "ring"
+radius = 0.4
+direction = "out"
+life = [0.45, 0.85]
+speed = [0.8, 2.4]
+drag = 3.0
+size = [0.26, 0.58]
+size_jitter = 0.3
+at = "feet"
+offset = [0, 0.15, 0]
+
+# A Ghoul while it stands. It has no model yet: a black, soaked grave cloth
+# hangs over the stand-in body to the knees, so it reads as the dead and not
+# as a small person.
+[fx.ghoul-eyes]
+role = "utility"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+aura = { emit = ["nj-sheet", "nj-under", "nj-shed"] }
+
+# The cloth, two layers, and soil dropping off.
+[emitters.nj-sheet]
+kind = "mesh"
+mesh = "shroud"
+sprite = "verdict"
+blend = "alpha"
+facet = 0.8
+color = ["obsidian-2"]
+hot = "obsidian-8"
+brightness = [1.0]
+alpha = [1]
+dissolve = [0.1]
+noise_scale = 1.6
+at = "head"
+offset = [0, -0.27, 0.0]
+size = [0.86, 0.88, 0.86]
+scale = [1.0, 1.35, 1.0]
+life = [0.9, 0.9]
+phase = 0.3
+
+[emitters.nj-under]
+kind = "mesh"
+mesh = "shroud"
+sprite = "verdict"
+blend = "alpha"
+facet = 0.8
+color = ["obsidian-1"]
+hot = "obsidian-6"
+brightness = [1.0]
+alpha = [1]
+dissolve = [0.05]
+noise_scale = 1.6
+at = "head"
+offset = [0, -0.3, 0.0]
+size = [0.82, 0.8, 0.82]
+scale = [1.0, 1.4, 1.0]
+life = [1.1, 1.1]
+phase = 0.37
+
+[emitters.nj-shed]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+burst = 0
+shape = "sphere"
+radius = 0.25
+direction = "down"
+cone = 20.0
+life = [0.3, 0.5]
+speed = [0.1, 0.4]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.09, 0.07]
+size_jitter = 0.55
+at = "chest"
+rate = 4
+
+# <<< Necromancer host

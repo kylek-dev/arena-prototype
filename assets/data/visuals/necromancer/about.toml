@@ -1,0 +1,27 @@
+# ---- The Necromancer (docs/classes/necromancer.md, "How it looks") ------
+#
+# Grave matter (ADR 0226): old bone, wet soil and clay, rotten cloth, ash,
+# cold breath, and a dull tallow light deep inside things. The dead are
+# seen by what they do: hands of real shape break the floor and hold.
+# Shadow arts are tinted bone over grave violet, greyer than the
+# Nightblade's ink; Necromancy bone over a deep teal; Rend the Ward alone
+# shows the pale gold of the ward it tears. The tints are what the rest of
+# the game reads: the matter itself is grey, bone and black.
+# Every spell plays the cast gesture; Reaper's Crescent plays the strike;
+# Ashen Flight and Funeral March play none (the run plays from the
+# movement). There are no weapon swings.
+# The looks are in four files: heroes, curses, host and self. The Ghoul has
+# looks of its own (the `units` table below); one that an ability eats flies
+# to its caster along that ability's trail (Ossuary Mantle).
+# Nothing here changes who sees what: a unit hidden from a viewer draws no
+# flash, arc, flight, aura or trail (spell_vfx.rs, ADR 0109, 0112).
+# Proposed, pending the user's review (docs/ui-review/class-necromancer.md).
+
+# Per summoned unit (ADR 0110, 0127): `swing`, the look each of its swings
+# draws (its claw); `rise`, the burst drawn on it as it rises; `body`, a
+# look it wears for as long as it stands (a black grave cloth, until it
+# has a model). A unit without an entry draws none of these.
+[units.ghoul]
+swing = "ghoul-claw"
+rise = "ghoul-rise"
+body = "ghoul-eyes"
