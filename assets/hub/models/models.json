@@ -537,7 +537,20 @@
           "facing": 180
         }
       ]
-    }
+    },
+    "oneSided": [
+      "black-minster-cloth",
+      "black-minster-door",
+      "black-minster-dressed",
+      "black-minster-floor",
+      "black-minster-gilt",
+      "black-minster-glass",
+      "black-minster-iron",
+      "black-minster-plaster",
+      "black-minster-slate",
+      "black-minster-trim",
+      "black-minster-wall"
+    ]
   },
   "cask-row": {
     "size": [
@@ -603,7 +616,12 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "cask-row-beam",
+      "cask-row-door",
+      "cask-row-iron"
+    ]
   },
   "chain-posts": {
     "size": [
@@ -660,7 +678,11 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "chain-posts-dressed",
+      "chain-posts-iron"
+    ]
   },
   "chest-tomb": {
     "size": [
@@ -727,7 +749,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "chest-tomb-dressed",
+      "chest-tomb-gilt",
+      "chest-tomb-plaster",
+      "chest-tomb-wall"
+    ]
   },
   "close-bench": {
     "size": [
@@ -778,7 +806,11 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "close-bench-dressed",
+      "close-bench-wall"
+    ]
   },
   "close-brazier": {
     "size": [
@@ -853,7 +885,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "close-brazier-dressed",
+      "close-brazier-gilt",
+      "close-brazier-iron",
+      "close-brazier-wall"
+    ]
   },
   "close-ground": {
     "size": [
@@ -941,7 +979,8 @@
       "blocks": [],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": []
   },
   "close-lamp": {
     "size": [
@@ -1008,7 +1047,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "close-lamp-dressed",
+      "close-lamp-fire",
+      "close-lamp-gilt",
+      "close-lamp-iron"
+    ]
   },
   "crag": {
     "size": [
@@ -1068,7 +1113,10 @@
       "blocks": [],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "crag-iron"
+    ]
   },
   "crag-gatehouse": {
     "size": [
@@ -1313,7 +1361,17 @@
         ]
       ],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "crag-gatehouse-cloth",
+      "crag-gatehouse-door",
+      "crag-gatehouse-dressed",
+      "crag-gatehouse-gilt",
+      "crag-gatehouse-glass",
+      "crag-gatehouse-iron",
+      "crag-gatehouse-slate",
+      "crag-gatehouse-wall"
+    ]
   },
   "door-pier": {
     "size": [
@@ -1374,7 +1432,12 @@
         ]
       ],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "door-pier-dressed",
+      "door-pier-gilt",
+      "door-pier-wall"
+    ]
   },
   "flower-box": {
     "size": [
@@ -1560,7 +1623,15 @@
         ]
       ],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "forge-hall-beam",
+      "forge-hall-gilt",
+      "forge-hall-glass",
+      "forge-hall-iron",
+      "forge-hall-slate",
+      "forge-hall-wall"
+    ]
   },
   "gargoyle": {
     "size": [
@@ -1649,7 +1720,12 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "goods-pile-beam",
+      "goods-pile-door",
+      "goods-pile-iron"
+    ]
   },
   "grain-sack": {
     "size": [
@@ -1766,7 +1842,12 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "hand-cart-beam",
+      "hand-cart-door",
+      "hand-cart-iron"
+    ]
   },
   "hay-bale": {
     "size": [
@@ -1929,7 +2010,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "memorials-dressed",
+      "memorials-iron",
+      "memorials-plaster",
+      "memorials-wall"
+    ]
   },
   "mirror-of-unmaking": {
     "size": [
@@ -2139,7 +2226,15 @@
         ]
       ],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "mirror-shrine-copper",
+      "mirror-shrine-gilt",
+      "mirror-shrine-glass",
+      "mirror-shrine-iron",
+      "mirror-shrine-plaster",
+      "mirror-shrine-wall"
+    ]
   },
   "precinct": {
     "size": [
@@ -2488,7 +2583,12 @@
         ]
       ],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "precinct-dressed",
+      "precinct-gilt",
+      "precinct-wall"
+    ]
   },
   "rose-fountain": {
     "size": [
@@ -2566,7 +2666,8 @@
       "blocks": [],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": []
   },
   "smith-bench": {
     "size": [
@@ -2646,7 +2747,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "smith-bench-beam",
+      "smith-bench-door",
+      "smith-bench-fire",
+      "smith-bench-iron"
+    ]
   },
   "soul-forge": {
     "size": [
@@ -2768,7 +2875,12 @@
       "blocks": [],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "tree-bed-cloth",
+      "tree-bed-dressed",
+      "tree-bed-wall"
+    ]
   },
   "vigil-fire": {
     "size": [
@@ -2843,7 +2955,13 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "vigil-fire-beam",
+      "vigil-fire-dressed",
+      "vigil-fire-iron",
+      "vigil-fire-wall"
+    ]
   },
   "well": {
     "size": [
@@ -2927,6 +3045,12 @@
       ],
       "solids": [],
       "anchors": []
-    }
+    },
+    "oneSided": [
+      "yard-rack-beam",
+      "yard-rack-door",
+      "yard-rack-gilt",
+      "yard-rack-iron"
+    ]
   }
 }

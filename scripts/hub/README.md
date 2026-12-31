@@ -136,6 +136,13 @@ larger. The `SETTLED` line counts them, and a build that cannot part them
 fails. Lay a thing on another by 2.5 mm or more and it stays as designed.
 `tests/unit/test_hub_flush.py` looks through all models as they stand in the
 hub, where two may meet; it needs NumPy, which `scripts/check.sh` brings.
+
+`solid_parts.py` lists in `models.json` (`oneSided`) the materials whose parts
+are all closed solids; the client draws those from outside only
+([ADR 0229](../../docs/decisions/0229-a-quicker-hub.md)). The build does it
+for what it built; `--write` does it for all, and
+`tests/unit/test_hub_solid_parts.py` checks the list.
+
 Something else looks the same and no check finds it: a long ledge, lap or
 joint only 1 to 5 cm wide, lit or shaded unlike its surroundings, is under a
 pixel wide from 15 m and comes and goes. Give it to the texture, make it 8 cm

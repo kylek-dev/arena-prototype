@@ -216,3 +216,10 @@
     - **At the edges.** Walk to the west balustrade and along it, then to the east one. Three broken rocks stand in the fog, two west and one east, and shift against the mountains behind as you walk. Their feet go into the mist without a line.
     - **The fog.** Stand still and watch it: it drifts slowly south-east, never jumps, and shows no seam, line or pattern that returns. Look straight down over the wall: heaps of fog with clear shapes. Turn the camera all the way round, up and down: no seam in the sky.
     - **Loading.** In the first half minute the mountains may look a little soft, then they sharpen. Leave for a match and come back: they are there at once.
+
+### Scenario 163
+
+163. **A quicker hub (pending human review, [ADR 0229](../decisions/0229-a-quicker-hub.md), no rules change):** make the shipping build and open the page in the WebGPU build and in the WebGL2 one, beside the version before. Nothing may look different: colors, light, mist and edges are the same, only the frames come quicker (WebGPU, High and Ultra most).
+    - **Walls and props.** Walk round the church, inside it and through the forge, and past the tombs, lamps, benches and carts, with the camera near and far. No wall, roof or railing has a hole, and none lets you see through it from any side. Climb onto what can be climbed and look down.
+    - **Edges.** At High, stand still and look at fighters, hair, capes, leaves and banners before the sky and before a wall: no flicker, no missing edge.
+    - **Light.** Go close to the fires, lamps and the forge: their light on the stone, on metal and on your armor is what it was. Then play a match in two arenas and look at the same things there.

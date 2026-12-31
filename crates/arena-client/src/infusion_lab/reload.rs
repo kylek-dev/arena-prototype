@@ -80,7 +80,7 @@ static SHADERS: LazyLock<Vec<Source>> = LazyLock::new(|| {
 
 /// The game's besides those. Not here, so in need of a build: the libraries
 /// others import (`weapon_glow/{light,carving}.wesl`) and
-/// `character_light.wesl`, which is written into Bevy's own.
+/// `character_light.wesl` and `lamp_light.wesl`, which are written into Bevy's own.
 #[cfg(any(test, feature = "live-data"))]
 static GAMES: LazyLock<Vec<Source>> = LazyLock::new(|| {
     macro_rules! shaders {
@@ -658,8 +658,9 @@ mod tests {
     /// One left out tells every development page that it needs a build.
     #[test]
     fn every_shader_is_taken_live_or_named_as_in_need_of_a_build() {
-        const BUILT_IN: [&str; 3] = [
+        const BUILT_IN: [&str; 4] = [
             "character_light.wesl",
+            "lamp_light.wesl",
             "weapon_glow/carving.wesl",
             "weapon_glow/light.wesl",
         ];
