@@ -3,7 +3,7 @@
 # no word in it. Heavy and close, never a scream. The two pressed all fight
 # long, Pallid Bolt and Soulwither, are small. Frames are of films that send
 # the cast 0.5 s in.
-budget = 1500  # under the 2,500 the user allows a class; 2026-12-30
+budget = 4000  # the class cap the user set on 2026-12-31; 1,901 spent by then, the layers included
 
 [spells.pallid_bolt.hit]
 physical = true
