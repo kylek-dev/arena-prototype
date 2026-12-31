@@ -25,6 +25,9 @@ use serde::Deserialize;
 
 use crate::appearance::{Desired, KitInstance};
 
+mod drape;
+pub(crate) use drape::sway;
+
 /// Marks a piece's joints apart from the body's of the same name.
 const PREFIX: &str = "gear:";
 
@@ -160,6 +163,8 @@ impl Wearing {
 struct Extras {
     follow: Option<Follow>,
     hang: Option<Hang>,
+    /// Its column and row in the piece's [`drape::Drape`].
+    sway: Option<[usize; 2]>,
 }
 
 /// What a piece's root tells: the body's parts it covers, by their nodes'
@@ -172,6 +177,7 @@ struct Covers {
     /// How far (m) what lies on the back stands off it over this piece.
     #[serde(default)]
     behind: f32,
+    drape: Option<drape::Drape>,
 }
 
 /// Hair a lowered hood holds (`tucked` in scripts/gear/kitpose.py), measured
@@ -515,6 +521,7 @@ pub(crate) fn fit(
         let mut state = Fit::On;
         // A piece's meshes share its joints.
         let mut own: HashMap<Entity, Entity> = HashMap::new();
+        let mut skirt: HashMap<[usize; 2], Entity> = HashMap::new();
         for mesh in meshes {
             let Ok(mut skin) = skins.get_mut(mesh) else {
                 continue;
@@ -530,6 +537,14 @@ pub(crate) fn fit(
                     .ok()
                     .and_then(|extras| serde_json::from_str::<Extras>(&extras.value).ok());
                 let on = match told {
+                    // In the model's own space, as the piece's root stands.
+                    Some(Extras {
+                        sway: Some(place), ..
+                    }) => {
+                        commands.entity(*joint).insert(ChildOf(root));
+                        skirt.insert(place, *joint);
+                        Some(*joint)
+                    }
                     None => name
                         .strip_prefix(PREFIX)
                         .and_then(|name| body.get(name).copied()),
@@ -552,6 +567,12 @@ pub(crate) fn fit(
             .filter_map(|entity| extras.get(entity).ok())
             .find_map(|extras| serde_json::from_str::<Covers>(&extras.value).ok())
             .unwrap_or_default();
+        if let Some(drape) = worn.covers.drape.take() {
+            match drape.on(worn.kit, &body, &skirt, &parents) {
+                Some(skirt) => _ = commands.entity(root).insert(skirt),
+                None => state = Fit::Failed,
+            }
+        }
         worn.state = state;
     }
 }
@@ -1262,6 +1283,7 @@ mod tests {
                 let has = |name: &str| names(&body).iter().any(|own| covers(name, own));
                 let mut own = 0;
                 for slot in Slot::ALL {
+                    let mut sways: Vec<(usize, usize)> = Vec::new();
                     let gear = read(assets.join(format!("gear/{set}/{kit}/{}.glb", slot.id())));
                     let nodes = gear["nodes"].as_array().unwrap();
                     for joint in gear["skins"][0]["joints"].as_array().unwrap() {
@@ -1272,15 +1294,25 @@ mod tests {
                             continue;
                         }
                         let told: Extras = serde_json::from_value(node["extras"].clone()).unwrap();
-                        match (told.follow, told.hang) {
-                            (Some(follow), None) => assert!(has(&follow.bone)),
-                            (None, Some(hang)) => assert!(hang.bones.iter().all(|b| has(&b.bone))),
+                        match (told.follow, told.hang, told.sway) {
+                            (Some(follow), None, None) => assert!(has(&follow.bone)),
+                            (None, Some(hang), None) => {
+                                assert!(hang.bones.iter().all(|b| has(&b.bone)));
+                            }
+                            (None, None, Some([column, row])) => sways.push((column, row)),
                             other => panic!("{name}: {other:?}"),
                         }
                         own += 1;
                     }
                     let root = nodes.iter().find(|node| node["name"] == "gear").unwrap();
                     let covers: Covers = serde_json::from_value(root["extras"].clone()).unwrap();
+                    assert_eq!(covers.drape.is_some(), !sways.is_empty(), "{set} {slot:?}");
+                    if let Some(drape) = &covers.drape {
+                        assert!(drape.balls.iter().all(|ball| has(&ball.bone)));
+                        for (column, row) in sways {
+                            assert!(row + 1 < drape.points[column].len());
+                        }
+                    }
                     let full: Slots = Slot::ALL.into_iter().collect();
                     let all = |hides: &String| hidden_with(hides, full).is_some_and(has);
                     assert!(covers.hides.iter().all(all), "{covers:?}");
