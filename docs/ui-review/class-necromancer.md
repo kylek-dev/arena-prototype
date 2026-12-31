@@ -1,6 +1,6 @@
 # UI review: Necromancer
 
-2026-12-31: **the Ghoul's body, pending the user's look** ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer. From the normal camera:
+2026-12-31: **the Ghoul's body, pending the user's look** ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer, and in a hidden Chrome with WebGPU and WebGL2 (the lab, two Ghouls raised, one clicked). From the normal camera:
 
 - **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn.
 - **The first second:** it climbs out where it rose, then catches up with where the rules have it. Does it seem to slip?

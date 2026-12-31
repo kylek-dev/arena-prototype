@@ -65,7 +65,7 @@ const SINKS: f32 = 1.1;
 const DEPTH: f32 = 0.7;
 const EATEN: f32 = 3.0;
 /// A gap in the ticks longer than this is another round, not a death.
-const SAME_ROUND: u64 = 2 * TICKS_PER_SECOND as u64;
+const SAME_ROUND: u64 = 2 * TICKS_PER_SECOND;
 
 /// The model `fighter` is drawn with, if it is a unit with one of its own.
 pub(crate) fn model_of(fighter: &Combatant) -> Option<&'static UnitModel> {
@@ -259,6 +259,7 @@ pub(crate) fn dress(
     mut commands: Commands,
     practice: Res<Practice>,
     mut models: ResMut<UnitModels>,
+    kits: Query<(Entity, &KitInstance)>,
     places: Query<(Entity, &FighterBody)>,
     mut bodies: Query<
         (
@@ -275,6 +276,12 @@ pub(crate) fn dress(
 ) {
     let fighters = practice.arena.fighters();
     let tick = practice.arena.tick();
+    // What the place's last holder wore; a next one is dressed anew.
+    for (entity, kit) in &kits {
+        if fighters.get(kit.actor).and_then(model_of).is_some() {
+            commands.entity(entity).despawn();
+        }
+    }
     let mut worn = [false; MAX_ACTORS];
     for (entity, body, place, seen, mut transform) in &mut bodies {
         if fighters.get(body.actor).and_then(who) == Some(body.who) {

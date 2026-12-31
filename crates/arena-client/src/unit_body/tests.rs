@@ -200,7 +200,7 @@ fn the_shipped_models_have_what_their_data_names() {
     }
 }
 
-/// A place's plain figure is away while a unit's own body stands there, and
+/// A place's plain figure and any player's kit are away while a unit's own body stands there, and
 /// a body whose unit is gone stays, out of the roster, and then goes.
 #[test]
 fn a_fallen_units_body_stays_a_while_in_a_place_of_its_own() {
@@ -217,7 +217,19 @@ fn a_fallen_units_body_stays_a_while_in_a_place_of_its_own() {
     let of = who(&unit).unwrap();
     fighters.push(unit);
     assert!(practice.arena.restore_in_place(0, &fighters, None));
+    // A practice roster names a look for more places than have a player.
+    let worn = |actor| {
+        crate::appearance::wears_a_kit(&crate::appearance::Desired::default(), &practice, actor)
+    };
+    assert!(worn(0) && !worn(place));
     app.insert_resource(practice);
+    let kit = app
+        .world_mut()
+        .spawn(KitInstance::new_for(
+            place,
+            "characters/kits/human-male.glb",
+        ))
+        .id();
     let plain = app
         .world_mut()
         .spawn((FallbackActor(place), Visibility::Inherited))
@@ -248,6 +260,7 @@ fn a_fallen_units_body_stays_a_while_in_a_place_of_its_own() {
     app.update();
     let seen = |app: &App| *app.world().get::<Visibility>(plain).unwrap();
     assert_eq!(seen(&app), Visibility::Hidden);
+    assert!(app.world().get_entity(kit).is_err(), "no player's body");
     assert!(app.world().get::<Fallen>(own).is_none());
     fighters[place].health = 0;
     let mut practice = app.world_mut().resource_mut::<Practice>();

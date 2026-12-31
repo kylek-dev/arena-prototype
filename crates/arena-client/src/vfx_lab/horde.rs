@@ -47,7 +47,7 @@ pub(super) fn raise(fighters: &[Combatant], class: Class, count: usize) -> Vec<C
             z: from.z - 1_600 - (i as i32 % 2) * 900,
         };
         let one = |owner: usize| Combatant::summoned(kind, owner, class, (place, 0), 0);
-        while (first + raised.len()) % 2 != 0 {
+        while !(first + raised.len()).is_multiple_of(2) {
             let mut gone = one(1);
             gone.health = 0;
             raised.push(gone);

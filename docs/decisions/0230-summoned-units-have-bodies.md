@@ -10,6 +10,7 @@ A summoned unit was drawn as the plain figure in its team's color, scaled down. 
 
 - **A kind of unit names its model in the visuals data**: `[units.<kind>.model]` with the file, its height, the speed of its walk and run, the moment its strike lands and the bones its gait needs. The file has its clips by name: `Idle`, `Run` and `Strike` must be there; `Walk`, `Strike_2`, `Hit`, `Rise` and `Death` play when they are. A new unit needs a file and this table, no code. A unit without one keeps the plain figure, and so does one whose file cannot be read.
 - **One module draws them everywhere** (`unit_body.rs`): hub, arena, practice, matches and the effects lab. All units of a kind share the file, its textures and one animation graph.
+- **Its place wears no player's kit.** A practice or match roster names a look for more places than have a player, so a summoned unit could stand in a player's body. A unit with its own model is never given one.
 - **The rules' times lead.** A strike is wound up so that the claw arrives on the tick the rules swing. A blow on the run moves only the upper body. Every other blow is the other hand's.
 - **It climbs out where it rose.** The rules let a new Ghoul run at once, so its body stays at the hole for 0.42 s and has caught up by 0.95 s. Its name plate and its mark are at its true place.
 - **A dead unit's body stays a moment.** The rules drop it at once; the client keeps the body out of the roster, so nothing can pick it. It falls, lies half a second and sinks. One spent by Ossuary Mantle falls three times as fast.
@@ -21,7 +22,7 @@ A summoned unit was drawn as the plain figure in its team's color, scaled down. 
 
 ## Cost
 
-11,936 triangles in one part, 0.8 MB, with three 1024 px textures (2.8 MB as compressed copies, the first 0.7 MB of it before they show; 1.2 MB as the JPEGs a browser without them loads). At the game camera 2048 px looked the same.
+11,936 triangles in one part, 0.8 MB, with three 1024 px textures (2.9 MB as compressed copies, of which 0.8 MB is enough to show them; 1.0 MB as the JPEGs a browser without them loads). At the game camera 2048 px looked the same.
 
 Six Ghouls that run at an enemy and claw it, milliseconds a frame over the same run without them (2026-12-31, the lab's bench at 1920x1080 on an RTX 3070 Ti through WSL's OpenGL, middle of repeated runs; 0.1 is noise):
 
