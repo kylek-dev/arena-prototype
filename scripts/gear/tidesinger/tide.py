@@ -68,7 +68,7 @@ def folds(u, v):
     return smooth(v, .98, .66) * (.0052 * np.sin(9 * a + .6) + .0024 * np.sin(17 * a + 2.)) * smooth(np.abs(np.sin(a)), .10, .45)
 
 
-def fan(name, at, R, spread, ribs, dense, mat=BRONZE, rib=.0040, crown=.0060, base_=-.0020, first=.10, scallop=.05, wide=1., short=0.):
+def fan(name, at, R, spread, ribs, dense, mat=BRONZE, rib=.0040, crown=.0060, base_=-.0020, first=.10, scallop=.05, wide=1., short=0., domed=False):
     """A ridged seashell: `ribs` round ridges fanning out from a hinge, its rim scalloped. `at(x, y, off)` lays it down: metres
     beside and away from the hinge, and out. The game's mesh has columns on every ridge, in every furrow and between, so the ridges
     are shape there too."""
@@ -82,6 +82,8 @@ def fan(name, at, R, spread, ribs, dense, mat=BRONZE, rib=.0040, crown=.0060, ba
     r = R * Q * (1 - scallop * (1 - C) * Q ** 2) * (1 - short * np.abs(T / spread) ** 3)
     side = 1 - .75 * np.abs(T / spread) ** 5
     h = crown * np.clip(1 - .85 * Q ** 5, 0, 1) * side + rib * (C - .35) * smooth(Q, .05, .45) * (1 - .35 * Q ** 6)
+    if domed:                                                    # it rises from its hinge as a dome, not as a step
+        h = h - crown * (1 - smooth(Q, -.10, .42)) * side
     x, y = r * np.sin(T) * wide, r * np.cos(T)
     P = at(x, y, h)
     attr = {}

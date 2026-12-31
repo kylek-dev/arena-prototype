@@ -2,7 +2,6 @@
 ribbed plates below it over the arm. They follow the arm by shares (follow.json, ADR 0208); a strap round the arm holds them."""
 from tide import *
 
-TELLS = {"behind": .018}         # a raised arm brings the guards to the staff on her back
 import marks
 from pauldrons import arm_strap, d
 from tunic import STRAP
@@ -11,17 +10,55 @@ HIDES = {}
 PLATES = ["shell_dome_l", "shell_plate_1_l", "shell_plate_2_l"]
 # each bow's highest line (x out, z up), alpha, h, w, reach to the front and the back
 _b = np.array([[x - h * np.sin(a), z - h * np.cos(a), a, h, w, f, r] for x, z, a, h, w, f, r in [
-    (.150, 1.534, .114, .140, .094, 1.38, 1.60),
-    (.166, 1.514, .193, .130, .094, 1.24, 1.60),
+    (.150, 1.534, .114, .140, .094, 1.20, 1.34),
+    (.166, 1.514, .193, .130, .094, 1.24, 1.42),
     (.214, 1.506, .480, .104, .096, 1.48, 1.56),
     (.272, 1.400, 1.010, .108, .099, 1.40, 1.46),
-    (.298, 1.346, 1.170, .112, .094, 1.24, 1.30),
-    (.318, 1.291, 1.310, .114, .088, 1.14, 1.18)]])
-FORM = d.Form(_b, wane=(.60, .40, 2.0))
-RIBS = 9
+    (.296, 1.345, 1.170, .112, .094, 1.24, 1.30),
+    (.316, 1.290, 1.310, .114, .088, 1.14, 1.18)]])
+RIBS = 11
+LAP = .30                                                    # of a plate, in rows, under the one above
 
 
-def ribbed(sh, ribs=9, high=.0060):
+def corner(u):
+    """0 at a plate's middle, 1 at its two ends."""
+    return np.abs(u) ** 1.9
+
+
+class Shells(d.Form):
+    """Plates cut as petals: deepest at the outer side of the arm, their edge rising before and behind to a point under the
+    plate above."""
+    RISE = (0, .66, 1.24)
+
+    def surface(self, sig, t, pad=0.0):
+        """Drawn in behind, most at the neck and at the lower corner: the staff on her back passes there."""
+        p = super().surface(sig, t, pad)
+        y, z = p[..., 1], p[..., 2]
+        g = smooth(y, .025, .115)
+        low = np.maximum(smooth(z, 1.45, 1.51), .75 * smooth(z, 1.40, 1.36))
+        return p - np.stack([0 * y, g * (.0050 + .0065 * low), .0060 * g * smooth(z, 1.45, 1.51)], -1)
+
+    def edge(self, i, u):
+        return 3.0 + i - self.RISE[i] * corner(u)
+
+    def _plate(self, i):
+        lap = LAP / (1 + LAP)
+
+        def at(s, t):
+            s, t = np.broadcast_arrays(np.asarray(s, float), np.asarray(t, float))
+            u = 2 * t - 1
+            a = self.edge(i - 1, u)
+            sig = np.where(s < lap, a - LAP * (1 - s / lap), a + (s - lap) / (1 - lap) * (self.edge(i, u) - a))
+            return self.sunk(sig, u * (.95 + .05 * smooth(s, lap, 1)), d.GAP * (1 - np.clip((s - lap) / (1 - lap), 0, None)) + d.TUCK * np.clip(1 - s / lap, 0, 1))
+        sh = k.grown(k.Sheet(at), d.HALF, top=False)
+        sh.lap = lap
+        return sh
+
+
+FORM = Shells(_b, wane=(.60, .40, 2.0))
+
+
+def ribbed(sh, ribs=9, high=.0042):
     """A lower plate with round ridges running down it, strongest at its edge."""
     u = np.linspace(0, 1, 400)
     run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(sh.at(.85 + 0 * u, u), axis=0), axis=1))]
@@ -37,7 +74,10 @@ def ribbed(sh, ribs=9, high=.0060):
     return q
 
 
-def on_dome(hinge=.90):
+WIDE = 1.20                                                  # the shell reaches round to the front and the back
+
+
+def on_dome(hinge=.95):
     """Metres beside and up from a hinge at the middle of the dome's rim -> the dome's face."""
     sh = FORM.dome
     s = np.linspace(.18, 1, 60)
@@ -48,7 +88,7 @@ def on_dome(hinge=.90):
     def at(x, y, off):
         s_ = np.interp(y0 - y, up, s)
         *_, lt = sh.frame(s_, .5 + 0 * s_)
-        p, n, *_ = sh.frame(s_, .5 + x / lt)
+        p, n, *_ = sh.frame(s_, np.clip(.5 + x / lt, .02, .98))
         return p + n * np.asarray(off)[..., None]
     return at, y0
 
@@ -65,17 +105,22 @@ def metal(dense):
         out.extend(rigid(p, joint) for p in (a, e))
     one("dome", FORM.dome, np.array([0, .14, .26, .34, .42, .52, .64, .76, .88, 1.]), np.r_[0, .02, lin(23)[1:-1], .98, 1], np.array([0, .26, .5, .76, 1.]), ("back", "bottom", "front", "top"), PLATES[0])
     at, y0 = on_dome()
-    out.append(rigid(fan("dome_shell", at, y0 * .90, 1.36, RIBS, dense, rib=.0085, crown=.0075, scallop=.06, short=.08), PLATES[0]))
-    p, n, *_ = FORM.dome.frame(.90, .5)
-    out.append(rigid(stud("dome_knob", p + n * .003, n, dense, .022), PLATES[0]))
+    out.append(rigid(fan("dome_shell", at, y0 * .95, 1.52, RIBS, dense, rib=.0085, crown=.0165, first=.05, scallop=.07, wide=WIDE, domed=True), PLATES[0]))
+    p, n, *_ = FORM.dome.frame(.95, .5)
+    out.append(rigid(stud("dome_knob", p + n * .003, n, dense, .017), PLATES[0]))
     out[-1].mat = BRIGHT
     for i, sh in enumerate(FORM.plates):
         sh = ribbed(sh)
-        one(f"plate_{i + 1}", sh, np.array([0, sh.lap, 1.]), sh.cols, np.array([0, 1.]), ("back", "bottom", "front"), PLATES[i + 1], (sh.lap * .75, 1))
+        one(f"plate_{i + 1}", sh, np.array([0, sh.lap, .62, 1.]), sh.cols, np.array([0, 1.]), ("back", "bottom", "front"), PLATES[i + 1], (sh.lap * .75, 1))
     return out
 
 
 def parts(dense, b):
     out = metal(dense) + [arm_strap(b, "arm_strap", STRAP, dense)]
     out[-1].mat = EDGE
+    j, e = b.rest["upperarm_l"], b.rest["lowerarm_l"]          # close on the arm: the lowest plate swings over it
+    x = (e - j) / np.linalg.norm(e - j)
+    v = out[-1].v - j
+    r = v - (v @ x)[:, None] * x
+    out[-1].v = out[-1].v - r / np.linalg.norm(r, axis=1)[:, None] * (.0050 + .0045 * smooth(out[-1].v[:, 1], .05, .10))[:, None]
     return out + mirrored(out)

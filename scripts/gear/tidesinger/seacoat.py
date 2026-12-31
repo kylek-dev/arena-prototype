@@ -97,7 +97,29 @@ def shell():
     s = copy.copy(tunic.shell())
     j, e = body().rest["upperarm_l"], body().rest["lowerarm_l"]
     on = lambda p: (np.c_[np.abs(p[:, 0]), p[:, 1:]] - j) @ (e - j) / np.linalg.norm(e - j)
-    return s.fold(lambda p: -.0140 * smooth(np.abs(p[:, 0]), .20, .24) * smooth(on(p), .162, .137))
+    under = below_bracer()
+    return s.fold(lambda p: -.0175 * smooth(np.abs(p[:, 0]), .20, .24) * smooth(on(p), .176, .148) - under(p))
+
+
+def below_bracer():
+    """How far the sleeve must go in to stay under the bracer: its plate, and beside that its cuff."""
+    import armguards as g
+    from scipy.spatial import cKDTree
+    s = g.arm()
+    a, v = [x.ravel() for x in np.meshgrid(np.linspace(-np.pi, np.pi, 150), np.linspace(-.05, .16, 70))]
+    u = (g.OUT + a) * g.R
+    o, n = s.at(u, v, 0 * u).reshape(-1, 3), s.at(u, v, 0 * u + 1.).reshape(-1, 3)
+    n = n - o
+    plate = smooth(np.abs(a), 1.24, 1.0)
+    room = plate * (g.plate(u, np.maximum(v, 0)) - .0065 - .0035 * smooth(v, .05, .01)) + (1 - plate) * .0050
+    over = np.maximum(plate * smooth(v, -.045, -.022), smooth(v, .004, .026)) * smooth(v, .155, .13)     # beside the plate from the cuff's edge on
+    tree = cKDTree(o)
+
+    def deep(p):
+        q = np.c_[np.abs(p[:, 0]), p[:, 1:]]
+        d, i = tree.query(q)
+        return np.clip(((q - o[i]) * n[i]).sum(1) - room[i], 0, .034) * over[i] * (d < .05)
+    return deep
 
 
 def parts(dense, b):
@@ -108,7 +130,7 @@ def parts(dense, b):
         g, w = smooth(np.abs(p.v[:, 0]), .200, .165), trunk_ride(p.v)
         p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
         for s_ in "lr":
-            held(p, {f"lowerarm_{s_}": 1.}, lambda q: smooth(tunic.along(b)(q), .045, .080) * (q[:, 0] * (1 if s_ == "l" else -1) > .2))
+            held(p, {f"lowerarm_{s_}": 1.}, lambda q: smooth(tunic.along(b)(q), .000, .035) * (q[:, 0] * (1 if s_ == "l" else -1) > .2))
     q = skirt_outline()
     side = [panel("skirt", f, q, dense, NAVY, lies, thick=.0022, r=0, step=.030, inner=.3, relief=reliefs.wool),
             hard(binding("skirt_edge", f, q, dense, lies, thick=.0022, r=0, step=.030, width=.0140, proud=.0012, span=(1, len(q) - 2), pieces=6), EDGE)]

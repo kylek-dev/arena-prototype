@@ -7,7 +7,6 @@ import os
 import sys
 import tomllib
 
-import shellguards
 import tide
 import numpy as np
 from hammer import hung
@@ -30,7 +29,7 @@ def main(root):
         n += len(V[-1])
     V, U, T = map(np.concatenate, (V, U, T))
     m = kit.rest_world()["socket_back"] @ hung(b.get("tilt", 25), b.get("lean", 0), b.get("roll", 0), *b["grip"])
-    v = V @ m[:3, :3].T + m[:3, 3] + shellguards.TELLS["behind"] * (kit.rest_world()["socket_back"][:3, :3] @ [0, 0, -1.])
+    v = V @ m[:3, :3].T + m[:3, 3]
     out = os.path.join(root, "staff_back")
     os.makedirs(out + "/maps", exist_ok=True)
     bone = kit.nodes[kit.above[kit.at["socket_back"]]]["name"]
