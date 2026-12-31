@@ -99,6 +99,56 @@ def painted(maps, tag=""):
     return m
 
 
+def tiled(m, b, tile):
+    """An unbaked material's small pattern (mail): a gray height picture laid round the trunk, `size` metres a tile, so that it
+    rides on the piece's rest shape."""
+    nt = m.node_tree
+    rest = nt.nodes.new("ShaderNodeAttribute")
+    rest.attribute_name = "laid"
+    im = image_node(nt, tile["image"], True)
+    nt.links.new(rest.outputs["Vector"], im.inputs[0])
+    bump = nt.nodes.new("ShaderNodeBump")
+    bump.inputs["Distance"].default_value = tile.get("deep", .002)
+    nt.links.new(im.outputs[0], bump.inputs["Height"])
+    nt.links.new(bump.outputs[0], b.inputs["Normal"])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    col = [i for i in mix.inputs if i.type == "RGBA"]
+    col[0].default_value = (.004, .004, .004, 1)
+    col[1].default_value = b.inputs["Base Color"].default_value[:]
+    nt.links.new(im.outputs[0], mix.inputs[0])
+    nt.links.new([o for o in mix.outputs if o.type == "RGBA"][0], b.inputs["Base Color"])
+
+
+def creviced(m, b, rgb, far=.012):
+    """An unbaked material's hollows in another color (verdigris in a shell's furrows)."""
+    nt = m.node_tree
+    ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+    ao.inputs["Distance"].default_value = far
+    r = nt.nodes.new("ShaderNodeMapRange")
+    r.inputs["From Min"].default_value, r.inputs["From Max"].default_value = .55, .92
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    col = [i for i in mix.inputs if i.type == "RGBA"]
+    col[0].default_value, col[1].default_value = (*rgb, 1), b.inputs["Base Color"].default_value[:]
+    nt.links.new(ao.outputs["AO"], r.inputs["Value"])
+    nt.links.new(r.outputs[0], mix.inputs[0])
+    nt.links.new([o for o in mix.outputs if o.type == "RGBA"][0], b.inputs["Base Color"])
+
+
+def lay(ob, v, size, y0=.045, r=.15):
+    """`laid`: every point's place on that pattern."""
+    me = ob.data
+    a = me.attributes.new("laid", "FLOAT_VECTOR", "CORNER")
+    i, n, s = np.zeros(len(me.loops), int), np.zeros(len(me.polygons), int), np.zeros(len(me.polygons), int)
+    me.loops.foreach_get("vertex_index", i); me.polygons.foreach_get("loop_total", n); me.polygons.foreach_get("loop_start", s)
+    g = np.arctan2(v[:, 0], y0 - v[:, 1])[i]
+    first = np.repeat(g[s], n)
+    g = first + (g - first + np.pi) % (2 * np.pi) - np.pi        # no face runs back round her where the angle starts again
+    p = np.c_[g * r / size[0], v[i, 2] / size[1], 0 * g]
+    a.data.foreach_set("vector", p.astype(np.float32).ravel())
+
+
 def glb_material(path):
     before = set(bpy.data.objects)
     bpy.ops.import_scene.gltf(filepath=path)
@@ -292,9 +342,17 @@ for shot in job["shots"]:
                 mesh_object("piece", v, d["f"], d["st"], [m])
             else:
                 metal = job.get("clay_metal", (0, 1))
-                mats = [principled(f"c{i}", c, .42 if i in metal else .6, .85 if i in metal else 0)[0] for i, c in enumerate(job.get("clay") or CLAY)]
+                mats = [principled(f"c{i}", c, .42 if i in metal else .6, .85 if i in metal else 0) for i, c in enumerate(job.get("clay") or CLAY)]
+                tiles = job.get("clay_tiles", {})
+                for i, t in tiles.items():
+                    tiled(*mats[int(i)], t)
+                for i, c in job.get("clay_hollows", {}).items():
+                    creviced(*mats[int(i)], c)
+                mats = [m for m, _ in mats]
                 mat = d["mat"] if len(d["mat"]) == len(d["f"]) else d["mat"][d["f"][:, 0]]
-                mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat, sharp=1.0)
+                ob = mesh_object("piece", v, d["f"], d["st"] if "st" in d else None, mats, mat, sharp=1.0)
+                for t in tiles.values():
+                    lay(ob, d["v"], t["size"])
     sc.render.resolution_x, sc.render.resolution_y = shot.get("size", [1024, 1024])
     aim(cam, shot["view"], shot.get("size"))
     sc.render.filepath = os.path.join(job["out"], shot["name"] + ".png")
