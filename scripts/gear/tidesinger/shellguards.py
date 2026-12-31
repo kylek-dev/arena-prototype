@@ -9,11 +9,13 @@ from tunic import STRAP
 
 HIDES = {}
 PLATES = ["shell_dome_l", "shell_plate_1_l", "shell_plate_2_l"]
+SHORT = .40        # the dome ends this much (radians) earlier behind: the staff on her back passes there in the run
+TUCK = .019     # and is drawn in this much there
 # each bow's highest line (x out, z up), alpha, h, w, reach to the front and the back
 _b = np.array([[x - h * np.sin(a), z - h * np.cos(a), a, h, w, f, r] for x, z, a, h, w, f, r in [
-    (.150, 1.534, .114, .140, .094, 1.20, 1.34),
-    (.166, 1.514, .193, .130, .094, 1.24, 1.42),
-    (.214, 1.506, .480, .104, .096, 1.48, 1.56),
+    (.150, 1.534, .114, .140, .094, 1.20, 1.34 - SHORT),
+    (.166, 1.514, .193, .130, .094, 1.24, 1.42 - SHORT),
+    (.214, 1.506, .480, .104, .096, 1.48, 1.56 - SHORT),
     (.272, 1.400, 1.010, .108, .099, 1.40, 1.46),
     (.296, 1.345, 1.170, .112, .094, 1.24, 1.30),
     (.316, 1.290, 1.310, .114, .088, 1.14, 1.18)]])
@@ -36,8 +38,9 @@ class Shells(d.Form):
         stand off her breast: they lay in the mail. Behind they stand farther out: her shoulder blades rise when she reaches
         forward."""
         p = super().surface(sig, t, pad)
-        p = p + smooth(np.broadcast_to(t, p.shape[:-1]), .45, 1)[..., None] * [.0080, -.0120, 0]
+        p = p + smooth(np.broadcast_to(t, p.shape[:-1]), .45, 1)[..., None] * [.0090, -.0200, 0]
         p = p + smooth(-np.broadcast_to(t, p.shape[:-1]), .45, 1)[..., None] * [.0120, .0060, 0]
+        p = p - (smooth(-np.broadcast_to(t, p.shape[:-1]), .15, .75) * (1 - smooth(np.broadcast_to(sig, p.shape[:-1]), 3., 4.2)))[..., None] * [0, TUCK, 0]
         y, z = p[..., 1], p[..., 2]
         g = smooth(y, .025, .115)
         low = np.maximum(smooth(z, 1.45, 1.51), .75 * smooth(z, 1.40, 1.36))
@@ -63,7 +66,19 @@ class Shells(d.Form):
 FORM = Shells(_b, wane=(.60, .40, 2.0))
 
 
-def ribbed(sh, ribs=9, high=.0042):
+def tabled(at, lo=-.12, hi=1.12, n=(240, 1000)):
+    """A sheet's face read off a fine table: the dense twin asks for it a hundred million times."""
+    from scipy.interpolate import RectBivariateSpline
+    s, t = (np.linspace(lo, hi, m) for m in n)
+    f = [RectBivariateSpline(s, t, x, kx=3, ky=3) for x in np.moveaxis(at(s[:, None], t[None]), -1, 0)]
+
+    def read(a, b):
+        a, b = np.broadcast_arrays(np.asarray(a, float), np.asarray(b, float))
+        return np.stack([g.ev(a, b) for g in f], -1)
+    return read
+
+
+def ribbed(sh, dense=False, ribs=9, high=.0042):
     """A lower plate with round ridges running down it, strongest at its edge."""
     u = np.linspace(0, 1, 400)
     run = np.r_[0, np.cumsum(np.linalg.norm(np.diff(sh.at(.85 + 0 * u, u), axis=0), axis=1))]
@@ -74,7 +89,7 @@ def ribbed(sh, ribs=9, high=.0042):
         s, t = np.broadcast_arrays(np.asarray(s, float), np.asarray(t, float))
         c = np.abs(np.sin(np.pi * ribs * np.interp(t, u, run))) ** .75
         return p + n * (high * (c - .3) * smooth(s, sh.lap * .8, 1) * smooth(np.minimum(t, 1 - t), .0, .05))[..., None]
-    q = k.Sheet(at)
+    q = k.Sheet(tabled(at) if dense else at)
     q.lap, q.cols = sh.lap, np.interp(np.linspace(0, 1, 4 * ribs + 1), run, u)
     return q
 
@@ -129,7 +144,7 @@ def metal(dense):
     out.append(rigid(stud("dome_knob", p + n * .003, n, dense, .017), PLATES[0]))
     out[-1].mat = BRIGHT
     for i, sh in enumerate(FORM.plates):
-        sh = ribbed(sh)
+        sh = ribbed(sh, dense)
         one(f"plate_{i + 1}", sh, np.array([0, sh.lap, .62, 1.]), sh.cols, np.array([0, 1.]), ("back", "bottom", "front"), PLATES[i + 1], (sh.lap * .75, 1))
         if not dense:
             for p in out[-2:]:

@@ -98,7 +98,10 @@ def shell():
     j, e = body().rest["upperarm_l"], body().rest["lowerarm_l"]
     on = lambda p: (np.c_[np.abs(p[:, 0]), p[:, 1:]] - j) @ (e - j) / np.linalg.norm(e - j)
     under = below_bracer()
-    return s.fold(lambda p: -.0175 * smooth(np.abs(p[:, 0]), .20, .24) * smooth(on(p), .176, .148) - under(p))
+    # before the shoulder joint too: it swells there when the arm swings back, and came through the dome
+    front = lambda p: smooth(np.abs(p[:, 0]), .158, .182) * smooth(np.abs(p[:, 0]), .245, .215) * smooth(p[:, 1], .055, .020) * smooth(p[:, 2], 1.29, 1.33) * smooth(p[:, 2], 1.475, 1.44)
+    plates = lambda p: smooth(np.abs(p[:, 0]), .20, .24) * smooth(on(p), .176, .148)
+    return s.fold(lambda p: -np.maximum(.0175 * plates(p), .0110 * front(p)) - under(p))
 
 
 def below_bracer():
@@ -127,7 +130,7 @@ def parts(dense, b):
     out = [s.dense("coat", NAVY, tunic.relief(b), 4) if dense else s.part("coat", NAVY)]
     if not dense:                                                # on the trunk it goes with the mail over it, at the wrist with the bracer
         p = out[0]
-        g, w = smooth(np.abs(p.v[:, 0]), .200, .165), trunk_ride(p.v)
+        g, w = smooth(np.abs(p.v[:, 0]), .200, .165), upper_ride(p.v)
         p.carry = {n: p.carry.get(n, 0) * (1 - g) + g * w.get(n, 0) for n in set(w) | set(p.carry)}
         for s_ in "lr":
             held(p, {f"lowerarm_{s_}": 1.}, lambda q: smooth(tunic.along(b)(q), .000, .035) * (q[:, 0] * (1 if s_ == "l" else -1) > .2))

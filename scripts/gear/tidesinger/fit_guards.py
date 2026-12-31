@@ -1,6 +1,6 @@
 """How the dome and its two plates follow the arm (follow.json, ADR 0208): the shares of the arm's swing each takes and the
 place each turns about, so that over every clip a Tidesinger plays the dome's flange stays out of the chest, each plate stays under
-the one above without a gap, and the sleeve stays under the last.
+the one above without a gap, and the sleeve stays under the last. The staff on her back keeps its place, so the dome also has to stay off it.
 
     python tidesinger/fit_guards.py WORK_ROOT [--write]        (numpy, scipy)
 
@@ -59,7 +59,8 @@ def rms(x):
 
 
 TERMS = ("plate 1 through the dome", "plate 2 through plate 1", "plate 2 through the dome", "sleeve through plate 2", "sleeve through plate 1", "chest over the dome", "chest over plate 1",
-         "gap dome to plate 1", "gap plate 1 to plate 2", "dome off the shoulder", "strap through plate 2", "strap through plate 1", "plate 2 off the arm", "dome's rim off plate 1", "plate 1's rim off plate 2")
+         "gap dome to plate 1", "gap plate 1 to plate 2", "dome off the shoulder", "strap through plate 2", "strap through plate 1", "plate 2 off the arm", "dome's rim off plate 1", "plate 1's rim off plate 2", "coat through the dome", "dome into the staff on her back")
+STOWED = ("Move", "Strafe", "Idle", "Jump", "Fall")          # the clips in which the staff hangs on her back, past her right shoulder
 
 
 def main(root):
@@ -72,7 +73,7 @@ def main(root):
     up = kit.nodes[kit.above[kit.at["upperarm_l"]]]["name"], kit.nodes[kit.above[kit.at["upperarm_r"]]]["name"]
     rest = kit.rest_world()
     cloth = []
-    for piece, parts, box in (("seacoat", ("coat",), lambda v: (v[:, 0] > .19) & (v[:, 0] < .335) & (v[:, 2] > 1.24)),
+    for piece, parts, box in (("seacoat", ("coat",), lambda v: (v[:, 0] > .13) & (v[:, 0] < .335) & (v[:, 2] > 1.24)),
                               ("mailcoat", ("mail", "armhole", "neckline"), lambda v: (v[:, 0] > .03) & (v[:, 2] > 1.26)),
                               ("shellguards", ("arm_strap",), lambda v: v[:, 0] > 0)):
         d = np.load(f"{root}/{piece}/low.npz")
@@ -81,6 +82,16 @@ def main(root):
         flip = cKDTree(d["v"] * [-1, 1, 1]).query(d["v"][k])
         ok = flip[0] < .003
         cloth.append((d, k[ok], flip[1][ok]))
+    d = np.load(f"{root}/staff_back/low.npz")
+    tri = d["v"][d["f"]] @ R3.T
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    n /= np.maximum(np.linalg.norm(n, axis=1), 1e-12)[:, None]
+    u = np.array([(a, b, 4 - a - b) for a in range(5) for b in range(5 - a)]) / 4
+    pole, face_of = np.einsum("ka,faj->fkj", u, tri).reshape(-1, 3), np.repeat(n, len(u), 0)
+    k = (pole[:, 1] > 1.25) & (pole[:, 1] < 1.68)
+    pole, face_of = pole[k], face_of[k]
+    pole_at = cKDTree(pole)
+    hung = str(d["joints"][0])
     poses, told = [], []
     for c in kit.clips:
         if c.endswith("_Upper"):
@@ -97,7 +108,8 @@ def main(root):
                     w = d["carry"][i] / d["carry"][i].sum(1, keepdims=True)
                     q = np.einsum("vk,kij,vj->vi", w, np.stack([(back @ M[str(j)])[:3] for j in d["joints"]]), np.c_[d["v"][i] @ R3.T, np.ones(len(i))])
                     pts.append(q @ FLIP if s else q)
-                poses.append((x * [1, -1, -1] if s else x, pts)); told.append((c, round(float(t), 2), side))
+                staff = np.linalg.inv(back @ M[hung])[:3] if s and any(n in c for n in STOWED) else None
+                poses.append((x * [1, -1, -1] if s else x, pts, staff)); told.append((c, round(float(t), 2), side))
     print(len(poses), "arms posed")
     rest_pts = [d["v"][a] @ R3.T for d, a, _ in cloth]
     base = over(rest_pts[1], F[0], .003, True)
@@ -117,15 +129,25 @@ def main(root):
     down = F[0][0][(F[0][4] < .10) & (F[0][5] > .3) & (F[0][5] < .7)]    # the dome's neck side
     low = F[2][0][(F[2][4] > .9) & (F[2][5] > .2) & (F[2][5] < .8)]      # the last plate's edge
     stand = cKDTree(rest_pts[0]).query(low)[0].mean()
+    shell = F[0][0][(F[0][5] < .5) if F[0][0][F[0][5] < .3][:, 2].mean() < F[0][0][F[0][5] > .7][:, 2].mean() else (F[0][5] > .5)]     # its rear half
+
+    def into(p, staff):
+        """How far the dome comes nearer the staff than a finger's breadth."""
+        p = p @ staff[:, :3].T + staff[:, 3]
+        d, i = pole_at.query(p)
+        h = ((p - pole[i]) * face_of[i]).sum(1)
+        return np.clip(.010 - np.where(h < 0, -d, d), 0, .04).max()
     order = np.argsort([np.linalg.norm(p[0]) for p in poses])
-    some = [poses[i] for i in order[::4]]
-    often = np.array([1.5 if any(n in told[i][0] for n in ("Move", "Strafe", "Idle")) else .8 for i in order[::4]])[:, None]
+    past = [i for i in order if poses[i][2] is not None and ("Move" in told[i][0] or "Strafe" in told[i][0])]      # the arm back, past the staff
+    order = np.r_[order[::4], np.setdiff1d(past, order[::4])].astype(int)
+    some = [poses[i] for i in order]
+    often = np.array([2. if any(n in told[i][0] for n in ("Move", "Strafe", "Idle")) else .8 for i in order])[:, None]
     x0 = np.array([[*by[n]["gains"], *(np.array(by[n]["pivot"]) - home) * 10] for n in NAMES]).ravel()
 
     def rows(x, poses):
         x = x.reshape(3, 9)
         out = []
-        for swing, (sleeve, chest, strap) in poses:
+        for swing, (sleeve, chest, strap), staff in poses:
             T = [turned(shared(swing, x[i, :6], WHOLE[i])) for i in range(3)]
             P = home + x[:, 6:] / 10
             to = lambda p, i: (p - P[i]) @ T[i] + P[i]                     # into a plate's own rest
@@ -137,9 +159,9 @@ def main(root):
                         rms(over(to(chest, 0), F[0], .003, True)), rms(over(to(chest, 1), F[1], .003, True)), rms(bare(to(slid(top[1], over_[1], 1), 0), F[0])), rms(bare(to(slid(top[2], over_[2], 2), 1), F[1])),
                         np.clip(np.linalg.norm(near - down, axis=1).mean() - .035, 0, None),
                         rms(over(to(strap, 2), F[2], .001)), rms(over(to(strap, 1), F[1], .001)), np.clip(cKDTree(sleeve).query(place(low, 2))[0].mean() - stand - .012, 0, None),
-                        rms(lifted(place(rim[0], 0), slid(all_[1], full_[1], 1), 1)), rms(lifted(slid(rim[1], edge_[1], 1), slid(all_[2], full_[2], 2), 2))])
+                        rms(lifted(place(rim[0], 0), slid(all_[1], full_[1], 1), 1)), rms(lifted(slid(rim[1], edge_[1], 1), slid(all_[2], full_[2], 2), 2)), rms(over(to(sleeve, 0), F[0], .003, True)), 0 if staff is None else into(place(shell, 0) @ FLIP, staff)])
         return np.array(out)
-    weigh = np.array([1.2, 1.2, 1, 1.2, 1, 1.6, 1, .8, .8, .5, 1.2, 1, .8, 1., 1.])
+    weigh = np.array([1.2, 1.2, 1, 1.2, 1, 1.6, 1, .8, .8, .5, 1.2, 1, .8, 1., 1., 1.6, 1.6])
 
     def score(x):
         q = x.reshape(3, 9)

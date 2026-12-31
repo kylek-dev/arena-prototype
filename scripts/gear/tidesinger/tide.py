@@ -52,10 +52,17 @@ def drape(p, top=1.030, full=.930, middle=False):
     return out
 
 
+def upper_ride(p):
+    """The trunk's motion, and round the neck's root the skin's own: coat, mail and collar must agree there."""
+    t, s = trunk_ride(p), body().carry(p, ["Body_Neck", "Body_Chest", "Body_Shoulders"], near=60, keep=4)
+    g = smooth(p[..., 2], 1.455, 1.490)
+    return {n: t.get(n, 0) * (1 - g) + s.get(n, 0) * g for n in set(t) | set(s)}
+
+
 def robed(part, middle=False):
     """A part of mail or skirt, over its whole height."""
     p = part.v
-    hi, lo = trunk_ride(p), drape(p, middle=middle)
+    hi, lo = upper_ride(p), drape(p, middle=middle)
     x = smooth(p[:, 2], 1.06, 1.08)
     part.carry = {n: hi.get(n, 0) * x + lo.get(n, 0) * (1 - x) for n in set(hi) | set(lo)}
     part.carry = {n: w for n, w in part.carry.items() if np.max(w) > .004}
