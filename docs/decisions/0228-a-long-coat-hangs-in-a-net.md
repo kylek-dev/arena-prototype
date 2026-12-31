@@ -20,12 +20,14 @@ Tried first, with no new code: the coat weighted to pelvis, thighs and calves. A
 - **The belt is one even strap.** It lies on her waist drawn in to a band of nearly one width (`waist` in base.py), and shirt, trousers and coat give way under it (`girded`).
 - **It is told by the file.** The piece's root says `drape` (the points at rest, the balls and their bones), its joints say `sway` (column and row). Any other long garment can use it without new client code. Pieces that do not say so are untouched.
 - **The same arithmetic twice**: `crates/arena-client/src/worn_gear/drape.rs` for the game, `scripts/gear/necromancer/drape.py` for pictures and checks. A change to one goes into the other.
-- **Trousers under the coat's hips are not drawn** while the coat is worn; they come back when the chest slot is hidden.
+- **Trousers under the coat's hips are not drawn** in front and at the sides while the coat is worn; they come back when the chest slot is hidden. The seat is drawn: the back slit opens to right under the belt at a kick, and without it one saw through the body (found in a film of running ahead and to a side).
+- **Long hair goes inside the collar** (`tuck`, the shag cut's tips), and **a weapon on the back stands off the coat** (`behind`: 26 mm on the woman, 31 mm on the man).
+- **The man's is carried over** (`necromancer/carry_over.py`): what hangs is fitted height by height to how wide and deep he is, the net's points by the same map; plates and buckle keep their form. His shoulder plates lie 3 to 11 mm further off, for his arm is thicker raised than at rest. Net, rules and textures are the same.
 - It is presentation only. The simulation and the server know nothing of it.
 
 ## What was measured
 
-On the rough, unbaked set, human female.
+On the human female; the rough, unbaked set where nothing else is said.
 
 - **Cuts**: worn trousers, boots and shin plates against the coat, 30 moments a second. None in standing, the long cast, left strafe, fall and the heavy attack's charge and release. A few edges in 4 of 28 moments of the run (front of the hip, under the cloth), 1 of 28 of backpedal and of right strafe, 1 of 26 of the attack. 2 of 40 in the crouch before a jump, 9 of 38 in the landing.
 - **The hem**, share of moments in which any of its columns stands more than 60 degrees from hanging straight down, and the steepest: run 20 % and 77 degrees, backpedal 7 % and 65, left strafe 20 % and 84, right strafe 29 % and 76, attack 4 %, landing 13 % and 118. An earlier version of this record said 7 % and 75 degrees for the run. That was wrong: it was measured before the halves were held together behind, and the version it described stood at 36 % and 162 degrees.
@@ -33,7 +35,13 @@ On the rough, unbaked set, human female.
 - **Browser**: four fighters in view, 1920x1080, no frame cap, the median frame against the same fighters in the Gladiator's set: WebGPU 3.8 against 3.5 ms, WebGL2 3.7 to 3.9 against 3.5 ms. Runs of the same page differ by about as much. The rough set has no baked textures yet.
 - The coat is one skinned mesh of 13,900 triangles and 76 joints, within WebGL2's 256.
 
+- **The man**, same measure of the hem: run 38 % and 140 degrees, backpedal 21 % and 82, left strafe 89 % and 79, right strafe 86 % and 82, landing 39 % and 136. His strafe is a wide side step: the coat lies over the spread legs. Looked at in stills and films, it reads as cloth. Trousers and boots cut it in 8 of 28 moments of run and left strafe, 11 of 28 of the right one, 26 of 38 of the landing, nearly all under the cloth at the hip.
+- **Gate** (`scripts/gear/gate.py`, 6 moments a second, blends between moves on the woman): passes for both bodies. 32 places on her and 30 on him cut deeper than 6 mm; each was looked at and is listed with its reason in `necromancer/reviewed.json`.
+- **Films** of the native client: both bodies running, in a strafe, ahead and to a side, and jumping; the woman also backpedaling, back and to a side, and casting. Starting to run, landing and coming to rest show no jump of the cloth.
+
 ## Known faults
 
-- In the deepest squat of a landing the coat touches the trousers at the groin.
-- Not measured: the change from one clip to another, running diagonally, a full three against three.
+- **The scythe in the hand goes through the skirt** at the right side, with the lower end of its shaft, standing and in most gaits. Fifteen other angles and a grip up to 35 cm lower do not keep it out, and cloth that gives way to the shaft made the hem swing wildly. Changing it means changing how the scythe is held. In the heavy attack the shaft also brushes the circlet, and in the right strafe her boot kicks the shaft on her back, as it does without armor.
+- In the deepest squat of a landing the thigh cuts the coat at the hip, black in black; the coat spreads beside the raised knee and a hand goes through it, for about a third of a second.
+- A kicked leg flings the rear corner of one half out level for a few frames a stride; seen from its edge it looks like a ribbon.
+- Not measured: a full three against three, turning on the spot at the mouse's speed.

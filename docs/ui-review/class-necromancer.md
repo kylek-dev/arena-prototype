@@ -1,5 +1,10 @@
 # UI review: Necromancer
 
+2026-12-31: **pending human review.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 164). The user accepted its shape from pictures ("good"); not yet seen by them: the materials, how the coat moves in the game, the male, the icons.
+
+- **The scythe in her hand** goes through the right side of the skirt with the lower end of its shaft, standing and in most gaits. Leave it, or change how the scythe is held (for every set)?
+- **The deep landing squat:** the coat spreads beside the raised knee for about a third of a second, and a hand goes through it.
+
 2026-12-14: **pending human review (Lane B).** The Necromancer's spell looks, its Ghouls' looks and its clips ([ADR 0127](../decisions/0127-class-weapons-swings-tints-and-clips.md), its Necromancer section; Phase 3 Necromancer step e; every look proposed, palette colours only, no browns, no lights). Each of its 21 abilities draws a look of its own, and the Ghoul has a claw, a rising and eyes of its own (`assets/data/visuals.toml`, the Necromancer section and `[units.ghoul]`). Where to see it: the Necromancer is playable, so pick **Necromancer** in the Play window's Class tab and queue or start a custom lobby against bots, or on a `--dev` world server `POST /dev/match?team_size=1&classes=necromancer,sunwarden` (`team_size=2&classes=necromancer,sunwarden,necromancer,sunwarden` for Grave Wardens on an ally, Choir and Gravemire on several enemies). Bots play the whole kit (ADR 0126), so watching a bot Necromancer shows every look. What to check, in both the WebGPU and WebGL2 builds:
 
 - **Palette.** Shadow arts are bone over grave violet (greyer than the Nightblade's violet smoke), Necromancy soul-light teal, Rend the Ward pale gold. Does the Necromancer read as one class, and apart from the Nightblade? The kit's icon briefs say violet souls: is teal for the Souls and Ghouls right, or should it all be violet?

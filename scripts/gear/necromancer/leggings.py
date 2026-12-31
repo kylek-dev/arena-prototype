@@ -20,9 +20,10 @@ def shell():
 
 
 def under_coat(p):
-    """What the coat hides in every pose: hips and seat, all but what its openings show, the one behind too when a leg is kicked up."""
+    """What the coat hides in every pose: hips and seat, all but what its openings show, the one behind too when a leg is kicked up:
+    there it opens to right under the belt, and without the seat one would see through her."""
     a = np.abs(angle(p))
-    return (p[:, 2] > 1.02) | (p[:, 2] > .885) & (a > np.interp(p[:, 2], [.885, .93, .97, 1.02], [1.1, .9, .85, .6])) & ((a < 2.1) | (p[:, 2] > .975))
+    return (p[:, 2] > np.where(a < 1.7, 1.02, 1.052)) | (p[:, 2] > .885) & (a > np.interp(p[:, 2], [.885, .93, .97, 1.02], [1.1, .9, .85, .6])) & (a < np.where(p[:, 2] > .975, 1.7, 2.1))
 
 
 def parts(dense, b):
