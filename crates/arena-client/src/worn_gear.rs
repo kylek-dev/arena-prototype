@@ -1334,10 +1334,12 @@ mod tests {
                 }
                 // The Gladiator's seven plates and six strips; the Nightblade's
                 // four plates, which the shirt and the jacket under them bring
-                // too: cloth under a plate goes along with it.
+                // too: cloth under a plate goes along with it. The Tidesinger's
+                // six plates, again in the sleeves, and the coat's seven panels.
                 let moving = match set {
                     "gladiator" => 13,
                     "nightblade" => 12,
+                    "tidesinger" => 19,
                     _ => 23,
                 };
                 assert_eq!(own, moving, "{set} on {kit}");
