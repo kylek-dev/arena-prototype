@@ -108,10 +108,11 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 3] = [
+const SETS: [(&str, &[&str]); 4] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
     ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
+    ("necromancer", &["meshy-human-female"]),
 ];
 
 /// One piece of a set.
@@ -1330,6 +1331,7 @@ mod tests {
                 let moving = match set {
                     "gladiator" => 13,
                     "nightblade" => 12,
+                    "necromancer" => 64,
                     _ => 23,
                 };
                 assert_eq!(own, moving, "{set} on {kit}");
