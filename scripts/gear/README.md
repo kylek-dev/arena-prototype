@@ -32,10 +32,16 @@ layout differs.
 | `gladiator/` | The Gladiator's starting set: a script a piece, `build.py` (meshes), `carry_over.py` (the other bodies), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). `views.py` and `make.sh` (pictures). |
 | `nightblade/` | The Nightblade's starting set, Hushed Hide, sewn with the same tools: `leather.py` (panels, flat bindings, straps on any surface), a script a piece, `make_set.py` (meshes), `paint_hide.py` and `tone.json` (its own materials), `pictures.py` and `daggers.py` (pictures, with her daggers), `check_clips.py` (what shows through what over whole clips), `cover.py` (cloth no clip ever shows, run after `make_set.py`), `fit_follow.py` (how far the plates turn, and where the lower ones do), `reviewed.json` (places the gate names that are right as they are), `ship.py` (the game's files). |
 | `sunwarden/` | The Sunwarden's starting set, Ashen Penitent: a script a piece, `brow.py` (the brow band, made on each body's own head, and how it presses the hair: `bind`), `rings.py` (mail as rings laid in real space, for the bake), `reliefs.py` (folds, seams, hammer marks), `make_set.py` (meshes), `paint_ash.py` and `tone.json` (its materials), `cover.py` (faces no clip shows; run after `make_set.py`), `carry_over.py` (the man's body; lifts cloth off his fuller arm and shin), `pictures.py` (`--hammer`, `--male`, `--without PIECE`), `reviewed.json`, `ship.py`. |
+| `necromancer/` | The Necromancer's starting set, Gravekeeper, the first of cloth: a script a piece, `drape.py` (the net the long coat hangs in; the game's own is `worn_gear/drape.rs`, keep the two alike), `wear.py` (folds, seams, old bone), `make_set.py`, `paint_grave.py` and `tone.json` (its materials), `pictures.py`, `ship.py`, `carry_over.py` (the man's). Its followers are measured on the body: `ship.py` reads WORK_ROOT/`follow.json`. |
+| `tidesinger/` | The Tidesinger's starting set, Tidewarden, made with the Sunwarden's tools (`tide.py` finds them): a script a piece, `shellguards.py` (the ridged shells), `rings.py`, `paint_tide.py` and `tone.json` (its materials), `fit_guards.py` (how far each plate turns and about which place), `fit_hang.py` (how the coat's panels go with the legs), `clash.py` (what an eye in front or behind sees come through, over whole clips), `check_clips.py`, `cover.py` (the coat well inside the mail; run after `make_set.py`), `carry_over.py` (the man's body), `staff.py` (her staff on the back, for pictures and fits), `pictures.py` (`--staff`), `played.py`, `reviewed.json`, `ship.py`. |
 | `bodywrap.py`, `forge.py`, `marks.py` | Shapes laid round a body and what they ride; charts and files for the bake; dents, stitches and buckled straps. |
 | `bake.py`, `paint.py` | Carry the dense twin's surface onto the game mesh; paint the materials in real space. |
 | `export.py` | Writes a GLB the game wears: its followers, what it hides, and which faces show beside which slots. `gladiator/ship.py` calls it. |
+| `retell.py` | Writes anew what a shipped head piece tells the game about the hair (`TELLS`), without its mesh or textures. |
 | `gate_worn.py` | What `gate.py` runs for `--slot set` (a folder with a set) and for the shoulder slots: the shipped files, moved as the game moves them. |
+| `on_hands.py` | A glove from one hand onto another of the same mesh, each finger on its own: another body's (`carry_over.py`), or the same body's when its hands changed shape. |
+| `refit_gloves.py` | Takes a finished set's gloves along when the hands they were made on change shape: `refit_gloves.py SET MODULE WORK_ROOT KITS_BEFORE`, then `ship.py --no-textures`. |
+| `check_fingers.py` | How far neighboring fingers are apart, bare and in a set's gloves, at rest, over every clip and in every weapon's hold. |
 | `kitpose.py` | A kit body in any frame of any clip, in numpy, as the game poses it. |
 | `shoot.py` | Pictures of a piece, alone or on a body. |
 | `meshy_low.py`, `meshy_place.py` | A generated model brought to the same budget and place, for comparison. |
@@ -57,6 +63,7 @@ look at each place it names (`NEW` in its output). Mend what a player can see; w
 clips the class has no ability for, with the reason; the gate prints that it left them out. `opened` allows a piece a number of
 open edges, with the reason: where hidden faces were taken away on purpose. `inside_mm` says how far inside
 the cover's edge the two layers cut each other: a small number is a hem, a large one a hole in the middle of a plate.
+A glove that hides the hands must have each finger on the body's same finger; one carried over by the nearest skin does not.
 Weight cloth under a stiff piece to that piece's joint, as `under` in `nightblade/mantle.py` does, rather than fit shares
 until it stays below.
 

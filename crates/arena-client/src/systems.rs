@@ -219,7 +219,7 @@ fn poses() -> Systems {
             (shoulders::find, shoulders::follow).chain(),
             // Long weapons stand up in the hand of the whole pose.
             staff_carry::steady,
-            (worn_gear::follow, worn_gear::hang),
+            (worn_gear::follow, worn_gear::hang, worn_gear::sway),
         )
             .chain(),
         (face::find, face::express).chain(),

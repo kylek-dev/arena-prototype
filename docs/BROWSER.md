@@ -28,9 +28,9 @@ What a person tries in the browser, by topic. **A new one goes at the end of its
 | Windows, menus, settings | [scenarios/windows.md](scenarios/windows.md) | 20–22, 24, 32–33, 40, 76, 119, 122–125, 128–129, 134, 143 |
 | Accounts, friends, chat, parties, launcher | [scenarios/online.md](scenarios/online.md) | 14–16, 18–19, 23, 25, 27–28, 31, 36, 151 |
 | Match history, ranked, rewards, stat points | [scenarios/progression.md](scenarios/progression.md) | 72–75, 106 |
-| Bodies, hair, skins, movement | [scenarios/characters.md](scenarios/characters.md) | 87–88, 97–98, 100, 109–112, 114–118, 121, 130–132, 149, 156 |
+| Bodies, hair, skins, movement | [scenarios/characters.md](scenarios/characters.md) | 87–88, 97–98, 100, 109–112, 114–118, 121, 130–132, 149, 156, 166–167 |
 | Infusions | [scenarios/infusions.md](scenarios/infusions.md) | 120, 127, 138, 144, 152 |
-| The hub | [scenarios/hub.md](scenarios/hub.md) | 29–30, 35, 51–71, 84, 101–102, 107–108, 113, 135, 137 |
+| The hub | [scenarios/hub.md](scenarios/hub.md) | 29–30, 35, 51–71, 84, 101–102, 107–108, 113, 135, 137, 163 |
 | Arena maps, map editor, Proving Ground | [scenarios/maps.md](scenarios/maps.md) | 17, 26, 136, 147, 153 |
 | Sound | [scenarios/sound.md](scenarios/sound.md) | 89, 139–140 |
 | Riftcaller | [scenarios/class-riftcaller.md](scenarios/class-riftcaller.md) | 86, 90–92 |
@@ -38,5 +38,5 @@ What a person tries in the browser, by topic. **A new one goes at the end of its
 | Nightblade | [scenarios/class-nightblade.md](scenarios/class-nightblade.md) | 148 |
 | Gladiator | [scenarios/class-gladiator.md](scenarios/class-gladiator.md) | 154 |
 | Sunwarden | [scenarios/class-sunwarden.md](scenarios/class-sunwarden.md) | 155 |
-| Necromancer | [scenarios/class-necromancer.md](scenarios/class-necromancer.md) | 163 |
+| Necromancer | [scenarios/class-necromancer.md](scenarios/class-necromancer.md) | 164–165 |
 | Tidesinger | [scenarios/class-tidesinger.md](scenarios/class-tidesinger.md) | |

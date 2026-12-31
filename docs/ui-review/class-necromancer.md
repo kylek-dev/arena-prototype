@@ -1,5 +1,11 @@
 # UI review: Necromancer
 
+2026-12-31: **outfit accepted by the user, on the female and the male, once it was playable; which pieces they looked at in the game was not said.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 166). Not yet seen by the user: how the coat moves in the game, and the icons.
+
+- **The circlet under the hair:** the user picked this from pictures of a trial (version A). The finished one, shown before and after on each of the ten hairstyles: "headbands look good" (2026-12-31, from pictures). With the shag cut the fringe covers most of it; on the short crop the band lies over the hair.
+- The scythe in her hand goes through the right side of the skirt; decided on 2026-12-31: it stays so.
+- **The deep landing squat:** the coat spreads beside the raised knee for about a third of a second, and a hand goes through it.
+
 2026-12-31: **the Ghoul's body, accepted by the user in the game** ("might need to adjust animations in the future but its fine now") ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)). The model the user picked ("ghoul 1") stands where the plain body under a black cloth was. Seen by agents in films of the native renderer, and in a hidden Chrome with WebGPU and WebGL2 (the lab, two Ghouls raised, one clicked). From the normal camera:
 
 - **Does it move like a hungry corpse?** It climbs out hands first, runs head down with its arms low, stands bent and swaying, and claws right and left in turn, from above or from the side.

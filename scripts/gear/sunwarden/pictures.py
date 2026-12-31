@@ -23,7 +23,7 @@ if __name__ == "__main__":
     sys.argv = [x for x in sys.argv if x not in ("--hammer", "--male")]
     night.main()
     path = f"{sys.argv[1]}/{sys.argv[3]}.json"
-    if sys.argv[2] == "job":                                          # the brow band presses the hair, the collar holds one cut
+    if sys.argv[2] == "job":                                          # thin hair goes under the brow band, the collar holds one cut
         import brow
         job = json.load(open(path))
         for s in job["shots"]:

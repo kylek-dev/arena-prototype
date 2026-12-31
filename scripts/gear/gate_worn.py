@@ -14,6 +14,8 @@ import kitpose
 from kitpose import G2B, KIT_ID, Kit, accessor, read_glb
 
 PREFIX = "gear:"
+FINGERS = "thumb", "index", "middle", "ring", "pinky"
+OFF_FINGER = .0045        # how far nearly all of a glove's finger may stand off the finger in it
 
 
 class Worn:
@@ -35,6 +37,7 @@ class Worn:
         self.w /= self.w.sum(1, keepdims=True)
         skin = doc["skins"][0]
         self.names, self.followers = [], []
+        self.drape = next((n["extras"]["drape"]["points"] for n in doc["nodes"] if "drape" in (n.get("extras") or {})), None)     # a long coat's net
         self.bind = accessor(doc, blob, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
         for j, b in zip(skin["joints"], self.bind):
             n = doc["nodes"][j]
@@ -82,6 +85,14 @@ def image_size(jpeg):
         if 0xC0 <= kind <= 0xC3:
             return int.from_bytes(jpeg[i + 7:i + 9], "big"), int.from_bytes(jpeg[i + 5:i + 7], "big")
         i += 2 + n
+
+
+def drape():
+    """The long coat's net (necromancer/drape.py), for the sets that have one."""
+    if (home := os.path.join(os.path.dirname(os.path.abspath(__file__)), "necromancer")) not in sys.path:
+        sys.path.append(home)
+    import drape
+    return drape
 
 
 tree = lambda v, t: BVHTree.FromPolygons(v.tolist(), t.tolist())
@@ -167,6 +178,24 @@ def places(found, reviewed):
     return sorted(out, key=lambda o: -o["deepest_mm"])
 
 
+def fingers(check, body, kit, g):
+    """Every finger of a closed glove lies on its own finger of the body at rest: a glove carried over from another body
+    by the nearest skin mixes neighbors, which no crossing shows. A glove is closed when it hides the hands."""
+    M = kit.skinning(kit.local(), g.followers)
+    v, skin, t = g.at(M), kit.posed("Body_Hands", M)[0], kit.mesh("Body_Hands")[1]
+    j, w = kit.mesh("Body_Hands")[2:4]
+    rides = lambda names, j, w: np.array(names)[j[np.arange(len(j)), w.argmax(1)]]
+    ours, own, far = rides(g.names, g.j, g.w), rides(kit.joints, j, w), {}
+    for finger in FINGERS:
+        for s in "lr":
+            joints = [f"{finger}_02_{s}", f"{finger}_03_{s}"]
+            points, on = v[np.isin(ours, joints)], np.isin(own, joints)
+            bare = tree(skin, t[on[t].all(1)])
+            far[f"{finger}_{s}"] = float(np.quantile([bare.find_nearest(p.tolist())[3] for p in points], .95)) if len(points) else math.inf
+    bad = {n: round(d * 1000, 1) for n, d in far.items() if d > OFF_FINGER}
+    check(f"{body} hands: each finger on its own", not bad, f"at most {max(far.values()) * 1000:.1f} mm off, allowed {OFF_FINGER * 1000:.1f}" + (f": {bad}" if bad else ""))
+
+
 def whole_set(a, budget):
     """A whole set on each body: every file by itself, then, over every clip, what comes out through a layer that covers
     it at rest: the body's skin, or a piece through the piece over it."""
@@ -186,17 +215,28 @@ def whole_set(a, budget):
         r = report["bodies"][body] = {}
         for s, g in worn.items():
             surface(check, f"{body} {s}", g, a, r.setdefault(s, {}), reviewed.get("opened", {}).get(s))
+        if "Body_Hands" in worn["hands"].hides:
+            fingers(check, body, kit, worn["hands"])
         drawn = sum(len(g.shown(SET)) for g in worn.values())
         check(f"{body}: triangles", drawn <= budget, f"{drawn} seen of {sum(len(g.t) for g in worn.values())}, budget {budget}")
         hides = {h.partition(" with:")[0] for g in worn.values() for h in g.hides}     # every slot is seen here
         skin = [n for n in kitpose.REGIONS if n not in hides]
         follow = [f for g in worn.values() for f in g.followers]
 
+        nets = [g.drape for g in worn.values() if g.drape]
+
+        def moved(L, clip=None, time=0.):
+            """The joints now, those of a long coat's net too: it lives through the clip, or falls to rest in a moment between two."""
+            M = kit.skinning(L, follow)
+            for points in nets:
+                M.update(drape().at(kit, points, L, clip, time))
+            return M
+
         def pose(M):
             """Every layer's vertices now, the skin first."""
             return {**{n: kit.posed(n, M)[0] for n in skin}, **{s: g.at(M) for s, g in worn.items()}}
         faces = {**{n: kit.mesh(n)[1] for n in skin}, **{s: g.shown(SET) for s, g in worn.items()}}
-        rest = pose(kit.skinning(kit.local(), follow))
+        rest = pose(moved(kit.local()))
         trees = {s: tree(rest[s], faces[s]) for s in SET}
         links = {}                                   # (below, over, which loose part of it): the vertices below
         for n in rest:
@@ -229,7 +269,7 @@ def whole_set(a, budget):
         blends = [(f"{c} into {d}", round(t, 2), lambda c=c, t=t, d=d: kit.between(kit.local(c, t), kit.local(d, 0.), .5))
                   for c, t, d in kit.turning() if c in only and not d.startswith(tuple(skip))]
         for c, at, moment in moments + blends:
-            now = pose(kit.skinning(moment(), follow))
+            now = pose(moved(moment(), *((c, at) if c in kit.clips else ())))
             tested += 1
             cache, normals = {}, {}
             for (n, s, q), i in where.items():

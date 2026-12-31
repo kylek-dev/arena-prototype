@@ -82,6 +82,34 @@ const sets: Record<string, ArmorSet> = {
       feet: "Penitent Boots",
     },
   },
+  necromancer: {
+    kits: ["meshy-human-female", "meshy-human-male"],
+    names: {
+      head: "Gravekeeper Circlet",
+      shoulders: "Gravekeeper Shoulder Guards",
+      chest: "Gravekeeper Coat",
+      shirt: "Gravekeeper Shirt",
+      wrists: "Gravekeeper Bracers",
+      hands: "Gravekeeper Gloves",
+      waist: "Gravekeeper Belt",
+      legs: "Gravekeeper Leggings",
+      feet: "Gravekeeper Boots",
+    },
+  },
+  tidesinger: {
+    kits: ["meshy-human-female", "meshy-human-male"],
+    names: {
+      head: "Tidewarden Circlet",
+      shoulders: "Tidewarden Shoulder Guards",
+      chest: "Tidewarden Mail",
+      shirt: "Tidewarden Coat",
+      wrists: "Tidewarden Bracers",
+      hands: "Tidewarden Gloves",
+      waist: "Tidewarden Belt",
+      legs: "Tidewarden Leggings",
+      feet: "Tidewarden Boots",
+    },
+  },
 };
 
 export interface ArmorPiece {

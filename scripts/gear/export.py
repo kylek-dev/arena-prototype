@@ -82,7 +82,14 @@ def write(low, normals, kit, followers, path, textures, faces, hides, more=None)
             extra = dict(bones=[dict(bone=n, rest=[float(x) for x in kit.rest[n][1]], axis=[float(x) for x in kit.axis(n)], gain=g, past=o)
                                 for n, g, o in zip(f["hangs"], f["gains"], f["from"])], way=f["way"],
                          basis=[float(x) for x in quat(rest[up][:3, :3])], at=[float(x) for x in (np.linalg.inv(rest[up]) @ m)[:3, 3]])
+            if f.get("chained"):
+                extra["chained"] = True
             nodes.append(dict(name=PREFIX + j, translation=m[:3, 3].tolist(), extras=dict(hang=extra)))
+            binds.append(np.linalg.inv(m))
+        elif j in follow and "sway" in follow[j]:                          # a joint of a coat's skirt (necromancer/drape.py)
+            m = np.eye(4)
+            m[:3, 3] = follow[j]["pivot"]
+            nodes.append(dict(name=PREFIX + j, translation=m[:3, 3].tolist(), extras=dict(sway=follow[j]["sway"])))
             binds.append(np.linalg.inv(m))
         elif j in follow:
             f = follow[j]

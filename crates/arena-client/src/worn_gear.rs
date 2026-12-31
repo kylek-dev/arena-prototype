@@ -1,5 +1,5 @@
 //! Armor worn on a body: a development switch until armor is in the game
-//! (`?gear=gladiator`, `nightblade` or `sunwarden`, natively `ARENA_GEAR`; ADR 0208).
+//! (`?gear=gladiator`, `nightblade`, `sunwarden` or `tidesinger`, natively `ARENA_GEAR`; ADR 0208).
 //!
 //! A piece is a GLB for one kit, `gear/<set>/<kit>/<slot>.glb`
 //! (scripts/gear/export.py): skinned meshes whose joints are named
@@ -24,6 +24,9 @@ use bevy::{
 use serde::Deserialize;
 
 use crate::appearance::{Desired, KitInstance};
+
+mod drape;
+pub(crate) use drape::sway;
 
 /// Marks a piece's joints apart from the body's of the same name.
 const PREFIX: &str = "gear:";
@@ -105,10 +108,12 @@ impl FromIterator<Slot> for Slots {
 
 /// The sets there are, each with a piece for every slot, and the kits each
 /// is made for.
-const SETS: [(&str, &[&str]); 3] = [
+const SETS: [(&str, &[&str]); 5] = [
     ("gladiator", &["meshy-human-female", "meshy-human-male"]),
     ("nightblade", &["meshy-human-female"]),
     ("sunwarden", &["meshy-human-female", "meshy-human-male"]),
+    ("necromancer", &["meshy-human-female", "meshy-human-male"]),
+    ("tidesinger", &["meshy-human-female", "meshy-human-male"]),
 ];
 
 /// One piece of a set.
@@ -160,6 +165,8 @@ impl Wearing {
 struct Extras {
     follow: Option<Follow>,
     hang: Option<Hang>,
+    /// Its column and row in the piece's [`drape::Drape`].
+    sway: Option<[usize; 2]>,
 }
 
 /// What a piece's root tells: the body's parts it covers, by their nodes'
@@ -172,6 +179,7 @@ struct Covers {
     /// How far (m) what lies on the back stands off it over this piece.
     #[serde(default)]
     behind: f32,
+    drape: Option<drape::Drape>,
 }
 
 /// Hair a lowered hood holds (`tucked` in scripts/gear/kitpose.py), measured
@@ -188,8 +196,9 @@ pub(crate) struct Tuck {
     line: Vec<[f32; 2]>,
 }
 
-/// Hair a band round the head presses to it (`bound` in
-/// scripts/gear/kitpose.py), measured on the model at rest.
+/// Hair and a band round the head (`bound` in scripts/gear/kitpose.py),
+/// measured on the model at rest. Hair keeps its shape and falls over the
+/// band; only what is too thin to cover it is laid under it.
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 pub(crate) struct Bind {
     /// As in [`Covers::hides`].
@@ -197,7 +206,7 @@ pub(crate) struct Bind {
     /// The band's height, and how far ahead of the model's middle its own is.
     middle: [f32; 2],
     half: f32,
-    /// How thick (m) the hair may lie under it.
+    /// How thick (m) the hair is that lies under the band already.
     room: f32,
     /// How far out its inner face is, at its lower and its upper edge, from
     /// behind round the model's right side.
@@ -206,10 +215,15 @@ pub(crate) struct Bind {
     /// to `deep` (m) below it.
     skin: Vec<Vec<f32>>,
     deep: f32,
-    /// Hair tied over the band, which falls outside it from so far (m) off the
-    /// head on.
-    loose: Vec<(String, f32)>,
+    /// By hairstyle, the hair that is laid under it.
+    #[serde(default)]
+    thin: Vec<Thin>,
 }
+
+/// A hairstyle too thin to cover a band: its name, how much of it goes under
+/// the band, and how thick it is there, each as [`Bind::inner`] goes round.
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+struct Thin(String, Vec<f32>, Vec<f32>);
 
 /// What holds the hair of a fighter.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -239,6 +253,11 @@ struct Follow {
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 struct Hang {
     bones: [Pusher; 2],
+    /// The second limb is the first's own child, a shin under its thigh: it
+    /// pushes by where it stands, its thigh's swing and its own together, so a
+    /// knee drawn up does not throw the strip out behind.
+    #[serde(default)]
+    chained: bool,
     /// Round the model's x axis, which way it swings out.
     way: f32,
     /// As a [`Follow`]'s.
@@ -378,11 +397,16 @@ impl Pendulum {
 impl Hang {
     /// How far the limbs, at `now` in their parent, push it out.
     fn pushed(&self, now: [Quat; 2]) -> f32 {
-        let push = |(limb, now): (&Pusher, Quat)| {
-            let swing = self.basis * swing(limb.rest, now, limb.axis);
-            limb.gain * (self.way * swing.x - limb.past)
+        let swung = |i: usize| {
+            let limb = &self.bones[i];
+            self.way * (self.basis * swing(limb.rest, now[i], limb.axis)).x
         };
-        self.bones.iter().zip(now).map(push).fold(0.0, f32::max)
+        let (first, second) = (swung(0), swung(1));
+        let second = if self.chained { first + second } else { second };
+        let push = |limb: &Pusher, swing: f32| limb.gain * (swing - limb.past);
+        push(&self.bones[0], first)
+            .max(push(&self.bones[1], second))
+            .max(0.0)
     }
 
     fn rotation(&self, angle: f32) -> Quat {
@@ -515,6 +539,7 @@ pub(crate) fn fit(
         let mut state = Fit::On;
         // A piece's meshes share its joints.
         let mut own: HashMap<Entity, Entity> = HashMap::new();
+        let mut skirt: HashMap<[usize; 2], Entity> = HashMap::new();
         for mesh in meshes {
             let Ok(mut skin) = skins.get_mut(mesh) else {
                 continue;
@@ -530,6 +555,14 @@ pub(crate) fn fit(
                     .ok()
                     .and_then(|extras| serde_json::from_str::<Extras>(&extras.value).ok());
                 let on = match told {
+                    // In the model's own space, as the piece's root stands.
+                    Some(Extras {
+                        sway: Some(place), ..
+                    }) => {
+                        commands.entity(*joint).insert(ChildOf(root));
+                        skirt.insert(place, *joint);
+                        Some(*joint)
+                    }
                     None => name
                         .strip_prefix(PREFIX)
                         .and_then(|name| body.get(name).copied()),
@@ -552,6 +585,12 @@ pub(crate) fn fit(
             .filter_map(|entity| extras.get(entity).ok())
             .find_map(|extras| serde_json::from_str::<Covers>(&extras.value).ok())
             .unwrap_or_default();
+        if let Some(drape) = worn.covers.drape.take() {
+            match drape.on(worn.kit, &body, &skirt, &parents) {
+                Some(skirt) => _ = commands.entity(root).insert(skirt),
+                None => state = Fit::Failed,
+            }
+        }
         worn.state = state;
     }
 }
@@ -727,31 +766,35 @@ impl Tuck {
 }
 
 impl Bind {
-    /// Beside the band the hair stays flat for so far (m), since its triangles
-    /// are long; then it swells by so much a metre, and is as it was after
-    /// so far.
-    const FLAT: f32 = 0.012;
-    const SWELL: f32 = 0.5;
-    const BULGE: f32 = 0.055;
+    /// So far (m) over and under the band thin hair is laid down less and less.
+    const REACH: f32 = 0.03;
 
-    /// Where a point of the hair goes: under the band it lies inside it, and
-    /// swells out again above and below. What lay further out still does.
+    /// Where a point of the hair goes: it stays, or where the hair is thin it
+    /// goes inside the band, in its own order.
     fn place(&self, [x, y, z]: [f32; 3]) -> [f32; 3] {
-        let smooth = |share: f32| share * share * (3.0 - 2.0 * share);
+        let smooth = |share: f32| {
+            let share = share.clamp(0.0, 1.0);
+            share * share * (3.0 - 2.0 * share)
+        };
+        let Some(Thin(_, share, thick)) = self.thin.first() else {
+            return [x, y, z];
+        };
         let ([height, ahead], [low, top]) = (self.middle, &self.inner);
         let (up, depth) = (y - height, z - ahead);
-        let over = (up.abs() - self.half - Self::FLAT).max(0.0) / Self::BULGE;
-        let places = low.len().min(top.len());
+        let rows = [low, top, share, thick];
+        let places = rows.iter().map(|row| row.len()).min().unwrap_or(0);
         let far = x.hypot(depth);
-        if over >= 1.0 || places == 0 || far < 1e-6 {
+        if places == 0 || far < 1e-6 {
             return [x, y, z];
         }
         let turn = (x.atan2(depth) + std::f32::consts::PI) / std::f32::consts::TAU;
         let at = turn * places as f32;
         let (i, part) = (at as usize % places, at.fract());
-        let round = |edge: &[f32]| edge[i].lerp(edge[(i + 1) % places], part);
+        let round = |row: &[f32]| row[i].lerp(row[(i + 1) % places], part);
+        let [low, top, share, thick] = rows.map(|row| round(row));
         let lift = ((up + self.half) / (2.0 * self.half)).clamp(0.0, 1.0);
-        let mut foot = round(low).lerp(round(top), lift) - self.room;
+        let mut foot = low.lerp(top, lift) - self.room;
+        // Nor does it sink into the skull, which is wider under the band.
         let under = ((-up - self.half) / self.deep).clamp(0.0, 1.0);
         if under > 0.0 && self.skin.len() > 1 {
             let row = under * (self.skin.len() - 1) as f32;
@@ -759,19 +802,17 @@ impl Bind {
             let [skin, below] = [above, above + 1].map(|row| round(&self.skin[row]));
             foot = foot.max(skin.lerp(below, row - above as f32));
         }
-        let thick = far - foot;
-        if thick <= 0.0 {
+        let deep = far - foot;
+        // A tail over thin hair stays out.
+        let past = smooth((deep / thick.max(1e-4) - 1.25) / 0.75);
+        let beside = smooth((up.abs() - self.half) / Self::REACH);
+        let share = share * (1.0 - beside) * (1.0 - past);
+        // What lies within the band already stays where it is.
+        if deep <= self.room || share <= 0.0 {
             return [x, y, z];
         }
-        let room = self.room + Self::SWELL * over * Self::BULGE;
-        let held = room * (1.0 - (-thick / room).exp());
-        let free = self.loose.iter().map(|(_, far)| {
-            let past = (thick - 0.7 * far) / (0.6 * far);
-            smooth(past.clamp(0.0, 1.0))
-        });
-        let held = held.lerp(thick, free.fold(smooth(over), f32::max));
-        let share = (foot + held) / far;
-        [x * share, y, ahead + depth * share]
+        let far = (foot + (deep * (1.0 - share)).max(self.room)) / far;
+        [x * far, y, ahead + depth * far]
     }
 }
 
@@ -785,9 +826,11 @@ impl Hold {
                 .clone()
                 .filter(|by| covers(&by.what, name))
                 .map(|mut by| {
-                    by.loose.retain(|(what, _)| name.starts_with(what.as_str()));
+                    by.thin
+                        .retain(|Thin(what, ..)| name.starts_with(what.as_str()));
                     by
-                }),
+                })
+                .filter(|by| !by.thin.is_empty()),
         }
     }
 
@@ -828,7 +871,7 @@ impl Hold {
 /// A hair mesh, what holds it and its copy that is held.
 type TuckedCopy = (AssetId<Mesh>, Hold, Handle<Mesh>);
 
-/// Tucks the hair into a hood and under a band that are seen, and lets it out
+/// Tucks the hair into a hood, and thin hair under a band, that are seen, and lets it out
 /// again.
 pub(crate) fn tuck(
     mut commands: Commands,
@@ -1113,50 +1156,44 @@ mod tests {
         assert_eq!(app.world().get::<Dressed>(kit).unwrap().behind(), 0.0);
     }
 
+    /// The same points and places as in tests/unit/test_brow_band.py.
     #[test]
-    fn a_brow_band_presses_the_hair_under_it_and_lets_it_swell_beside_it() {
+    fn hair_keeps_its_shape_over_a_brow_band_and_only_thin_hair_goes_under() {
         let bind = Bind {
             what: "Hair_*".into(),
             middle: [1.72, -0.01],
             half: 0.01,
-            room: 0.005,
+            room: 0.004,
             inner: [vec![0.1; 8], vec![0.09; 8]],
             skin: vec![vec![0.095; 8], vec![0.1; 8]],
             deep: 0.05,
-            loose: vec![("Hair_HighTail".into(), 0.02)],
+            thin: vec![Thin("Hair_CloseCrop".into(), vec![0.6; 8], vec![0.01; 8])],
         };
         let far = |[x, _, z]: [f32; 3]| x.hypot(z + 0.01);
-        let tail = bind.clone();
-        let bind = Hold {
-            tuck: None,
-            bind: Some(bind),
-        }
-        .of("Hair_Waves.Hair")
-        .bind
-        .unwrap();
-        // Under the band the thickest hair lies inside it, in its own order.
-        let mut last = 0.0;
-        for out in [0.08, 0.095, 0.1, 0.12, 0.16] {
-            let now = far(bind.place([out, 1.72, -0.01]));
-            assert!(now > last && now < 0.095, "{out}: {now}");
-            last = now;
-        }
-        // Beside it the hair swells out, and further off it is as it was.
-        let beside = far(bind.place([0.0, 1.76, -0.14]));
-        assert!(beside > last && beside < 0.13);
-        assert_eq!(bind.place([0.0, 1.6, -0.14]), [0.0, 1.6, -0.14]);
-        assert_eq!(bind.place([0.05, 1.72, 0.0]), [0.05, 1.72, 0.0]);
-        // It never sinks into the skull, wider under the band.
-        assert!(far(bind.place([0.0, 1.695, -0.11])) > 0.0975);
-        // A tail tied over the band falls outside it.
-        assert!((far(tail.place([0.0, 1.72, -0.16])) - 0.15).abs() < 1e-5);
-        // Only what it names, and beside a hood that also holds the hair.
         let hold = Hold {
             tuck: None,
             bind: Some(bind),
         };
-        assert_eq!(hold.of("Hair_Waves.Hair"), hold);
+        // Thick hair is not touched, so no copy of it is made.
+        assert_eq!(hold.of("Hair_Waves.Hair"), Hold::default());
         assert_eq!(hold.of("Beard_Full"), Hold::default());
+        let thin = hold.of("Hair_CloseCrop.Hair").bind.unwrap();
+        for (point, out) in [
+            // Under the band it goes inside, in its own order.
+            ([0.093, 1.72, -0.01], 0.093),
+            ([0.099, 1.72, -0.01], 0.095),
+            ([0.103, 1.72, -0.01], 0.0958),
+            ([0.0, 1.745, -0.107], 0.0937),
+            // It never sinks into the skull, wider under the band.
+            ([0.0, 1.7, -0.114], 0.1004),
+            // Beside the band less and less, and a tail over it not at all.
+            ([0.0, 1.765, -0.112], 0.102),
+            ([0.0, 1.72, -0.131], 0.121),
+        ] {
+            let now = thin.place(point);
+            assert_eq!(now[1], point[1]);
+            assert!((far(now) - out).abs() < 1e-4, "{point:?}: {}", far(now));
+        }
     }
 
     #[test]
@@ -1200,6 +1237,7 @@ mod tests {
         };
         let strip = Hang {
             bones: [limb("thigh_l", 1.0, 0.1), limb("thigh_r", 0.5, 0.0)],
+            chained: false,
             way: -1.0,
             basis: Quat::IDENTITY,
             at: Vec3::ZERO,
@@ -1208,6 +1246,34 @@ mod tests {
         assert!((strip.pushed([turn(-0.9), turn(0.4)]) - 0.8).abs() < 1e-4);
         assert!((strip.pushed([turn(0.9), turn(-0.4)]) - 0.2).abs() < 1e-4);
         assert_eq!(strip.pushed([turn(0.9), turn(0.4)]), 0.0);
+    }
+
+    #[test]
+    fn a_shin_pushes_a_chained_strip_by_where_it_stands() {
+        let limb = |bone: &str| Pusher {
+            bone: bone.into(),
+            rest: Quat::IDENTITY,
+            axis: Vec3::NEG_Y,
+            gain: 1.0,
+            past: 0.5,
+        };
+        let strip = Hang {
+            bones: [limb("thigh_l"), limb("calf_l")],
+            chained: true,
+            way: 1.0,
+            basis: Quat::IDENTITY,
+            at: Vec3::ZERO,
+        };
+        let turn = Quat::from_rotation_x;
+        // The heel comes up behind; then the knee is drawn up with the shin
+        // hanging from it.
+        assert!((strip.pushed([turn(0.2), turn(1.3)]) - 1.0).abs() < 1e-4);
+        assert_eq!(strip.pushed([turn(-1.3), turn(1.3)]), 0.0);
+        let apart = Hang {
+            chained: false,
+            ..strip
+        };
+        assert!((apart.pushed([turn(-1.3), turn(1.3)]) - 0.8).abs() < 1e-4);
     }
 
     #[test]
@@ -1262,6 +1328,7 @@ mod tests {
                 let has = |name: &str| names(&body).iter().any(|own| covers(name, own));
                 let mut own = 0;
                 for slot in Slot::ALL {
+                    let mut sways: Vec<(usize, usize)> = Vec::new();
                     let gear = read(assets.join(format!("gear/{set}/{kit}/{}.glb", slot.id())));
                     let nodes = gear["nodes"].as_array().unwrap();
                     for joint in gear["skins"][0]["joints"].as_array().unwrap() {
@@ -1272,15 +1339,25 @@ mod tests {
                             continue;
                         }
                         let told: Extras = serde_json::from_value(node["extras"].clone()).unwrap();
-                        match (told.follow, told.hang) {
-                            (Some(follow), None) => assert!(has(&follow.bone)),
-                            (None, Some(hang)) => assert!(hang.bones.iter().all(|b| has(&b.bone))),
+                        match (told.follow, told.hang, told.sway) {
+                            (Some(follow), None, None) => assert!(has(&follow.bone)),
+                            (None, Some(hang), None) => {
+                                assert!(hang.bones.iter().all(|b| has(&b.bone)));
+                            }
+                            (None, None, Some([column, row])) => sways.push((column, row)),
                             other => panic!("{name}: {other:?}"),
                         }
                         own += 1;
                     }
                     let root = nodes.iter().find(|node| node["name"] == "gear").unwrap();
                     let covers: Covers = serde_json::from_value(root["extras"].clone()).unwrap();
+                    assert_eq!(covers.drape.is_some(), !sways.is_empty(), "{set} {slot:?}");
+                    if let Some(drape) = &covers.drape {
+                        assert!(drape.balls.iter().all(|ball| has(&ball.bone)));
+                        for (column, row) in sways {
+                            assert!(row + 1 < drape.points[column].len());
+                        }
+                    }
                     let full: Slots = Slot::ALL.into_iter().collect();
                     let all = |hides: &String| hidden_with(hides, full).is_some_and(has);
                     assert!(covers.hides.iter().all(all), "{covers:?}");
@@ -1294,10 +1371,13 @@ mod tests {
                 }
                 // The Gladiator's seven plates and six strips; the Nightblade's
                 // four plates, which the shirt and the jacket under them bring
-                // too: cloth under a plate goes along with it.
+                // too: cloth under a plate goes along with it. The Tidesinger's
+                // six plates, again in the sleeves, and the coat's seven panels.
                 let moving = match set {
                     "gladiator" => 13,
                     "nightblade" => 12,
+                    "necromancer" => 64,
+                    "tidesinger" => 19,
                     _ => 23,
                 };
                 assert_eq!(own, moving, "{set} on {kit}");
