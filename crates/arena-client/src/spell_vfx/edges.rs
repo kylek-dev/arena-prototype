@@ -109,6 +109,8 @@ pub(crate) struct Edges {
     settling: bool,
     /// Nothing was drawn since it last knew nothing ([`Self::rebase`]).
     blank: bool,
+    /// Summons spent by an area since the last frame ([`Self::note_spent`]).
+    spent: Vec<usize>,
 }
 
 impl Edges {
@@ -119,6 +121,7 @@ impl Edges {
             bursts: Vec::with_capacity(cap),
             cap,
             blank: true,
+            spent: Vec::with_capacity(crate::MAX_ACTORS),
             ..Self::default()
         }
     }
@@ -127,6 +130,7 @@ impl Edges {
     pub(crate) fn rebase(&mut self) {
         self.units.fill(Unit::default());
         self.bursts.clear();
+        self.spent.clear();
         self.blank = true;
     }
 
@@ -158,6 +162,14 @@ impl Edges {
             Edge::AuraEnd { unit, .. } => unit != actor,
             Edge::GroundEnd { owner, .. } | Edge::GroundOpen { owner, .. } => owner != actor,
         });
+    }
+
+    /// Notes a summon an area is spending as it acts (Carrion Bloom's
+    /// Ghoul): the area on it ends, as one whose bearer fell does not.
+    pub(super) fn note_spent(&mut self, unit: usize) {
+        if !self.spent.contains(&unit) {
+            super::push_capped(&mut self.spent, crate::MAX_ACTORS, unit);
+        }
     }
 
     /// Notes the auras' looks just drawn on `actor`.
@@ -266,6 +278,7 @@ impl Edges {
             self.auras(registry, (actor, fighter), (&was, &now), heard);
             self.areas(registry, fighters, actor, (&was, &now), heard);
         }
+        self.spent.clear();
     }
 
     fn auras(
@@ -347,9 +360,10 @@ impl Edges {
             );
             // Taken by its owner's death, or by that of the unit it was on.
             let fell = (was.alive && !now.alive)
-                || laid
-                    .anchor
-                    .is_some_and(|on| fighters.get(on).is_none_or(|unit| unit.health == 0));
+                || laid.anchor.is_some_and(|on| {
+                    !self.spent.contains(&on)
+                        && fighters.get(on).is_none_or(|unit| unit.health == 0)
+                });
             if fell {
                 hear(audio::Edge::Cut, &laid);
             } else {
