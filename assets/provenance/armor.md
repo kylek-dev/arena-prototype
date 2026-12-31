@@ -68,7 +68,7 @@ credits were spent on the models.
 
 ## Gloves taken along with mended hands (2026-12-31)
 
-The `hands.glb` of all four sets on `meshy-human-female`, and the Gladiator's on `meshy-human-male`, were fitted again
+The `hands.glb` of all five sets on `meshy-human-female`, and the Gladiator's on `meshy-human-male`, were fitted again
 finger by finger with `scripts/gear/on_hands.py` ([ADR 0228](../../docs/decisions/0228-a-long-coat-hangs-in-a-net.md)):
 hers because her fingers were mended, his because his glove's fingers did not stand on his. Shape only, from the
 project's own gloves and the kits' own skin; no new source, textures unchanged. The user's look at it is awaited.

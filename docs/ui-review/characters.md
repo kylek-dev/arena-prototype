@@ -4,7 +4,7 @@
 - the female's bare hands: index and middle finger apart, on both hands, open and round a weapon;
 - her empty fist, where the index finger stands about 20 degrees outward: accept it, or have the joints straightened and every clip keyed to them;
 - the male Gladiator's gloves: ten whole fingers, no crumpled leather;
-- her gloves in the Gladiator, Nightblade, Sunwarden and Necromancer sets, which changed with her hands.
+- her gloves in the Gladiator, Nightblade, Sunwarden, Necromancer and Tidesinger sets, which changed with her hands.
 
 2026-12-25: **pilot, pending the user's look.** Slagskin as a burning body ([ADR 0171](../decisions/0171-skins-drawn-on-the-body.md) as amended, BROWSER.md scenario 149); where the Sunwarden's entry above describes Slagskin's motes, this replaces it. To look at:
 - at the game's camera, standing and running: burning armour of slag at once, with the fighter and the fight still readable;

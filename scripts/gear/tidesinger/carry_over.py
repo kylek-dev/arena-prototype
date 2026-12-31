@@ -17,71 +17,13 @@ import circlet
 import seagloves
 from kitpose import B2G, G2B
 from make_set import PIECES
+from on_hands import on_hands
 
 _s = importlib.util.spec_from_file_location("ash_carry", os.path.join(tide.HERE, "../sunwarden/carry_over.py"))
 ash = importlib.util.module_from_spec(_s)
 _s.loader.exec_module(ash)
 pit = ash.pit
 WHOLE = {"shellguards": [("dome", "plate_")], "seatrousers": [("knee", "knee_rim")], "armguards": [("plate",)], "mailcoat": [("clasp",)], "seabelt": [("buckle",)]}
-
-
-def on_hands(v, under, src, dst):
-    """A glove from her hands onto his. The two bodies' hands and forearms are one mesh in two shapes, so every point goes
-    to the same place on his skin as the one it was made from (`under`) has on hers, and stands as high above it. By nearness, as other
-    cloth goes, a finger takes up its neighbor's shape and is cut short. (necromancer/carry_over.py has the same.)"""
-    A, N, B, M, T, n0 = [], [], [], [], [], 0
-    for r in ("Body_Forearms", "Body_Hands"):
-        (a, t), (b, u) = src.kit.mesh(r)[:2], dst.kit.mesh(r)[:2]
-        assert np.array_equal(t, u), f"{r}: not one mesh"
-        A.append(a); B.append(b); T.append(t + n0)
-        n0 += len(a)
-    A, B, T = np.concatenate(A) @ G2B[:3, :3].T, np.concatenate(B) @ G2B[:3, :3].T, np.concatenate(T)
-    same = np.unique(np.round(A / 2e-5).astype(np.int64), axis=0, return_inverse=True)[1].reshape(-1)       # welded over texture seams
-
-    def out(P):
-        n, c = np.zeros((same.max() + 1, 3)), np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]])
-        for i in range(3):
-            np.add.at(n, same[T[:, i]], c)
-        e = np.concatenate([same[T[:, [0, 1]]], same[T[:, [1, 2]]], same[T[:, [2, 0]]]])
-        for _ in range(3):                                              # evened as Shell.push does
-            q = np.zeros_like(n)
-            np.add.at(q, e[:, 0], n[e[:, 1]]); np.add.at(q, e[:, 1], n[e[:, 0]])
-            n = ash.unit(q)
-        return n[same]
-    N, M = out(A), out(B)
-    near = pit.cKDTree(A[T].mean(1)).query(under, 24)[1]
-    best, q = np.full(len(v), 9.), np.empty_like(v)
-    for t in near.T:
-        c = T[t]
-        bar = np.stack(closest(under, *(A[c[:, i]] for i in range(3))), 1)
-        on = lambda X: np.einsum("ni,nij->nj", bar, X[c])
-        d = np.linalg.norm(under - on(A), axis=1)
-        k = d < best - 1e-9
-        best[k] = d[k]
-        q[k] = (on(B) + ((v - under) * ash.unit(on(N))).sum(1, keepdims=True) * ash.unit(on(M)))[k]
-    far = best > .002                                                   # the middle of the lid inside the cuff lies on no skin
-    assert far.sum() <= 2, far.sum()
-    q[far] = pit.Change(src, dst)(v[far], .040)
-    return q
-
-
-def closest(p, a, b, c):
-    """Where on the triangles a, b, c the points nearest to p lie, as shares of the three corners."""
-    ab, ac = b - a, c - a
-    dot = lambda x, y: (x * y).sum(1)
-    n = np.cross(ab, ac)
-    nn = np.maximum(dot(n, n), 1e-20)
-    y, z = dot(np.cross(p - a, ac), n) / nn, dot(np.cross(ab, p - a), n) / nn
-    out = [np.stack([1 - y - z, y, z], 1)]
-    far = [np.where((out[0] >= 0).all(1), 0, 9.)]
-    for i, (s, e) in enumerate(((a, b), (b, c), (c, a))):
-        x = np.clip(dot(p - s, e - s) / np.maximum(dot(e - s, e - s), 1e-20), 0, 1)
-        q = np.zeros((len(p), 3))
-        q[:, i], q[:, (i + 1) % 3] = 1 - x, x
-        out.append(q)
-        far.append(np.linalg.norm(p - s - x[:, None] * (e - s), axis=1))
-    i = np.argmin(far, 0)
-    return tuple(np.stack(out)[i, np.arange(len(p))].T)
 
 
 def main():
@@ -100,7 +42,7 @@ def main():
         if n == "circlet":                           # made anew on his own head
             q = np.concatenate([p.v for p in circlet.parts(False, dst)])
         if n == "seagloves":
-            q, done[:] = on_hands(v, seagloves.under(src), src, dst), True
+            q, done[:] = on_hands(v, low["skin"] if "skin" in low else seagloves.under(src), src, dst, change), True
         for heads in WHOLE.get(n, []):
             sides = [np.ones(len(v), bool)] if n in ("mailcoat", "seabelt") else [v[:, 0] * s >= 0 for s in (1, -1)]
             for side in sides:
