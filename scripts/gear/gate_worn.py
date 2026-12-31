@@ -35,6 +35,7 @@ class Worn:
         self.w /= self.w.sum(1, keepdims=True)
         skin = doc["skins"][0]
         self.names, self.followers = [], []
+        self.drape = next((n["extras"]["drape"]["points"] for n in doc["nodes"] if "drape" in (n.get("extras") or {})), None)     # a long coat's net
         self.bind = accessor(doc, blob, skin["inverseBindMatrices"]).reshape(-1, 4, 4).transpose(0, 2, 1)
         for j, b in zip(skin["joints"], self.bind):
             n = doc["nodes"][j]
@@ -82,6 +83,14 @@ def image_size(jpeg):
         if 0xC0 <= kind <= 0xC3:
             return int.from_bytes(jpeg[i + 7:i + 9], "big"), int.from_bytes(jpeg[i + 5:i + 7], "big")
         i += 2 + n
+
+
+def drape():
+    """The long coat's net (necromancer/drape.py), for the sets that have one."""
+    if (home := os.path.join(os.path.dirname(os.path.abspath(__file__)), "necromancer")) not in sys.path:
+        sys.path.append(home)
+    import drape
+    return drape
 
 
 tree = lambda v, t: BVHTree.FromPolygons(v.tolist(), t.tolist())
@@ -192,11 +201,20 @@ def whole_set(a, budget):
         skin = [n for n in kitpose.REGIONS if n not in hides]
         follow = [f for g in worn.values() for f in g.followers]
 
+        nets = [g.drape for g in worn.values() if g.drape]
+
+        def moved(L, clip=None, time=0.):
+            """The joints now, those of a long coat's net too: it lives through the clip, or falls to rest in a moment between two."""
+            M = kit.skinning(L, follow)
+            for points in nets:
+                M.update(drape().at(kit, points, L, clip, time))
+            return M
+
         def pose(M):
             """Every layer's vertices now, the skin first."""
             return {**{n: kit.posed(n, M)[0] for n in skin}, **{s: g.at(M) for s, g in worn.items()}}
         faces = {**{n: kit.mesh(n)[1] for n in skin}, **{s: g.shown(SET) for s, g in worn.items()}}
-        rest = pose(kit.skinning(kit.local(), follow))
+        rest = pose(moved(kit.local()))
         trees = {s: tree(rest[s], faces[s]) for s in SET}
         links = {}                                   # (below, over, which loose part of it): the vertices below
         for n in rest:
@@ -229,7 +247,7 @@ def whole_set(a, budget):
         blends = [(f"{c} into {d}", round(t, 2), lambda c=c, t=t, d=d: kit.between(kit.local(c, t), kit.local(d, 0.), .5))
                   for c, t, d in kit.turning() if c in only and not d.startswith(tuple(skip))]
         for c, at, moment in moments + blends:
-            now = pose(kit.skinning(moment(), follow))
+            now = pose(moved(moment(), *((c, at) if c in kit.clips else ())))
             tested += 1
             cache, normals = {}, {}
             for (n, s, q), i in where.items():
