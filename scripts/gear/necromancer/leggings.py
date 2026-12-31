@@ -8,7 +8,7 @@ END = .305
 @lru_cache(None)
 def shell():
     keep = lambda p: np.minimum(p[:, 2] - END, 1.072 - p[:, 2])
-    off = lambda p: np.interp(p[:, 2], [END, .36, .42, .48, .54, .62, .70, .79, 1.0, 1.07], [.0022, .0028, .0060, .0075, .0065, .0070, .0050, .0022, .0020, .0020])
+    off = lambda p: girded(p, np.interp(p[:, 2], [END, .36, .42, .48, .54, .62, .70, .77, .84, .97, 1.05, 1.07], [.0022, .0028, .0060, .0075, .0065, .0070, .0040, -.0020, -.0070, -.0070, .0010, .0020]), .0040)
 
     def rolls(p):
         x, y, z = np.abs(p[:, 0]) - .118, p[:, 1] - .04, p[:, 2]
@@ -19,8 +19,9 @@ def shell():
 
 
 def under_coat(p):
-    """What the coat hides in every pose: hips and seat, all but what its opening shows."""
-    return (p[:, 2] > 1.02) | (p[:, 2] > .885) & (np.abs(angle(p)) > np.interp(p[:, 2], [.885, .97], [.55, .28]))
+    """What the coat hides in every pose: hips and seat, all but what its openings show, the one behind too when a leg is kicked up."""
+    a = np.abs(angle(p))
+    return (p[:, 2] > 1.02) | (p[:, 2] > .885) & (a > np.interp(p[:, 2], [.885, .93, .97, 1.02], [1.1, .9, .85, .6])) & ((a < 2.1) | (p[:, 2] > .975))
 
 
 def parts(dense, b):

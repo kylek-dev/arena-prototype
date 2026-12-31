@@ -20,7 +20,7 @@ IRON, EDGING, LEATHER, CLOTH, DARK_IRON, BONE, PURPLE, WOOL = range(8)
 STEEL = DARK_IRON                                                # what the Sunwarden's band calls it
 TOPZ, HEM = 1.60, .365                                           # where heights count from; the coat's lowest point
 HINGE = 1.025                                                    # from here down the coat hangs in the net
-GRIP, BELT_HIGH = 1.093, .080                                    # the belt's middle and height
+GRIP, BELT_HIGH = 1.106, .068                                    # the belt's middle and height
 CUT = .0032                                                      # the coat's cloth with its lining
 
 
@@ -43,22 +43,42 @@ def fall():
     # and out to the picture's outline, measured on it (half widths), and as far before and behind as the legs need
     Z = [HEM - .02, .55, .70, .80, .90, .97, 1.03, 1.09, 1.20]
     side, front, back = (np.interp(z, Z, q)[:, None] for q in ([.292, .264, .243, .226, .209, .195, .178, .158, .10], [.224, .204, .192, .183, .174, .168, .160, .10, .05],
-                                                              [.246, .218, .190, .165, .138, .125, .105, .05, .05]))
+                                                              [.190, .172, .150, .137, .125, .118, .100, .05, .05]))
     e = np.where(np.cos(a) > 0, front, back)
     q = ((np.abs(np.sin(a)) / side) ** 2.5 + (np.abs(np.cos(a)) / e) ** 2.5) ** (-1 / 2.5)
-    w.R = np.maximum(R + .0085, q)
+    w.R = np.maximum(R + .0060, q)
     w.R = gaussian_filter(w.R, (4, 1.5), mode=("nearest", "wrap"))
+    t = waist().w                                                # it starts under the belt
+    x = smooth(z, GRIP - BELT_HIGH / 2 - .012, GRIP - BELT_HIGH / 2)[:, None]
+    w.R = w.R * (1 - x) + np.minimum(w.R, t.r(1.20 - z[:, None], a[None]) - .0020) * x
     return Round(w, .20, 1.20)
+
+
+TILT = .0100                                                     # how much the belt's upper edge is drawn in, a side
 
 
 @lru_cache(None)
 def waist():
-    """Her waist and hips over the coat, as the belt lies on them."""
-    import coat
-    c = [cloud_of(coat.bodice(), lambda p: (p[:, 2] < 1.20) & (np.abs(p[:, 0]) < .2))]
-    a, z = np.meshgrid(np.linspace(-np.pi, np.pi, 180), np.arange(1.02, coat.SEAM, .003))
-    c.append(fall().at(a * .20, z, coat.OFF).reshape(-1, 3))
-    return Round(Wrap(np.concatenate(c), [[0, .045, 1.20], [0, .045, 1.02]], hull=True, soft=(.010, .10)), .15, 1.20)
+    """What the belt lies on: her waist drawn in to one even strap, as near her at its lower edge as skin allows. All that
+    is worn under it gives way to it (`girded`)."""
+    c = body().cloud(["Body_Chest", "Body_Abdomen", "Trunks"], lambda p: (p[:, 2] < 1.24) & (np.abs(p[:, 0]) < .2))
+    w = Wrap(c, [[0, .045, 1.20], [0, .045, 1.02]], hull=True, soft=(.004, .10))
+    z = 1.20 - np.linspace(0, w.len, w.nz)
+    low = GRIP - BELT_HIGH / 2
+    edge = w.r(np.full(w.na, 1.20 - low), np.linspace(-np.pi, np.pi, w.na, endpoint=False))
+    x = np.clip((z - low) / BELT_HIGH, -.2, 1.2)[:, None]
+    w.R = np.maximum(edge - TILT * x, w.R * (np.abs(x - .5) < .5)) + .0005 - .0046      # its face lies .0046 off this
+    w.R = gaussian_filter(w.R, (0, 2), mode=("nearest", "wrap"))
+    return Round(w, .15, 1.20)
+
+
+def girded(p, off, room=.0010):
+    """An offset `off` at points p, held inside the belt where that lies over it."""
+    r = p - [0, .045, 0]
+    low, high = GRIP - BELT_HIGH / 2, GRIP + BELT_HIGH / 2
+    x = smooth(p[:, 2], low - .010, low) * smooth(p[:, 2], high + .012, high - .002) * (np.abs(p[:, 0]) < .2)
+    most = waist().w.r(1.20 - p[:, 2], angle(p)) - room - np.hypot(r[:, 0], r[:, 1])
+    return off * (1 - x) + np.minimum(off, most) * x
 
 
 SLEEVED = ["Body_Neck", "Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArms", "Body_Forearms", "Trunks"]

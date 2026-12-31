@@ -9,7 +9,7 @@ HIDES = {"body": ["Body_Chest", "Body_Abdomen", "Body_Shoulders", "Body_UpperArm
 SEAM = 1.098                                     # the skirt is sewn on here, under the belt
 OFF = .0010
 SIDES = np.array([.14, .50, .95, 1.50, 2.05, 2.55, 3.02])        # the net's columns, round one half from the front
-HEIGHTS = np.array([HINGE, .90, .615, HEM])      # and its rows: the first ends where her hips are widest, or it would stand off them
+HEIGHTS = np.array([HINGE, .90, .67, .50, HEM])      # and its rows: the first ends where her hips are widest, or it would stand off them
 ROWS = len(HEIGHTS) - 1
 
 
@@ -22,19 +22,19 @@ def bodice():
     def keep(p):
         a = np.abs(angle(p))
         neck = np.interp(a, [0, .4, .9, 1.5, np.pi], [1.488, 1.494, 1.508, 1.518, 1.522])
-        return np.minimum(neck - p[:, 2], np.where(np.abs(p[:, 0]) < .2, p[:, 2] - 1.066, .222 - down(p)))
+        return np.minimum(neck - p[:, 2], np.where(np.abs(p[:, 0]) < .2, p[:, 2] - 1.078, .222 - down(p)))
 
     def off(p):
         x, d = np.abs(p[:, 0]), down(p)
         r = p - [0, .055, 0]
         have, a = np.hypot(r[:, 0], r[:, 1]), np.arctan2(r[:, 0], -r[:, 1])
-        want = t.w.r(TOP - p[:, 2], a) + np.interp(p[:, 2], [1.07, 1.12, 1.17, 1.25, 1.40], [.0040, .0045, .0135, .0110, .0090])
+        want = t.w.r(TOP - p[:, 2], a) + np.interp(p[:, 2], [1.07, 1.12, 1.135, 1.17, 1.25, 1.40], [.0040, .0050, .0085, .0135, .0110, .0090])
         lift = np.clip((want - have) * np.interp(np.abs(np.cos(a)), [0, .5], [.92, .97]), .0050, .040)
         y = smooth(p[:, 2], 1.445, 1.40)
         trunk_ = lift * y + (1 - y) * .0078
         sleeve = np.interp(d, [-.24, -.17, -.09, -.02, .03, .07, .12, .23], [.0075, .0090, .0105, .0115, .0100, .0060, .0042, .0036])
         s = smooth(x, .165, .215)
-        return trunk_ * (1 - s) + sleeve * s
+        return girded(p, trunk_ * (1 - s) + sleeve * s, .0050)
     s = Shell(b, SLEEVED, keep, off, ease=3)
     f = _shirt.folds(b)
     return s.fold(lambda p: .85 * f(p)[0] * smooth(np.abs(p[:, 0]), .17, .23) * (1 - smooth(down(p), .040, .070)))
@@ -51,9 +51,9 @@ def skirt_off(u, v):
 def outline():
     """Her left half as (angle, height), from the front edge's top: down the edge, along the torn hem, up the slit behind."""
     front = [(.012, SEAM), (.020, 1.04), (.075, .98), (.18, .88), (.32, .74), (.47, .58), (.61, .44), (.665, .388)]
-    hem = [(.765, .368), (.82, .410), (.88, .398), (.93, .445), (1.00, .425), (1.12, .392), (1.24, .420), (1.36, .396), (1.44, .372), (1.53, .418), (1.60, .452), (1.67, .402),
-           (1.80, .372), (1.94, .408), (2.05, .392), (2.13, .432), (2.19, .470), (2.25, .410), (2.36, .378), (2.47, .368)]
-    back = [(2.60, .425), (2.66, .50), (2.76, .56), (2.93, .640), (3.120, .700), (np.pi, .74), (np.pi, SEAM)]
+    hem = [(.765, .368), (.82, .410), (.88, .398), (.93, .445), (1.00, .425), (1.12, .392), (1.24, .420), (1.36, .396), (1.44, .372), (1.53, .418), (1.60, .440), (1.67, .402),
+           (1.80, .372), (1.94, .408), (2.05, .392), (2.13, .432), (2.19, .455), (2.25, .410), (2.36, .378), (2.47, .392), (2.56, .428), (2.63, .398), (2.74, .384), (2.81, .418), (2.87, .378), (2.945, .366)]
+    back = [(2.965, .430), (2.955, .462), (2.995, .490), (3.005, .550), (3.035, .566), (3.045, .625), (3.075, .650), (3.100, .700), (np.pi - .001, .725), (np.pi - .001, .925), (np.pi, .940), (np.pi, SEAM)]     # closed, but no seam, above .725: a calf kicked up opens it
     return np.array(front + hem + back), len(front) - 1
 
 
@@ -71,7 +71,7 @@ def hangs(p):
     f = f * f * (3 - 2 * f)
     out = {"pelvis": 1 - x}
     both = .5 * smooth(np.pi - a, .22, .0)                             # behind, above the slit, the halves are one cloth
-    both = both * smooth(z, .66, .76)
+    both = both * smooth(z, .925, .965)
     for s in (0, 1):
         for c in range(len(SIDES)):
             for r in range(ROWS):

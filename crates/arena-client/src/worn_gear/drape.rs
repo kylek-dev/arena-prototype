@@ -33,6 +33,11 @@ const WIDE: f32 = 1.1;
 /// A column answers for the cloth so far (m) to either side of it.
 const BETWEEN: f32 = 0.12;
 const FASTEST: f32 = 6.0;
+/// Heavy cloth is lifted, not thrown: a leg gives it no more speed upward.
+const RISE: f32 = 1.0;
+/// How much more to its own half's side than out behind a raised calf sends
+/// the cloth.
+const ASIDE: f32 = 3.0;
 /// How far (m) a point may be moved in a step and still find its balls.
 const SLACK: f32 = 0.15;
 /// Faster than this (m/s) nobody runs: the wearer was put somewhere else.
@@ -45,6 +50,10 @@ pub(super) struct Drape {
     /// each from the hip down.
     pub(super) points: Vec<Vec<Vec3>>,
     pub(super) balls: Vec<Ball>,
+    /// How far (m) the halves may part behind at the first rows below the hip,
+    /// but for a leg between them.
+    #[serde(default)]
+    seam: Vec<f32>,
     /// The pelvis at rest.
     turn: Quat,
     at: Vec3,
@@ -107,6 +116,8 @@ struct Net {
     out: Vec<Vec3>,
     /// Neighbors and how far they may part.
     pairs: Vec<(usize, usize, f32)>,
+    /// The same, of the two halves' last columns.
+    seam: Vec<(usize, usize, f32)>,
     radii: Vec<f32>,
     square: Vec<bool>,
     home: Affine3A,
@@ -157,6 +168,12 @@ impl Net {
                 .map(|c| ((c[0] - middle) * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero())
                 .collect(),
             pairs,
+            seam: (drape.seam.iter().zip(1..rows))
+                .map(|(most, row)| {
+                    let last = |half: usize| (half * columns / 2 - 1) * rows + row;
+                    (last(1), last(2), *most)
+                })
+                .collect(),
             radii: drape.balls.iter().map(|ball| ball.radius).collect(),
             square: drape.balls.iter().map(|ball| ball.square).collect(),
             home: Affine3A::from_rotation_translation(drape.turn, drape.at).inverse(),
@@ -183,10 +200,19 @@ impl Net {
         let upright = Quat::from_rotation_arc(self.turn * Vec3::Y, Vec3::Y) * self.turn;
         let rows = self.rows;
         self.ways.clear();
-        for out in &self.out {
+        let level = |way: Vec3| (way * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
+        let (left, back) = (level(self.turn * Vec3::X), level(self.turn * Vec3::NEG_Z));
+        for (column, out) in self.out.iter().enumerate() {
+            let own = if column < self.out.len() / 2 {
+                left
+            } else {
+                -left
+            };
             let out = ((self.turn * *out) * Vec3::new(1.0, 0.0, 1.0)).normalize_or_zero();
             for (leg, square) in legs.iter().zip(&self.square) {
-                self.ways.push(Ways::new(out, leg.along, *square));
+                let kicked = ((leg.along.dot(back) - 0.3) / 0.5).clamp(0.0, 1.0);
+                let aside = own * (ASIDE * kicked * out.dot(back).max(0.0));
+                self.ways.push(Ways::new(out, leg.along, *square, aside));
             }
         }
         let steps = (seconds / STEP - 1e-3).ceil().clamp(0.0, MOST);
@@ -234,7 +260,8 @@ impl Net {
                 self.settle(hips, Some((&first, share)), upright, &now);
             }
             for ((point, old), speed) in self.points.iter().zip(&self.old).zip(&mut self.speeds) {
-                *speed = ((point - old) / part).clamp(Vec3::splat(-FASTEST), Vec3::splat(FASTEST));
+                let most = Vec3::new(FASTEST, RISE, FASTEST);
+                *speed = ((point - old) / part).clamp(Vec3::splat(-FASTEST), most);
             }
         }
         self.now = now;
@@ -260,7 +287,7 @@ impl Net {
                 self.points[i] = point + (want - point) * KEEP;
             }
         }
-        for &(a, b, most) in &self.pairs {
+        for &(a, b, most) in self.pairs.iter().chain(&self.seam) {
             let apart = self.points[b] - self.points[a];
             let far = apart.length();
             if far > most {
@@ -367,12 +394,15 @@ impl Net {
 
 impl Ways {
     /// Away from a leg on the column's side: level from a calf, square to a
-    /// thigh, so over a raised one.
-    fn new(level: Vec3, along: Vec3, square: bool) -> Self {
+    /// thigh, so over a raised one. A calf kicked up behind leaves through the
+    /// slit there: it sends the cloth `aside`, not up with it.
+    fn new(level: Vec3, along: Vec3, square: bool, aside: Vec3) -> Self {
         let mut out = level;
         if square {
             out += Vec3::Y * level.dot(along).max(0.0);
             out = (out - along * out.dot(along)).normalize_or(level);
+        } else {
+            out = (level + aside).normalize_or(level);
         }
         let side = out.cross(along).normalize_or_zero();
         Self {
@@ -540,6 +570,7 @@ mod tests {
         let drape = Drape {
             points: halves.iter().map(|&turn| column(turn)).collect(),
             balls: (0..balls).map(ball).collect(),
+            seam: vec![0.02],
             turn: Quat::IDENTITY,
             at: Vec3::Y,
         };

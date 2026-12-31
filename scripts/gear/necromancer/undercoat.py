@@ -13,7 +13,7 @@ def shell():
     def keep(p):
         neck = np.interp(np.abs(angle(p)), [0, .4, .9, 1.5, np.pi], [1.462, 1.478, 1.506, 1.516, 1.520])
         return np.minimum(neck - p[:, 2], np.where(np.abs(p[:, 0]) < .2, p[:, 2] - 1.035, .215 - down(p)))
-    return Shell(b, SLEEVED, keep, lambda p: .0026 + .0016 * smooth(np.abs(p[:, 0]), .2, .25), ease=3)
+    return Shell(b, SLEEVED, keep, lambda p: girded(p, .0026 + .0016 * smooth(np.abs(p[:, 0]), .2, .25)), ease=3)
 
 
 def parts(dense, b):

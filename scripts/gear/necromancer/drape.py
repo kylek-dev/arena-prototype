@@ -13,7 +13,7 @@ unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 
 CLOTH = .034                                              # the coat keeps this far off her skin: 9 mm of trousers or boot, and room
 THIGH = .019                                              # over a thigh, which it lies on, less
-HIP = {("thigh", .0)}
+HIP = {("thigh", .0), ("thigh", .15)}
 KNEE = {("thigh", .0): -.02, ("thigh", .15): -.008, ("thigh", .90): .012, ("calf", .0): .020, ("calf", .14): .012}         # and a bent knee stands out further
 SPOTS = [("thigh", "calf", x) for x in (.0, .15, .30, .45, .60, .75, .90)] + [("calf", "foot", x) for x in (.0, .14, .28, .42, .56, .70, .85, 1., 1.2)] + [("foot", "ball", .5), ("foot", "ball", 1.0), ("ball", "ball_leaf", 1.0)]
 
@@ -55,6 +55,7 @@ class Net:
     ROUNDS, STEP = 6, 1 / 60
     LAG = .35                                            # the part of a change of her own speed it does not follow
     FAST = 6.                                            # nor faster than this (m/s a way)
+    RISE = 1.                                            # nor upward faster than this: heavy cloth is lifted, not thrown
     KEEP = .020                                          # a round's pull back to the cut of the coat
     WIDE = 1.10                                          # neighbours part no further than this times their distance at rest
 
@@ -76,6 +77,40 @@ class Net:
         self.pairs = [(i, i + 1) for i in range(self.nc - 1) if i != half - 1]
         self.gap = {p: np.linalg.norm(self.rest[p[0]] - self.rest[p[1]], axis=-1) for p in self.pairs}
         self.p = None
+        self.fit()
+
+    def fit(self):
+        """No ball is wider than the coat's cut leaves room for: at rest it hangs as it was drawn."""
+        r = self.kit.rest_world()
+        along = unit(np.array([r[b][:3, 3] - r[a][:3, 3] for a, b, *_ in self.spots]))
+        for i in range(0, len(along), len(SPOTS)):
+            along[i + 7] = along[i]
+        q = np.array([x[2] for x in self.spots])
+        n, side, length = self.ways(self.out, along, np.eye(3))
+        for k in range(self.nr):
+            for x in (.5, 1.):
+                d = (self.rest[:, k] * (1 - x) + self.rest[:, k + 1] * x)[:, None] - q[None]
+                off, over = (d * n).sum(-1), (d * length).sum(-1)
+                across = np.maximum(np.abs((d * side).sum(-1)) - self.BETWEEN, 0)
+                room = np.where((off > 0) & (np.abs(over) < .06), np.sqrt(off ** 2 + over ** 2 + across ** 2), 9)
+                self.r = np.minimum(self.r, room.min(0) - .001)
+        self.spots = [(*s[:3], float(w)) for s, w in zip(self.spots, self.r)]
+
+    SEAM = (.012, .045)                                   # so far (m) the halves part behind at the first rows, but for a leg between
+    ASIDE = 3.                                            # how much more to its own half's side than out behind a raised calf sends it
+
+    def ways(self, out, bone, turn):
+        """Away from a leg on the column's own side: level from a calf, square to a thigh, so over a raised one; and the other
+        two. A calf kicked up behind goes out through the slit there: it sends the cloth to its half's side, not up with it."""
+        along = np.einsum("ci,qi->cq", out, bone)
+        n = out[:, None] + np.maximum(along, 0)[..., None] * UP
+        n = unit(n - (n * bone).sum(-1, keepdims=True) * bone)
+        left, back = unit(turn[:, 0] * [1, 0, 1]), unit(-turn[:, 2] * [1, 0, 1])
+        x = np.clip((bone @ back - .3) / .5, 0, 1)
+        half = np.where(np.arange(self.nc) < self.nc // 2, 1, -1)[:, None] * left
+        n = np.where(self.thigh[:, None], n, unit(out[:, None] + self.ASIDE * x[None, :, None] * np.maximum(out @ back, 0)[:, None, None] * half[:, None]))
+        side = unit(np.cross(n, bone))
+        return n, side, np.cross(side, n)
 
     def step(self, W, dt, going=(0, 0, 0)):
         """One moment on: `W` the bones' world matrices, `going` her speed over the ground in her own space."""
@@ -110,7 +145,7 @@ class Net:
             self.p = self.p + self.v * h
             for _ in range(self.ROUNDS):
                 self.settle(fix0 + x * (fix - fix0), out, cut, q0 + x * (q - q0), r)
-            self.v = np.clip((self.p - old) / h, -self.FAST, self.FAST)
+            self.v = np.clip((self.p - old) / h, -self.FAST, [self.FAST, self.RISE, self.FAST])
         self.q = q
 
     def settle(self, fix, out, cut, q, r):
@@ -125,6 +160,13 @@ class Net:
             much = np.maximum(n - self.gap[a, b][1:] * self.WIDE, 0) / np.maximum(n, 1e-6) * .5
             p[a, 1:] += d * much[:, None]
             p[b, 1:] -= d * much[:, None]
+        a, b = self.nc // 2 - 1, self.nc - 1
+        for k, most in enumerate(self.SEAM):
+            d = p[b, k + 1] - p[a, k + 1]
+            n = np.linalg.norm(d)
+            much = max(n - most, 0) / max(n, 1e-6) * .5
+            p[a, k + 1] += d * much
+            p[b, k + 1] -= d * much
         for k in range(self.nr):
             p[:, k + 1] = p[:, k] + unit(p[:, k + 1] - p[:, k]) * self.len[:, k:k + 1]
         self.clear(out, q, r)
@@ -134,13 +176,7 @@ class Net:
 
     def clear(self, out, q, r):
         p = self.p
-        # away from a leg on the column's own side: level from a calf, square to a thigh, so over a raised one
-        along = np.einsum("ci,qi->cq", out, self.bone)
-        n = out[:, None] + np.maximum(along, 0)[..., None] * UP
-        n = unit(n - (n * self.bone).sum(-1, keepdims=True) * self.bone)
-        n = np.where(self.thigh[:, None], n, out[:, None])
-        side = unit(np.cross(n, self.bone))
-        length = np.cross(side, n)
+        n, side, length = self.ways(out, self.bone, self.turn)
         for k in range(self.nr):
             for x in (.5, 1.):
                 for some in (self.thigh, ~self.thigh):                      # the thigh first: what it lifts, the calf may miss
@@ -181,7 +217,7 @@ class Net:
         balls = [dict(bone=a, at=(np.linalg.inv(r[a]) @ np.r_[c, 1])[:3].round(5).tolist(), radius=round(w, 5), square=bool(t),
                       along=[a, b] if not (t and a.startswith("calf")) else [a.replace("calf", "thigh"), a])
                  for (a, b, c, w), t in zip(self.spots, self.thigh)]
-        return dict(points=self.rest.round(5).tolist(), balls=balls, turn=quat(r["pelvis"][:3, :3]).tolist(), at=r["pelvis"][:3, 3].tolist())
+        return dict(points=self.rest.round(5).tolist(), balls=balls, seam=list(self.SEAM), turn=quat(r["pelvis"][:3, :3]).tolist(), at=r["pelvis"][:3, 3].tolist())
 
 
 SPEED = {"Run_Forward": (0, 0, 6.), "Run_Backward": (0, 0, -3.), "Run_Left": (6., 0, 0), "Run_Right": (-6., 0, 0)}

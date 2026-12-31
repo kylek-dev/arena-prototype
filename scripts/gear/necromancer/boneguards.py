@@ -6,14 +6,15 @@ from scipy.spatial import cKDTree
 
 HIDES = {}
 R = _m.R
-LEATHERS = [(1.00, .000), (1.22, .050), (1.28, .110), (1.14, .160), (1.00, .200), (.86, .246), (.40, .262), (0, .272), (-.40, .262), (-.86, .246), (-1.02, .200), (-1.18, .160), (-1.30, .110), (-1.20, .050), (-.96, .002), (-.4, .022), (0, .034), (.4, .022)]
-# each plate's edge, angle and metres outward: its upper edge smooth, its lower one a few blunt points with a notch between
+LEATHERS = [(1.02, .004), (1.24, .050), (1.30, .110), (1.18, .160), (1.06, .204), (.90, .250), (.42, .268), (0, .282), (-.42, .268), (-.90, .250), (-1.06, .204), (-1.20, .160), (-1.32, .110), (-1.22, .050), (-1.00, .004), (-.5, .004), (0, -.004), (.5, .004)]
+# each plate's edge, angle and metres outward. Its upper edge is even; its lower one is broken: a horn where the shoulder is
+# widest (angle 0), then a deep bite, a blunt lobe and a crack to either side, no two alike
 TOPS = [
-    [(-.90, .058), (-.45, .044), (0, .052), (.45, .044), (.90, .054), (1.08, .092), (1.00, .128), (.74, .150), (.46, .146), (.40, .130), (.32, .148), (.12, .160), (-.14, .152), (-.22, .134), (-.30, .152), (-.60, .154), (-.92, .134), (-1.08, .096)],
-    [(-.80, .112), (-.40, .110), (0, .112), (.40, .110), (.80, .112), (.98, .142), (.92, .172), (.62, .196), (.36, .190), (.12, .204), (.02, .180), (-.08, .202), (-.38, .192), (-.64, .194), (-.92, .170), (-.98, .142)],
-    [(-.72, .162), (-.36, .160), (0, .162), (.36, .160), (.72, .162), (.90, .188), (.84, .214), (.60, .236), (.34, .232), (.28, .214), (.20, .234), (-.06, .246), (-.36, .234), (-.60, .236), (-.86, .212), (-.90, .188)],
+    [(-1.02, .070), (-.62, .050), (-.2, .046), (.22, .050), (.60, .046), (1.00, .066), (1.12, .096), (1.06, .122), (.92, .136), (.80, .131), (.70, .142), (.50, .147), (.445, .143), (.425, .118), (.395, .142), (.27, .137), (.20, .146), (.10, .152), (.02, .170), (-.07, .156), (-.17, .143), (-.26, .147), (-.40, .144), (-.435, .124), (-.47, .146), (-.62, .151), (-.74, .139), (-.90, .141), (-1.08, .126), (-1.14, .098)],
+    [(-.86, .124), (-.40, .116), (0, .116), (.40, .116), (.86, .122), (1.02, .146), (.98, .166), (.86, .180), (.74, .176), (.62, .188), (.40, .185), (.31, .180), (.285, .158), (.255, .182), (.14, .190), (.03, .211), (-.08, .195), (-.20, .184), (-.32, .192), (-.52, .188), (-.555, .168), (-.59, .188), (-.74, .182), (-.92, .176), (-1.02, .148)],
+    [(-.78, .166), (-.36, .162), (0, .162), (.36, .162), (.78, .166), (.94, .188), (.90, .208), (.78, .224), (.66, .219), (.52, .232), (.36, .228), (.16, .232), (.125, .210), (.095, .234), (.02, .254), (-.10, .238), (-.24, .228), (-.40, .236), (-.60, .230), (-.70, .222), (-.86, .216), (-.94, .190)],
 ]
-SPANS = [(.045, .158), (.110, .203), (.160, .244)]
+SPANS = [(.046, .150), (.116, .192), (.162, .236)]
 
 
 @lru_cache(None)
@@ -32,16 +33,19 @@ def form():
 
 
 def leather_off(u, v):
-    return .0040 + .0015 * np.cos(u / R) + .0070 * smooth(v, .20, .270)
+    """Thick and close at the arm, its lower edge and the one at her neck standing up behind the bone."""
+    return .0045 + .0015 * np.cos(u / R) + .0060 * smooth(v, .215, .280) + .0125 * smooth(v, .046, .004) * smooth(np.abs(u / R), 1.2, .5)
 
 
 def bone_off(i):
-    """Each plate springs from close on the leather and rises off it to its lower edge: the next one starts under that."""
+    """A shingle: it springs from close on the leather and stands well off it at its broken edge, and the next one starts
+    under that. The horn at the shoulder's widest turns up a little more."""
     a, b = SPANS[i]
 
     def off(u, v):
-        x = np.clip((v - a) / (b - a), 0, 1.1)
-        return .0040 + .0015 * np.cos(u / R) + .0072 + .0060 * np.sin(np.pi * np.clip(x, 0, 1)) + .0165 * x ** 1.6 * (.6 + .4 * np.cos(u / R)) - .0010 * i
+        x = np.clip((v - a) / (b - a), 0, 1.3)
+        w = u / R
+        return .0085 + .0015 * np.cos(w) + .0030 * np.sin(np.pi * np.clip(x, 0, 1)) + .0190 * x ** 1.25 * (.55 + .45 * np.cos(w)) + .0075 * np.exp(-(w / .20) ** 2) * np.clip(x - .55, 0, 1) ** 1.5 * 2
     return off
 
 
@@ -78,17 +82,18 @@ def parts(dense, b):
     s = form()
     q = np.array(LEATHERS) * [R, 1]
     base = [panel("guard", s, q, dense, LEATHER, leather_off, thick=.0044, r=.012, step=.016, relief=hide_relief(31, .8, .05)),
-            binding("guard_edge", s, q, dense, leather_off, thick=.0044, r=.012, step=.016, width=.0080, proud=.0012, pieces=3)]
+            binding("guard_edge", s, q, dense, leather_off, thick=.0052, r=.012, step=.016, width=.0110, proud=.0034, pieces=3)]
     for p in base:
         p.carry = rides(p.v)
     out = base
     for i, e in enumerate(TOPS):
         e = np.array(e) * [R, 1]
-        r = np.r_[np.full(6, .02), np.full(len(e) - 6, .0050)]
-        p = panel(f"bone_{i}", s, e, dense, BONE, bone_off(i), thick=.0058, r=r, step=.013, relief=old_bone(200 + 10 * i))
+        n_ = [7, 6, 6][i]
+        r = np.r_[np.full(n_, .014), np.full(len(e) - n_, .0016)]
+        p = panel(f"bone_{i}", s, e, dense, BONE, bone_off(i), thick=.0078, r=r, step=.013, relief=old_bone(200 + 10 * i, 1.6))
         n = "guard_top_l" if i == 0 else "guard_low_l"
         ps = [p]
-        for j, (a, v) in enumerate(([(.84, .096), (-.84, .096)], [(.78, .146), (-.78, .146)], [(.70, .190), (-.70, .190)])[i]):
+        for j, (a, v) in enumerate(([(.92, .096), (-.94, .098)], [(.84, .151), (-.86, .151)], [(.78, .194), (-.79, .194)])[i]):
             ps += studs(f"bone_{i}_rivet_{j}", s, [(a * R, v)], dense, bone_off(i), .0105)
         for x in ps:
             c = rides(x.v.mean(0)[None])

@@ -11,14 +11,14 @@ def parts(dense, b):
     out = [ribbon("belt", w, ring, BELT_HIGH, dense, LEATHER, F, thick=.0040, low=44, across=3, closed=True, pieces=3, relief=strap_relief)]
     # its end comes through the buckle and lies over it on her left, cut to a point
     u = lambda x: float(w.by_x(x, GRIP))
-    h = BELT_HIGH / 2 - .0030
+    h = BELT_HIGH / 2 - .0026
     e = [(u(-.020), GRIP - h), (u(.092), GRIP - h), (u(.118), GRIP), (u(.092), GRIP + h), (u(-.020), GRIP + h)]
     out.append(panel("belt_end", w, e, dense, LEATHER, F + .0042, thick=.0040, r=.005, step=.026, relief=strap_relief))
     x0 = u(-.006)
     # the buckle's frame, rounded, as high as the belt and a little more
     a = np.linspace(0, 2 * np.pi, 160 if dense else 20, endpoint=False)
     bend = lambda c, p: np.sign(c) * np.abs(c) ** p
-    du, dv = .035 * bend(np.cos(a), .62), .0465 * bend(np.sin(a), .62)
+    du, dv = .035 * bend(np.cos(a), .62), .0465 * bend(np.sin(a), .62) * .88
     P, N = w.frame(x0 + du, GRIP + dv, F + .0072)
     out.append(k.ring_bar("buckle", P, N, (.0060, .0046), DARK_IRON, sides=20 if dense else 6, relief=marks.iron_relief if dense else None))
     y = np.linspace(-.036, .034, 40 if dense else 5)
