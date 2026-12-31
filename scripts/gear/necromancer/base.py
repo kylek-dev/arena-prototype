@@ -42,7 +42,7 @@ def fall():
     R = gaussian_filter(R, (5, 2), mode=("nearest", "wrap"))
     # and out to the picture's outline, measured on it (half widths), and as far before and behind as the legs need
     Z = [HEM - .02, .55, .70, .80, .90, .97, 1.03, 1.09, 1.20]
-    side, front, back = (np.interp(z, Z, q)[:, None] for q in ([.292, .262, .243, .228, .211, .197, .180, .160, .10], [.224, .204, .192, .183, .174, .168, .160, .10, .05],
+    side, front, back = (np.interp(z, Z, q)[:, None] for q in ([.292, .264, .243, .226, .209, .195, .178, .158, .10], [.224, .204, .192, .183, .174, .168, .160, .10, .05],
                                                               [.246, .218, .190, .165, .138, .125, .105, .05, .05]))
     e = np.where(np.cos(a) > 0, front, back)
     q = ((np.abs(np.sin(a)) / side) ** 2.5 + (np.abs(np.cos(a)) / e) ** 2.5) ** (-1 / 2.5)

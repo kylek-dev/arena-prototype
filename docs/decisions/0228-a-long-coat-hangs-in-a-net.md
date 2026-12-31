@@ -19,12 +19,12 @@ Tried first, with no new code: the coat weighted to pelvis, thighs and calves. A
 
 ## What was measured
 
-- Worn trousers, boots and shin plates against the coat, 30 moments a second: no cut in standing, attack, run, backpedal, left strafe, jump, fall and the casts looked at. One moment each in the right strafe and at the start of the short cast.
+- Worn trousers, boots and shin plates against the coat, 30 moments a second: no cut in standing, backpedal, both strafes, jump and fall. A few edges, at the hip under the belt, touch in 1 of 28 moments of the run and 4 of 26 of the attack; the first moment of the short cast and 2 of 35 of the long cast's release touch at the hem.
 - A step of the net costs 0.04 ms a fighter on the development computer (native, optimized), nothing for a coat not in view. It adds one skinned mesh of 13,500 triangles and 62 joints, within WebGL2's 256.
 
 ## Known faults
 
 - In the deepest moment of a landing (about 0.3 s) the coat lies open over the knees and its upper edge folds into the thighs under the belt.
 - When a foot kicks up behind, the hem's rear corner is flung out level for a moment.
-- Her hips look wider than the picture's: the coat needs room for her legs.
+- Her coat is about 3 cm wider than the picture's from hip to mid-thigh: it needs room for her legs.
 - Not measured: a browser build (WebGPU or WebGL2), and the change from one clip to another.

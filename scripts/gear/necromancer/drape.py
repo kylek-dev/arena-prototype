@@ -14,7 +14,7 @@ unit = lambda v: v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-9)
 CLOTH = .034                                              # the coat keeps this far off her skin: 9 mm of trousers or boot, and room
 THIGH = .019                                              # over a thigh, which it lies on, less
 HIP = {("thigh", .0)}
-KNEE = {("thigh", .90): .012, ("calf", .0): .020, ("calf", .14): .012}         # and a bent knee stands out further
+KNEE = {("thigh", .0): -.02, ("thigh", .15): -.008, ("thigh", .90): .012, ("calf", .0): .020, ("calf", .14): .012}         # and a bent knee stands out further
 SPOTS = [("thigh", "calf", x) for x in (.0, .15, .30, .45, .60, .75, .90)] + [("calf", "foot", x) for x in (.0, .14, .28, .42, .56, .70, .85, 1., 1.2)] + [("foot", "ball", .5), ("foot", "ball", 1.0), ("ball", "ball_leaf", 1.0)]
 
 
