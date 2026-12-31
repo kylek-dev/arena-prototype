@@ -3,13 +3,15 @@
  "kind": "hit",
  "target_lufs": -16,
  "limiter_ceiling_db": -1.0,
- "length_ms": 1100,
- "fade_out_ms": 350,
+ "length_ms": 1000,
+ "fade_out_ms": 300,
  "room": {
-  "seconds": 2.4,
-  "dark": 1500
+  "seconds": 1.2,
+  "dark": 2400
  },
- "waive": {},
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
  "layers": [
   {
    "slot": "transient",
@@ -22,7 +24,7 @@
    "mark_s": 6.47,
    "pitch_semitones": -2,
    "hpf_hz": 160,
-   "lpf_hz": 2800,
+   "lpf_hz": 5900,
    "fade_out_ms": 90,
    "room_db": -11
   },
@@ -32,50 +34,54 @@
    "path": "sonniss/books.wav",
    "offset_ms": 12,
    "gain_db": -2,
-   "from_s": 1.6,
-   "to_s": 1.9,
-   "mark_s": 1.645,
+   "from_s": 1.638,
+   "to_s": 1.903,
+   "mark_s": 1.653,
    "pitch_semitones": -3,
    "lpf_hz": 700,
-   "fade_in_ms": 6,
-   "fade_out_ms": 150
+   "fade_in_ms": 4,
+   "fade_out_ms": 150,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
   },
   {
    "slot": "body",
-   "job": "breath is drawn in, and stops",
-   "path": "generated/necromancer-layers/breath-in-short-2.mp3",
-   "offset_ms": 420,
-   "gain_db": -7,
-   "from_s": 0.1,
-   "to_s": 1.0,
-   "mark_s": 0.72,
-   "pitch_semitones": 2,
-   "lpf_hz": 4400,
-   "swell_db": 8,
-   "fade_in_ms": 150,
-   "fade_out_ms": 60,
-   "room_db": -6,
+   "job": "the ribs settle, one knock",
+   "path": "generated/necromancer-layers/ribs-lock-1.mp3",
+   "offset_ms": 270,
+   "gain_db": -3,
+   "from_s": 0.895,
+   "to_s": 1.26,
+   "mark_s": 0.91,
+   "pitch_semitones": 3,
+   "lpf_hz": 4500,
+   "fade_in_ms": 6,
+   "fade_out_ms": 180,
+   "room_db": -8,
    "waive": {
-    "mud": "breath after the blow"
+    "mud": "another matter or moment of the same colour"
    }
   },
   {
    "slot": "tail",
    "job": "a chip lands",
-   "path": "sonniss/stick.wav",
-   "offset_ms": 240,
+   "path": "sonniss/handle.wav",
+   "offset_ms": 330,
    "gain_db": -13,
-   "from_s": 9.31,
-   "to_s": 9.45,
-   "pitch_semitones": -8,
-   "lpf_hz": 4000,
+   "from_s": 0.047,
+   "to_s": 0.182,
+   "mark_s": 0.062,
+   "pitch_semitones": -3,
+   "lpf_hz": 4500,
    "fade_out_ms": 60,
-   "room_db": -5,
+   "room_db": -7,
    "waive": {
     "duration_ms": "one chip, its tail is the room",
     "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
    }
   }
  ],
- "game_level_db": -27
+ "game_level_db": -27,
+ "weight": "small"
 }

@@ -120,9 +120,10 @@ It climbs out of a hole hands first, runs head down with its arms low, claws
 with the right hand and the left in turn (a scratch and a puff of dust), and
 falls on its face and sinks when it is over.
 
-Sounds are of the same matter: dry bone, packed earth, wet clay, old cloth
-and a cold breath without words
-([ADR 0135](../decisions/0135-game-audio.md); `scripts/audio/plans/necromancer.toml`).
+Sounds are of the same matter, each in layers: dry bone, packed earth, wet
+clay, old cloth and dust, and nothing like a wind instrument
+([ADR 0135](../decisions/0135-game-audio.md);
+`scripts/audio/compositions/necromancer/`).
 
 ## Identity
 

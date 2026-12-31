@@ -18,6 +18,7 @@ if READY:
     sys.path[:0] = [str(ROOT / 'scripts/audio'), str(ROOT / '.claude/skills/pvp-spell-sfx/scripts')]
     import analyze_sfx as sfx
     import compose_sounds
+    import enter_compositions
     import index_sonniss
     import mix_spell
 
@@ -35,7 +36,7 @@ class PvpSpellSfx(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         (self.folder / 'g').mkdir()
-        for name, x in (('knock', sound(400)), ('low', sound(70)), ('high', sound(2500))):
+        for name, x in (('knock', sound(400, decay=80)), ('low', sound(70)), ('high', sound(5000, noise=3.0) / 4)):
             soundfile.write(self.folder / f'g/{name}.wav', x, 44100)
         for name in ('TAKES', 'LIBRARY'):
             patch = mock.patch.object(compose_sounds, name, self.folder)
@@ -91,6 +92,27 @@ class PvpSpellSfx(unittest.TestCase):
         apart = mix_spell.mix(self.recipe(layers=[body, body | {'pitch_semitones': 5}]))[2]
         self.assertIn('mud', [gate for _, gate, _ in muddy])
         self.assertNotIn('mud', [gate for _, gate, _ in apart])
+
+    def test_a_flute_is_told_from_a_knock_and_from_air(self):
+        t = np.arange(44100) / 44100
+        flute = sum(np.sin(2 * np.pi * 440 * h * t) / h ** 2 for h in (1, 2, 3)) * np.minimum(1, t * 10)
+        air = np.random.default_rng(2).standard_normal(44100)
+        both = [np.repeat(x[:, None], 2, axis=1) * 0.2 for x in (flute + air * 0.05, air)]
+        self.assertGreater(sfx.held_tone(both[0])['ms'], 500)
+        self.assertTrue(sfx.windy(sfx.analyze(both[0])))
+        self.assertIn('held_tone', sfx.mix_gates(sfx.analyze(both[0])))
+        self.assertFalse(sfx.windy(sfx.analyze(both[1])))
+        self.assertFalse(sfx.windy(sfx.analyze(sound(500, 0.4, decay=60, noise=0.2))))
+
+    def test_variants_take_turns_in_one_cue_equally_loud(self):
+        turns = {f'x/bolt.hit-{n}': {'game_level_db': -27.0, 'weight': 'small'} for n in (1, 2)}
+        heard = {'x/bolt.hit-1': sound(400), 'x/bolt.hit-2': sound(400) * 0.5}
+        recipes, sounds, cue = enter_compositions.cue_lines('bolt', 'hit', turns, lambda name: (heard[name],))
+        self.assertEqual(len(sounds), 2)
+        self.assertIn('level = 0.500', recipes[0])
+        self.assertIn('level = 1.000', recipes[1])
+        self.assertIn('"bolt/hit-layers-1"', cue)
+        self.assertIn('[spells.bolt.hit]', cue)
 
     def test_an_unknown_field_and_an_output_in_the_repository_are_refused(self):
         with self.assertRaises(SystemExit):

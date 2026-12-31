@@ -92,5 +92,6 @@
    "fade_out_ms": 300
   }
  ],
- "game_level_db": -19.5
+ "game_level_db": -19.5,
+ "weight": "heavy"
 }

@@ -1,0 +1,107 @@
+{
+ "spell": "choir_of_the_unburied.release",
+ "kind": "hit",
+ "target_lufs": -14,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1800,
+ "fade_out_ms": 500,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the tomb is thrown open",
+   "path": "sonniss/basket43.wav",
+   "offset_ms": 6,
+   "gain_db": -3,
+   "from_s": 0.221,
+   "to_s": 0.586,
+   "mark_s": 0.236,
+   "pitch_semitones": -9,
+   "lpf_hz": 4500,
+   "fade_out_ms": 180,
+   "room_db": -11,
+   "waive": {
+    "onset_strength": "less abrasive wins: a soft start is wanted"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "the air in it is pushed out",
+   "path": "generated/necromancer-layers/shroud-drop-1.mp3",
+   "offset_ms": 16,
+   "gain_db": 0,
+   "from_s": 0.157,
+   "to_s": 0.972,
+   "mark_s": 0.172,
+   "pitch_semitones": 1,
+   "lpf_hz": 4500,
+   "fade_in_ms": 10,
+   "fade_out_ms": 400,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "the unburied whisper on every side",
+   "path": "generated/necromancer-layers/whisper-crowd-1.mp3",
+   "offset_ms": 260,
+   "gain_db": -2,
+   "from_s": 0.151,
+   "to_s": 1.651,
+   "mark_s": 0.351,
+   "pitch_semitones": -1,
+   "lpf_hz": 8500,
+   "fade_in_ms": 120,
+   "fade_out_ms": 600,
+   "room_db": -6,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "more of them, lower and behind",
+   "path": "generated/necromancer-layers/whisper-crowd-3.mp3",
+   "offset_ms": 480,
+   "gain_db": -6,
+   "from_s": 0.341,
+   "to_s": 1.741,
+   "mark_s": 0.541,
+   "pitch_semitones": -10,
+   "lpf_hz": 2800,
+   "fade_in_ms": 200,
+   "fade_out_ms": 600,
+   "room_db": -4,
+   "pan": -0.3,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "their bones rattle in it",
+   "path": "generated/necromancer-layers/bones-pouch-3.mp3",
+   "offset_ms": 620,
+   "gain_db": -11,
+   "from_s": 0.48,
+   "to_s": 1.28,
+   "mark_s": 0.68,
+   "pitch_semitones": -8,
+   "lpf_hz": 4000,
+   "fade_in_ms": 120,
+   "fade_out_ms": 350,
+   "room_db": -6,
+   "pan": 0.3,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -20,
+ "weight": "heavy"
+}

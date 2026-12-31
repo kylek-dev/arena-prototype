@@ -1,0 +1,98 @@
+{
+ "spell": "hush_of_the_grave.hit",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1000,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a dead hand shuts on the mouth",
+   "path": "generated/necromancer-layers/cloth-hand-2.mp3",
+   "offset_ms": 5,
+   "gain_db": 0,
+   "from_s": 0.286,
+   "to_s": 0.551,
+   "mark_s": 0.301,
+   "pitch_semitones": -2,
+   "lpf_hz": 6000,
+   "fade_out_ms": 140,
+   "room_db": -13
+  },
+  {
+   "slot": "body",
+   "job": "cloth packs in under it",
+   "path": "sonniss/pat.wav",
+   "offset_ms": 22,
+   "gain_db": -3,
+   "from_s": 0.092,
+   "to_s": 0.457,
+   "mark_s": 0.107,
+   "pitch_semitones": -4,
+   "lpf_hz": 9000,
+   "fade_in_ms": 6,
+   "fade_out_ms": 180,
+   "room_db": -12,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the push",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 12,
+   "gain_db": -6,
+   "from_s": 2.207,
+   "to_s": 2.622,
+   "mark_s": 2.222,
+   "pitch_semitones": 0,
+   "lpf_hz": 160,
+   "fade_in_ms": 6,
+   "fade_out_ms": 220
+  },
+  {
+   "slot": "body",
+   "job": "finger bones lock",
+   "path": "generated/necromancer-layers/ribs-lock-2.mp3",
+   "offset_ms": 140,
+   "gain_db": -7,
+   "from_s": 0.586,
+   "to_s": 1.001,
+   "mark_s": 0.601,
+   "pitch_semitones": -2,
+   "lpf_hz": 8000,
+   "fade_in_ms": 6,
+   "fade_out_ms": 180,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "dry skin drags, then nothing",
+   "path": "sonniss/clad.wav",
+   "offset_ms": 260,
+   "gain_db": -9,
+   "from_s": 0.172,
+   "to_s": 0.787,
+   "mark_s": 0.187,
+   "pitch_semitones": -3,
+   "lpf_hz": 7000,
+   "fade_in_ms": 80,
+   "fade_out_ms": 250,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -22,
+ "weight": "medium"
+}
