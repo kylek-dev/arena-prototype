@@ -13,11 +13,16 @@ def rolls(p):
     return (np.exp(-((z - .482) / .030) ** 2) + .6 * np.exp(-((z - .620) / .035) ** 2)) * np.sin((z + .012 * np.sin(a + .6) + .010 * noise(p, .07, 811)) / .036 * np.pi * 2)
 
 
+def split(p):
+    """The inner thigh behind the coat's rear split: loose, it came through the panel beside it in the strafes and the landing."""
+    return smooth(np.abs(p[:, 0]), .100, .065) * smooth(p[:, 1], .030, .065) * smooth(p[:, 2], .600, .650) * smooth(p[:, 2], .850, .790)
+
+
 @lru_cache(None)
 def shell():
     keep = lambda p: np.minimum(p[:, 2] - END, 1.070 - p[:, 2])
     off = lambda p: np.interp(p[:, 2], [END, .440, .455, .480, .515, .55, .60, .66, .74, .90, .97, 1.07], [.0022, .0024, .0110, .0165, .0120, .0085, .0095, .0085, .0050, .0036, .0026, .0014])
-    return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves"], keep, off, ease=3).fold(lambda p: .0036 * rolls(p))
+    return Shell(body(), ["Trunks", "Body_Abdomen", "Body_Knees", "Body_Calves"], keep, off, ease=3).fold(lambda p: .0036 * rolls(p) - .012 * split(p))
 
 
 @lru_cache(None)

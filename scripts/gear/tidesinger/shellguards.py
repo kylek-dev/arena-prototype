@@ -7,7 +7,7 @@ from pauldrons import arm_strap, d
 from scipy.spatial import cKDTree
 from tunic import STRAP
 
-HIDES = {}
+HIDES = {"seacoat": [":1"], "mailcoat": [":1"]}                                 # what cover.py found them to hide in every clip
 PLATES = ["shell_dome_l", "shell_plate_1_l", "shell_plate_2_l"]
 SHORT = .40        # the dome ends this much (radians) earlier behind: the staff on her back passes there in the run
 TUCK = .019     # and is drawn in this much there

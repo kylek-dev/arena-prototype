@@ -3,7 +3,7 @@ closed down the front by a leather placket and at the collar by a seashell clasp
 from tide import *
 import reliefs
 
-HIDES = {"body": ["Body_Chest with:shirt"]}
+HIDES = {"body": ["Body_Chest with:shirt"], "seacoat": [":2"]}
 ARM = .174
 
 
