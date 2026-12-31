@@ -58,3 +58,9 @@
 2026-12-29: **pending human review.** A smaller first download ([ADR 0222](../decisions/0222-a-smaller-first-download.md), scenario 160). Somebody who comes into the hub with a body nobody there has yet is a plain dark figure until theirs has loaded. Painted effects are missing for the first seconds in the hub. Judge whether either disturbs.
 
 2026-12-29: **accepted by the user** ("nothing wrong go ahead"; which renderer was not said). Large textures in two parts ([ADR 0223](../decisions/0223-large-textures-in-two-parts.md), scenario 161). The hub shows with its large textures at half their size, and each is sharpened within the first half minute or so, the nearest first. Judge whether you see it happen, above all on your own character, the forge, the mirror and a wall you stand before.
+
+2026-12-30: **approved by the user in the game ("mountains are good", 2026-12-31).** Snowy peaks above a sea of fog round the hub ([ADR 0224](../decisions/0224-peaks-above-a-sea-of-fog.md), scenario 162). The mockup was approved by the user 2026-12-29 ("yes, build it"); what was to look at:
+- the court on arrival and from both edges: the mood of the approved picture, and the same light on the stone;
+- the three spires shifting as you walk along an edge, and their feet in the mist;
+- the fog's drift: slow, without a jump or a pattern, also straight down over the wall;
+- WebGPU at High and WebGL2 beside each other: the first has the hub's own air before the mountains, thinner than it was.

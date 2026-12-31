@@ -92,9 +92,9 @@ static GAMES: LazyLock<Vec<Source>> = LazyLock::new(|| {
         };
     }
     shaders!(
-        "arena_scene/flood.wesl" "arena_scene/rain.wesl" "outline.wesl" "proving/ink.wesl"
-        "rift.wesl" "shade.wesl" "shafts.wesl" "spell_vfx/skin.wesl" "station_glow.wesl"
-        "vapour.wesl" "water.wesl"
+        "arena_scene/flood.wesl" "arena_scene/rain.wesl" "outline.wesl" "peaks.wesl"
+        "proving/ink.wesl" "rift.wesl" "shade.wesl" "shafts.wesl" "spell_vfx/skin.wesl"
+        "station_glow.wesl" "vapour.wesl" "water.wesl"
     )
 });
 
@@ -653,6 +653,36 @@ mod tests {
             judge(&trial(60, 0.9, true), false, fault()),
             Verdict::Refuse("no".to_owned())
         );
+    }
+
+    /// One left out tells every development page that it needs a build.
+    #[test]
+    fn every_shader_is_taken_live_or_named_as_in_need_of_a_build() {
+        const BUILT_IN: [&str; 3] = [
+            "character_light.wesl",
+            "weapon_glow/carving.wesl",
+            "weapon_glow/light.wesl",
+        ];
+        let sources = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let (mut folders, mut left_out) = (vec![sources.clone()], Vec::new());
+        while let Some(folder) = folders.pop() {
+            for entry in std::fs::read_dir(folder).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    folders.push(path);
+                } else if path.extension().is_some_and(|kind| kind == "wesl") {
+                    let name = path.strip_prefix(&sources).unwrap();
+                    let name = name.to_str().unwrap().replace('\\', "/");
+                    let known = |source: &Source| source.path.ends_with(&format!("/src/{name}"));
+                    if !BUILT_IN.contains(&name.as_str())
+                        && !SHADERS.iter().chain(GAMES.iter()).any(known)
+                    {
+                        left_out.push(name);
+                    }
+                }
+            }
+        }
+        assert_eq!(left_out, Vec::<String>::new());
     }
 
     #[test]

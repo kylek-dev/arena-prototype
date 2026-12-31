@@ -190,3 +190,9 @@ The public repository includes original procedural visuals and support for an op
 For every added asset record its path, creator/source URL, license, modifications, and attribution requirements. For AI-generated assets also record tool/model, date, prompt/reference provenance, and human edits when available. Do not claim exclusive rights from generation alone. Check provider terms before publishing generated assets. Never use protected game assets as source material.
 
 Code and docs default to MIT; asset licensing must be explicit per contribution. Prefer CC0 or CC-BY-4.0 for external assets and keep notices alongside them. Decide a uniform license for original production assets before the art milestone.
+
+## The mountains round the hub (2026-12-30)
+
+`assets/hub/peaks/` ([ADR 0224](../../docs/decisions/0224-peaks-above-a-sea-of-fog.md)): `peaks-cube.jpg` (the six faces of the sky, 2048 texels each), `spires.glb` and `spires.png` (three rocks that stand in the fog, and their picture) and `free-data.png` (where the fog may drift). **All of it is computed by the scripts in `scripts/hub/peaks/`**, written with Anthropic Claude Opus 5.6 assistance (Claude Code) on 2026-12-29 and 2026-12-30: mountains raised from noise and worn down by simulated water and slides, rocks cut from distance fields, both lit in Blender 5.3 (Cycles); clouds and fog marched as volumes in Python. The sky's colors are those of the game's own dusk (`crates/arena-textures/src/sky.rs`). No downloaded height map, photo, HDRI or model and no image or model generator was used. The user approved the look from pictures of it in the hub before it was built.
+
+`make.sh` there makes them again. The heights, the rocks at full detail and the Blender scenes (about 1 GB) are not in the repository. Repository MIT license.
