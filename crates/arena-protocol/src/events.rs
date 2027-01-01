@@ -1329,6 +1329,15 @@ impl WireEvent {
                                 SpellId::from(spell).spell().leaves().get(usize::from(effect)),
                                 Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.consume
                             )
+                            // ... or a stance cast again comes off, or a
+                            // counter has lost its last level (ADR 0231).
+                            || aura_spec(spell.into(), effect).is_some_and(|spec| {
+                                matches!(
+                                    spec.effect,
+                                    arena_sim::auras::AuraEffect::Stance
+                                        | arena_sim::auras::AuraEffect::Levels
+                                )
+                            })
                         }
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }

@@ -129,27 +129,31 @@ impl Arena {
                         continue;
                     };
                     let index = index as u8;
+                    let mut aura = Aura {
+                        spell,
+                        effect: index,
+                        caster: unit,
+                        remaining_ticks: spec.duration_ticks,
+                        amount: 0,
+                    };
+                    // It reads its full duration after this tick's
+                    // countdown, which one an immunity pauses skips.
+                    if !fighter.auras.pauses(&aura) {
+                        aura.remaining_ticks += 1;
+                    }
                     // Auras are packed, so a position is a slot.
                     let slot = fighter.auras.iter().position(|aura| {
                         aura.spell == spell && aura.caster == unit && aura.effect == index
                     });
                     match slot.and_then(|slot| fighter.auras.get_mut(slot)) {
                         // One aura count-down from its end goes round
-                        // again: it reads its full duration after this
-                        // tick's countdown.
-                        Some(aura) => {
-                            if aura.remaining_ticks <= 1 {
-                                aura.remaining_ticks = spec.duration_ticks + 1;
+                        // again.
+                        Some(held) => {
+                            if held.remaining_ticks <= 1 {
+                                held.remaining_ticks = aura.remaining_ticks;
                             }
                         }
                         None => {
-                            let aura = Aura {
-                                spell,
-                                effect: index,
-                                caster: unit,
-                                remaining_ticks: spec.duration_ticks + 1,
-                                amount: 0,
-                            };
                             let landed = fighter.auras.apply(aura);
                             push_landed(
                                 events,
