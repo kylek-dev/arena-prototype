@@ -2960,3 +2960,35 @@ range_mm = 30_000
 cast_while_moving = true
 school = "Umbral"
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
+
+# A wall across the aim (ADR 0232), the bone wall's numbers: solid after
+# 0.5 s, it stands 5 s and falls 0.2 s after 6,000 damage broke it. The circle
+# only names the point, as Test Score's does.
+[[abilities]]
+id = "test_wall"
+name = "Test Wall"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Umbral"
+
+[[abilities.effects]]
+type = "RaiseWall"
+width_mm = 8_000
+min_width_mm = 3_000
+thickness_mm = 600
+height_mm = 3_000
+rise_ms = 500
+duration_ms = 5_000
+crumble_ms = 200
+health = 6_000
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 1_000 }
+affects = "Allies"
+max_targets = 1

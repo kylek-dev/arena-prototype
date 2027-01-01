@@ -329,6 +329,7 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     };
     if !errors.is_empty() {
         return Err(errors);

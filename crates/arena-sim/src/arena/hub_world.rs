@@ -71,6 +71,8 @@ impl Arena {
         {
             return None;
         }
+        let mut layout = layout;
+        crate::walls::set_standing(&mut layout, &fighters, tick);
         Some(Self {
             tick,
             max_round_ticks: MAX_ROUND_TICKS,
@@ -393,10 +395,13 @@ impl Arena {
                 // A healing dummy keeps the bonds on it (the user's report
                 // of 2026-12-21: Kinbond on a dummy vanished a second after
                 // heals filled it); its other auras go.
+                let wall = self.fighters[actor].wall;
                 let mut bonds = self.fighters[actor].auras;
                 bonds.remove_where(|aura| !crate::links::is_link_aura(aura.spell, aura.effect));
                 self.fighters[actor] = Combatant {
                     stats,
+                    // It stands out its time (ADR 0232).
+                    wall,
                     ..Combatant::of_class(class, slot.home, slot.home_facing)
                 };
                 if slot.occupant == Occupant::HealingDummy {

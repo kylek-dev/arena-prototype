@@ -593,6 +593,7 @@ mod tests {
             areas: Vec::new(),
             blocks: Vec::new(),
             rounds: Vec::new(),
+            risen: Vec::new(),
         };
         assert_eq!(layout.validate(), Ok(()));
 

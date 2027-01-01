@@ -154,6 +154,18 @@ impl Arena {
                     }
                 }
             }
+            // Its wall (ADR 0232), likewise.
+            if let Some(wall) = fighter.wall {
+                hash.write(&[0x3A]);
+                hash.write_spell(wall.spell);
+                hash.write(&wall.centre.x.to_le_bytes());
+                hash.write(&wall.centre.z.to_le_bytes());
+                hash.write(&wall.aim.to_le_bytes());
+                hash.write(&wall.half_length.to_le_bytes());
+                hash.write(&wall.solid_at.to_le_bytes());
+                hash.write(&wall.ends_at.to_le_bytes());
+                hash.write(&wall.health.to_le_bytes());
+            }
             // Stat points (ADR 0168), only when there are some, likewise.
             if fighter.stats != crate::stats::StatPoints::NONE {
                 let stats = fighter.stats;

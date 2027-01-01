@@ -25,6 +25,7 @@ fn open_floor() -> Layout {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     }
 }
 

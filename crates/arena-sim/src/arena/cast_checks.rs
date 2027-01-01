@@ -135,7 +135,16 @@ impl Arena {
             disarm_blocks_spell: disarm_blocks(fighter, spell),
             is_moving: fighter.height > self.layout.ground(fighter.position, fighter.height)
                 || fighter.motion.is_some(),
-            ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
+            ground: point.map(|point| {
+                wall_step::checked(
+                    ground_context(&self.layout, fighter.position, point),
+                    &self.fighters,
+                    (&self.slots, &self.layout),
+                    &[],
+                    (actor, spell),
+                    self.tick,
+                )
+            }),
         };
         let target_ctx = target.and_then(|t| {
             if around_summon(spell).is_some() {
@@ -144,11 +153,43 @@ impl Arena {
                 relayed_context(&self.fighters, (&self.slots, &self.layout), actor, t, spell)
             }
         });
+        // A blow at an enemy behind an enemy's wall strikes it (ADR 0232).
+        let target_ctx = target_ctx.map(|seen| TargetContext {
+            has_line_of_sight: seen.has_line_of_sight
+                || self
+                    .wall_struck(&self.fighters, actor, spell, &seen)
+                    .is_some(),
+            ..seen
+        });
         casting
             .can_cast(&combat, &caster, &def, target_ctx.as_ref())
             .map(|_| ())
             .map_err(rejection_from)
     }
+
+    /// Whose wall `actor`'s `spell` at the unit `seen` strikes (ADR 0232):
+    /// one that hides an enemy from where the spell is seen from, for a
+    /// spell that strikes walls. `None` for a target in sight.
+    pub(super) fn wall_struck(
+        &self,
+        fighters: &[Combatant],
+        actor: usize,
+        spell: SpellId,
+        seen: &TargetContext<'_>,
+    ) -> Option<usize> {
+        if seen.has_line_of_sight || seen.is_friendly || !spell.spell().strikes_walls() {
+            return None;
+        }
+        let via = relay_via(fighters, &self.layout, actor, seen.id, spell).unwrap_or(actor);
+        wall_step::between(
+            fighters,
+            (&self.slots, &self.layout),
+            actor,
+            fighters[via].position,
+            fighters[seen.id].position,
+        )
+    }
+
     /// Whether `actor` may cast `spell` at `target` or `point` in the
     /// preparation phase (ADR 0119): a friendly spell
     /// ([`Spell::friendly_only`]), not at an enemy (a spell that takes

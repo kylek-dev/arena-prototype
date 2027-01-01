@@ -276,6 +276,8 @@ impl Arena {
         if !valid_fighters(&fighters) || !crate::anchors::valid_places(&layout, &fighters) {
             return None;
         }
+        let mut layout = layout;
+        crate::walls::set_standing(&mut layout, &fighters, tick);
         Some(Self {
             tick,
             max_round_ticks: MAX_ROUND_TICKS,
@@ -315,6 +317,7 @@ impl Arena {
         self.fighters.extend_from_slice(fighters);
         self.result = result;
         self.position_history.clear();
+        crate::walls::set_standing(&mut self.layout, &self.fighters, tick);
         true
     }
     pub fn tick(&self) -> u64 {
@@ -356,6 +359,7 @@ impl Arena {
     pub fn fighters(&self) -> &[Combatant] {
         &self.fighters
     }
+    /// The map, with the walls that stand on the tick to come (ADR 0232).
     pub fn layout(&self) -> &Layout {
         &self.layout
     }
@@ -394,6 +398,7 @@ impl Arena {
             return false;
         }
         self.layout = layout;
+        crate::walls::set_standing(&mut self.layout, &self.fighters, self.tick);
         self.position_history.clear();
         true
     }
@@ -423,6 +428,8 @@ mod tests;
 mod zone_step;
 
 mod anchor_step;
+
+mod wall_step;
 
 mod proc_step;
 
@@ -504,6 +511,9 @@ mod channel_tests;
 
 #[cfg(test)]
 mod anchor_tests;
+
+#[cfg(test)]
+mod wall_tests;
 
 #[cfg(test)]
 mod control_tests;

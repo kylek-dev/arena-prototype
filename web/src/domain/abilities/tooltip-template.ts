@@ -1196,9 +1196,10 @@ export function describeSpell(
 // ---- Openers, rules and facts -----------------------------------------
 
 /** Whether a spell does nothing but open anchors (ADR 0117: Score the
- * Air): its area only names the point, so it shows no radius or area. */
+ * Air) or raise a wall (ADR 0232): its area only names the point, so it
+ * shows no radius or area. */
 export function opensAnchorOnly(spell: SpellRow): boolean {
-  return spell.effects.length > 0 && spell.effects.every((e) => e.type === "OpenAnchor");
+  return spell.effects.length > 0 && spell.effects.every((e) => e.type === "OpenAnchor" || e.type === "RaiseWall");
 }
 
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,

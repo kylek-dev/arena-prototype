@@ -18,6 +18,8 @@ impl Arena {
             self.release_gone_pets(&mut events);
             self.raise_hub_companions(&mut events);
         }
+        // A player who left a hub world, or a wall set up by hand.
+        self.stand_walls(&mut events);
         // Who is in a toggle's own stealth as the tick starts (ADR 0146
         // amended): however it ends this tick (pressed again, cancelled,
         // broken, run out), the toggle then waits its toggle cooldown in
@@ -55,6 +57,7 @@ impl Arena {
                 }
             }
             self.tick = self.tick.saturating_add(1);
+            self.stand_walls(&mut events);
             return events;
         }
         // In a hub world only players act: inputs for training enemies and
@@ -381,6 +384,8 @@ impl Arena {
         // Collect completed casts first so `still_casting_after_4a` is finalized
         // across every actor before any completion effects are queued.
         let mut completed_casts: Vec<(usize, PreparedCast, u32)> = Vec::new();
+        // Whose wall stands between each of them and its target (ADR 0232).
+        let mut at_walls = [None::<usize>; MAX_ROSTER];
         // Channels acting this tick (ADR 0115): `(actor, cast, pulse,
         // complete)`, queued after the completed casts.
         let mut channel_acts: Vec<(usize, PreparedCast, bool, bool)> = Vec::new();
@@ -526,6 +531,14 @@ impl Arena {
                     )
                 }
             });
+            // An enemy's wall risen in the way takes its blow (ADR 0232).
+            let wall = target_ctx
+                .as_ref()
+                .and_then(|seen| self.wall_struck(pre_combat, actor, active.spell, seen));
+            let target_ctx = target_ctx.map(|seen| TargetContext {
+                has_line_of_sight: seen.has_line_of_sight || wall.is_some(),
+                ..seen
+            });
             // A veil put on its enemy target since the cast began dropped
             // the caster's aim (ADR 0112): it fails as it would complete.
             let target_ctx = target_ctx.map(|mut ctx| {
@@ -575,6 +588,7 @@ impl Arena {
                         spell: active.spell,
                         target: prepared.target_id,
                     });
+                    at_walls[actor] = wall;
                     completed_casts.push((actor, prepared, active.total_ticks));
                 }
                 Ok(None) => {
@@ -644,7 +658,10 @@ impl Arena {
                 applications: &mut applications,
                 events: &mut events,
             };
-            queue_spell_effects(*actor, prepared, before, &mut out, &mut placed);
+            match at_walls[*actor] {
+                Some(wall) => wall_step::strike_cast(*actor, prepared, wall, before, &mut out),
+                None => queue_spell_effects(*actor, prepared, before, &mut out, &mut placed),
+            }
         }
         for (actor, prepared, pulse, complete) in &channel_acts {
             let before = Before {
@@ -912,8 +929,17 @@ impl Arena {
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], spell),
                 is_moving: actor_moving,
+                // A wall must fit there, with those raised this tick (ADR
+                // 0232).
                 ground: point.map(|point| {
-                    ground_context(&self.layout, self.fighters[actor].position, point)
+                    wall_step::checked(
+                        ground_context(&self.layout, self.fighters[actor].position, point),
+                        pre_combat,
+                        (&self.slots, &self.layout),
+                        &queued.walls,
+                        (actor, spell),
+                        self.tick,
+                    )
                 }),
             };
             // A relayed spell sees from its companion where it actually
@@ -937,6 +963,15 @@ impl Arena {
                         rewind_ticks,
                     )
                 }
+            });
+            // A blow at an enemy behind an enemy's wall strikes the wall
+            // (ADR 0232).
+            let wall = target_ctx
+                .as_ref()
+                .and_then(|seen| self.wall_struck(pre_combat, actor, spell, seen));
+            let target_ctx = target_ctx.map(|seen| TargetContext {
+                has_line_of_sight: seen.has_line_of_sight || wall.is_some(),
+                ..seen
             });
             // A spell cast at an enemy turns the auto attack on at it (ADR
             // 0099), if it is the one the player has selected: a buffered
@@ -1166,7 +1201,14 @@ impl Arena {
                         applications: &mut applications,
                         events: &mut events,
                     };
-                    queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
+                    match wall {
+                        Some(wall) => {
+                            wall_step::strike_cast(actor, &prepared, wall, before, &mut out);
+                        }
+                        None => {
+                            queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
+                        }
+                    }
                 }
             }
         }
@@ -1408,6 +1450,15 @@ impl Arena {
                     continue;
                 }
                 let aim = self.fighters[actor].engaged.map(|engaged| engaged.actor);
+                let walled = |target: usize| {
+                    wall_step::between(
+                        pre_combat,
+                        (&self.slots, &self.layout),
+                        actor,
+                        before.position,
+                        pre_combat[target].position,
+                    )
+                };
                 let in_reach = |target: usize| {
                     let seen = target_context(pre_combat, &self.slots, &self.layout, actor, target)
                         .filter(|_| target != actor)
@@ -1419,7 +1470,9 @@ impl Arena {
                         friendly: seen.is_friendly,
                         alive: seen.health > 0,
                         distance_squared: seen.distance_squared,
-                        in_sight: seen.has_line_of_sight,
+                        // An enemy's wall in the way takes the blow (ADR
+                        // 0232).
+                        in_sight: seen.has_line_of_sight || walled(target).is_some(),
                         // A summon leaves alone what its owner holds under a
                         // fear or an incapacitate (ADR 0110).
                         breakable: seen.auras.under_breakable_control()
@@ -1449,12 +1502,19 @@ impl Arena {
                 // (ADR 0103) without passives (a summon's, of its kind's
                 // categories, ADR 0110).
                 let swing = categories;
-                match blow_outcome(state, (actor, target), swing, true).event(
-                    actor,
-                    target,
-                    Source::AutoAttack,
-                ) {
+                let wall = walled(target);
+                match blow_outcome(state, (actor, target), swing, true)
+                    .event(actor, target, Source::AutoAttack)
+                    .filter(|_| wall.is_none())
+                {
                     Some(event) => events.push(event),
+                    None if let Some(owner) = wall => {
+                        queued.wall_blows.push(wall_step::WallBlow {
+                            by: actor,
+                            owner,
+                            amount: blow_on_wall(before, actor, None, swing, damage),
+                        });
+                    }
                     // Links move part of it (ADR 0113).
                     None => {
                         land_blow(
@@ -1492,6 +1552,16 @@ impl Arena {
                 }));
             }
         }
+
+        // 4w. What the tick did to walls (ADR 0232): blows on those
+        // standing, then the new ones begin to rise.
+        wall_step::apply(
+            &mut self.fighters,
+            std::mem::take(&mut queued.wall_blows),
+            std::mem::take(&mut queued.walls),
+            self.tick,
+            &mut events,
+        );
 
         // Record this tick's authoritative post-movement positions so subsequent
         // ticks can perform bounded server-side targeting lag compensation.
@@ -2518,9 +2588,14 @@ impl Arena {
             self.finish_round_if_over(&mut events);
             if self.result.is_some() {
                 self.tick = self.tick.saturating_add(1);
+                self.stand_walls(&mut events);
                 return events;
             }
         }
+
+        // 4w. Whoever stands where a wall rises is moved out of it (ADR
+        // 0232), wherever this tick's walking and moves left them.
+        self.ease_out_of_walls();
 
         // 5. Vertical motion: landing on the floor or on a block whose top
         // the feet were above (ADR 0141).
@@ -2732,6 +2807,7 @@ impl Arena {
             }
         }
         self.tick = next_tick;
+        self.stand_walls(&mut events);
         events
     }
 }

@@ -329,6 +329,24 @@ impl Spell {
         })
     }
 
+    /// Whether, cast at an enemy behind an enemy's wall, it strikes the wall
+    /// (ADR 0232): a blow at one unit that does instant damage whatever the
+    /// unit bears. Anything else needs its target in sight.
+    pub fn strikes_walls(&self) -> bool {
+        fn deals(effects: &[SpellEffect]) -> bool {
+            effects.iter().any(|effect| match effect {
+                SpellEffect::Damage { .. } => true,
+                SpellEffect::Conditional { otherwise, .. } => deals(otherwise),
+                _ => false,
+            })
+        }
+        (self.target == SpellTarget::Enemy || self.target.either_side())
+            && self.area.is_none()
+            && self.channel.is_none()
+            && self.caster_move().is_none()
+            && deals(&self.effects)
+    }
+
     /// The effect that moves its caster (a charge, leap, dash, teleport or
     /// swap, ADR 0106), if any: at most one, acting once per cast.
     pub fn caster_move(&self) -> Option<&SpellEffect> {

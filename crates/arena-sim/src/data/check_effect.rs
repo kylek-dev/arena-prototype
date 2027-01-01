@@ -78,6 +78,76 @@ pub(super) fn validate_effect(
         EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
         // Checked with the anchor registry (`validate_anchors`, ADR 0117).
         EffectData::OpenAnchor { .. } => {}
+        EffectData::RaiseWall {
+            width_mm,
+            min_width_mm,
+            thickness_mm,
+            height_mm,
+            rise_ms,
+            duration_ms,
+            crumble_ms,
+            health,
+            blocks_walking,
+            blocks_sight,
+        } => {
+            use crate::walls;
+            if ability.target_type != TargetType::Ground
+                || ability.cast_time_ms != 0
+                || ability.channel.is_some()
+            {
+                errors.push(format!(
+                    "{at}: `RaiseWall` is for an instant `Ground` ability (its place is judged once)"
+                ));
+            }
+            check_range(
+                width_mm,
+                1_000,
+                walls::MAX_WALL_WIDTH_MM,
+                at,
+                "width_mm",
+                errors,
+            );
+            check_range(
+                min_width_mm,
+                1_000,
+                width_mm.max(1_000),
+                at,
+                "min_width_mm",
+                errors,
+            );
+            check_range(
+                thickness_mm,
+                100,
+                walls::MAX_WALL_THICKNESS_MM,
+                at,
+                "thickness_mm",
+                errors,
+            );
+            check_range(
+                height_mm,
+                walls::MIN_WALL_HEIGHT_MM,
+                walls::MAX_WALL_HEIGHT_MM,
+                at,
+                "height_mm",
+                errors,
+            );
+            check_time(rise_ms, true, at, "rise_ms", errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_time(crumble_ms, health > 0, at, "crumble_ms", errors);
+            check_range(health, 0, MAX_AMOUNT, at, "health", errors);
+            if !blocks_walking && !blocks_sight {
+                errors.push(format!("{at}: a `RaiseWall` blocks walking, sight or both"));
+            }
+            // One at a time a caster: the next is never ready before the
+            // last is gone.
+            let life = rise_ms.saturating_add(duration_ms);
+            if ability.cooldown_ms <= life {
+                errors.push(format!(
+                    "{at}: `cooldown_ms` {} must be longer than the wall's {life} ms",
+                    ability.cooldown_ms
+                ));
+            }
+        }
         // Checked with every ability (`validate_references`, ADR 0118).
         EffectData::ApplyAura { .. } => {}
         EffectData::Damage {

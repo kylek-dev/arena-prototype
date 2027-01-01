@@ -230,13 +230,13 @@ pub fn opens(kind: AnchorKind, knows: impl Fn(SpellId) -> bool) -> bool {
 }
 
 /// Whether every anchor of `fighters` lies on open floor of `layout`
-/// (where a body could stand): where ground casts, casters and targets
-/// open them.
+/// (where a body could stand, a wall risen over one aside, ADR 0232):
+/// where ground casts, casters and targets open them.
 pub fn valid_places(layout: &crate::map::Layout, fighters: &[crate::arena::Combatant]) -> bool {
     fighters
         .iter()
         .flat_map(|fighter| &fighter.anchors)
-        .all(|anchor| layout.walkable(anchor.centre))
+        .all(|anchor| layout.open_floor(anchor.centre, 0))
 }
 
 /// The kind of anchor `spell` uses, if it uses any.

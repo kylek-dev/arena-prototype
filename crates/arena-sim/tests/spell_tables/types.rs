@@ -410,6 +410,18 @@ export type SpellEffectData = (
       readonly at: \"Point\" | \"Caster\" | \"Target\";
     }}
   | {{
+      /** Raises a wall across the aim at the point (ADR 0232). */
+      readonly type: \"RaiseWall\";
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly riseMs: number;
+      readonly durationMs: number;
+      /** Damage that breaks it; 0 for one nothing breaks. */
+      readonly health: number;
+      readonly blocksWalking: boolean;
+      readonly blocksSight: boolean;
+    }}
+  | {{
       readonly type: \"Swap\";
       readonly blockedByRoot?: true;
       /** ADR 0111: with the caster's companion. */

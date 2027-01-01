@@ -182,6 +182,7 @@ fn match_layout() -> arena_sim::map::Layout {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     }
 }
 
