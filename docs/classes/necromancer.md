@@ -26,9 +26,10 @@ numbers and wording change only with them.
   ([Balance](#balance)). A scripted scenario
   (`crates/arena-headless/src/necromancer.rs`) uses every spell.
 - **Bots:** [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml).
-- **Looks:** Coldstare and Boneplate, Wall of Flesh, Soul Spike and Sealed
-  Phylactery have new ones without bone, and Unleash the Starved has its
-  Ghoul again (2027-01-01, pending the user's review). The other new spells
+- **Looks:** Wall of Flesh, Soul Spike and Unleash the Starved with its Ghoul
+  are accepted (the user, 2027-01-01). Coldstare and Boneplate show nothing on
+  the body, only an icon over the head at the swap. Sealed Phylactery's look
+  was refused and waits for a new idea. The other new spells
   borrow the nearest older one of the class until theirs are made.
 - **Sounds and icons:** the kept spells have their own; the new ones borrow.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
@@ -76,8 +77,7 @@ that are gone, as the record of looks to reuse.
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
 | Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
 | Soul Spike | a thin black spike | soul matter, soot, a pale thread | long as an arm | thrown at once; goes in and is gone; soot leaves the back |
-| Coldstare | cold eyes and breath | pale light, cold air | the eyes, mouth and shoulders | grey dust is shaken off; stays on, faint |
-| Boneplate | grave dust on everything worn | grey dust | the whole body, faint | settles when Coldstare ends; stays on |
+| Coldstare, Boneplate | nothing on the body | none | over the head | the icon of the stance taken, for 1.5 s |
 | Wall of Flesh | dead flesh grown over the body | pallid flesh, rags | all but the head | scraps slap on; it grows out from the chest; drops off in lumps |
 | Sealed Phylactery | a body sealed in black wax | wax, tallow light, smoke | all but the head and legs | runs out from the breast; light burns in its cracks; cracks and falls off |
 | Ossuary Mantle | bone armor standing off the body | bone | trunk and shoulders | servants fall to soot; bones fly in; they drop off |

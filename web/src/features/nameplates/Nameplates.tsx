@@ -6,7 +6,13 @@ import { AuraIcon } from "../auras/AuraIcons";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { HealthTrails, Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
-import { absorbSegment, absorbTotal, type AuraGroup, plateAuras } from "../../domain/units/auras";
+import {
+  absorbSegment,
+  absorbTotal,
+  type AuraGroup,
+  plateAuras,
+  stanceOf,
+} from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import {
   depthOrder,
@@ -17,13 +23,14 @@ import {
   heardNameplates,
   visibleNameplates,
 } from "../../domain/units/nameplates";
-import type { UnitTag } from "../../domain/units/tags";
+import { resolveUnit, type UnitTag } from "../../domain/units/tags";
 import { shortName, type Entity } from "../../domain/units/selection";
 import { useConfigSelector } from "../../state/config";
 import { draggingSpell, error, interaction, nameplateScene } from "../../state/session";
 import { useStore } from "../../state/store";
 import { interactUnit, setSpectatorCamera, unitRoster } from "../../runtime/commands";
 import { openUnitMenu } from "../../state/unit-menu";
+import { StanceMark } from "./StanceMark";
 
 export function Nameplates() {
   const scene = useStore(nameplateScene, (s) => s);
@@ -94,6 +101,24 @@ export function Nameplates() {
     ...plates.map((p) => ({ key: p.tag, metre: p.metre, first: p.pressed })),
     ...standing.map((n) => ({ key: `name-${n.key}`, metre: n.metre })),
   ]);
+  // The stance each one has just taken, over whatever stands over its head.
+  const marks = heard.flatMap(({ tag, x, y }) => {
+    const unit = resolveUnit(tag, roster);
+    if (!unit || (!spectating && unit.id === roster.player.id)) return [];
+    const plate = plates.find((p) => p.tag === tag);
+    const above = plate
+      ? plateTop(names.others && !plate.summon, names.size) + (plate.own.length ? PLATE_AURAS : 0)
+      : HEAD_NAME_FONT * names.size;
+    const at = standsAt(x, y, offsets?.get(tag) ?? 0);
+    return [{ key: tag as string, stance: stanceOf(unit.auras), at, above }];
+  });
+  if (scene.ownPlate && !spectating)
+    marks.push({
+      key: "own",
+      stance: stanceOf(roster.player.auras),
+      at: standsAt(scene.ownPlate.x, scene.ownPlate.y),
+      above: names.own ? HEAD_NAME_FONT * names.size : 0,
+    });
   const pressedAny = plates.some((p) => p.pressed);
   const enemy = PLATE_COLORS[style.enemyColor];
   const friend = PLATE_COLORS[style.friendlyColor];
@@ -156,6 +181,15 @@ export function Nameplates() {
           </span>
         );
       })}
+      {marks.map(({ key, stance, at, above }) => (
+        <StanceMark
+          key={`stance-${key}`}
+          stance={stance}
+          translate={at}
+          depth={depth.get(key) ?? depth.get(`name-${key}`)}
+          above={above}
+        />
+      ))}
     </div>
   );
 }
@@ -283,7 +317,13 @@ function Nameplate({
         // attacked, a friend targeted. Shift opens the unit menu (Focus,
         // and an enemy's class guide, ADR 0124).
         if (e.shiftKey)
-          openUnitMenu({ tag, unitId: unit.id, x: e.clientX, y: e.clientY, frame: null });
+          openUnitMenu({
+            tag,
+            unitId: unit.id,
+            x: e.clientX,
+            y: e.clientY,
+            frame: null,
+          });
         else interactUnit(tag, "interact");
       }}
     >

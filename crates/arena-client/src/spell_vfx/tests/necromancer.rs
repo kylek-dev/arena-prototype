@@ -358,33 +358,13 @@ fn no_spell_of_the_necromancer_shows_big_bones() {
     }
 }
 
-/// Which of its two stances is on shows on the Necromancer all the time:
-/// Coldstare by its aura, Boneplate by the lack of it.
+/// The user, 2027-01-01: no stance changes how the Necromancer looks. The
+/// page shows the icon of the one taken over the head.
 #[test]
-fn one_stance_or_the_other_shows_on_a_living_necromancer() {
-    let arena = Arena::seated(
-        arena_map::colosseum().layout,
-        &[NECROMANCER, Class::TestMelee],
-    )
-    .unwrap();
-    let mut fighter = arena.fighters()[0].clone();
-    let off = registry().off_stance(&fighter).expect("Boneplate");
-    assert_eq!(off.id, "boneplate");
-    assert!(off.fx.as_ref().is_some_and(|fx| !fx.aura.is_empty()));
-    assert!(kept("boneplate").skin.is_some());
-    let cold = arena_sim::auras::Aura {
-        spell: spell("coldstare"),
-        effect: 0,
-        caster: 0,
-        remaining_ticks: 900,
-        amount: 0,
-    };
-    fighter.auras = arena_sim::auras::Auras::from_list(&[cold]).unwrap();
-    assert!(registry().off_stance(&fighter).is_none());
-    fighter.auras = Default::default();
-    fighter.health = 0;
-    assert!(registry().off_stance(&fighter).is_none(), "a dead one");
-    assert!(registry().off_stance(&arena.fighters()[1]).is_none());
+fn no_stance_is_worn_on_the_body() {
+    let look = fx("coldstare");
+    assert!(look.aura.is_none() && look.skin.is_none());
+    assert!(emitters_of(&look).is_empty());
 }
 
 /// The Ghoul of Unleash the Starved does the hurting: nothing strikes the

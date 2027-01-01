@@ -158,10 +158,6 @@ pub(crate) struct FxLook {
     /// of the rules.
     #[serde(default)]
     pub brings: Option<String>,
-    /// For a stance (an aura put on and taken off by the same spell): the
-    /// look its class wears while it is off.
-    #[serde(default)]
-    pub without: Option<String>,
     /// Tongues of flame off the body of a bearer of its `skin`
     /// ([`super::flames`]).
     #[serde(default)]
@@ -2235,7 +2231,7 @@ pub(crate) fn check_look(
         }
         lists.push(("wake.emit", &wake.emit, None));
     }
-    if lists.is_empty() {
+    if lists.is_empty() && look.clip.is_none() {
         errors.push(format!("{PATH}: `{at}` has no moments"));
     }
     for (which, list, lasts) in lists {

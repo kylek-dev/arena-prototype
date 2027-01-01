@@ -639,16 +639,6 @@ fn build_rest(
             slot += 1;
             auras += 1;
         }
-        if slot < limits.auras_per_unit.min(seen.len())
-            && auras < limits.auras
-            && let Some(look) = registry.off_stance(fighter)
-        {
-            let on = Some((actor, unit, drawn.stature(actor)));
-            let salt = actor as u32 ^ 0x0ff5;
-            fx_aura(fx, registry, look, on, unit.translation(), (dt, now), salt);
-            slot += 1;
-            auras += 1;
-        }
         fx.spare(false);
         practice.vfx.edges.bear(actor, seen);
         if fighter.unit.is_some() {

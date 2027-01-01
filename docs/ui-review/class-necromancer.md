@@ -3,7 +3,7 @@
 2027-01-01: **pending human review.** The Ghoul of Unleash the Starved is back, and the big bones are gone, both asked for by the user after playing the redesigned kit. Seen by agents in films of the native renderer on the male body in the starting outfit, not in a browser.
 
 - **The Ghoul:** it climbs out beside the target, keeps up with it and claws at each bite. Can you see it from where you play? Does it get in the way of seeing its victim?
-- **Which stance is on?** Boneplate: dull grey dust over everything worn. Coldstare: no dust, pale eyes, cold air off the mouth and shoulders. From behind, the dust and the cold air are all you see of your own. Enough, or too faint?
+- **Which stance is on?** Nothing on the body: its icon at the top right, and over the head for a moment at each swap, on enemies too. Dust and cold air were tried and refused (the user, 2027-01-01). Big enough to catch in a fight?
 - **Wall of Flesh:** dead flesh over all that is worn, rags as it falls off. Does it read as a shield?
 - **Soul Spike and Requiem Spike:** thin, black and at once; a nail after a long cast. Is the nail small enough now?
 - **Sealed Phylactery:** black wax with light in its cracks. Too dark?
@@ -12,7 +12,6 @@
 
 - **Borrowed looks, sounds and icons:** Knell, Marrow Shard, Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; the sounds and icons of all new spells are borrowed too. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike.
 - **Souls as the only bar:** six Souls on the main resource bar. Easy to count?
-- **The stance:** only Coldstare shows an icon; without it you are in Boneplate. Clear enough?
 - **Tooltips and guide:** every text is new.
 
 2026-12-31: **outfit accepted by the user, on the female and the male, once it was playable; which pieces they looked at in the game was not said.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 166). Not yet seen by the user: how the coat moves in the game, and the icons.
