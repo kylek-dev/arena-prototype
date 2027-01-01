@@ -7,6 +7,7 @@
 # the Sonniss recordings, a `blend` in recipes.toml written by hand after
 # `apply`: applying the swing, Anvil Blow, Crucible Blow, Sundown or Anvilfall
 # again takes it away.
+# `retired` parts are of spells the redesign took out (ADR 0231).
 budget = 4000  # the user's cap for the class, retakes included, 2026-12-28
 
 # The hammer connecting, every 3 s.
@@ -96,7 +97,7 @@ prompts = [
   "An immediate thunderous crunch of iron and fire, then a heavy sinking rush falling lower and lower into earth, one last coal hissing out.",
 ]
 
-[spells.chainbite.release]
+[retired.chainbite.release]
 physical = true
 weight = "medium"
 seconds = 0.7
@@ -129,7 +130,7 @@ prompts = [
   "One dull crack of cooled lava rock, pieces dropping on a stone floor.",
 ]
 
-[spells.kiln_flash.charge]
+[retired.kiln_flash.charge]
 weight = "small"
 seconds = 1.0
 frame = 20
@@ -139,7 +140,7 @@ prompts = [
   "Dry heat building in a stone oven for one second, ticking and hissing thicker and thicker.",
 ]
 
-[spells.kiln_flash.release]
+[retired.kiln_flash.release]
 weight = "heavy"
 seconds = 1.3
 frame = 20
@@ -149,7 +150,7 @@ prompts = [
   "An immediate thick whump of igniting fire with grit thrown outward, then a dull muffled aftermath.",
 ]
 
-[spells.shackle_wrap.hit]
+[retired.shackle_wrap.hit]
 physical = true
 weight = "medium"
 seconds = 1.0
@@ -160,7 +161,7 @@ prompts = [
   "Iron links slapping round an arm in armor and cinching shut with a heavy clunk.",
 ]
 
-[spells.hobbling_chain.hit]
+[retired.hobbling_chain.hit]
 physical = true
 weight = "small"
 seconds = 0.9
@@ -171,7 +172,7 @@ prompts = [
   "Loose heavy links hit leather boots and tumble tight in a brief clatter.",
 ]
 
-[spells.chain_haul.release]
+[retired.chain_haul.release]
 physical = true
 weight = "heavy"
 seconds = 1.2
@@ -182,7 +183,7 @@ prompts = [
   "An iron hook and chain thrown hard, bite, jerk tight, a quick heavy drag across flagstones ending in a stop.",
 ]
 
-[spells.chain_haul.aura_end]
+[retired.chain_haul.aura_end]
 physical = true
 weight = "faint"
 seconds = 0.8
@@ -213,7 +214,7 @@ prompts = [
   "Dead coals collapsing at once, light gritty rubble and one last breath of smoke.",
 ]
 
-[spells.tempered_hide.release]
+[retired.tempered_hide.release]
 weight = "medium"
 seconds = 1.2
 frame = 8
@@ -223,7 +224,7 @@ prompts = [
   "A dense gulp of steam closing round a body at once, then a solid creak of hardened hide.",
 ]
 
-[spells.ember_mend.charge]
+[retired.ember_mend.charge]
 weight = "faint"
 seconds = 1.8
 frame = 53
@@ -233,7 +234,7 @@ prompts = [
   "A quiet hearth flame coaxed up for a second and a half, light dry ticking, warm air rising.",
 ]
 
-[spells.ember_mend.hit]
+[retired.ember_mend.hit]
 weight = "small"
 seconds = 1.3
 frame = 56
@@ -243,7 +244,7 @@ prompts = [
   "A soft hot breath closing over a cut at once, faint sizzle, then comfortable quiet warmth.",
 ]
 
-[spells.chainvault.release]
+[retired.chainvault.release]
 physical = true
 weight = "medium"
 seconds = 1.1
@@ -254,7 +255,7 @@ prompts = [
   "Quick throw of heavy chain, a hard bite, a rush of air and grinding links, then two boots slamming down.",
 ]
 
-[spells.kindled_stride.release]
+[retired.kindled_stride.release]
 weight = "small"
 seconds = 1.2
 frame = 8
@@ -274,7 +275,7 @@ prompts = [
   "Heavy lumps of burning slag hit and cling, immediate, rough crackle and a dirty hiss.",
 ]
 
-[spells.scour.hit]
+[retired.scour.hit]
 weight = "medium"
 seconds = 1.1
 frame = 9
@@ -294,7 +295,7 @@ prompts = [
   "An immediate brief sizzle as filth burns off skin, brightening, then a relieved warm breath.",
 ]
 
-[spells.rescue_chain.release]
+[retired.rescue_chain.release]
 physical = true
 weight = "medium"
 seconds = 1.1
@@ -305,7 +306,7 @@ prompts = [
   "Chain wraps a leather coat with a soft rattle, draws tight, hauls smoothly, and comes to rest with a dull heavy jingle.",
 ]
 
-[spells.hearthring.ground_open]
+[retired.hearthring.ground_open]
 weight = "medium"
 seconds = 1.8
 frame = 8
@@ -315,7 +316,7 @@ prompts = [
   "Banked coals raked wide over stone, waking slowly into a broad gentle bed of heat.",
 ]
 
-[spells.hearthring.ground_end]
+[retired.hearthring.ground_end]
 weight = "faint"
 seconds = 1.0
 frame = 250
