@@ -3,6 +3,7 @@ import { ENGINE_MODULE, ENGINE_WASM, type GpuProbe, chooseRenderer } from "../do
 import { characterKits } from "../state/appearance";
 import { engineDownload } from "../state/session";
 import { recordPhase } from "../runtime/diagnostics";
+import { rememberDeviceFacts } from "./device-facts";
 export async function loadEngine() {
   if (!("WebAssembly" in window)) throw new Error("This browser cannot run the game.");
   const assetResponse = await fetch(new URL("assets/character.json", document.baseURI));
@@ -23,6 +24,7 @@ export async function loadEngine() {
   const renderer = await chooseRenderer(location.search, gpu);
   window.arenaShell.renderer = renderer;
   console.info(`Pitborn renderer: ${renderer}`);
+  if (renderer === "webgpu") rememberDeviceFacts();
   // The engine that takes changed Rust code while it runs (ADR 0216), where
   // scripts/live-code.sh has one; like live data only on Vite's dev server.
   const live = import.meta.env.DEV
