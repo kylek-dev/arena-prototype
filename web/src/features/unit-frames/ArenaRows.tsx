@@ -1,12 +1,10 @@
 import { type CSSProperties, useContext } from "react";
 import type { DiminishingEntry, DrCategory, RosterEntry } from "../../bridge/snapshot";
 import type { ActiveCast } from "../../domain/casting";
-import { SPELLS } from "../../domain/abilities/catalog";
 import { shortName, type Entity } from "../../domain/units/selection";
 import { useConfigSelector } from "../../state/config";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
-import { SpellIcon } from "../abilities/SpellIcon";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { FramePart, PartsOf, useIconAlign } from "./FramePart";
 import "./arena-rows.css";
@@ -148,11 +146,6 @@ export function ArenaCast({
   const target = unitId === null && cast ? "you" : named;
   return (
     <FramePart part="castBar" className="arena-cast">
-      {cast && (
-        <span className="arena-cast-icon" aria-hidden="true">
-          <SpellIcon spell={SPELLS[cast.spell]} />
-        </span>
-      )}
       <div className="arena-cast-body">
         <UnitCast unitId={unitId} cast={cast} who="opponent" />
         {cast && showTarget && target && (

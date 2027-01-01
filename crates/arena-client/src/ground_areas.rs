@@ -313,9 +313,9 @@ fn outline_look(hostile: bool) -> (palette::Swatch, f32) {
 /// lasts, a little stronger just before it strikes.
 const fn tint_look(phase: Phase) -> (palette::Swatch, f32) {
     match phase {
-        Phase::Telegraph => (palette::EMBER_3, 0.14),
-        Phase::Warning => (palette::EMBER_4, 0.3),
-        Phase::Zone => (palette::EMBER_3, 0.2),
+        Phase::Telegraph => (palette::EMBER_3, 0.09),
+        Phase::Warning => (palette::EMBER_3, 0.13),
+        Phase::Zone => (palette::EMBER_3, 0.11),
     }
 }
 

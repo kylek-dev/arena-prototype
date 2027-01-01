@@ -124,6 +124,18 @@ gives its slices.
   with lossless alpha. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
 
+## Cast shield (2027-01-01)
+
+`assets/ui/cast-guard.webp`: the shield round the spell's picture on a cast
+bar no interrupt can stop.
+
+- **Made** from code: modeled, textured with noise and rendered in Blender by
+  `scripts/blender/cast_guard.py`, in the cast bar art's black stone and gold.
+  No AI picture and no third-party art.
+- **Prepared:** cropped to the shield, Lanczos downscale to 128 px wide, WebP
+  quality 92.
+- **Status:** the look in the game is pending.
+
 ## Combat mark (2026-12-26)
 
 `assets/ui/combat-mark.webp`: the crossed swords on a unit frame whose unit

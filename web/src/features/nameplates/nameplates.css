@@ -235,10 +235,13 @@ button.nameplate.disconnected .nameplate-name {
 }
 
 /* The cast bar art's frame (unit-frames.css), a little wider than the
-   plate so its fill (inside the trough's rim) lines up with the health bar. */
+   plate so its fill (inside the trough's rim) lines up with the health bar.
+   The spell's picture stands outside the plate, so names keep their room. */
 button.nameplate .nameplate-cast {
   --cast-h: 19px;
+  --cast-icon: 24px;
   position: absolute;
+  margin-left: 0;
   /* Its fill's ends line up with the plate's. */
   left: calc(-1 * var(--cast-s) * (var(--cast-art-left) + var(--cast-trough-left)));
   right: calc(-1 * var(--cast-s) * (var(--cast-art-right) + var(--cast-trough-right)));

@@ -11,7 +11,7 @@ import {
 import { castBarAnimator } from "../../runtime/cast-bar-animation";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
-import { GuardMark } from "./GuardMark";
+import { CastIcon } from "./CastIcon";
 import { SparkLight } from "../unit-frames/health-effects";
 
 /**
@@ -20,8 +20,9 @@ import { SparkLight } from "../unit-frames/health-effects";
  * when a cast starts and unmounts when it ends or is interrupted, so both
  * snap immediately. `frame` is the unit-frame bar; `nameplate` the compact
  * world bar. A channel (ADR 0115) drains from full in its own colour, the
- * frame bar marked between its pulses. A cast no interrupt can stop is violet
- * with a shield at its left end, for as long as that lasts.
+ * frame bar marked between its pulses. The spell's picture stands left of it.
+ * A cast no interrupt can stop is violet and its picture is set in a shield,
+ * for as long as that lasts.
  */
 export function CastBar(
   props:
@@ -67,7 +68,7 @@ export function CastBar(
           <SparkLight />
         </span>
         <span className="nameplate-cast-label">{spellLabel(spell)}</span>
-        {guarded && <GuardMark />}
+        <CastIcon spell={spell} guarded={guarded} />
       </span>
     );
   }
@@ -94,7 +95,7 @@ export function CastBar(
         <span>{spellLabel(spell)}</span>
         <span ref={time} />
       </span>
-      {guarded && <GuardMark />}
+      <CastIcon spell={spell} guarded={guarded} />
     </div>
   );
 }

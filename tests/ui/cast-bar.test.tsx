@@ -137,4 +137,6 @@ it("marks a cast no interrupt can stop, for as long as that lasts", () => {
   const plain = screen.getByRole("progressbar", { name: "target casting Rift Bolt" });
   expect(plain.classList.contains("guarded")).toBe(false);
   expect(plain.querySelector(".cast-guard")).toBeNull();
+  // The spell's picture stands at the bar either way.
+  expect(plain.querySelector(".cast-icon .spell-icon")).toBeTruthy();
 });
