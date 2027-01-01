@@ -9,6 +9,7 @@ mod identity;
 mod input;
 mod layout;
 mod snapshots;
+mod walls;
 use events::*;
 mod privacy;
 

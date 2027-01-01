@@ -404,6 +404,12 @@ fn events_the_rules_could_not_send_are_refused() {
         at,
         change,
     };
+    let raises = WireSpell::named("test_wall");
+    let wall = |actor, spell, change| WireEvent::Wall {
+        actor,
+        spell,
+        change,
+    };
     let bad = [
         // Actors outside the roster, in every field that names one.
         aura(2, 1, blight, 0, 180),
@@ -686,6 +692,21 @@ fn events_the_rules_could_not_send_are_refused() {
             [0, 0],
             WireAnchorChange::Consumed(WireSpell::named("test_score")),
         ),
+        // Walls (ADR 0232): of a spell that raises none, an owner outside
+        // the roster, struck by its owner, for nothing or for more than it
+        // has.
+        wall(0, pulse, WireWallChange::Raised),
+        wall(2, raises, WireWallChange::Gone),
+        wall(0, raises, WireWallChange::Broken { by: 0 }),
+        wall(0, raises, WireWallChange::Struck { by: 1, amount: 0 }),
+        wall(
+            0,
+            raises,
+            WireWallChange::Struck {
+                by: 1,
+                amount: u32::MAX,
+            },
+        ),
     ];
     for event in bad {
         let snapshot = Snapshot {
@@ -870,6 +891,11 @@ fn every_rules_event_reaches_players_and_spectators_alike() {
             actor: 1,
             killer: Some(0),
             source: Some(Source::Periodic(spell)),
+        },
+        ArenaEvent::Wall {
+            actor: 1,
+            spell: SpellId::named("test_wall"),
+            change: arena_sim::arena::WallChange::Struck { by: 0, amount: 7 },
         },
     ];
     for event in events {

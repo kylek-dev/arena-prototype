@@ -378,6 +378,53 @@ impl Serialize for WireAnchors {
     }
 }
 
+/// The wall a fighter raised, on the wire (ADR 0232). Its ticks are the
+/// arena's own (as [`crate::Snapshot::tick`]), not countdowns: a client is
+/// told once when it turns solid and when it goes, and each step of its
+/// replay knows which side of them it is on. What a wall may be is checked
+/// with the rest of the fighter by [`Combatant::is_valid`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WireWall {
+    pub spell: WireSpell,
+    pub x: i32,
+    pub z: i32,
+    pub aim: u16,
+    pub half_length: u32,
+    pub solid_at: u64,
+    pub ends_at: u64,
+    pub health: u32,
+}
+
+impl WireWall {
+    fn of(wall: arena_sim::walls::Wall) -> Self {
+        Self {
+            spell: wall.spell.into(),
+            x: wall.centre.x,
+            z: wall.centre.z,
+            aim: wall.aim,
+            half_length: wall.half_length,
+            solid_at: wall.solid_at,
+            ends_at: wall.ends_at,
+            health: wall.health,
+        }
+    }
+
+    fn wall(self) -> arena_sim::walls::Wall {
+        arena_sim::walls::Wall {
+            spell: self.spell.into(),
+            centre: Position {
+                x: self.x,
+                z: self.z,
+            },
+            aim: self.aim,
+            half_length: self.half_length,
+            solid_at: self.solid_at,
+            ends_at: self.ends_at,
+            health: self.health,
+        }
+    }
+}
+
 impl<'de> Deserialize<'de> for WireAnchors {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         struct Visit;
@@ -836,6 +883,9 @@ pub struct FighterState {
     pub anchors: WireAnchors,
     /// The player's stat points (ADR 0168, protocol 54), sent to everyone.
     pub stats: WireStats,
+    /// The wall it raised (ADR 0232), rising or standing, sent to everyone,
+    /// its hidden form included: everyone's way is stopped by it.
+    pub wall: Option<WireWall>,
     /// Whether this fighter's player is attached. A disconnected fighter
     /// stands idle (no forfeit) and its player may rejoin with the same
     /// ticket; clients show it as disconnected. Not part of the rules or
@@ -883,6 +933,7 @@ impl FighterState {
             // Never sent (ADR 0114): a client remembers nothing.
             ledger: arena_sim::procs::Ledger::default(),
             stats: self.stats.0,
+            wall: self.wall.map(WireWall::wall),
         }
     }
     pub fn new(fighter: &Combatant, connected: bool) -> Self {
@@ -911,6 +962,7 @@ impl FighterState {
             unit: fighter.unit.map(WireUnit::of),
             stats: WireStats(fighter.stats),
             anchors: WireAnchors(fighter.anchors.clone()),
+            wall: fighter.wall.map(WireWall::of),
             connected,
             hidden: false,
         }
