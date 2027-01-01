@@ -30,3 +30,41 @@
   font-size: 15px;
   letter-spacing: 0.02em;
 }
+/* The hub's own loading screen: its picture over the whole screen, and the
+   bar low on it with the words on a shade that rises from the bottom. */
+.hub-arrival {
+  place-items: end center;
+}
+.hub-arrival-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hub-arrival::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    color-mix(in srgb, var(--pal-obsidian-1) 88%, transparent)
+  );
+}
+.hub-arrival > .loading-panel {
+  z-index: 1;
+  width: min(900px, 90vw);
+  gap: 4px;
+  padding: 0 0 clamp(16px, 4vh, 44px);
+  text-align: center;
+  text-shadow: 0 1px 4px var(--pal-obsidian-1);
+}
+.hub-arrival .progress {
+  gap: 2px;
+}
+.hub-arrival .progress-text {
+  justify-content: center;
+  font-size: 15px;
+  color: var(--pal-night-12);
+}

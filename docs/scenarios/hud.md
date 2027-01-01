@@ -117,3 +117,7 @@
 ### Scenario 173
 
 173. **Casts nobody can interrupt, instant casts and quick tooltips (pending human review, the user's requests of 2027-01-01):** as a Soultaker, press Sealed Phylactery and start casting: the cast bar is violet and the spell's picture at its left is set in a shield, on your bar, on frames and on nameplates; both turn back in mid-cast when the 10 seconds run out. Every other cast bar has the picture in a plain square at the same place, also as the cast ends; nothing overlaps the bar. Get a proc that makes a cast instant and use it: no cast bar flashes. Move the mouse along the action bars, slowly and fast, also upward through the tooltip: the tooltip is there at once and always names the spell under the mouse.
+
+### Scenario 174
+
+174. **Loading screens (pending human review, the user's art of 2027-01-01):** enter the hub: the picture of the hub fills the screen and the gargoyle bar fills low on it; the fill stays inside the frame's opening from 0 to 100%, slanted ends included. Try a narrow and a tall window. The first loading screen and an arena's have the same bar on their dark page.

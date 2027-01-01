@@ -1,6 +1,6 @@
-/* The loading bars (ProgressBar.tsx): the kit's painted bar in a recessed
-   square track, as the match-ready countdown has. The fill scales
-   rather than changing width, so it moves on the compositor. */
+/* The loading bars (ProgressBar.tsx): the painted frame
+   (loading-bar-art.css) over a dark trough cut to its opening. The fill
+   scales rather than changing width, so it moves on the compositor. */
 .progress {
   display: grid;
   gap: 8px;
@@ -8,13 +8,40 @@
 }
 .progress-track {
   position: relative;
-  height: 14px;
-  box-sizing: border-box;
-  padding: 2px;
+  aspect-ratio: var(--loading-art-ratio);
+}
+.progress-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.progress-trough {
+  position: absolute;
+  inset: var(--loading-art-top) var(--loading-art-right) var(--loading-art-bottom)
+    var(--loading-art-left);
   overflow: hidden;
   background: var(--pal-obsidian-1);
-  border: 1px solid var(--pal-obsidian-7);
-  box-shadow: inset 0 1px 3px var(--pal-obsidian-1);
+  clip-path: polygon(
+    0 50%,
+    var(--loading-art-slant) 0,
+    calc(100% - var(--loading-art-slant)) 0,
+    100% 50%,
+    calc(100% - var(--loading-art-slant)) 100%,
+    var(--loading-art-slant) 100%
+  );
+}
+/* The frame's shade falls into the trough, over the fill too. */
+.progress-trough::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--pal-obsidian-1) 80%, transparent),
+    transparent 35% 75%,
+    color-mix(in srgb, var(--pal-obsidian-1) 55%, transparent)
+  );
 }
 .progress-fill {
   position: relative;
