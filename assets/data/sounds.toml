@@ -291,6 +291,14 @@ pause_ms = 120
 #   flare, crush
 #              as each anchor it uses (a Tear) flares, and as it is crushed.
 #
+#   stance_off as its stance is cast off for the other one, on its caster
+#              (taking it is its `aura_start`).
+#   toll       as the time of the mark it left is up and its blow lands, on
+#              that unit; not when the mark is dispelled.
+#   wall_rise, wall_break, wall_crumble
+#              as its wall starts out of the floor, as blows break it, and as
+#              its time is up, at its middle.
+#
 # An anchor kind has cues of its own, `[anchors.<id>.open]` and
 # `[anchors.<id>.close]` (it went without flaring: used up, replaced or run
 # out, which the client is not told apart).

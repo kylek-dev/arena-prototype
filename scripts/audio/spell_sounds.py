@@ -102,7 +102,8 @@ WEIGHTS = {
 }
 # The cues of sounds.toml a part may be named after. Swells may rise slowly.
 CUES = ('charge', 'release', 'flight', 'hit', 'aftermath', 'leave', 'arrive',
-        'aura_start', 'aura_end', 'ground_open', 'ground_end')
+        'aura_start', 'aura_end', 'ground_open', 'ground_end',
+        'stance_off', 'toll', 'wall_rise', 'wall_break', 'wall_crumble')
 SOFT = ('charge', 'aura_start', 'ground_open')
 PEAK = 1.15
 
