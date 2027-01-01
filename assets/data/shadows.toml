@@ -39,6 +39,21 @@ fade_share = 0.1
 small_below = 1.0
 small_reach = 60.0
 
+# Scenery that stands still casts its shadow joined with what stands near it
+# (ADR 0233): one draw for a corner of the map, not one for each mesh.
+[join]
+# Metres along the side of a corner. Larger is fewer draws, and more of each
+# that no shadow map needed.
+corner = 24.0
+# A mesh of more vertices than this casts for itself.
+most_vertices = 4000
+# So does one that starts to fade nearer than this.
+fades_past = 100.0
+# Seconds without new scenery before its shadows are joined, and for how long
+# each mesh still casts beside the joined one, until that is surely drawn.
+after_seconds = 1.0
+overlap_seconds = 1.0
+
 # The key light's shadow cascades, by the Graphics page's shadow quality.
 # `count` cascades share `reach` metres from `nearest`; the first ends at
 # `first_far_bound`; each overlaps the next by `overlap` of its length.

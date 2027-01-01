@@ -134,6 +134,12 @@ pub fn plaza() -> Layout {
 /// rounds with their tops), FNV-1a over their little-endian numbers: `Welcome.map` for hub worlds,
 /// so a client with another hub notices.
 pub fn plaza_digest() -> u64 {
+    // The layout is fixed, and the client compares with it every frame.
+    static DIGEST: std::sync::LazyLock<u64> = std::sync::LazyLock::new(digest_plaza);
+    *DIGEST
+}
+
+fn digest_plaza() -> u64 {
     let layout = plaza();
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     let mut write = |value: i32| {

@@ -94,7 +94,7 @@ static GAMES: LazyLock<Vec<Source>> = LazyLock::new(|| {
     shaders!(
         "arena_scene/flood.wesl" "arena_scene/rain.wesl" "outline.wesl" "peaks.wesl"
         "proving/ink.wesl" "rift.wesl" "shade.wesl" "shafts.wesl" "spell_vfx/skin.wesl"
-        "station_glow.wesl" "vapour.wesl" "water.wesl"
+        "fire.wesl" "station_glow.wesl" "vapour.wesl" "water.wesl"
     )
 });
 

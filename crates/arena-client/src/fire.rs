@@ -5,8 +5,8 @@
 //! hearth, the forge, a brazier), `fx-candle`, `fx-cold`, `fx-lamp` or `fx-smoke`, scaled
 //! to its size: a fire's bed width or a candle flame's height in metres, or
 //! a cold light's or a lamp's strength. The first two each get a mesh of
-//! soft additive blobs rebuilt every frame, the way the Pulse lightning is
-//! drawn. Flames rise from the bed, sway, narrow to a tip and cool from
+//! soft additive blobs, which `fire.wesl` moves and turns to the camera on the
+//! graphics card (ADR 0233). Flames rise from the bed, sway, narrow to a tip and cool from
 //! yellow-white through orange to deep red; a few sparks drift up over a
 //! fire; a candle burns as one steady, flickering teardrop. A fire also gets
 //! a warm light that flickers on the walls round it. A cold light and a lamp
@@ -18,10 +18,17 @@ use std::f32::consts::TAU;
 
 use bevy::{
     asset::RenderAssetUsages,
-    camera::visibility::NoFrustumCulling,
+    camera::{
+        primitives::Aabb,
+        visibility::{NoAutoAabb, NoFrustumCulling},
+    },
     light::{NotShadowCaster, NotShadowReceiver},
-    mesh::{Indices, PrimitiveTopology},
+    material::{descriptor::RenderPipelineDescriptor, specialize::SpecializedMeshPipelineError},
+    mesh::{Indices, MeshTag, MeshVertexBufferLayoutRef, PrimitiveTopology},
+    pbr::{MaterialPipeline, MaterialPipelineKey},
     prelude::*,
+    render::render_resource::AsBindGroup,
+    shader::ShaderRef,
 };
 
 /// What a marked node burns as.
@@ -68,8 +75,6 @@ impl Kind {
 const FLAMES: u32 = 26;
 /// Sparks over a fire.
 const SPARKS: u32 = 9;
-/// A fire's flames reach this many times its bed's width.
-const FLAME_HEIGHT: f32 = 1.2;
 /// Each blob is a fan of this many triangles, opaque at its centre and clear
 /// at its rim, so it needs no texture.
 const RIM: u32 = 8;
@@ -94,8 +99,83 @@ const LIGHT_REACH: f32 = 75.0;
 #[derive(Component)]
 pub(crate) struct Flames {
     kind: Kind,
-    seed: u32,
-    mesh: Handle<Mesh>,
+}
+
+const SHADER: &str = "embedded://arena_client/fire.wesl";
+
+/// What every flame is drawn with. It has no settings: a fire's size is its
+/// node's, its seed its mesh's tag.
+#[derive(Asset, AsBindGroup, TypePath, Clone, Debug)]
+pub(crate) struct FlameMaterial {}
+
+impl Material for FlameMaterial {
+    fn vertex_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn fragment_shader() -> ShaderRef {
+        SHADER.into()
+    }
+
+    fn alpha_mode(&self) -> AlphaMode {
+        AlphaMode::Add
+    }
+
+    fn enable_prepass() -> bool {
+        false
+    }
+
+    fn enable_shadows() -> bool {
+        false
+    }
+
+    fn specialize(
+        _pipeline: &MaterialPipeline,
+        descriptor: &mut RenderPipelineDescriptor,
+        layout: &MeshVertexBufferLayoutRef,
+        _key: MaterialPipelineKey<Self>,
+    ) -> Result<(), SpecializedMeshPipelineError> {
+        let vertex = layout.0.get_layout(&[
+            Mesh::ATTRIBUTE_POSITION.at_shader_location(0),
+            Mesh::ATTRIBUTE_UV_0.at_shader_location(1),
+        ])?;
+        descriptor.vertex.buffers = vec![vertex];
+        descriptor.primitive.cull_mode = None;
+        Ok(())
+    }
+}
+
+/// The meshes and the material every fire and every candle shares.
+#[derive(Resource)]
+pub(crate) struct Fires {
+    fire: Handle<Mesh>,
+    candle: Handle<Mesh>,
+    material: Handle<FlameMaterial>,
+}
+
+impl FromWorld for Fires {
+    fn from_world(world: &mut World) -> Self {
+        let mut meshes = world.resource_mut::<Assets<Mesh>>();
+        let (fire, candle) = (meshes.add(fire_mesh()), meshes.add(candle_mesh()));
+        let material = world
+            .resource_mut::<Assets<FlameMaterial>>()
+            .add(FlameMaterial {});
+        Self {
+            fire,
+            candle,
+            material,
+        }
+    }
+}
+
+pub(crate) struct FirePlugin;
+
+impl Plugin for FirePlugin {
+    fn build(&self, app: &mut App) {
+        bevy::asset::embedded_asset!(app, "fire.wesl");
+        app.add_plugins(MaterialPlugin::<FlameMaterial>::default())
+            .init_resource::<Fires>();
+    }
 }
 
 /// A fire's light, a child of its node.
@@ -110,9 +190,7 @@ pub(crate) struct Firelight {
 pub(crate) fn tag(
     mut commands: Commands,
     named: Query<(Entity, &Name), Added<Name>>,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-    mut material: Local<Option<Handle<StandardMaterial>>>,
+    fires: Option<Res<Fires>>,
     vapours: Option<Res<crate::vapour::Vapours>>,
 ) {
     for (entity, name) in &named {
@@ -143,39 +221,30 @@ pub(crate) fn tag(
             commands.entity(entity).with_child(light);
             continue;
         }
-        let material = material
-            .get_or_insert_with(|| {
-                materials.add(StandardMaterial {
-                    // Vertex colours carry the HDR colour; additive blending
-                    // premultiplies by their alpha.
-                    base_color: Color::WHITE,
-                    alpha_mode: AlphaMode::Add,
-                    unlit: true,
-                    double_sided: true,
-                    cull_mode: None,
-                    fog_enabled: false,
-                    ..default()
-                })
-            })
-            .clone();
+        let Some(fires) = &fires else {
+            continue;
+        };
         let seed = hash(entity.index_u32(), 0x00f1_4e5d);
-        // A real blob, so the mesh's vertex layout is the one every frame writes.
-        let mut sample = Blobs::default();
-        sample.blob(Vec3::ZERO, Vec3::X, Vec3::Y, 0.1, 0.1, Vec3::ONE, 0.0);
-        let mesh = meshes.add(sample.into_mesh());
+        // The middle of what it fills, for its place among what is seen
+        // through: in front of its own smoke.
+        let (mesh, middle) = if kind == Kind::Fire {
+            (&fires.fire, 1.0)
+        } else {
+            (&fires.candle, 0.5)
+        };
         commands.entity(entity).with_children(|node| {
             node.spawn((
                 Name::new("Hub fire"),
-                Flames {
-                    kind,
-                    seed,
-                    mesh: mesh.clone(),
+                Flames { kind },
+                Mesh3d(mesh.clone()),
+                MeshMaterial3d(fires.material.clone()),
+                MeshTag::new(seed),
+                // The vertex shader spreads it.
+                Aabb {
+                    center: (Vec3::Y * middle).into(),
+                    half_extents: Vec3::splat(middle).into(),
                 },
-                Mesh3d(mesh),
-                MeshMaterial3d(material),
-                // Vertices are rewritten every frame, so spawn-time bounds
-                // would be stale.
-                Transform::default(),
+                NoAutoAabb,
                 NoFrustumCulling,
                 NotShadowCaster,
                 NotShadowReceiver,
@@ -214,8 +283,7 @@ fn light(
     )
 }
 
-/// Redraws every fire near the camera and flickers its light. Runs after
-/// transform propagation, so the flames face this frame's camera.
+/// Shows the fires near the camera and flickers their light.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     time: Res<Time>,
@@ -225,7 +293,6 @@ pub(crate) fn draw(
     venue: Query<(), With<crate::venue::VenueEntity>>,
     mut flames: Query<(&Flames, &ChildOf, &mut Visibility)>,
     mut lights: Query<(&Firelight, &ChildOf, &mut PointLight, &mut Visibility), Without<Flames>>,
-    mut meshes: ResMut<Assets<Mesh>>,
 ) {
     let Ok(eye) = cameras.single().map(GlobalTransform::translation) else {
         return;
@@ -245,24 +312,6 @@ pub(crate) fn draw(
         };
         if *visibility != next {
             *visibility = next;
-        }
-        if !near {
-            continue;
-        }
-        let size = node.scale().x.abs().max(0.01);
-        let mut blobs = Blobs::default();
-        match flame.kind {
-            Kind::Fire => blobs.fire(origin, eye, size, flame.seed, t),
-            Kind::Candle => blobs.candle(origin, eye, size, flame.seed, t),
-            Kind::Cold | Kind::Lamp | Kind::Smoke => {}
-        }
-        // Written in the node's own space (the mesh is its child at rest).
-        let to_local = node.affine().inverse();
-        for position in &mut blobs.positions {
-            *position = to_local.transform_point3(Vec3::from(*position)).to_array();
-        }
-        if let Some(mut mesh) = meshes.get_mut(&flame.mesh) {
-            blobs.write(&mut mesh);
         }
     }
     for (light, child_of, mut point, mut visibility) in &mut lights {
@@ -298,162 +347,41 @@ pub(crate) fn flicker(seed: u32, t: f32) -> f32 {
         + 0.03 * (t * 23.1 + phase * 0.3).sin()
 }
 
-/// The colour of flame `age` (0 at its birth, 1 as it dies): linear HDR,
-/// yellow-white, orange, deep red.
-pub(crate) fn flame_colour(age: f32) -> Vec3 {
-    let stops = [
-        (0.0, Vec3::new(2.2, 1.0, 0.24)),
-        (0.3, Vec3::new(2.0, 0.55, 0.08)),
-        (0.65, Vec3::new(1.15, 0.22, 0.03)),
-        (1.0, Vec3::new(0.35, 0.06, 0.01)),
-    ];
-    let age = age.clamp(0.0, 1.0);
-    for pair in stops.windows(2) {
-        let ((a, from), (b, to)) = (pair[0], pair[1]);
-        if age <= b {
-            return from.lerp(to, (age - a) / (b - a));
-        }
-    }
-    stops[stops.len() - 1].1
+/// What a vertex of a flame is of, as the shader numbers them.
+#[derive(Clone, Copy)]
+enum Part {
+    Glow,
+    Tongue,
+    Spark,
+    /// A candle's flame and the bright one in it.
+    Outer,
+    Inner,
 }
 
+/// Outlines the shader sets in their places.
 #[derive(Default)]
-pub(crate) struct Blobs {
-    positions: Vec<[f32; 3]>,
-    colors: Vec<[f32; 4]>,
+struct Outlines {
+    outline: Vec<[f32; 3]>,
+    part: Vec<[f32; 2]>,
     indices: Vec<u32>,
 }
 
-impl Blobs {
-    /// A fire `size` metres across at `origin`, seen from `eye` at time `t`.
-    pub fn fire(&mut self, origin: Vec3, eye: Vec3, size: f32, seed: u32, t: f32) {
-        let right = Vec3::Y.cross(eye - origin).normalize_or(Vec3::X);
-        let height = FLAME_HEIGHT * size;
-        // A dim glow filling the base, breathing with the light.
-        self.blob(
-            origin + Vec3::Y * 0.2 * height,
-            right,
-            Vec3::Y,
-            0.55 * size,
-            0.3 * height,
-            Vec3::new(1.2, 0.45, 0.1),
-            0.22 * flicker(seed, t),
-        );
-        for i in 0..FLAMES {
-            let mut first = Rng::new(hash(seed, i));
-            let life = (0.5 + 0.35 * first.unit()) * (0.8 + 0.2 * size.sqrt());
-            let clock = t / life + first.unit();
-            let age = clock.fract();
-            // Each rebirth starts somewhere new on the bed.
-            let mut born = Rng::new(hash(seed ^ i.rotate_left(9), clock.floor() as u32));
-            let angle = born.unit() * TAU;
-            let radius = born.unit().sqrt() * 0.42 * size;
-            let start = Vec3::new(angle.cos() * radius, 0.0, angle.sin() * radius);
-            let reach = height * (0.65 + 0.5 * born.unit());
-            let i = i as f32;
-            let sway = Vec3::new((t * 6.1 + i * 1.7).sin(), 0.0, (t * 4.9 + i * 2.3).cos())
-                * 0.08
-                * size
-                * age;
-            let centre =
-                origin + start * (1.0 - 0.7 * age) + Vec3::Y * reach * age.powf(0.85) + sway;
-            let width = 0.15 * size * (1.0 - 0.6 * age) * (0.7 + 0.6 * born.unit());
-            let fade = 0.46 * (age / 0.12).min(1.0) * (1.0 - age).powf(1.1);
-            let lean = right * (t * 5.3 + i * 2.1).sin() * 0.7 * width;
-            self.tongue(centre, right, lean, width, flame_colour(age), fade);
-        }
-        for i in 0..SPARKS {
-            let mut first = Rng::new(hash(seed ^ 0x5a5a, i));
-            let life = 1.3 + 0.9 * first.unit();
-            let clock = t / life + first.unit();
-            let age = clock.fract();
-            let mut born = Rng::new(hash(seed ^ 0xa5a5 ^ i, clock.floor() as u32));
-            // Not every rebirth throws a spark.
-            if born.unit() > 0.6 {
-                continue;
-            }
-            let angle = born.unit() * TAU;
-            let start = Vec3::new(angle.cos(), 0.0, angle.sin()) * born.unit() * 0.3 * size;
-            let drift = Vec3::new(born.signed(), 0.0, born.signed()) * 0.4 * size;
-            let rise = (1.4 + 1.4 * born.unit()) * size.max(0.5);
-            let i = i as f32;
-            let wander = Vec3::new((t * 3.1 + i).sin(), 0.0, (t * 2.7 + i * 1.3).cos()) * 0.06;
-            let centre = origin + start + drift * age + Vec3::Y * rise * age + wander * age;
-            let twinkle = 0.55 + 0.45 * (t * 21.0 + i * 3.7).sin();
-            self.blob(
-                centre,
-                right,
-                Vec3::Y,
-                0.022,
-                0.03,
-                Vec3::new(5.0, 2.1, 0.45),
-                twinkle * (1.0 - age),
-            );
+impl Outlines {
+    /// A fan of [`RIM`] triangles round a middle.
+    fn blob(&mut self, part: Part, which: u32) {
+        let base = self.middle(part, which);
+        self.ring(part, which, RIM, 1.0);
+        for k in 0..RIM {
+            self.indices
+                .extend([base, base + 1 + k, base + 1 + (k + 1) % RIM]);
         }
     }
 
-    /// A candle flame `size` metres high standing on `origin`.
-    pub fn candle(&mut self, origin: Vec3, eye: Vec3, size: f32, seed: u32, t: f32) {
-        let right = Vec3::Y.cross(eye - origin).normalize_or(Vec3::X);
-        let phase = (seed % 101) as f32;
-        let stretch = 1.0 + 0.08 * (t * 13.0 + phase).sin() + 0.05 * (t * 31.0 + phase).sin();
-        let lean = right * 0.04 * size * (t * 2.1 + phase).sin();
-        let height = size * stretch;
-        self.blob(
-            origin + Vec3::Y * 0.5 * height + lean,
-            right,
-            Vec3::Y,
-            0.32 * size,
-            0.6 * height,
-            Vec3::new(2.2, 0.8, 0.18),
-            0.55,
-        );
-        self.blob(
-            origin + Vec3::Y * 0.42 * height + lean * 0.6,
-            right,
-            Vec3::Y,
-            0.16 * size,
-            0.4 * height,
-            Vec3::new(4.0, 3.0, 1.5),
-            0.9,
-        );
-    }
-
-    /// A lick of flame at `centre`: round below, drawn out to a point above
-    /// that leans by `lean`; bright inside, its edge soft but close.
-    fn tongue(
-        &mut self,
-        centre: Vec3,
-        right: Vec3,
-        lean: Vec3,
-        half_width: f32,
-        colour: Vec3,
-        alpha: f32,
-    ) {
-        if alpha <= 0.0 {
-            return;
-        }
-        let base = self.positions.len() as u32;
-        self.positions
-            .push((centre - Vec3::Y * 0.3 * half_width).to_array());
-        self.colors.push(colour.extend(alpha).to_array());
-        for (scale, share, tint) in [(0.68, 0.75, 0.9), (1.0, 0.0, 0.5)] {
-            for k in 0..TONGUE {
-                let (sin, cos) = (k as f32 * TAU / TONGUE as f32).sin_cos();
-                let over = sin.max(0.0);
-                let across = cos * half_width * (1.0 - 0.6 * over);
-                let up = half_width
-                    * if sin > 0.0 {
-                        3.4 * sin * sin
-                    } else {
-                        1.1 * sin
-                    };
-                let at = centre + (right * across + Vec3::Y * up + lean * over * over) * scale;
-                self.positions.push(at.to_array());
-                self.colors
-                    .push((colour * tint).extend(alpha * share).to_array());
-            }
-        }
+    /// A lick of flame: a middle and two rings.
+    fn tongue(&mut self, which: u32) {
+        let base = self.middle(Part::Tongue, which);
+        self.ring(Part::Tongue, which, TONGUE, 0.68);
+        self.ring(Part::Tongue, which, TONGUE, 1.0);
         for k in 0..TONGUE {
             let next = (k + 1) % TONGUE;
             let (a, b) = (base + 1 + k, base + 1 + next);
@@ -462,76 +390,45 @@ impl Blobs {
         }
     }
 
-    /// A soft ellipse at `centre` facing the camera: `right` and `up` its
-    /// axes, `colour` at full strength in the middle, clear at the rim.
-    #[allow(clippy::too_many_arguments)]
-    pub fn blob(
-        &mut self,
-        centre: Vec3,
-        right: Vec3,
-        up: Vec3,
-        half_width: f32,
-        half_height: f32,
-        colour: Vec3,
-        alpha: f32,
-    ) {
-        if alpha <= 0.0 && !self.positions.is_empty() {
-            return;
-        }
-        let base = self.positions.len() as u32;
-        self.positions.push(centre.to_array());
-        self.colors.push(colour.extend(alpha).to_array());
-        for k in 0..RIM {
-            let angle = k as f32 * TAU / RIM as f32;
-            let at = centre + right * angle.cos() * half_width + up * angle.sin() * half_height;
-            self.positions.push(at.to_array());
-            self.colors.push((colour * 0.6).extend(0.0).to_array());
-        }
-        for k in 0..RIM {
-            self.indices
-                .extend([base, base + 1 + k, base + 1 + (k + 1) % RIM]);
+    fn middle(&mut self, part: Part, which: u32) -> u32 {
+        let base = self.outline.len() as u32;
+        self.outline.push([0.0; 3]);
+        self.part.push([part as u32 as f32, which as f32]);
+        base
+    }
+
+    fn ring(&mut self, part: Part, which: u32, corners: u32, out: f32) {
+        for k in 0..corners {
+            let (sin, cos) = (k as f32 * TAU / corners as f32).sin_cos();
+            self.outline.push([cos, sin, out]);
+            self.part.push([part as u32 as f32, which as f32]);
         }
     }
 
-    fn into_mesh(self) -> Mesh {
-        let mut mesh = Mesh::new(
+    fn mesh(self) -> Mesh {
+        Mesh::new(
             PrimitiveTopology::TriangleList,
-            RenderAssetUsages::default(),
-        );
-        self.write(&mut mesh);
-        mesh
-    }
-
-    fn write(self, mesh: &mut Mesh) {
-        let count = self.positions.len();
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, self.positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, vec![[0.0, 1.0, 0.0]; count]);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, self.colors);
-        mesh.insert_indices(Indices::U32(self.indices));
+            RenderAssetUsages::RENDER_WORLD,
+        )
+        .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, self.outline)
+        .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, self.part)
+        .with_inserted_indices(Indices::U32(self.indices))
     }
 }
 
-/// A small xorshift generator: decoration only.
-struct Rng(u32);
+fn fire_mesh() -> Mesh {
+    let mut all = Outlines::default();
+    all.blob(Part::Glow, 0);
+    (0..FLAMES).for_each(|which| all.tongue(which));
+    (0..SPARKS).for_each(|which| all.blob(Part::Spark, which));
+    all.mesh()
+}
 
-impl Rng {
-    fn new(seed: u32) -> Self {
-        Self(hash(seed, 0x9e37_79b9) | 1)
-    }
-    fn next(&mut self) -> u32 {
-        self.0 ^= self.0 << 13;
-        self.0 ^= self.0 >> 17;
-        self.0 ^= self.0 << 5;
-        self.0
-    }
-    /// In [0, 1).
-    fn unit(&mut self) -> f32 {
-        (self.next() >> 8) as f32 / (1u32 << 24) as f32
-    }
-    /// In [-1, 1).
-    fn signed(&mut self) -> f32 {
-        self.unit() * 2.0 - 1.0
-    }
+fn candle_mesh() -> Mesh {
+    let mut all = Outlines::default();
+    all.blob(Part::Outer, 0);
+    all.blob(Part::Inner, 0);
+    all.mesh()
 }
 
 fn hash(a: u32, b: u32) -> u32 {
@@ -554,7 +451,6 @@ mod tests {
         use bevy::ecs::system::RunSystemOnce;
         let mut world = World::new();
         world.init_resource::<Time>();
-        world.init_resource::<Assets<Mesh>>();
         world.spawn((Camera3d::default(), GlobalTransform::default()));
         let mut lamp = |map: bool| {
             let model = world.spawn_empty().id();
@@ -565,11 +461,7 @@ mod tests {
             let node = world.spawn((far, ChildOf(model))).id();
             let light = light(Kind::Lamp, 0, crate::palette::GOLD_3, LAMP_RANGE, 0.0);
             let light = world.spawn((light, ChildOf(node))).id();
-            let flames = Flames {
-                kind: Kind::Candle,
-                seed: 1,
-                mesh: Handle::default(),
-            };
+            let flames = Flames { kind: Kind::Candle };
             let flames = world
                 .spawn((flames, Visibility::Hidden, ChildOf(node)))
                 .id();
@@ -596,57 +488,7 @@ mod tests {
     }
 
     #[test]
-    fn flames_cool_from_white_to_red() {
-        let (birth, middle, death) = (flame_colour(0.0), flame_colour(0.5), flame_colour(1.0));
-        // Hot and bright when born, dimmer and redder as they rise.
-        assert!(birth.length() > middle.length() && middle.length() > death.length());
-        assert!(birth.z / birth.x > middle.z / middle.x);
-        assert!(death.x > 3.0 * death.y);
-    }
-
-    #[test]
-    fn a_fire_rises_from_its_bed_and_stays_over_it() {
-        let origin = Vec3::new(10.0, 1.0, -4.0);
-        let size = 0.8;
-        for frame in 0..40 {
-            let mut blobs = Blobs::default();
-            blobs.fire(
-                origin,
-                Vec3::new(0.0, 2.0, 5.0),
-                size,
-                7,
-                frame as f32 * 0.13,
-            );
-            assert!(!blobs.indices.is_empty());
-            assert_eq!(blobs.positions.len(), blobs.colors.len());
-            assert!(
-                blobs
-                    .indices
-                    .iter()
-                    .all(|&i| (i as usize) < blobs.positions.len())
-            );
-            for position in &blobs.positions {
-                let at = Vec3::from(*position);
-                // Flames stay within a little of the bed and below a few sizes up.
-                assert!(at.y >= origin.y - 0.5 * size, "{at} below the bed");
-                assert!(
-                    at.y <= origin.y + 3.5 * size.max(0.5) + 0.2,
-                    "{at} too high"
-                );
-                let across = Vec2::new(at.x - origin.x, at.z - origin.z).length();
-                assert!(across <= 1.2 * size + 0.3, "{at} too far out");
-            }
-        }
-    }
-
-    #[test]
-    fn a_fire_moves_and_a_light_flickers() {
-        let draw = |t: f32| {
-            let mut blobs = Blobs::default();
-            blobs.fire(Vec3::ZERO, Vec3::Z * 5.0, 1.0, 3, t);
-            blobs.positions
-        };
-        assert_ne!(draw(1.0), draw(1.05));
+    fn a_fires_light_flickers() {
         let samples: Vec<f32> = (0..200).map(|k| flicker(5, k as f32 * 0.05)).collect();
         let (low, high) = samples
             .iter()
@@ -657,20 +499,21 @@ mod tests {
         );
     }
 
+    /// The shader finds a vertex's part and outline in these; the meshes
+    /// themselves never change.
     #[test]
-    fn a_candle_is_a_small_steady_flame_on_its_wick() {
-        let mut blobs = Blobs::default();
-        blobs.candle(
-            Vec3::new(0.0, 2.0, 0.0),
-            Vec3::new(1.0, 2.0, 3.0),
-            0.07,
-            9,
-            4.2,
+    fn a_fires_mesh_holds_its_glow_flames_and_sparks() {
+        let fire = fire_mesh();
+        let blob = 1 + RIM as usize;
+        let tongue = 1 + 2 * TONGUE as usize;
+        assert_eq!(
+            fire.count_vertices(),
+            blob * (1 + SPARKS as usize) + tongue * FLAMES as usize
         );
-        assert_eq!(blobs.positions.len(), 2 * (1 + RIM as usize));
-        for position in &blobs.positions {
-            let at = Vec3::from(*position);
-            assert!((1.95..=2.1).contains(&at.y), "{at}");
+        assert_eq!(candle_mesh().count_vertices(), 2 * blob);
+        for mesh in [fire, candle_mesh()] {
+            let count = mesh.count_vertices();
+            assert!(mesh.indices().unwrap().iter().all(|at| at < count));
         }
     }
 }
