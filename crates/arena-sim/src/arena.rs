@@ -500,6 +500,9 @@ mod link_tests;
 mod proc_tests;
 
 #[cfg(test)]
+mod kit_rules_tests;
+
+#[cfg(test)]
 mod channel_tests;
 
 #[cfg(test)]

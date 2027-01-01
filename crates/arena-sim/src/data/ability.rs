@@ -363,6 +363,23 @@ pub struct AbilityData {
     /// Misplace, Seam Collapse). Default none.
     #[serde(default)]
     pub anchor: Option<AnchorUseData>,
+    /// Cast again by the same caster while its aura has at most `within_ms`
+    /// left, it adds its full duration to the time left and gives the
+    /// caster `effects`. Default none: a recast starts the aura over.
+    #[serde(default)]
+    pub renew: Option<RenewData>,
+}
+
+/// A renewal: what casting an ability again in its aura's last moments
+/// gives. Cast earlier, the aura only starts over.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenewData {
+    pub within_ms: u32,
+    /// For the caster, once a cast however many units it renews on:
+    /// `GainResource` and `ApplyAura` (a buff of a passive ability).
+    #[serde(default)]
+    pub effects: Vec<EffectData>,
 }
 
 /// How a strain spreads (ADR 0116, M60). Every `every_ms` of the match

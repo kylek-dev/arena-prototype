@@ -348,6 +348,8 @@ export type SpellKey =
   | "test_reel"
   | "test_shadow_ward"
   | "test_strike"
+  | "test_wither"
+  | "test_kindled"
   | "break_free";
 
 export type DamageCategory =
@@ -902,6 +904,9 @@ export type SpellRow = {
     readonly maxHosts: number;
     readonly copyMaxMs?: number;
   };
+  /** Cast again while its aura has at most `withinMs` left, it adds its
+   * full duration to that and gives the caster `effects`. */
+  readonly renew?: { readonly withinMs: number; readonly effects: readonly SpellEffectData[] };
   /** Uses the caster's ground anchors of `kind` (ADR 0117): the newest or
    * all of them within `withinMm` (0: any) of the caster or the target,
    * closing those used with `consume`, refused without one if `required`. */

@@ -105,6 +105,17 @@ pub struct Spell {
     pub spread: Option<Spread>,
     /// What it does with its caster's anchors (ADR 0117), if anything.
     pub anchor: Option<crate::anchors::AnchorUse>,
+    /// What casting it again in its aura's last ticks gives.
+    pub renew: Option<Renew>,
+    pub effects: Vec<SpellEffect>,
+}
+
+/// A renewal, from data `renew`: a recast at an aura of it with at most
+/// `within_ticks` left adds its duration to them and gives the caster
+/// `effects`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renew {
+    pub within_ticks: u32,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -479,6 +490,7 @@ impl Spell {
             channel: None,
             spread: None,
             anchor: None,
+            renew: None,
 
             can_cast_while_moving: false,
             school: None,

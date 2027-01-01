@@ -386,6 +386,22 @@ impl SpellEffect {
         }
     }
 
+    /// Whether a renewal extends the aura this effect leaves: never crowd
+    /// control (it would dodge diminishing returns), a shield, or a rule
+    /// that counts its own time.
+    pub const fn renews(&self) -> bool {
+        matches!(
+            self,
+            Self::DamageOverTime { .. }
+                | Self::HealOverTime { .. }
+                | Self::MovementSpeed { .. }
+                | Self::DamageDone { .. }
+                | Self::DamageTaken { .. }
+                | Self::HealingDone { .. }
+                | Self::HealingTaken { .. }
+        )
+    }
+
     /// Whether this effect moves its caster (ADR 0106): it acts once per
     /// cast, never per unit an area picks.
     pub const fn moves_caster(&self) -> bool {

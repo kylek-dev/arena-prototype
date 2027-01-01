@@ -172,6 +172,16 @@ pub(super) fn row(
             spread.every_ms, spread.radius_mm, spread.max_hosts
         );
     }
+    // A renewal: how near its end, and what it gives the caster.
+    if let Some(renew) = &ability.renew {
+        let gives: Vec<_> = renew.effects.iter().map(effect).collect();
+        let _ = writeln!(
+            resources,
+            "    renew: {{ withinMs: {}, effects: [{}] }},",
+            renew.within_ms,
+            gives.join(", ")
+        );
+    }
     // The caster's ground anchors it uses (ADR 0117).
     if let Some(rule) = &ability.anchor {
         let _ = writeln!(

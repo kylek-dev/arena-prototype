@@ -1978,6 +1978,8 @@ impl Arena {
             cast_ticks: 0,
         };
         let mut entered: Vec<usize> = Vec::new();
+        // `(caster, spell)` of each cast that renewed an aura this tick.
+        let mut renewed: Vec<(usize, SpellId)> = Vec::new();
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
                 continue;
@@ -2119,6 +2121,29 @@ impl Arena {
                     }
                 }
             }
+            // A recast in the aura's last ticks renews it: its full duration
+            // on top of what it had left. Only the cast itself does, never
+            // another ability putting the aura on.
+            if let Some(renew) = &aura.spell.spell().renew
+                && aura
+                    .spell
+                    .spell()
+                    .leaves()
+                    .get(usize::from(aura.effect))
+                    .is_some_and(|effect| effect.renews())
+                && completed
+                    .iter()
+                    .any(|&(actor, spell, _)| (actor, spell) == (aura.caster, aura.spell))
+                && let Some(left) = self.fighters[target]
+                    .auras
+                    .held_ticks(&aura)
+                    .filter(|&left| left <= renew.within_ticks)
+            {
+                aura.remaining_ticks = aura.remaining_ticks.saturating_add(left);
+                if !renewed.contains(&(aura.caster, aura.spell)) {
+                    renewed.push((aura.caster, aura.spell));
+                }
+            }
             let landed = self.fighters[target].auras.apply(aura);
             push_landed(&mut events, target, aura, landed);
             // A control that cures its caster's own strains on landing
@@ -2165,6 +2190,17 @@ impl Arena {
                 Some(AuraEffect::Stealth(_))
             ) {
                 entered.push(target);
+            }
+        }
+        for &(caster, spell) in &renewed {
+            if let Some(renew) = &spell.spell().renew {
+                grant(
+                    &mut self.fighters,
+                    (caster, caster),
+                    &renew.effects,
+                    &mut queued.gains,
+                    &mut events,
+                );
             }
         }
         // Stealth put on (ADR 0112) drops every enemy's aim at its bearer:

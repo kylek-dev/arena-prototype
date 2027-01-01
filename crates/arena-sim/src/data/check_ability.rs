@@ -282,6 +282,7 @@ pub(super) fn validate_ability(
     validate_ability_rules(ability, &at, errors);
     validate_channel(class, ability, rules, &at, errors);
     validate_spread(ability, rules, &at, errors);
+    validate_renew(class, ability, &at, errors);
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -945,6 +946,73 @@ fn validate_spread(
         errors.push(format!(
             "{at}: a spreading ability leaves no crowd control (each jump would count toward diminishing returns)"
         ));
+    }
+}
+
+/// Whether `class` holds `resource`; a shared ability has no class, so
+/// none.
+pub(super) fn holds_resource(class: Option<&ClassData>, resource: &str) -> bool {
+    class.is_some_and(|class| class.resources.iter().any(|held| held.id == resource))
+}
+
+/// Checks a renewal: a window shorter than every aura it renews, on an
+/// ability whose cast itself leaves one, and a reward of gains and buffs.
+fn validate_renew(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    let Some(renew) = &ability.renew else {
+        return;
+    };
+    check_time(renew.within_ms, true, at, "renew.within_ms", errors);
+    let renewed: Vec<u32> = ability
+        .leaves()
+        .into_iter()
+        .filter_map(EffectData::renewed_ms)
+        .collect();
+    if renewed.is_empty() {
+        errors.push(format!(
+            "{at}: `renew` needs an effect that lasts and can be renewed (damage or healing over time, a slow or a modifier)"
+        ));
+    }
+    if renewed.iter().any(|&ms| ms <= renew.within_ms) {
+        errors.push(format!(
+            "{at}: `renew.within_ms` must be below the aura's `duration_ms`, or every recast renews it"
+        ));
+    }
+    if ability.passive
+        || ability.channel.is_some()
+        || ability.spread.is_some()
+        || ability
+            .area
+            .as_ref()
+            .is_some_and(|area| area.delay_ms > 0 || area.zone.is_some())
+    {
+        errors.push(format!(
+            "{at}: `renew` is for an ability whose cast lands its auras at once (no passive, channel, `spread`, telegraph or zone)"
+        ));
+    }
+    if renew.effects.len() > crate::auras::MAX_SPELL_EFFECTS {
+        errors.push(format!("{at}: `renew.effects` lists too many"));
+    }
+    for (index, effect) in renew.effects.iter().enumerate() {
+        let at = format!("{at} renewal effect {}", index + 1);
+        match effect {
+            EffectData::GainResource { resource, amount } => {
+                check_range(*amount, 1, MAX_AMOUNT, &at, "amount", errors);
+                if !holds_resource(class, resource) {
+                    errors.push(format!(
+                        "{at}: `resource` `{resource}` is not a resource of the ability's class"
+                    ));
+                }
+            }
+            EffectData::ApplyAura { .. } => {}
+            _ => errors.push(format!(
+                "{at}: a renewal gives `GainResource` or `ApplyAura`"
+            )),
+        }
     }
 }
 

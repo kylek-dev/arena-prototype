@@ -867,4 +867,7 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // Rules 61: the Bloodbinder's Arterial Surge proc (2026-12-21; the
 // byte layout unchanged) added a hidden ability to its file, moving
 // the spell indices after it once more.
-const GOLDEN_STATE_HASH: u64 = 17_826_154_611_072_404_010;
+// The class redesign's rule fixtures (ADR 0231; the byte layout
+// unchanged) lengthened the test class's kit and moved the shared
+// abilities' indices.
+const GOLDEN_STATE_HASH: u64 = 16_411_629_145_660_263_242;

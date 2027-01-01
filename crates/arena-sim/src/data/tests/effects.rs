@@ -1716,7 +1716,7 @@ fn control_behaviours_and_borrowed_auras_load_and_bad_ones_are_rejected() {
         &[
             "`immunity_probe`",
             "ApplyAura",
-            "own effects or a ground zone's rule",
+            "own effects, a ground zone's rule or a proc",
         ],
     );
     let on_self = r#"[{ type = "ApplyAura", ability = "blight", effect = 0 }]"#;

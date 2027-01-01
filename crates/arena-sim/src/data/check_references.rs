@@ -123,17 +123,33 @@ pub(super) fn validate_references(
                 })
                 .filter(is_apply)
                 .collect();
-            if ability
+            let placed = ability
                 .effects
                 .iter()
                 .chain(ability.completion_effects())
                 .flat_map(EffectData::leaves)
                 .filter(is_apply)
-                .count()
-                > own.len()
-            {
+                .count();
+            // A proc's own (never one that deals damage over time).
+            let fired = ability
+                .effects
+                .iter()
+                .filter_map(|effect| match effect {
+                    EffectData::Proc { effects, .. } => Some(effects),
+                    _ => None,
+                })
+                .flatten()
+                .filter(is_apply)
+                .filter(|effect| match effect {
+                    EffectData::ApplyAura { ability, effect } => ability_of(ability)
+                        .and_then(|other| other.leaves().get(usize::from(*effect)).copied())
+                        .is_none_or(|leaf| !matches!(leaf, EffectData::DamageOverTime { .. })),
+                    _ => false,
+                })
+                .count();
+            if placed > own.len() + fired {
                 errors.push(format!(
-                    "{at}: `ApplyAura` lands only from the ability's own effects or a ground zone's rule"
+                    "{at}: `ApplyAura` lands only from the ability's own effects, a ground zone's rule or a proc (there no damage over time)"
                 ));
             }
             if !own.is_empty() && ability.area.is_none() && either_side(ability.target_type) {
@@ -155,7 +171,25 @@ pub(super) fn validate_references(
                         rule.effects.iter().map(move |effect| (effect, enemies))
                     })
                 })
-                .chain(own.iter().map(|effect| (*effect, own_enemies)));
+                .chain(own.iter().map(|effect| (*effect, own_enemies)))
+                // A proc's reach its bearer or a friend unless it answers
+                // the event's other unit, a renewal's its caster.
+                .chain(ability.leaves().into_iter().flat_map(|effect| {
+                    let (fired, enemies): (&[EffectData], bool) = match effect {
+                        EffectData::Proc { effects, to, .. } => {
+                            (effects, *to == ProcRecipient::Other)
+                        }
+                        _ => (&[], false),
+                    };
+                    fired.iter().map(move |effect| (effect, enemies))
+                }))
+                .chain(
+                    ability
+                        .renew
+                        .iter()
+                        .flat_map(|renew| &renew.effects)
+                        .map(|effect| (effect, false)),
+                );
             for (effect, at_enemies) in given {
                 let EffectData::ApplyAura {
                     ability: ref id,
@@ -179,7 +213,11 @@ pub(super) fn validate_references(
                         | EffectData::DamageDone { .. }
                         | EffectData::DamageTaken { .. }
                         | EffectData::HealingDone { .. }
-                        | EffectData::HealingTaken { .. }),
+                        | EffectData::HealingTaken { .. }
+                        | EffectData::ResourceRates { .. }
+                        | EffectData::ModifyAbilities {
+                            cooldown_ms: None, ..
+                        }),
                     ) if leaf.per_spent() == 0 => {
                         if leaf.leaves_debuff() != at_enemies {
                             errors.push(format!(
@@ -193,7 +231,7 @@ pub(super) fn validate_references(
                         }
                     }
                     _ => errors.push(format!(
-                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow or modifier of it (counted from 0 among its effects)"
+                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow or modifier (of abilities without `cooldown_ms`) of it (counted from 0 among its effects)"
                     )),
                 }
             }

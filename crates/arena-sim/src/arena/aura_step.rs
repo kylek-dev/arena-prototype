@@ -3,6 +3,43 @@
 
 use super::*;
 
+/// Gives living `unit` what a rule of `caster`'s rewards it with, at
+/// once: resource gains join this tick's (`gains`), and each
+/// `ApplyAura` lands the aura it names.
+pub(super) fn grant(
+    fighters: &mut [Combatant],
+    (unit, caster): (usize, usize),
+    effects: &[SpellEffect],
+    gains: &mut Vec<(usize, Resource, u32)>,
+    events: &mut Vec<ArenaEvent>,
+) {
+    if fighters[unit].health == 0 {
+        return;
+    }
+    for effect in effects {
+        match *effect {
+            SpellEffect::GainResource { resource, amount } => {
+                gains.push((unit, resource, amount));
+            }
+            SpellEffect::ApplyAura { spell, effect } => {
+                if let Some(spec) = crate::auras::aura_spec(spell, effect) {
+                    let aura = Aura {
+                        spell,
+                        effect,
+                        caster,
+                        remaining_ticks: spec.duration_ticks,
+                        amount: 0,
+                    };
+                    let landed = fighters[unit].auras.apply(aura);
+                    push_landed(events, unit, aura, landed);
+                }
+            }
+            // Validation allows nothing else.
+            _ => {}
+        }
+    }
+}
+
 impl Arena {
     /// Puts on and takes off each living fighter's threshold auras
     /// (ADR 0108): while its resource is at the threshold or above, the

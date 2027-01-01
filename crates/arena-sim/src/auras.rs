@@ -376,6 +376,13 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
                         .longest_ticks
                         .saturating_add(def.leaf(index).most_step_ticks());
                 }
+                // A renewed aura keeps what it had left beside its full
+                // duration.
+                if let (Some(spec), Some(renew)) = (&mut spec, &def.renew)
+                    && effect.renews()
+                {
+                    spec.longest_ticks = spec.longest_ticks.saturating_add(renew.within_ticks);
+                }
                 table[spell.index()][index] = spec;
             }
         }
@@ -614,6 +621,16 @@ impl Auras {
         self.remove_at(shortest);
         self.slots[MAX_AURAS - 1] = Some(aura);
         Landed::Replaced(replaced)
+    }
+
+    /// The time left of the aura `aura` would refresh (the same spell
+    /// effect of the same caster), if it is held.
+    pub fn held_ticks(&self, aura: &Aura) -> Option<u32> {
+        self.iter()
+            .find(|held| {
+                held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster
+            })
+            .map(|held| held.remaining_ticks)
     }
 
     /// Starts `caster`'s aura from `spell`'s effect number `effect` over at

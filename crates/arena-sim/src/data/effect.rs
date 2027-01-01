@@ -944,6 +944,21 @@ impl EffectData {
         )
     }
 
+    /// The duration a renewal adds to this effect's aura, for one a renewal
+    /// may extend (`SpellEffect::renews` is the same list).
+    pub const fn renewed_ms(&self) -> Option<u32> {
+        match *self {
+            Self::DamageOverTime { duration_ms, .. }
+            | Self::HealOverTime { duration_ms, .. }
+            | Self::MovementSpeed { duration_ms, .. }
+            | Self::DamageDone { duration_ms, .. }
+            | Self::DamageTaken { duration_ms, .. }
+            | Self::HealingDone { duration_ms, .. }
+            | Self::HealingTaken { duration_ms, .. } => Some(duration_ms),
+            _ => None,
+        }
+    }
+
     /// The percent of its damage that heals the caster (ADR 0113); 0 for
     /// every effect but a leeching `Damage`.
     pub const fn leech_percent(&self) -> u32 {

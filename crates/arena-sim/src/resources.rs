@@ -777,9 +777,14 @@ fn pulse(bearer: &Combatant, caster: usize, spell: SpellId, heal: bool) -> Optio
             AuraEffect::HealOverTime { interval, .. } if heal => interval,
             _ => return None,
         };
-        // An aura extended past its duration has no pulse count.
-        (interval > 0 && aura.remaining_ticks <= spec.duration_ticks)
-            .then(|| (spec.duration_ticks - aura.remaining_ticks) / interval)
+        // A renewed aura finishes the count of the time it was renewed in
+        // first: past its duration it is that earlier aura's.
+        let left = match aura.remaining_ticks.checked_sub(spec.duration_ticks) {
+            Some(before) => before,
+            None => aura.remaining_ticks,
+        };
+        (interval > 0 && left <= spec.duration_ticks)
+            .then(|| (spec.duration_ticks - left) / interval)
     })
 }
 

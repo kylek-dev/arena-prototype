@@ -2960,3 +2960,43 @@ range_mm = 30_000
 cast_while_moving = true
 school = "Umbral"
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
+
+# The class redesign's rules (ADR 0231), one fixture or two a rule; the
+# tests are arena/kit_rules_tests.rs.
+
+# Renewal (Soulwither's shape): cast again in its last 3 s it adds its 12 s
+# to the time left and gives 5 Momentum and Test Kindled.
+[[abilities]]
+id = "test_wither"
+name = "Test Wither"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+renew = { within_ms = 3_000, effects = [
+  { type = "GainResource", resource = "Momentum", amount = 5 },
+  { type = "ApplyAura", ability = "test_kindled", effect = 0 },
+] }
+effects = [{ type = "DamageOverTime", amount = 400, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_kindled"
+name = "Test Kindled"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "DamageDone", percent = 10, duration_ms = 8_000 }]

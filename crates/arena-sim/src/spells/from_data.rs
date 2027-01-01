@@ -375,6 +375,14 @@ pub(super) fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             max_hosts: spread.max_hosts,
             copy_max_ticks: spread.copy_max_ms.map(data::ticks),
         }),
+        renew: ability.renew.as_ref().map(|renew| Renew {
+            within_ticks: data::ticks(renew.within_ms),
+            effects: renew
+                .effects
+                .iter()
+                .map(|effect| effect_from_data(data, effect))
+                .collect(),
+        }),
         channel: ability.channel.as_ref().map(|channel| Channel {
             pulses: channel.pulses,
             move_percent: channel.move_percent.unwrap_or(100),

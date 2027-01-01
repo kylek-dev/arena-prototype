@@ -1432,6 +1432,9 @@ pub(super) fn validate_proc(
             | EffectData::ReduceCooldown { .. } => true,
             // No damage, direct or over time.
             EffectData::DamageOverTime { .. } => false,
+            // Another ability's aura (checked in `validate_references`);
+            // an aura's end lands its own effects only.
+            EffectData::ApplyAura { .. } => on != T::OnExpire,
             // An aura's end lands at once, without the shield step.
             EffectData::Shield { .. } if on == T::OnExpire => false,
             EffectData::Shield { scale, .. } => {
