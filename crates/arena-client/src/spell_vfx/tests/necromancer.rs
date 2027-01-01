@@ -1,7 +1,7 @@
 //! The Necromancer's looks and clips, and those made for spells and Ghouls
 //! it has no more since its redesign (ADR 0231), which the melee fixture
 //! wears: they are kept to be used again.
-use arena_sim::arena::{Arena, ArenaEvent, Combatant, Despawn, Position, Source};
+use arena_sim::arena::{Arena, ArenaEvent, AuraRemoval, Combatant, Despawn, Position, Source};
 use arena_sim::classes::Class;
 use arena_sim::data::CombatData;
 use arena_sim::spells::SummonId;
@@ -181,7 +181,7 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
     }
     // All of it is grave matter: bone, soil, ash, cloth and tallow light,
     // nothing of slime green, ink violet or blood (the ward's own pieces
-    // apart).
+    // and the candle flames apart).
     for ability in class.abilities.iter().filter(|a| !a.passive) {
         let id = ability.id.as_str();
         for name in emitters_of(&fx(id)) {
@@ -190,8 +190,10 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
                 let grave = ["obsidian-", "sand-", "white", "core"]
                     .iter()
                     .any(|family| colour.starts_with(family));
+                // The candles of Sealed Phylactery burn.
+                let flame = id == "sealed_phylactery" && colour.starts_with("gold-");
                 assert!(
-                    grave && not_brown(colour) || id == "rend_the_ward",
+                    (grave || flame) && not_brown(colour) || id == "rend_the_ward",
                     "{id}: {name}: {colour}"
                 );
             }
@@ -359,12 +361,170 @@ fn no_spell_of_the_necromancer_shows_big_bones() {
 }
 
 /// The user, 2027-01-01: no stance changes how the Necromancer looks. The
-/// page shows the icon of the one taken over the head.
+/// one taken stands over the head as a solid emblem for a moment, and the
+/// two are two shapes.
 #[test]
-fn no_stance_is_worn_on_the_body() {
-    let look = fx("coldstare");
-    assert!(look.aura.is_none() && look.skin.is_none());
-    assert!(emitters_of(&look).is_empty());
+fn a_stance_is_an_emblem_over_the_head_and_never_worn() {
+    use fx_data::ShapeName::{Glower, GlowerSlit, Headstone, HeadstoneIron};
+    let file = riftcaller::file();
+    let (cold, bone) = (fx("coldstare"), kept("boneplate"));
+    assert_eq!(cold.off.as_deref(), Some("boneplate"));
+    for (look, shapes) in [
+        (&cold, [Glower, GlowerSlit]),
+        (&bone, [Headstone, HeadstoneIron]),
+    ] {
+        assert!(look.aura.is_none() && look.skin.is_none() && look.aura_end.is_none());
+        let impact = look.impact.as_ref().unwrap();
+        assert!(impact.duration_ms <= 1_400);
+        let of = |name: &String| &file.emitters[name];
+        assert!(impact.emit.iter().all(|e| of(e).at == fx_data::At::Head));
+        for shape in shapes {
+            assert!(impact.emit.iter().any(|e| of(e).mesh == Some(shape)));
+        }
+    }
+}
+
+/// What `events` show of a stance on `actor` in `practice`: the bursts
+/// drawn and the clip asked.
+fn emblems(practice: &mut Practice, events: Vec<ArenaEvent>) -> Vec<(usize, Of)> {
+    practice.vfx.impacts.clear();
+    apply(practice, events);
+    let burst = |impact: &Impact| (impact.unit, impact.of);
+    practice.vfx.impacts.iter().map(burst).collect()
+}
+
+/// `actor`'s Coldstare taken off for `reason`.
+fn bared(actor: usize, reason: AuraRemoval) -> ArenaEvent {
+    ArenaEvent::AuraRemoved {
+        actor,
+        target: actor,
+        spell: spell("coldstare"),
+        effect: 0,
+        reason,
+    }
+}
+
+/// The same spell swaps both ways: the look is that of the stance taken,
+/// on anyone the viewer sees. Casts of the rules, not made-up events.
+#[test]
+fn a_swap_shows_the_stance_it_takes_each_way() {
+    let cold = spell("coldstare");
+    for actor in [0, 1] {
+        let mut practice = necromancers();
+        let swap = arena_sim::arena::ArenaCommand::Cast {
+            actor,
+            spell: cold,
+            target: None,
+        };
+        for of in [Of::Spell(cold), Of::Off(cold)] {
+            let events = practice.arena.step(&[swap]);
+            assert_eq!(emblems(&mut practice, events), [(actor, of)]);
+            for _ in 0..6 * arena_sim::TICKS_PER_SECOND {
+                practice.arena.step(&[]);
+            }
+        }
+    }
+    assert_eq!(registry().look_of(Of::Off(cold)).unwrap().id, "boneplate");
+}
+
+/// No stance is taken by a death, a round's start or a buff that ends some
+/// other way, and a hidden Necromancer's swap stays hidden.
+#[test]
+fn only_a_swap_the_viewer_sees_shows_an_emblem() {
+    let mut practice = necromancers();
+    for reason in [
+        AuraRemoval::Expired,
+        AuraRemoval::Cancelled,
+        AuraRemoval::Replaced,
+    ] {
+        assert!(emblems(&mut practice, vec![bared(1, reason)]).is_empty());
+    }
+    let cleared = ArenaEvent::AuraCleared {
+        actor: 1,
+        target: 1,
+        spell: spell("coldstare"),
+        effect: 0,
+        remaining_ticks: 1,
+        concealed_from: 0,
+    };
+    assert!(emblems(&mut practice, vec![cleared]).is_empty());
+    practice.hidden = vec![false, true];
+    let swapped = bared(1, AuraRemoval::Consumed);
+    assert!(emblems(&mut practice, vec![swapped]).is_empty());
+    let taken = applied(1, 1, spell("coldstare"));
+    assert!(emblems(&mut practice, vec![taken]).is_empty());
+}
+
+/// The arm goes up for a swap, but never out of another cast.
+#[test]
+fn a_swap_leaves_another_casts_gesture_alone() {
+    let cold = spell("coldstare");
+    let clip = |practice: &Practice| practice.vfx.gesture(0).map(|asked| asked.clip);
+    let mut idle = necromancers();
+    apply(&mut idle, vec![applied(0, 0, cold)]);
+    assert_eq!(clip(&idle), Some(ClipName::Cast));
+
+    // In the middle of Pallid Bolt's cast.
+    let mut casting = necromancers();
+    let mut fighters = casting.arena.fighters().to_vec();
+    fighters[0].position = Position { x: 0, z: 0 };
+    fighters[1].position = Position { x: 0, z: -8_000 };
+    let layout = casting.arena.layout().clone();
+    casting.arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    let bolt = arena_sim::arena::ArenaCommand::Cast {
+        actor: 0,
+        spell: spell("pallid_bolt"),
+        target: Some(1),
+    };
+    let begun = casting.arena.step(&[bolt]);
+    assert!(casting.arena.fighters()[0].active_cast.is_some());
+    apply(&mut casting, begun);
+    let before = casting.vfx.gesture(0);
+    let shown = emblems(&mut casting, vec![applied(0, 0, cold)]);
+    assert_eq!(shown, [(0, Of::Spell(cold))], "the emblem still shows");
+    assert_eq!(casting.vfx.gesture(0), before);
+
+    // Just after another spell's gesture.
+    let mut after = necromancers();
+    apply(&mut after, vec![applied(0, 1, spell("knell"))]);
+    let before = after.vfx.gesture(0);
+    assert!(before.is_some());
+    apply(&mut after, vec![applied(0, 0, cold)]);
+    assert_eq!(after.vfx.gesture(0), before);
+}
+
+/// Sealed Phylactery stands candles on both shoulders while it holds, with
+/// no number of seconds in its look: they burn by the aura's own time.
+#[test]
+fn sealed_phylactery_is_candles_on_both_shoulders() {
+    let file = riftcaller::file();
+    let look = fx("sealed_phylactery");
+    let candles = look.candles.as_ref().unwrap();
+    assert!(look.skin.is_none());
+    assert_eq!((candles.left.len(), candles.right.len()), (3, 3));
+    let at = |list: &[String], at: fx_data::At| list.iter().any(|e| file.emitters[e].at == at);
+    for list in [&look.aura.unwrap().emit, &look.aura_end.unwrap().emit] {
+        assert!(at(list, fx_data::At::Candle) && at(list, fx_data::At::Wick));
+    }
+}
+
+/// An `off` that is no look, and candles too far off the shoulder, are
+/// refused by name.
+#[test]
+fn bad_stance_and_candle_entries_are_refused() {
+    let refused = |from: &str, to: &str, words: &[&str]| {
+        assert_eq!(EMBEDDED.matches(from).count(), 1, "{from}");
+        let text = EMBEDDED.replacen(from, to, 1);
+        let errors = registry::Registry::parse(&text, CombatData::embedded()).unwrap_err();
+        let named = |e: &String| words.iter().all(|word| e.contains(word));
+        assert!(errors.iter().any(named), "{words:?}: {errors:#?}");
+    };
+    refused(
+        "off = \"boneplate\"",
+        "off = \"bonepl\"",
+        &["bonepl", "off"],
+    );
+    refused("[[-0.03, -0.03, 0.27", "[[-0.6, -0.03, 0.27", &["candles"]);
 }
 
 /// The Ghoul of Unleash the Starved does the hurting: nothing strikes the

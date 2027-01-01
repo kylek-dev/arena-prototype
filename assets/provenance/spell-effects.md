@@ -9,7 +9,7 @@ second-generation spell visuals
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `263510c2c309c88be857acd7c91cb7a30141b9bce3aa3bff6743f5641e40742c`):
+  `72412063f24859ed185a1b7e74f0421a3fa461362e04a13d3c866b93ecd84e30`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
@@ -113,3 +113,7 @@ downloaded or third-party assets.
 ## The Necromancer's shapes (2026-12-30)
 
 `hand`, `grasp`, `bone`, `ribs`, `nail`, `shroud`, `wrap`, `mantle`, `clutch`, `casket`, `crown` and `mire` in `assets/vfx/shapes.glb`: made from code by this project (`scripts/vfx/build_vfx_shapes.py`, Blender 5.3, seeded), with Anthropic Claude Opus 5.6 assistance. No model, picture, scan or generation service was used. They wear the existing `verdict` layer, and `mire` the `rubble` layer. Repository MIT license.
+
+## The Necromancer's emblems and candles (2027-01-01)
+
+`headstone`, `headstone_iron`, `glower`, `glower_slit`, `candle`, `candle_wax` and `flame` in `assets/vfx/shapes.glb`: made from code by this project (`scripts/vfx/build_vfx_shapes.py`, Blender 5.3, seeded), with Anthropic Claude Opus 5.6 assistance. No model, scan or generation service was used. The user showed a picture of another game's effect for the style (a solid emblem over a raised hand, in a glow with smoke); nothing was traced or copied from it, and it is not in the repository. They wear the existing `verdict` and `glow` layers. Repository MIT license.

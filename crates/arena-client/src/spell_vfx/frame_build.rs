@@ -16,7 +16,9 @@ use crate::spell_vfx::fx::{Ctx, Fx, Run};
 use crate::spell_vfx::fx_data::At;
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{TRAIL_POINTS, edges, fx, fx_data, registry, skin, tow, weapon_tint};
+use crate::spell_vfx::{
+    TRAIL_POINTS, candles, edges, fx, fx_data, registry, skin, tow, weapon_tint,
+};
 use crate::{Practice, world};
 /// Share of a swing's life its leading edge takes to cross the arc.
 const SWING_SWEEP: f32 = 0.45;
@@ -87,8 +89,7 @@ pub(crate) fn build(
                 false => palm.at,
             };
             let body = drawn.body(registry, unit);
-            let eyes = drawn.eyes(unit).filter(|_| at == fx_data::At::Eyes);
-            eyes.unwrap_or_else(|| fx::body_point((at, hand, palm), transform, &body))
+            fx::body_point((at, hand, palm), transform, &body)
         })
     });
     let vfx = &mut practice.vfx;
@@ -187,7 +188,7 @@ fn fx_aura(
     fx_aura_in(
         fx,
         registry,
-        (look, colors, (None, None), false),
+        (look, colors, (None, &[]), false),
         unit,
         at,
         clock,
@@ -196,17 +197,17 @@ fn fx_aura(
 }
 
 /// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own,
-/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), its `eyes`
-/// ([`Drawn::eyes`]), and what shows only
+/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), its `candles`
+/// ([`Drawn::candles`]), and what shows only
 /// while it holds its bearer when `holds`.
 #[allow(clippy::type_complexity)]
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
-    (look, colors, (palm, eyes), holds): (
+    (look, colors, (palm, candles), holds): (
         &Look,
         Option<[Vec3; 3]>,
-        (Option<[f32; 3]>, Option<Vec3>),
+        (Option<[f32; 3]>, &[candles::Candle]),
         bool,
     ),
     unit: Option<(usize, &GlobalTransform, f32)>,
@@ -229,7 +230,6 @@ fn fx_aura_in(
         ),
         None => Ctx::at(at, colors, seed),
     };
-    ctx.eyes = eyes;
     if let Some(at) = palm {
         ctx.palm = fx::Palm {
             side: fx::Side::Right,
@@ -238,6 +238,16 @@ fn fx_aura_in(
         };
     }
     fx.run(registry, &moments.aura, &ctx, (now - dt, now), Run::Lasting);
+    if moments.candles.is_some() {
+        fx.light(
+            registry,
+            &moments.aura,
+            &ctx,
+            candles,
+            (now - dt, now),
+            Run::Lasting,
+        );
+    }
     if holds {
         fx.run(registry, &moments.held, &ctx, (now - dt, now), Run::Lasting);
     }
@@ -618,7 +628,10 @@ fn build_rest(
                 (
                     look,
                     colors,
-                    (drawn.palm(actor, fx::Side::Right, unit), drawn.eyes(actor)),
+                    (
+                        drawn.palm(actor, fx::Side::Right, unit),
+                        drawn.candles(actor),
+                    ),
                     held(&aura),
                 ),
                 Some((actor, unit, drawn.stature(actor))),

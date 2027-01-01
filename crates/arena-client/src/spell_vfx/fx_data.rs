@@ -158,11 +158,36 @@ pub(crate) struct FxLook {
     /// of the rules.
     #[serde(default)]
     pub brings: Option<String>,
+    /// For a stance (one spell puts it on and takes it off): its `impact`
+    /// is drawn on its caster as it is put on, and that of the look named
+    /// here as the same spell takes it off. Nothing else that ends it does.
+    #[serde(default)]
+    pub off: Option<String>,
+    /// Candles on its bearer's shoulders while its `aura` lasts, burning
+    /// down as its time runs out ([`super::candles`]).
+    #[serde(default)]
+    pub candles: Option<CandlesFile>,
     /// Tongues of flame off the body of a bearer of its `skin`
     /// ([`super::flames`]).
     #[serde(default)]
     pub flames: Option<FlamesFile>,
 }
+
+/// `candles = { left = [[out, forward, tall, thick], ...], right = [...],
+/// stub = 0.2 }`: each shoulder's, in metres on a body in its rest pose: out
+/// and forward from where the upper arm begins (moved a little, to where
+/// what is worn there is level), how tall and how thick; and the share of its
+/// height a candle has left as its time is up.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct CandlesFile {
+    pub left: Vec<[f32; 4]>,
+    pub right: Vec<[f32; 4]>,
+    pub stub: f32,
+}
+
+/// Most candles on one shoulder.
+const MAX_CANDLES: usize = 4;
 
 /// `decal`: how the rules' ground decal of an area is drawn (ADR 0102).
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -432,10 +457,13 @@ pub(crate) enum At {
     /// Only on a cast (`cast.emit`, `cast.flash`); a body without bones
     /// (a summon, a stand-in) has its `hand` here.
     Palm,
-    /// Between the bearer's eyes, this frame: it follows the head bone.
-    /// Only on an aura (`aura.emit`); a body without one has it on its
-    /// `head` point, a little forward.
-    Eyes,
+    /// The foot and the wick of each candle of the look's `candles`, this
+    /// frame: the emitter runs once a candle. Sizes there are in the
+    /// candle's own thickness, a mesh stands as the candle does (at the
+    /// wick, as its flame does), and one that `fit`s is as tall as it is.
+    /// Only in `aura.emit` and `aura_end`.
+    Candle,
+    Wick,
     Chest,
     Head,
     Feet,
@@ -600,6 +628,16 @@ pub(crate) enum ShapeName {
     Casket,
     Crown,
     Mire,
+    // The emblems of the two stances (ADR 0221): a broken grave slab and the
+    // iron that binds it, an iron eye and the light in its slit. A grave
+    // candle, the wax set round its foot, and its flame.
+    Headstone,
+    HeadstoneIron,
+    Glower,
+    GlowerSlit,
+    Candle,
+    CandleWax,
+    Flame,
     // Water, and the bell it drowned, made by `super::fx::sea` and not in the
     // file: a breaking wave 1 across and 1 high that rolls forward, water
     // standing round a body, shallow water on the floor, water turning into a
@@ -620,7 +658,7 @@ pub(crate) enum ShapeName {
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 54] = [
+    pub(crate) const ALL: [Self; 61] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -665,6 +703,13 @@ impl ShapeName {
         Self::Casket,
         Self::Crown,
         Self::Mire,
+        Self::Headstone,
+        Self::HeadstoneIron,
+        Self::Glower,
+        Self::GlowerSlit,
+        Self::Candle,
+        Self::CandleWax,
+        Self::Flame,
         Self::Breaker,
         Self::Splash,
         Self::Pool,
@@ -724,6 +769,13 @@ impl ShapeName {
             Self::Casket => "casket",
             Self::Crown => "crown",
             Self::Mire => "mire",
+            Self::Headstone => "headstone",
+            Self::HeadstoneIron => "headstone_iron",
+            Self::Glower => "glower",
+            Self::GlowerSlit => "glower_slit",
+            Self::Candle => "candle",
+            Self::CandleWax => "candle_wax",
+            Self::Flame => "flame",
             Self::Breaker => "breaker",
             Self::Splash => "splash",
             Self::Pool => "pool",
@@ -1272,6 +1324,8 @@ pub(crate) struct Moments {
     pub hit_pause: f32,
     /// What its aura draws on the bearer's body, if anything.
     pub skin: Option<Skin>,
+    /// The candles its aura stands on its bearer.
+    pub candles: Option<CandlesFile>,
 }
 
 /// The 0122 parts a new-form look stands for, so the events decide when it
@@ -1528,6 +1582,7 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
             .impact
             .as_ref()
             .map_or(0.0, |impact| impact.hit_pause_ms as f32 / 1000.0),
+        candles: look.candles.clone(),
         skin: look.skin.as_ref().map(|skin| Skin {
             flames: look.flames.as_ref().map(|flames| flames.resolve(&colors)),
             ..skin.resolve(&colors)
@@ -2231,6 +2286,26 @@ pub(crate) fn check_look(
         }
         lists.push(("wake.emit", &wake.emit, None));
     }
+    if let Some(candles) = &look.candles {
+        let fits = |list: &[[f32; 4]]| {
+            let ok = |[out, forward, tall, thick]: &[f32; 4]| {
+                out.abs() <= 0.2
+                    && forward.abs() <= 0.2
+                    && (0.02..=0.5).contains(tall)
+                    && (0.01..=0.15).contains(thick)
+            };
+            (1..=MAX_CANDLES).contains(&list.len()) && list.iter().all(ok)
+        };
+        if look.aura.is_none()
+            || !fits(&candles.left)
+            || !fits(&candles.right)
+            || !(0.05..=1.0).contains(&candles.stub)
+        {
+            errors.push(format!(
+                "{PATH}: `{at}.candles` needs an `aura`, 1 to {MAX_CANDLES} candles a side within 0.2 m of the shoulder, 0.02 to 0.5 m tall and 0.01 to 0.15 thick, and a `stub` of 0.05 to 1"
+            ));
+        }
+    }
     if lists.is_empty() && look.clip.is_none() {
         errors.push(format!("{PATH}: `{at}` has no moments"));
     }
@@ -2256,6 +2331,17 @@ pub(crate) fn check_look(
                     check_start(&at, name, e, lasts, errors);
                     check_line(&at, which, name, e, errors);
                     check_palm(&at, which, name, e, errors);
+                    if matches!(e.at, At::Candle | At::Wick)
+                        && (look.candles.is_none()
+                            || !["aura.emit", "aura_end.emit"].contains(&which)
+                            || e.space == Space::Local
+                            || e.pin
+                            || e.kind == Kind::Light)
+                    {
+                        errors.push(format!(
+                            "{PATH}: `{at}` `{name}`: `at = \"candle\"` and `\"wick\"` are the look's `candles`', in `aura.emit` and `aura_end` only, and take no `space = \"local\"`, `pin` or light"
+                        ));
+                    }
                 }
             }
         }
@@ -2278,11 +2364,6 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
 /// bearer wears an aura (there the palm of the weapon hand), and
 /// moves with the hand rather than staying where its moment began.
 fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
-    if e.at == At::Eyes && which != "aura.emit" {
-        errors.push(format!(
-            "{PATH}: `{at}` `{name}`: `at = \"eyes\"` is an aura's bearer's; only `aura.emit` has one (`head` is the body's fixed point)"
-        ));
-    }
     if e.at != At::Palm {
         return;
     }

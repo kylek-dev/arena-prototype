@@ -1,12 +1,392 @@
 # >>> Necromancer, the looks made for its redesign (ADR 0231)
 
-# Coldstare: the swap of stance. Nothing is drawn on the body, neither at the
-# swap nor while a stance is on: the page shows the icon of the one taken
-# over the head (the user, 2027-01-01).
+# Coldstare and Boneplate: one spell swaps them, and nothing stays on the
+# body (the user, 2027-01-01). As one is taken its emblem is struck in the air
+# over the caster's raised hand: heavy, solid, square to the caster's body
+# whoever looks. It snaps in, hangs for a second, and goes to ash and smoke.
+# Coldstare (attack): a narrowed eye cut in black iron, pale cold light in
+# its slit. `off`: what shows when the spell takes Coldstare off again.
 [fx.coldstare]
 role = "utility"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
 clip = "cast"
+impact = { emit = ["co-halo", "co-smoke", "co-eye-in", "co-eye", "co-slit-in", "co-slit", "co-lit", "co-ash", "co-gone"], duration_ms = 1400 }
+off = "boneplate"
+
+[emitters.co-eye-in]
+kind = "mesh"
+mesh = "glower"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-5"]
+hot = "obsidian-11"
+brightness = [0.72]
+scale = [1, 1.35, 1]
+at = "head"
+offset = [0, 0.86, 0]
+life = [0.11, 0.11]
+size = [0.21, 0.98, 0.85]
+
+[emitters.co-eye]
+kind = "mesh"
+mesh = "glower"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-5"]
+hot = "obsidian-11"
+brightness = [0.72]
+scale = [1, 1.35, 1]
+at = "head"
+offset = [0, 0.86, 0]
+delay_ms = 110
+life = [1.19, 1.19]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [0.85]
+dissolve = [0, 0, 0, 1]
+crumble = true
+edge = 0.3
+
+[emitters.co-slit-in]
+kind = "mesh"
+mesh = "glower_slit"
+sprite = "glow"
+blend = "alpha"
+solid = true
+color = ["obsidian-11"]
+hot = "white"
+brightness = [1.9]
+nearer = -0.1
+scale = [1, 1.35, 1]
+at = "head"
+offset = [0, 0.86, 0]
+life = [0.11, 0.11]
+size = [0.21, 0.98, 0.85]
+
+[emitters.co-slit]
+kind = "mesh"
+mesh = "glower_slit"
+sprite = "glow"
+blend = "alpha"
+solid = true
+color = ["obsidian-11"]
+hot = "white"
+brightness = [1.9]
+nearer = -0.1
+scale = [1, 1.35, 1]
+at = "head"
+offset = [0, 0.86, 0]
+delay_ms = 110
+life = [1.19, 1.19]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [0.85]
+dissolve = [0, 0, 0, 1]
+crumble = true
+edge = 0.3
+
+[emitters.co-halo]
+kind = "mesh"
+mesh = "rift"
+sprite = "glow"
+color = ["obsidian-11"]
+hot = "obsidian-11"
+brightness = [2.4, 1.7, 1.3, 0]
+at = "head"
+offset = [0, 0.86, 0]
+life = [1.25, 1.25]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [1.5, 1.8, 1.8, 1.9]
+scale = [1.15, 0.9, 1]
+dissolve = [0.1, 0.2, 0.3, 0.7]
+distort = 0.06
+noise_scale = 1.3
+scroll = [0.05, -0.3]
+sheer = true
+nearer = -0.2
+cover = 0.3
+
+[emitters.co-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "obsidian-8"
+wash = 0.4
+brightness = [1.0]
+dissolve = [0.1, 0.35, 0.85]
+alpha = [0, 0.85, 0.7, 0]
+burst = 14
+nearer = -0.2
+delay_ms = 0
+shape = "sphere"
+radius = 0.55
+direction = "out"
+life = [0.8, 1.3]
+speed = [0.1, 0.5]
+gravity = -0.35
+drag = 1.6
+size = [0.2, 0.42]
+size_jitter = 0.4
+at = "head"
+offset = [0, 0.9, 0]
+
+[emitters.co-lit]
+kind = "light"
+size = [3.4]
+color = ["obsidian-11"]
+brightness = [0.3, 0.13, 0.1, 0]
+life = [1.2, 1.2]
+at = "head"
+offset = [0, 0.75, -0.35]
+
+[emitters.co-ash]
+kind = "particles"
+sprite = "verdict"
+mesh = "sliver"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-2"]
+hot = "obsidian-9"
+brightness = [1.0]
+alpha = [1, 1, 0.8, 0]
+dissolve = [0, 0, 0.5, 1]
+burst = 26
+delay_ms = 1000
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.25, 0.42]
+speed = [0.3, 1.1]
+gravity = 3.0
+spin = [-6, 6]
+size = [0.07]
+size_jitter = 0.6
+at = "head"
+offset = [0, 0.95, 0]
+
+[emitters.co-gone]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-2"]
+hot = "obsidian-9"
+wash = 0.7
+brightness = [1.0]
+dissolve = [0.1, 0.35, 0.85]
+alpha = [0.8, 0.6, 0]
+burst = 12
+delay_ms = 980
+shape = "sphere"
+radius = 0.32
+direction = "out"
+life = [0.3, 0.42]
+speed = [0.2, 0.7]
+gravity = -0.35
+drag = 1.6
+size = [0.2, 0.45]
+size_jitter = 0.4
+at = "head"
+offset = [0, 0.9, 0]
+
+# Boneplate (defense), taken as Coldstare comes off: a grave slab, broken and
+# held together by a riveted iron edge, dull tallow light in its cracks.
+[fx.boneplate]
+role = "defensive"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+impact = { emit = ["bp-halo", "bp-smoke", "bp-slab-in", "bp-slab", "bp-iron-in", "bp-iron", "bp-lit", "bp-ash", "bp-gone"], duration_ms = 1400 }
+
+[emitters.bp-slab-in]
+kind = "mesh"
+mesh = "headstone"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-8"]
+hot = "sand-6"
+brightness = [0.8]
+nearer = -0.05
+at = "head"
+offset = [0, 0.86, 0]
+life = [0.11, 0.11]
+size = [0.17, 0.80, 0.70]
+
+[emitters.bp-slab]
+kind = "mesh"
+mesh = "headstone"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-8"]
+hot = "sand-6"
+brightness = [0.8]
+nearer = -0.05
+at = "head"
+offset = [0, 0.86, 0]
+delay_ms = 110
+life = [1.19, 1.19]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [0.7]
+dissolve = [0, 0, 0, 1]
+crumble = true
+edge = 0.3
+
+[emitters.bp-iron-in]
+kind = "mesh"
+mesh = "headstone_iron"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-5"]
+hot = "obsidian-11"
+brightness = [0.8]
+at = "head"
+offset = [0, 0.86, 0]
+life = [0.11, 0.11]
+size = [0.17, 0.80, 0.70]
+
+[emitters.bp-iron]
+kind = "mesh"
+mesh = "headstone_iron"
+sprite = "verdict"
+blend = "alpha"
+solid = true
+facet = 1.0
+color = ["obsidian-5"]
+hot = "obsidian-11"
+brightness = [0.8]
+at = "head"
+offset = [0, 0.86, 0]
+delay_ms = 110
+life = [1.19, 1.19]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [0.7]
+dissolve = [0, 0, 0, 1]
+crumble = true
+edge = 0.3
+
+[emitters.bp-halo]
+kind = "mesh"
+mesh = "rift"
+sprite = "glow"
+color = ["sand-6"]
+hot = "sand-6"
+brightness = [2.4, 1.7, 1.3, 0]
+at = "head"
+offset = [0, 0.86, 0]
+life = [1.25, 1.25]
+direction = "up"
+speed = [0.16, 0.16]
+drag = 1.0
+size = [1.5, 1.8, 1.8, 1.9]
+scale = [0.95, 1.1, 1]
+dissolve = [0.1, 0.2, 0.3, 0.7]
+distort = 0.06
+noise_scale = 1.3
+scroll = [0.05, -0.3]
+sheer = true
+nearer = -0.2
+cover = 0.3
+
+[emitters.bp-smoke]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-1"]
+hot = "sand-7"
+wash = 0.4
+brightness = [1.0]
+dissolve = [0.1, 0.35, 0.85]
+alpha = [0, 0.85, 0.7, 0]
+burst = 14
+nearer = -0.2
+delay_ms = 0
+shape = "sphere"
+radius = 0.55
+direction = "out"
+life = [0.8, 1.3]
+speed = [0.1, 0.5]
+gravity = -0.35
+drag = 1.6
+size = [0.2, 0.42]
+size_jitter = 0.4
+at = "head"
+offset = [0, 0.9, 0]
+
+[emitters.bp-lit]
+kind = "light"
+size = [3.4]
+color = ["sand-6"]
+brightness = [0.3, 0.13, 0.1, 0]
+life = [1.2, 1.2]
+at = "head"
+offset = [0, 0.75, -0.35]
+
+[emitters.bp-ash]
+kind = "particles"
+sprite = "verdict"
+mesh = "chunk"
+blend = "alpha"
+solid = true
+facet = 0.7
+color = ["obsidian-7"]
+hot = "sand-8"
+brightness = [1.0]
+alpha = [1, 1, 0.8, 0]
+dissolve = [0, 0, 0.5, 1]
+burst = 26
+delay_ms = 1000
+shape = "sphere"
+radius = 0.3
+direction = "out"
+life = [0.25, 0.42]
+speed = [0.3, 1.1]
+gravity = 3.0
+spin = [-6, 6]
+size = [0.07]
+size_jitter = 0.6
+at = "head"
+offset = [0, 0.95, 0]
+
+[emitters.bp-gone]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-4"]
+hot = "sand-7"
+wash = 0.7
+brightness = [1.0]
+dissolve = [0.1, 0.35, 0.85]
+alpha = [0.8, 0.6, 0]
+burst = 12
+delay_ms = 980
+shape = "sphere"
+radius = 0.32
+direction = "out"
+life = [0.3, 0.42]
+speed = [0.2, 0.7]
+gravity = -0.35
+drag = 1.6
+size = [0.2, 0.45]
+size_jitter = 0.4
+at = "head"
+offset = [0, 0.9, 0]
 
 # Wall of Flesh: dead flesh laid over the living. Scraps of it slap on from
 # all sides, draw tight and grow together over everything worn: pallid and

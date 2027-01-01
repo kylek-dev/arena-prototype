@@ -30,6 +30,9 @@ pub(crate) enum Of {
     /// An aura a spell's proc laid on the unit that set it off, in the
     /// registry's `procs` look for it (Contaminated).
     Proc(SpellId),
+    /// A stance cast off, in the look its spell's look names for that
+    /// (`off`): what its bearer is in now.
+    Off(SpellId),
     /// A caster paying a spell's health cost, in the registry's
     /// `costs.health` look (ADR 0108: the Bloodbinder's Lifeprice).
     HealthCost,
@@ -60,6 +63,7 @@ impl Registry {
             Of::Claw(kind) => self.unit(kind).and_then(|unit| unit.swing.as_ref()),
             Of::Rise(kind) => self.unit(kind).and_then(|unit| unit.rise.as_ref()),
             Of::Proc(spell) => self.proc_look(spell),
+            Of::Off(spell) => self.off_look(spell),
             Of::HealthCost => self.health_cost(),
             Of::Order(kind, cue) => self.unit(kind).and_then(|unit| match cue {
                 Cue::Guard => unit.guard.as_ref(),

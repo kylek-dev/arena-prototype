@@ -730,6 +730,8 @@ pub(crate) struct Registry {
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
     procs: Arc<[Option<Look>]>,
+    /// By spell index: the look of its stance cast off (a look's `off`).
+    offs: Arc<[Option<Look>]>,
     /// The bodies each class's auras bring along.
     brought: Vec<(Class, SummonId)>,
     /// The burst on a caster paying a health cost, if the file names one.
@@ -988,6 +990,14 @@ impl Registry {
                 Some(look_of(&file, id, false, (&school.core, &school.glow)))
             })
             .collect();
+        let offs: Vec<Option<Look>> = spells(data)
+            .map(|spell| {
+                let ability = data.ability(spell);
+                let id = file.fx.get(ability.vfx_id.as_ref()?)?.off.as_ref()?;
+                let school = &file.schools[ability.school.as_str()];
+                Some(look_of(&file, id, false, (&school.core, &school.glow)))
+            })
+            .collect();
         let mut brought = Vec::new();
         for (class, ability) in data
             .classes()
@@ -1025,6 +1035,7 @@ impl Registry {
             units,
             anchors,
             procs: procs.into(),
+            offs: offs.into(),
             brought,
             health_cost,
             beat,
@@ -1127,6 +1138,11 @@ impl Registry {
     /// off, if the file names one (`procs`).
     pub(crate) fn proc_look(&self, spell: SpellId) -> Option<&Look> {
         self.procs.get(spell.index()).and_then(Option::as_ref)
+    }
+
+    /// The look of the stance of `spell` cast off, if its look names one.
+    pub(crate) fn off_look(&self, spell: SpellId) -> Option<&Look> {
+        self.offs.get(spell.index()).and_then(Option::as_ref)
     }
 
     /// The bodies the auras of `class` bring along.
@@ -1337,6 +1353,13 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
         if let Some(other) = look.covers.as_ref().filter(|id| !file.fx.contains_key(*id)) {
             errors.push(format!(
                 "{PATH}: `fx.{id}.covers` `{other}` is not a look of `fx`"
+            ));
+        }
+        if let Some(off) = &look.off
+            && (look.impact.is_none() || (file.fx.get(off)).is_none_or(|off| off.impact.is_none()))
+        {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.off` `{off}` must be a look of `fx` with an `impact`, as the look itself"
             ));
         }
         if let Some(unit) = &look.brings

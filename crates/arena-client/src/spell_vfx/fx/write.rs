@@ -623,6 +623,10 @@ fn mesh_copy(
 ) {
     let mut scale = e.scale * size;
     let (origin, basis) = match e.orient {
+        Orient::Up if let Some((turn, stretch)) = d.stand => {
+            scale *= stretch;
+            (d.at, Mat3::from_quat(turn))
+        }
         Orient::Up => {
             let (right, up, forward) = frame(d.forward);
             (d.at, Mat3::from_cols(right, up, -forward))

@@ -46,6 +46,7 @@
 //! ground anchors (ADR 0117): an anchor's look's motes about it, and a
 //! flaring anchor's spell glyph round it (the Riftcaller's Tears).
 pub(crate) mod blades;
+pub(crate) mod candles;
 mod drawing;
 mod edges;
 mod effects;
@@ -74,7 +75,7 @@ use events::aura_look;
 pub(crate) use events::{
     on_applied, on_blow, on_broken, on_completed, on_despawned, on_dispelled, on_displaced,
     on_interrupt, on_opened, on_parried, on_refreshed, on_spread, on_struck, on_summoned,
-    on_transferred, purges, push_zap, transfers,
+    on_swapped, on_transferred, purges, push_zap, stance as swaps, transfers,
 };
 pub(crate) use frame_build::circle;
 use frame_build::{aura_seed, borne_salt, ground_seed, on, phase_light, place_seed};
