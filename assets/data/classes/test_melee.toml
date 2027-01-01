@@ -3184,3 +3184,97 @@ dispel = "Curse"
 effects = [
   { type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Momentum", amount = 5 }] },
 ]
+
+# Values that follow a resource (ADR 0231): in Test Coldeye each 10
+# Momentum held is 3% more damage dealt, out of it 3% less taken; while
+# Test Forge Marks is up, from 81 Momentum on Test Scorch burns 1% of
+# maximum health a second (Coldstare, Boneplate and Heat's burn).
+[[passives]]
+id = "test_hoard"
+name = "Test Hoard"
+effects = [
+  { type = "ResourcePower", resource = "Momentum", every = 10, damage_done = 3, while_aura = "test_coldeye" },
+  { type = "ResourcePower", resource = "Momentum", every = 10, damage_taken = -3, while_aura = "test_boneward" },
+  { type = "Threshold", resource = "Energy", at_least = 81, ability = "test_scorch", unless_aura = "test_vigil" },
+]
+
+# Stances: on until cast again. Test Coldeye costs 10 Momentum to put on or
+# take off.
+[[abilities]]
+id = "test_coldeye"
+name = "Test Coldeye"
+target_type = "Self"
+resource = "Momentum"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+no_cancel = true
+effects = [{ type = "Stance" }]
+
+[[abilities]]
+id = "test_boneward"
+name = "Test Boneward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+no_cancel = true
+effects = [{ type = "Stance" }]
+
+[[abilities]]
+id = "test_scorch"
+name = "Test Scorch"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Shadow"], non_lethal = true }]
+
+# Molten Vigil's shape: Energy never falls below 80 and Test Scorch does
+# not burn.
+[[abilities]]
+id = "test_vigil"
+name = "Test Vigil"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "ResourceRates", resource = "Energy", duration_ms = 12_000, min_held = 80 }]
+
+[[abilities]]
+id = "test_vent"
+name = "Test Vent"
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 100, categories = ["Shadow"] }]

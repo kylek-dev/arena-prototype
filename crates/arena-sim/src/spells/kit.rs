@@ -48,6 +48,8 @@ pub struct ClassKit {
     pub gains: Vec<crate::resources::GainRule>,
     /// Its `Threshold` passives (ADR 0108).
     pub thresholds: Vec<crate::resources::Threshold>,
+    /// Its `ResourcePower` passives (ADR 0231).
+    pub powers: Vec<crate::resources::Power>,
     /// How long its beat lasts (its `OnBeat` rule's window, ticks); 0 for
     /// a class that keeps no beat (ADR 0108).
     pub beat_window: u32,
@@ -304,6 +306,7 @@ impl ArenaKit {
                     }),
                     gains: gains_from_data(data, file),
                     thresholds: thresholds_from_data(data, file),
+                    powers: powers_from_data(data, file),
                     beat_window: gains_from_data(data, file)
                         .iter()
                         .map(|rule| rule.window)
@@ -371,6 +374,7 @@ impl ArenaKit {
                     attack: None,
                     gains: Vec::new(),
                     thresholds: Vec::new(),
+                    powers: Vec::new(),
                     beat_window: 0,
                     companion: None,
                     ambush_percent: 0,

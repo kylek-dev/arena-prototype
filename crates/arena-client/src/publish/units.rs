@@ -225,8 +225,9 @@ pub(crate) fn write_auras_json(
             }
             None => json.push_str("null"),
         }
-        // A link lasting until broken (ADR 0113) has no clock worth showing.
-        if kind == "link" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
+        // A link lasting until broken (ADR 0113) or a stance (ADR 0231) has
+        // no clock worth showing.
+        if kind != "stealth" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
             json.push_str(r#","untimed":true"#);
         }
         json.push('}');

@@ -167,6 +167,27 @@ pub enum PassiveEffectData {
         resource: String,
         at_least: u32,
         ability: String,
+        /// Not while the fighter bears its own aura of this ability
+        /// (ADR 0231).
+        #[serde(default)]
+        unless_aura: Option<String>,
+    },
+    /// For every whole `every` of `resource` (of the class) the fighter
+    /// holds, its damage dealt changes by `damage_done` percent and its
+    /// damage taken from others by `damage_taken` (ADR 0231), only while it
+    /// bears its own aura of `while_aura`, or not of `unless_aura` (a
+    /// stance).
+    ResourcePower {
+        resource: String,
+        every: u32,
+        #[serde(default)]
+        damage_done: i32,
+        #[serde(default)]
+        damage_taken: i32,
+        #[serde(default)]
+        while_aura: Option<String>,
+        #[serde(default)]
+        unless_aura: Option<String>,
     },
     /// The fighter always has one `unit`, a companion (ADR 0111, M44):
     /// raised at round start, regrowing after it is killed. One per

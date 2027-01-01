@@ -1241,8 +1241,14 @@ impl Arena {
                         // A non-lethal pulse spares the last health
                         // (ADR 0108, Brimming); links move part of it
                         // (ADR 0113).
-                        let non_lethal =
-                            aura.spell.spell().leaf(usize::from(aura.effect)).non_lethal;
+                        let leaf = aura.spell.spell().leaf(usize::from(aura.effect));
+                        let non_lethal = leaf.non_lethal;
+                        // A share of its bearer's health (ADR 0231).
+                        let per_pulse = if leaf.health_percent > 0 {
+                            percent_of_health(bearer.max_health(), leaf.health_percent)
+                        } else {
+                            per_pulse
+                        };
                         land_blow(
                             pre_combat,
                             self.tick,
@@ -2812,7 +2818,8 @@ impl Arena {
                     let waits =
                         fighter.tempo.holds[slot] > 0 || fighter.auras.decay_paused(kit.resource);
                     if !waits {
-                        *value = value.saturating_sub(due(kit.decay));
+                        let left = value.saturating_sub(due(kit.decay));
+                        *value = fighter.auras.kept(kit.resource, *value, left);
                     }
                 }
             }

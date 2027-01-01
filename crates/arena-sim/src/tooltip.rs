@@ -563,6 +563,7 @@ fn has_percent(effect: &EffectData) -> bool {
         | EffectData::ConsumeAura { .. } => true,
         EffectData::Stealth { speed_percent, .. } => *speed_percent != 0,
         EffectData::Mark { percent, .. } => *percent > 0,
+        EffectData::DamageOverTime { health_percent, .. } => *health_percent > 0,
         _ => false,
     }
 }

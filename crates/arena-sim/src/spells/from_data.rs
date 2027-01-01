@@ -77,7 +77,9 @@ pub(super) fn thresholds_from_data(
                 resource,
                 at_least,
                 ability,
+                unless_aura,
             } => Some(crate::resources::Threshold {
+                unless_aura: unless_aura.as_deref().and_then(|id| data.spell_id(id)),
                 slot: file
                     .resources
                     .iter()
@@ -85,6 +87,38 @@ pub(super) fn thresholds_from_data(
                     .expect("validated resource of the class"),
                 at_least: *at_least,
                 spell: data.spell_id(ability).expect("validated ability id"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A class's `ResourcePower` passives from validated data (ADR 0231).
+pub(super) fn powers_from_data(
+    data: &'static CombatData,
+    file: &data::ClassData,
+) -> Vec<crate::resources::Power> {
+    let spell = |id: &Option<String>| id.as_deref().and_then(|id| data.spell_id(id));
+    passive_sources(data, file)
+        .filter_map(|effect| match effect {
+            PassiveEffectData::ResourcePower {
+                resource,
+                every,
+                damage_done,
+                damage_taken,
+                while_aura,
+                unless_aura,
+            } => Some(crate::resources::Power {
+                slot: file
+                    .resources
+                    .iter()
+                    .position(|held| held.id == *resource)
+                    .expect("validated resource of the class"),
+                every: *every,
+                done: *damage_done,
+                taken: *damage_taken,
+                while_aura: spell(while_aura),
+                unless_aura: spell(unless_aura),
             }),
             _ => None,
         })
@@ -137,6 +171,7 @@ pub(super) fn passives_from_data(data: &'static CombatData, file: &data::ClassDa
             // (ADR 0108).
             PassiveEffectData::ResourceGain { .. }
             | PassiveEffectData::Threshold { .. }
+            | PassiveEffectData::ResourcePower { .. }
             | PassiveEffectData::Companion { .. }
             | PassiveEffectData::AmbushDamage { .. }
             | PassiveEffectData::AmbushUnparried
@@ -309,6 +344,10 @@ pub(super) fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
                         }
                     ),
                     leech_percent: effect.leech_percent(),
+                    health_percent: match effect {
+                        EffectData::DamageOverTime { health_percent, .. } => *health_percent,
+                        _ => 0,
+                    },
                 }
             })
             .collect(),
@@ -903,6 +942,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             spell: data.spell_id(ability).expect("validated ability id"),
             percent,
         },
+        EffectData::Stance => SpellEffect::Stance,
         EffectData::Mark {
             duration_ms,
             amount,
@@ -933,12 +973,14 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             gain_percent,
             regen_percent,
             pause_decay,
+            min_held,
             ..
         } => SpellEffect::ResourceRates {
             rates: crate::resources::Rates {
                 resource: Resource::from_name(resource).expect("validated resource name"),
                 gain_percent: gain_percent as i16,
                 regen_percent: regen_percent as i16,
+                min_held,
                 pause_decay,
             },
             duration_ticks: ticks(duration_ms),

@@ -154,6 +154,20 @@ fn extras(effect: &EffectData) -> String {
     {
         out.push_str(", nonLethal: true");
     }
+    if let EffectData::DamageOverTime {
+        health_percent: percent @ 1..,
+        ..
+    } = effect
+    {
+        let _ = write!(out, ", healthPercent: {percent}");
+    }
+    if let EffectData::ResourceRates {
+        min_held: least @ 1..,
+        ..
+    } = effect
+    {
+        let _ = write!(out, ", minHeld: {least}");
+    }
     out
 }
 
@@ -523,6 +537,7 @@ fn effect_fields(effect: &EffectData) -> String {
             "{{ type: \"ConsumeAura\", ability: {}, percent: {percent} }}",
             quote(ability)
         ),
+        EffectData::Stance => "{ type: \"Stance\" }".to_owned(),
         EffectData::Mark {
             duration_ms,
             amount,

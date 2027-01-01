@@ -533,6 +533,15 @@ pub(super) fn queue_effects_on(
         if before.percent > 0 && !matches!(effect, SpellEffect::Damage { .. }) {
             continue;
         }
+        // A stance cast again comes off (ADR 0231).
+        if matches!(effect, SpellEffect::Stance)
+            && conditions::has_aura(&bearer.auras, spell, Some(actor))
+        {
+            out.queued
+                .consumes
+                .push((actor, target, spell, 1u64 << (index % 64)));
+            continue;
+        }
         if let Some(duration) = effect.aura_duration() {
             // A shield holds its amount, scaled against the state before
             // this tick's damage (ADR 0103); its cap applies as it lands.

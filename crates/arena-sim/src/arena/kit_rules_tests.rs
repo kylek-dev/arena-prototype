@@ -428,3 +428,88 @@ fn a_dispelled_curse_pays_its_caster_and_deals_nothing() {
     idle(&mut arena, ticks(8_000) + 2);
     assert_eq!(held(&arena, 0, Resource::Momentum), 0);
 }
+
+// Values that follow a resource.
+
+#[test]
+fn in_its_stance_a_held_resource_raises_damage_dealt_or_lowers_damage_taken() {
+    let mut arena = arena_of(1);
+    let strike = |arena: &mut Arena, from: usize, to: usize| {
+        let events = cast(arena, from, "test_strike", to);
+        arena.fighters[to].health = 30_000;
+        dealt(&events, "test_strike", to)[0]
+    };
+    set(&mut arena, 0, Resource::Momentum, 69);
+    assert_eq!(strike(&mut arena, 0, 1), 7_500, "no stance");
+    cast(&mut arena, 0, "test_coldeye", 0);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 59);
+    // Five whole tens.
+    assert_eq!(strike(&mut arena, 0, 1), 7_500 * 115 / 100);
+    assert_eq!(strike(&mut arena, 1, 0), 7_500, "only what it deals");
+    replays(&arena, 30);
+    // It lasts past any timer, until cast again, for its cost again.
+    idle(&mut arena, ticks(60_000));
+    assert!(aura(&arena, 0, "test_coldeye", 0).is_some());
+    set(&mut arena, 0, Resource::Momentum, 59);
+    cast(&mut arena, 0, "test_coldeye", 0);
+    assert!(aura(&arena, 0, "test_coldeye", 0).is_none());
+    assert_eq!(held(&arena, 0, Resource::Momentum), 49);
+    assert_eq!(strike(&mut arena, 0, 1), 7_500);
+    // The other stance guards, and only its own fighter.
+    cast(&mut arena, 0, "test_boneward", 0);
+    assert_eq!(strike(&mut arena, 1, 0), 7_500 * 88 / 100);
+    assert_eq!(strike(&mut arena, 0, 1), 7_500);
+    // Nothing held, nothing changed.
+    set(&mut arena, 0, Resource::Momentum, 9);
+    assert_eq!(strike(&mut arena, 1, 0), 7_500);
+}
+
+#[test]
+fn above_a_threshold_a_share_of_health_burns_each_second() {
+    let mut arena = arena_of(1);
+    let burn = |arena: &mut Arena| {
+        let events = idle(arena, ticks(5_000));
+        dealt(&events, "test_scorch", 0)
+    };
+    set(&mut arena, 0, Resource::Energy, 80);
+    assert!(burn(&mut arena).is_empty());
+    set(&mut arena, 0, Resource::Energy, 81);
+    let burns = burn(&mut arena);
+    assert!((4..=5).contains(&burns.len()), "{burns:?}");
+    assert!(burns.iter().all(|&damage| damage == 300), "{burns:?}");
+    // Never the last health (which then mends out of combat).
+    arena.fighters[0].health = 200;
+    let lowest = (0..ticks(2_000))
+        .map(|_| {
+            idle(&mut arena, 1);
+            arena.fighters[0].health
+        })
+        .min();
+    assert_eq!(lowest, Some(1));
+    replays(&arena, 60);
+    set(&mut arena, 0, Resource::Energy, 41);
+    assert!(burn(&mut arena).len() <= 1);
+}
+
+#[test]
+fn a_resource_held_up_by_an_aura_never_falls_below_it() {
+    let mut arena = arena_of(1);
+    set(&mut arena, 0, Resource::Energy, 100);
+    cast(&mut arena, 0, "test_vigil", 0);
+    idle(&mut arena, 2);
+    assert!(aura(&arena, 0, "test_scorch", 0).is_none(), "no burn");
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(held(&arena, 0, Resource::Energy), 80);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(held(&arena, 0, Resource::Energy), 80);
+    // One holding less loses nothing, and still needs the cost.
+    set(&mut arena, 0, Resource::Energy, 45);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(held(&arena, 0, Resource::Energy), 45);
+    set(&mut arena, 0, Resource::Energy, 39);
+    assert!(refusal(&press(&mut arena, 0, "test_vent", 1)).is_some());
+    idle(&mut arena, ticks(12_000));
+    set(&mut arena, 0, Resource::Energy, 100);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(held(&arena, 0, Resource::Energy), 60);
+}

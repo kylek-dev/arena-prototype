@@ -34,7 +34,10 @@ pub(super) fn validate_effect(
     };
     // A finisher's effect may get its whole amount from `per_spent`
     // (ADR 0108); `validate_resource_rules` checks that one of them gives.
-    let least = u32::from(effect.per_spent() == 0);
+    // So may a pulse that is a share of health.
+    let shares =
+        matches!(effect, EffectData::DamageOverTime { health_percent, .. } if *health_percent > 0);
+    let least = u32::from(effect.per_spent() == 0 && !shares);
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
         check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         check_time(duration_ms, true, at, "duration_ms", errors);
@@ -108,8 +111,15 @@ pub(super) fn validate_effect(
             duration_ms,
             tick_interval_ms,
             non_lethal,
+            health_percent,
             ..
         } => {
+            check_range(health_percent, 0, 100, at, "health_percent", errors);
+            if health_percent > 0 && (!ability.passive || amount > 0) {
+                errors.push(format!(
+                    "{at}: `health_percent` is for a `passive` ability's `DamageOverTime`, with `amount = 0`"
+                ));
+            }
             // A passive ability's damage over time is its own fighter's
             // (Brimming, ADR 0108), and never kills it.
             if ability.passive {
@@ -411,6 +421,16 @@ pub(super) fn validate_effect(
             harmful(errors, "ConsumeAura");
             check_range(percent, 1, MAX_CONSUME_PERCENT, at, "percent", errors);
         }
+        EffectData::Stance => {
+            if ability.target_type != TargetType::SelfTarget || ability.area.is_some() {
+                errors.push(format!(
+                    "{at}: a `Stance` needs a `Self` ability without an area"
+                ));
+            }
+            if ability.passive || ability.channel.is_some() {
+                errors.push(format!("{at}: a `Stance` is put on by a cast"));
+            }
+        }
         EffectData::Mark {
             duration_ms,
             amount,
@@ -572,9 +592,11 @@ pub(super) fn validate_effect(
             gain_percent,
             regen_percent,
             pause_decay,
+            min_held,
             ..
         } => {
             helpful(errors, "ResourceRates");
+            check_range(min_held, 0, MAX_AMOUNT, at, "min_held", errors);
             check_time(duration_ms, true, at, "duration_ms", errors);
             if Resource::from_name(resource).is_none() {
                 errors.push(format!("{at}: `resource` `{resource}` is not a resource"));
@@ -595,9 +617,9 @@ pub(super) fn validate_effect(
                     ));
                 }
             }
-            if gain_percent == 0 && regen_percent == 0 && !pause_decay {
+            if gain_percent == 0 && regen_percent == 0 && !pause_decay && min_held == 0 {
                 errors.push(format!(
-                    "{at}: a `ResourceRates` changes nothing: give `gain_percent`, `regen_percent` or `pause_decay`"
+                    "{at}: a `ResourceRates` changes nothing: give `gain_percent`, `regen_percent`, `pause_decay` or `min_held`"
                 ));
             }
         }

@@ -128,6 +128,9 @@ export type SpellEffectData = (
       readonly school?: string;
       /** Never takes the last health (ADR 0108). */
       readonly nonLethal?: true;
+      /** Each pulse is this percent of its bearer's maximum health, in
+       * place of `amount` (ADR 0231). */
+      readonly healthPercent?: number;
     }}
   | {{
       readonly type: \"HealOverTime\";
@@ -322,7 +325,11 @@ export type SpellEffectData = (
       readonly gainPercent: number;
       readonly regenPercent: number;
       readonly pauseDecay: boolean;
+      /** Costs and decay leave at least this much (ADR 0231). */
+      readonly minHeld?: number;
     }}
+  /* A stance: on until cast again (ADR 0231). */
+  | {{ readonly type: \"Stance\" }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
       readonly type: \"Immunity\";

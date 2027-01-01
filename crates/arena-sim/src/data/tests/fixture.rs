@@ -405,6 +405,7 @@ fn fixture_spells_keep_their_old_values() {
                         steps: [(0, 0); crate::data::MAX_SPENT_STEPS],
                         non_lethal: false,
                         leech_percent: 0,
+                        health_percent: 0,
                     };
                     spell.leaves().len()
                 ],

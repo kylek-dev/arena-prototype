@@ -62,9 +62,45 @@ pub struct GainRule {
 /// `at_least` or more, the fighter bears the auras of `spell`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Threshold {
+    /// Not while the fighter bears its own aura of this spell (ADR 0231).
+    pub unless_aura: Option<SpellId>,
     pub slot: usize,
     pub at_least: u32,
     pub spell: SpellId,
+}
+
+/// A `ResourcePower` passive (ADR 0231): for every whole `every` of the
+/// resource in `slot` the fighter holds as the tick begins, its damage
+/// dealt changes by `done` percent and its damage taken from others by
+/// `taken`, in the stance its gates name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Power {
+    pub slot: usize,
+    pub every: u32,
+    pub done: i32,
+    pub taken: i32,
+    /// Only while the fighter bears its own aura of this spell.
+    pub while_aura: Option<SpellId>,
+    /// Only while it does not.
+    pub unless_aura: Option<SpellId>,
+}
+
+impl Power {
+    /// `(done, taken)` percent for a fighter `unit` of `held` resources and
+    /// `auras`.
+    pub fn percents(&self, unit: usize, held: &[u32], auras: &crate::auras::Auras) -> (i32, i32) {
+        let bears = |spell| crate::conditions::has_aura(auras, spell, Some(unit));
+        if self.while_aura.is_some_and(|spell| !bears(spell)) || self.unless_aura.is_some_and(bears)
+        {
+            return (0, 0);
+        }
+        let steps = held.get(self.slot).copied().unwrap_or(0) / self.every.max(1);
+        let steps = i32::try_from(steps).unwrap_or(i32::MAX);
+        (
+            self.done.saturating_mul(steps),
+            self.taken.saturating_mul(steps),
+        )
+    }
 }
 
 /// A `ResourceRates` aura's rules (ADR 0108).
@@ -74,6 +110,8 @@ pub struct Rates {
     pub gain_percent: i16,
     pub regen_percent: i16,
     pub pause_decay: bool,
+    /// What costs and decay leave of it at least (ADR 0231).
+    pub min_held: u32,
 }
 
 /// The school of a fighter's last on-GCD spell and the ticks left in which

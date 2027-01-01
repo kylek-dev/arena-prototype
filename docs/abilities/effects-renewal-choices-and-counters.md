@@ -50,3 +50,25 @@ With `amount`, `percent` or both (and then `categories`) it is a delayed curse: 
 ```toml
 effects = [{ type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Souls", amount = 1 }] }]
 ```
+
+### Values that follow a resource
+
+- **Stance**: `effects = [{ type = "Stance" }]` on a `Self` ability puts a buff without a time on its caster; cast again (for the same cost) it comes off. Give it `no_cancel = true` when leaving it must cost what casting it does. Other rules ask for it: `while_aura`, `unless_aura`, `CasterHasAura`.
+- **Damage by what is held**: the class passive `ResourcePower { resource, every, damage_done, damage_taken, while_aura, unless_aura }` changes the fighter's damage dealt (spells, pulses and swings) and damage taken from others by that percent for every whole `every` it holds as the tick begins. It adds to the other modifiers before their limits.
+- **A burn above a threshold**: `health_percent` on a passive ability's `DamageOverTime` (`amount = 0`, `non_lethal = true`) makes each pulse that percent of the fighter's maximum health; a `Threshold` passive holds it on, and its `unless_aura` switches it off.
+- **A floor**: `ResourceRates` takes `min_held`: costs, decay and a finisher's spending leave at least that much (one holding less loses nothing). The cost must still be held, and a finisher still counts all it held.
+- **Stronger above a threshold, or a minimum not spent**: `CasterResource`, above.
+
+```toml
+[[passives]]
+effects = [
+  { type = "ResourcePower", resource = "Souls", every = 1, damage_done = 3, while_aura = "coldstare" },
+  { type = "ResourcePower", resource = "Souls", every = 1, damage_taken = -3, unless_aura = "coldstare" },
+  # Heat above 80 burns; not during Molten Vigil.
+  { type = "Threshold", resource = "Heat", at_least = 81, ability = "overheat", unless_aura = "molten_vigil" },
+]
+# The passive ability overheat:
+effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Fire"], non_lethal = true }]
+# Molten Vigil:
+effects = [{ type = "ResourceRates", resource = "Heat", duration_ms = 12_000, min_held = 80 }]
+```

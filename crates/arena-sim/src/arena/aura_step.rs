@@ -114,6 +114,10 @@ impl Arena {
                     .as_slice()
                     .get(threshold.slot)
                     .is_some_and(|&value| value >= threshold.at_least);
+                let held = held
+                    && !threshold.unless_aura.is_some_and(|spell| {
+                        crate::conditions::has_aura(&fighter.auras, spell, Some(unit))
+                    });
                 let spell = threshold.spell;
                 let mine = |aura: &Aura| aura.spell == spell && aura.caster == unit;
                 if !held {

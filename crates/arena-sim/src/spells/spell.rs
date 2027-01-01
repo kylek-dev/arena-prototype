@@ -149,6 +149,9 @@ pub struct LeafRules {
     pub non_lethal: bool,
     /// The percent of its damage that heals the caster (ADR 0113).
     pub leech_percent: u32,
+    /// A pulse's damage as a percent of its bearer's maximum health, in
+    /// place of its amount (ADR 0231); 0 without.
+    pub health_percent: u32,
 }
 
 impl LeafRules {

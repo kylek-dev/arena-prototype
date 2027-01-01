@@ -114,6 +114,7 @@ function lasts(effect: Effect): boolean {
     case "ResourceRates":
     case "ModifyAbilities":
     case "Mark":
+    case "Stance":
       return true;
     case "Proc":
       return effect.durationMs !== undefined;
@@ -162,6 +163,8 @@ function auraNoun(effect: Effect): string {
       return "ability change";
     case "Proc":
       return "proc";
+    case "Stance":
+      return "stance";
     default:
       return "mark";
   }
@@ -267,6 +270,8 @@ function percentOf(effect: Effect | SpellEffectData): number | undefined {
       return effect.percent;
     case "Mark":
       return effect.percent || undefined;
+    case "DamageOverTime":
+      return effect.healthPercent;
     case "Stealth":
       return effect.speedPercent !== 0 ? effect.speedPercent : undefined;
     default:

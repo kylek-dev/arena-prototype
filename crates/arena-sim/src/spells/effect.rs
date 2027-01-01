@@ -68,6 +68,9 @@ pub enum SpellEffect {
         filter: DamageFilter,
     },
 
+    /// A stance (ADR 0231): on until its ability is cast again.
+    Stance,
+
     /// A mark (ADR 0231): nothing while it lasts; as its time runs out,
     /// `amount` plus `percent` of the damage its caster dealt its bearer
     /// while it lasted (the aura's own `amount` counts it), if either is
@@ -393,6 +396,7 @@ impl SpellEffect {
                 mark: true,
                 ..
             } => Some(*duration_ticks),
+            Self::Stance => Some(crate::links::UNTIL_BROKEN_TICKS),
             // A passive ability's proc leaves no aura (ADR 0114).
             Self::Proc { duration_ticks, .. } if *duration_ticks > 0 => Some(*duration_ticks),
             _ => None,
@@ -466,6 +470,7 @@ impl SpellEffect {
             | Self::ResourceRates { .. }
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
+            | Self::Stance
             | Self::CommandSummons { mark: true, .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
@@ -508,6 +513,7 @@ impl SpellEffect {
             | Self::Link { .. }
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
+            | Self::Stance
             | Self::Mark { .. } => EffectKind::Modifier,
             _ => return None,
         })

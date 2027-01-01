@@ -550,13 +550,64 @@ pub(super) fn validate_references(
                         }
                         gain_names(gain, &at, errors);
                     }
+                    PassiveEffectData::ResourcePower {
+                        resource,
+                        every,
+                        damage_done,
+                        damage_taken,
+                        while_aura,
+                        unless_aura,
+                    } => {
+                        for (id, field) in
+                            [(while_aura, "while_aura"), (unless_aura, "unless_aura")]
+                        {
+                            if let Some(id) = id {
+                                aura(id, &at, field, errors);
+                            }
+                        }
+                        let Some(held) = class.resources.iter().find(|held| held.id == *resource)
+                        else {
+                            errors.push(format!(
+                                "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                class.id
+                            ));
+                            continue;
+                        };
+                        check_range(*every, 1, held.max, &at, "every", errors);
+                        if *damage_done == 0 && *damage_taken == 0 {
+                            errors.push(format!(
+                                "{at}: changes nothing: give `damage_done` or `damage_taken`"
+                            ));
+                        }
+                        // All of it together stays within the limits, so
+                        // the passive alone is never clamped.
+                        let steps = i64::from(held.max / (*every).max(1));
+                        let min =
+                            rules.map_or(-100, |rules| rules.modifier_limits.min_damage_percent);
+                        let max =
+                            rules.map_or(1_000, |rules| rules.modifier_limits.max_damage_percent);
+                        for (field, percent) in
+                            [("damage_done", damage_done), ("damage_taken", damage_taken)]
+                        {
+                            let full = i64::from(*percent) * steps;
+                            if !(i64::from(min)..=i64::from(max)).contains(&full) {
+                                errors.push(format!(
+                                    "{at}: `{field}` is {full}% at a full `{resource}`, must be {min} to {max}"
+                                ));
+                            }
+                        }
+                    }
                     // Checked with the units (ADR 0111).
                     PassiveEffectData::Companion { .. } => {}
                     PassiveEffectData::Threshold {
                         resource,
                         at_least,
                         ability,
+                        unless_aura,
                     } => {
+                        if let Some(id) = unless_aura {
+                            aura(id, &at, "unless_aura", errors);
+                        }
                         match class.resources.iter().find(|held| held.id == *resource) {
                             Some(held) => {
                                 check_range(*at_least, 1, held.max, &at, "at_least", errors)

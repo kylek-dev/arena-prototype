@@ -157,3 +157,63 @@ fn marks_load_and_bad_ones_are_rejected() {
         "Mark",
     );
 }
+
+#[test]
+fn stances_health_shares_and_floors_are_checked() {
+    with_ability(&self_ability(r#"[{ type = "Stance" }]"#, "")).expect("a stance loads");
+    refused(
+        &enemy_ability(r#"[{ type = "Stance" }]"#, ""),
+        "a `Stance` needs a `Self` ability",
+    );
+    let share = WOUND.replace("amount = 2", "amount = 0, health_percent = 1");
+    refused(
+        &enemy_ability(&share, ""),
+        "`health_percent` is for a `passive` ability's",
+    );
+    with_ability(&self_ability(
+        r#"[{ type = "ResourceRates", resource = "Mana", duration_ms = 6_000, min_held = 80 }]"#,
+        "",
+    ))
+    .expect("a floor loads");
+}
+
+/// The shipped files with one edit to the melee fixture; they must be
+/// refused.
+fn melee_with(from: &str, to: &str) -> Vec<String> {
+    let path = "assets/data/classes/test_melee.toml";
+    let edited = edit(
+        include_str!("../../../../../assets/data/classes/test_melee.toml"),
+        from,
+        to,
+    );
+    let classes: Vec<Source<'_>> = CLASSES
+        .iter()
+        .map(|source| Source {
+            path: source.path,
+            text: if source.path == path {
+                &edited
+            } else {
+                source.text
+            },
+        })
+        .collect();
+    CombatData::from_sources(COMBAT, &classes).expect_err(to)
+}
+
+#[test]
+fn resource_powers_are_checked() {
+    let power = r#"{ type = "ResourcePower", resource = "Momentum", every = 10, damage_done = 3, while_aura = "test_coldeye" }"#;
+    for (from, to, words) in [
+        ("\"Momentum\"", "\"Souls\"", "is not a resource of class"),
+        ("every = 10", "every = 0", "`every` is 0"),
+        ("damage_done = 3, ", "", "changes nothing"),
+        (
+            "damage_done = 3",
+            "damage_done = -11",
+            "at a full `Momentum`",
+        ),
+        ("test_coldeye", "test_strike", "while_aura"),
+    ] {
+        assert_error(&melee_with(power, &power.replace(from, to)), &[words]);
+    }
+}

@@ -586,6 +586,10 @@ pub(super) fn validate_resource_rules(
             ));
         }
         let zero = match *leaf {
+            EffectData::DamageOverTime {
+                health_percent: 1..,
+                ..
+            } => false,
             EffectData::Damage { amount, .. }
             | EffectData::Heal { amount, .. }
             | EffectData::DamageOverTime { amount, .. } => amount == 0,

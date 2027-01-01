@@ -510,7 +510,8 @@ impl Combatant {
     pub(super) fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) {
         for (slot, kit) in self.class_kit().resources.iter().enumerate() {
             if let Some(value) = self.resources.as_mut_slice().get_mut(slot) {
-                *value = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
+                let left = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
+                *value = self.auras.kept(kit.resource, *value, left);
             }
         }
     }

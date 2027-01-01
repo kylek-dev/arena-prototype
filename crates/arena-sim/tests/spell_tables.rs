@@ -243,6 +243,7 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
                         resource,
                         at_least,
                         ability,
+                        ..
                     } => Some(format!(
                         ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
                         quote(resource),
@@ -333,6 +334,7 @@ fn the_table_lists_every_class_and_its_kit() {
                         resource,
                         at_least,
                         ability,
+                        ..
                     } => Some(format!(
                         ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
                         quote(resource),

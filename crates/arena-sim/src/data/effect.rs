@@ -58,6 +58,11 @@ pub enum EffectData {
         /// Brimming). Default `false`.
         #[serde(default)]
         non_lethal: bool,
+        /// Each pulse is this percent of its bearer's maximum health
+        /// (ADR 0231; `amount` 0). Only for a `passive` ability, which
+        /// hurts its own fighter. Default 0.
+        #[serde(default)]
+        health_percent: u32,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     HealOverTime {
@@ -292,6 +297,10 @@ pub enum EffectData {
         regen_percent: i32,
         #[serde(default)]
         pause_decay: bool,
+        /// Costs and decay never take the resource below this (one that
+        /// holds less loses nothing; ADR 0231). Default 0.
+        #[serde(default)]
+        min_held: u32,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
@@ -715,6 +724,10 @@ pub enum EffectData {
         #[serde(default = "always")]
         percent: u32,
     },
+    /// A stance (ADR 0231): a buff without a time that its ability puts on
+    /// and, cast again, takes off. What it changes, other rules say
+    /// (`while_aura`, `unless_aura`, `CasterHasAura`).
+    Stance,
     /// A debuff that does nothing while it lasts (ADR 0231): a mark other
     /// effects look for (`TargetHasAura`) and use up (`ConsumeAura`), or,
     /// with an `amount` or a `percent`, a delayed curse: as its time runs
@@ -1001,6 +1014,7 @@ impl EffectData {
                 | Self::ResourceRates { .. }
                 | Self::ModifyAbilities { .. }
                 | Self::Mark { .. }
+                | Self::Stance
                 | Self::Proc {
                     duration_ms: Some(_),
                     ..

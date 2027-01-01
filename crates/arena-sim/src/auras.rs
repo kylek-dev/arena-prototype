@@ -157,6 +157,8 @@ pub enum AuraEffect {
         amount: u32,
         percent: u32,
     },
+    /// A stance (ADR 0231), on until cast again.
+    Stance,
     /// A guard order's mark on the ally its caster's summons guard: the
     /// order ends once it goes.
     Guarded,
@@ -473,6 +475,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Mark {
             amount, percent, ..
         } => AuraEffect::Mark { amount, percent },
+        SpellEffect::Stance => AuraEffect::Stance,
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
@@ -960,6 +963,14 @@ impl Auras {
     /// Whether an aura pauses `resource`'s decay (ADR 0108).
     pub fn decay_paused(&self, resource: crate::classes::Resource) -> bool {
         self.rates(resource).any(|rates| rates.pause_decay)
+    }
+
+    /// What `resource` keeps when a cost or decay takes `held` to `left`:
+    /// never below the highest `min_held` of its auras, unless it held less
+    /// already (ADR 0231).
+    pub fn kept(&self, resource: crate::classes::Resource, held: u32, left: u32) -> u32 {
+        let floor = self.rates(resource).map(|rates| rates.min_held).max();
+        left.max(held.min(floor.unwrap_or(0)))
     }
 
     /// The healing-taken modifier (ADR 0103): every increase and every

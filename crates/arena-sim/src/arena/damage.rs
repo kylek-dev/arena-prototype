@@ -313,7 +313,8 @@ fn done_percent(
                 .damage_bonus_percent(spell, categories)
                 .saturating_add(on_auras)
         })
-        .saturating_add(extra);
+        .saturating_add(extra)
+        .saturating_add(power_percents(from, dealer).0);
     from.auras.damage_done_percent_for(blow, passives)
 }
 
@@ -342,7 +343,28 @@ fn taken_percent(
             _ => def.damage_taken_percent,
         }
     });
+    let own = if dealer == unit {
+        own
+    } else {
+        own.saturating_add(power_percents(taker, unit).1)
+    };
     taker.auras.damage_taken_percent_for_plus(blow, own)
+}
+
+/// What `unit`'s `ResourcePower` passives change of its damage done and
+/// taken by the resources it holds (ADR 0231).
+fn power_percents(fighter: &Combatant, unit: usize) -> (i32, i32) {
+    if fighter.unit.is_some() {
+        return (0, 0);
+    }
+    fighter
+        .class_kit()
+        .powers
+        .iter()
+        .map(|power| power.percents(unit, fighter.resources.as_slice(), &fighter.auras))
+        .fold((0, 0), |(done, taken), (more, less)| {
+            (done.saturating_add(more), taken.saturating_add(less))
+        })
 }
 
 /// What a direct blow's critical strike and resilience roll from (ADR
