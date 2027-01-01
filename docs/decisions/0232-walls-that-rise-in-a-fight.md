@@ -1,6 +1,6 @@
 # ADR 0232: Walls that rise in a fight
 
-Status: proposed. Built in the rules, the wire, the prediction and the bots for the class redesign ([ADR 0231](0231-nine-classes-nine-ways-to-fight.md)), on the test class only. The Necromancer's Ossuary and its real look come later. No person has seen it in a browser yet.
+Status: proposed. Built in the rules, the wire, the prediction and the bots for the class redesign ([ADR 0231](0231-nine-classes-nine-ways-to-fight.md)), on the test class only. The Necromancer's Ossuary raises one since 2027-01-01, with a look of its own (`crates/arena-client/src/bone_wall.rs`); a wall without one is still drawn as a plain slab (`raised_walls.rs`). No person has seen it in a browser yet.
 
 ## The problem
 
@@ -74,7 +74,7 @@ The amount is the blow's own, with its dealer's bonuses. A wall is never struck 
 
 - **Beyond the notice, corrections come back.** Tests hold with the client 200 ms ahead of the server (round trip and buffer together). On a slower connection, someone on the line or walking at a wall that breaks early may be corrected once. Walking at a wall as it rises has the full 0.5 s.
 - **Summons do not walk round it.** They go straight at their target and slide, as at a pillar's flat side, and may wait behind a wall until it goes.
-- **The view of others runs a little late**, so a player can be stopped by a wall not yet drawn at its full height. The stand-in rises fast at first to cover this.
+- **The view of others runs a little late**, so a player can be stopped by a wall not yet drawn at its full height. Both the plain slab and the wall of bone rise fast at first to cover this.
 - Lag compensation judges where a target was against the walls that stand now.
 
 ## Alternatives

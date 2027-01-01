@@ -1,7 +1,7 @@
 //! The lab's camera and the caster's run past it.
 
 use crate::vfx_lab::seat::{BESIDE_MM, beside};
-use crate::vfx_lab::{CAST_AT, Lab, Staging};
+use crate::vfx_lab::{CAST_AT, Lab, Staging, walls};
 use crate::{Orbit, Practice};
 use bevy::prelude::*;
 
@@ -23,6 +23,11 @@ pub enum View {
     /// turns with the eye.
     Orbit,
     OrbitCaster,
+    /// Before a raised wall at a player's height, along it from past its end,
+    /// and from behind it.
+    Wall,
+    WallEnd,
+    WallBehind,
     /// The same round the caster's ally (`--ally`), whom a heal lands on.
     OrbitAlly,
     /// Going along with the player, whole, from before them, from their
@@ -100,7 +105,16 @@ pub(super) fn frame_view(
     let (Some(viewer), Some(target)) = (fighters.first(), fighters.get(staging.cast_by().1)) else {
         return;
     };
-    let placed = if staging.view == View::Around {
+    let wall = arena_sim::walls::rule_of(lab.current().spell).map(|_| {
+        let (point, turn) = walls::aimed(target.position, *staging);
+        let half = staging.wall.length_mm.unwrap_or(8_000) as f32 / 2_000.0;
+        (crate::world(point), turn, half)
+    });
+    let placed = if let (Some(wall), View::Wall | View::WallEnd | View::WallBehind | View::Orbit) =
+        (wall, staging.view)
+    {
+        before_wall(staging.view, wall, lab.clock - CAST_AT)
+    } else if staging.view == View::Around {
         around(
             crate::world(beside(target.position, BESIDE_MM)),
             lab.clock.max(0.0),
@@ -138,6 +152,23 @@ pub(super) fn frame_view(
     for mut transform in &mut cameras {
         *transform = placed;
     }
+}
+
+/// The camera of a raised wall's views: where it stands, its turn and half its
+/// length (m), `clock` seconds after the cast.
+fn before_wall(view: View, (at, turn, half): (Vec3, u16, f32), clock: f32) -> Transform {
+    let turn = f32::from(turn) / 65_536.0 * std::f32::consts::TAU;
+    let (out, up) = match view {
+        View::WallEnd => (Vec3::new(half + 3.4, 0.0, 1.3), 1.9),
+        View::WallBehind => (Vec3::new(1.5, 0.0, -5.5), 1.9),
+        View::Orbit => {
+            let round = Quat::from_rotation_y(clock / ORBIT * std::f32::consts::TAU);
+            (round * Vec3::Z * 8.0, 3.4)
+        }
+        _ => (Vec3::new(-1.5, 0.0, 5.5), 1.9),
+    };
+    let out = Quat::from_rotation_y(turn) * out;
+    Transform::from_translation(at + out + Vec3::Y * up).looking_at(at + Vec3::Y * 1.5, Vec3::Y)
 }
 
 /// The camera `clock` seconds into a walk round `spot`.
@@ -193,7 +224,14 @@ pub(super) fn view(view: View, caster: Vec3, target: Vec3, stature: f32) -> Tran
             let toward = Quat::from_rotation_y(0.35) * ahead - Vec3::Y * 0.09;
             Transform::from_translation(eye).looking_to(toward, Vec3::Y)
         }
-        View::Impact | View::Around | View::Orbit | View::OrbitCaster | View::OrbitAlly => {
+        View::Impact
+        | View::Wall
+        | View::WallEnd
+        | View::WallBehind
+        | View::Around
+        | View::Orbit
+        | View::OrbitCaster
+        | View::OrbitAlly => {
             let eye = target - ahead * 4.0 + right * 2.6 + Vec3::Y * 1.9;
             Transform::from_translation(eye).looking_at(target + Vec3::Y * 1.2, Vec3::Y)
         }

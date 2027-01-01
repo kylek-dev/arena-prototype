@@ -9,7 +9,7 @@ use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellCondition, SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
-use crate::vfx_lab::{Entry, Staging, fight, horde};
+use crate::vfx_lab::{Entry, Staging, fight, horde, walls};
 use crate::{Orbit, Practice};
 
 /// Seconds after its seating that a loop whose cast raised a mirror sends
@@ -38,6 +38,23 @@ pub(super) fn strikes(practice: &mut Practice, (before, now): (f32, f32)) {
             }
         }
     }
+}
+
+/// What the caster of a mark (Knell) strikes its bearer with meanwhile, and
+/// when in the loop: the mark counts it.
+const CHARGES: [(f32, &str); 4] = [
+    (2.2, "marrow_shard"),
+    (3.9, "soul_spike"),
+    (5.4, "requiem_spike"),
+    (7.6, "marrow_shard"),
+];
+
+/// The blow due between two moments of a loop that shows the mark `spell`.
+pub(super) fn charges(spell: SpellId, (before, now): (f32, f32)) -> Option<SpellId> {
+    let marks = |effect: &&SpellEffect| matches!(effect, SpellEffect::Mark { .. });
+    spell.spell().leaves().iter().find(|leaf| marks(leaf))?;
+    let due = CHARGES.iter().find(|(at, _)| before < *at && now >= *at)?;
+    SpellId::from_key(due.1)
 }
 
 /// The blow a loop's caster follows with when `entry` raised a mirror
@@ -171,6 +188,11 @@ pub(crate) fn seat(
         // other blow may kill, which would clear what it found.
         let low = entry.spell.spell().conditions.iter().any(finisher);
         fighters[struck].health = fighters[struck].max_health() * if low { 3 } else { 5 } / 20;
+        // A mark is shown with the blows that feed it: it must outlive them.
+        let marks = |effect: &&SpellEffect| matches!(effect, SpellEffect::Mark { .. });
+        if entry.spell.spell().leaves().iter().any(marks) {
+            fighters[struck].health = fighters[struck].max_health();
+        }
     }
     fighters[struck].active_cast = cut.map(|(_, spell)| {
         let total_ticks = spell.definition().cast_ticks;
@@ -440,6 +462,12 @@ fn moment(
             fighters[on].auras = auras;
         }
     };
+    // One that calls an aura of its caster's to hurt again finds it there.
+    for leaf in rules.leaves() {
+        if let SpellEffect::TickAura { spell: of } = leaf {
+            lay(struck, caster, of.key(), 0);
+        }
+    }
     if asks(SpellCondition::TargetIsStunned) {
         lay(struck, caster, "skull_ringer", 0);
     }
@@ -511,6 +539,11 @@ pub(super) fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
     match entry.spell.definition().target {
         SpellTarget::Ground => {
             let enemy = practice.arena.fighters()[1].position;
+            if arena_sim::walls::rule_of(entry.spell).is_some() {
+                let (point, turn) = walls::aimed(enemy, staging);
+                practice.cast_at = Some((entry.spell, point, turn));
+                return;
+            }
             // An anchor beside the enemy, not inside it.
             let aside = if opens(entry.spell).is_some() {
                 BESIDE_MM
@@ -548,11 +581,14 @@ fn foe_casts(practice: &mut Practice, spell: SpellId, staging: Staging) {
         target: Some(target),
     };
     let action = match spell.definition().target {
-        SpellTarget::Ground => CastAction::CastAt {
-            spell,
-            point: practice.arena.fighters()[struck].position,
-            turn: 0,
-        },
+        SpellTarget::Ground => {
+            let at = practice.arena.fighters()[struck].position;
+            let (point, turn) = match arena_sim::walls::rule_of(spell) {
+                Some(_) => walls::aimed(at, staging),
+                None => (at, 0),
+            };
+            CastAction::CastAt { spell, point, turn }
+        }
         SpellTarget::FriendlyNotSelf => cast(3),
         SpellTarget::Friendly | SpellTarget::SelfTarget | SpellTarget::NoTarget => cast(caster),
         _ => cast(struck),

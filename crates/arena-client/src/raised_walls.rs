@@ -1,8 +1,8 @@
 //! Walls that rise in a fight (ADR 0232), drawn plainly: a dark bone-grey
 //! slab the size of the box the rules stop bodies at, coming up out of the
-//! floor while it rises and sinking back as it crumbles. A stand-in until
-//! the spell has its own look. While a spell that raises one is aimed, its
-//! outline lies on the floor where it would stand, as trimmed by what it
+//! floor while it rises and sinking back as it crumbles. It is for a spell
+//! whose look has no wall of its own, or whose model is not in yet; Ossuary's
+//! is drawn by `bone_wall`. While a spell that raises one is aimed, its outline lies on the floor where it would stand, as trimmed by what it
 //! meets; where it does not fit there is none, and the reticle is ember.
 //! Presentation only: the walls are the server's state.
 use arena_sim::{
@@ -48,10 +48,17 @@ fn slab(barrier: &Barrier, height: u32, out: f32) -> Slab {
     }
 }
 
-/// Every wall of `arena`, rising, standing or crumbling.
-pub(crate) fn slabs(arena: &Arena) -> Vec<Slab> {
+/// The whole of `owner`'s `wall`.
+pub(crate) fn slab_of(owner: usize, wall: &walls::Wall) -> Slab {
+    slab(&wall.barrier(owner), wall.rule().height, 1.0)
+}
+
+/// Every wall of `arena` without a look of its own, rising, standing or
+/// crumbling. One of bone is among them until its model is in (`bone`).
+pub(crate) fn slabs(arena: &Arena, bone: bool) -> Vec<Slab> {
     let now = arena.tick();
     walls::all(arena.fighters())
+        .filter(|(_, wall)| !(bone && crate::bone_wall::is_bone(wall.spell)))
         .map(|(owner, wall)| {
             let rule = wall.rule();
             let share = |left: u64, of: u32| (left as f32 / of.max(1) as f32).clamp(0.0, 1.0);
@@ -155,6 +162,7 @@ pub(crate) fn place(
     practice: Res<Practice>,
     ground: Option<Res<Ground>>,
     assets: Option<ResMut<WallAssets>>,
+    bone: Option<Res<crate::bone_wall::BoneWall>>,
     mut last: Local<Aimed>,
     mut commands: Commands,
     mut parts: Query<(&WallPart, &mut Transform, &mut Visibility)>,
@@ -163,7 +171,8 @@ pub(crate) fn place(
         return;
     };
     let ground = ground::under(ground);
-    let slabs = slabs(&practice.arena);
+    let bone = bone.is_some_and(|wall| wall.ready());
+    let slabs = slabs(&practice.arena, bone);
     let aimed = practice.aim.spell().and_then(|spell| {
         let (point, _) = practice.aim_point.filter(|&(_, placeable)| placeable)?;
         last.at(&practice.arena, spell, (point, practice.aim.turn(spell)))
@@ -212,14 +221,18 @@ mod tests {
     use std::f32::consts::FRAC_PI_2;
 
     fn raised(from: Position, point: Position) -> Arena {
+        raised_by(Class::TestMelee, "test_wall", from, point)
+    }
+
+    fn raised_by(class: Class, spell: &str, from: Position, point: Position) -> Arena {
         let layout = arena_map::colosseum().layout;
-        let mut arena = Arena::seated(layout, &[Class::TestMelee; 2]).unwrap();
+        let mut arena = Arena::seated(layout, &[class; 2]).unwrap();
         let mut fighters = arena.fighters().to_vec();
         fighters[0].position = from;
         assert!(arena.restore_in_place(0, &fighters, None));
         arena.step(&[ArenaCommand::CastAt {
             actor: 0,
-            spell: SpellId::named("test_wall"),
+            spell: SpellId::named(spell),
             point,
         }]);
         assert!(arena.fighters()[0].wall.is_some());
@@ -239,7 +252,7 @@ mod tests {
                 },
                 point,
             );
-            let drawn = slabs(&arena)[0];
+            let drawn = slabs(&arena, true)[0];
             let barrier = arena.fighters()[0].wall.unwrap().barrier(0);
             for corner in barrier.corners.map(world) {
                 let near = [(-0.5, -0.5), (-0.5, 0.5), (0.5, -0.5), (0.5, 0.5)]
@@ -290,12 +303,22 @@ mod tests {
         let wall = arena.fighters()[0].wall.unwrap();
         let mut last = 0.0;
         while arena.tick() < wall.ends_at {
-            let out = slabs(&arena)[0].out;
+            let out = slabs(&arena, true)[0].out;
             assert!(out >= last, "it only rises");
             assert_eq!(out >= 1.0, arena.tick() >= wall.solid_at);
             last = out;
             arena.step(&[]);
         }
-        assert!(slabs(&arena).is_empty());
+        assert!(slabs(&arena, true).is_empty());
+    }
+
+    /// A wall that blocks is never out of sight: without its model, one of
+    /// bone is the plain slab.
+    #[test]
+    fn a_wall_of_bone_is_a_slab_until_its_model_is_in() {
+        let (from, point) = (Position { x: 0, z: 9_000 }, Position { x: 0, z: 1_000 });
+        let arena = raised_by(Class::Necromancer, "ossuary", from, point);
+        assert_eq!(slabs(&arena, false).len(), 1);
+        assert!(slabs(&arena, true).is_empty());
     }
 }

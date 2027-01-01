@@ -50,7 +50,10 @@
 //! `--horde N` N of its summoned units rising, attacking and going (ADR 0230);
 //! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
 //! caster that way through the cast, facing its enemy, and `--jump` has it
-//! jump just before (ADR 0163); `--hits` has the enemy strike it a few
+//! jump just before (ADR 0163); for a spell that raises a wall,
+//! `--wall-turn DEGREES` and `--wall-length METERS` place it, `--walls`
+//! gives the enemy one too, `--plain` leaves it unhurt and `--camera
+//! wall|wall-end|wall-behind` looks at it; `--hits` has the enemy strike it a few
 //! times while its spell lasts;
 //! `--infusions` every weapon infusion in turn, held and then swung (ADR
 //! 0180), and `--ground pale|dark` lays pale or dark stone under it. The assets
@@ -208,6 +211,12 @@ impl Options {
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
                 "--plain" => options.staging.plain = true,
+                "--wall-turn" => options.staging.wall.turn = number(&flag, &value()),
+                "--wall-length" => {
+                    options.staging.wall.length_mm =
+                        Some((number(&flag, &value()).clamp(3.0, 8.0) * 1000.0) as u32);
+                }
+                "--walls" => options.staging.wall.two = true,
                 "--hits" => options.staging.hits = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
@@ -224,6 +233,9 @@ impl Options {
                         "impact" => View::Impact,
                         "around" => View::Around,
                         "orbit" => View::Orbit,
+                        "wall" => View::Wall,
+                        "wall-end" => View::WallEnd,
+                        "wall-behind" => View::WallBehind,
                         "orbit-caster" => View::OrbitCaster,
                         "orbit-ally" => View::OrbitAlly,
                         "front" => View::Front,
@@ -233,7 +245,7 @@ impl Options {
                         "blade" => View::Blade,
                         "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|orbit|orbit-caster|orbit-ally|front|side|back|face|blade|across, not `{other}`"
+                            "--camera game|close|impact|around|orbit|orbit-caster|orbit-ally|front|side|back|face|blade|across|wall|wall-end|wall-behind, not `{other}`"
                         )),
                     }
                 }

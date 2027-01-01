@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "fcb9240226fc93ca";
+export const DATA_VERSION = "5c5340bd0accb96a";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -2148,7 +2148,7 @@ export const SPELLS = [
     id: "knell",
     index: 61,
     name: "Knell",
-    icon: "hollow-brand",
+    icon: "knell",
     class: "necromancer",
     target: "Enemy",
     resource: "None",
@@ -2202,7 +2202,7 @@ export const SPELLS = [
     id: "marrow_shard",
     index: 63,
     name: "Marrow Shard",
-    icon: "carrion-bloom",
+    icon: "marrow-shard",
     class: "necromancer",
     target: "Enemy",
     resource: "None",
@@ -2231,7 +2231,7 @@ export const SPELLS = [
     id: "soul_spike",
     index: 64,
     name: "Soul Spike",
-    icon: "hush-of-the-grave",
+    icon: "soul-spike",
     class: "necromancer",
     target: "Enemy",
     resource: "Souls",
@@ -2452,7 +2452,7 @@ export const SPELLS = [
     id: "coldstare",
     index: 72,
     name: "Coldstare",
-    icon: "gravetide",
+    icon: "coldstare",
     class: "necromancer",
     target: "Self",
     resource: "None",
@@ -2480,7 +2480,7 @@ export const SPELLS = [
     id: "wall_of_flesh",
     index: 73,
     name: "Wall of Flesh",
-    icon: "stitch-the-vessel",
+    icon: "wall-of-flesh",
     class: "necromancer",
     target: "Friendly",
     resource: "None",
@@ -2507,7 +2507,7 @@ export const SPELLS = [
     id: "ossuary",
     index: 74,
     name: "Ossuary",
-    icon: "clutching-dead",
+    icon: "ossuary",
     class: "necromancer",
     target: "Ground",
     resource: "None",
@@ -2591,7 +2591,7 @@ export const SPELLS = [
     id: "boneplate",
     index: 77,
     name: "Boneplate",
-    icon: "ossuary-mantle",
+    icon: "boneplate",
     class: "necromancer",
     target: "Self",
     resource: "None",

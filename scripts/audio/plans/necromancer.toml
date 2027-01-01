@@ -5,7 +5,7 @@
 # the cast 0.5 s in.
 # The user refused the sounds made from this plan. The game plays those of
 # compositions/necromancer/ (enter_compositions.py); do not `apply` this one.
-budget = 4000  # the class cap the user set on 2026-12-31; 1,901 spent by then, the layers included
+budget = 4000  # the class cap the user set on 2026-12-31; 1,901 spent by then, 3,384 by 2027-01-01, the layers included
 
 [spells.pallid_bolt.hit]
 physical = true

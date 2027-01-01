@@ -537,6 +537,7 @@ struct Round {
     practice: Practice,
     mixer: Mixer,
     frame: Frame,
+    walls: Walls,
 }
 
 impl Round {
@@ -546,6 +547,7 @@ impl Round {
             practice: Practice::seated(&arena_map::colosseum(), vec![riftcaller; 2]),
             mixer: Mixer::new(sounds()),
             frame: frame(),
+            walls: Walls::default(),
         }
     }
 
@@ -824,7 +826,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 14] = [
+const LASTING: [(&str, &str); 21] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -834,6 +836,13 @@ const LASTING: [(&str, &str); 14] = [
     ("spells.bent_haven.ground_end", "fold-shut/hit-3"),
     ("spells.seam_collapse.flare", "fold-shut/charge-3"),
     ("spells.seam_collapse.crush", "sundering-lance/hit-crack-2"),
+    ("spells.coldstare.aura_start", "rift-bolt/charge-1"),
+    ("spells.coldstare.stance_off", "rift-bolt/hit-1"),
+    ("spells.knell.toll", "sundering-lance/hit-1"),
+    ("spells.marrow_shard.echo", "fold-shut/hit-3"),
+    ("spells.ossuary.wall_rise", "fold-shut/hit-3"),
+    ("spells.ossuary.wall_break", "fold-shut/charge-3"),
+    ("spells.ossuary.wall_crumble", "fold-shut/aftermath-3"),
     ("anchors.tear.open", "sundering-lance/release-1"),
     ("anchors.tear.close", "sundering-lance/hit-crack-3"),
     ("swings.nightblade.hit", "twinfang-cut/hit-steel"),
@@ -865,6 +874,10 @@ fn a_cue_for_a_moment_its_ability_never_has_is_refused() {
         ("spells.misplace.aura_end", ""),
         ("spells.pare_away.aura_start", "lays no aura"),
         ("spells.misplace.flare", "makes no anchor flare"),
+        ("spells.soulwither.toll", "leaves no mark"),
+        ("spells.pallid_bolt.echo", "makes no aura hurt once more"),
+        ("spells.soulwither.stance_off", "is no stance"),
+        ("spells.soulwither.wall_rise", "raises no wall"),
         ("spells.misplace.charge", "has no cast time"),
         ("anchors.nothing.open", "is no anchor kind's id"),
         ("anchors.tear.hit", "unknown field `hit`"),
@@ -1286,4 +1299,200 @@ fn going_through_is_heard_at_both_ends() {
     round.practice.hidden = vec![true, false];
     round.apply(vec![displaced()]);
     assert_eq!(round.lasts(DRAWN).0, [""; 0]);
+}
+
+/// A duel of two Soultakers by the rules themselves, heard with
+/// [`lasting`]'s cues.
+fn soultakers() -> Round {
+    let mut round = Round::new();
+    let class = Class::from_id("necromancer").unwrap();
+    round.practice = Practice::seated(&arena_map::colosseum(), vec![class; 2]);
+    round.mixer = Mixer::new(lasting());
+    let mut fighters = round.practice.arena.fighters().to_vec();
+    for (fighter, z) in fighters.iter_mut().zip([0, -8_000]) {
+        fighter.position = arena_sim::arena::Position { x: 0, z };
+    }
+    let layout = arena_map::colosseum().layout;
+    round.practice.arena = arena_sim::arena::Arena::restore(layout, 100, fighters, None).unwrap();
+    round.ticks(&[], 2);
+    round
+}
+
+impl Round {
+    /// `commands` on the first of `ticks` ticks, each drawn and heard: what
+    /// played, and how many ticks in.
+    fn ticks(
+        &mut self,
+        commands: &[arena_sim::arena::ArenaCommand],
+        ticks: u32,
+    ) -> Vec<(u32, &'static str)> {
+        let mut heard = Vec::new();
+        for tick in 0..ticks {
+            let events = (self.practice.arena).step(if tick == 0 { commands } else { &[] });
+            self.apply(events);
+            crate::spell_vfx::step_for_tests(&mut self.practice, &PLACES, DRAWN);
+            listen(
+                &mut self.practice,
+                30.0,
+                PLACES.into_iter().enumerate(),
+                &mut self.frame,
+            );
+            self.walls.hear(&self.practice.arena, &mut self.frame);
+            self.frame.dt = DRAWN;
+            let commands = self.mixer.advance(lasting(), &self.frame);
+            let played = names(commands.as_chunks::<COMMAND>().0);
+            heard.extend(played.into_iter().map(|name| (tick, name)));
+        }
+        heard
+    }
+}
+
+fn cast_on(actor: usize, spell: &str, target: Option<usize>) -> arena_sim::arena::ArenaCommand {
+    arena_sim::arena::ArenaCommand::Cast {
+        actor,
+        spell: SpellId::named(spell),
+        target,
+    }
+}
+
+#[test]
+fn a_swap_of_stance_sounds_as_the_one_it_takes() {
+    for actor in [ME, ENEMY] {
+        let mut round = soultakers();
+        for key in ["aura_start", "stance_off", "aura_start"] {
+            let heard = round.ticks(&[cast_on(actor, "coldstare", None)], 100);
+            let heard: Vec<_> = heard.iter().map(|&(_, name)| name).collect();
+            assert_eq!(heard, [sound_of(&format!("spells.coldstare.{key}"))]);
+        }
+    }
+    let mut round = soultakers();
+    round.practice.hidden = vec![false, true];
+    for _ in 0..2 {
+        let swap = [cast_on(ENEMY, "coldstare", None)];
+        assert!(round.ticks(&swap, 100).is_empty(), "hidden");
+    }
+}
+
+/// A mark's own blow is the last pulse of its aura to the rules; it is heard
+/// once, also through a shield, and not when the mark was dispelled.
+#[test]
+fn a_mark_tolls_once_as_its_time_is_up() {
+    let toll = sound_of("spells.knell.toll");
+    let knell = SpellId::named("knell");
+    let lasts = knell.spell().leaves()[0].aura_duration().unwrap();
+    for shielded in [false, true] {
+        let mut round = soultakers();
+        let heard = round.ticks(&[cast_on(ME, "knell", Some(ENEMY))], lasts - 30);
+        assert!(heard.is_empty(), "{heard:?}");
+        let guard = [cast_on(ENEMY, "wall_of_flesh", Some(ENEMY))];
+        let heard = round.ticks(if shielded { &guard } else { &[] }, 60);
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        assert_eq!(heard[0].1, toll);
+        assert!((28..=32).contains(&heard[0].0), "{heard:?}");
+    }
+    let pulse = |source| ArenaEvent::Hit {
+        actor: ME,
+        target: ENEMY,
+        damage: 100,
+        source,
+        critical: false,
+    };
+    let mut round = soultakers();
+    // Partly absorbed: both events, one toll.
+    let part = ArenaEvent::Absorbed {
+        actor: ME,
+        target: ENEMY,
+        shield_caster: ENEMY,
+        shield: SpellId::named("wall_of_flesh"),
+        amount: 10,
+        source: Source::Periodic(knell),
+    };
+    round.apply(vec![part, pulse(Source::Periodic(knell))]);
+    assert_eq!(round.lasts(DRAWN).0, [toll]);
+    // An ordinary pulse is no toll.
+    let soulwither = SpellId::named("soulwither");
+    round.apply(vec![pulse(Source::Periodic(soulwither))]);
+    assert!(round.lasts(DRAWN).0.is_empty());
+}
+
+/// Marrow Shard's burst is heard as the splinter lands on a unit with its
+/// caster's Soulwither, once, and never without it.
+#[test]
+fn a_blow_is_heard_again_only_when_it_made_an_aura_hurt_once_more() {
+    let burst = sound_of("spells.marrow_shard.echo");
+    let shard = [cast_on(ME, "marrow_shard", Some(ENEMY))];
+    let mut round = soultakers();
+    assert!(round.ticks(&shard, 60).is_empty(), "no Soulwither");
+    for hidden in [false, true] {
+        let mut round = soultakers();
+        let wither = [cast_on(ME, "soulwither", Some(ENEMY))];
+        assert!(round.ticks(&wither, 60).is_empty());
+        round.practice.hidden = vec![false, hidden];
+        let heard = round.ticks(&shard, 60);
+        if hidden {
+            assert!(heard.is_empty(), "{heard:?}");
+            continue;
+        }
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        // As it lands, not as it is thrown.
+        assert!(heard[0].1 == burst && heard[0].0 > 3, "{heard:?}");
+    }
+    // By a caster who is not shown nothing flies: heard at once, from no one.
+    let mut round = soultakers();
+    round.practice.hidden = vec![false, true];
+    let hit = |source| ArenaEvent::Hit {
+        actor: ENEMY,
+        target: ME,
+        damage: 100,
+        source,
+        critical: false,
+    };
+    let (shard, wither) = ("marrow_shard", "soulwither");
+    round.apply(vec![
+        hit(Source::Spell(SpellId::named(shard))),
+        hit(Source::Periodic(SpellId::named(wither))),
+    ]);
+    assert_eq!(round.lasts(DRAWN).0, [burst]);
+}
+
+#[test]
+fn a_wall_is_heard_to_rise_and_to_break_or_crumble() {
+    let sound = |key: &str| sound_of(&format!("spells.ossuary.{key}"));
+    let wall = SpellId::named("ossuary");
+    let rule = arena_sim::walls::rule_of(wall).unwrap();
+    let raise = [arena_sim::arena::ArenaCommand::CastAt {
+        actor: ME,
+        spell: wall,
+        point: arena_sim::arena::Position { x: 0, z: -4_000 },
+    }];
+    let all = rule.rise_ticks + rule.stand_ticks + rule.crumble_ticks + 10;
+    // Left alone it crumbles; a hidden owner's wall is there for everyone.
+    for hidden in [false, true] {
+        let mut round = soultakers();
+        round.practice.hidden = vec![hidden, false];
+        let heard = round.ticks(&raise, all);
+        let (ticks, names): (Vec<_>, Vec<_>) = heard.into_iter().unzip();
+        assert_eq!(names, [sound("wall_rise"), sound("wall_crumble")]);
+        assert_eq!(ticks[0], 0);
+        assert!(ticks[1] >= rule.rise_ticks + rule.stand_ticks);
+    }
+    // Broken it sounds at once, and not again as it goes.
+    let mut round = soultakers();
+    round.ticks(&raise, rule.rise_ticks + 5);
+    let mut fighters = round.practice.arena.fighters().to_vec();
+    let tick = round.practice.arena.tick();
+    let standing = fighters[ME].wall.as_mut().unwrap();
+    standing.health = 0;
+    standing.ends_at = tick + 1 + u64::from(rule.crumble_ticks);
+    let layout = arena_map::colosseum().layout;
+    round.practice.arena = arena_sim::arena::Arena::restore(layout, tick, fighters, None).unwrap();
+    let names: Vec<_> = (round.ticks(&[], all).into_iter())
+        .map(|(_, name)| name)
+        .collect();
+    assert_eq!(names, [sound("wall_break")]);
+    // One that stood before the world was first heard did not rise now.
+    let mut round = soultakers();
+    round.ticks(&raise, rule.rise_ticks + 5);
+    round.walls = Walls::default();
+    assert!(round.ticks(&[], 5).is_empty());
 }

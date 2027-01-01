@@ -1,0 +1,84 @@
+{
+ "spell": "coldstare.stance_off",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 800,
+ "fade_out_ms": 300,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the first plate shuts",
+   "path": "generated/necromancer-layers/knock-skull-2.mp3",
+   "offset_ms": 5,
+   "gain_db": -2,
+   "from_s": 0.02,
+   "to_s": 0.35,
+   "mark_s": 0.035,
+   "pitch_semitones": -2,
+   "lpf_hz": 5000,
+   "fade_in_ms": 4,
+   "fade_out_ms": 130,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "plates lock over each other",
+   "path": "generated/necromancer-layers/ribs-lock-2.mp3",
+   "offset_ms": 90,
+   "gain_db": 0,
+   "from_s": 0.165,
+   "to_s": 0.5,
+   "mark_s": 0.18,
+   "pitch_semitones": -5,
+   "lpf_hz": 5500,
+   "fade_in_ms": 6,
+   "fade_out_ms": 160,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "the last one seats",
+   "path": "generated/necromancer-layers/staves-shut-2.mp3",
+   "offset_ms": 210,
+   "gain_db": -2,
+   "from_s": 0.095,
+   "to_s": 0.6,
+   "mark_s": 0.11,
+   "pitch_semitones": -7,
+   "lpf_hz": 4500,
+   "fade_in_ms": 6,
+   "fade_out_ms": 220,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "their weight settles",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 212,
+   "gain_db": -8,
+   "from_s": 0.195,
+   "to_s": 0.42,
+   "mark_s": 0.21,
+   "pitch_semitones": -7,
+   "lpf_hz": 160,
+   "fade_in_ms": 4,
+   "fade_out_ms": 160
+  }
+ ],
+ "game_level_db": -26,
+ "weight": "small"
+}

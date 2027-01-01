@@ -1034,6 +1034,7 @@ fn many_arrivals_in_one_frame_all_burst() {
             back: false,
             empty: false,
             palm: None,
+            found: default(),
         });
     }
     let capacity = practice.vfx.arrived.capacity();

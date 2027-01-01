@@ -3,7 +3,7 @@
 
 use arena_sim::arena::{Despawn, Interrupter, Position, Source};
 use arena_sim::auras::AuraEffect;
-use arena_sim::spells::{SpellId, SpellType};
+use arena_sim::spells::{SpellEffect, SpellId, SpellType};
 use bevy::prelude::*;
 
 use crate::spell_vfx::effects::{self, Effects, Flash, Of, Projectile, Streak, push_capped};
@@ -51,6 +51,11 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
     // flash or gesture from its caster each second.
     let later_pulse = zone_pulse(spell) && !first_pulse(practice, actor, spell);
     if matches!(source, Source::Periodic(_)) || later_pulse {
+        // The pulse a blow calls for (Marrow Shard on Soulwither) is seen as
+        // that blow lands, in its look, not before it has crossed.
+        if !later_pulse && practice.vfx.echo((actor, target), |by| calls(by, spell)) {
+            return;
+        }
         if let Some(impact) = look.parts.impact
             && impact.periodic > 0.0
             && practice.shows(target)
@@ -59,6 +64,10 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
             practice
                 .vfx
                 .impact(target, Of::Spell(spell), impact.periodic, seed);
+            if tolls(spell) {
+                let tolled = |found: &mut effects::Found| found.tolled = true;
+                practice.vfx.also(target, spell, tolled);
+            }
             // Each fall of a zone is a blow to the ear; damage over time
             // is not.
             if later_pulse {
@@ -77,6 +86,19 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         practice.push_zap(lightning::Zap::new(actor, target, tick));
     }
     strike(practice, actor, target, spell);
+}
+
+/// Whether a blow of `by` makes the aura of `aura` hurt once more.
+fn calls(by: SpellId, aura: SpellId) -> bool {
+    let calls =
+        |leaf: &&SpellEffect| matches!(leaf, SpellEffect::TickAura { spell } if *spell == aura);
+    by.spell().leaves().iter().any(calls)
+}
+
+/// Whether `spell` lays a mark, which strikes as its time ends.
+fn tolls(spell: SpellId) -> bool {
+    let mark = |leaf: &&SpellEffect| matches!(leaf, SpellEffect::Mark { .. });
+    spell.spell().leaves().iter().any(mark)
 }
 
 /// Tells the sounds that `spell` landed on `target`.
@@ -1029,6 +1051,7 @@ pub(super) fn throw(
                 back: false,
                 empty,
                 palm: None,
+                found: effects::Found::default(),
             },
         );
         return;

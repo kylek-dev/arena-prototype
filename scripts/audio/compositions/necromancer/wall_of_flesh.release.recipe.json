@@ -1,0 +1,84 @@
+{
+ "spell": "wall_of_flesh.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1200,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a thick slab is slapped on",
+   "path": "generated/necromancer-layers/flesh-pack-1.mp3",
+   "offset_ms": 5,
+   "gain_db": 0,
+   "from_s": 0.45,
+   "to_s": 0.9,
+   "mark_s": 0.465,
+   "pitch_semitones": -3,
+   "lpf_hz": 5000,
+   "fade_in_ms": 4,
+   "fade_out_ms": 220,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "meat drawn tight round the body",
+   "path": "generated/necromancer-layers/flesh-stretch-1.mp3",
+   "offset_ms": 110,
+   "gain_db": -4,
+   "from_s": 0.39,
+   "to_s": 0.95,
+   "mark_s": 0.405,
+   "pitch_semitones": -4,
+   "lpf_hz": 3000,
+   "fade_in_ms": 70,
+   "fade_out_ms": 300,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "and packed shut",
+   "path": "generated/necromancer-layers/flesh-pack-2.mp3",
+   "offset_ms": 420,
+   "gain_db": -3,
+   "from_s": 0.795,
+   "to_s": 1.2,
+   "mark_s": 0.81,
+   "pitch_semitones": -6,
+   "lpf_hz": 3600,
+   "fade_in_ms": 6,
+   "fade_out_ms": 240,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "its weight",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 8,
+   "gain_db": -6,
+   "from_s": 0.195,
+   "to_s": 0.42,
+   "mark_s": 0.21,
+   "pitch_semitones": -7,
+   "lpf_hz": 160,
+   "fade_in_ms": 4,
+   "fade_out_ms": 180
+  }
+ ],
+ "game_level_db": -23,
+ "weight": "medium"
+}

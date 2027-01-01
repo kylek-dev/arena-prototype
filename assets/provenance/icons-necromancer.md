@@ -258,3 +258,69 @@ bodies anywhere; the emblem is a bone quill, not the scythe).
   Flight** may read as a comet; the emblem's thin quill is slight at
   40 px. All accepted as they are, pending the user's review.
 - **Status:** pending human review ([UI-REVIEW.md](../../docs/UI-REVIEW.md)).
+
+## Soultaker icons of the class redesign (2027-01-01)
+
+`assets/icons/spells/{knell,marrow-shard,soul-spike,coldstare,boneplate,wall-of-flesh,ossuary}-{128,256}.webp`:
+the icons of six new spells and of Boneplate, the stance shown while Coldstare
+is off. They take the place of icons borrowed from older spells (Hollow Brand,
+Carrion Bloom, Hush of the Grave, Gravetide, Ossuary Mantle, Stitch the Vessel,
+Clutching Dead), whose files stay.
+
+- **Made** by Claude with Meshy's image-to-image, model `nano-banana-2-1`, one
+  square picture a call, through the local Meshy MCP server on the user's
+  account and at the user's request: 11 pictures, 44 credits. The prompts are
+  the brief's template word for word and the three style references are the
+  same (`test/clout.jpg`, `test/blight.jpg`, `shared/break-free.jpg`), except
+  where said below. Subject; light; ground:
+  - Knell: a massive plain iron funeral bell, tilted and sunk in black grave
+    soil, split by one jagged crack; violet-white; deep crimson.
+  - Marrow Shard: a short thick chunk of broken chalk-white long bone, split
+    along its length, glowing marrow inside, three chips; amber-gold; deep
+    crimson.
+  - Soul Spike: a needle-thin black spike straight through a large flame of
+    soul-light, which tears apart behind it; icy white and pale mint; deep
+    crimson.
+  - Coldstare: **the user's own picture** of the bronze eye (the emblem shown
+    at the swap) as the first reference, "exactly the object of the FIRST
+    reference picture", repainted in the brushwork of the other three; the
+    template's ban on brown, leather and rings left out; ice-blue iris; deep
+    crimson, since this stance means more damage dealt.
+  - Boneplate: the same way from **the user's own picture** of the round
+    shield of bones; ember crack; dark slate, since this stance means less
+    damage taken.
+  - Wall of Flesh: a thick shield-shaped slab of dead flesh in overlapping
+    pieces, clamped by four black iron staples; a thin candle-yellow rim; dark
+    slate. The kept one is the third take repainted, with that take as its only
+    reference.
+  - Ossuary: one unbroken wall of thick bone slabs and ribs bursting out of
+    black ground; mint-white along its foot; dark slate.
+- **Remade:** Wall of Flesh three times (the first looked like a curtain, the
+  second like a pair of buttocks, the third like cracked rock at 40 px) and
+  Ossuary once (two fences with a gap). The refused takes are outside the
+  repository, unused.
+- **Meshy task ids** of the kept ones:
+  `knell` `01a2d2b3-123b-718e-9bfd-8b470d622465`,
+  `marrow-shard` `01a2d2b3-253e-7173-b995-a1b7d62f03e2`,
+  `soul-spike` `01a2d2b3-387c-70d0-b285-acc4fcf010dc`,
+  `coldstare` `01a2d2b3-4b0e-75c2-8d03-a546fb1c091d`,
+  `boneplate` `01a2d2b3-5dd2-7744-8676-7b521e73174d`,
+  `wall-of-flesh` `01a2d2b6-2ddf-740e-9bb4-e4376e6b79ac`,
+  `ossuary` `01a2d2b4-523e-70ce-9a31-e436ad581af8`.
+  Refused: Wall of Flesh `01a2d2b3-727a-7172-aaa1-35de9fba0887`,
+  `01a2d2b4-3dd0-77d6-b6b8-0a6e78d34635`,
+  `01a2d2b5-306b-7686-bae7-3fe676cd5d51`; Ossuary
+  `01a2d2b3-85b2-710c-8c06-f5ed849d00de`.
+- **Masters** (gitignored, 1024² PNG, `assets/icons/source/necromancer/`),
+  SHA-256:
+  `knell.png` `2b64be0fed21abe013ee1e5990f48b6e922e6da0a8667a0c13c8b5f01cdfc1ca`,
+  `marrow-shard.png` `bc2978e8cf0c4f3e20f1d2e82421eb8fe5691fdc57168abba4f4bb7221b86569`,
+  `soul-spike.png` `56fc40ea07d98ad3a61484abbbe910e044543c4a2804904aa37e8baa994e3261`,
+  `coldstare.png` `b2497e38a7c0fa29be884f7bc0c0154c43b28e5862451943920ffc9c33729ae0`,
+  `boneplate.png` `448866bdd8d7dbc7b33eae9fa519fe5f0cbf6cfca31d9c2cf4c62cbe412aea48`,
+  `wall-of-flesh.png` `2e5362b280fef55e53543232774aed1c0b608400667d5e25526f5d3b72a150b6`,
+  `ossuary.png` `45ca0c8c08a09ef4aec30a03af00642e5550c72b0975dbc8f124fa1a8428d5d3`.
+- **Prepared** by `scripts/prepare_icons.py` like the others. The pictures
+  probably carry Google's invisible SynthID watermark (not checked).
+- **Status:** seen by Claude at full size and on the 128/40 px sheet; pending
+  human review ([UI review](../../docs/ui-review/class-necromancer.md)).

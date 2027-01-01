@@ -79,6 +79,9 @@ struct Scene {
     effect: u8,
     /// How many Ghouls run at the enemy and claw it.
     units: usize,
+    /// How many raise a wall of bone 8 m wide as a rotation starts; it has
+    /// fallen by the end of it. `Some(0)`: the same round without one.
+    walls: Option<usize>,
 }
 
 const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
@@ -93,10 +96,11 @@ const fn scene(name: &'static str, casters: usize, spells: usize) -> Scene {
         skin: "slagskin",
         effect: 0,
         units: 0,
+        walls: None,
     }
 }
 
-const SCENES: [Scene; 14] = [
+const SCENES: [Scene; 17] = [
     scene("no effects", 0, 0),
     Scene {
         worn: 1,
@@ -130,6 +134,18 @@ const SCENES: [Scene; 14] = [
     Scene {
         units: FIGHTERS,
         ..scene("six ghouls", 0, 0)
+    },
+    Scene {
+        walls: Some(0),
+        ..scene("no walls", 0, 0)
+    },
+    Scene {
+        walls: Some(2),
+        ..scene("two walls", 0, 0)
+    },
+    Scene {
+        walls: Some(FIGHTERS),
+        ..scene("six walls", 0, 0)
     },
     scene("one lance", 1, 1),
     scene("all six", FIGHTERS, 3),
@@ -431,9 +447,16 @@ fn retarget(
 }
 
 /// Three a side, 9 m apart, the player in the middle of the near side, with
-/// `units` Ghouls of its own.
-fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile, units: usize) {
-    let mut fresh = Practice::seated(map, vec![Class::Riftcaller; FIGHTERS]);
+/// the Ghouls of `scene`; Necromancers where walls are raised, which only
+/// they know.
+fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile, scene: Scene) {
+    let units = scene.units;
+    let class = if scene.walls.is_some() {
+        Class::Necromancer
+    } else {
+        Class::Riftcaller
+    };
+    let mut fresh = Practice::seated(map, vec![class; FIGHTERS]);
     let mut fighters = fresh.arena.fighters().to_vec();
     for (i, fighter) in fighters.iter_mut().enumerate() {
         let side = if i % 2 == 0 { 1 } else { -1 };
@@ -465,7 +488,7 @@ fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile, un
     fresh.facings = facings;
     fresh.previous = crate::fighter_positions(&fresh.arena);
     fresh.selected = Some(1);
-    fresh.player_class = Class::Riftcaller;
+    fresh.player_class = class;
     *practice = fresh;
     *orbit = Orbit {
         yaw: practice.facing + 0.2,
@@ -485,6 +508,7 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
     // Its ending lasts 1.2 s.
     let burns = at + arena_sim::TICKS_PER_SECOND as u32 * 5 / 4 < rotation();
     bench.ticks += 1;
+    let now = practice.arena.tick();
     let mut begins = None;
     for key in ROTATION {
         if at == 0 {
@@ -498,7 +522,6 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
     }
     let begins = begins.filter(|key| ROTATION[..scene.spells].contains(key));
     let mut fighters = practice.arena.fighters().to_vec();
-    let class = CombatData::embedded().class_of(Class::Riftcaller);
     for (i, fighter) in fighters.iter_mut().enumerate() {
         // Low enough for Fold Shut while it is cast, and never struck down.
         let casting = fighter
@@ -514,6 +537,7 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
         if casting == Some(ROTATION[2]) {
             fighter.health = fighter.health * 29 / 100;
         }
+        let class = CombatData::embedded().class_of(fighter.class);
         let pools = class.map_or(&[][..], |class| &class.resources);
         for (value, pool) in fighter.resources.as_mut_slice().iter_mut().zip(pools) {
             // Below what lights Brimming, whose aura is none of these.
@@ -522,6 +546,22 @@ fn cast(mut practice: ResMut<Practice>, mut bench: ResMut<Bench>) {
         fighter.cooldowns.fill(0);
         fighter.gcd_remaining = 0;
         fighter.ledger = default();
+        if scene.walls.is_some_and(|walls| i < walls) && started {
+            let spell = SpellId::named("ossuary");
+            let solid_at = now + u64::from(arena_sim::walls::rule_of(spell).unwrap().rise_ticks);
+            fighter.wall = Some(arena_sim::walls::Wall {
+                spell,
+                centre: Position {
+                    x: [-4_500, 4_500][i % 2],
+                    z: [0, -7_000, -11_000][i / 2],
+                },
+                aim: 0,
+                half_length: 4_000,
+                solid_at,
+                ends_at: now + u64::from(rotation()) - 38,
+                health: [6_000, 3_000][i / 2 % 2],
+            });
+        }
         if scene.worn > 0 {
             let aura = Aura {
                 spell: SpellId::named(scene.skin),
@@ -611,7 +651,7 @@ fn step(
     let main = bench.main_began.elapsed().as_secs_f32() * 1000.0;
     let Some(playing) = bench.playing else {
         if practice.arena.fighters().len() != FIGHTERS {
-            seat(&mut practice, &mut orbit, &map.0, 0);
+            seat(&mut practice, &mut orbit, &map.0, SCENES[0]);
         }
         let dressed = kits.iter().filter(|kit| kit.applied.is_some()).count();
         if !startup.watching() && dressed >= FIGHTERS && layers.whole() {
@@ -621,8 +661,8 @@ fn step(
             );
             report_loading(&timings.get().loading);
             let first = next_scene(0);
-            let units = SCENES.get(first).map_or(0, |scene| scene.units);
-            seat(&mut practice, &mut orbit, &map.0, units);
+            let scene = SCENES.get(first).copied().unwrap_or(SCENES[0]);
+            seat(&mut practice, &mut orbit, &map.0, scene);
             bench.playing = Some(first);
             bench.ticks = 0;
         } else if bench.began.elapsed() > PATIENCE {
@@ -649,8 +689,8 @@ fn step(
     }
     if bench.ticks >= (WARM_UP + TIMED) * rotation() {
         let next = next_scene(playing + 1);
-        let units = SCENES.get(next).map_or(0, |scene| scene.units);
-        seat(&mut practice, &mut orbit, &map.0, units);
+        let scene = SCENES.get(next).copied().unwrap_or(SCENES[0]);
+        seat(&mut practice, &mut orbit, &map.0, scene);
         bench.ticks = 0;
         bench.playing = Some(next);
         if next == SCENES.len() {

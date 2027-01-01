@@ -3,6 +3,7 @@ import type { Snapshot } from "../../bridge/snapshot";
 import {
   actionTint,
   availability,
+  onlyWaits,
   spellCooldown,
   spellLockout,
   spellRecharge,
@@ -59,6 +60,8 @@ export function slotView(
     maxCharges: live?.maxCharges,
     modified: !!live?.modified,
     proc: !!live?.proc,
+    // Kept alight while only the GCD or the current cast is in the way.
+    waits: !!ability && !!live?.proc && onlyWaits(state, ability),
     // A toggle in its own stealth (ADR 0146: the Veil): a press leaves it,
     // so the slot shows the "leave" look, from the snapshot's auras.
     toggled: !!ability && toggledOn(state, ability),
