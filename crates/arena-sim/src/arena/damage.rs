@@ -314,7 +314,8 @@ fn done_percent(
                 .saturating_add(on_auras)
         })
         .saturating_add(extra)
-        .saturating_add(power_percents(from, dealer).0);
+        .saturating_add(power_percents(from, dealer).0)
+        .saturating_add(crate::levels::damage_done_percent(&from.auras));
     from.auras.damage_done_percent_for(blow, passives)
 }
 

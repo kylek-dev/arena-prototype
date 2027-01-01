@@ -667,3 +667,213 @@ fn a_waiting_curse_gives_no_extra_pulse() {
     let events = cast(&mut arena, 0, "test_shard", 1);
     assert!(dealt(&events, "test_wither", 1).is_empty());
 }
+
+// Counters that grow with play.
+
+/// The points of `actor`'s counter `key`.
+fn points(arena: &Arena, actor: usize, key: &str) -> u32 {
+    aura(arena, actor, key, actor).map_or(0, |aura| aura.amount)
+}
+
+/// Keeps `actor`'s Test Rot on `target` for `ticks` by casting it again.
+fn keep_rot(arena: &mut Arena, actor: usize, target: usize, ticks: u32) {
+    for tick in 0..ticks {
+        if tick % 90 == 0 {
+            cast(arena, actor, "test_rot", target);
+        } else {
+            idle(arena, 1);
+        }
+        arena.fighters[target].health = arena.fighters[target].max_health();
+    }
+}
+
+#[test]
+fn an_aura_kept_without_a_gap_raises_a_counter_up_to_its_top() {
+    let mut arena = arena_of(1);
+    let every = ticks(4_000);
+    keep_rot(&mut arena, 0, 1, every);
+    assert_eq!(points(&arena, 0, "test_dirge"), 0);
+    idle(&mut arena, 1);
+    assert_eq!(points(&arena, 0, "test_dirge"), 1);
+    replays(&arena, 200);
+    let plain = arena_of(1).fighters[0].cast_ticks(spell("test_pallor"));
+    assert_eq!(plain, 60);
+    assert_eq!(arena.fighters[0].cast_ticks(spell("test_pallor")), 58);
+    keep_rot(&mut arena, 0, 1, every * 7);
+    assert_eq!(points(&arena, 0, "test_dirge"), 5, "never above its top");
+    assert_eq!(arena.fighters[0].cast_ticks(spell("test_pallor")), 50);
+    // A cast begun at that speed is a state the rules accept.
+    cast(&mut arena, 0, "test_pallor", 1);
+    replays(&arena, 60);
+    // It shows as one aura and no one can cancel or dispel it.
+    let shown = arena.fighters[0].auras.iter();
+    assert_eq!(
+        shown
+            .filter(|aura| aura.spell == spell("test_dirge"))
+            .count(),
+        1
+    );
+    assert!(!crate::auras::cancellable(spell("test_dirge"), 0));
+}
+
+#[test]
+fn a_gap_starts_the_wait_over_and_running_out_costs_a_level() {
+    let mut arena = arena_of(2);
+    keep_rot(&mut arena, 0, 1, ticks(8_000) + 1);
+    assert_eq!(points(&arena, 0, "test_dirge"), 2);
+    // Running out on one enemy while another bears it costs nothing.
+    cast(&mut arena, 0, "test_rot", 3);
+    while aura(&arena, 1, "test_rot", 0).is_some() {
+        idle(&mut arena, 1);
+    }
+    let mut risen = points(&arena, 0, "test_dirge");
+    assert!(aura(&arena, 3, "test_rot", 0).is_some());
+    assert!(risen >= 3);
+    while aura(&arena, 3, "test_rot", 0).is_some() {
+        risen = points(&arena, 0, "test_dirge");
+        idle(&mut arena, 1);
+    }
+    assert_eq!(points(&arena, 0, "test_dirge"), risen - 1);
+    // The wait begins anew, and a friend's aura does not count.
+    cast(&mut arena, 2, "test_rot", 1);
+    idle(&mut arena, ticks(5_000));
+    assert_eq!(points(&arena, 0, "test_dirge"), risen - 1);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(4_000) - 1);
+    assert_eq!(points(&arena, 0, "test_dirge"), risen - 1);
+    idle(&mut arena, 1);
+    assert_eq!(points(&arena, 0, "test_dirge"), risen);
+}
+
+#[test]
+fn an_interrupt_costs_a_level_and_a_cancelled_cast_none() {
+    let mut arena = arena_of(1);
+    keep_rot(&mut arena, 0, 1, ticks(4_000) + 1);
+    cast(&mut arena, 0, "test_pallor", 1);
+    arena.step(&[ArenaCommand::CancelCast { actor: 0 }]);
+    assert_eq!(points(&arena, 0, "test_dirge"), 1);
+    cast(&mut arena, 0, "test_pallor", 1);
+    let events = cast(&mut arena, 1, "test_kick", 0);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::CastInterrupted { actor: 0, .. }))
+    );
+    // Its last level gone, so is the buff.
+    assert!(aura(&arena, 0, "test_dirge", 0).is_none());
+    assert!(events.iter().any(|event| matches!(event,
+        ArenaEvent::AuraRemoved { spell: of, reason: AuraRemoval::Consumed, .. }
+            if *of == spell("test_dirge"))));
+}
+
+#[test]
+fn at_the_top_a_spell_also_hits_a_second_enemy_that_bears_the_curse() {
+    let mut arena = arena_of(3);
+    let bolt = |arena: &mut Arena| {
+        let mut events = cast(arena, 0, "test_pallor", 1);
+        events.extend(idle(arena, 62));
+        [1, 3, 5].map(|unit| dealt(&events, "test_pallor", unit).len())
+    };
+    keep_rot(&mut arena, 0, 1, ticks(16_000) + 1);
+    cast(&mut arena, 0, "test_rot", 5);
+    assert_eq!(points(&arena, 0, "test_dirge"), 4);
+    assert_eq!(bolt(&mut arena), [1, 0, 0]);
+    keep_rot(&mut arena, 0, 1, ticks(4_000));
+    assert_eq!(points(&arena, 0, "test_dirge"), 5);
+    cast(&mut arena, 0, "test_rot", 5);
+    // Enemy 3 stands nearer but bears nothing.
+    assert_eq!(bolt(&mut arena), [1, 0, 1]);
+}
+
+#[test]
+fn venting_in_time_tempers_once_for_each_rise() {
+    let mut arena = arena_of(1);
+    let energy = |arena: &mut Arena, value| set(arena, 0, Resource::Energy, value);
+    // No rise, no level: it was never at 81.
+    energy(&mut arena, 70);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(points(&arena, 0, "test_temper"), 0);
+    // 75 to 85, then vented in time; venting on gives no more.
+    energy(&mut arena, 75);
+    cast(&mut arena, 0, "test_stoke", 0);
+    idle(&mut arena, 30);
+    replays(&arena, 200);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(points(&arena, 0, "test_temper"), 1);
+    energy(&mut arena, 60);
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(points(&arena, 0, "test_temper"), 1);
+    // Too late.
+    energy(&mut arena, 75);
+    cast(&mut arena, 0, "test_stoke", 0);
+    idle(&mut arena, ticks(5_000));
+    cast(&mut arena, 0, "test_vent", 1);
+    assert_eq!(points(&arena, 0, "test_temper"), 1);
+    // Blows and shields are 5% stronger a level.
+    let events = cast(&mut arena, 0, "test_shard", 1);
+    assert_eq!(dealt(&events, "test_shard", 1), [525]);
+    cast(&mut arena, 0, "test_scute", 0);
+    assert_eq!(aura(&arena, 0, "test_scute", 0).unwrap().amount, 1_050);
+    // Two more, then a full bar costs two, once.
+    for _ in 0..2 {
+        energy(&mut arena, 75);
+        cast(&mut arena, 0, "test_stoke", 0);
+        cast(&mut arena, 0, "test_vent", 1);
+    }
+    assert_eq!(points(&arena, 0, "test_temper"), 3);
+    energy(&mut arena, 95);
+    cast(&mut arena, 0, "test_stoke", 0);
+    assert_eq!(points(&arena, 0, "test_temper"), 1);
+    cast(&mut arena, 0, "test_stoke", 0);
+    assert_eq!(points(&arena, 0, "test_temper"), 1, "it was full already");
+}
+
+#[test]
+fn uses_make_stages_that_all_go_after_a_pause() {
+    let mut arena = arena_of(1);
+    let cut = |arena: &mut Arena| {
+        arena.fighters[1].health = arena.fighters[1].max_health();
+        dealt(&cast(arena, 0, "test_cut", 1), "test_cut", 1)[0]
+    };
+    for _ in 0..5 {
+        assert_eq!(cut(&mut arena), 1_000);
+    }
+    assert_eq!(points(&arena, 0, "test_gloam"), 5);
+    for _ in 0..5 {
+        assert_eq!(cut(&mut arena), 1_100);
+    }
+    for _ in 0..5 {
+        assert_eq!(cut(&mut arena), 1_200);
+    }
+    assert_eq!(cut(&mut arena), 1_500);
+    assert_eq!(points(&arena, 0, "test_gloam"), 15, "no use above the top");
+    replays(&arena, 60);
+    // A cut in time keeps it all; 20 s without one loses it all.
+    idle(&mut arena, ticks(20_000) - 62);
+    cut(&mut arena);
+    idle(&mut arena, ticks(20_000) - 1);
+    assert_eq!(points(&arena, 0, "test_gloam"), 15);
+    idle(&mut arena, 1);
+    assert!(aura(&arena, 0, "test_gloam", 0).is_none());
+    assert_eq!(cut(&mut arena), 1_000);
+}
+
+#[test]
+fn counters_end_with_their_bearer_and_wait_for_no_one_dead() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(3_000));
+    // The bearer falls: a gap, but no loss.
+    arena.fighters[1].health = 1;
+    cast(&mut arena, 0, "test_cut", 1);
+    assert_eq!(arena.fighters[1].health, 0);
+    idle(&mut arena, ticks(2_000));
+    assert_eq!(points(&arena, 0, "test_dirge"), 0);
+    assert_eq!(points(&arena, 0, "test_gloam"), 1);
+    arena.fighters[0].health = 1;
+    cast(&mut arena, 3, "test_cut", 0);
+    assert!(arena.fighters[0].auras.is_empty());
+    assert!(arena.fighters[0].ledger.is_empty());
+    idle(&mut arena, 2);
+    assert!(arena.fighters[0].auras.is_empty());
+}

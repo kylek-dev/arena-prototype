@@ -255,3 +255,52 @@ fn percent_scales_extra_pulses_and_bearing_gains_are_checked() {
         assert_error(&melee_with(gain, &gain.replace(from, to)), &[words]);
     }
 }
+
+#[test]
+fn counters_load_and_bad_ones_are_rejected() {
+    let counter = |rule: &str| {
+        self_ability(
+            &format!(r#"[{{ type = "Levels", {rule} }}]"#),
+            "passive = true\n",
+        )
+        .replace("gcd = \"Normal\"", "gcd = \"Off\"")
+    };
+    let used = r#"gain = [{ on = "Used", abilities = ["rift_bolt"] }]"#;
+    with_ability(&counter(&format!(
+        "max = 2, damage_done_percent = [5, 10], {used}"
+    )))
+    .expect("a counter loads");
+    refused(
+        &self_ability(
+            &format!(r#"[{{ type = "Levels", max = 1, shield_percent = [5], {used} }}]"#),
+            "",
+        ),
+        "the only effect of a `passive` ability",
+    );
+    refused(
+        &counter(&format!("max = 2, damage_done_percent = [5], {used}")),
+        "must have one for each of 2 levels",
+    );
+    refused(&counter(&format!("max = 2, {used}")), "changes nothing");
+    refused(
+        &counter("max = 1, shield_percent = [5], gain = []"),
+        "`gain` is empty",
+    );
+    refused(
+        &counter(
+            r#"max = 1, shield_percent = [5], gain = [{ on = "Kept", abilities = ["rift_bolt"], every_ms = 1_000 }]"#,
+        ),
+        "leaves no aura",
+    );
+    refused(
+        &counter(&format!(
+            r#"max = 1, shield_percent = [5], {used}, lose = [{{ on = "Interrupted", levels = 2 }}]"#
+        )),
+        "`levels`",
+    );
+    let errors = melee_with(
+        r#"resource = "Energy", at_least = 81, within_ms"#,
+        r#"resource = "Souls", at_least = 81, within_ms"#,
+    );
+    assert_error(&errors, &["`Souls` is not a resource of class"]);
+}

@@ -560,6 +560,8 @@ pub(super) fn queue_effects_on(
                             before.trigger,
                         )
                     });
+                    let modified =
+                        modified.saturating_add(crate::levels::shield_percent(&caster.auras));
                     crate::procs::scaled(amount.saturating_add(bonus), modified)
                         .min(crate::data::MAX_AMOUNT)
                 }

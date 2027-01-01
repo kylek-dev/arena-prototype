@@ -68,7 +68,7 @@ export interface AbilityChange {{
   readonly noCooldown?: true;
   /** Its `conditions` need not hold. */
   readonly noConditions?: true;
-  readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number }};
+  readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number; readonly bearing?: SpellKey }};
 }}
 
 /** A cast gate or a `Conditional` effect's test (ADR 0098). */
@@ -302,7 +302,7 @@ export type SpellEffectData = (
       readonly amountPercent?: number;
       readonly costPercent?: number;
       readonly cooldownMs?: number;
-      readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number }};
+      readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number; readonly bearing?: SpellKey }};
       readonly payHealthIn?: {{ readonly resource: string; readonly perPercent: number }};
       /** A faster pulse or a longer reach for its abilities' spreading
        * (ADR 0116). */
@@ -332,6 +332,20 @@ export type SpellEffectData = (
   | {{ readonly type: \"TickAura\"; readonly ability: SpellKey }}
   /* A stance: on until cast again (ADR 0231). */
   | {{ readonly type: \"Stance\" }}
+  | {{
+      /** A counter with levels (ADR 0231): each list holds one percent a
+       * level; the aura's amount is its points, `perLevel` a level. */
+      readonly type: \"Levels\";
+      readonly max: number;
+      readonly perLevel: number;
+      /** Gone this long after its last gain (absent: never). */
+      readonly durationMs?: number;
+      readonly castSpeedPercent?: readonly number[];
+      readonly damageDonePercent?: readonly number[];
+      readonly shieldPercent?: readonly number[];
+      /** What abilities get besides at the highest level. */
+      readonly top?: readonly AbilityChange[];
+    }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
       readonly type: \"Immunity\";

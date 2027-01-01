@@ -157,6 +157,9 @@ pub enum PassiveEffectData {
     /// `passive` ability of the class whose procs have no `duration_ms`
     /// (ADR 0114, M55: Sun Tithe, Hollow Brand's refresh, Harry's bite).
     Proc { ability: String },
+    /// The fighter keeps the counter of `ability`, a `passive` ability of
+    /// the class with a `Levels` effect (ADR 0231).
+    Levels { ability: String },
     /// `resource` (of the class) is granted by a gain rule (ADR 0108):
     /// Spectacle, Restless Space, Call and Response.
     ResourceGain { resource: String, gain: GainData },

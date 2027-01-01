@@ -270,14 +270,53 @@ pub(super) fn validate_references(
                             aura(id, &at, "while_aura", errors);
                         }
                     }
+                    EffectData::Levels {
+                        top, gain, lose, ..
+                    } => {
+                        for change in top {
+                            exists(&change.ability, "top", errors);
+                            if let Some(id) = bearing(change.splash.as_ref()) {
+                                aura(id, &at, "splash.bearing", errors);
+                            }
+                        }
+                        for gain in gain {
+                            match gain {
+                                LevelGainData::Kept { abilities, .. } => {
+                                    for id in abilities {
+                                        aura(id, &at, "abilities", errors);
+                                    }
+                                }
+                                LevelGainData::Vented { abilities, .. }
+                                | LevelGainData::Used { abilities } => {
+                                    for id in abilities {
+                                        exists(id, "abilities", errors);
+                                    }
+                                }
+                            }
+                        }
+                        for loss in lose {
+                            if let LevelLossData::RanOut { abilities, .. } = loss {
+                                for id in abilities {
+                                    aura(id, &at, "abilities", errors);
+                                }
+                            }
+                        }
+                    }
                     EffectData::ModifyAbilities {
                         abilities,
                         tags,
                         cooldown_ms,
                         spread,
                         each,
+                        splash,
                         ..
                     } => {
+                        for id in bearing(splash.as_ref()).into_iter().chain(
+                            each.iter()
+                                .filter_map(|change| bearing(change.splash.as_ref())),
+                        ) {
+                            aura(id, &at, "splash.bearing", errors);
+                        }
                         for id in abilities {
                             exists(id, "abilities", errors);
                         }
@@ -564,6 +603,44 @@ pub(super) fn validate_references(
                             _ => {}
                         }
                     }
+                    // A passive ability of the kit that is a counter; the
+                    // resources it follows are the class's (ADR 0231).
+                    PassiveEffectData::Levels { ability } => {
+                        in_kit(ability, errors);
+                        let Some(data) = ability_of(ability) else {
+                            continue;
+                        };
+                        let Some(EffectData::Levels { gain, lose, .. }) = data.effects.first()
+                        else {
+                            errors.push(format!(
+                                "{at}: `ability` `{ability}` has no `Levels` effect"
+                            ));
+                            continue;
+                        };
+                        let gains = gain.iter().filter_map(|gain| match gain {
+                            LevelGainData::Vented {
+                                resource, at_least, ..
+                            } => Some((resource, *at_least)),
+                            _ => None,
+                        });
+                        let losses = lose.iter().filter_map(|loss| match loss {
+                            LevelLossData::Reached {
+                                resource, at_least, ..
+                            } => Some((resource, *at_least)),
+                            _ => None,
+                        });
+                        for (resource, at_least) in gains.chain(losses) {
+                            match class.resources.iter().find(|held| held.id == *resource) {
+                                Some(held) => {
+                                    check_range(at_least, 1, held.max, &at, "at_least", errors)
+                                }
+                                None => errors.push(format!(
+                                    "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                    class.id
+                                )),
+                            }
+                        }
+                    }
                     PassiveEffectData::ResourceGain { resource, gain } => {
                         match class.resources.iter().find(|held| held.id == *resource) {
                             Some(held) => validate_gain(class, held, gain, &at, errors),
@@ -697,4 +774,9 @@ pub(super) fn validate_references(
             ));
         }
     }
+}
+
+/// The aura a splash asks of whom it reaches, if it asks for one.
+fn bearing(splash: Option<&SplashData>) -> Option<&String> {
+    splash?.bearing.as_ref()
 }

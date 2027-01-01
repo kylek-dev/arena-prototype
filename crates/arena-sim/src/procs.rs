@@ -129,6 +129,8 @@ pub struct Splash {
     pub radius_mm: u32,
     pub max_targets: u8,
     pub percent: u32,
+    /// Only enemies bearing the caster's own aura of this ability.
+    pub bearing: Option<SpellId>,
 }
 
 /// The modifiers of `spell` among `auras` (ADR 0114), in aura order.
@@ -141,8 +143,12 @@ pub fn modifiers_of(
         .filter_map(move |aura| rule_of(aura)?.change_of(spell))
 }
 
-/// The modifier rule `aura` bears, if it is one.
+/// The modifier rule `aura` bears, if it is one: a counter's is its top
+/// level's, once it is there (ADR 0231).
 fn rule_of(aura: &crate::auras::Aura) -> Option<&'static Modify> {
+    if let Some((levels, points)) = crate::levels::of(aura) {
+        return levels.top.as_ref().filter(|_| points >= levels.most());
+    }
     if aura.spec()?.effect != crate::auras::AuraEffect::Modify {
         return None;
     }
@@ -353,6 +359,13 @@ pub enum Mark {
     /// `ticks` more before it grants again (ADR 0231, `OnBearing`): counted
     /// down by the resource step only while it does.
     Bearing,
+    /// An enemy has to bear the fighter's aura for `ticks` more, without a
+    /// gap, before gain `leaf` of its counter `spell` raises it (ADR 0231):
+    /// counted down by the level step.
+    Kept,
+    /// Gain `leaf` of the fighter's counter `spell` waits for a spell
+    /// `ticks` more (ADR 0231).
+    Vent,
 }
 
 /// One thing the rules remember about a fighter (ADR 0114).
@@ -400,7 +413,7 @@ impl Ledger {
     /// One tick of countdown: entries at 0 go.
     pub fn count_down(&mut self) {
         for entry in &mut self.entries {
-            if entry.mark != Mark::Bearing {
+            if !matches!(entry.mark, Mark::Bearing | Mark::Kept) {
                 entry.ticks = entry.ticks.saturating_sub(1);
             }
         }

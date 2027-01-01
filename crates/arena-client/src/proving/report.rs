@@ -339,6 +339,7 @@ fn effect_name(effect: AuraEffect) -> String {
         AuraEffect::Proc => "Proc".into(),
         AuraEffect::Modify => "Changes abilities".into(),
         AuraEffect::Stance => "Stance".into(),
+        AuraEffect::Levels => "Levels".into(),
         AuraEffect::Mark { .. } => "Mark".into(),
         AuraEffect::Guarded => "Guarded".into(),
     }

@@ -489,6 +489,7 @@ pub(crate) fn aura_kind(effect: AuraEffect) -> (&'static str, Option<&'static st
         | AuraEffect::Modify
         | AuraEffect::Mark { .. }
         | AuraEffect::Stance
+        | AuraEffect::Levels
         | AuraEffect::Guarded => ("modifier", None),
         AuraEffect::Shield => ("shield", None),
         AuraEffect::Immunity(_) => ("immunity", None),

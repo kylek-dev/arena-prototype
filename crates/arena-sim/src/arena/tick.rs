@@ -2768,6 +2768,10 @@ impl Arena {
             fighter.tempo.count_down();
         }
         self.fire_expiries(&expired, pre_combat, &mut events);
+        // Counters (ADR 0231), by all the tick did; the server's alone.
+        if !self.replaying {
+            self.count_levels(pre_combat, &completed_spells, &mut events);
+        }
         // An expiring proc's teleport (to the companion) is held too.
         self.hold_behind_gates(&gates, &mut events);
         // The gates open with the next tick (ADR 0119): the round starts.

@@ -740,6 +740,33 @@ pub enum EffectData {
     /// and, cast again, takes off. What it changes, other rules say
     /// (`while_aura`, `unless_aura`, `CasterHasAura`).
     Stance,
+    /// A counter that grows with play (ADR 0231): the only effect of a
+    /// `passive` ability that the class passive `Levels` names. Its level
+    /// rises by `gain` and falls by `lose`, up to `max`; its buff shows
+    /// while it has any.
+    Levels {
+        /// Gone this long after its last gain; left out, never.
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        max: u32,
+        /// Uses (`Used`) a level takes.
+        #[serde(default = "one")]
+        per_level: u32,
+        /// What each level gives its bearer, one number a level: cast
+        /// speed, damage dealt, and what its shields hold.
+        #[serde(default)]
+        cast_speed_percent: Vec<u32>,
+        #[serde(default)]
+        damage_done_percent: Vec<u32>,
+        #[serde(default)]
+        shield_percent: Vec<u32>,
+        /// What abilities get besides at `max`.
+        #[serde(default)]
+        top: Vec<AbilityChangeData>,
+        gain: Vec<LevelGainData>,
+        #[serde(default)]
+        lose: Vec<LevelLossData>,
+    },
     /// A debuff that does nothing while it lasts (ADR 0231): a mark other
     /// effects look for (`TargetHasAura`) and use up (`ConsumeAura`), or,
     /// with an `amount` or a `percent`, a delayed curse: as its time runs
@@ -838,12 +865,63 @@ pub enum PetOrder {
 }
 
 /// A splash an ability modifier adds (ADR 0114: Molten Vigil's Searbrand).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SplashData {
     pub radius_mm: u32,
     pub max_targets: u32,
     pub percent: u32,
+    /// Only enemies bearing the caster's own aura of this ability (ADR
+    /// 0231).
+    #[serde(default)]
+    pub bearing: Option<String>,
+}
+
+/// What raises a counter (`Levels`, ADR 0231).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "on", deny_unknown_fields)]
+pub enum LevelGainData {
+    /// A level for every `every_ms` in which some enemy always bore one of
+    /// the fighter's auras of `abilities`; a gap starts the time over.
+    Kept {
+        abilities: Vec<String>,
+        every_ms: u32,
+    },
+    /// A level for using one of `abilities` within `within_ms` of
+    /// `resource` rising to `at_least`, once for each rise.
+    Vented {
+        resource: String,
+        at_least: u32,
+        within_ms: u32,
+        abilities: Vec<String>,
+    },
+    /// One of the `per_level` uses for each completed cast of one of
+    /// `abilities`.
+    Used { abilities: Vec<String> },
+}
+
+/// What lowers a counter by `levels` (`Levels`, ADR 0231), at most once a
+/// tick each.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "on", deny_unknown_fields)]
+pub enum LevelLossData {
+    /// The fighter's aura of one of `abilities` ran out on an enemy (not
+    /// dispelled, and its bearer alive); with `last`, only if no enemy
+    /// bears one any more.
+    RanOut {
+        abilities: Vec<String>,
+        #[serde(default)]
+        last: bool,
+        levels: u32,
+    },
+    /// An enemy interrupted the fighter's cast.
+    Interrupted { levels: u32 },
+    /// `resource` rose to `at_least`.
+    Reached {
+        resource: String,
+        at_least: u32,
+        levels: u32,
+    },
 }
 
 /// How a choice's buff changes one of its abilities (`each` of a
@@ -1027,6 +1105,7 @@ impl EffectData {
                 | Self::ModifyAbilities { .. }
                 | Self::Mark { .. }
                 | Self::Stance
+                | Self::Levels { .. }
                 | Self::Proc {
                     duration_ms: Some(_),
                     ..

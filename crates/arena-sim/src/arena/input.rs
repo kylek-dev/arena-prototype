@@ -7,12 +7,16 @@ use super::*;
 /// build with the whole budget in cast speed gives (ADR 0168) to the time
 /// in the data, and a channel exactly its length. Not the caster's own
 /// build alone: a hub player may change it while the cast runs on.
-pub(super) fn valid_cast_total(def: &Spell, total: u32) -> bool {
+pub(super) fn valid_cast_total(kit: &crate::spells::ClassKit, def: &Spell, total: u32) -> bool {
     let stats = &crate::data::CombatData::embedded().rules().stats;
     let fastest = if def.channel.is_some() {
         def.cast_ticks
     } else {
-        crate::formulas::hastened_ticks(def.cast_ticks, stats.points * stats.cast_speed_permille)
+        crate::formulas::hastened_ticks(
+            def.cast_ticks,
+            stats.points * stats.cast_speed_permille
+                + crate::levels::most_cast_speed_percent(kit) * 10,
+        )
     };
     (fastest..=def.cast_ticks).contains(&total)
 }

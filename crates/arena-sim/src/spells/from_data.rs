@@ -177,6 +177,7 @@ pub(super) fn passives_from_data(data: &'static CombatData, file: &data::ClassDa
             | PassiveEffectData::AmbushDamage { .. }
             | PassiveEffectData::AmbushUnparried
             | PassiveEffectData::TargetAurasDamage { .. }
+            | PassiveEffectData::Levels { .. }
             | PassiveEffectData::Proc { .. } => None,
         })
         .collect();
@@ -669,11 +670,15 @@ pub(super) fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
 }
 
 /// The rules' splash from validated data.
-fn splash_from_data(splash: data::SplashData) -> crate::procs::Splash {
+fn splash_from_data(data: &'static CombatData, splash: &data::SplashData) -> crate::procs::Splash {
     crate::procs::Splash {
         radius_mm: splash.radius_mm,
         max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
         percent: splash.percent,
+        bearing: splash
+            .bearing
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
     }
 }
 
@@ -691,7 +696,10 @@ fn changes_from_data(
             cost_percent: change.cost_percent,
             no_cooldown: change.no_cooldown,
             no_conditions: change.no_conditions,
-            splash: change.splash.map(splash_from_data),
+            splash: change
+                .splash
+                .as_ref()
+                .map(|splash| splash_from_data(data, splash)),
             consume,
             ..crate::procs::Modify::of(vec![
                 data.spell_id(&change.ability)
@@ -699,6 +707,99 @@ fn changes_from_data(
             ])
         })
         .collect()
+}
+
+/// A counter's rules from validated data (ADR 0231).
+fn levels_from_data(
+    data: &'static CombatData,
+    (max, per_level): (u32, u32),
+    (cast_speed, damage_done, shields): (&[u32], &[u32], &[u32]),
+    top: &[data::AbilityChangeData],
+    (gain, lose): (&[data::LevelGainData], &[data::LevelLossData]),
+) -> crate::levels::Levels {
+    use crate::data::{LevelGainData as G, LevelLossData as L, ticks};
+    use crate::levels::{Gain, Loss, LossEvent};
+    let spells = |ids: &[String]| -> Vec<SpellId> {
+        ids.iter()
+            .map(|id| data.spell_id(id).expect("validated ability id"))
+            .collect()
+    };
+    let resource = |id: &str| Resource::from_name(id).expect("validated resource");
+    let each = changes_from_data(data, top, false);
+    crate::levels::Levels {
+        max,
+        per_level,
+        cast_speed: cast_speed.to_vec(),
+        damage_done: damage_done.to_vec(),
+        shields: shields.to_vec(),
+        top: (!each.is_empty()).then(|| {
+            let named = each
+                .iter()
+                .flat_map(|entry| entry.abilities.clone())
+                .collect();
+            crate::procs::Modify {
+                each,
+                ..crate::procs::Modify::of(named)
+            }
+        }),
+        gain: gain
+            .iter()
+            .map(|gain| match gain {
+                G::Kept {
+                    abilities,
+                    every_ms,
+                } => Gain::Kept {
+                    abilities: spells(abilities),
+                    every_ticks: ticks(*every_ms),
+                },
+                G::Vented {
+                    resource: id,
+                    at_least,
+                    within_ms,
+                    abilities,
+                } => Gain::Vented {
+                    resource: resource(id),
+                    at_least: *at_least,
+                    within_ticks: ticks(*within_ms),
+                    abilities: spells(abilities),
+                },
+                G::Used { abilities } => Gain::Used {
+                    abilities: spells(abilities),
+                },
+            })
+            .collect(),
+        lose: lose
+            .iter()
+            .map(|loss| match loss {
+                L::RanOut {
+                    abilities,
+                    last,
+                    levels,
+                } => Loss {
+                    on: LossEvent::RanOut {
+                        abilities: spells(abilities),
+                        last: *last,
+                    },
+                    levels: *levels,
+                },
+                L::Interrupted { levels } => Loss {
+                    on: LossEvent::Interrupted,
+                    levels: *levels,
+                },
+                L::Reached {
+                    resource: id,
+                    at_least,
+                    levels,
+                } => Loss {
+                    on: LossEvent::Reached {
+                        resource: resource(id),
+                        at_least: *at_least,
+                    },
+                    levels: *levels,
+                },
+            })
+            .collect(),
+    }
 }
 
 fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
@@ -950,6 +1051,26 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             spell: data.spell_id(ability).expect("validated ability id"),
         },
         EffectData::Stance => SpellEffect::Stance,
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ref gain,
+            ref lose,
+        } => SpellEffect::Levels {
+            duration_ticks: duration_ms.map_or(crate::links::UNTIL_BROKEN_TICKS, ticks),
+            rules: Box::new(levels_from_data(
+                data,
+                (max, per_level),
+                (cast_speed_percent, damage_done_percent, shield_percent),
+                top,
+                (gain, lose),
+            )),
+        },
         EffectData::Mark {
             duration_ms,
             amount,
@@ -1125,7 +1246,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
             consume,
@@ -1160,7 +1281,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     amount_percent,
                     cost_percent,
                     cooldown_ticks: cooldown_ms.map(ticks),
-                    splash: splash.map(splash_from_data),
+                    splash: splash.as_ref().map(|splash| splash_from_data(data, splash)),
                     pay_health_in: pay_health_in.as_ref().and_then(|pay| {
                         Resource::from_name(&pay.resource)
                             .map(|resource| (resource, pay.per_percent))

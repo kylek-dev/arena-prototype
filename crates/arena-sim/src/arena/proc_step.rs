@@ -491,6 +491,9 @@ pub(super) fn queue_splash(
                 && friendly(before.slots, actor, unit) == Some(false)
                 && !pre[unit].untargetable()
                 && !super::hidden_from(before.slots, pre, actor, unit)
+                && splash.bearing.is_none_or(|spell| {
+                    crate::conditions::has_aura(&pre[unit].auras, spell, Some(actor))
+                })
         })
         .map(|unit| (at.distance_squared(pre[unit].position).unsigned_abs(), unit))
         .filter(|&(distance, _)| distance <= reach)

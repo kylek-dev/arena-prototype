@@ -159,6 +159,9 @@ pub enum AuraEffect {
     },
     /// A stance (ADR 0231), on until cast again.
     Stance,
+    /// A counter (ADR 0231): its `amount` is its points; its rules are its
+    /// spell's ([`crate::levels`]).
+    Levels,
     /// A guard order's mark on the ally its caster's summons guard: the
     /// order ends once it goes.
     Guarded,
@@ -476,6 +479,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
             amount, percent, ..
         } => AuraEffect::Mark { amount, percent },
         SpellEffect::Stance => AuraEffect::Stance,
+        SpellEffect::Levels { .. } => AuraEffect::Levels,
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
@@ -1106,6 +1110,9 @@ impl Auras {
                     Some(AuraEffect::Mark { percent, .. }) if percent > 0 => {
                         aura.amount <= crate::data::MAX_AMOUNT
                     }
+                    // A counter holds its points (ADR 0231).
+                    Some(AuraEffect::Levels) => crate::levels::of(aura)
+                        .is_some_and(|(rules, points)| (1..=rules.most()).contains(&points)),
                     // Stealth holds the duration it was put on with (ADR
                     // 0112), at least what it has left.
                     Some(AuraEffect::Stealth(_)) => {

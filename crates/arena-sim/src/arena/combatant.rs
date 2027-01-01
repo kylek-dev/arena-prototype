@@ -453,14 +453,15 @@ impl Combatant {
     }
 
     /// Its casting timers with nothing running, at the speed of its build
-    /// (ADR 0168) and its class's passives (ADR 0098): the one place both
-    /// join the rules.
+    /// (ADR 0168), its class's passives (ADR 0098) and its counters (ADR
+    /// 0231): the one place they join the rules.
     pub(super) fn casting_speed(&self) -> CombatState {
         let rules = crate::data::CombatData::embedded().rules();
         let mut combat = CombatState::new();
-        combat.set_haste_percentage(self.stats.haste_percentage(rules));
+        let levels = crate::levels::cast_speed_percent(&self.auras);
+        combat.set_haste_percentage(self.stats.haste_percentage(rules) + levels);
         combat.set_gcd_multiplier_percentage(self.class_kit().passives.gcd_percent());
-        combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules));
+        combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules) + levels * 10);
         combat
     }
 
@@ -673,7 +674,7 @@ impl Combatant {
             if self.health == 0
                 || !self.knows(cast.spell)
                 || def.cast_ticks == 0
-                || !valid_cast_total(&def, cast.total_ticks)
+                || !valid_cast_total(self.class_kit(), &def, cast.total_ticks)
                 || cast.remaining_ticks == 0
                 || cast.remaining_ticks > cast.total_ticks
                 || cast.target.is_some_and(|t| t >= roster_len)

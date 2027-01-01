@@ -232,6 +232,16 @@ fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
     }
 }
 
+fn splash(splash: &arena_sim::data::SplashData) -> String {
+    let bearing = splash.bearing.as_ref().map_or_else(String::new, |ability| {
+        format!(", bearing: {}", quote(ability))
+    });
+    format!(
+        "{{ radiusMm: {}, maxTargets: {}, percent: {}{bearing} }}",
+        splash.radius_mm, splash.max_targets, splash.percent
+    )
+}
+
 /// What a buff gives each ability it names by itself (ADR 0231).
 fn changes(each: &[arena_sim::data::AbilityChangeData]) -> String {
     let rows: Vec<_> = each
@@ -253,12 +263,8 @@ fn changes(each: &[arena_sim::data::AbilityChangeData]) -> String {
             if change.no_conditions {
                 row.push_str(", noConditions: true");
             }
-            if let Some(splash) = change.splash {
-                let _ = write!(
-                    row,
-                    ", splash: {{ radiusMm: {}, maxTargets: {}, percent: {} }}",
-                    splash.radius_mm, splash.max_targets, splash.percent
-                );
+            if let Some(splash) = &change.splash {
+                let _ = write!(row, ", splash: {}", self::splash(splash));
             }
             row.push_str(" }");
             row
@@ -545,6 +551,36 @@ fn effect_fields(effect: &EffectData) -> String {
             format!("{{ type: \"TickAura\", ability: {} }}", quote(ability))
         }
         EffectData::Stance => "{ type: \"Stance\" }".to_owned(),
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"Levels\", max: {max}, perLevel: {per_level}");
+            if let Some(ms) = duration_ms {
+                let _ = write!(out, ", durationMs: {ms}");
+            }
+            for (field, percents) in [
+                ("castSpeedPercent", cast_speed_percent),
+                ("damageDonePercent", damage_done_percent),
+                ("shieldPercent", shield_percent),
+            ] {
+                if !percents.is_empty() {
+                    let row: Vec<_> = percents.iter().map(u32::to_string).collect();
+                    let _ = write!(out, ", {field}: [{}]", row.join(", "));
+                }
+            }
+            if !top.is_empty() {
+                let _ = write!(out, ", top: {}", changes(top));
+            }
+            out.push_str(" }");
+            out
+        }
         EffectData::Mark {
             duration_ms,
             amount,
@@ -640,7 +676,7 @@ fn effect_fields(effect: &EffectData) -> String {
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
             ref each,
@@ -669,11 +705,7 @@ fn effect_fields(effect: &EffectData) -> String {
                 let _ = write!(out, ", cooldownMs: {ms}");
             }
             if let Some(splash) = splash {
-                let _ = write!(
-                    out,
-                    ", splash: {{ radiusMm: {}, maxTargets: {}, percent: {} }}",
-                    splash.radius_mm, splash.max_targets, splash.percent
-                );
+                let _ = write!(out, ", splash: {}", self::splash(splash));
             }
             if let Some(pay) = pay_health_in {
                 let _ = write!(

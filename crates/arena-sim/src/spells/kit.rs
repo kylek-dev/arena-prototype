@@ -67,6 +67,8 @@ pub struct ClassKit {
     /// Its always-on procs (its `Proc` passives, ADR 0114): each passive
     /// ability's durationless `Proc` effects as `(spell, leaf)`.
     pub procs: Vec<(SpellId, u8)>,
+    /// Its counters (its `Levels` passives, ADR 0231).
+    pub levels: Vec<SpellId>,
 }
 
 /// A `TargetAurasDamage` passive (the PlagueDoctor's Virulent Load): the
@@ -338,6 +340,12 @@ impl ArenaKit {
                             _ => None,
                         })
                         .collect(),
+                    levels: passive_sources(data, file)
+                        .filter_map(|effect| match effect {
+                            PassiveEffectData::Levels { ability } => data.spell_id(ability),
+                            _ => None,
+                        })
+                        .collect(),
                     procs: passive_sources(data, file)
                         .filter_map(|effect| match effect {
                             PassiveEffectData::Proc { ability } => data.spell_id(ability),
@@ -381,6 +389,7 @@ impl ArenaKit {
                     ambush_unparried: false,
                     aura_damage: Vec::new(),
                     procs: Vec::new(),
+                    levels: Vec::new(),
                 },
             })
             .collect();

@@ -77,6 +77,13 @@ pub enum SpellEffect {
     /// A stance (ADR 0231): on until its ability is cast again.
     Stance,
 
+    /// A counter that grows with play (ADR 0231): a passive's, held by the
+    /// arena's level step.
+    Levels {
+        duration_ticks: u32,
+        rules: Box<crate::levels::Levels>,
+    },
+
     /// A mark (ADR 0231): nothing while it lasts; as its time runs out,
     /// `amount` plus `percent` of the damage its caster dealt its bearer
     /// while it lasted (the aura's own `amount` counts it), if either is
@@ -397,6 +404,7 @@ impl SpellEffect {
             | Self::ResourceRates { duration_ticks, .. }
             | Self::ModifyAbilities { duration_ticks, .. }
             | Self::Mark { duration_ticks, .. }
+            | Self::Levels { duration_ticks, .. }
             | Self::CommandSummons {
                 duration_ticks,
                 mark: true,
@@ -477,6 +485,7 @@ impl SpellEffect {
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
             | Self::Stance
+            | Self::Levels { .. }
             | Self::CommandSummons { mark: true, .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
@@ -520,6 +529,7 @@ impl SpellEffect {
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
             | Self::Stance
+            | Self::Levels { .. }
             | Self::Mark { .. } => EffectKind::Modifier,
             _ => return None,
         })

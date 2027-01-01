@@ -433,6 +433,88 @@ pub(super) fn validate_effect(
                 errors.push(format!("{at}: a `Stance` is put on by a cast"));
             }
         }
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ref gain,
+            ref lose,
+        } => {
+            if !ability.passive || ability.effects.len() != 1 {
+                errors.push(format!(
+                    "{at}: a `Levels` is the only effect of a `passive` ability"
+                ));
+            }
+            if let Some(ms) = duration_ms {
+                check_time(ms, true, at, "duration_ms", errors);
+            }
+            check_range(max, 1, MAX_LEVELS, at, "max", errors);
+            check_range(per_level, 1, MAX_LEVEL_USES, at, "per_level", errors);
+            for (field, percents) in [
+                ("cast_speed_percent", cast_speed_percent),
+                ("damage_done_percent", damage_done_percent),
+                ("shield_percent", shield_percent),
+            ] {
+                if !percents.is_empty() && percents.len() as u32 != max {
+                    errors.push(format!(
+                        "{at}: `{field}` has {} numbers, must have one for each of {max} levels",
+                        percents.len()
+                    ));
+                }
+                for &percent in percents {
+                    check_range(percent, 0, 100, at, field, errors);
+                }
+            }
+            if top.is_empty()
+                && [cast_speed_percent, damage_done_percent, shield_percent]
+                    .iter()
+                    .all(|percents| percents.iter().all(|&percent| percent == 0))
+            {
+                errors.push(format!(
+                    "{at}: changes nothing: give `cast_speed_percent`, `damage_done_percent`, `shield_percent` or `top`"
+                ));
+            }
+            validate_changes(top, rules, at, errors);
+            if gain.is_empty() {
+                errors.push(format!("{at}: `gain` is empty"));
+            }
+            for gain in gain {
+                let abilities = match gain {
+                    LevelGainData::Kept {
+                        abilities,
+                        every_ms,
+                    } => {
+                        check_time(*every_ms, true, at, "every_ms", errors);
+                        abilities
+                    }
+                    LevelGainData::Vented {
+                        within_ms,
+                        abilities,
+                        ..
+                    } => {
+                        check_time(*within_ms, true, at, "within_ms", errors);
+                        abilities
+                    }
+                    LevelGainData::Used { abilities } => abilities,
+                };
+                if abilities.is_empty() {
+                    errors.push(format!("{at}: a `gain` names its `abilities`"));
+                }
+            }
+            for loss in lose {
+                let (LevelLossData::RanOut { levels, .. }
+                | LevelLossData::Interrupted { levels }
+                | LevelLossData::Reached { levels, .. }) = loss;
+                check_range(*levels, 1, max, at, "levels", errors);
+                if matches!(loss, LevelLossData::RanOut { abilities, .. } if abilities.is_empty()) {
+                    errors.push(format!("{at}: a `RanOut` names its `abilities`"));
+                }
+            }
+        }
         EffectData::Mark {
             duration_ms,
             amount,
@@ -479,7 +561,7 @@ pub(super) fn validate_effect(
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
             consume,
@@ -1308,8 +1390,12 @@ pub(super) fn validate_each(
     }
 }
 
+/// Most levels a counter has, and most uses a level takes (ADR 0231).
+const MAX_LEVELS: u32 = 10;
+const MAX_LEVEL_USES: u32 = 20;
+
 /// Checks a splash's reach, count and share.
-fn validate_splash(splash: SplashData, at: &str, errors: &mut Vec<String>) {
+fn validate_splash(splash: &SplashData, at: &str, errors: &mut Vec<String>) {
     check_range(
         splash.radius_mm,
         1,
@@ -1358,7 +1444,7 @@ pub(super) fn validate_changes(
         if !(-100..=100).contains(&change.cost_percent) {
             errors.push(format!("{at}: `cost_percent` must be -100 to 100"));
         }
-        if let Some(splash) = change.splash {
+        if let Some(splash) = &change.splash {
             validate_splash(splash, &at, errors);
         }
     }

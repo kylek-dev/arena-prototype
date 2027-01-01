@@ -57,6 +57,7 @@ pub static UNIT_KIT: ClassKit = ClassKit {
     ambush_unparried: false,
     aura_damage: Vec::new(),
     procs: Vec::new(),
+    levels: Vec::new(),
 };
 
 /// What a unit was ordered to do (ADR 0110, M43).

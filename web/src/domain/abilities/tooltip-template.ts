@@ -115,6 +115,7 @@ function lasts(effect: Effect): boolean {
     case "ModifyAbilities":
     case "Mark":
     case "Stance":
+    case "Levels":
       return true;
     case "Proc":
       return effect.durationMs !== undefined;
@@ -165,6 +166,8 @@ function auraNoun(effect: Effect): string {
       return "proc";
     case "Stance":
       return "stance";
+    case "Levels":
+      return "counter";
     default:
       return "mark";
   }

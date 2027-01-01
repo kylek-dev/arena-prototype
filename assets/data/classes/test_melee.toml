@@ -3346,3 +3346,119 @@ cast_while_moving = true
 school = "Umbral"
 dispel = "Magic"
 effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own_periodic = true }]
+
+# Counters that grow with play (ADR 0231): the Dirge's, Tempering's and
+# Stolen Shadow's shapes.
+[[passives]]
+id = "test_counters"
+name = "Test Counters"
+effects = [
+  { type = "Levels", ability = "test_dirge" },
+  { type = "Levels", ability = "test_temper" },
+  { type = "Levels", ability = "test_gloam" },
+]
+
+[[abilities]]
+id = "test_dirge"
+name = "Test Dirge"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", max = 5, cast_speed_percent = [4, 8, 12, 16, 20], top = [{ ability = "test_pallor", splash = { radius_mm = 10_000, max_targets = 1, percent = 100, bearing = "test_rot" } }], gain = [{ on = "Kept", abilities = ["test_rot"], every_ms = 4_000 }], lose = [{ on = "RanOut", abilities = ["test_rot"], last = true, levels = 1 }, { on = "Interrupted", levels = 1 }] }]
+
+[[abilities]]
+id = "test_temper"
+name = "Test Temper"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Energy", at_least = 81, within_ms = 5_000, abilities = ["test_vent"] }], lose = [{ on = "Reached", resource = "Energy", at_least = 100, levels = 2 }] }]
+
+[[abilities]]
+id = "test_gloam"
+name = "Test Gloam"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", duration_ms = 20_000, max = 3, per_level = 5, damage_done_percent = [10, 20, 50], gain = [{ on = "Used", abilities = ["test_cut"] }] }]
+
+[[abilities]]
+id = "test_pallor"
+name = "Test Pallor"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_cut"
+name = "Test Cut"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_stoke"
+name = "Test Stoke"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "GainResource", resource = "Energy", amount = 10 }]
+
+[[abilities]]
+id = "test_scute"
+name = "Test Scute"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Shield", amount = 1_000, duration_ms = 10_000 }]
