@@ -36,6 +36,7 @@ mod hover;
 mod hub;
 mod humanoid;
 mod infusion_lab;
+mod lean_frame;
 mod leap;
 mod lighting;
 mod lightning;
@@ -229,6 +230,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(vfx_lab::LabPlugin)
         .add_plugins(character_light::CharacterLightPlugin)
         .add_plugins(quick_shading::QuickShadingPlugin)
+        .add_plugins(lean_frame::LeanFramePlugin)
         .add_plugins(camera_shake::CameraShakePlugin)
         .add_plugins(field_of_view::FieldOfViewPlugin)
         .add_plugins(audio::AudioPlugin)
