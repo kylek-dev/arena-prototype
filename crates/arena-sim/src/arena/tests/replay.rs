@@ -870,4 +870,4 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // The class redesign's rule fixtures (ADR 0231; the byte layout
 // unchanged) lengthened the test class's kit and moved the shared
 // abilities' indices.
-const GOLDEN_STATE_HASH: u64 = 16_411_629_145_660_263_242;
+const GOLDEN_STATE_HASH: u64 = 4_150_682_081_725_173_418;

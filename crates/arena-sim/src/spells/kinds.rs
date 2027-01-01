@@ -104,6 +104,13 @@ pub enum SpellCondition {
     /// The caster bears an aura of this spell.
     CasterHasAura(SpellId),
 
+    /// The caster holds `at_least` to `at_most` of a resource.
+    CasterResource {
+        resource: Resource,
+        at_least: u32,
+        at_most: u32,
+    },
+
     // Strict: exactly the threshold fails.
     TargetHealthAbove(u8),
     TargetHealthBelow(u8),

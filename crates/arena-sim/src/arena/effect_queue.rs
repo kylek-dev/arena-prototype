@@ -464,6 +464,7 @@ pub(super) fn queue_effects_on(
         health: pre_combat[unit].health,
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
+        resources: conditions::ResourcesView::Fighter(&pre_combat[unit]),
     };
     let bearer = &pre_combat[target];
     // Resolve the leaves to apply, each with its aura index.
@@ -520,7 +521,7 @@ pub(super) fn queue_effects_on(
     // 0114), and a splash deals its share; neither reaches what a proc
     // fires (its source is no cast of the spell).
     let modified = if !before.fired && matches!(source, Source::Spell(of) if of == spell) {
-        crate::procs::amount_percent(&caster.auras, spell)
+        crate::procs::amount_percent(&caster.auras, spell, before.cast_ticks)
     } else {
         0
     };

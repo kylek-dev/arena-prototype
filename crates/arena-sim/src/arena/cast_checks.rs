@@ -317,13 +317,13 @@ pub(super) fn free_cast(
 }
 
 /// What a completed cast of `def` leaves on its caster (ADR 0114): its
-/// cooldown at `fresh` ticks (a free cast's stays as it was, and the
-/// aura it used is marked), its shared cooldowns, and a refund waiting on
+/// cooldown at `fresh` ticks (`None`: a buff let it go without one; a free
+/// cast's stays as it was, and the aura it used is marked), its shared cooldowns, and a refund waiting on
 /// the death of `enemy`, the enemy it was cast at.
 pub(super) fn after_cast(
     fighter: &mut Combatant,
     def: &Spell,
-    fresh: u32,
+    fresh: Option<u32>,
     enemy: Option<usize>,
     free: Option<(usize, u32)>,
 ) {
@@ -342,11 +342,15 @@ pub(super) fn after_cast(
                 ticks: remaining.min(crate::data::ticks(crate::data::MAX_TIME_MS)),
                 amount: 0,
             });
-            if !marked {
+            if !marked && let Some(fresh) = fresh {
                 fighter.store_cooldown(spell, fresh);
             }
         }
-        None => fighter.store_cooldown(spell, fresh),
+        None => {
+            if let Some(fresh) = fresh {
+                fighter.store_cooldown(spell, fresh);
+            }
+        }
     }
     let (shared, ticks) = &def.shared_cooldown;
     for &other in shared {

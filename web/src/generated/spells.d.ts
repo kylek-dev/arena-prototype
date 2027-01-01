@@ -350,6 +350,12 @@ export type SpellKey =
   | "test_strike"
   | "test_wither"
   | "test_kindled"
+  | "test_omens"
+  | "test_omen_gift"
+  | "test_omen"
+  | "test_omen_bolt"
+  | "test_omen_brand"
+  | "test_omen_tithe"
   | "break_free";
 
 export type DamageCategory =
@@ -395,6 +401,19 @@ export type AmountScale = {
   readonly max: number;
 };
 
+/** What a buff gives one ability it names by itself (ADR 0231). */
+export interface AbilityChange {
+  readonly ability: SpellKey;
+  readonly instant?: true;
+  readonly amountPercent?: number;
+  readonly costPercent?: number;
+  /** It neither waits for its cooldown nor starts it. */
+  readonly noCooldown?: true;
+  /** Its `conditions` need not hold. */
+  readonly noConditions?: true;
+  readonly splash?: { readonly radiusMm: number; readonly maxTargets: number; readonly percent: number };
+}
+
 /** A cast gate or a `Conditional` effect's test (ADR 0098). */
 export type SpellCondition =
   | { readonly type: "TargetHealthAbove" | "TargetHealthBelow"; readonly percent: number }
@@ -408,6 +427,9 @@ export type SpellCondition =
    * `Conditional`'s own condition. */
   | { readonly type: "Empowered" }
   | { readonly type: "CasterSummons"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }
+  /* How much of a resource the caster holds; an effect's reads it before
+   * the cast pays. */
+  | { readonly type: "CasterResource"; readonly resource: string; readonly atLeast: number; readonly atMost?: number }
   | { readonly type: "SummonWithin"; readonly unit: string; readonly withinMm: number }
   | { readonly type: "Any" | "All"; readonly conditions: readonly SpellCondition[] };
 
@@ -591,6 +613,8 @@ export type SpellEffectData = (
       readonly unlessAura?: SpellKey;
       /** Its internal cooldown. */
       readonly cooldownMs?: number;
+      /** How often an event fires it (absent: always). */
+      readonly chancePercent?: number;
       /** Once per other unit for each aura. */
       readonly oncePerUnit?: true;
       readonly effects: readonly SpellEffectData[];
@@ -612,6 +636,8 @@ export type SpellEffectData = (
       /** A faster pulse or a longer reach for its abilities' spreading
        * (ADR 0116). */
       readonly spread?: { readonly everyMs?: number; readonly radiusMm?: number };
+      /** A choice: what each ability it names gets by itself (ADR 0231). */
+      readonly each?: readonly AbilityChange[];
     }
   | {
       /** Shortens or ends cooldowns (ADR 0114). */

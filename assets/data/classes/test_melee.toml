@@ -3000,3 +3000,108 @@ cast_while_moving = true
 school = "Umbral"
 dispel = "None"
 effects = [{ type = "DamageDone", percent = 10, duration_ms = 8_000 }]
+
+# A proc with a choice (Restless Soul's and White Heat's shape): half of
+# Test Wither's pulses give Test Omen, which changes three abilities, each
+# its own way, and is spent by the first one used.
+[[abilities]]
+id = "test_omens"
+name = "Test Omens"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 60_000, on = "OnDamageDealt", abilities = ["test_wither"], chance_percent = 50, effects = [{ type = "ApplyAura", ability = "test_omen", effect = 0 }] },
+]
+
+# The same buff for the asking.
+[[abilities]]
+id = "test_omen_gift"
+name = "Test Omen Gift"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "ApplyAura", ability = "test_omen", effect = 0 }]
+
+[[abilities]]
+id = "test_omen"
+name = "Test Omen"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 8_000, consume = true, each = [
+    { ability = "test_omen_bolt", instant = true, amount_percent = 100 },
+    { ability = "test_omen_brand", no_cooldown = true, no_conditions = true },
+    { ability = "test_omen_tithe", cost_percent = -100 },
+  ] },
+]
+
+[[abilities]]
+id = "test_omen_bolt"
+name = "Test Omen Bolt"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+# Needs 60 Momentum and spends none (Searbrand's shape).
+[[abilities]]
+id = "test_omen_brand"
+name = "Test Omen Brand"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 8000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+conditions = [{ type = "CasterResource", resource = "Momentum", at_least = 60 }]
+effects = [{ type = "Damage", amount = 500, categories = ["Shadow"] }]
+
+# Stronger from 80 Momentum, read before it pays its 40 (Sun Tithe's shape).
+[[abilities]]
+id = "test_omen_tithe"
+name = "Test Omen Tithe"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Conditional", condition = { type = "CasterResource", resource = "Momentum", at_least = 80 }, then = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }] },
+]

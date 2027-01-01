@@ -442,14 +442,23 @@ pub(super) fn validate_effect(
             ref pay_health_in,
             spread,
             consume,
+            ref each,
             ..
         } => {
             helpful(errors, "ModifyAbilities");
+            if !each.is_empty() {
+                if !abilities.is_empty() || !tags.is_empty() || modifies_directly(effect) {
+                    errors.push(format!(
+                        "{at}: `each` names every ability and change itself: no `abilities`, `tags` or change beside it"
+                    ));
+                }
+                validate_changes(each, rules, at, errors);
+            }
             // A buff spent by any cast at all would vanish with the next
             // ability its bearer used.
-            if consume && abilities.is_empty() && tags.is_empty() {
+            if consume && abilities.is_empty() && tags.is_empty() && each.is_empty() {
                 errors.push(format!(
-                    "{at}: a `consume` modifier names its `abilities` or `tags`"
+                    "{at}: a `consume` modifier names its `abilities` or `tags` (or `each`)"
                 ));
             }
             // ADR 0116: a faster or wider spread.
@@ -487,23 +496,7 @@ pub(super) fn validate_effect(
                 check_time(ms, false, at, "cooldown_ms", errors);
             }
             if let Some(splash) = splash {
-                check_range(
-                    splash.radius_mm,
-                    1,
-                    MAX_RANGE_MM,
-                    at,
-                    "splash.radius_mm",
-                    errors,
-                );
-                check_range(
-                    splash.max_targets,
-                    1,
-                    MAX_UNIT_CAP,
-                    at,
-                    "splash.max_targets",
-                    errors,
-                );
-                check_range(splash.percent, 1, 100, at, "splash.percent", errors);
+                validate_splash(splash, at, errors);
             }
             if let Some(pay) = pay_health_in {
                 if Resource::from_name(&pay.resource).is_none() {
@@ -526,6 +519,7 @@ pub(super) fn validate_effect(
             if !modifies_directly(effect)
                 && !ability_empowers(ability)
                 && abilities.is_empty()
+                && each.is_empty()
                 && tags.is_empty()
             {
                 errors.push(format!(
@@ -1271,6 +1265,62 @@ pub(super) fn validate_each(
     }
 }
 
+/// Checks a splash's reach, count and share.
+fn validate_splash(splash: SplashData, at: &str, errors: &mut Vec<String>) {
+    check_range(
+        splash.radius_mm,
+        1,
+        MAX_RANGE_MM,
+        at,
+        "splash.radius_mm",
+        errors,
+    );
+    check_range(
+        splash.max_targets,
+        1,
+        MAX_UNIT_CAP,
+        at,
+        "splash.max_targets",
+        errors,
+    );
+    check_range(splash.percent, 1, 100, at, "splash.percent", errors);
+}
+
+/// Checks a choice's entries: each ability once, each changed, within the
+/// limits of a plain modifier (the abilities themselves are checked in
+/// [`validate_references`]).
+pub(super) fn validate_changes(
+    each: &[AbilityChangeData],
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    for (index, change) in each.iter().enumerate() {
+        let at = format!("{at} change of `{}`", change.ability);
+        if each[..index]
+            .iter()
+            .any(|other| other.ability == change.ability)
+        {
+            errors.push(format!("{at}: named twice"));
+        }
+        if !change.changes() {
+            errors.push(format!(
+                "{at}: changes nothing: give `instant`, `amount_percent`, `cost_percent`, `no_cooldown`, `no_conditions` or `splash`"
+            ));
+        }
+        let most = rules.map_or(1_000, |rules| rules.modifier_limits.max_damage_percent);
+        if !(-100..=most).contains(&change.amount_percent) {
+            errors.push(format!("{at}: `amount_percent` must be -100 to {most}"));
+        }
+        if !(-100..=100).contains(&change.cost_percent) {
+            errors.push(format!("{at}: `cost_percent` must be -100 to 100"));
+        }
+        if let Some(splash) = change.splash {
+            validate_splash(splash, &at, errors);
+        }
+    }
+}
+
 /// Whether a `ModifyAbilities` changes its abilities by itself (ADR 0114),
 /// beyond turning on their `Empowered` branches.
 pub(super) fn modifies_directly(effect: &EffectData) -> bool {
@@ -1331,6 +1381,7 @@ pub(super) fn validate_proc(
         ref while_aura,
         ref unless_aura,
         cooldown_ms: proc_cooldown,
+        chance_percent,
         once_per_unit,
         ref effects,
         ..
@@ -1346,6 +1397,12 @@ pub(super) fn validate_proc(
     }
     if effects.is_empty() {
         errors.push(format!("{at}: `effects` is empty"));
+    }
+    check_range(chance_percent, 1, 100, at, "chance_percent", errors);
+    if on == T::OnExpire && chance_percent < 100 {
+        errors.push(format!(
+            "{at}: `OnExpire` always fires (no `chance_percent`)"
+        ));
     }
     // How far the lowest-health ally may be, or (Sink to the Roots) how
     // far the companion an aura's end teleports beside.

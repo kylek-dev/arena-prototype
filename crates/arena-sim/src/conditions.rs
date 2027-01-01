@@ -7,9 +7,31 @@
 //! against the same pre-damage state every effect of that tick sees, so
 //! simultaneous casts never see each other.
 
+use std::collections::BTreeMap;
+
 use crate::arena::Combatant;
 use crate::auras::Auras;
+use crate::classes::Resource;
 use crate::spells::{Control, SpellCondition, SpellId, SummonId};
+
+/// The resources a condition reads: a fighter's, or those a cast is
+/// judged with.
+#[derive(Clone, Copy, Debug)]
+pub enum ResourcesView<'a> {
+    /// Not known: every `CasterResource` reads 0.
+    None,
+    Fighter(&'a Combatant),
+    Map(&'a BTreeMap<Resource, u32>),
+}
+impl ResourcesView<'_> {
+    fn get(self, resource: Resource) -> u32 {
+        match self {
+            Self::None => 0,
+            Self::Fighter(fighter) => fighter.resource(resource),
+            Self::Map(map) => map.get(&resource).copied().unwrap_or(0),
+        }
+    }
+}
 
 /// What a condition may read of one unit.
 #[derive(Clone, Copy, Debug)]
@@ -18,6 +40,7 @@ pub struct UnitView<'a> {
     pub health: u32,
     pub max_health: u32,
     pub auras: &'a Auras,
+    pub resources: ResourcesView<'a>,
 }
 
 /// Whether `condition` holds for `caster` acting on `target` (the caster
@@ -73,6 +96,11 @@ pub fn holds_in(
             target.is_some_and(|target| !has_aura(target.auras, *spell, own.then_some(caster.id)))
         }
         SpellCondition::CasterHasAura(spell) => has_aura(caster.auras, *spell, None),
+        SpellCondition::CasterResource {
+            resource,
+            at_least,
+            at_most,
+        } => (*at_least..=*at_most).contains(&caster.resources.get(*resource)),
         // Strict comparisons without rounding the health percentage.
         SpellCondition::TargetHealthAbove(percent) => target.is_some_and(|target| {
             u64::from(target.health) * 100 > u64::from(target.max_health) * u64::from(*percent)
@@ -149,12 +177,14 @@ mod tests {
             health: 100,
             max_health: 100,
             auras: &none,
+            resources: ResourcesView::None,
         };
         let target = UnitView {
             id: 1,
             health: 81,
             max_health: 100,
             auras: &marked,
+            resources: ResourcesView::None,
         };
         let blight = SpellId::named("blight");
         let clout = SpellId::named("clout");
@@ -204,6 +234,7 @@ mod tests {
             health: 100,
             max_health: 100,
             auras: &none,
+            resources: ResourcesView::None,
         };
         let check = |keys: &[&str]| {
             let list: Vec<Aura> = keys.iter().map(|key| aura(key, 0)).collect();
@@ -213,6 +244,7 @@ mod tests {
                 health: 100,
                 max_health: 100,
                 auras: &auras,
+                resources: ResourcesView::None,
             };
             holds(&SpellCondition::TargetSlowedOrRooted, caster, Some(target))
         };

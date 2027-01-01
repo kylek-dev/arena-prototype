@@ -649,6 +649,10 @@ pub enum EffectData {
         unless_aura: Option<String>,
         #[serde(default)]
         cooldown_ms: Option<u32>,
+        /// How often an event it answers fires it, in percent, rolled from
+        /// the match's seed. Default 100.
+        #[serde(default = "always")]
+        chance_percent: u32,
         #[serde(default)]
         once_per_unit: bool,
         #[serde(default)]
@@ -695,6 +699,11 @@ pub enum EffectData {
         /// Spreads its abilities' strains faster or farther (ADR 0116).
         #[serde(default)]
         spread: Option<SpreadModifyData>,
+        /// A choice: each entry changes one ability its own way. Named in
+        /// place of `abilities`, `tags` and the changes above; with
+        /// `consume`, using any one of them spends the buff.
+        #[serde(default)]
+        each: Vec<AbilityChangeData>,
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
     },
@@ -790,6 +799,40 @@ pub struct SplashData {
     pub radius_mm: u32,
     pub max_targets: u32,
     pub percent: u32,
+}
+
+/// How a choice's buff changes one of its abilities (`each` of a
+/// `ModifyAbilities`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityChangeData {
+    pub ability: String,
+    #[serde(default)]
+    pub instant: bool,
+    #[serde(default)]
+    pub amount_percent: i32,
+    #[serde(default)]
+    pub cost_percent: i32,
+    /// It neither waits for its cooldown nor starts it.
+    #[serde(default)]
+    pub no_cooldown: bool,
+    /// Its cast gates (`conditions`) need not hold.
+    #[serde(default)]
+    pub no_conditions: bool,
+    #[serde(default)]
+    pub splash: Option<SplashData>,
+}
+
+impl AbilityChangeData {
+    /// Whether it changes anything.
+    pub const fn changes(&self) -> bool {
+        self.instant
+            || self.amount_percent != 0
+            || self.cost_percent != 0
+            || self.no_cooldown
+            || self.no_conditions
+            || self.splash.is_some()
+    }
 }
 
 /// Health costs paid in a resource instead (ADR 0114: Ichor Carapace).

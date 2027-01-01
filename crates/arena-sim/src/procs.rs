@@ -43,6 +43,8 @@ pub struct ProcRule {
     pub unless_aura: Option<SpellId>,
     /// Internal cooldown per bearer, ticks (0: none).
     pub cooldown_ticks: u32,
+    /// How often an event fires it, in percent.
+    pub chance_percent: u8,
     /// Fires once per other unit for each aura.
     pub once_per_unit: bool,
     pub effects: Vec<SpellEffect>,
@@ -72,11 +74,51 @@ pub struct Modify {
     /// Spent by its bearer's next completed cast of one of its abilities
     /// (the user's request of 2026-12-21).
     pub consume: bool,
+    /// Its abilities neither wait for their cooldowns nor start them.
+    pub no_cooldown: bool,
+    /// Its abilities' cast gates need not hold.
+    pub no_conditions: bool,
+    /// A choice (ADR 0231): what each of its abilities gets, one entry an
+    /// ability; `abilities` then names them all and the rest of this rule
+    /// changes nothing by itself.
+    pub each: Vec<Modify>,
 }
 impl Modify {
+    /// A rule for `abilities` that changes nothing yet.
+    pub const fn of(abilities: Vec<SpellId>) -> Self {
+        Self {
+            abilities,
+            all: false,
+            resource: None,
+            instant: false,
+            amount_percent: 0,
+            cost_percent: 0,
+            cooldown_ticks: None,
+            splash: None,
+            pay_health_in: None,
+            spread_every_ticks: None,
+            spread_radius_mm: None,
+            consume: false,
+            no_cooldown: false,
+            no_conditions: false,
+            each: Vec::new(),
+        }
+    }
+
     /// Whether it changes `spell`.
     pub fn covers(&self, spell: SpellId) -> bool {
         self.all || self.abilities.contains(&spell)
+    }
+
+    /// What it does to `spell`: itself, or its entry for that ability.
+    fn change_of(&self, spell: SpellId) -> Option<&Self> {
+        if !self.covers(spell) {
+            return None;
+        }
+        if self.each.is_empty() {
+            return Some(self);
+        }
+        self.each.iter().find(|entry| entry.covers(spell))
     }
 }
 
@@ -94,14 +136,38 @@ pub fn modifiers_of(
     auras: &crate::auras::Auras,
     spell: SpellId,
 ) -> impl Iterator<Item = &'static Modify> + '_ {
-    auras.iter().filter_map(move |aura| {
-        let leaves = aura.spell.spell().leaves();
-        match leaves.get(usize::from(aura.effect)).copied() {
-            Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.covers(spell) => {
-                Some(modify)
-            }
-            _ => None,
-        }
+    auras
+        .iter()
+        .filter_map(move |aura| rule_of(aura)?.change_of(spell))
+}
+
+/// The modifier rule `aura` bears, if it is one.
+fn rule_of(aura: &crate::auras::Aura) -> Option<&'static Modify> {
+    if aura.spec()?.effect != crate::auras::AuraEffect::Modify {
+        return None;
+    }
+    match aura
+        .spell
+        .spell()
+        .leaves()
+        .get(usize::from(aura.effect))
+        .copied()
+    {
+        Some(SpellEffect::ModifyAbilities { modify, .. }) => Some(modify),
+        _ => None,
+    }
+}
+
+/// Whether a bearer of `auras` casts `spell` free of its cooldown,
+/// neither waiting for it nor starting it (`no_cooldown`): a `consume` buff
+/// only if held since before a timed cast of `cast_ticks` began, as it is
+/// then the one the cast spends.
+pub fn skips_cooldown(auras: &crate::auras::Auras, spell: SpellId, cast_ticks: u32) -> bool {
+    auras.iter().any(|aura| {
+        rule_of(aura)
+            .and_then(|rule| rule.change_of(spell))
+            .is_some_and(|change| change.no_cooldown)
+            && (!spent_by(aura, spell) || held_through(aura, cast_ticks))
     })
 }
 
@@ -149,6 +215,9 @@ pub fn modified(def: &mut crate::spells::Spell, auras: &crate::auras::Auras) {
         if modify.instant && def.channel.is_none() {
             def.cast_ticks = 0;
         }
+        if modify.no_conditions {
+            def.conditions.clear();
+        }
         // Not a spell with charges: they recharge by its own cooldown.
         if let Some(ticks) = modify.cooldown_ticks
             && def.charges == 0
@@ -181,8 +250,14 @@ pub fn modified(def: &mut crate::spells::Spell, auras: &crate::auras::Auras) {
 }
 
 /// The summed `amount_percent` of `spell`'s modifiers among `auras`.
-pub fn amount_percent(auras: &crate::auras::Auras, spell: SpellId) -> i32 {
-    modifiers_of(auras, spell)
+///
+/// One the cast would spend counts only if held since before a timed cast
+/// of `cast_ticks` began: a cast it came too late for leaves it unspent.
+pub fn amount_percent(auras: &crate::auras::Auras, spell: SpellId, cast_ticks: u32) -> i32 {
+    auras
+        .iter()
+        .filter(|aura| !spent_by(aura, spell) || held_through(aura, cast_ticks))
+        .filter_map(|aura| rule_of(aura)?.change_of(spell))
         .map(|modify| modify.amount_percent)
         .fold(0, i32::saturating_add)
 }
@@ -210,10 +285,7 @@ pub fn splash(auras: &crate::auras::Auras, spell: SpellId) -> Option<Splash> {
 
 /// Whether `aura` is a modifier spent by a cast of `spell` (`consume`).
 pub fn spent_by(aura: &crate::auras::Aura, spell: SpellId) -> bool {
-    matches!(
-        aura.spell.spell().leaves().get(usize::from(aura.effect)).copied(),
-        Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.consume && modify.covers(spell)
-    )
+    rule_of(aura).is_some_and(|modify| modify.consume && modify.covers(spell))
 }
 
 /// Whether a modifier names `spell` (its `Empowered` condition holds).
@@ -227,10 +299,8 @@ pub fn empowered(auras: &crate::auras::Auras, spell: SpellId) -> bool {
 /// of 2026-12-21).
 pub fn empowered_through(auras: &crate::auras::Auras, spell: SpellId, cast_ticks: u32) -> bool {
     auras.iter().any(|aura| {
-        matches!(
-            aura.spell.spell().leaves().get(usize::from(aura.effect)).copied(),
-            Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.covers(spell)
-        ) && (!spent_by(aura, spell) || held_through(aura, cast_ticks))
+        rule_of(aura).is_some_and(|modify| modify.covers(spell))
+            && (!spent_by(aura, spell) || held_through(aura, cast_ticks))
     })
 }
 

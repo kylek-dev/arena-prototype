@@ -167,6 +167,11 @@ const fn yes() -> bool {
     true
 }
 
+/// A default of 100 percent (a `Proc` always fires).
+const fn always() -> u32 {
+    100
+}
+
 /// A default of 1 (a `Summon` raises one unit).
 const fn one() -> u32 {
     1

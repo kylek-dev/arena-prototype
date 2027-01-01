@@ -4,7 +4,7 @@ use crate::arena::Position;
 use crate::auras::Auras;
 use crate::classes::Resource;
 use crate::combat_state::{CastStart, CastStateError, CombatState};
-use crate::conditions::{self, UnitView};
+use crate::conditions::{self, ResourcesView, UnitView};
 use crate::spells::{Spell, SpellId, SpellTarget, SpellType};
 
 // Use your arena's stable unit ID type here.
@@ -663,12 +663,14 @@ fn condition_met(
         health: *caster.health,
         max_health: caster.max_health,
         auras: caster.auras,
+        resources: ResourcesView::Map(caster.resources),
     };
     let target = target.map(|target| UnitView {
         id: target.id,
         health: target.health,
         max_health: target.max_health,
         auras: target.auras,
+        resources: ResourcesView::None,
     });
     conditions::holds(condition, caster, target)
 }

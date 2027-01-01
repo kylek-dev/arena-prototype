@@ -166,6 +166,15 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
             own: *own,
         },
         ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
+        ConditionData::CasterResource {
+            resource,
+            at_least,
+            at_most,
+        } => SpellCondition::CasterResource {
+            resource: Resource::from_name(resource).expect("validated resource name"),
+            at_least: *at_least,
+            at_most: at_most.unwrap_or(u32::MAX),
+        },
         ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
         ConditionData::TargetSlowedOrRooted => SpellCondition::TargetSlowedOrRooted,
@@ -619,6 +628,39 @@ pub(super) fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
         .collect()
 }
 
+/// The rules' splash from validated data.
+fn splash_from_data(splash: data::SplashData) -> crate::procs::Splash {
+    crate::procs::Splash {
+        radius_mm: splash.radius_mm,
+        max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
+        percent: splash.percent,
+    }
+}
+
+/// A choice's entries from validated data (`each`), each a rule of its one
+/// ability.
+fn changes_from_data(
+    data: &'static CombatData,
+    each: &[data::AbilityChangeData],
+    consume: bool,
+) -> Vec<crate::procs::Modify> {
+    each.iter()
+        .map(|change| crate::procs::Modify {
+            instant: change.instant,
+            amount_percent: change.amount_percent,
+            cost_percent: change.cost_percent,
+            no_cooldown: change.no_cooldown,
+            no_conditions: change.no_conditions,
+            splash: change.splash.map(splash_from_data),
+            consume,
+            ..crate::procs::Modify::of(vec![
+                data.spell_id(&change.ability)
+                    .expect("validated ability id"),
+            ])
+        })
+        .collect()
+}
+
 fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
     use crate::data::ticks;
     let scale = |scale: &Option<ScaleData>| {
@@ -979,6 +1021,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             ref while_aura,
             ref unless_aura,
             cooldown_ms,
+            chance_percent,
             once_per_unit,
             ref effects,
             ..
@@ -998,6 +1041,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     while_aura: while_aura.as_ref().map(spell),
                     unless_aura: unless_aura.as_ref().map(spell),
                     cooldown_ticks: cooldown_ms.map_or(0, ticks),
+                    chance_percent: chance_percent.min(100) as u8,
                     once_per_unit,
                     effects: effects
                         .iter()
@@ -1019,6 +1063,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             ref pay_health_in,
             spread,
             consume,
+            ref each,
             ..
         } => {
             // Tags name every ability carrying one (ADR 0114).
@@ -1037,21 +1082,19 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     named.push(spell);
                 }
             }
+            let each = changes_from_data(data, each, consume);
+            named.extend(each.iter().flat_map(|entry| &entry.abilities));
             SpellEffect::ModifyAbilities {
                 duration_ticks: ticks(duration_ms),
                 modify: crate::procs::Modify {
                     abilities: named,
-                    all: abilities.is_empty() && tags.is_empty(),
+                    all: abilities.is_empty() && tags.is_empty() && each.is_empty(),
                     resource: resource.as_deref().and_then(Resource::from_name),
                     instant,
                     amount_percent,
                     cost_percent,
                     cooldown_ticks: cooldown_ms.map(ticks),
-                    splash: splash.map(|splash| crate::procs::Splash {
-                        radius_mm: splash.radius_mm,
-                        max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
-                        percent: splash.percent,
-                    }),
+                    splash: splash.map(splash_from_data),
                     pay_health_in: pay_health_in.as_ref().and_then(|pay| {
                         Resource::from_name(&pay.resource)
                             .map(|resource| (resource, pay.per_percent))
@@ -1059,6 +1102,9 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     spread_every_ticks: spread.and_then(|spread| spread.every_ms).map(ticks),
                     spread_radius_mm: spread.and_then(|spread| spread.radius_mm),
                     consume,
+                    no_cooldown: false,
+                    no_conditions: false,
+                    each,
                 },
             }
         }

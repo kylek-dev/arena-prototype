@@ -11,6 +11,7 @@ Implemented in slice 1.1 ([ADR 0098](../decisions/0098-diminishing-returns-condi
 | `TargetHasAura` | `ability`, `own` (default `false`) | The target bears an aura of the ability; with `own = true`, one the caster cast |
 | `TargetLacksAura` | `ability`, `own` (default `false`) | It bears none |
 | `CasterHasAura` | `ability` | The caster bears an aura of the ability |
+| `CasterResource` | `resource` (of the class), `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster holds that much of it. As a cast gate it is a minimum the cast does not spend; in an effect it reads what was held before the cast paid |
 | `TargetStunned` | — | The target is stunned |
 | `TargetLostControl` | — | The target is stunned, incapacitated or feared |
 | `TargetSlowedOrRooted` | — | The target is rooted or slowed (a negative movement speed aura; a stealth's own slower walk is none). Chainsweep's larger Zeal |

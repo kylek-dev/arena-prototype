@@ -88,6 +88,17 @@ pub(super) fn condition(condition: &ConditionData) -> String {
         ConditionData::CasterHasAura { ability } => {
             format!("{{ type: \"CasterHasAura\", ability: {} }}", quote(ability))
         }
+        ConditionData::CasterResource {
+            resource,
+            at_least,
+            at_most,
+        } => {
+            let most = at_most.map_or(String::new(), |most| format!(", atMost: {most}"));
+            format!(
+                "{{ type: \"CasterResource\", resource: {}, atLeast: {at_least}{most} }}",
+                quote(resource)
+            )
+        }
         ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
         ConditionData::TargetSlowedOrRooted => "{ type: \"TargetSlowedOrRooted\" }".to_owned(),
@@ -204,6 +215,41 @@ fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
         arena_sim::forced::Standing::Facing => "",
         arena_sim::forced::Standing::Backward => ", standing: \"Backward\"",
     }
+}
+
+/// What a buff gives each ability it names by itself (ADR 0231).
+fn changes(each: &[arena_sim::data::AbilityChangeData]) -> String {
+    let rows: Vec<_> = each
+        .iter()
+        .map(|change| {
+            let mut row = format!("{{ ability: {}", quote(&change.ability));
+            if change.instant {
+                row.push_str(", instant: true");
+            }
+            if change.amount_percent != 0 {
+                let _ = write!(row, ", amountPercent: {}", change.amount_percent);
+            }
+            if change.cost_percent != 0 {
+                let _ = write!(row, ", costPercent: {}", change.cost_percent);
+            }
+            if change.no_cooldown {
+                row.push_str(", noCooldown: true");
+            }
+            if change.no_conditions {
+                row.push_str(", noConditions: true");
+            }
+            if let Some(splash) = change.splash {
+                let _ = write!(
+                    row,
+                    ", splash: {{ radiusMm: {}, maxTargets: {}, percent: {} }}",
+                    splash.radius_mm, splash.max_targets, splash.percent
+                );
+            }
+            row.push_str(" }");
+            row
+        })
+        .collect();
+    format!("[{}]", rows.join(", "))
 }
 
 /// When damage breaks a control (ADR 0118), as the tooltip reads it, with
@@ -491,6 +537,7 @@ fn effect_fields(effect: &EffectData) -> String {
             ref while_aura,
             ref unless_aura,
             cooldown_ms,
+            chance_percent,
             once_per_unit,
             ref effects,
             ..
@@ -529,6 +576,9 @@ fn effect_fields(effect: &EffectData) -> String {
             if let Some(ms) = cooldown_ms {
                 let _ = write!(out, ", cooldownMs: {ms}");
             }
+            if chance_percent < 100 {
+                let _ = write!(out, ", chancePercent: {chance_percent}");
+            }
             if once_per_unit {
                 out.push_str(", oncePerUnit: true");
             }
@@ -548,6 +598,7 @@ fn effect_fields(effect: &EffectData) -> String {
             splash,
             ref pay_health_in,
             spread,
+            ref each,
             ..
         } => {
             let mut out = format!("{{ type: \"ModifyAbilities\", durationMs: {duration_ms}");
@@ -597,6 +648,9 @@ fn effect_fields(effect: &EffectData) -> String {
                     parts.push(format!("radiusMm: {mm}"));
                 }
                 let _ = write!(out, ", spread: {{ {} }}", parts.join(", "));
+            }
+            if !each.is_empty() {
+                let _ = write!(out, ", each: {}", changes(each));
             }
             out.push_str(" }");
             out

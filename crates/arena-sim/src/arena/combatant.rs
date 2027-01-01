@@ -353,6 +353,10 @@ impl Combatant {
     /// charge is back; it waits only while none is left.
     pub fn cooldown_remaining(&self, spell: SpellId) -> u32 {
         let debt = self.cooldowns[spell.index()];
+        // A buff that lets it go without its cooldown leaves it ready.
+        if debt == 0 || crate::procs::skips_cooldown(&self.auras, spell, 0) {
+            return 0;
+        }
         let def = spell.spell();
         match def.charges {
             0 => debt,

@@ -547,6 +547,17 @@ pub enum ConditionData {
     },
     /// The caster bears an aura of `ability`.
     CasterHasAura { ability: String },
+    /// The caster holds at least `at_least` (default 0) and at most
+    /// `at_most` (default no limit) of `resource` of its class. As a cast
+    /// gate it is a minimum the cast does not spend; in an effect it reads
+    /// what was held before this cast paid.
+    CasterResource {
+        resource: String,
+        #[serde(default)]
+        at_least: u32,
+        #[serde(default)]
+        at_most: Option<u32>,
+    },
     /// The target is stunned.
     TargetStunned,
     /// The target has lost control (stunned, incapacitated or feared).

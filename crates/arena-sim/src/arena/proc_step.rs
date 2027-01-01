@@ -406,6 +406,22 @@ pub(super) fn fire_procs(
             let Some(to) = recipient(rule, what, before, incoming) else {
                 continue;
             };
+            // A roll lost leaves its internal cooldown unspent too.
+            if rule.chance_percent < 100
+                && before.rolls.percent(
+                    caster,
+                    if what.other == caster {
+                        bearer
+                    } else {
+                        what.other
+                    },
+                    spell,
+                    leaf,
+                    super::rolls::PROC_SALT,
+                ) >= rule.chance_percent
+            {
+                continue;
+            }
             // The marks first: a proc that cannot remember them does not
             // fire.
             let mut marks = Vec::new();

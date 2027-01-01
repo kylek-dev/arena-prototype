@@ -566,7 +566,12 @@ impl Arena {
                     after_cast(
                         &mut self.fighters[actor],
                         &prepared.spell,
-                        combat.cooldown_remaining(active.spell),
+                        (!crate::procs::skips_cooldown(
+                            &caster_auras,
+                            active.spell,
+                            active.total_ticks,
+                        ))
+                        .then(|| combat.cooldown_remaining(active.spell)),
                         at_enemy,
                         None,
                     );
@@ -1011,6 +1016,10 @@ impl Arena {
                     by: None,
                 });
             }
+            // What its cooldown came out at, unless a buff lets it go
+            // without one.
+            let fresh = (!crate::procs::skips_cooldown(&caster_auras, spell, 0))
+                .then(|| combat.cooldown_remaining(spell));
             match tried {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
@@ -1045,7 +1054,7 @@ impl Arena {
                         after_cast(
                             fighter,
                             &def,
-                            combat.cooldown_remaining(spell),
+                            fresh,
                             pending_target.filter(|_| at_enemy),
                             None,
                         );
@@ -1134,7 +1143,7 @@ impl Arena {
                     after_cast(
                         fighter,
                         &def,
-                        combat.cooldown_remaining(spell),
+                        fresh,
                         prepared.target_id.filter(|_| at_enemy),
                         free,
                     );

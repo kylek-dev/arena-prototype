@@ -53,3 +53,68 @@ fn renewals_load_and_bad_ones_are_rejected() {
         "can be renewed",
     );
 }
+
+#[test]
+fn choices_load_and_bad_ones_are_rejected() {
+    let choice = |each: &str, more: &str| {
+        self_ability(
+            &format!(
+                r#"[{{ type = "ModifyAbilities", duration_ms = 8_000{more}, each = [{each}] }}]"#
+            ),
+            "",
+        )
+    };
+    let free = r#"{ ability = "blight", cost_percent = -100 }"#;
+    with_ability(&choice(free, ", consume = true")).expect("a choice loads");
+    refused(&choice(&format!("{free}, {free}"), ""), "named twice");
+    refused(&choice(r#"{ ability = "blight" }"#, ""), "changes nothing");
+    refused(
+        &choice(r#"{ ability = "nothing", instant = true }"#, ""),
+        "names `nothing`",
+    );
+    refused(
+        &choice(free, ", instant = true"),
+        "names every ability and change itself",
+    );
+    refused(
+        &choice(r#"{ ability = "blight", cost_percent = -101 }"#, ""),
+        "`cost_percent` must be -100 to 100",
+    );
+    // A proc's chance.
+    let proc = |on: &str, chance: u32| {
+        self_ability(
+            &format!(
+                r#"[{{ type = "Proc", duration_ms = 8_000, on = "{on}", chance_percent = {chance}, effects = [{{ type = "GainResource", resource = "Mana", amount = 1 }}] }}]"#
+            ),
+            "",
+        )
+    };
+    with_ability(&proc("OnDamageDealt", 15)).expect("a chance loads");
+    refused(
+        &proc("OnDamageDealt", 0),
+        "`chance_percent` is 0, must be 1 to 100",
+    );
+    refused(&proc("OnExpire", 50), "`OnExpire` always fires");
+}
+
+#[test]
+fn a_resource_condition_names_one_of_its_class() {
+    let gated =
+        |condition: &str| enemy_ability(AREA_DAMAGE, &format!("conditions = [{condition}]\n"));
+    with_ability(&gated(
+        r#"{ type = "CasterResource", resource = "Mana", at_least = 60 }"#,
+    ))
+    .expect("a minimum loads");
+    refused(
+        &gated(r#"{ type = "CasterResource", resource = "Souls", at_least = 1 }"#),
+        "is not a resource of the ability's class",
+    );
+    refused(
+        &gated(r#"{ type = "CasterResource", resource = "Mana" }"#),
+        "`at_least` is 0",
+    );
+    refused(
+        &gated(r#"{ type = "CasterResource", resource = "Mana", at_least = 5, at_most = 4 }"#),
+        "`at_most` is 4",
+    );
+}

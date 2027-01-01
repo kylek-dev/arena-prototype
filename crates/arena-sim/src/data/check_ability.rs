@@ -255,6 +255,32 @@ pub(super) fn validate_ability(
             ));
         }
     }
+    // A condition on a resource reads one of the caster's class.
+    let mut named = Vec::new();
+    for condition in ability
+        .conditions
+        .iter()
+        .chain(ability.area.iter().flat_map(|area| &area.filters))
+        .chain(
+            ability
+                .effects
+                .iter()
+                .chain(ability.completion_effects())
+                .filter_map(|effect| match effect {
+                    EffectData::Conditional { condition, .. } => Some(condition),
+                    _ => None,
+                }),
+        )
+    {
+        condition_resources(condition, &mut named);
+    }
+    for resource in named {
+        if !holds_resource(class, resource) {
+            errors.push(format!(
+                "{at}: a `CasterResource` condition names `{resource}`, which is not a resource of the ability's class"
+            ));
+        }
+    }
     match &ability.area {
         Some(area) => validate_area(ability, area, rules, &at, errors),
         None if ability.target_type == TargetType::Ground => errors.push(format!(

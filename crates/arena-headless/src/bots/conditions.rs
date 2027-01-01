@@ -171,6 +171,7 @@ pub(super) fn unit_view(index: usize, fighter: &Combatant) -> UnitView<'_> {
         health: fighter.health,
         max_health: fighter.max_health(),
         auras: &fighter.auras,
+        resources: arena_sim::conditions::ResourcesView::Fighter(fighter),
     }
 }
 

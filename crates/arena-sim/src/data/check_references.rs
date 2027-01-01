@@ -265,10 +265,14 @@ pub(super) fn validate_references(
                         tags,
                         cooldown_ms,
                         spread,
+                        each,
                         ..
                     } => {
                         for id in abilities {
                             exists(id, "abilities", errors);
+                        }
+                        for change in each {
+                            exists(&change.ability, "each", errors);
                         }
                         let mut every = classes
                             .iter()

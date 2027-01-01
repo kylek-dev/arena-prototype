@@ -68,7 +68,6 @@ fn held(arena: &Arena, actor: usize, resource: Resource) -> u32 {
     arena.fighters[actor].resource(resource)
 }
 
-#[allow(dead_code)]
 fn set(arena: &mut Arena, actor: usize, resource: Resource, value: u32) {
     let slot = arena.fighters[actor].class_kit().slot(resource).unwrap();
     arena.fighters[actor].resources.as_mut_slice()[slot] = value;
@@ -160,4 +159,138 @@ fn only_the_casters_own_aura_renews_and_a_refused_recast_gives_nothing() {
     cast(&mut arena, 0, "test_wither", 1);
     assert!(aura(&arena, 1, "test_wither", 0).is_none_or(|held| held.remaining_ticks <= before));
     assert_eq!(held(&arena, 0, Resource::Momentum), 0);
+}
+
+// A proc with a choice.
+
+/// What `key`'s hits on `target` dealt.
+fn dealt(events: &[ArenaEvent], key: &str, target: usize) -> Vec<u32> {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            ArenaEvent::Hit {
+                target: unit,
+                damage,
+                source: Source::Spell(of) | Source::Periodic(of),
+                ..
+            } if of == spell(key) && unit == target => Some(damage),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_choice_changes_each_ability_its_own_way_and_any_one_spends_it() {
+    let mut arena = arena_of(1);
+    // Without it: a cast time, a requirement, a cost.
+    assert!(refusal(&press(&mut arena, 0, "test_omen_brand", 1)).is_some());
+    assert!(refusal(&press(&mut arena, 0, "test_omen_tithe", 1)).is_some());
+    cast(&mut arena, 0, "test_omen_gift", 0);
+    idle(&mut arena, 1);
+    assert!(aura(&arena, 0, "test_omen", 0).is_some());
+
+    // An instant bolt of double damage.
+    let mut bolt = arena.clone();
+    let events = cast(&mut bolt, 0, "test_omen_bolt", 1);
+    assert_eq!(dealt(&events, "test_omen_bolt", 1), [2_000]);
+    assert!(aura(&bolt, 0, "test_omen", 0).is_none(), "spent");
+    cast(&mut bolt, 0, "test_omen_bolt", 1);
+    assert!(bolt.fighters[0].active_cast.is_some(), "a cast again");
+    // The rest of the choice is gone with it.
+    idle(&mut bolt, ticks(2_000) + 2);
+    assert!(refusal(&press(&mut bolt, 0, "test_omen_brand", 1)).is_some());
+
+    // The brand without its requirement, during its own cooldown, which
+    // runs on as it was.
+    let mut brand = arena.clone();
+    brand.fighters[0].cooldowns[spell("test_omen_brand").index()] = 100;
+    let events = press(&mut brand, 0, "test_omen_brand", 1);
+    assert_eq!(dealt(&events, "test_omen_brand", 1), [500]);
+    assert_eq!(
+        brand.fighters[0].cooldowns[spell("test_omen_brand").index()],
+        99
+    );
+    assert!(aura(&brand, 0, "test_omen", 0).is_none());
+    set(&mut brand, 0, Resource::Momentum, 60);
+    assert!(refusal(&press(&mut brand, 0, "test_omen_brand", 1)).is_some());
+
+    // The tithe free.
+    let events = cast(&mut arena, 0, "test_omen_tithe", 1);
+    assert_eq!(dealt(&events, "test_omen_tithe", 1), [1_000]);
+    assert!(aura(&arena, 0, "test_omen", 0).is_none());
+    replays(&arena, 30);
+}
+
+#[test]
+fn a_choices_brand_starts_no_cooldown() {
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_omen_gift", 0);
+    idle(&mut arena, 1);
+    press(&mut arena, 0, "test_omen_brand", 1);
+    assert_eq!(
+        arena.fighters[0].cooldowns[spell("test_omen_brand").index()],
+        0
+    );
+    // So it follows at once by its own rules, which start one.
+    set(&mut arena, 0, Resource::Momentum, 60);
+    assert_eq!(refusal(&press(&mut arena, 0, "test_omen_brand", 1)), None);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 60, "spends none");
+    assert_eq!(
+        arena.fighters[0].cooldowns[spell("test_omen_brand").index()],
+        ticks(8_000) - 1
+    );
+}
+
+#[test]
+fn a_cast_begun_before_the_choice_neither_gains_from_it_nor_spends_it() {
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_omen_bolt", 1);
+    idle(&mut arena, 5);
+    let omen = Aura {
+        spell: spell("test_omen"),
+        effect: 0,
+        caster: 0,
+        remaining_ticks: ticks(8_000),
+        amount: 0,
+    };
+    arena.fighters[0].auras.apply(omen);
+    let events = idle(&mut arena, ticks(2_000));
+    assert_eq!(dealt(&events, "test_omen_bolt", 1), [1_000]);
+    assert!(aura(&arena, 0, "test_omen", 0).is_some());
+}
+
+#[test]
+fn an_effect_reads_the_resource_held_before_its_cast_paid() {
+    let mut arena = arena_of(1);
+    for (held, damage) in [(79, 1_000), (80, 1_500), (100, 1_500)] {
+        set(&mut arena, 0, Resource::Momentum, held);
+        let events = cast(&mut arena, 0, "test_omen_tithe", 1);
+        assert_eq!(dealt(&events, "test_omen_tithe", 1), [damage], "{held}");
+    }
+}
+
+#[test]
+fn a_procs_chance_is_rolled_from_the_match_and_replays() {
+    let given = |seed: u64| {
+        let mut arena = arena_of(1);
+        arena.set_seed(seed);
+        cast(&mut arena, 0, "test_omens", 0);
+        let mut count = 0;
+        for _ in 0..4 {
+            let mut events = cast(&mut arena, 0, "test_wither", 1);
+            events.extend(idle(&mut arena, ticks(12_000) + 2));
+            count += events
+                .iter()
+                .filter(|event| {
+                    matches!(event, ArenaEvent::AuraApplied { spell: of, .. } | ArenaEvent::AuraRefreshed { spell: of, .. } if *of == spell("test_omen"))
+                })
+                .count();
+        }
+        count
+    };
+    let counts: Vec<_> = (1..=8).map(given).collect();
+    assert_eq!(counts, (1..=8).map(given).collect::<Vec<_>>());
+    let all: usize = counts.iter().sum();
+    // 8 matches of 24 pulses, half of them expected.
+    assert!((70..=122).contains(&all), "{counts:?}");
 }
