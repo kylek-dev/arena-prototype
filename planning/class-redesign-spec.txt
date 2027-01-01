@@ -74,17 +74,18 @@ Fear, then incapacitate, then stun, then silence: each lasts its full time. The 
 What each class would have, and what it costs
 Class	Control	The price
 Gladiator	Skull Ringer: stun, 6 seconds	Long cooldown, and you must be in reach
-Nightblade	Hiltfall: stun, 6 seconds. Shroud the Eyes: incapacitate, 8 seconds	The stun uses your black blades, and works only from the Veil or from behind. The incapacitate is a cast, or instant from the Veil
+Nightblade	Hiltfall and Pinned Shadows: stun, 6 seconds each. Shroud the Eyes: incapacitate, 8 seconds	Hiltfall uses your black blades, and works only from the Veil or from behind. Pinned Shadows costs you the Veil. The incapacitate is a cast, or instant from the Veil
 Sunwarden	Anvilfall: stun, 6 seconds	Burns all your Heat, so you give up damage for it
 Riftcaller	Soundless Rift: silence, 5 seconds	Only works close to one of your Tears, and enemies can see those
-Necromancer	Inflict Dread: fear, 8 seconds. Choir of the Unburied: fear on everyone around you, 8 seconds	The first is a long cast. The second is instant, but you must stand among your enemies
+Soultaker	Inflict Dread: fear, 8 seconds. Choir of the Unburied: fear on everyone around you, 8 seconds	The first is a long cast. The second is instant, but you must stand among your enemies
 Plague Doctor	Slumber Phial: incapacitate, 8 seconds	A long cast, and it removes your own diseases from that enemy
 Bloodbinder	Bloodless Swoon: incapacitate, 8 seconds	A long cast, or instant for a fifth of your health
 Tidesinger	Saltmouth: silence, 5 seconds	Ends your rhythm, so your next heals are weaker
+Wildkeeper	Set in Amber: stasis, 5 seconds	A cast that can be interrupted, and nobody can hurt them while it lasts
 Wildkeeper	Spirit hound: knockdown, 6 seconds	Everyone sees the hound running for about a second, so you can get behind cover
 Trades that should feel great
 Nightblade: use the Veil in the middle of a fight, not to escape but to get an instant incapacitate.
-Necromancer: use Sealed Phylactery, your defensive, so nobody can interrupt your fear.
+Soultaker: use Sealed Phylactery, your defensive, so nobody can interrupt your fear.
 Riftcaller: step through a Tear into danger to get close enough for the silence.
 Bloodbinder: pay a fifth of your health to make the incapacitate instant.
 Anyone: spend Break Free to land your own control, not only to survive.
@@ -127,7 +128,7 @@ New ways for spells to change the fight
 Chosen: A, B, C and D. They're the ones in the arena at the top. E and G would come along with their classes. The rest wait.
 
 ABone wall
-Necromancer
+Soultaker
 
 A wall rises across a gap. It blocks walking and sight for both teams. Use it to cut a healer off, or to save yourself. Answer: walk around, or break it with damage.
 
@@ -249,7 +250,7 @@ Keeps or gains
 Score the Air, Seam Collapse, Stepthrough, Misplace, Unthread, Soundless Rift. New: Window
 Loses
 Stun, incapacitate, knockback, plain damage button
-Necromancer
+Soultaker
 Long fights and fear
 
 Your curses tear Souls out of enemies over time, and the Souls circle you where everyone can see them. No button fills them, and you use them one at a time. Two stances decide what they do. In Boneplate each Soul protects you. In Coldstare each Soul is ammunition. Built on Skide's design, without the pets.
@@ -297,7 +298,7 @@ Crimson Font, Blood bar, stun, interrupt
 Tidesinger
 Rhythm and movement
 
-Water spells and song spells take turns. Each time you switch, the next one is stronger. Repeating yourself or being silenced breaks the flow.
+Water spells and song spells take turns. Each time you switch, the tide rises and your heals get stronger. Repeating yourself or being silenced breaks the flow.
 
 When it's going well
 Free to cast: Mounting Swell between songs.
@@ -323,7 +324,7 @@ Switch targets quickly. The new target has no grown seeds.
 Keeps or gains
 Seedbloom, Lichen Mantle, Heaving Roots without the knockback. New: Hedge, and a spirit hound that leaps out, knocks someone down and is gone. Dispel twist: the ally can't be hit by a new harmful magic effect for 2 seconds
 Loses
-Permanent hound, Pack Oath, Sheltering Canopy, interrupt, incapacitate
+Permanent hound, Pack Oath, Sheltering Canopy, interrupt
 
 ===== grow =====
 Growing stronger by playing well
@@ -345,7 +346,7 @@ Gladiator
 What you do
 Use different attacks. The crowd goes wild after five attacks in a row with no repeat
 What you get
-While the crowd roars, your swings also hit a second enemy, and crowd control on you ends a third sooner
+While the crowd roars, your swings also hit a second enemy, crowd control on you ends a third sooner, and Crowd-Pleaser hits half again as hard
 How you lose it
 The crowd goes quiet when you repeat an attack or hit nobody for 8 seconds
 How enemies break it
@@ -361,7 +362,7 @@ Reach 100 Heat and the hammer cracks: you lose two
 How enemies break it
 Hit them while they're hot and using Slagskin. Your hits push them toward 100
 The Dirge
-Necromancer
+Soultaker
 What you do
 Keep Soulwither on someone without a gap. Every 12 seconds a new voice joins in, up to five
 What you get
@@ -385,7 +386,7 @@ Plague Doctor
 What you do
 Keep both diseases on the same enemy. After 15 and 30 seconds they turn into a stronger strain
 What you get
-First they spread by themselves to someone close. Then they also slow. The strain stays on that enemy
+First they do 15% more damage and spread by themselves to someone close. Then it's 30%, and they also slow. The strain stays on that enemy
 How you lose it
 You start over on that enemy if they have neither disease for 10 seconds
 How enemies break it
@@ -405,7 +406,7 @@ Tidesinger
 What you do
 Switch between water spells and songs. Each switch raises the tide, up to seven
 What you get
-At full tide every heal also flows to a second ally
+Each step makes your heals 3% stronger. At full tide, 40% of every heal also flows to a second ally
 How you lose it
 Repeating the same kind drops it by three. Being silenced empties it
 How enemies break it
@@ -415,17 +416,209 @@ Wildkeeper
 What you do
 Have three fully grown seeds on your team at the same time
 What you get
-While all three stand, harvesting one leaves it half grown instead of gone
+While all three stand, they heal 50% more, and harvesting one leaves it half grown instead of gone
 How you lose it
 Drop below three grown seeds
 How enemies break it
 Force an early harvest by switching targets
 
 ===== lists =====
-Full spell lists: Bloodbinder, Nightblade, Necromancer and Sunwarden
+Full spell lists: all nine classes
 
-The Nightblade, Necromancer and Sunwarden lists are approved. The Bloodbinder list is new, with a stronger Vein Hook. Every number is a first guess, against 30,000 health. "Look" says whether the spell can keep the effects and sounds you already approved.
+All nine lists are approved. Two spells were added at your wish and are new to you: Set in Amber for the Wildkeeper and Pinned Shadows for the Nightblade. The Nightblade and the Gladiator are being built now, and the Soultaker and Sunwarden are already in the game with some numbers changed since. Every number here is a first guess, against 30,000 health. "Look" says whether the spell can keep the effects and sounds you already approved. The Wildkeeper, the Plague Doctor and the Bloodbinder don't have their final effects and sounds yet, so for those three "Kept" only means the spell stays.
 
+Wildkeeper: 17 spells, was 21
+
+Your seeds are the resource. Life Essence is gone and nothing costs anything. You can have three seeds out, and up to two of them on the same ally, you included. A seed is small at first, half grown after 6 seconds and fully grown after 12. The bigger it is, the more it heals, and the more you get for harvesting it.
+
+Full Bloom. While all three seeds are fully grown, they heal 50% more, and the next one you harvest stays half grown instead of being gone.
+
+Spell	What it does	Cast and wait	Look
+Seedbloom	Plants a seed on an ally for 24 seconds. It heals 100 a second, 200 half grown, and 400 fully grown	Instant	Kept, now it grows
+Windfall	Harvests the biggest seed on an ally. Heals them for 1,000, for 3,500 if it's half grown, or 7,500 if it's fully grown	Instant, 6 seconds	New
+Heartwood Mend	Heals an ally for 2,800. Their smallest seed grows by 4 seconds	2-second cast	Kept
+Sap Draught	Heals you or an ally for 1,500, and 2,000 more for each fully grown seed on them	Instant, 12 seconds	Kept, now for allies too
+Lichen Mantle	Absorbs 4,500 damage on an ally for 10 seconds. Used up completely, it makes all their seeds grow by 4 seconds	Instant, 30 seconds	Kept
+Early Spring	All your seeds are fully grown at once	Instant, 2 minutes	New
+Draw Out the Venom	The dispel. Removes all Magic effects from you or an ally, stuns and fears too. For 2 seconds no new harmful Magic effect can land on them	Instant, 10 seconds	Kept, now for Magic
+Stand Over	A spirit hound leaps to an ally and stands over them for 6 seconds. It takes 40% of the damage meant for them, then it's gone	Instant, 90 seconds	Kept, now a spirit
+Briarcut	1,900 damage. Your smallest seed grows by 2 seconds	1.5-second cast	Kept
+Gnawing Brambles	3,600 damage over 12 seconds	Instant	Kept
+Bowl Over	A spirit hound runs at an enemy and knocks them down for 6 seconds. Everyone sees it coming for about a second, and a pillar or a wall stops it	Instant, 1 minute	Kept, now a spirit
+Set in Amber	Sap closes over an enemy and sets hard for 5 seconds. They can't move or act, and nothing can touch them: no damage, no healing, no dispel. Counts as a fear when controls are chained. Break Free gets them out	1.7-second cast	New
+Heaving Roots	Roots all enemies within 6 meters of you for 6 seconds	Instant, 45 seconds	Kept, without the throw
+Hedge	A thick hedge, up to 8 meters long, for 6 seconds. Nobody can see or target through it. Anyone can push through it, slowly	Instant, 45 seconds	New
+Loping Stride	Frees you from roots and slows. For 4 seconds you run 40% faster and can't be slowed or rooted	Instant, 1 minute	Kept
+Mossguard	8 seconds: 30% less damage taken. Works while you're stunned	Instant, 90 seconds	Kept
+Sink to the Roots	For 4 seconds you're in the ground. Nothing can touch you, and you can't act. Your seeds keep growing	Instant, 3 minutes	Kept
+What you're thinking about
+Keep up: three seeds. Each lasts 24 seconds. Plant it again in its last 3 seconds and it keeps its size. If it runs out, you start from a small one.
+Keep up: Gnawing Brambles. Renew it in its last 3 seconds and your smallest seed grows by 4 seconds at once.
+Harvest now or wait? Harvesting a small seed gives 1,000, a grown one 7,500. In Full Bloom you lose only half of it. Sometimes someone is dying and you can't wait.
+Where the seeds are. Two on the one they attack, or spread out in case they switch? You have to guess 12 seconds ahead.
+Heal or attack. Heartwood Mend and Briarcut both make a seed grow. If your team is healthy, attack, and the seeds still get bigger.
+Sap Rising (proc). Each time a fully grown seed heals, there's a 6% chance the sap rises. You have 8 seconds to use it on one of three things: a Heartwood Mend that's instant and heals double, a Windfall that leaves the seed as it is, or a Briarcut that's instant and hits for double. You pick.
+How it plays
+Opening: plant all three seeds before the fight, then Gnawing Brambles and Briarcut while they grow.
+Free to cast: Heartwood Mend on someone with a seed that's still growing. Harvest once all three are grown.
+Under pressure: Seedbloom, Windfall, Sap Draught and Lichen Mantle are instant. Running, you live off what you planted earlier.
+They attack you: root them with Heaving Roots and walk away, or put a Hedge between you. Bowl Over stops one of them for 6 seconds, but they see the hound coming.
+Set in Amber. Put their healer in it and finish the partner, or put the one who is bursting in it and the burst runs out. Their own buffs and your team's diseases keep running out meanwhile. Never use it on the one you're killing: you'd be saving them.
+The Hedge. A dying ally behind it can't be targeted by casters. Anyone can push through, slowly, and it hides enemies just as well.
+The big moment: Early Spring. All three seeds are fully grown at once, so you go straight into Full Bloom.
+How to beat it: switch targets. The new one has no seeds, and the keeper has to harvest too early. Dispelling a seed removes it. Interrupt Set in Amber. They can't interrupt you.
+Gone: Life Essence, the permanent hound and everything that needed it (Send the Hound, Trade Ground, Gnaw Away), Sharp Bark (interrupt), Drowsing Pollen (incapacitate), Bristling Howl (group fear), Pack Oath and Sheltering Canopy. Heaving Roots no longer throws anyone.
+Tidesinger: 16 spells, was 22
+
+The tide is the bar. Cadence is gone and nothing costs anything. Almost every spell is either water or a song. Each time you switch between them the tide rises one step, up to seven. Each step makes your heals 3% stronger.
+
+Full tide. At seven steps, 40% of every heal also flows to a second ally nearby. Use the same kind twice in a row and the tide drops three steps. If you're silenced, it's empty.
+
+Spell	What it does	Cast and wait	Look
+Lilting Rill	Song. Heals an ally for 4,200 over 9 seconds. Two allies can have it at once	Instant	Kept
+Mounting Swell	Water. Heals an ally for 3,800	2-second cast	Kept
+Freshet	Water. Heals you or an ally for 3,500	Instant, 8 seconds	Kept, now for allies too
+Refrain	Song. Repeats 40% of your last water heal on everyone with Lilting Rill	Instant, 15 seconds	New
+Breakwater Veil	Water. Absorbs 5,000 damage on an ally for 8 seconds. Used up completely, it makes them run 30% faster for 3 seconds	Instant, 30 seconds	Kept
+Drawn Ashore	Water. Heals an ally for 6,000 and carries them up to 10 meters toward you	Instant, 1 minute	Kept
+Floodtide Canticle	Song. You sing for 6 seconds. Every second, up to three allies within 12 meters of you heal for 1,000	6 seconds of singing, 2.5 minutes	Kept
+Clearwater Rinse	Song. The dispel. Removes all Magic effects from you or an ally, stuns and fears too. Then it flows on and does the same for a second ally within 8 meters	Instant, 10 seconds	Kept
+Saltlash	Water. 1,000 damage. The target is 30% slower for 2 seconds	Instant	Kept
+Drowned Note	Song. Interrupts a cast	Instant, 24 seconds	Kept
+Saltmouth	Water. Silences an enemy for 5 seconds. Empties your tide	Instant, 45 seconds	Kept
+Spindrift Ring	Water. Pushes the two closest enemies 8 meters away. After that nobody can move them again for 15 seconds	Instant, 45 seconds	Kept
+Wavecrest Glide	A wave carries you 12 meters. Doesn't change the tide	Instant, 20 seconds	Kept
+Flowing Stride	Frees you from roots and slows. You run 40% faster for 4 seconds. Doesn't change the tide	Instant, 1 minute	Kept
+Nacre Mantle	You or an ally takes 30% less damage for 8 seconds. Doesn't change the tide	Instant, 1 minute	Kept, now for allies too
+Sink Beneath	For 4 seconds nothing can touch you, but you can't cast and you move slowly. Your tide stays	Instant, 3 minutes	Kept
+What you're thinking about
+Keep up: Lilting Rill on two allies. Renew it in its last 3 seconds and it heals 900 right away. Renew it earlier and the tide doesn't rise, so you can't just press it to keep switching.
+Keep up: the tide. You have plenty of water, but few songs. Plan which song comes next before you need it.
+What Refrain repeats. It repeats your last water heal on everyone with Lilting Rill. After Drawn Ashore that's a lot, after Freshet a little less.
+A useful song, or just a song. Drowned Note and Clearwater Rinse are songs too. Spend one only to keep the tide up, and it's missing when they cast a fear.
+Call and Response (proc). Each time Lilting Rill heals, there's a 10% chance someone answers. You have 8 seconds to use it on one of three things: a Mounting Swell that's instant and heals double, a Clearwater Rinse with no wait, or a Saltlash for 3,000 damage. Heal, free or hurt: you pick.
+How it plays
+Opening: Lilting Rill, Saltlash, Lilting Rill, Saltlash. The tide rises before anyone is hurt.
+Free to cast: Mounting Swell between songs. At full tide, start Floodtide Canticle.
+Under pressure: Lilting Rill, Freshet, Refrain and Breakwater Veil are all instant. You can run and keep the tide up, but you heal less.
+They attack you: Spindrift Ring pushes them off, then Wavecrest Glide. Nacre Mantle and Sink Beneath are for the bad moments.
+The silence has a price. Saltmouth silences an enemy for 5 seconds and empties your whole tide. Use it to win, not to get by.
+You're the only healer with an interrupt.
+How to beat it: silence them at full tide, or switch targets so their songs run out. They have no stun.
+Gone: Cadence, Sunken Bell (stun), Shoalsleep Air (incapacitate), Brimwater and Clearing Refrain (both healed or cleansed a place on the ground), Dragging Eddy, Rolling Breaker, and Hollow of the Wave, which is now part of Nacre Mantle.
+Plague Doctor: 14 spells, was 21
+
+No bar at all. Mana and Toxicity are gone. Sick enemies are your resource: each disease you have out there makes your Bile Needle hit harder and your Theriac heal more, up to six diseases.
+
+Two diseases. Sallow Fever does more damage. Wasting Ague cuts healing. A healer's dispel takes only one of them at a time, so there's usually something left to work with.
+
+Spell	What it does	Cast and wait	Look
+Toxic Dart	Gives Sallow Fever: 7,000 damage over 14 seconds	Instant	Kept
+Wasting Ague	5,000 damage over 14 seconds, and the target receives 30% less healing	Instant	Kept
+Bile Needle	1,400 damage, and 200 more for each disease you have on enemies, up to 2,600	1.6-second cast	Kept
+Caustic Rupture	1,500 damage, and all the damage Sallow Fever had left, at once. Uses up the Fever. Other enemies within 8 meters catch a Fever	1.8-second cast, 12 seconds	Kept
+Fume Flask	A cloud for 8 seconds. Enemies inside take 600 damage a second and catch Sallow Fever	Instant, 30 seconds	Kept
+Pass It On	Use it on a new enemy. They catch a copy of the diseases on your sickest enemy within 15 meters, with the strain those have reached. The first enemy keeps theirs	Instant, 30 seconds	New
+Great Miasma	12 seconds: sick air rolls off everyone you infected. Your diseases jump to every enemy within 8 meters of a sick one, and none of them run out	Instant, 2 minutes	Kept, new name and no bell
+Slumber Phial	Incapacitates for 8 seconds. Any damage ends it. Removes your own diseases from that enemy	1.7-second cast	Kept
+Numbroot Dart	600 damage. The target is 50% slower for 6 seconds	Instant, 12 seconds	Kept
+Quarantine Shroud	Shrouds an ally for 8 seconds. Each enemy who hits them deals 20% less damage for 4 seconds	Instant, 45 seconds	Kept
+Theriac	Heals you for 1,500, and 500 more for each disease you have on enemies, up to 4,500	1.5-second cast, 15 seconds	Kept
+Waxed Coat	Absorbs 4,500 damage on you for 10 seconds	Instant, 1 minute	Kept
+Quicksilver Tonic	Frees you from roots and slows. For 4 seconds you run 30% faster and can't be slowed or rooted	Instant, 1 minute	Kept
+Mithridate	Removes all damage over time from you. For 8 seconds you take half damage	Instant, 3 minutes	Kept
+What you're thinking about
+Keep up: Sallow Fever. Renew it in its last 3 seconds and it hurts for 900 right away.
+Keep up: Wasting Ague. Renew it in its last 3 seconds and it jumps at once to an enemy within 8 meters.
+Keep up: the strain. Keep both diseases on the same enemy. After 15 seconds they become a stronger strain: 15% more damage, and they spread by themselves to enemies within 5 meters. After 30 seconds it's 30% more, and they also slow by 20%. Diseases that spread by themselves do half damage. If the enemy has neither disease for 10 seconds, you start over.
+Burst it or let it run. Caustic Rupture uses up the Fever and does all its remaining damage at once. It hits hardest on a fresh Fever, but then you have to infect them again.
+Who gets your old strain. It took you 30 seconds to grow. Pass It On copies it to someone else, so you can switch targets without starting over. Use it too early and you copy something weak.
+Fever Break (proc). Each time a Fever you gave someone yourself hurts them, there's a 12% chance it breaks. You have 8 seconds to use it on one of three things: an instant Caustic Rupture that leaves the Fever in place, an instant Theriac that heals double, or a Quarantine Shroud with no wait. Kill, heal or protect: you pick.
+How it plays
+Opening: both diseases on your target, then on a second enemy. Bile Needle in between.
+Free to cast: Bile Needle, and Caustic Rupture right after you renew the Fever.
+Under pressure: both diseases, Fume Flask and Numbroot Dart are instant. Running the whole time, you still do about 60% of your damage.
+They attack you: Numbroot Dart, Quicksilver Tonic and Waxed Coat, or incapacitate the one chasing you. You have no stun and no leap, so a good team will get to you.
+Slumber Phial or damage. It takes your diseases off that enemy so they don't wake up. Use it on the one you aren't killing.
+The big moment: Great Miasma. For 12 seconds everything spreads, and nothing runs out. It's best when they stand together, and weak against one enemy alone.
+How to beat it: stand apart, dispel both diseases, and attack the doctor. They're slow to kill anyone.
+Gone: Mana and Toxicity, Rigor Dart (stun), Throat Needle (interrupt), Choke Spores (group silence), Resin Bloom (root), Mercy Dose, Censer Vault (leap), Lye Wash and Purging Salts. Great Miasma no longer raises your damage.
+Riftcaller: 16 spells, was 22
+
+Three Tears instead of a bar. Each Tear is either ready or open. An open one hangs in the air for 20 seconds, and both teams see it. When it closes, it's ready again after 12 seconds. Nothing else costs anything.
+
+Where they hang is what matters. Your bolts bounce back out of them, your fire pours from them, your silence only works beside them, and you can step through them. Every one of them also shows the enemy what you're planning.
+
+Spell	What it does	Cast and wait	Look
+Score the Air	Opens one of your Tears at a point up to 30 meters away. 800 damage to enemies right beside it	Instant, uses a ready Tear	Kept
+Rift Bolt	2,000 damage. If a Tear is behind the target, the bolt comes back out of it for another 2,200. If you can't see the target but a Tear can, it comes out of that Tear for 1,200	1.5-second cast	Kept, with a way back
+Sundering Lance	Hold it to charge. 3,000 damage at once, up to 6,500 after 2 seconds. Fully charged, the target also receives 30% less healing for 8 seconds	Up to 2 seconds, 10 seconds wait	Kept, now charged
+Seam Collapse	The Tear closest to your target collapses after a moment. Everyone beside it takes 2,000 damage, up to 6,000 if it's been open for 12 seconds	Instant, 8 seconds, closes the Tear	Kept, without the pull
+Ashfall Breach	Fire pours out of one open Tear for 6 seconds. 1,000 damage a second to enemies beside it. The Tear stays open	Instant, 30 seconds	Kept, now from a Tear
+Stretched Mile	3,600 damage over 12 seconds. The target is 40% slower for the first 4. Renewed in its last 3 seconds, it makes a closed Tear ready	Instant	Kept, now with damage
+Window	Links two open Tears for 8 seconds. Your team can cast in at one and out at the other, past pillars and walls. Enemies can cast back through it	Instant, 45 seconds	New
+Misplace	Moves an enemy onto a Tear within 15 meters of them. After that nobody can move them again for 15 seconds	Instant, 45 seconds	Kept
+Soundless Rift	Silences an enemy beside one of your Tears for 5 seconds	Instant, 45 seconds	Kept
+Unthread	Interrupts a cast	Instant, 24 seconds	Kept
+Pare Away	Removes a Magic shield from an enemy, or one Magic effect that helps them	Instant, 10 seconds	Kept
+Stepthrough	Frees you from roots and takes you to the Tear you choose. With no Tear open, it takes you 10 meters forward	Instant, 20 seconds, closes the Tear	Kept
+Frictionless	Frees you from roots and slows. For 5 seconds you're faster and can't be slowed or rooted	Instant, 1 minute	Kept
+Warp Mantle	8 seconds: 30% less damage taken	Instant, 75 seconds	Kept
+Interstice	For 4 seconds nothing can touch you, but you can't cast and you walk slowly. Press it again to come back early	Instant, 4 minutes	Kept
+Seamrend	12 seconds: Seam Collapse leaves its Tear open and has a wait of only 3 seconds	Instant, 2 minutes	Kept
+What you're thinking about
+Keep up: There and back. Stand so that the enemy is between you and a Tear. Your Rift Bolt goes through them, into the Tear, and comes back out for a second hit. After three double hits a fourth Tear opens. It stays as long as you land another double hit every 15 seconds.
+Keep up: Stretched Mile. It hurts for 12 seconds. Renew it in its last 3 seconds and one of your closed Tears is ready right away.
+Let a Tear grow, or use it now. Seam Collapse does 2,000 damage with a fresh Tear and 6,000 with one that's been open for 12 seconds. Waiting pays, but the enemy sees it too and can walk away.
+Which Tear to give up. Seam Collapse and Stepthrough both close one. The Tear you blow up is no longer your way out, or the place where your silence works.
+Loose Thread (proc). Each time Stretched Mile hurts someone, there's a 15% chance a thread comes loose. You have 8 seconds to use it on one of three things: an instant, fully charged Sundering Lance, or a Seam Collapse or a Stepthrough that has no wait and leaves the Tear open. Hit one, hit several or move: you pick.
+How it plays
+Opening: one Tear behind your target, one near their healer, and one behind a pillar for yourself. Stretched Mile, then bolts.
+Free to cast: bolts along the line, a full Sundering Lance when you have 2 quiet seconds, and a grown Tear whenever someone stands beside it.
+Under pressure: opening a Tear, Seam Collapse, Ashfall Breach and Stretched Mile are all instant. Running the whole time, you still do a bit more than 60% of your damage.
+They hide: Rift Bolt comes out of a Tear that can see them, for less. Or open a Window, and your whole team can hit them.
+They're on you: Stepthrough to your far Tear, or Frictionless. Warp Mantle if you can't get away.
+The silence: Soundless Rift only reaches someone beside a Tear. Misplace puts them there, and the healer is silent for 5 seconds.
+The big moment: Seamrend. For 12 seconds your Tears stay open when they collapse, and you can do it every 3 seconds.
+How to beat it: keep away from the Tears and out of the line, and get close. There's no stun, no knockback and no self-heal.
+Gone: the Flux bar and the damage it did to you, Pocket Fold (stun), Elsewhere (incapacitate), Repulse Seam (knockback), Fold Shut, Reknit (self-heal), Bent Haven and Crossing Seam. Misplace no longer roots.
+Gladiator: 15 spells, was 19
+
+Momentum is never spent. It climbs while you keep hitting someone. Every attack that isn't one of your last three adds to it, and about ten of those fill it. It has five steps, and each step makes your normal weapon swings 12% faster and 8% harder. At the top your swings do a bit more than twice the damage.
+
+Lose contact and it goes. If you hit nobody for 3 seconds it starts to drain, and 5 seconds later it's empty. No attack costs anything else. All you need is to be in reach.
+
+Spell	What it does	Wait	Look
+Sweeping Cut	1,000 damage	None	Kept
+Heel Cutter	800 damage. The target is 50% slower for 8 seconds	None	Kept
+Serrated Draw	500 damage, then 5,000 over 12 seconds. The target receives 30% less healing. Renewed in its last 3 seconds, it bleeds a third harder	None	Kept, now with a bleed
+Crowd-Pleaser	3,000 damage, or 4,500 if the target is stunned or the crowd is roaring	8 seconds	Kept
+Broadside	2,200 damage to everyone in front of you	10 seconds	Kept, without the knockback
+Guardbreaker	Destroys any shield on the target, then deals 2,200 damage	20 seconds	Kept
+Millwheel	You spin for 3 seconds and can walk. Four hits of 1,100 on everyone around you	25 seconds	Kept
+Decapitate	6,000 damage. Only on someone under 20% health. If they survive, you lose all your Momentum	15 seconds	Kept
+Pommel Crack	Interrupts a cast. 1,000 damage	15 seconds	Kept
+Skull Ringer	Stuns for 6 seconds. 1,200 damage	45 seconds	Kept
+Headlong	You charge to an enemy up to 25 meters away. 1,000 damage	20 seconds	Kept
+Unchained	Frees you from roots and slows. You run 30% faster for 5 seconds	90 seconds	Kept
+Step in the Way	For 5 seconds, the next enemy spell aimed at an ally behind you hits you instead	30 seconds	New
+Champion's Challenge	For 6 seconds an enemy deals 30% less damage to everyone but you	45 seconds	Kept
+Champion's Guard	For 6 seconds you parry every weapon attack from the front and take 30% less damage from everything else	90 seconds, was 150	Kept
+What you're thinking about
+Keep up: Momentum. Stay on someone and don't press the same attack over and over.
+Keep up: the wound from Serrated Draw. It bleeds and cuts healing for 12 seconds, as one debuff. Renew it in its last 3 seconds and it bleeds a third harder, and your next swing lands at once.
+Keep up: The Crowd. Five attacks in a row with no repeat and it roars. While it roars, your swings also hit a second enemy, crowd control on you ends a third sooner, and Crowd-Pleaser hits half again as hard. It goes quiet if you use one of your last three attacks again, or hit nobody for 8 seconds.
+Save an attack or spend it. Pommel Crack, Skull Ringer and Headlong all count as different attacks. Using them keeps the crowd roaring, but then you don't have them when a healer casts or an enemy runs.
+A Rose from the Stands (proc). Each weapon swing has a 15% chance that someone throws you a rose. You have 8 seconds to use it on one of three things, with no wait: Crowd-Pleaser, Headlong, or Step in the Way. It never counts as a repeat. Hit, chase or protect: you pick.
+When to go for the head. Decapitate only works on someone under 20% health. If it doesn't kill, all your Momentum is gone. Watch for a defensive or a big heal first.
+How it plays
+Opening: Headlong in, Serrated Draw, Heel Cutter so they can't walk off, then a new attack each time. The crowd can roar after about 6 seconds, and Momentum is full after about 12.
+In reach: you have no burst button. Your damage rises and stays high until someone gets you off them.
+Kited: Unchained to get rid of slows, Headlong to get back. If both are used, go to your healer and guard them with Step in the Way and Champion's Challenge.
+In trouble: Champion's Guard, then your healer. You can't heal yourself.
+The big moment: Skull Ringer while the crowd roars, with a rose in hand. Two Crowd-Pleasers in a row land on someone who can't move, and Decapitate finishes it.
+How to beat it: slow them and keep walking. Three seconds out of reach costs them Momentum, and eight silence the crowd.
+Gone: Roar of the Stands (the damage button), Fistful of Sand, Grit, Victor's Draught (the self-heal) and Vaulting Strike (the second leap). Broadside no longer knocks anyone back, and Guardbreaker no longer removes Magic effects.
 Bloodbinder: 15 spells, was 23
 
 Your own health is the only resource. The Blood bar is gone. Costs can't kill you: if you can't afford a spell, you can't use it. You get health back by stealing it from enemies.
@@ -460,7 +653,7 @@ Under pressure: bleed your casts out. You heal right away, but you get low fast,
 They attack you: Coagulant Skin, a ward on yourself, and Threadwalk to your bonded ally. Your healing drops by about a sixth when you lose 600 health a second.
 The big moment: Blood Tithe. For 8 seconds the enemy with Thinned Blood pays your costs, and it still counts as your debt. Every big save hurts them.
 Gone: Crimson Font, Curdle (interrupt), Heartseize (stun), Vertigo Bloom, Congealing Pool, Leaden Veins, Reclaim the Spilled and Quickened Pulse. You also no longer heal more just for being low. Blood Debt replaces that.
-Nightblade: 18 spells, was 22
+Nightblade: 19 spells, was 22
 
 Energy comes back by itself, 17 a second, up to 100. Dread is five small blades under the Energy bar. Your attacks turn them black one by one, and finishers use every black blade. More black blades make a finisher stronger.
 
@@ -472,6 +665,7 @@ Twilight Reel	1,750 damage to your target and 875 to others around you. Blackens
 Quiet Severance	Finisher. 900 damage per black blade	25 Energy, in reach	Kept
 Hollow Rend	Finisher. A bleed of 1,500 damage per black blade over 12 seconds. While it runs, you deal 15% more damage to that enemy. Renewed in its last 3 seconds, it blackens two blades	25 Energy, in reach	Kept
 Hiltfall	Finisher. Stuns for 6 seconds. Needs three black blades, and only works from behind or from the Veil	25 Energy, in reach, 45 seconds	Kept
+Pinned Shadows	Nails an enemy's shadow to the floor: stuns for 6 seconds. Only from the Veil, and it ends the Veil, so you give up the harder first hit	30 Energy, in reach	Back, now a stun
 Feast of Fear	Finisher. Heals you for 900 per black blade	Instant, 30 seconds	Kept
 Umbral Double	For 8 seconds a shade beside your target repeats 40% of the damage from your attacks. At Midnight it repeats 150%, and you drop back to Dusk. Nobody can target it	20 Energy, 45 seconds	Kept
 Moonless Hour	12 seconds: 15% more damage, Energy comes back half again as fast, and finishers leave two blades black	Instant, 2 minutes	Kept
@@ -492,6 +686,8 @@ When to burst. Midnight comes after about 45 seconds of good play. Save Moonless
 Loose Shadow (proc). Each time Hollow Rend hurts someone, there's a 20% chance their shadow tears loose. You have 8 seconds to use it on one of three things: a free Twinfang Cut that blackens three blades, a free Shadeslip with no cooldown, or a free Crossed Blades with no cooldown. Attack, move or defend: you pick.
 Where you stand. Dusk Verdict blackens two blades from behind and one from the front. Hiltfall only works from behind or from the Veil.
 Crescent Toss comes back. It returns to you after 2 seconds and cuts again. Throw it, then Shadeslip behind them, and it hits on the way back.
+What you leave the Veil for. A hit that's 50% harder, a stun with Pinned Shadows, or an instant Shroud the Eyes. In a fight the Veil comes once every 2 minutes.
+Two stuns, one chain. The second stun within 20 seconds lasts 3 seconds instead of 6. Use both at once for 9 seconds, or save Hiltfall for the next burst.
 Kill, stun or live. Damage, Hiltfall and Feast of Fear all want the same black blades.
 How you tell the stages apart
 Stage	Icon	On your character
@@ -507,13 +703,13 @@ In a longer fight: build your Stolen Shadow and keep the bleed and the wound up,
 Kited: Crescent Toss from range, then Shadeslip or Moonrun.
 In trouble: Crossed Blades against hits, Feast of Fear for health, and Pall of Night when a caster is on you.
 The big moment: Moonless Hour. For 12 seconds every finisher leaves two blades black, so they come much faster.
-Gone: Gloomscar, Nightburst, Pinned Shadows and Shade Pact. Pall of Night no longer reduces damage.
-Necromancer: 18 spells, was 21
+Gone: Gloomscar, Nightburst and Shade Pact. Pall of Night no longer reduces damage.
+Soultaker: 18 spells, was 21
 
 Souls are the only resource. You start with 3 and can hold 6. Each enemy with your curse loses one to you every 8 seconds. Suffering is gone.
 
 Spell	What it does	Cost and wait	Look
-Stance: Boneplate or Coldstare	Boneplate: each Soul you hold means 3% less damage taken. Coldstare: each Soul you hold means 3% more damage dealt	Swapping is free, every 3 seconds (the user, 2027-01-01)	New
+Stance: Boneplate or Coldstare	Boneplate: each Soul you hold means 3% less damage taken. Coldstare: each Soul you hold means 3% more damage dealt	Swapping is free, every 3 seconds	New
 Soulwither	Curse. 6,000 damage over 12 seconds, and tears out a Soul every 8 seconds. Renewed in its last 3 seconds, it tears out one more	Instant	Kept
 Pallid Bolt	1,800 damage, and 20% more if your Soulwither is on the target	1.5-second cast	Kept
 Requiem Spike	4,400 damage, and 25% more for each of your curses on the target	2-second cast, 10 seconds	Kept

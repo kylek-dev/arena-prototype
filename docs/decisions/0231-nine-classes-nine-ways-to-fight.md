@@ -1,6 +1,6 @@
 # ADR 0231: Nine classes, nine ways to fight
 
-Status: design accepted by the user 2026-12-31 (the rules below and the Nightblade, Necromancer and Sunwarden spell lists); the Bloodbinder list is under review, five lists are not written. Nothing of it is built yet.
+Status: design accepted by the user 2026-12-31, all nine spell lists by 2027-01-01 (Set in Amber and the stun Pinned Shadows were added at their wish that evening). The Sunwarden and the Necromancer (shown as Soultaker) are built; the Nightblade and the Gladiator are next.
 
 ## Problem
 
@@ -21,6 +21,8 @@ Every class filled the same list (an interrupt, a stun, a sprint, a self-heal, a
 - **No two-button rotation**: two or three buttons give about 50 to 75% of full output.
 - **One spell leaves one buff or debuff** with its own icon; a dispel removes all of it ([ADR 0064](0064-effects-buffs-and-debuffs.md)).
 - Cast for more, instant for less.
+- **No bells** in any class: not in names, looks, icons or sounds. Two accepted exceptions: the Soultaker's Knell and the Tidesinger's staff.
+- **Stasis** (Wildkeeper, 5 s): the target can't act and nothing can touch it. It shares diminishing returns with fear.
 
 The spell lists with their first numbers are in [planning/class-redesign-spec.txt](../../planning/class-redesign-spec.txt). Numbers are data and will be tuned in play.
 
