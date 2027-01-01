@@ -92,8 +92,7 @@ fn nowhere_on_any_arena_map_does_one_shut_anyone_in() {
                     (from, aim),
                     point,
                     (&[], &[]),
-                    0,
-                    &mut looks,
+                    (0, &mut looks),
                 );
                 times.push(begin.elapsed());
                 most = looks.taken().max(most);

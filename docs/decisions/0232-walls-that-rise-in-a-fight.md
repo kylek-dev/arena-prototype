@@ -56,7 +56,7 @@ The amount is the blow's own, with its dealer's bonuses. A wall is never struck 
 ## What it costs
 
 - **A tick**: about 1 µs more with six walls than with none (6 to 8 µs for a 3v3 tick, release build).
-- **A placing**: about 40 µs, PLACE_ARENA at worst over both arena maps, and 0.34 ms at worst over the hub's floor, refused or not (release build). Twenty hub players all refused at its worst place on one tick take about 2 ms together. It is only looked at when the spell is ready.
+- **A placing**: about 40 µs, 0.31 ms at worst over both arena maps, and 0.34 ms at worst over the hub's floor, refused or not (release build). Twenty hub players all refused at its worst place on one tick take about 2 ms together. It is only looked at when the spell is ready.
 - **The client**: while the spell is aimed, one look for the reticle each frame, and one for the outline each tick or move of the cursor.
 - **The wire**: about 20 bytes when it rises or is struck, nothing while it stands. The largest hub snapshot is now 32,036 of 32,768 bytes; the next field for every player needs that limit looked at.
 

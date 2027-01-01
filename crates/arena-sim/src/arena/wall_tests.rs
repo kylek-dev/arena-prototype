@@ -375,8 +375,7 @@ fn it_never_shuts_part_of_the_floor_off() {
             (from, NORTH),
             point,
             (&[from], &[]),
-            0,
-            &mut Looks::default(),
+            (0, &mut Looks::default()),
         )
     };
     // In the only doorway, across it: the two halves would part.
@@ -685,8 +684,7 @@ fn a_tick_of_refused_places_takes_a_bounded_look() {
             (caster, NORTH),
             point,
             (&[caster], &[]),
-            0,
-            looks,
+            (0, looks),
         )
     };
     // One in the only doorway floods both halves for a way round.
@@ -742,8 +740,7 @@ fn a_crowd_on_its_line_is_cheap_to_look_at() {
             (p(0, 10_000), NORTH),
             p(0, 0),
             (&units, &[]),
-            0,
-            &mut looks,
+            (0, &mut looks),
         );
         assert!(wall.is_some());
         looks.taken()
@@ -807,8 +804,7 @@ fn measure_six_walls() {
             (p(0, 10_000), NORTH),
             p(i % 100, 0),
             (&[], &[]),
-            0,
-            &mut Looks::default(),
+            (0, &mut Looks::default()),
         ));
     }
     println!("a placing: {:?}", begin.elapsed() / 1_000);
@@ -830,8 +826,7 @@ fn measure_six_walls() {
                         (from, NORTH),
                         p(x, z),
                         (&[], &[]),
-                        0,
-                        &mut looks,
+                        (0, &mut looks),
                     );
                     let took = begin.elapsed();
                     if took > slowest {
@@ -856,7 +851,7 @@ fn measure_six_walls() {
     let begin = Instant::now();
     for _ in 0..HUB_PLAYER_CAP {
         let (from, to) = ((worst.0, NORTH), worst.1);
-        walls::place(&plaza, &[], spell(), from, to, (&[], &[]), 0, &mut looks);
+        walls::place(&plaza, &[], spell(), from, to, (&[], &[]), (0, &mut looks));
     }
     println!(
         "{HUB_PLAYER_CAP} refused in one tick: {:?}, {} looks",
@@ -870,8 +865,7 @@ fn measure_six_walls() {
         (p(0, 20_000), NORTH),
         p(0, 14_000),
         (&[], &[]),
-        0,
-        &mut Looks::default(),
+        (0, &mut Looks::default()),
     );
     if let Some(wall) = wall {
         let begin = Instant::now();

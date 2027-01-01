@@ -244,8 +244,7 @@ pub fn place(
     (from, facing): (Position, u16),
     point: Position,
     (units, posts): (&[Position], &[Position]),
-    tick: u64,
-    looks: &mut Looks,
+    (tick, looks): (u64, &mut Looks),
 ) -> Option<Wall> {
     let rule = rule_of(spell)?;
     looks.begin();

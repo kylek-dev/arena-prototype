@@ -56,8 +56,7 @@ pub(super) fn fits(
         (caster.position, caster.facing),
         point,
         (&units, &posts),
-        tick,
-        looks,
+        (tick, looks),
     )
 }
 
