@@ -163,7 +163,7 @@ effects = [{ type = "DamageOverTime", amount = 1_000, duration_ms = 12_000, tick
 id = "knell"
 name = "Knell"
 icon_id = "hollow-brand"
-vfx_id = "hollow-brand"
+vfx_id = "knell"
 tooltip = "After {duration}, deals {total} {category} damage plus {percent} of the damage you dealt to that enemy meanwhile. If it is dispelled, it deals none and you gain 1 Soul."
 target_type = "Enemy"
 resource = "None"

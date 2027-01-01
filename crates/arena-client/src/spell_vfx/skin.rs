@@ -88,7 +88,18 @@ impl SkinUniform {
             deep: skin.deep.extend(skin.gloss),
             edge: skin.edge.extend(skin.glow),
             shape: Vec4::new(skin.cover, skin.scale, skin.lift, skin.pattern.id()),
-            moves: Vec4::new(skin.pulse[0], skin.pulse[1], f32::from(hair), skin.dust),
+            moves: Vec4::new(
+                skin.pulse[0],
+                skin.pulse[1],
+                f32::from(hair),
+                if skin.charge.is_some() {
+                    1.0
+                } else if skin.pattern == SkinPattern::Slag {
+                    0.0
+                } else {
+                    skin.dust
+                },
+            ),
             origin: Vec3::from(point).extend(reach),
             hot: skin.hot.extend(wound.map_or(0.0, |w| w.keeps)),
             limb: wound.map_or(Vec4::ZERO, |w| Vec3::from(w.axis).extend(w.radius)),
@@ -190,6 +201,9 @@ pub(crate) struct Worn {
     /// How long it is worn at all (s), for a blow's mark; `None` for one
     /// that goes with its aura.
     life: Option<f32>,
+    /// Of one that comes on with what its caster deals: how far it has come,
+    /// 0 to 1.
+    full: f32,
     /// The last blow its bearer took: which way it came from, as a sixteenth
     /// of a turn round the body from its front to its left, and how much of
     /// it still glows, 0 to 1 (above it while its projectile flies).
@@ -197,6 +211,16 @@ pub(crate) struct Worn {
     /// Its look's flames off this body ([`super::flames`]).
     pub(super) burning: Burning,
 }
+
+/// How far a skin that comes on with the damage dealt ([`Skin::charge`]) has
+/// come with none of it, and with all: past the front's own way out, its
+/// edge still alight (`slag` in `skin.wesl`).
+const PATCH: f32 = 0.075;
+const COVERED: f32 = 0.5;
+/// How much of a blow's glow it keeps once all of it has come.
+const KEPT: f32 = 0.5;
+/// How fast it follows a blow (a second).
+const COMES_ON: f32 = 5.0;
 
 /// Seconds a blow takes to fade from a skin that flares.
 const FLARE: f32 = 0.65;
@@ -211,6 +235,14 @@ impl Worn {
     fn state(&self) -> (f32, f32) {
         // Slag still cools behind its front once that has passed: it counts
         // on, twice as long (`slag` in `skin.wesl`).
+        if self.skin.charge.is_some() {
+            let first = (self.age / self.skin.spread.max(1e-3)).min(1.0);
+            let come = first * (PATCH + (COVERED - PATCH) * self.full);
+            let gone = self
+                .ending
+                .map_or(0.0, |ending| (ending / self.skin.fade).min(1.0));
+            return (come, gone);
+        }
         let over = match self.skin.pattern {
             SkinPattern::Slag => 2.0 * self.skin.spread,
             _ => self.skin.spread,
@@ -254,7 +286,12 @@ impl Worn {
     fn tag(&self) -> u32 {
         let (come, gone) = self.state();
         let byte = |x: f32| (x * 255.0).round() as u32;
-        let blow = u32::from(self.blow.0 & 15) | (((self.flare() * 15.0).round() as u32) << 4);
+        // One that comes on with the damage dealt glows the more for it too.
+        let glows = match self.skin.charge {
+            Some(_) if self.ending.is_none() => self.flare().max(KEPT * self.full),
+            _ => self.flare(),
+        };
+        let blow = u32::from(self.blow.0 & 15) | (((glows * 15.0).round() as u32) << 4);
         byte(come) | (byte(gone) << 8) | ((self.seed & 255) << 16) | (blow << 24)
     }
 }
@@ -292,6 +329,7 @@ pub(super) fn mark(
         ending: None,
         twins: Vec::new(),
         life: Some(life),
+        full: 0.0,
         blow: (sixteenth(toward), 0.0),
         burning: Burning::default(),
     };
@@ -361,6 +399,14 @@ pub(crate) fn struck(
     if actor == target || !practice.vfx.skins.iter().any(burns) {
         return;
     }
+    // One that grows with its caster's blows answers to nobody else's.
+    let registry = Registry::embedded();
+    let own: Vec<String> = (practice.vfx.skins.iter())
+        .filter(|worn| burns(worn) && worn.skin.charge.is_some())
+        .filter(|worn| caster_of(practice, registry, target, &worn.look) != Some(actor))
+        .map(|worn| worn.look.clone())
+        .collect();
+    let burns = |worn: &Worn| burns(worn) && !own.contains(&worn.look);
     let toward = way_to(practice, target, actor);
     let wait = toward.zip(flies).map_or(0.0, |(toward, (speed, most))| {
         (toward.length() / speed).min(most)
@@ -477,6 +523,19 @@ fn caster_of(practice: &Practice, registry: &Registry, actor: usize, look: &str)
         .find(|aura| super::aura_look(registry, aura.spell, aura.effect).0.id == look)
         .map(|aura| aura.caster)
         .filter(|caster| *caster != actor)
+}
+
+/// What the caster of the aura that draws `look` on `actor` has dealt it
+/// since (a mark's).
+fn charge_of(practice: &Practice, registry: &Registry, actor: usize, look: &str) -> u32 {
+    let fighter = practice.arena.fighters().get(actor);
+    fighter
+        .into_iter()
+        .flat_map(|fighter| fighter.auras.iter())
+        .filter(|aura| super::aura_look(registry, aura.spell, aura.effect).0.id == look)
+        .map(|aura| aura.amount)
+        .max()
+        .unwrap_or(0)
 }
 
 /// Which of [`REGIONS`] `part` lies in, as a bit: by its own name or a
@@ -698,6 +757,11 @@ pub(crate) fn wear(
         let keep = if still {
             worn.ending = None;
             worn.age += dt;
+            if let Some(all) = worn.skin.charge {
+                let dealt = charge_of(&practice, registry, worn.actor, &worn.look);
+                let full = (dealt as f32 / all as f32).min(1.0);
+                worn.full += (full - worn.full) * (1.0 - (-COMES_ON * dt).exp());
+            }
             true
         } else if shown {
             let ending = worn.ending.unwrap_or(0.0) + dt;
@@ -733,6 +797,7 @@ pub(crate) fn wear(
                     ending: None,
                     twins: Vec::new(),
                     life: None,
+                    full: 0.0,
                     blow: (struck.map_or(0, sixteenth), 0.0),
                     burning: Burning::default(),
                 });
@@ -870,6 +935,7 @@ mod tests {
                 ending: None,
                 twins: Vec::new(),
                 life: None,
+                full: 0.0,
                 blow: (0, 0.0),
                 burning: Burning::default(),
             })
@@ -897,6 +963,43 @@ mod tests {
         assert_eq!(practice.vfx.skins[0].blow.0, 4);
         // The tag carries it, whole, in its top byte.
         assert_eq!(practice.vfx.skins[0].tag() >> 24, 4 | (15 << 4));
+    }
+
+    #[test]
+    fn a_mark_comes_on_with_what_its_caster_deals_and_answers_to_nobody_else() {
+        let knell = SpellId::from_key("knell").unwrap();
+        let necromancer = Class::from_id("necromancer").unwrap();
+        let mut app = app(Practice::seated(
+            &arena_map::colosseum(),
+            vec![necromancer; 4],
+        ));
+        let mut come = Vec::new();
+        for amount in [0, 4_000, 8_000, 40_000] {
+            let mut practice = app.world_mut().resource_mut::<Practice>();
+            let mut fighters = practice.arena.fighters().to_vec();
+            let aura = Aura {
+                spell: knell,
+                effect: 0,
+                caster: 0,
+                remaining_ticks: 200,
+                amount,
+            };
+            fighters[1].auras = Auras::from_list(&[aura]).unwrap();
+            let layout = practice.arena.layout().clone();
+            practice.arena = arena_sim::arena::Arena::restore(layout, 0, fighters, None).unwrap();
+            for _ in 0..40 {
+                step(&mut app, 0.1);
+            }
+            let practice = app.world().resource::<Practice>();
+            come.push(practice.vfx.skins[0].state().0);
+        }
+        assert!(come.is_sorted_by(|a, b| a < b), "{come:?}");
+        assert!((come[0] - PATCH).abs() < 1e-3 && (come[3] - COVERED).abs() < 1e-3);
+        let mut practice = app.world_mut().resource_mut::<Practice>();
+        struck(&mut practice, 2, 1, None);
+        assert_eq!(practice.vfx.skins[0].blow.1, 0.0, "an ally's blow");
+        struck(&mut practice, 0, 1, None);
+        assert!(practice.vfx.skins[0].blow.1 > 0.0);
     }
 
     #[test]

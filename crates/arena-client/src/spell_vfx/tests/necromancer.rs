@@ -498,6 +498,29 @@ fn a_swap_leaves_another_casts_gesture_alone() {
     assert_eq!(after.vfx.gesture(0), before);
 }
 
+/// Knell tolls only as its time ends, not as it is laid, and its crust comes
+/// on with the damage its caster deals.
+#[test]
+fn knell_tolls_at_its_end_and_not_as_it_is_laid() {
+    let knell = spell("knell");
+    let look = fx("knell");
+    assert!(look.skin.unwrap().charge.is_some());
+    assert_eq!(
+        look.impact.unwrap().more.unwrap().when,
+        fx_data::When::Tolled
+    );
+    for (event, tolled) in [
+        (applied(0, 1, knell), false),
+        (hit(0, 1, Source::Periodic(knell)), true),
+    ] {
+        let mut practice = necromancers();
+        apply(&mut practice, vec![event]);
+        assert_eq!(practice.vfx.impacts.len(), 1);
+        let found = practice.vfx.impacts[0].found;
+        assert_eq!(found.has(fx_data::When::Tolled), tolled);
+    }
+}
+
 /// Sealed Phylactery stands candles on both shoulders while it holds, with
 /// no number of seconds in its look: they burn by the aura's own time.
 #[test]

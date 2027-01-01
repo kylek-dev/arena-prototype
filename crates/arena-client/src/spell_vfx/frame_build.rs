@@ -1289,7 +1289,7 @@ fn build_rest(
                     age: (shot.age - flight).min(LANDED) - dt,
                     wait: Some(0.0),
                     began: None,
-                    found: default(),
+                    found: shot.found,
                 });
             }
             if part.returns {
