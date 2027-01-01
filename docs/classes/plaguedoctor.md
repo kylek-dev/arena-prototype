@@ -481,8 +481,8 @@ data is what plays.
   received reduced by 30% and 1% Nature damage every 2 s. Copies spread by
   Catching Fever keep the 30% but last at most 5 s. Cleansing it (a
   Poison cleanse, or one of Nature damage over time) takes the damage over
-  time and leaves the healing cut, which is undispellable like every
-  healing reduction (proposed, to confirm). School: Nature.
+  time and leaves the healing cut, which is `None` in its data
+  (proposed, to confirm). School: Nature.
 - **Dispel:** Poison for the damage over time; None for the healing
   cut (proposed, to confirm).
 - **Use:** kept on the kill target; when the enemy team stacks, it walks
@@ -685,8 +685,8 @@ sustained melee pressure once Censer Vault and Resin Bloom are spent.
 Taken as recommended on 2026-12-14 while the user was away (Phase 3 slice
 1), each **proposed, to confirm**:
 
-1. Cleansing Wasting Ague's damage over time leaves its healing cut (the
-   healing reduction is undispellable); was "cleansing a carrier cures it".
+1. Cleansing Wasting Ague's damage over time leaves its healing cut (typed
+   `None` in its data); was "cleansing a carrier cures it".
 2. Plague Bell fits one Caustic Rupture plus Mercy Dose; was "Caustic
    Rupture twice".
 3. Rigor Dart's stun is 3 s; was 4 s.
