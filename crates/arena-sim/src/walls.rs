@@ -146,7 +146,9 @@ impl Wall {
 
 /// The walls of `fighters` that stand on `tick`, in actor order.
 pub fn standing(fighters: &[Combatant], tick: u64) -> impl Iterator<Item = Barrier> + '_ {
-    all(fighters).filter_map(move |(owner, wall)| wall.is_solid(tick).then(|| wall.barrier(owner)))
+    all(fighters)
+        .filter(move |(_, wall)| wall.is_solid(tick))
+        .map(|(owner, wall)| wall.barrier(owner))
 }
 
 /// Every wall with its owner, rising ones too, in actor order.

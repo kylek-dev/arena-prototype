@@ -1199,7 +1199,10 @@ export function describeSpell(
  * Air) or raise a wall (ADR 0232): its area only names the point, so it
  * shows no radius or area. */
 export function opensAnchorOnly(spell: SpellRow): boolean {
-  return spell.effects.length > 0 && spell.effects.every((e) => e.type === "OpenAnchor" || e.type === "RaiseWall");
+  return (
+    spell.effects.length > 0 &&
+    spell.effects.every((e) => e.type === "OpenAnchor" || e.type === "RaiseWall")
+  );
 }
 
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,

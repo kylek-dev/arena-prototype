@@ -684,8 +684,7 @@ fn measure_six_walls() {
             .collect();
         let mut arena = fixture_match(3, &spots);
         if walls {
-            for actor in 0..6 {
-                let (x, z) = spots[actor];
+            for (actor, &(x, z)) in spots.iter().enumerate() {
                 let events = raise(&mut arena, actor, (x, z - 3_000));
                 assert_eq!(rejection(&events), None, "{actor}: {events:?}");
             }
