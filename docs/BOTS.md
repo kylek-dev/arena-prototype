@@ -227,7 +227,8 @@ Phase 3 step c requires that a class's bots use its whole kit:
 its opponents (`PROOFS`): for the Gladiator and the Nightblade itself, the
 classes proved before it and the default class; from the Sunwarden on one
 fixed opponent (the user's decision 2026-12-13: no sweep against every
-class, balance across classes is Phase 4.2's; the Riftcaller adds the
+class, balance across classes is Phase 4.2's; the Necromancer adds the
+Gladiator, whose stuns it breaks, and the Riftcaller the
 default class, below), 1v1
 and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4 and 50,
 counting team 0's uses only. Each format counts on its own: its runs must
