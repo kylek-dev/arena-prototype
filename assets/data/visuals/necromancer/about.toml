@@ -7,21 +7,23 @@
 # Nightblade's ink; Necromancy bone over a deep teal; Rend the Ward alone
 # shows the pale gold of the ward it tears. The tints are what the rest of
 # the game reads: the matter itself is grey, bone and black.
-# Every spell plays the cast gesture; Reaper's Crescent plays the strike;
-# Ashen Flight and Funeral March play none (the run plays from the
-# movement). There are no weapon swings.
+# Every spell plays the cast gesture; Reaper's Crescent's look (Reap) plays
+# the strike; Ashen Flight plays none (the run plays from the movement). There are no weapon swings.
 # The looks are in four files: heroes, curses, host and self. The Ghoul has
 # looks of its own (the `units` table below); one that an ability eats flies
 # to its caster along that ability's trail (Ossuary Mantle).
 # Nothing here changes who sees what: a unit hidden from a viewer draws no
 # flash, arc, flight, aura or trail (spell_vfx.rs, ADR 0109, 0112).
+# Since the class redesign (ADR 0231) the new spells borrow looks made for
+# spells that are gone, and the Ghoul is no unit any more: its body and its
+# looks are kept for the melee fixture's Test Ghoul, and for later.
 # Proposed, pending the user's review (docs/ui-review/class-necromancer.md).
 
 # Per summoned unit (ADR 0110, 0127): `swing`, the look each of its swings
 # draws (its claw); `rise`, the burst drawn on it as it rises; `body`, a
 # look it wears for as long as it stands (soil dropping off it). A unit
 # without an entry draws none of these.
-[units.ghoul]
+[units.test_ghoul]
 swing = "ghoul-claw"
 rise = "ghoul-rise"
 body = "ghoul-shed"
@@ -30,7 +32,7 @@ body = "ghoul-shed"
 # unit_body.rs; every field is explained at `UnitModel` in registry.rs). The
 # file and its clips are made by scripts/blender/ghoul/. `strike` is when the
 # claw reaches farthest; the rules say when that is.
-[units.ghoul.model]
+[units.test_ghoul.model]
 file = "characters/units/ghoul.glb"
 height = 1.45
 walk = 0.35

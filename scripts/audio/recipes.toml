@@ -890,13 +890,6 @@ onset = true
 [sounds."ashen-flight/release-layers"]
 composition = "necromancer/ashen_flight.release"
 
-# carrion-bloom: version in layers, accepted by the user 2026-12-31.
-[sounds."carrion-bloom/release-layers"]
-composition = "necromancer/carrion_bloom.release"
-
-[sounds."carrion-bloom/ground-end-layers"]
-composition = "necromancer/carrion_bloom.ground_end"
-
 # choir-of-the-unburied: version in layers, accepted by the user 2026-12-31.
 [sounds."choir-of-the-unburied/release-layers"]
 composition = "necromancer/choir_of_the_unburied.release"
@@ -905,19 +898,12 @@ composition = "necromancer/choir_of_the_unburied.release"
 [sounds."clutching-dead/hit-layers"]
 composition = "necromancer/clutching_dead.hit"
 
-[sounds."clutching-dead/aura-end-layers"]
-composition = "necromancer/clutching_dead.aura_end"
-
 # dread-visitation: version in layers, accepted by the user 2026-12-31.
 [sounds."dread-visitation/charge-layers"]
 composition = "necromancer/dread_visitation.charge"
 
 [sounds."dread-visitation/hit-layers"]
 composition = "necromancer/dread_visitation.hit"
-
-# funeral-march: version in layers, accepted by the user 2026-12-31.
-[sounds."funeral-march/release-layers"]
-composition = "necromancer/funeral_march.release"
 
 # grave-wardens: version in layers, accepted by the user 2026-12-31.
 [sounds."grave-wardens/hit-layers"]
@@ -930,17 +916,9 @@ composition = "necromancer/gravemire.release"
 [sounds."gravemire/ground-open-layers"]
 composition = "necromancer/gravemire.ground_open"
 
-# gravetide: version in layers, accepted by the user 2026-12-31.
-[sounds."gravetide/release-layers"]
-composition = "necromancer/gravetide.release"
-
 # hollow-brand: version in layers, accepted by the user 2026-12-31.
 [sounds."hollow-brand/hit-layers"]
 composition = "necromancer/hollow_brand.hit"
-
-# hush-of-the-grave: version in layers, accepted by the user 2026-12-31.
-[sounds."hush-of-the-grave/hit-layers"]
-composition = "necromancer/hush_of_the_grave.hit"
 
 # ossuary-mantle: version in layers, accepted by the user 2026-12-31.
 [sounds."ossuary-mantle/release-layers"]
@@ -1008,13 +986,6 @@ composition = "necromancer/sealed_phylactery.aura_end"
 # soulwither: version in layers, accepted by the user 2026-12-31.
 [sounds."soulwither/hit-layers"]
 composition = "necromancer/soulwither.hit"
-
-# stitch-the-vessel: version in layers, accepted by the user 2026-12-31.
-[sounds."stitch-the-vessel/charge-layers"]
-composition = "necromancer/stitch_the_vessel.charge"
-
-[sounds."stitch-the-vessel/hit-layers"]
-composition = "necromancer/stitch_the_vessel.hit"
 
 # unleash-the-starved: version in layers, accepted by the user 2026-12-31.
 [sounds."unleash-the-starved/hit-layers"]

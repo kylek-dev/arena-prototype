@@ -617,5 +617,5 @@ fn a_bad_order_look_is_refused_naming_it() {
         "body = \"ghoul-shed\"",
         "body = \"ghoul-shed\"\nheel = \"hound-heel\"",
     );
-    mentions(&errors, &["units.ghoul", "only a companion"]);
+    mentions(&errors, &["units.test_ghoul", "only a companion"]);
 }

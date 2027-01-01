@@ -414,20 +414,14 @@ fn a_links_transfer_pulses_along_it_where_both_ends_are_seen() {
     );
     assert!(practice.vfx.streaks.is_empty());
     // No link ability, or a link look without a trail (the Necromancer's
-    // Grave Wardens guard): none.
+    // Coldstare, drawn as Grave Wardens were): none.
     let mut practice = bloodbinders();
-    assert!(
-        registry()
-            .look(spell("grave_wardens"))
-            .parts
-            .trail
-            .is_none()
-    );
+    assert!(registry().look(spell("coldstare")).parts.trail.is_none());
     apply(
         &mut practice,
         vec![
             transferred(1, 0, Transfer::Redirected, None),
-            transferred(1, 0, Transfer::Redirected, Some("grave_wardens")),
+            transferred(1, 0, Transfer::Redirected, Some("coldstare")),
         ],
     );
     assert!(practice.vfx.streaks.is_empty());

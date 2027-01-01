@@ -4,7 +4,7 @@ use arena_sim::arena::Position;
 const LENGTHS: [f32; CLIPS.len()] = [4.0, 5.5, 1.07, 1.5, 1.5, 1.5, 1.5, 0.5, 1.15, 1.15, 1.05];
 
 fn ghoul() -> (SummonId, &'static UnitModel) {
-    let kind = SummonId::named("ghoul").unwrap();
+    let kind = SummonId::named("test_ghoul").unwrap();
     (kind, Registry::embedded().unit_model(kind).unwrap())
 }
 

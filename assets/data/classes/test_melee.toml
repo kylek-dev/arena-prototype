@@ -1736,7 +1736,7 @@ effects = [
 [[abilities]]
 id = "test_ossuary"
 name = "Test Ossuary"
-vfx_id = "ward"
+vfx_id = "ossuary-mantle"
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -2001,6 +2001,7 @@ effects = [{ type = "Summon", unit = "test_shade", at = "Target" }]
 [[abilities]]
 id = "test_bloom"
 name = "Test Bloom"
+vfx_id = "carrion-bloom"
 target_type = "Enemy"
 resource = "None"
 resource_cost = 0

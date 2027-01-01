@@ -1803,7 +1803,7 @@ mod tests {
             .world_mut()
             .spawn((FallbackActor(2), Visibility::Inherited))
             .id();
-        seat(&mut app, "ghoul");
+        seat(&mut app, "test_ghoul");
         app.update();
         let desired = app.world().resource::<Desired>();
         assert_eq!(desired.spec_for(2), None);
@@ -1863,7 +1863,7 @@ mod tests {
             Some(&Visibility::Hidden)
         );
 
-        seat(&mut app, "ghoul");
+        seat(&mut app, "test_ghoul");
         app.update();
         let world = app.world();
         assert_eq!(world.resource::<Desired>().spec_for(2), None);

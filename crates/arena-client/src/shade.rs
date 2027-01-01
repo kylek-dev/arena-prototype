@@ -699,7 +699,7 @@ mod tests {
 
     #[test]
     fn only_a_mirror_is_its_owners_shadow_and_it_rises_out_of_nothing() {
-        for unit in ["ghoul", "rootbound_hound"] {
+        for unit in ["test_ghoul", "rootbound_hound"] {
             let practice = round(Some(unit));
             assert_eq!(look(&practice, 2), None, "{unit}");
             assert_eq!(caster_of(&practice.arena.fighters()[2]), None, "{unit}");
