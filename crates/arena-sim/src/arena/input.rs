@@ -66,6 +66,9 @@ pub enum CastAction {
     CastAt {
         spell: SpellId,
         point: Position,
+        /// How far the wall it raises is turned from standing across the
+        /// aim, a binary angle (ADR 0232); other spells ignore it.
+        turn: u16,
     },
     Cancel,
     /// The attack input at `target` (ADR 0125): its class's `attack`. A
@@ -166,7 +169,7 @@ pub enum ArenaCommand {
         spell: SpellId,
         target: Option<usize>,
     },
-    /// A ground spell cast at `point` (ADR 0101).
+    /// A ground spell cast at `point` (ADR 0101), its wall not turned.
     CastAt {
         actor: usize,
         spell: SpellId,
@@ -253,7 +256,11 @@ impl Arena {
                 }
                 ArenaCommand::CastAt { spell, point, .. } => {
                     slot.action.is_none() && {
-                        slot.action = Some(CastAction::CastAt { spell, point });
+                        slot.action = Some(CastAction::CastAt {
+                            spell,
+                            point,
+                            turn: 0,
+                        });
                         true
                     }
                 }

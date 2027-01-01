@@ -371,6 +371,35 @@ describe("production input routing", () => {
     vi.useRealTimers();
   });
 
+  it("the wheel turns an aimed wall instead of pressing its binding", () => {
+    updateConfig((c) => ({
+      ...c,
+      bindings: bind(c.bindings, "jump", 1, chord({ code: "WheelUp" })),
+    }));
+    // The engine's listener on the canvas (pointer.ts).
+    const passed = vi.fn();
+    canvas.addEventListener("wheel", passed);
+    const jumps = () => {
+      canvas.dispatchEvent(
+        new WheelEvent("wheel", { deltaY: -100, bubbles: true, cancelable: true }),
+      );
+      return router.sample()[14];
+    };
+    engine.set(snapshot({ aiming: { spell: "ossuary", placeable: true } }));
+    expect(jumps()).toBe(0);
+    expect(passed).toHaveBeenCalledTimes(1);
+    // Aiming a spell without a wall, and once the wall is cast, it presses.
+    engine.set(snapshot({ aiming: { spell: "test_ground_blast", placeable: true } }));
+    expect(jumps()).toBe(1);
+    expect(passed).toHaveBeenCalledTimes(1);
+    router.dispose();
+    router = installInput(canvas, () => {});
+    engine.set(snapshot({ aiming: null }));
+    expect(jumps()).toBe(1);
+    expect(passed).toHaveBeenCalledTimes(1);
+    canvas.removeEventListener("wheel", passed);
+  });
+
   it("the menu's own mouse button closes it", () => {
     updateConfig((c) => ({
       ...c,

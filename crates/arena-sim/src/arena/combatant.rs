@@ -10,6 +10,9 @@ pub struct BufferedCast {
     pub target: Option<usize>,
     /// The point of a ground spell (ADR 0101), `None` for every other.
     pub point: Option<Position>,
+    /// How far the wall it raises is turned (ADR 0232), 0 for a cast at no
+    /// point.
+    pub turn: u16,
 }
 
 /// Authoritative in-progress timed cast on a [`Combatant`].

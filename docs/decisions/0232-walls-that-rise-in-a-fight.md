@@ -18,7 +18,7 @@ A wall that stops walking changes where everyone may stand. Every client moves i
 
 ### Where it rises
 
-Across the line from the caster to the point. Each half is cut short where it meets a pillar, a block, another wall (a rising one too) or the floor's edge. It is refused, as an invalid point, when:
+Across the line from the caster to the point, turned as the caster chose (next). Each half is cut short where it meets a pillar, a block, another wall (a rising one too) or the floor's edge. It is refused, as an invalid point, when:
 
 - less than `min_width_mm` is left;
 - it would cut any part of the floor off from the rest. This is asked of the floor, not of the people on it, so nobody can be shut in by walking into a pocket while it rises. Doorways and the mouths of start rooms are refused by this rule;
@@ -27,9 +27,19 @@ Across the line from the caster to the point. Each half is cut short where it me
 
 It is also refused before the gates open.
 
-The reticle asks the same question, so it is ember where the cast would be refused.
+The reticle asks the same question, with the same turn, so it is ember where the cast would be refused.
 
 **The search is bounded by a count.** A refused cast costs its caster nothing, so a changed client can send one every tick, and many clients can at once. Each placing may take 8,000 looks at the floor (one look: can a body stand on this spot), and is refused when they run out. All placings of one tick share 16,000; once those are gone, each still has 1,000, so nobody's presses stop another's wall on ordinary ground. It is a count, never a time, so a replay refuses the same places. A client may accept a place the server refuses only when other casts of that tick used up the share: the cast is then refused, and nobody is moved. In the arena sweep no wall that rose needed more than 413 looks; over the hub the most was 6,873. A look reads only the part of the map near it, not the whole town.
+
+### Turning it
+
+Added 2027-01-01, at a player's question how to turn the wall. While a spell that raises a wall is aimed, each notch of the mouse wheel turns it 15 degrees, up one way and down the other. The outline turns at once, the camera does not zoom, and a binding on the wheel is not pressed. Each new aim starts across the line. Cast at the cursor without aiming, the wall always stands across.
+
+The turn is an angle added to the line from the caster to the point, so the wall keeps its place to the caster as the cursor moves. It travels inside the action (`CastAt.turn`), so a cast held for the global cooldown keeps it. It is intent like the point: the server places the turned wall by the rules above. Any value is safe, since a turned wall is one that a caster standing elsewhere could have raised.
+
+Other aimed spells leave the wheel alone. Only the page knows what the wheel is bound to, and it learns of an aim from the engine's next snapshot, so a turn in the first moment of an aim may still press a binding.
+
+A mouse sends one event for each notch. A touchpad sends many small ones, and a run of those counts as a notch at most every 100 ms.
 
 ### People on the line are moved out
 

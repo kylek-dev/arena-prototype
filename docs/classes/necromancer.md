@@ -368,7 +368,8 @@ here. Amounts are against the 30,000 reference pool.
 - **Cast:** instant · **Cooldown:** 45 s · **GCD:** normal
 - **Cost:** none
 - **Range / target:** 20 m, Ground
-- **Area:** a wall 8 m wide
+- **Area:** a wall 8 m wide, across the line from you to the point. While
+  aiming, each notch of the mouse wheel turns it 15 degrees.
 - **Effects:** bone rises in 0.5 s and stands for 5 s. Nobody can walk or see
   through it, your own team included. It breaks after 6,000 damage ([ADR
   0232](../decisions/0232-walls-that-rise-in-a-fight.md)). School: Necromancy.

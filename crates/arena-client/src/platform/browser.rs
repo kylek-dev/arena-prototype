@@ -234,6 +234,8 @@ pub fn read_input() -> Input {
         orbit_x: number(6),
         orbit_y: number(7),
         zoom: number(8),
+        // Field 31: the wheel's notches (ADR 0232); missing: none.
+        wheel_notches: number(31) as i32,
         steer: number(11) != 0.0,
         click: if number(9) >= 0.0 {
             Some(Vec2::new(number(9), number(10)))

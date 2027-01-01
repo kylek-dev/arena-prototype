@@ -88,7 +88,7 @@ export function installPointer(canvas: HTMLCanvasElement, cancelKeyboard: () => 
       if (draggingSpell.get() || error.get() || !isEngineReady(engine.get()) || blocksGameplay())
         return;
       e.preventDefault();
-      input.wheel(e.deltaY);
+      input.wheel(e.deltaY, e.deltaX, e.timeStamp);
     },
     { ...options, passive: false },
   );

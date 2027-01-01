@@ -11,7 +11,7 @@ use arena_sim::stats::StatPoints;
 use bevy::prelude::*;
 
 use crate::active_map::ActiveMap;
-use crate::controls::ground_aim::update_aim;
+use crate::controls::ground_aim::{turn_wall, update_aim};
 use crate::fighters::{FighterVisual, fighter_world};
 use crate::network::receive::Net;
 use crate::orbit::{Orbit, SpectatorCamera};
@@ -159,6 +159,7 @@ pub(crate) fn read_controls(
     }
     orbit.yaw -= input.orbit_x * 0.005;
     orbit.pitch = camera::pitch(orbit.pitch, input.orbit_y * 0.004);
+    turn_wall(&mut practice, &mut input);
     orbit.distance = camera::zoom(orbit.distance, input.zoom * 0.01);
     // The rules turned the player: the camera swings behind it, so
     // steering keeps the new heading.
@@ -273,6 +274,9 @@ pub(crate) struct Input {
     pub(crate) orbit_x: f32,
     pub(crate) orbit_y: f32,
     pub(crate) zoom: f32,
+    /// Notches of the mouse wheel, up positive (field 31, ADR 0232): they
+    /// turn an aimed wall. The same turns are in `zoom`.
+    pub(crate) wheel_notches: i32,
     pub(crate) click: Option<Vec2>,
     pub(crate) focus_click: Option<Vec2>,
     pub(crate) steer: bool,

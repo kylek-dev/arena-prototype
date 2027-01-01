@@ -502,6 +502,7 @@ fn restore_hub_refuses_inconsistent_rosters() {
         spell: SpellId::named("mend"),
         target: Some(players[1]),
         point: None,
+        turn: 0,
     });
     assert!(ok(vacant, aimed, next).is_none());
     // Training enemies never act: no cast, held spell or jump.
@@ -510,6 +511,7 @@ fn restore_hub_refuses_inconsistent_rosters() {
         spell: SpellId::named("pulse"),
         target: Some(players[0]),
         point: None,
+        turn: 0,
     });
     assert!(ok(slots.clone(), casting, next).is_none());
     let mut casting = fighters.clone();

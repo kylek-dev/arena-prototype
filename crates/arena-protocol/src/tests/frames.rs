@@ -42,6 +42,7 @@ fn client_samples() -> Vec<ClientMessage> {
                     x: -arena_sim::arena::MAX_GROUND_COORD,
                     z: arena_sim::arena::MAX_GROUND_COORD,
                 },
+                turn: 0,
             },
             cast_buffer: u8::MAX,
             view_tick: u64::MAX,

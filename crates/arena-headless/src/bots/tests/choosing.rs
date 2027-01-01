@@ -107,6 +107,7 @@ fn rules_aim_at_their_targets() {
         Some(CastAction::CastAt {
             spell: SpellId::named("vaulting_strike"),
             point: Position { x: 0, z: -10_000 },
+            turn: 0,
         })
     );
     // Without a target, the target rules pass and only self ones may
@@ -362,6 +363,7 @@ fn ally_rules_aim_at_the_most_hurt_ally() {
         Some(CastAction::CastAt {
             spell: SpellId::named("pall_of_night"),
             point: Position { x: 3_000, z: 0 },
+            turn: 0,
         })
     );
     // Alone and hurt: at its own feet.
@@ -371,6 +373,7 @@ fn ally_rules_aim_at_the_most_hurt_ally() {
         Some(CastAction::CastAt {
             spell: SpellId::named("pall_of_night"),
             point: Position { x: 2_000, z: 0 },
+            turn: 0,
         })
     );
 }

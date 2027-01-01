@@ -10,11 +10,17 @@
 //! - A right click, Escape (the page's stop-cast press) or pressing another
 //!   spell's key ends aiming without casting it (another spell is cast as
 //!   usual).
+//! - While a spell that raises a wall is aimed, each notch of the mouse wheel
+//!   turns the wall (ADR 0232) and the camera keeps its distance.
 //! - With "Cast ground spells at the cursor" on in the page's settings, the
 //!   key casts at the cursor's point at once, without aiming.
 use arena_sim::arena::{MAX_GROUND_COORD, Position};
 use arena_sim::spells::SpellId;
+use arena_sim::walls;
 use bevy::prelude::Ray3d;
+
+/// Wheel notches in a full turn of an aimed wall: 15 degrees each.
+const NOTCHES: i32 = 24;
 
 /// What a spell key press asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -31,6 +37,8 @@ pub(crate) enum Press {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Aim {
     spell: Option<SpellId>,
+    /// How far its wall is turned, in notches under a full turn.
+    notches: i32,
 }
 
 impl Aim {
@@ -53,8 +61,34 @@ impl Aim {
         if quick || self.spell == Some(spell) {
             return Press::AtCursor(spell);
         }
-        self.spell = Some(spell);
+        *self = Self {
+            spell: Some(spell),
+            notches: 0,
+        };
         Press::Aiming
+    }
+
+    /// Whether the spell being aimed raises a wall: the wheel turns it.
+    pub(crate) fn turns(self) -> bool {
+        self.spell
+            .is_some_and(|spell| walls::rule_of(spell).is_some())
+    }
+
+    /// Turns the aimed wall by `notches` of the wheel, if one is aimed.
+    pub(crate) fn turn_by(&mut self, notches: i32) {
+        if self.turns() {
+            self.notches = (self.notches + notches % NOTCHES).rem_euclid(NOTCHES);
+        }
+    }
+
+    /// How far a cast of `spell` turns its wall, a binary angle: 0 unless it
+    /// is the one being aimed.
+    pub(crate) fn turn(self, spell: SpellId) -> u16 {
+        if self.spell == Some(spell) {
+            (self.notches * 65_536 / NOTCHES) as u16
+        } else {
+            0
+        }
     }
 
     /// A left click on the game while aiming: the spell to cast at the
@@ -138,6 +172,39 @@ mod tests {
         // Unit spells never aim.
         assert_eq!(aim.press(pulse, false), Press::Cast(pulse));
         assert_eq!(aim.spell(), None);
+    }
+
+    #[test]
+    fn the_wheel_turns_an_aimed_wall_and_each_aim_starts_across() {
+        let wall = SpellId::named("test_wall");
+        let mut aim = Aim::default();
+        aim.turn_by(3);
+        assert_eq!(aim.turn(wall), 0, "nothing aimed");
+        aim.press(wall, false);
+        assert!(aim.turns());
+        assert_eq!(aim.turn(wall), 0);
+        aim.turn_by(6);
+        assert_eq!(aim.turn(wall), 16_384, "six notches are a quarter");
+        assert_eq!(aim.turn(ground()), 0, "another spell's cast is not turned");
+        // The key again casts it as turned.
+        assert_eq!(aim.press(wall, false), Press::AtCursor(wall));
+        assert_eq!(aim.turn(wall), 16_384);
+        aim.turn_by(-7);
+        assert_eq!(aim.turn(wall), (65_536 * 23 / 24) as u16);
+        aim.turn_by(1);
+        assert_eq!(aim.turn(wall), 0, "a full circle comes back");
+        for far in [i32::MAX, i32::MIN] {
+            aim.turn_by(far);
+        }
+        aim.turn_by(5);
+        aim.end();
+        aim.press(wall, false);
+        assert_eq!(aim.turn(wall), 0, "a new aim");
+        // A spell without a wall is never turned.
+        aim.press(ground(), false);
+        assert!(!aim.turns());
+        aim.turn_by(5);
+        assert_eq!(aim.turn(ground()), 0);
     }
 
     #[test]

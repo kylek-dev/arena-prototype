@@ -16,6 +16,7 @@ export class InputState {
     this.groundAtCursor = false;
     this.practiceClass = 0;
     this.practiceStats = null;
+    this.lastWheel = { at: -Infinity, fine: false, counted: -Infinity };
     this.cancel();
   }
 
@@ -92,7 +93,21 @@ export class InputState {
       this.spectatorCmd = target;
     }
   }
-  wheel(deltaY) { this.zoom += deltaY; }
+  /** A wheel event: zoom, and the notches it turned (ABI field 31, up
+   * positive), which turn an aimed wall (ADR 0232). A mouse sends one event
+   * a notch. A touchpad sends many small ones, so a run of those counts as a
+   * notch at most every 100 ms. */
+  wheel(deltaY, deltaX = 0, at = 0) {
+    this.zoom += deltaY;
+    // Shift turns the wheel sideways in some browsers.
+    const delta = deltaY || deltaX;
+    if (!delta) return;
+    const last = this.lastWheel;
+    const fine = Math.abs(delta) < 40 || (last.fine && at - last.at < 100);
+    const counts = !fine || at - last.counted >= 100;
+    if (counts) this.wheelNotches -= Math.sign(delta);
+    this.lastWheel = { at, fine, counted: counts ? at : last.counted };
+  }
 
   mouseDown({ button, buttons, x, y }) {
     if (button !== 0 && button !== 2) return false;
@@ -146,7 +161,7 @@ export class InputState {
     this.selectPlayer = false;
     this.jump = false;
     this.autorun = false;
-    this.orbitX = this.orbitY = this.zoom = 0;
+    this.orbitX = this.orbitY = this.zoom = this.wheelNotches = 0;
     this.steerPending = this.freeLookPending = false;
     this.click = null;
     this.focusClick = null;
@@ -177,6 +192,7 @@ export class InputState {
     this.cancelAura = 0;
     input.push(this.castSpell ? (this.castTarget ?? -1) : -1);
     input.push(...(this.practiceStats ?? [-1, -1, -1, -1]));
+    input.push(this.wheelNotches);
     this.castTarget = -1;
     this.stopCast = false;
     this.spectatorCmd = -2;
@@ -187,7 +203,7 @@ export class InputState {
     this.jump = false;
     this.selectPlayer = false;
     this.attack = this.select = this.clear = this.reset = false;
-    this.orbitX = this.orbitY = this.zoom = 0;
+    this.orbitX = this.orbitY = this.zoom = this.wheelNotches = 0;
     this.click = null;
     this.steerPending = this.freeLookPending = false;
     return input;
