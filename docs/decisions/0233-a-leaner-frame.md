@@ -63,6 +63,8 @@ Under the profiler, of 2.7 to 3.3 ms in the hub: shadow passes 0.3, the page's s
 
 ## Loading
 
+Taken up in [ADR 0234](0234-a-load-that-does-not-stand-still.md).
+
 Measured, not changed: the limits in `assets/data/loading.toml` keep the user's sound whole. Second visit with a warm cache, page opened to hub shown: 11.9 to 12.4 s, of which 7.4 to 8.6 s in tasks over 50 ms, the worst 2.5 to 3.3 s. The table is from a slower run under the profiler (17.8 s, 12.4 s in long tasks). When something else used the graphics card fully, the same load took about a minute.
 
 | What the thread does | s |
