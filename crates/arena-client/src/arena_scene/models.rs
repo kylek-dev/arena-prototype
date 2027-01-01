@@ -15,7 +15,7 @@ use crate::venue::VenueEntity;
 /// has only that one, does not. Bevy tests a mesh's layers against the
 /// light's for its shadow maps and against the camera's for the picture,
 /// both on the CPU, so WebGL2 and WebGPU do the same.
-const SHADOW_LAYER: usize = 30;
+pub(crate) const SHADOW_LAYER: usize = 30;
 
 /// The layers the key light sees.
 pub(crate) fn key_layers() -> RenderLayers {

@@ -12,13 +12,15 @@ mod sounds;
 #[cfg(test)]
 mod tests;
 
+use arena_sim::arena::Source;
 use arena_sim::spells::{SpellEffect, SpellId};
+use arena_sim::walls::Wall;
 use bevy::prelude::*;
 
 use crate::{FighterVisual, Net, Orbit, Practice, SpectatorCamera, network, startup};
 pub(crate) use ambience::footfall;
 pub(crate) use mixer::{AWAY, AnchorEdge, Edge, Moment, note};
-use mixer::{Cast, Frame, Mixer, Place, Shot};
+use mixer::{Cast, Frame, Mixer, Place, Shot, WallEdge};
 use sounds::Sounds;
 
 pub(crate) struct AudioPlugin;
@@ -49,6 +51,7 @@ pub(crate) fn check(path: &str, text: &str) -> Option<Result<(), String>> {
 struct Player {
     mixer: Mixer,
     frame: Frame,
+    walls: Walls,
     /// Whether it was a network world, its rules, and its tick.
     world: Option<(bool, arena_sim::arena::Rules, u64)>,
 }
@@ -60,6 +63,7 @@ impl FromWorld for Player {
         Self {
             mixer: Mixer::new(sounds),
             frame: Frame::default(),
+            walls: Walls::default(),
             world: None,
         }
     }
@@ -81,6 +85,7 @@ fn play(
     let Player {
         mixer,
         frame,
+        walls,
         world,
     } = &mut *player;
     // A new round, another match or the hub: the last one's sounds go.
@@ -91,6 +96,7 @@ fn play(
     // Nothing is heard behind a loading screen.
     let covered = startup.watching();
     if !same || covered {
+        *walls = Walls::default();
         output::play(mixer.silence(sounds));
     }
     let Ok(camera) = cameras.single() else {
@@ -119,6 +125,7 @@ fn play(
         .iter()
         .map(|(visual, at)| (visual.0, at.translation()));
     listen(&mut practice, rate, drawn, frame);
+    walls.hear(&practice.arena, frame);
     output::play(mixer.advance(sounds, frame));
 }
 
@@ -183,6 +190,78 @@ fn listen(
     frame.moments.clear();
     frame.moments.append(&mut practice.vfx.moments);
     once(&practice.arena, &mut frame.moments);
+}
+
+/// The mark `source` left struck as its time was up (ADR 0231), its damage
+/// taken or absorbed: to the rules the last pulse of an aura, to the ear a
+/// blow. A toll only partly absorbed comes as both, and is heard once.
+pub(crate) fn toll(practice: &mut Practice, actor: usize, target: usize, source: Source) {
+    let Source::Periodic(spell) = source else {
+        return;
+    };
+    if !sounds::marks(spell) || !practice.shows(target) {
+        return;
+    }
+    let tolled = Moment::Tolled {
+        unit: target,
+        from: practice.shows(actor).then_some(actor),
+        spell,
+    };
+    if !practice.vfx.moments.contains(&tolled) {
+        note(&mut practice.vfx.moments, tolled);
+    }
+}
+
+/// `actor` cast its stance `spell` off, for the other one (ADR 0231).
+pub(crate) fn swapped(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    if actor == target && crate::spell_vfx::swaps(spell) && practice.shows(actor) {
+        let unit = actor;
+        note(&mut practice.vfx.moments, Moment::Swapped { unit, spell });
+    }
+}
+
+/// The walls of the last frame, by owner (ADR 0232). What becomes of them is
+/// read from the arena, which practice and a match both keep, not from
+/// events. `None` before the first frame of a world.
+#[derive(Default)]
+struct Walls(Option<Vec<Option<Wall>>>);
+
+impl Walls {
+    /// Adds to `frame` what the walls of `arena` did since the last one.
+    fn hear(&mut self, arena: &arena_sim::arena::Arena, frame: &mut Frame) {
+        let now: Vec<_> = arena.fighters().iter().map(|unit| unit.wall).collect();
+        let Some(was) = self.0.replace(now.clone()) else {
+            return;
+        };
+        for (owner, now) in now.into_iter().enumerate() {
+            let was = was.get(owner).copied().flatten();
+            let same = |a: &Wall, b: &Wall| {
+                (a.spell, a.centre, a.solid_at) == (b.spell, b.centre, b.solid_at)
+            };
+            let stays = was.zip(now).is_some_and(|(was, now)| same(&was, &now));
+            let fell = was.filter(|was| !was.is_broken()).and_then(|was| {
+                if !stays {
+                    Some((WallEdge::Crumble, was))
+                } else {
+                    now.filter(Wall::is_broken)
+                        .map(|now| (WallEdge::Break, now))
+                }
+            });
+            // One first seen standing did not rise now.
+            let rises = now.filter(|now| !stays && arena.tick() < now.solid_at);
+            let by = matches!(frame.places.get(owner), Some(Place::Shown(_))).then_some(owner);
+            let rises = rises.map(|wall| (WallEdge::Rise, wall));
+            for (edge, wall) in fell.into_iter().chain(rises) {
+                let moment = Moment::Wall {
+                    edge,
+                    by,
+                    spell: wall.spell,
+                    at: crate::world(wall.centre),
+                };
+                note(&mut frame.moments, moment);
+            }
+        }
+    }
 }
 
 /// Leaves of `moments` one for each thing done. A mirror's blow is its

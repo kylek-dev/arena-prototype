@@ -190,7 +190,7 @@ pub(crate) fn seat(
         fighters[struck].health = fighters[struck].max_health() * if low { 3 } else { 5 } / 20;
         // A mark is shown with the blows that feed it: it must outlive them.
         let marks = |effect: &&SpellEffect| matches!(effect, SpellEffect::Mark { .. });
-        if entry.spell.spell().leaves().iter().any(|leaf| marks(&leaf)) {
+        if entry.spell.spell().leaves().iter().any(marks) {
             fighters[struck].health = fighters[struck].max_health();
         }
     }

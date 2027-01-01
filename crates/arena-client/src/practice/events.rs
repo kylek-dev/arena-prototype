@@ -5,7 +5,7 @@ use bevy::prelude::*;
 
 use crate::practice::Practice;
 use crate::practice::feedback::{interrupt_feedback, rejection_feedback, source_feedback};
-use crate::{cast_ends, combat_text, network, spell_vfx};
+use crate::{audio, cast_ends, combat_text, network, spell_vfx};
 
 /// Turns one practice tick's events into combat text, bolts and feedback.
 pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEvent>) {
@@ -29,7 +29,10 @@ pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEv
                 amount,
                 source,
                 ..
-            } => practice.combat_text.absorb(actor, target, amount, source),
+            } => {
+                practice.combat_text.absorb(actor, target, amount, source);
+                audio::toll(practice, actor, target, source);
+            }
             ArenaEvent::Immune {
                 actor,
                 target,
@@ -125,7 +128,10 @@ pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEv
                 spell,
                 reason: AuraRemoval::Consumed,
                 ..
-            } => spell_vfx::on_swapped(practice, actor, target, spell),
+            } => {
+                spell_vfx::on_swapped(practice, actor, target, spell);
+                audio::swapped(practice, actor, target, spell);
+            }
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,
@@ -223,6 +229,7 @@ pub(crate) fn show_hit(
     if !matches!(source, Source::Periodic(_)) {
         spell_vfx::on_struck(practice, actor, target, source);
     }
+    audio::toll(practice, actor, target, source);
     spell_vfx::on_blow(practice, actor, target, source);
 }
 

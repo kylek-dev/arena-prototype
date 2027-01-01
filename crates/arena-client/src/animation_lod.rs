@@ -100,6 +100,8 @@ pub(crate) struct AnimationLod {
     actor: usize,
     graph: Option<Handle<AnimationGraph>>,
     since: f32,
+    /// Which turn of its interval it last posed in.
+    turn: i64,
     sparse: bool,
 }
 
@@ -114,15 +116,27 @@ impl AnimationLod {
     }
 
     /// Whether to pose this frame, `dt` after the last frame, at `interval`
-    /// seconds between poses. A pose restarts the count.
-    pub(crate) fn due(&mut self, dt: f32, interval: f32) -> bool {
+    /// seconds between poses. Each body has a moment of its own in the
+    /// interval: a crowd that arrived together would otherwise pose together,
+    /// every few frames a slow one (ADR 0233). One that has waited well past
+    /// its interval, as when it comes into view, poses at once.
+    pub(crate) fn due(&mut self, now: f32, dt: f32, interval: f32) -> bool {
         self.since += dt;
-        if self.since >= interval {
-            self.since = 0.0;
-            true
+        let turn = if interval > 0.0 {
+            // The golden ratio spreads any number of them evenly.
+            let moment = (self.actor as f32 * 0.618_034).fract();
+            (now / interval + moment).floor() as i64
         } else {
-            false
+            self.turn
+        };
+        let due = interval <= 0.0
+            || (turn != self.turn && self.since >= interval * 0.5)
+            || self.since >= interval * 1.5;
+        if due {
+            self.since = 0.0;
+            self.turn = turn;
         }
+        due
     }
 }
 
@@ -185,7 +199,7 @@ fn skip(
     };
     let eye = camera.translation();
     let selected = practice.and_then(|practice| practice.selected);
-    let dt = time.delta_secs();
+    let (now, dt) = (time.elapsed_secs_wrapped(), time.delta_secs());
     for (transform, mut graph, mut lod) in &mut players {
         let at = transform.translation();
         let actor = lod.actor;
@@ -202,7 +216,7 @@ fn skip(
             actor == 0 || selected == Some(actor),
         );
         lod.sparse = interval > 0.0;
-        if lod.due(dt, interval) || graph.0 == empty.0 {
+        if lod.due(now, dt, interval) || graph.0 == empty.0 {
             continue;
         }
         lod.graph = Some(std::mem::replace(&mut graph.0, empty.0.clone()));
@@ -253,21 +267,41 @@ mod tests {
     }
 
     #[test]
-    fn a_pose_falls_due_once_its_interval_has_passed() {
+    fn a_pose_falls_due_once_an_interval() {
         let mut lod = AnimationLod::default();
+        let frame = 1.0 / 60.0;
         // Every frame at interval 0.
-        assert!(lod.due(1.0 / 60.0, 0.0));
-        assert!(lod.due(1.0 / 60.0, 0.0));
+        assert!(lod.due(0.0, frame, 0.0));
+        assert!(lod.due(frame, frame, 0.0));
         // 15 Hz at 60 frames a second: every fourth frame.
-        let posed: Vec<bool> = (0..8)
-            .map(|_| lod.due(1.0 / 60.0, 1.0 / 15.0 - 1e-4))
+        let posed: Vec<usize> = (1..=40)
+            .filter(|&i| lod.due((i as f32 + 0.5) * frame, frame, 1.0 / 15.0))
             .collect();
-        assert_eq!(
-            posed,
-            [false, false, false, true, false, false, false, true]
-        );
-        // Coming near (interval 0) poses at once.
-        assert!(lod.due(1.0 / 60.0, 0.0));
+        assert!(posed.len().abs_diff(10) <= 1, "{posed:?}");
+        assert!(posed.windows(2).all(|pair| pair[1] - pair[0] == 4));
+        // Coming near (interval 0) poses at once, as does coming into view.
+        assert!(lod.due(0.7, frame, 0.0));
+        let mut away = AnimationLod::of(3);
+        away.since = 0.3;
+        assert!(away.due(0.7, frame, 1.0 / 15.0));
+    }
+
+    /// A crowd that arrived together once posed together.
+    #[test]
+    fn a_crowd_shares_its_poses_out_over_the_frames() {
+        let mut crowd: Vec<_> = (0..60).map(AnimationLod::of).collect();
+        let frame = 1.0 / 120.0;
+        let most = (0..240)
+            .map(|i| {
+                let now = i as f32 * frame;
+                let due = |lod: &mut AnimationLod| lod.due(now, frame, 1.0 / 7.5);
+                let posed = crowd.iter_mut().map(due).filter(|due| *due).count();
+                // The first interval sorts them.
+                if i < 32 { 0 } else { posed }
+            })
+            .max();
+        // 60 bodies over 16 frames: 3 or 4 a frame.
+        assert!(most.unwrap() <= 6, "{most:?}");
     }
 
     #[test]

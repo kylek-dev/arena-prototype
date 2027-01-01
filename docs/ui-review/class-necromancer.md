@@ -1,5 +1,24 @@
 # UI review: Necromancer
 
+2027-01-01: **accepted by the user in the game:** the two stance emblems made from their pictures, 3 s between swaps, the candles of Sealed Phylactery, turning Ossuary with the mouse wheel, and the slight red on an enemy's Gravemire in place of the circles. The looks still borrowed below are being made.
+
+2027-01-01: **pending human review.** Seven new icons for the redesigned kit ([where they come from](../../assets/provenance/icons-necromancer.md)): Knell, Marrow Shard, Soul Spike, Coldstare, Boneplate, Wall of Flesh, Ossuary. Seen by an agent as pictures at 128 and 40 px, not in a browser.
+
+- **Coldstare and Boneplate:** both are painted from the user's own pictures, the emblems shown at the swap. The same objects? The button always shows the eye; the buff row shows the stance you are in, the eye on red or the shield on slate. Is that clear?
+- **Wall of Flesh:** raw flesh clamped with staples. Too raw, or still like stone at button size?
+- **Soul Spike:** the white flame is seen first, the black spike second. Is the spike strong enough?
+- **Knell:** a cracked bell half sunk in grave soil. **Marrow Shard:** the one amber icon among the red ones, so it is not taken for Pallid Bolt.
+- **Ossuary:** one wall of thick bones. Told apart from Boneplate at once?
+
+2027-01-01: **pending human review.** New sounds for six Soultaker spells, 19 in all. They were chosen by measurement; nobody has heard them, not even an agent. Times follow the spells' rules, not a film. Listen for one that is harsh, rings, is too loud or comes late, or has anything like a flute, whistle or wind in it.
+
+- **Soul Spike:** a bone snaps in the hand, then a heavy spike goes in; three hits in turn. Still fine when pressed every 3 seconds?
+- **Coldstare and Boneplate:** frost cracking and a heavy lid opening; bone plates locking shut. Told apart without looking?
+- **Wall of Flesh:** meat slapped on and drawn tight; a wet drop as it ends. Too wet?
+- **Ossuary:** the floor bursts and bone grinds up for half a second. Broken is a heavy smash, out of time is quieter. Is the rise too long or too loud?
+- **Knell:** a soft muffled knock as it is put on, a deep buried strike as it lands. Does the strike read as a bell, and does it ring?
+- **Marrow Shard:** a small snap and a hollow knock; four hits in turn. They flutter a little more than the sounds you accepted: are they rough?
+
 2027-01-01: **pending human review.** The Ghoul of Unleash the Starved is back, and the big bones are gone, both asked for by the user after playing the redesigned kit. Seen by agents in films of the native renderer on the male body in the starting outfit, not in a browser.
 
 - **The Ghoul:** it climbs out beside the target, keeps up with it and claws at each bite. Can you see it from where you play? Does it get in the way of seeing its victim?
@@ -10,7 +29,7 @@
 
 2027-01-01: **pending human review.** The redesigned kit ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md), scenario 170), not yet seen in a browser by anyone.
 
-- **Borrowed looks, sounds and icons:** Knell, Marrow Shard, Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; the sounds and icons of all new spells are borrowed too. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike.
+- **Borrowed looks, sounds and icons:** Knell, Marrow Shard, Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; the sounds and icons of Reap, Burden and Inflict Dread are borrowed too. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike.
 - **Souls as the only bar:** six Souls on the main resource bar. Easy to count?
 - **Turning Ossuary:** the mouse wheel turns it 15 degrees a notch while it is aimed. The right step, the right way round, and easy on a touchpad?
 - **Tooltips and guide:** every text is new.
