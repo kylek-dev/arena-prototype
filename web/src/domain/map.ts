@@ -30,6 +30,24 @@ export interface Pillar {
   /** Drawn height where it is not the venue's; a low cover. */
   height?: number;
 }
+/**
+ * A rectangular obstacle: from 4 m up a wall that hides what is behind it, up
+ * to 1.4 m one that players jump onto and see over.
+ */
+export interface Block {
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+  height: number;
+}
+/** A low round stone, up to 1.4 m, that players jump onto and see over. */
+export interface Round {
+  x: number;
+  z: number;
+  radius: number;
+  height: number;
+}
 /** Plain walls round the floor instead of the stands: each side's height. */
 export type Walls = Record<Edge, number>;
 /** A rectangle of the floor drawn as still water; the rules ignore it. */
@@ -53,6 +71,8 @@ export interface Room {
   width: number;
   depth: number;
   ceiling: number;
+  /** Two leaves that swing into the room as the round begins. */
+  gate?: "swinging";
   spawns: SpawnPoint[];
 }
 export interface Venue {
@@ -84,6 +104,8 @@ export interface ArenaMap {
   ground: Ground;
   floor: { width: number; depth: number };
   pillars: Pillar[];
+  blocks?: Block[];
+  rounds?: Round[];
   rooms: Room[];
   venue: Venue;
   walls?: Walls;
@@ -165,6 +187,18 @@ export function parseMap(text: string): ArenaMap {
   (raw.pillars as unknown[]).forEach((p) => numbers(p, ["x", "z", "width", "depth"], "pillar"));
   for (const p of raw.pillars as Record<string, unknown>[])
     if (p.height !== undefined && !isNumber(p.height)) fail("pillar height");
+  if (raw.blocks !== undefined) {
+    if (!Array.isArray(raw.blocks)) fail("block list");
+    (raw.blocks as unknown[]).forEach((b) =>
+      numbers(b, ["x", "z", "width", "depth", "height"], "block"),
+    );
+  }
+  if (raw.rounds !== undefined) {
+    if (!Array.isArray(raw.rounds)) fail("round stone list");
+    (raw.rounds as unknown[]).forEach((r) =>
+      numbers(r, ["x", "z", "radius", "height"], "round stone"),
+    );
+  }
   if (raw.walls !== undefined) numbers(raw.walls, EDGES, "walls");
   if (raw.water !== undefined) {
     if (!Array.isArray(raw.water)) fail("water list");
@@ -178,6 +212,8 @@ export function parseMap(text: string): ArenaMap {
       throw new Error("Each room's team must be friendly or opposing.");
     if (!EDGES.includes(r.edge as Edge))
       throw new Error("Each room's edge must be north, south, west or east.");
+    if (r.gate !== undefined && r.gate !== "swinging")
+      throw new Error("A room's gate can only be swinging.");
     if (!Array.isArray(r.spawns)) fail("room spawn list");
     (r.spawns as unknown[]).forEach((s) => numbers(s, ["across", "back"], "spawn"));
   }
@@ -204,6 +240,8 @@ export function parseMap(text: string): ArenaMap {
     ground: ground as Ground,
     floor: clean.floor,
     pillars: clean.pillars,
+    ...(clean.blocks?.length && { blocks: clean.blocks }),
+    ...(clean.rounds?.length && { rounds: clean.rounds }),
     rooms: clean.rooms,
     venue: clean.venue,
     ...(clean.walls && { walls: clean.walls }),

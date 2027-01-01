@@ -1,0 +1,61 @@
+{
+  "format": 1,
+  "name": "The Candle Crypt",
+  "ground": "stone",
+  "floor": { "width": 80, "depth": 60 },
+  "pillars": [],
+  "blocks": [
+    { "x": -14, "z": 3, "width": 3.5, "depth": 20, "height": 4 },
+    { "x": 14, "z": -3, "width": 3.5, "depth": 20, "height": 4 },
+    { "x": -29, "z": -8, "width": 3, "depth": 6, "height": 1.25 },
+    { "x": 29, "z": 8, "width": 3, "depth": 6, "height": 1.25 },
+    { "x": -27, "z": 13, "width": 6, "depth": 3, "height": 1.25 },
+    { "x": 27, "z": -13, "width": 6, "depth": 3, "height": 1.25 }
+  ],
+  "rounds": [
+    { "x": 0, "z": 0, "radius": 3, "height": 1.35 }
+  ],
+  "rooms": [
+    {
+      "team": "friendly",
+      "edge": "south",
+      "offset": 0,
+      "width": 10,
+      "depth": 11,
+      "ceiling": 7,
+      "gate": "swinging",
+      "spawns": [
+        { "across": 0, "back": 7.5 },
+        { "across": -2, "back": 7.5 },
+        { "across": 2, "back": 7.5 }
+      ]
+    },
+    {
+      "team": "opposing",
+      "edge": "north",
+      "offset": 0,
+      "width": 10,
+      "depth": 11,
+      "ceiling": 7,
+      "gate": "swinging",
+      "spawns": [
+        { "across": 0, "back": 7.5 },
+        { "across": 2, "back": 7.5 },
+        { "across": -2, "back": 7.5 }
+      ]
+    }
+  ],
+  "venue": {
+    "pitWallHeight": 9,
+    "pitWallThickness": 1.5,
+    "tiers": 6,
+    "tierRise": 0.85,
+    "tierTread": 1.9,
+    "concourseDepth": 3,
+    "outerWallThickness": 3,
+    "outerWallHeight": 34,
+    "pillarHeight": 36
+  },
+  "walls": { "north": 9, "south": 9, "west": 9, "east": 9 },
+  "props": []
+}

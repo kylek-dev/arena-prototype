@@ -9,11 +9,15 @@ use crate::{COLOSSEUM_JSON, MapFile, parse};
 
 /// Every built-in map's id and file. The compiler needs the names;
 /// `assets/data/maps.json` says what each map is for.
-const FILES: [(&str, &str); 2] = [
+const FILES: [(&str, &str); 3] = [
     ("colosseum", COLOSSEUM_JSON),
     (
         "drowned-cathedral",
         include_str!("../../../assets/maps/drowned-cathedral.json"),
+    ),
+    (
+        "candle-crypt",
+        include_str!("../../../assets/maps/candle-crypt.json"),
     ),
 ];
 const MAPS_JSON: &str = include_str!("../../../assets/data/maps.json");

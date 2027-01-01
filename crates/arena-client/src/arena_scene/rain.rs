@@ -128,7 +128,7 @@ fn fall(
         Weather::Full => 1.0,
         Weather::Reduced => FEWER_RINGS,
     }));
-    let now = front.0.map(|scene| look(scene, &map.0, *weather));
+    let now = front.0.and_then(|scene| look(scene, &map.0, *weather));
     // A rebuilt venue takes the rain with it: then it starts again.
     if *drawn == now && old.is_empty() == now.is_none() {
         return;
@@ -152,8 +152,10 @@ fn fall(
     *drawn = now;
 }
 
-/// How many streaks fall on `map`, and what the shader is told of them.
-fn look(scene: &Scene, map: &arena_map::MapFile, weather: Weather) -> (u32, RainUniform) {
+/// How many streaks fall on `map`, and what the shader is told of them;
+/// nothing in a scene without rain.
+fn look(scene: &Scene, map: &arena_map::MapFile, weather: Weather) -> Option<(u32, RainUniform)> {
+    let rain = scene.rain?;
     let metres = |units: i32| units as f32 / 1000.0;
     let layout = &map.layout;
     // A room that is not there holds nothing.
@@ -165,18 +167,14 @@ fn look(scene: &Scene, map: &arena_map::MapFile, weather: Weather) -> (u32, Rain
     }
     let roof = map.rooms.iter().map(|room| room.ceiling);
     let reduced = weather == Weather::Reduced;
-    let streaks = if reduced {
-        scene.rain.outside
-    } else {
-        scene.rain.streaks
-    };
+    let streaks = if reduced { rain.outside } else { rain.streaks };
     // Lit by the sky, whose colour the key light has.
     let colour = Vec3::from(scene.light.key_color);
     let uniform = RainUniform {
-        colour: colour.extend(scene.rain.opacity),
+        colour: colour.extend(rain.opacity),
         fog: Vec3::from(scene.fog.color).extend(scene.fog.density),
         place: Vec4::new(
-            scene.rain.near,
+            rain.near,
             f32::from(u8::from(reduced)),
             metres(layout.half_x) + WALL,
             metres(layout.half_z) + WALL,
@@ -184,7 +182,7 @@ fn look(scene: &Scene, map: &arena_map::MapFile, weather: Weather) -> (u32, Rain
         roof: Vec4::splat(roof.fold(0.0, f32::max)),
         rooms,
     };
-    (streaks, uniform)
+    Some((streaks, uniform))
 }
 
 /// A quad a streak: its number, and which corner (across -1 to 1, along 0 at
@@ -235,7 +233,7 @@ mod tests {
     #[test]
     fn both_start_rooms_are_dry() {
         let (scene, map) = cathedral();
-        let (_, look) = look(scene, &map.map, Weather::Full);
+        let (_, look) = look(scene, &map.map, Weather::Full).unwrap();
         assert_eq!(map.map.layout.rooms.len(), ROOMS);
         assert_eq!(look.rooms[0], Vec4::new(-26.0, 32.0, -16.0, 43.0));
         assert_eq!(look.rooms[1], Vec4::new(16.0, -43.0, 26.0, -32.0));
@@ -253,9 +251,10 @@ mod tests {
     #[test]
     fn reduced_weather_changes_only_how_much_falls_and_where() {
         let (scene, map) = cathedral();
-        let (many, full) = look(scene, &map.map, Weather::Full);
-        let (few, mut reduced) = look(scene, &map.map, Weather::Reduced);
-        assert_eq!((many, few), (scene.rain.streaks, scene.rain.outside));
+        let (many, full) = look(scene, &map.map, Weather::Full).unwrap();
+        let (few, mut reduced) = look(scene, &map.map, Weather::Reduced).unwrap();
+        let rain = scene.rain.unwrap();
+        assert_eq!((many, few), (rain.streaks, rain.outside));
         assert_eq!((full.place.y, reduced.place.y), (0.0, 1.0));
         reduced.place.y = 0.0;
         assert_eq!(full, reduced);
@@ -288,6 +287,12 @@ mod tests {
         assert_eq!(app.world().resource::<RainRings>().0, FEWER_RINGS);
         // The venue is rebuilt.
         app.world_mut().despawn(fewer.unwrap());
+        assert!(falling(&mut app).is_some());
+        let mut dry = scene.clone();
+        dry.rain = None;
+        app.insert_resource(Front(Some(Box::leak(Box::new(dry)))));
+        assert_eq!(falling(&mut app), None, "a scene without rain");
+        app.insert_resource(Front(Some(scene)));
         assert!(falling(&mut app).is_some());
         app.insert_resource(Front(None));
         assert_eq!(falling(&mut app), None);

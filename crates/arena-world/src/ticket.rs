@@ -35,13 +35,19 @@ pub enum MapId {
     #[default]
     Colosseum,
     DrownedCathedral,
+    CandleCrypt,
 }
 impl MapId {
-    pub const ALL: [MapId; 2] = [MapId::Colosseum, MapId::DrownedCathedral];
+    pub const ALL: [MapId; 3] = [
+        MapId::Colosseum,
+        MapId::DrownedCathedral,
+        MapId::CandleCrypt,
+    ];
     pub fn id(self) -> &'static str {
         match self {
             MapId::Colosseum => "colosseum",
             MapId::DrownedCathedral => "drowned-cathedral",
+            MapId::CandleCrypt => "candle-crypt",
         }
     }
     /// The map itself, from the table both sides embed (ADR 0201).
@@ -1085,6 +1091,7 @@ mod tests {
         let drawn = |map| (0..1000).filter(|&roll| MapId::drawn(roll) == map).count();
         assert_eq!(drawn(MapId::Colosseum), 500);
         assert_eq!(drawn(MapId::DrownedCathedral), 500);
+        assert_eq!(drawn(MapId::CandleCrypt), 0);
         for closed in MapId::ALL {
             let maps = MapId::ALL.map(|map| (map, map != closed));
             assert!((0..100).all(|roll| MapId::draw(&maps, roll) != closed));

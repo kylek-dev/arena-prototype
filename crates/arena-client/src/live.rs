@@ -273,6 +273,7 @@ mod tests {
                 "assets/arenas/drowned-cathedral/scene.json",
                 Taken::OnReload,
             ),
+            ("assets/arenas/candle-crypt/scene.json", Taken::OnReload),
         ] {
             let text = std::fs::read_to_string(root.join(path)).unwrap();
             assert_eq!(take(path, &text), Some(Ok(taken)), "{path}");

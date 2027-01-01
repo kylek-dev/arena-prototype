@@ -360,6 +360,7 @@ fn doorway() -> Layout {
                 max: p(x + 25_750, 1_000),
             },
             top: 5_000,
+            hides: false,
         });
     }
     layout

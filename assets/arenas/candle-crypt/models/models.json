@@ -1,0 +1,152 @@
+{
+ "candles": {
+  "triangles": 3464,
+  "size": [
+   34.74,
+   51.16,
+   0.62
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": 1024
+ },
+ "coffin": {
+  "triangles": 924,
+  "size": [
+   3.0,
+   6.0,
+   1.26
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": 1024
+ },
+ "fallen": {
+  "triangles": 25692,
+  "size": [
+   79.19,
+   27.29,
+   1.21
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": "bone"
+ },
+ "floor": {
+  "triangles": 5726,
+  "size": [
+   80.0,
+   41.8,
+   0.09
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": 4096
+ },
+ "gate": {
+  "triangles": 4680,
+  "size": [
+   8.6,
+   6.18,
+   9.3
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": 2048
+ },
+ "hall-north": {
+  "triangles": 8910,
+  "size": [
+   80.0,
+   2.3,
+   21.0
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": "crypt-stone"
+ },
+ "hall-side": {
+  "triangles": 6502,
+  "size": [
+   60.0,
+   1.1,
+   21.0
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": "crypt-stone"
+ },
+ "leaf": {
+  "triangles": 2720,
+  "size": [
+   5.01,
+   0.49,
+   6.85
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": 1024
+ },
+ "niches-1": {
+  "triangles": 11152,
+  "size": [
+   1.19,
+   16.82,
+   3.01
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": "bone"
+ },
+ "niches-2": {
+  "triangles": 12468,
+  "size": [
+   1.12,
+   16.9,
+   2.85
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": "bone"
+ },
+ "niches-3": {
+  "triangles": 11304,
+  "size": [
+   1.1,
+   16.47,
+   2.55
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": "bone"
+ },
+ "niches-4": {
+  "triangles": 12532,
+  "size": [
+   1.42,
+   16.79,
+   2.43
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": "bone"
+ },
+ "room": {
+  "triangles": 1832,
+  "size": [
+   10.12,
+   9.51,
+   7.0
+  ],
+  "script": "scripts/arenas/crypt_hall.py",
+  "picture": "crypt-stone"
+ },
+ "tomb": {
+  "triangles": 6158,
+  "size": [
+   6.0,
+   6.38,
+   1.58
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": 2048
+ },
+ "wall": {
+  "triangles": 4780,
+  "size": [
+   1.75,
+   20.0,
+   4.0
+  ],
+  "script": "scripts/arenas/crypt_cover.py",
+  "picture": 2048
+ }
+}

@@ -162,6 +162,20 @@ every file from them, and nothing else goes in:
 (`drowned-floor`, and the hub's `yard-ground` for mortar and rubble), with
 `waterline` and `weed` on it.
 
+## The Candle Crypt (2027-01-01)
+
+Everything in `arenas/candle-crypt/` is made by code, with no outside source,
+no generated picture and no stock model
+([ADR 0235](../../docs/decisions/0235-walls-ledges-and-swinging-gates.md)):
+the walls with their niches, the skeletons, the tomb and the coffins by
+`scripts/arenas/crypt_cover.py`, and the floor, outer walls, gates, starting
+rooms, candles, the dead on the floor and the sky by
+`scripts/arenas/crypt_hall.py` (with `crypt_kit.py` and `model_kit.py`).
+Blender 5.3 shapes and bakes them; the colours are blends of
+`docs/palette.json` swatches.
+
+**Status:** the whole map, waiting for the user's look in the game.
+
 ## Procedural scenery textures (2026-12-01)
 
 `assets/textures/scenery/*.jpg` (stone, masonry, cobbles, roof tiles, slate,

@@ -31,3 +31,16 @@
     - **Sound.** Rain and lapping water, thunder now and then, no steps. The bell tolls 60 s into the match and every 60 s after, on both pages at once, with a wide ring over the water. The weather is softer than every spell, the bell clear but not loud; Settings, Sound, Ambience at 0 silences it.
     - **From the queue.** Queue with two accounts a few times: some matches are in the Colosseum and some here, both players always in the same one, for ranked and unranked. In a custom game the host's **Map** list has "Colosseum" and "The Drowned Cathedral"; a rematch keeps the choice.
     - **Leaving.** End the match and return to the hub, once while the bell still rings: rain, fog and every sound of the map are gone and the hub's own are back. `arenaDebug.state.counts.resident.map.textures` (`?debug`) returns to 0.
+
+### Scenario 176
+
+176. **The Candle Crypt (pending the user's play, [ADR 0235](../decisions/0235-walls-ledges-and-swinging-gates.md)):** rebuild the client (`./scripts/build-quick.sh`), then run `npm run serve` and `cargo run -p arena-world -- --dev` in two terminals. In a third, `./scripts/dev-match.sh 1 127.0.0.1:8080 http://localhost:8000/ candle-crypt` prints two links. Players cannot get this map yet.
+    - **The gate.** It is shut through the countdown, and you are stopped half a room behind it. As the match starts both leaves swing into the room, toward you, and never through you. You can run at once. Reload in the middle of a match: the gate stands open.
+    - **The lanes.** The two long walls stop you, your sight and your spells. You slide along them and round their ends.
+    - **The coffins.** The four light, low blocks can be jumped onto from every side, standing or running. You see and cast over them, and can fight on top of them.
+    - **The tomb.** Jump onto the chained round stone in the middle from any side, walk across and drop off the other side. You see and cast over it.
+    - **The dead.** Both sides of each long wall have ten openings: four or five with a skeleton, the others empty or with potions or loose bones. No two skeletons on one wall lie the same way. They are looks only: you slide along the wall as if it were flat, and no spell goes in.
+    - **Camera and mouse.** Beside a long wall the picture never ends up inside it, and nobody behind it can be selected.
+    - **The hall.** Every wall has gates chained shut with green light behind them, three on each side wall and four on each wall with a starting room; they never open. You walk over the hatches, candles and bones on the floor as if they were flat. Both teams' halves look the same.
+    - **The light.** It is dark and green, yet you find every fighter at once, in the lanes, before the gates and against the far wall, and every ground effect is clear on the floor.
+    - **Sizes.** Judge the walk to the first fight, the width of the lanes, and how hard the map is on long casts and on melee.

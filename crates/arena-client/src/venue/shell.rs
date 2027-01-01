@@ -7,7 +7,7 @@
 //! undrawn barrier at the floor's edge, whatever is drawn there.
 //!
 //! [ADR 0201]: ../../../../docs/decisions/0201-one-map-at-a-time.md
-use super::{Collision, Piece, Plan, Surface, bounds, mm, pillars, subtract};
+use super::{Collision, Piece, Plan, Surface, blocks, bounds, mm, pillars, subtract};
 use crate::arena_scene::Part;
 use arena_map::{MapFile, Walls};
 use arena_sim::map::Edge;
@@ -106,6 +106,7 @@ pub(super) fn boxes(map: &MapFile, walls: &Walls) -> Vec<Piece> {
         }
     }
     pieces.extend(pillars(map));
+    pieces.extend(blocks(map));
     pieces
 }
 
@@ -128,6 +129,7 @@ pub(super) fn part(map: &MapFile, piece: &Piece) -> Part {
                 Part::Pillars
             }
         }
+        Surface::Block | Surface::Ledge | Surface::RoundLedge => Part::Blocks,
         Surface::Water => Part::Water,
         Surface::RoomFloor => Part::RoomFloors,
         Surface::PitWall if piece.collision == Collision::Wall => Part::Rooms,
@@ -144,6 +146,8 @@ pub(super) fn part(map: &MapFile, piece: &Piece) -> Part {
 mod tests {
     use super::super::{bounds, obstacles};
     use super::*;
+    use crate::arena_scene::Scene;
+    use bevy::ecs::system::RunSystemOnce;
 
     fn cathedral() -> MapFile {
         let map = arena_map::built_in("drowned-cathedral").unwrap();
@@ -200,6 +204,47 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// What `venue::spawn` puts up for a map with this scene.
+    fn spawned(map: &MapFile, scene: &Scene) -> World {
+        let (map, scene) = (map.clone(), scene.clone());
+        let mut world = World::new();
+        world.init_resource::<Assets<Mesh>>();
+        world.init_resource::<Assets<StandardMaterial>>();
+        world.init_resource::<Assets<Image>>();
+        world
+            .run_system_once(
+                move |mut commands: Commands,
+                      mut meshes: ResMut<Assets<Mesh>>,
+                      mut materials: ResMut<Assets<StandardMaterial>>,
+                      mut images: ResMut<Assets<Image>>| {
+                    let assets = super::super::VenueAssets::new(
+                        &mut meshes,
+                        &mut materials,
+                        &mut images,
+                        &map,
+                    );
+                    super::super::spawn(&mut commands, &mut meshes, &assets, &map, Some(&scene));
+                },
+            )
+            .unwrap();
+        world
+    }
+
+    /// A scene with a leaf of its own gets no plain bars, and the crypt, all
+    /// of it modelled, nothing grey at all.
+    #[test]
+    fn the_crypts_models_take_the_place_of_everything_plain() {
+        let map = arena_map::built_in("candle-crypt").unwrap().map.clone();
+        let mut scene = Scene::of("candle-crypt").unwrap().clone();
+        let drawn = |scene: &Scene| {
+            let mut world = spawned(&map, scene);
+            world.query::<&Mesh3d>().iter(&world).count()
+        };
+        assert_eq!(drawn(&scene), 0);
+        scene.models.retain(|model| model.file != "leaf");
+        assert!(drawn(&scene) > 4 * 8);
     }
 
     /// A scene's models stand in for exactly the parts they name, and the

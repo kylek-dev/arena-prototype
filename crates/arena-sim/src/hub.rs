@@ -124,6 +124,7 @@ pub fn plaza() -> Layout {
             .map(|&[min_x, min_z, max_x, max_z, top]| Block {
                 rect: rect([min_x, min_z, max_x, max_z]),
                 top,
+                hides: false,
             })
             .collect(),
         rounds: rounds(),
@@ -166,7 +167,7 @@ fn digest_plaza() -> u64 {
             write(value);
         }
     }
-    for Block { rect, top } in &layout.blocks {
+    for Block { rect, top, .. } in &layout.blocks {
         for value in [rect.min.x, rect.min.z, rect.max.x, rect.max.z, *top] {
             write(value);
         }

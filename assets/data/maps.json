@@ -1,6 +1,7 @@
 {
   "maps": [
     { "id": "colosseum", "queue": true },
-    { "id": "drowned-cathedral", "queue": true }
+    { "id": "drowned-cathedral", "queue": true },
+    { "id": "candle-crypt", "queue": false }
   ]
 }

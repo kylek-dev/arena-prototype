@@ -6,7 +6,7 @@ use bevy::light::NotShadowCaster;
 use bevy::prelude::*;
 use bevy::world_serialization::WorldInstanceReady;
 
-use super::Scene;
+use super::{Role, Scene, gates::Gate};
 use crate::hub::{ModelQueue, model_finished};
 use crate::venue::VenueEntity;
 
@@ -79,23 +79,41 @@ pub(crate) struct SceneModel {
 }
 
 /// Places a scene's models, whose files then load (`load`), and its lamps.
-pub(crate) fn spawn(commands: &mut Commands, models: &mut Models, map: &str, scene: &Scene) {
+pub(crate) fn spawn(
+    commands: &mut Commands,
+    models: &mut Models,
+    id: &str,
+    map: &arena_map::MapFile,
+    scene: &Scene,
+) {
     for placed in &scene.models {
-        let file = models.want(format!("arenas/{map}/models/{}.glb", placed.file));
-        commands
-            .spawn((
-                VenueEntity,
-                Name::new(format!("Arena {}", placed.file)),
-                SceneModel {
-                    file,
-                    casts: placed.casts,
-                    shadow_only: placed.shadow_only,
-                },
-                Transform::from_translation(Vec3::from(placed.at))
-                    .with_rotation(Quat::from_rotation_y(placed.turn.to_radians())),
-                Visibility::default(),
-            ))
-            .observe(dress);
+        let file = models.want(format!("arenas/{id}/models/{}.glb", placed.file));
+        let stand = |commands: &mut Commands, at: Transform| {
+            let model = SceneModel {
+                file,
+                casts: placed.casts,
+                shadow_only: placed.shadow_only,
+            };
+            let name = Name::new(format!("Arena {}", placed.file));
+            commands
+                .spawn((VenueEntity, name, model, at, Visibility::default()))
+                .observe(dress)
+                .id()
+        };
+        match placed.role {
+            None => {
+                let turn = Quat::from_rotation_y(placed.turn.to_radians());
+                let at = Transform::from_translation(Vec3::from(placed.at)).with_rotation(turn);
+                stand(commands, at);
+            }
+            Some(Role::Leaf) => {
+                for (shut, open, _) in crate::venue::leaves(map) {
+                    let (gate, at) = Gate::swinging(shut, open);
+                    let entity = stand(commands, at);
+                    commands.entity(entity).insert(gate);
+                }
+            }
+        }
     }
     for lamp in &scene.lamps {
         let [red, green, blue] = lamp.color;
@@ -246,7 +264,8 @@ mod tests {
         .unwrap();
         let world = app.world_mut();
         world.resource_scope(|world, mut models: Mut<Models>| {
-            spawn(&mut world.commands(), &mut models, "test", &scene);
+            let map = &arena_map::built_in("drowned-cathedral").unwrap().map;
+            spawn(&mut world.commands(), &mut models, "test", map, &scene);
         });
         world.flush();
         let server = world.resource::<AssetServer>().clone();
