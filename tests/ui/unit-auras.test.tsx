@@ -101,6 +101,33 @@ it("shows no clock on a bond that lasts until broken (ADR 0113)", () => {
   expect(icon.querySelector(".aura-time")).toBeNull();
 });
 
+it("shows a spell's effects as one icon, never the same icon twice", () => {
+  const slow: Aura = { ...blight, kind: "movement", remainingTicks: 89, dispel: "None" };
+  const weaker: Aura = { ...blight, kind: "modifier", dispel: "None" };
+  const bleed: Aura = { ...blight, dispel: "Bleed" };
+  const theirs: Aura = { ...bleed, caster: "Team1" };
+  show([], [slow, weaker, { ...weaker }, bleed, theirs, { ...stun, spell: "blight" }]);
+  const target = document.querySelector(".unit-frame.target")?.parentElement as HTMLElement;
+  const debuffs = within(target).getByRole("group", { name: "Enemy Bot debuffs" });
+  // The stun leads, with its time; what lasts longer says so. Another
+  // caster's is another icon.
+  expect(
+    within(debuffs)
+      .getAllByRole("img")
+      .map((icon) => icon.getAttribute("aria-label")),
+  ).toEqual([
+    "Blight, debuff: Stunned, Slowed (3 s), Damage over time (6 s), Bleed, 1.4 s left",
+    "Blight, debuff: Damage over time, Bleed, 6 s left",
+  ]);
+  // When the stun and the slow are over, the rest is still one icon.
+  show([], [weaker, bleed]);
+  expect(
+    within(target)
+      .getAllByRole("img", { name: /Blight, debuff/ })
+      .map((icon) => icon.getAttribute("aria-label")),
+  ).toEqual(["Blight, debuff: Damage over time, Bleed, 6 s left"]);
+});
+
 it("shows the most severe crowd control in each portrait, over a lockout", () => {
   show([root], [blight, stun]);
   const target = document.querySelector(".unit-frame.target") as HTMLElement;

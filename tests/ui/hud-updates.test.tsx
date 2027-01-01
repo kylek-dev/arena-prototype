@@ -223,6 +223,7 @@ it("tells apart auras that show something different", () => {
     icon({}, { tickRate: 15 }),
     icon({}, { showTime: false }),
     icon({}, { onCancel: cancel }),
+    icon({}, { also: [aura({ kind: "movement" })] }),
     icon({}, { dispel: { label: "Poison", edge: "poison", type: "Poison" } }),
   ])
     expect(sameIcon(icon({}), other)).toBe(false);

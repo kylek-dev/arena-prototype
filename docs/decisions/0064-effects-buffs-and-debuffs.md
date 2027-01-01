@@ -173,6 +173,16 @@ Built in the later branches of the stack:
 
 Each branch records its own rendered-review status in `docs/UI-REVIEW.md`.
 
+## Amended 2026-12-31: one spell, one icon
+
+The user: a spell must not leave five buffs or debuffs with the same icon; an icon must be readable without hovering it.
+
+- All that one spell of one caster leaves on a unit is **one icon** (`auraGroups`), buffs apart from debuffs. Before, each effect had its own: Plague Bell showed four.
+- It shows the time of its most severe crowd control, else of what lasts longest. The tooltip names every effect, with its own time where that differs.
+- If one effect can be dispelled and another cannot, the icon shows the type that can. What stays after the dispel keeps the icon.
+- Another caster's same spell is another icon. The rules and the wire are unchanged: this is how the page shows them.
+- A new spell with effects that must be told apart gives each its own icon. None does today.
+
 ## Not decided here
 
 - Diminishing returns on repeated crowd control (`formulas::calculate_cc_duration_ticks`

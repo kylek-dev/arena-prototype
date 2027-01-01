@@ -107,3 +107,5 @@
 ### Scenario 146
 
 146. **HUD updates (pending human review, [ADR 0204](../decisions/0204-hud-updates.md), page only):** rebuild the client (`./scripts/build-web.sh`) and play a 3v3. Everything must look as before. Look closely at the sparks on the bars (they flicker in steps of 0.1 s), the shades over buffs and debuffs, nameplates while you walk and turn (they stand on whole pixels), and a hit's trail. Then try to make something stale: change target quickly, hold a slot's tooltip open while its cooldown runs, die, lose the connection and return, enter a second match, change class, edit a rite that is on the bar.
+
+168. **One icon a spell (pending human review, [ADR 0064](../decisions/0064-effects-buffs-and-debuffs.md) amended 2026-12-31):** in the hub, cast Molten Vigil (Sunwarden) or Roar of the Stands (Gladiator) on yourself, and Plague Bell (Plague Doctor) on a training enemy. Each shows one icon, not three or four. Hover it: the tooltip lists what it does. Cast Breakwater Veil (Tidesinger): one icon with the shield's time; the tooltip gives the speed its own, shorter time. Right-click your own buff: all of it goes.
