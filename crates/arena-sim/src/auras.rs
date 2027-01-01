@@ -184,6 +184,8 @@ pub struct Immunity {
     pub control: bool,
     /// Roots and slows are refused.
     pub roots_and_slows: bool,
+    /// Interrupts and silences are refused (ADR 0231).
+    pub interrupts_and_silences: bool,
     /// Knockbacks, pulls, teleports and swaps from enemies are refused
     /// (ADR 0106).
     pub displacement: bool,
@@ -209,6 +211,7 @@ impl Immunity {
             harmful: self.harmful || other.harmful,
             control: self.control || other.control,
             roots_and_slows: self.roots_and_slows || other.roots_and_slows,
+            interrupts_and_silences: self.interrupts_and_silences || other.interrupts_and_silences,
             displacement: self.displacement || other.displacement,
             untargetable: self.untargetable || other.untargetable,
             cannot_cast: self.cannot_cast || other.cannot_cast,
@@ -230,7 +233,8 @@ impl Immunity {
 
     /// Whether an enemy's aura `spec` is refused: a debuff under `harmful`,
     /// crowd control under `control`, a root or a slow under
-    /// `roots_and_slows`. Buffs always land.
+    /// `roots_and_slows`, a silence under `interrupts_and_silences`. Buffs
+    /// always land.
     pub fn refuses(self, spec: AuraSpec) -> bool {
         if spec.polarity != Polarity::Debuff {
             return false;
@@ -238,11 +242,18 @@ impl Immunity {
         self.harmful
             || match spec.effect {
                 AuraEffect::Control(control) => {
-                    self.control || (self.roots_and_slows && control == Control::Root)
+                    self.control
+                        || (self.roots_and_slows && control == Control::Root)
+                        || (self.interrupts_and_silences && control == Control::Silence)
                 }
                 AuraEffect::MovementSpeed(change) => self.roots_and_slows && change < 0,
                 _ => false,
             }
+    }
+
+    /// Whether an enemy's interrupt of the unit's cast is refused.
+    pub const fn refuses_interrupts(self) -> bool {
+        self.harmful || self.interrupts_and_silences
     }
 
     /// Whether an enemy's knockback, pull, teleport or swap is refused (ADR

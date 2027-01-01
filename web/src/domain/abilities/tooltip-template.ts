@@ -1091,6 +1091,7 @@ const IMMUNE_TO: Record<Of<"Immunity">["to"][number], string> = {
   Harmful: "harmful effects",
   Control: "crowd control",
   RootsAndSlows: "roots and slows",
+  InterruptsAndSilences: "interrupts and silences",
   Displacement: "displacement",
 };
 

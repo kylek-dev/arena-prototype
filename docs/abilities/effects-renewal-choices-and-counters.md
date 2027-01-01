@@ -1,6 +1,6 @@
 # Ability data: renewal, choices, counters and other rules of the class redesign (§4.15)
 
-The rules the redesigned kits are written with ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). No shipped kit uses them yet; each has a fixture in `assets/data/classes/test_melee.toml` and tests in `crates/arena-sim/src/arena/kit_rules_tests.rs`. Several give a buff kept as a `passive = true` ability of its own, so it has one icon however many things put it on: `ApplyAura` names it, from an ability's own effects, a proc (never damage over time there) or a renewal.
+The rules the redesigned kits are written with ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). The Necromancer's kit uses them; each has a fixture in `assets/data/classes/test_melee.toml` and tests in `crates/arena-sim/src/arena/kit_rules_tests.rs`. Several give a buff kept as a `passive = true` ability of its own, so it has one icon however many things put it on: `ApplyAura` names it, from an ability's own effects, a proc (never damage over time there) or a renewal.
 
 ### Renewal
 
@@ -134,7 +134,7 @@ Two fields of an ability, beside its `effects`:
 ```toml
 # Unleash the Starved: the Ghoul is a curse of 6 s that nobody can target.
 on_spent = { resource = "Souls", damage = 900, categories = ["Shadow"] }
-effects = [{ type = "DamageOverTime", amount = 6_000, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
+effects = [{ type = "DamageOverTime", amount = 1_000, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
 # Soul Spike.
 zone_share = { zone = "gravemire", percent = 50, max_targets = 3 }
 ```

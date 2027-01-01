@@ -901,9 +901,14 @@ pub(super) fn queue_effects_on(
             }
             // An enemy immune to harmful effects refuses an interrupt of its
             // cast or a strip, and an enemy's refresh does nothing to it
-            // (ADR 0104).
+            // (ADR 0104); one immune to interrupts, only those (ADR 0231).
             SpellEffect::Interrupt { .. }
-                if before.still_casting[target] && refuses_harm(before, actor, target) =>
+                if before.still_casting[target]
+                    && friendly(before.slots, actor, target) == Some(false)
+                    && before.pre_combat[target]
+                        .auras
+                        .immunity()
+                        .refuses_interrupts() =>
             {
                 out.events.push(ArenaEvent::Immune {
                     actor,

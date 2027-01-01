@@ -609,7 +609,8 @@ impl BreaksData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeldImmunityData {
-    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`, `Displacement`.
+    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`,
+    /// `InterruptsAndSilences`, `Displacement`.
     #[serde(default)]
     pub to: Vec<ImmuneTo>,
     /// Immune to damage of this one category (not with `Damage`).
@@ -632,6 +633,7 @@ impl HeldImmunityData {
             harmful: self.to.contains(&ImmuneTo::Harmful),
             control: self.to.contains(&ImmuneTo::Control),
             roots_and_slows: self.to.contains(&ImmuneTo::RootsAndSlows),
+            interrupts_and_silences: self.to.contains(&ImmuneTo::InterruptsAndSilences),
             displacement: self.to.contains(&ImmuneTo::Displacement),
             untargetable: self.untargetable,
             pause_periodic: self.pause_periodic,

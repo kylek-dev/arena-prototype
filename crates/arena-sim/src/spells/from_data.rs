@@ -1150,6 +1150,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                 harmful: to.contains(&ImmuneTo::Harmful),
                 control: to.contains(&ImmuneTo::Control),
                 roots_and_slows: to.contains(&ImmuneTo::RootsAndSlows),
+                interrupts_and_silences: to.contains(&ImmuneTo::InterruptsAndSilences),
                 displacement: to.contains(&ImmuneTo::Displacement),
                 untargetable,
                 cannot_cast,

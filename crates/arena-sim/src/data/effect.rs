@@ -325,8 +325,9 @@ pub enum EffectData {
         duration_ms: u32,
         /// `Damage` (every blow), `Harmful` (every new harmful effect from
         /// an enemy: debuffs, crowd control included, interrupts and
-        /// shield strips), `Control` (crowd control) and `RootsAndSlows`
-        /// (roots and slows). Default none.
+        /// shield strips), `Control` (crowd control), `RootsAndSlows`
+        /// (roots and slows), `Displacement` and `InterruptsAndSilences`.
+        /// Default none.
         #[serde(default)]
         to: Vec<ImmuneTo>,
         /// Immune to damage of this one category (not with `Damage`).

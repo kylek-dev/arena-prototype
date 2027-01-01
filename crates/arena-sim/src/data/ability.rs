@@ -731,6 +731,9 @@ pub enum ImmuneTo {
     Control,
     /// Roots and slows.
     RootsAndSlows,
+    /// Interrupts and silences: what stops a caster's casts without
+    /// holding the caster (ADR 0231).
+    InterruptsAndSilences,
     /// Knockbacks, pulls, enemy teleports and swaps from enemies (ADR
     /// 0106).
     Displacement,

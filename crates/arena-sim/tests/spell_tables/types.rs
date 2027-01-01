@@ -361,7 +361,7 @@ export type SpellEffectData = (
       readonly type: \"Immunity\";
       readonly durationMs: number;
       /** What the bearer is immune to (ADR 0104). */
-      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\" | \"Displacement\")[];
+      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\" | \"InterruptsAndSilences\" | \"Displacement\")[];
       /** Immune to damage of this one category. */
       readonly category?: DamageCategory;
       readonly untargetable?: true;
