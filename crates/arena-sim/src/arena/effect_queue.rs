@@ -254,7 +254,13 @@ pub(super) fn queue_spell_effects(
     if crate::walls::rule_of(prepared.spell.id).is_some()
         && let Some(point) = prepared.point
     {
-        wall_step::raise(actor, prepared.spell.id, point, before, out);
+        wall_step::raise(
+            actor,
+            prepared.spell.id,
+            (point, prepared.turn),
+            before,
+            out,
+        );
     }
     // An area around the caster's anchors (ADR 0117) acts around each it
     // finds, or with a delay makes them flare; nothing else of it acts.

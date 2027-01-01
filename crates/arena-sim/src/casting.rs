@@ -81,6 +81,9 @@ pub struct PreparedCast {
     pub target_id: Option<UnitId>,
     /// The ground point of a `Ground` spell (ADR 0101).
     pub point: Option<Position>,
+    /// How far its caster turned the wall it raises (ADR 0232), set by the
+    /// arena as it resolves; 0 for any other spell.
+    pub turn: u16,
     /// What a finisher spent of its `spend_all` resource (ADR 0108), set
     /// when its costs are paid; 0 for any other spell.
     pub spent: u32,
@@ -179,6 +182,7 @@ impl CastingState {
             caster_id: caster.id,
             target_id,
             point: caster.ground.map(|ground| ground.point),
+            turn: 0,
             spent: 0,
             consumed: 0,
         };

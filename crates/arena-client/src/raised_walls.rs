@@ -120,25 +120,29 @@ pub(crate) fn spawn(
     });
 }
 
+/// The tick, the spell, the point and turn, and where the caster stands and
+/// faces.
+type AimedFrom = (u64, SpellId, (Position, u16), (Position, u16));
+
 /// The aimed wall as last worked out, and what it was worked out from: the
-/// tick, the spell, the point, and where the caster stands and faces. Looking
+/// tick, the spell, the point, the wall's turn, and where the caster stands and faces. Looking
 /// for room reads the floor all round the place, so it is asked again only
 /// when one of these changed, not every frame.
 #[derive(Default)]
 pub(crate) struct Aimed {
-    of: Option<(u64, SpellId, Position, Position, u16)>,
+    of: Option<AimedFrom>,
     slab: Option<Slab>,
 }
 
 impl Aimed {
-    fn at(&mut self, arena: &Arena, spell: SpellId, point: Position) -> Option<Slab> {
+    fn at(&mut self, arena: &Arena, spell: SpellId, place: (Position, u16)) -> Option<Slab> {
         let rule = walls::rule_of(spell)?;
         let caster = &arena.fighters()[0];
-        let of = Some((arena.tick(), spell, point, caster.position, caster.facing));
+        let of = Some((arena.tick(), spell, place, (caster.position, caster.facing)));
         if self.of != of {
             self.of = of;
             self.slab = arena
-                .wall_at(0, spell, point)
+                .wall_at(0, spell, place.0, place.1)
                 .map(|barrier| slab(&barrier, rule.height, 1.0));
         }
         self.slab
@@ -162,7 +166,7 @@ pub(crate) fn place(
     let slabs = slabs(&practice.arena);
     let aimed = practice.aim.spell().and_then(|spell| {
         let (point, _) = practice.aim_point.filter(|&(_, placeable)| placeable)?;
-        last.at(&practice.arena, spell, point)
+        last.at(&practice.arena, spell, (point, practice.aim.turn(spell)))
     });
     for (part, mut transform, mut visibility) in &mut parts {
         let (shown, height) = match part {
@@ -205,6 +209,7 @@ mod tests {
     use super::*;
     use arena_sim::arena::ArenaCommand;
     use arena_sim::classes::Class;
+    use std::f32::consts::FRAC_PI_2;
 
     fn raised(from: Position, point: Position) -> Arena {
         let layout = arena_map::colosseum().layout;
@@ -260,18 +265,23 @@ mod tests {
         let mut last = Aimed::default();
         let fresh = |arena: &Arena, point| Aimed::default().at(arena, spell, point);
         let (near, far) = (Position { x: 0, z: 4_000 }, Position { x: 0, z: 1_000 });
-        for point in [near, near, far, near] {
-            let shown = last.at(&arena, spell, point);
+        for place in [(near, 0), (near, 0), (far, 0), (near, 0)] {
+            let shown = last.at(&arena, spell, place);
             assert!(shown.is_some());
-            assert_eq!(shown, fresh(&arena, point));
+            assert_eq!(shown, fresh(&arena, place));
         }
+        // Turned on the same tick at the same point, it turns at once.
+        let across = last.at(&arena, spell, (near, 0)).unwrap();
+        let along = last.at(&arena, spell, (near, 16_384)).unwrap();
+        assert_eq!(Some(along), fresh(&arena, (near, 16_384)));
+        assert!((across.turn.angle_between(along.turn) - FRAC_PI_2).abs() < 0.01);
         // Its own wall raised: no second one.
         arena.step(&[ArenaCommand::CastAt {
             actor: 0,
             spell,
             point: far,
         }]);
-        assert_eq!(last.at(&arena, spell, near), None);
+        assert_eq!(last.at(&arena, spell, (near, 0)), None);
     }
 
     #[test]

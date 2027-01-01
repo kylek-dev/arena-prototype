@@ -12,6 +12,7 @@
 
 - **Borrowed looks, sounds and icons:** Knell, Marrow Shard, Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; the sounds and icons of all new spells are borrowed too. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike.
 - **Souls as the only bar:** six Souls on the main resource bar. Easy to count?
+- **Turning Ossuary:** the mouse wheel turns it 15 degrees a notch while it is aimed. The right step, the right way round, and easy on a touchpad?
 - **Tooltips and guide:** every text is new.
 
 2026-12-31: **outfit accepted by the user, on the female and the male, once it was playable; which pieces they looked at in the game was not said.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 166). Not yet seen by the user: how the coat moves in the game, and the icons.

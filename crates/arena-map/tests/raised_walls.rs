@@ -90,7 +90,7 @@ fn nowhere_on_any_arena_map_does_one_shut_anyone_in() {
                     &[],
                     spell,
                     (from, aim),
-                    point,
+                    (point, 0),
                     (&[], &[]),
                     (0, &mut looks),
                 );

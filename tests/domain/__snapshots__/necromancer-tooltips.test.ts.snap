@@ -120,7 +120,7 @@ exports[`the Necromancer's tooltips > fill every ability of its kit from the dat
       "Range: 20 m",
       "School: Necromancy",
     ],
-    "text": "Raises a wall of bone, 8 m wide, that nobody can walk or see through. It takes 0.5 seconds to rise, stands for 5 seconds and breaks after 6,000 damage.",
+    "text": "Raises a wall of bone, 8 m wide, that nobody can walk or see through. It takes 0.5 seconds to rise, stands for 5 seconds and breaks after 6,000 damage. Turn it with the mouse wheel while aiming.",
   },
   "Pallid Bolt": {
     "facts": [

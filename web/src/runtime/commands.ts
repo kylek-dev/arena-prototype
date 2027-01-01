@@ -4,6 +4,7 @@ import {
   canActivate,
   canBuffer,
   isEngineReady,
+  raisesWall,
   readyButForTarget,
   SPELLS,
 } from "../domain/abilities/catalog";
@@ -218,6 +219,12 @@ export function isCasting(s: Snapshot | null = engine.get()) {
  * ends aiming before it stops a cast or opens anything. */
 export function isAiming(s: Snapshot | null = engine.get()) {
   return !!s && !s.spectating && isEngineReady(s) && !!s.aiming;
+}
+
+/** Whether the spell being aimed raises a wall: the mouse wheel turns it
+ * (ADR 0232), whatever the wheel is bound to. */
+export function isAimingWall(s: Snapshot | null = engine.get()) {
+  return isAiming(s) && raisesWall(s!.aiming!.spell);
 }
 
 /** How long after a stop request Escape stops intercepting (about one round trip). */

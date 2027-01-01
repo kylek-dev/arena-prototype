@@ -21,15 +21,15 @@ pub(super) struct WallBlow {
     pub(super) amount: u32,
 }
 
-/// The wall `actor`'s `spell` raises at `point` as things stand, those of
-/// `pending` (raised by this tick's earlier casts) counted. `None` where it
+/// The wall `actor`'s `spell` raises at `point`, turned by `turn`, as things
+/// stand, those of `pending` (raised by this tick's earlier casts) counted. `None` where it
 /// does not fit, and for a caster whose last wall still stands.
 pub(super) fn fits(
     fighters: &[Combatant],
     (slots, layout): (&[Slot], &Layout),
     pending: &[(usize, Wall)],
     (actor, spell): (usize, SpellId),
-    point: Position,
+    (point, turn): (Position, u16),
     tick: u64,
     looks: &mut Looks,
 ) -> Option<Wall> {
@@ -54,7 +54,7 @@ pub(super) fn fits(
         &others,
         spell,
         (caster.position, caster.facing),
-        point,
+        (point, turn),
         (&units, &posts),
         (tick, looks),
     )
@@ -69,7 +69,7 @@ pub(super) fn checked(
     fighters: &[Combatant],
     world: (&[Slot], &Layout),
     pending: &[(usize, Wall)],
-    (actor, spell): (usize, SpellId),
+    (actor, spell, turn): (usize, SpellId, u16),
     tick: u64,
     looks: &mut Looks,
 ) -> GroundContext {
@@ -91,7 +91,7 @@ pub(super) fn checked(
                     world,
                     pending,
                     (actor, spell),
-                    seen.point,
+                    (seen.point, turn),
                     tick,
                     looks,
                 )
@@ -268,7 +268,7 @@ pub(super) fn strike_cast(
 pub(super) fn raise(
     actor: usize,
     spell: SpellId,
-    point: Position,
+    (point, turn): (Position, u16),
     before: Before,
     out: &mut Outcome,
 ) {
@@ -277,7 +277,7 @@ pub(super) fn raise(
         (before.slots, before.layout),
         &out.queued.walls,
         (actor, spell),
-        point,
+        (point, turn),
         before.rolls.tick,
         // Its own, not the tick's: it was checked, and its cooldown keeps it
         // rare.
@@ -393,17 +393,23 @@ impl Arena {
         }
     }
 
-    /// Where `actor`'s `spell` would raise its wall at `point` now, for
-    /// drawing it before the cast; `None` where the cast would be refused
-    /// for the place, or for a spell that raises none.
-    pub fn wall_at(&self, actor: usize, spell: SpellId, point: Position) -> Option<Barrier> {
+    /// Where `actor`'s `spell` would raise its wall at `point`, turned by
+    /// `turn`, now, for drawing it before the cast; `None` where the cast
+    /// would be refused for the place, or for a spell that raises none.
+    pub fn wall_at(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        point: Position,
+        turn: u16,
+    ) -> Option<Barrier> {
         walls::rule_of(spell)?;
         fits(
             &self.fighters,
             (&self.slots, &self.layout),
             &[],
             (actor, spell),
-            point,
+            (point, turn),
             self.tick,
             &mut Looks::default(),
         )

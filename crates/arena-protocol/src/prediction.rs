@@ -1396,6 +1396,7 @@ mod tests {
                 spell,
                 target: Some(1),
                 point: None,
+                turn: 0,
             });
             let resource = fighters[0].resource(arena_sim::classes::Resource::Mana);
 

@@ -83,7 +83,7 @@ area = { shape = { type = "AroundAnchors", radius_mm = 5_000 }, affects = "Enemi
 
 ## Walls that rise (`RaiseWall`)
 
-[ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md), proposed. An instant `Ground` ability raises a thin wall across its caster's aim. While it stands it is an obstacle like a pillar, for both teams. Its area only names the point, as for an anchor.
+[ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md), proposed. An instant `Ground` ability raises a thin wall across its caster's aim, or turned from it with the mouse wheel while aiming. While it stands it is an obstacle like a pillar, for both teams. Its area only names the point, as for an anchor.
 
 ```toml
 target_type = "Ground"

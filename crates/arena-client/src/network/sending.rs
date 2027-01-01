@@ -134,12 +134,13 @@ impl Session {
             },
             // A ground point is a world position: no local index to map
             // (ADR 0101). The aim keeps it within the wire's bounds.
-            Some(CastAction::CastAt { spell, point })
+            Some(CastAction::CastAt { spell, point, turn })
                 if arena_sim::arena::ground_point_in_bounds(point) =>
             {
                 WireAction::CastAt {
                     spell: spell.into(),
                     point: point.into(),
+                    turn,
                 }
             }
             Some(CastAction::CastAt { .. }) => WireAction::None,

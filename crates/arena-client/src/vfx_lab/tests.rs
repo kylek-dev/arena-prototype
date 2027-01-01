@@ -119,7 +119,7 @@ fn refused(class: &str) -> Vec<String> {
         seat(&mut practice, &mut orbit, &map, entry, staging);
         cast(&mut practice, entry, staging);
         let action = match (practice.cast_at.take(), practice.cast.take()) {
-            (Some((spell, point)), _) => CastAction::CastAt { spell, point },
+            (Some((spell, point, turn)), _) => CastAction::CastAt { spell, point, turn },
             (None, Some(spell)) => CastAction::Cast {
                 spell,
                 target: practice.selected,
@@ -226,9 +226,9 @@ fn a_foes_area_lies_where_the_players_own_would_and_is_hostile() {
         let (caster, struck) = staging.cast_by();
         assert_eq!(practice.arena.fighters()[caster].class, Class::Riftcaller);
         cast(&mut practice, lab.current(), staging);
-        if let Some((spell, point)) = practice.cast_at.take() {
+        if let Some((spell, point, turn)) = practice.cast_at.take() {
             practice.arena.advance(&[ActorInput {
-                action: Some(CastAction::CastAt { spell, point }),
+                action: Some(CastAction::CastAt { spell, point, turn }),
                 ..default()
             }]);
         }

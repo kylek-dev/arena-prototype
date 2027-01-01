@@ -31,7 +31,7 @@ impl Arena {
         spell: SpellId,
         target: Option<usize>,
     ) -> Result<(), Rejection> {
-        self.check_cast(actor, spell, target, None)
+        self.check_cast(actor, spell, target, None, 0)
     }
 
     /// Read-only validation of `actor` casting the ground spell `spell` at
@@ -42,7 +42,19 @@ impl Arena {
         spell: SpellId,
         point: Position,
     ) -> Result<(), Rejection> {
-        self.check_cast(actor, spell, None, Some(point))
+        self.can_cast_turned(actor, spell, point, 0)
+    }
+
+    /// [`Self::can_cast_at`] with the wall the spell raises turned by `turn`
+    /// (ADR 0232).
+    pub fn can_cast_turned(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        point: Position,
+        turn: u16,
+    ) -> Result<(), Rejection> {
+        self.check_cast(actor, spell, None, Some(point), turn)
     }
 
     /// The read-only check behind [`Self::can_cast`], with `moving` this
@@ -54,6 +66,7 @@ impl Arena {
         spell: SpellId,
         target: Option<usize>,
         point: Option<Position>,
+        turn: u16,
     ) -> Result<(), Rejection> {
         if self.result.is_some() {
             return Err(Rejection::MatchOver);
@@ -141,7 +154,7 @@ impl Arena {
                     &self.fighters,
                     (&self.slots, &self.layout),
                     &[],
-                    (actor, spell),
+                    (actor, spell, turn),
                     self.tick,
                     &mut crate::walls::Looks::default(),
                 )
@@ -451,6 +464,7 @@ pub(super) fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState
                     caster_id: actor,
                     target_id: cast.target,
                     point: cast.point,
+                    turn: 0,
                     spent: 0,
                     consumed: 0,
                 }),

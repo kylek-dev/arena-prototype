@@ -30,6 +30,7 @@ import {
   dispatch,
   input,
   isAiming,
+  isAimingWall,
   isCasting,
   stopCasting,
   stopRecentlyRequested,
@@ -186,7 +187,8 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
     syncHeldSlots();
   }
   // A wheel turn over the game is one press of its binding, in place of the
-  // camera's zoom; unbound, it zooms as before. One press per notch, at
+  // camera's zoom; unbound, it zooms as before. While a wall is aimed it
+  // turns the wall (ADR 0232) and presses nothing. One press per notch, at
   // most one every `WHEEL_PRESS_MS` (a touchpad sends many small turns),
   // counted by time: an action that cancels held input (a panel opening)
   // never lets the next turn of the same gesture through early.
@@ -204,7 +206,7 @@ export function installInput(canvas: HTMLCanvasElement, releaseMouse: () => void
       }
       return;
     }
-    if (e.target !== canvas || !bound(c)) return;
+    if (e.target !== canvas || isAimingWall() || !bound(c)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (!mouseRoutes(e.target)) return;

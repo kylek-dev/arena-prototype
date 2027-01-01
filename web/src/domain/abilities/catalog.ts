@@ -140,6 +140,15 @@ export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
 
 export const PULSE = SPELLS.pulse;
 
+const WALL_SPELLS: ReadonlySet<AbilityId> = new Set(
+  GENERATED_SPELLS.filter((spell) =>
+    spell.effects.some((effect) => effect.type === "RaiseWall"),
+  ).map((spell) => spell.id),
+);
+/** Whether `ability` raises a wall (ADR 0232): the wheel turns it while it
+ * is aimed. */
+export const raisesWall = (ability: AbilityId) => WALL_SPELLS.has(ability);
+
 export function isEngineReady(state: Snapshot | null): state is Snapshot {
   return (
     !!state &&

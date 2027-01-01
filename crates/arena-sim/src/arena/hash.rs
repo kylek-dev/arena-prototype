@@ -110,6 +110,11 @@ impl Arena {
                         Some(target) => hash.write(&[1, target as u8]),
                     }
                     hash_point(&mut hash, buffered.point);
+                    // Only when turned, so every other state hashes as before.
+                    if buffered.turn != 0 {
+                        hash.write(&[0x7C]);
+                        hash.write(&buffered.turn.to_le_bytes());
+                    }
                 }
             }
             hash.write(&[fighter.auras.len() as u8]);

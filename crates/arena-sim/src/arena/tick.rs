@@ -473,6 +473,7 @@ impl Arena {
                     caster_id: actor,
                     target_id: active.target,
                     point: active.point,
+                    turn: 0,
                     spent: 0,
                     consumed: 0,
                 };
@@ -767,25 +768,32 @@ impl Arena {
                         chosen: true,
                     });
             }
-            let (spell, target, point, rewind_ticks, buffer_ticks) = match action {
+            let (spell, target, point, turn, rewind_ticks, buffer_ticks) = match action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
-                    (spell, target, None, input.rewind_ticks, buffer)
+                    (spell, target, None, 0, input.rewind_ticks, buffer)
                 }
                 // A ground cast (ADR 0101): a point, never a unit; the point
                 // stands still, so no rewind applies to it.
-                Some(CastAction::CastAt { spell, point }) => {
+                Some(CastAction::CastAt { spell, point, turn }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
-                    (spell, None, Some(point), 0, buffer)
+                    (spell, None, Some(point), turn, 0, buffer)
                 }
                 _ => match self.fighters[actor].buffered_cast {
                     Some(buffered)
                         if self.fighters[actor].ticks_until_free(buffered.spell) == 0 =>
                     {
                         self.fighters[actor].buffered_cast = None;
-                        (buffered.spell, buffered.target, buffered.point, 0, 0)
+                        (
+                            buffered.spell,
+                            buffered.target,
+                            buffered.point,
+                            buffered.turn,
+                            0,
+                            0,
+                        )
                     }
                     _ => continue,
                 },
@@ -882,6 +890,7 @@ impl Arena {
                     spell,
                     target,
                     point,
+                    turn,
                 });
                 // A press at the selected enemy turns the auto attack on at
                 // once (ADR 0099): the spell may fire on a tick with no
@@ -951,7 +960,7 @@ impl Arena {
                         pre_combat,
                         (&self.slots, &self.layout),
                         &queued.walls,
-                        (actor, spell),
+                        (actor, spell, turn),
                         self.tick,
                         &mut wall_looks,
                     )
@@ -1125,6 +1134,7 @@ impl Arena {
                     });
                 }
                 Ok(Some(mut prepared)) => {
+                    prepared.turn = turn;
                     // It spends the caster's summons as it is cast (ADR
                     // 0110: such a spell is instant), the nearest first;
                     // they go in 4c and their count scales its effects.

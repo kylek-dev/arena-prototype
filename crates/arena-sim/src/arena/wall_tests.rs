@@ -4,6 +4,7 @@
 //! Times and sizes come from the data, so retuning keeps the tests true.
 
 use super::*;
+use crate::area::QUARTER_TURN;
 use crate::map::{Barrier, Pillar, fixture};
 use crate::walls::{self, LEAST_LOOKS, Looks, MAX_LOOKS, TICK_LOOKS, Wall, WallRule};
 
@@ -373,7 +374,7 @@ fn it_never_shuts_part_of_the_floor_off() {
             others,
             spell(),
             (from, NORTH),
-            point,
+            (point, 0),
             (&[from], &[]),
             (0, &mut Looks::default()),
         )
@@ -724,7 +725,7 @@ fn a_tick_of_refused_places_takes_a_bounded_look() {
             &[],
             spell(),
             (caster, NORTH),
-            point,
+            (point, 0),
             (&[caster], &[]),
             (0, looks),
         )
@@ -780,7 +781,7 @@ fn a_crowd_on_its_line_is_cheap_to_look_at() {
             &[],
             spell(),
             (p(0, 10_000), NORTH),
-            p(0, 0),
+            (p(0, 0), 0),
             (&units, &[]),
             (0, &mut looks),
         );
@@ -844,7 +845,7 @@ fn measure_six_walls() {
             &[],
             spell(),
             (p(0, 10_000), NORTH),
-            p(i % 100, 0),
+            (p(i % 100, 0), 0),
             (&[], &[]),
             (0, &mut Looks::default()),
         ));
@@ -866,7 +867,7 @@ fn measure_six_walls() {
                         &[],
                         spell(),
                         (from, NORTH),
-                        p(x, z),
+                        (p(x, z), 0),
                         (&[], &[]),
                         (0, &mut looks),
                     );
@@ -893,7 +894,15 @@ fn measure_six_walls() {
     let begin = Instant::now();
     for _ in 0..HUB_PLAYER_CAP {
         let (from, to) = ((worst.0, NORTH), worst.1);
-        walls::place(&plaza, &[], spell(), from, to, (&[], &[]), (0, &mut looks));
+        walls::place(
+            &plaza,
+            &[],
+            spell(),
+            from,
+            (to, 0),
+            (&[], &[]),
+            (0, &mut looks),
+        );
     }
     println!(
         "{HUB_PLAYER_CAP} refused in one tick: {:?}, {} looks",
@@ -905,7 +914,7 @@ fn measure_six_walls() {
         &[],
         spell(),
         (p(0, 20_000), NORTH),
-        p(0, 14_000),
+        (p(0, 14_000), 0),
         (&[], &[]),
         (0, &mut Looks::default()),
     );
@@ -929,4 +938,102 @@ fn measure_six_walls() {
             looks.iter().filter(|&&n| n > LEAST_LOOKS).count(),
         );
     }
+}
+
+/// `actor`'s press of the wall at `point`, turned by `turn`, held for at most
+/// `buffer` ticks.
+fn press_turned(arena: &mut Arena, point: Position, turn: u16, buffer: u8) -> Vec<ArenaEvent> {
+    let mut inputs = vec![ActorInput::default(); arena.fighters.len()];
+    inputs[0] = ActorInput {
+        action: Some(CastAction::CastAt {
+            spell: spell(),
+            point,
+            turn,
+        }),
+        cast_buffer_ticks: buffer,
+        ..ActorInput::default()
+    };
+    arena.advance(&inputs)
+}
+
+#[test]
+fn a_turned_wall_stands_at_its_turn() {
+    let spots = [(0, 10_000), (0, -20_000)];
+    let mut arena = fixture_match(1, &spots);
+    raise(&mut arena, 0, (0, 2_000));
+    let across = arena.fighters[0].wall.unwrap();
+    // Not turned: the wall of a plain cast.
+    let mut arena = fixture_match(1, &spots);
+    press_turned(&mut arena, p(0, 2_000), 0, 0);
+    assert_eq!(arena.fighters[0].wall, Some(across));
+    // A quarter turn: along the line from the caster, as long.
+    let mut arena = fixture_match(1, &spots);
+    press_turned(&mut arena, p(0, 2_000), QUARTER_TURN, 0);
+    let along = arena.fighters[0].wall.unwrap();
+    assert_eq!(along.aim, across.aim.wrapping_add(QUARTER_TURN));
+    assert_eq!(
+        (along.centre, along.half_length),
+        (across.centre, across.half_length)
+    );
+    let size = |wall: Wall| {
+        let corners = wall.barrier(0).corners;
+        let (x, z) = (corners.map(|c| c.x), corners.map(|c| c.z));
+        let span = |of: [i32; 4]| of.iter().max().unwrap() - of.iter().min().unwrap();
+        (span(x), span(z))
+    };
+    let (long, thick) = (rule().width as i32, rule().thickness as i32);
+    assert_eq!(size(across), (long, thick));
+    assert_eq!(size(along), (thick, long));
+}
+
+#[test]
+fn a_held_wall_keeps_its_turn() {
+    let mut arena = fixture_match(1, &[(0, 10_000), (0, -20_000)]);
+    arena.fighters[0].gcd_remaining = 3;
+    let events = press_turned(&mut arena, p(0, 2_000), 0x1234, 10);
+    assert_eq!(rejection(&events), None);
+    assert_eq!(arena.fighters[0].buffered_cast.unwrap().turn, 0x1234);
+    assert_eq!(arena.fighters[0].wall, None);
+    idle(&mut arena, 5);
+    let held = arena.fighters[0].wall.expect("it fired");
+    let mut fresh = fixture_match(1, &[(0, 10_000), (0, -20_000)]);
+    press_turned(&mut fresh, p(0, 2_000), 0x1234, 0);
+    assert_eq!(held.aim, fresh.fighters[0].wall.unwrap().aim);
+}
+
+/// Turned any way, the wall is judged as turned, and what is asked before
+/// the cast (the outline and the reticle) says what the cast then does.
+#[test]
+fn a_turned_wall_must_fit_and_the_preview_agrees() {
+    let classes = [Class::TestMelee; 2];
+    let fresh = || {
+        let mut arena = Arena::seated(doorway(), &classes).unwrap();
+        arena.fighters[0].position = p(0, 12_000);
+        arena.fighters[1].position = p(0, -20_000);
+        arena
+    };
+    let (mut rose, mut refused) = (0, 0);
+    let turns = (0..24u32).map(|notch| (notch * 65_536 / 24) as u16);
+    for turn in turns.chain([1, 0x7FFF, 0x8001, u16::MAX]) {
+        for point in [p(0, 0), p(0, 1_500), p(0, 4_000)] {
+            let mut arena = fresh();
+            let shown = arena.wall_at(0, spell(), point, turn);
+            let allowed = arena.can_cast_turned(0, spell(), point, turn);
+            let events = press_turned(&mut arena, point, turn, 0);
+            let wall = arena.fighters[0].wall.map(|wall| wall.barrier(0));
+            assert_eq!(shown, wall, "{turn} at {point:?}");
+            assert_eq!(allowed.err(), rejection(&events), "{turn} at {point:?}");
+            if wall.is_some() {
+                rose += 1;
+            } else {
+                assert_eq!(rejection(&events), Some(Rejection::InvalidPoint));
+                refused += 1;
+            }
+        }
+    }
+    assert!(rose > 0 && refused > 0, "{rose} rose, {refused} refused");
+    // In the doorway: across it shuts it, along it leaves a way each side.
+    let arena = fresh();
+    assert!(arena.wall_at(0, spell(), p(0, 0), 0).is_none());
+    assert!(arena.wall_at(0, spell(), p(0, 0), QUARTER_TURN).is_some());
 }

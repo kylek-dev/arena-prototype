@@ -12,6 +12,17 @@ use crate::controls::Input;
 use crate::practice::Practice;
 use crate::practice::feedback::NO_POINT_FEEDBACK;
 
+/// The wheel while a wall is aimed (ADR 0232): each notch turns the wall, and
+/// nothing is left of it in `input` for the camera's zoom.
+pub(crate) fn turn_wall(practice: &mut Practice, input: &mut Input) {
+    if practice.aim.turns() {
+        practice
+            .aim
+            .turn_by(std::mem::take(&mut input.wheel_notches));
+        input.zoom = 0.0;
+    }
+}
+
 /// Ground aiming (ADR 0101, `aiming`): while a ground spell is aimed, a
 /// left click casts it at the clicked point, and a right click or Escape
 /// (the page's stop-cast press) ends aiming instead of focusing or stopping
@@ -82,7 +93,10 @@ pub(crate) fn update_aim(
     }
     practice.aim_point = practice.aim.spell().and_then(|spell| {
         let point = hover.and_then(&floor_at)?;
-        Some((point, placeable(&practice.arena, spell, point)))
+        Some((
+            point,
+            placeable(&practice.arena, spell, point, practice.aim.turn(spell)),
+        ))
     });
 }
 
@@ -91,10 +105,11 @@ pub(crate) fn update_aim(
 fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position>) {
     match point {
         Some(point) => {
+            let turn = practice.aim.turn(spell);
             practice.aim_confirmed = practice.aim.end();
             practice.cast = None;
             practice.cast_target = None;
-            practice.cast_at = Some((spell, point));
+            practice.cast_at = Some((spell, point, turn));
         }
         None => practice.feedback = NO_POINT_FEEDBACK,
     }
@@ -102,11 +117,11 @@ fn cast_at_point(practice: &mut Practice, spell: SpellId, point: Option<Position
 
 /// Whether the player may place the ground `spell` at `point` as far as
 /// the point goes (range, minimum range, open floor, sight; ADR 0101,
-/// ADR 0106), for the reticle's
-/// colour. Timers and costs are the action bar's business.
-pub(crate) fn placeable(arena: &Arena, spell: SpellId, point: Position) -> bool {
+/// ADR 0106), its wall turned by `turn`, for the reticle's colour. Timers
+/// and costs are the action bar's business.
+pub(crate) fn placeable(arena: &Arena, spell: SpellId, point: Position, turn: u16) -> bool {
     !matches!(
-        arena.can_cast_at(0, spell, point),
+        arena.can_cast_turned(0, spell, point, turn),
         Err(arena_sim::arena::Rejection::OutOfRange
             | arena_sim::arena::Rejection::TooClose
             | arena_sim::arena::Rejection::InvalidPoint

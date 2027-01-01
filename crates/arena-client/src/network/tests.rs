@@ -240,6 +240,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             Some(arena_sim::arena::CastAction::CastAt {
                 spell: SpellId::named("test_ground_blast"),
                 point,
+                turn: 2_730,
             }),
             None,
             0.025,
@@ -248,7 +249,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
     assert!(matches!(
         ClientMessage::decode(&ground),
         Ok(ClientMessage::Input(InputFrame {
-            action: arena_protocol::WireAction::CastAt { spell, point: sent },
+            action: arena_protocol::WireAction::CastAt { spell, point: sent, turn: 2_730 },
             cast_buffer: 12,
             ..
         })) if spell == arena_protocol::WireSpell::named("test_ground_blast")
@@ -895,6 +896,7 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
         spell: SpellId::named("pulse"),
         target: Some(1),
         point: None,
+        turn: 0,
     });
     server = Arena::restore(layout(), 1, fighters, None).unwrap();
     // Join as seat 1: server actor 1 -> local 0, server actor 0 -> local 1.

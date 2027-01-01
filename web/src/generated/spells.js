@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "bd46057474b826bd";
+export const DATA_VERSION = "fcb9240226fc93ca";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -2513,7 +2513,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     area: { shape: { type: "AtPoint", radiusMm: 1000 }, affects: "Allies", maxTargets: 1 },
-    tooltip: "Raises a wall of bone, 8 m wide, that nobody can walk or see through. It takes 0.5 seconds to rise, stands for 5 seconds and breaks after 6,000 damage.",
+    tooltip: "Raises a wall of bone, 8 m wide, that nobody can walk or see through. It takes 0.5 seconds to rise, stands for 5 seconds and breaks after 6,000 damage. Turn it with the mouse wheel while aiming.",
     castMs: 0,
     cooldownMs: 45000,
     gcd: "Normal",

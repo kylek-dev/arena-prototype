@@ -182,14 +182,15 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
         })
     };
     let edge = arena_sim::arena::MAX_GROUND_COORD;
-    for point in [
-        WirePoint { x: 0, z: 0 },
-        WirePoint { x: edge, z: -edge },
-        WirePoint { x: -edge, z: edge },
+    for (point, turn) in [
+        (WirePoint { x: 0, z: 0 }, 0),
+        (WirePoint { x: edge, z: -edge }, 2_730),
+        (WirePoint { x: -edge, z: edge }, u16::MAX),
     ] {
         let message = frame(WireAction::CastAt {
             spell: blast,
             point,
+            turn,
         });
         assert_eq!(
             ClientMessage::decode(&message.encode()),
@@ -205,6 +206,7 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
             Some(CastAction::CastAt {
                 spell: SpellId::named("test_ground_blast"),
                 point: point.into(),
+                turn,
             })
         );
         assert_eq!(slot.cast_buffer_ticks, 4.min(max_cast_buffer_ticks()));
@@ -222,7 +224,8 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
             ClientMessage::decode(
                 &frame(WireAction::CastAt {
                     spell: blast,
-                    point
+                    point,
+                    turn: 0,
                 })
                 .encode()
             ),
@@ -238,6 +241,7 @@ fn ground_points_decode_only_for_ground_spells_and_in_bounds() {
         WireAction::CastAt {
             spell: WireSpell::named("pulse"),
             point: WirePoint { x: 0, z: 0 },
+            turn: 0,
         },
         WireAction::Cast {
             spell: blast,

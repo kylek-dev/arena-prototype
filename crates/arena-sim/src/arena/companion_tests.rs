@@ -690,7 +690,7 @@ fn carrion_bloom_measures_its_range_to_the_ghoul_not_the_target() {
     place(&mut arena, 1, 45_000, 15_000);
     assert!(
         arena
-            .check_cast(0, SpellId::named("test_bloom"), Some(1), None)
+            .check_cast(0, SpellId::named("test_bloom"), Some(1), None, 0)
             .is_ok()
     );
     cast(&mut arena, 0, "test_bloom", 1);

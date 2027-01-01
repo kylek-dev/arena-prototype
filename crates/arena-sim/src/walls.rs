@@ -89,7 +89,8 @@ pub fn rule_of(spell: SpellId) -> Option<&'static WallRule> {
 pub struct Wall {
     pub spell: SpellId,
     pub centre: Position,
-    /// The way its caster aimed, a binary angle: it stands across it.
+    /// The way its caster aimed plus the turn they gave it, a binary angle:
+    /// it stands across it.
     pub aim: u16,
     /// Half its length, after trimming.
     pub half_length: u32,
@@ -227,7 +228,9 @@ pub fn set_standing(layout: &mut Layout, fighters: &[Combatant], tick: u64) {
 /// Where `spell`, cast on `tick` by a fighter standing at `from` and facing
 /// `facing`, raises its wall at `point`, or `None` where it does not fit.
 ///
-/// It stands across the line from the caster to the point. Each half ends
+/// It stands across the line from the caster to the point, turned by `turn`,
+/// a binary angle (any is safe: every rule below reads the turned wall).
+/// Each half ends
 /// where it meets a pillar, a wall or the edge of the floor; what is left
 /// must be at least the rule's `min_width`. Refused too: a wall that would
 /// cut any part of the floor off from the rest (so nobody is ever shut in,
@@ -242,13 +245,13 @@ pub fn place(
     others: &[Barrier],
     spell: SpellId,
     (from, facing): (Position, u16),
-    point: Position,
+    (point, turn): (Position, u16),
     (units, posts): (&[Position], &[Position]),
     (tick, looks): (u64, &mut Looks),
 ) -> Option<Wall> {
     let rule = rule_of(spell)?;
     looks.begin();
-    let aim = if from == point {
+    let across = if from == point {
         facing
     } else {
         binary_atan2(
@@ -256,6 +259,7 @@ pub fn place(
             i64::from(from.z) - i64::from(point.z),
         )
     };
+    let aim = across.wrapping_add(turn);
     let side = facing_direction(aim.wrapping_add(QUARTER_TURN));
     let half = (rule.width / 2) as i32;
     let here = layout.near(square(point, half), others);

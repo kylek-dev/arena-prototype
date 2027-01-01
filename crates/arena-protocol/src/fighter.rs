@@ -10,6 +10,8 @@ pub struct WireBufferedCast {
     pub target: Option<u8>,
     /// A ground spell's point (protocol 23, ADR 0101).
     pub point: Option<WirePoint>,
+    /// How far its wall is turned (protocol 61, ADR 0232).
+    pub turn: u16,
 }
 
 impl From<BufferedCast> for WireBufferedCast {
@@ -18,6 +20,7 @@ impl From<BufferedCast> for WireBufferedCast {
             spell: cast.spell.into(),
             target: cast.target.map(|t| t as u8),
             point: cast.point.map(WirePoint::from),
+            turn: cast.turn,
         }
     }
 }
@@ -28,6 +31,7 @@ impl From<WireBufferedCast> for BufferedCast {
             spell: cast.spell.into(),
             target: cast.target.map(usize::from),
             point: cast.point.map(Position::from),
+            turn: cast.turn,
         }
     }
 }

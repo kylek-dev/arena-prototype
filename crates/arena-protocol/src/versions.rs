@@ -243,7 +243,9 @@
 ///     mask bit 26) and the `Wall` event (variant 29); the class redesign's
 ///     auras (ADR 0231), marks and counters among them, whose stage or
 ///     stored damage travels in the aura's `amount`.
-pub const PROTOCOL_VERSION: u16 = 60;
+/// 61: a wall is turned as it is cast (ADR 0232): `turn`, last in
+///     `WireAction::CastAt` and in `WireBufferedCast`.
+pub const PROTOCOL_VERSION: u16 = 61;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -631,4 +633,6 @@ pub const PROTOCOL_VERSION: u16 = 60;
 /// 77: the class redesign's rules (ADR 0231): renewal, procs with a choice,
 ///     marks, delayed curses and counters with levels; walls that rise in a
 ///     fight (ADR 0232).
-pub const RULES_VERSION: u32 = 77;
+/// 78: a cast at a point may turn the wall it raises (ADR 0232,
+///     `CastAction::CastAt::turn`); not turned, it stands as before.
+pub const RULES_VERSION: u32 = 78;

@@ -364,6 +364,7 @@ fn busy_world() -> Snapshot {
             spell: WireSpell::named("test_ground_blast"),
             target: None,
             point: Some(far),
+            turn: u16::MAX,
         });
         // A full set of the longest auras, each from another player.
         let auras: Vec<arena_sim::auras::Aura> = players[1..=arena_sim::auras::MAX_AURAS]

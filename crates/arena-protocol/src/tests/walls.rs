@@ -74,7 +74,11 @@ fn play(
             assert!(server.restore_in_place(server.tick(), &fighters, None));
         }
         let caster = ActorInput {
-            action: (ack == 5).then_some(CastAction::CastAt { spell, point }),
+            action: (ack == 5).then_some(CastAction::CastAt {
+                spell,
+                point,
+                turn: 0,
+            }),
             ..ActorInput::default()
         };
         let events = server.advance(&[script(ack), caster]);

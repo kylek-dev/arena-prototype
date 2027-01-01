@@ -2,7 +2,8 @@
 
 ## Versioning
 
-`PROTOCOL_VERSION` (currently 60: `FighterState.wall`, an `Option` after `stats` (`spell`, `x`, `z`, `aim: u16`, `half_length: u32`, `solid_at: u64`, `ends_at: u64`, `health: u32`; the two ticks are the match's own, not countdowns), delta mask bit 26 (only when it changed), sent to everyone, a hidden owner's included, and the `Wall` event (variant 29) ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)) and the class redesign's auras ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md));
+`PROTOCOL_VERSION` (currently 61: `turn: u16`, last in the `CastAt` action and in `buffered_cast`, how far the wall a spell raises is turned ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md));
+60: `FighterState.wall`, an `Option` after `stats` (`spell`, `x`, `z`, `aim: u16`, `half_length: u32`, `solid_at: u64`, `ends_at: u64`, `health: u32`; the two ticks are the match's own, not countdowns), delta mask bit 26 (only when it changed), sent to everyone, a hidden owner's included, and the `Wall` event (variant 29) ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)) and the class redesign's auras ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md));
 59: `Loaded` and `Loading`, a match waits for its players to load the map ([ADR 0201](../decisions/0201-one-map-at-a-time.md));
 58: a look's `brow_color` and `muscle` ([ADR 0181](../decisions/0181-regular-colours-brow-colour-and-muscle.md));
 57: the rejection and the interrupt reason `NotFacing`, each last ([ADR 0167](../decisions/0167-melee-needs-facing.md));
@@ -57,7 +58,7 @@
 8 gave `WireAppearance` `facial_hair_color` and 24 part groups for the armour slots, [ADR 0053](../decisions/0053-finished-character-kits.md)) changes with any
 incompatible layout change; the golden-frame test fails until it is bumped
 deliberately.
-`RULES_VERSION` (currently 77: the class redesign's rules ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)) and walls that rise in a fight ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)); 76: in the hub a body stops at the stone it faces, and 75: the hub is the close of the Black Minster ([ADR 0195](../decisions/0195-black-minster-hub.md));
+`RULES_VERSION` (currently 78: a cast at a point may turn the wall it raises ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)); 77: the class redesign's rules ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)) and walls that rise in a fight ([ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)); 76: in the hub a body stops at the stone it faces, and 75: the hub is the close of the Black Minster ([ADR 0195](../decisions/0195-black-minster-hub.md));
 73: health comes back out of combat, resources may regenerate at another rate there, and helping a friend in combat or a summon's fight holds a player in combat ([ADR 0191](../decisions/0191-regeneration-in-and-out-of-combat.md));
 72: running straight into something stops a player ([ADR 0190](../decisions/0190-straight-into-things-stops.md));
 71: a higher jump ([ADR 0175](../decisions/0175-one-jump.md));
