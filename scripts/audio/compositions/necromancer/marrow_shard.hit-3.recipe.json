@@ -1,0 +1,71 @@
+{
+ "spell": "marrow_shard.hit-3",
+ "kind": "hit",
+ "target_lufs": -19,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 700,
+ "fade_out_ms": 250,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a splinter strikes and snaps",
+   "path": "generated/necromancer-layers/marrow-snap-3.mp3",
+   "offset_ms": 4,
+   "gain_db": -1,
+   "from_s": 0.136,
+   "to_s": 0.4,
+   "mark_s": 0.14,
+   "pitch_semitones": -4,
+   "hpf_hz": 150,
+   "lpf_hz": 4200,
+   "fade_in_ms": 4,
+   "fade_out_ms": 110,
+   "room_db": -11
+  },
+  {
+   "slot": "body",
+   "job": "it sticks in something hollow",
+   "path": "generated/necromancer-layers/knock-skull-2.mp3",
+   "offset_ms": 10,
+   "gain_db": -3,
+   "from_s": 0.02,
+   "to_s": 0.35,
+   "mark_s": 0.035,
+   "pitch_semitones": -3,
+   "lpf_hz": 3000,
+   "fade_in_ms": 4,
+   "fade_out_ms": 180,
+   "room_db": -12,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "chips drop",
+   "path": "generated/necromancer-layers/bones-fall-2.mp3",
+   "offset_ms": 120,
+   "gain_db": -13,
+   "from_s": 0.51,
+   "to_s": 0.8,
+   "mark_s": 0.525,
+   "pitch_semitones": -4,
+   "lpf_hz": 4000,
+   "fade_in_ms": 15,
+   "fade_out_ms": 250,
+   "room_db": -9,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -26.5,
+ "weight": "small"
+}

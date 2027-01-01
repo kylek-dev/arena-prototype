@@ -1,0 +1,70 @@
+{
+ "spell": "ossuary.wall_crumble",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1400,
+ "fade_out_ms": 500,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "one bone lets go",
+   "path": "generated/necromancer-layers/knock-skull-2.mp3",
+   "offset_ms": 5,
+   "gain_db": -5,
+   "from_s": 0.02,
+   "to_s": 0.35,
+   "mark_s": 0.035,
+   "pitch_semitones": -6,
+   "lpf_hz": 3800,
+   "fade_in_ms": 4,
+   "fade_out_ms": 150,
+   "room_db": -10
+  },
+  {
+   "slot": "body",
+   "job": "the rest slides down after it",
+   "path": "generated/necromancer-layers/bones-fall-2.mp3",
+   "offset_ms": 130,
+   "gain_db": 0,
+   "from_s": 0.51,
+   "to_s": 1.3,
+   "mark_s": 0.525,
+   "pitch_semitones": -6,
+   "lpf_hz": 3000,
+   "fade_in_ms": 30,
+   "fade_out_ms": 450,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "and back into the earth",
+   "path": "generated/necromancer-layers/soil-soft-1.mp3",
+   "offset_ms": 360,
+   "gain_db": -5,
+   "from_s": 0.605,
+   "to_s": 1.3,
+   "mark_s": 0.62,
+   "pitch_semitones": -5,
+   "lpf_hz": 3200,
+   "fade_in_ms": 60,
+   "fade_out_ms": 450,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -27,
+ "weight": "small"
+}

@@ -5,7 +5,7 @@ more). Its id, its files and older documents keep `necromancer`.
 
 **Role:** Caster · **Status:** Redesigned and playable, 2027-01-01 (the
 class redesign, [ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)); the
-new spells borrow sounds and icons, some of them looks (see [Status](#status))
+some new spells borrow sounds, icons or looks (see [Status](#status))
 **Resource:** Souls, 0–6, 3 as a round starts. Enemies with your Soulwither
 lose them to you. Held, they make you tougher or stronger by your stance;
 spent, they hit. They never fade.
@@ -36,7 +36,12 @@ numbers and wording change only with them.
   The emblems themselves were made again the same day from two pictures the
   user made, and wait for the user's look. The other new spells
   borrow the nearest older one of the class until theirs are made.
-- **Sounds and icons:** the kept spells have their own; the new ones borrow.
+- **Icons:** all their own (2027-01-01, waiting for the user's look) but for
+  Reap, Burden and Inflict Dread, which keep older ones of the class.
+- **Sounds:** all their own (the newest 2027-01-01, chosen by measurement and
+  heard by nobody yet) but for Reap, Burden and Inflict Dread, which borrow
+  older ones of the class. Each stance has its sound at the swap, Knell tolls
+  as it lands, and Ossuary is heard to rise, and to break or crumble.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
   Clutching Dead, Hollow Brand, Hush of the Grave, Funeral March, Stitch the
   Vessel and The Hollow Host. Their art and sounds are kept.
@@ -187,7 +192,7 @@ here. Amounts are against the 30,000 reference pool.
   School: Shadow.
 - **Dispel:** Curse.
 - **Use:** save Souls, Requiem Spike and Marrow Shards for its 8 s.
-- **Icon:** Hollow Brand's, until its own is made.
+- **Icon:** its own.
 
 ### Requiem Spike
 
@@ -214,7 +219,7 @@ here. Amounts are against the 30,000 reference pool.
   Necromancy.
 - **Dispel:** None (nothing lasts).
 - **Use:** fills Knell, and works on the move.
-- **Icon:** Carrion Bloom's, until its own is made.
+- **Icon:** its own.
 
 ### Soul Spike
 
@@ -230,7 +235,7 @@ here. Amounts are against the 30,000 reference pool.
 - **Dispel:** None (a healing reduction, by rule).
 - **Use:** one every 8 s keeps the wound up; the rest go into Knell or the
   Ghoul's target.
-- **Icon:** Hush of the Grave's, until its own is made.
+- **Icon:** its own.
 
 ### Reap
 
@@ -351,7 +356,7 @@ here. Amounts are against the 30,000 reference pool.
 - **Dispel:** None; it cannot be canceled for free.
 - **Use:** Coldstare while you are free to cast, Boneplate when they are on
   you.
-- **Icon:** Grave Wardens', until its own is made.
+- **Icon:** its own. Boneplate, the other stance, has one too; both are the emblems shown at the swap.
 
 ### Wall of Flesh
 
@@ -363,7 +368,7 @@ here. Amounts are against the 30,000 reference pool.
 - **Effects:** absorbs 6,000 damage for 12 s. School: Necromancy.
 - **Dispel:** Magic.
 - **Use:** on whoever they attack.
-- **Icon:** Ossuary Mantle's, until its own is made.
+- **Icon:** its own.
 
 ### Ossuary
 
@@ -378,7 +383,7 @@ here. Amounts are against the 30,000 reference pool.
   0232](../decisions/0232-walls-that-rise-in-a-fight.md)). School: Necromancy.
 - **Dispel:** None.
 - **Use:** cut off a heal, or the way to you.
-- **Icon:** Clutching Dead's, until its own is made.
+- **Icon:** its own.
 
 ### Sealed Phylactery
 

@@ -102,7 +102,8 @@ WEIGHTS = {
 }
 # The cues of sounds.toml a part may be named after. Swells may rise slowly.
 CUES = ('charge', 'release', 'flight', 'hit', 'aftermath', 'leave', 'arrive',
-        'aura_start', 'aura_end', 'ground_open', 'ground_end')
+        'aura_start', 'aura_end', 'ground_open', 'ground_end',
+        'stance_off', 'toll', 'wall_rise', 'wall_break', 'wall_crumble')
 SOFT = ('charge', 'aura_start', 'ground_open')
 PEAK = 1.15
 
@@ -511,11 +512,13 @@ def record():
     """The provenance file's table, from the private folder's provenance."""
     made = json.loads((private_folder() / 'audio/provenance.json').read_text())
     used = tomllib.loads((ROOT / 'assets/data/sounds.toml').read_text())['sounds']
+    # A spell that is gone keeps its sounds' origins, as its recipes are kept.
+    retired = tomllib.loads((ROOT / 'scripts/audio/recipes.toml').read_text()).get('retired', {})
     path = ROOT / 'assets/provenance/spell-sounds.md'
     text = path.read_text()
     head = text.index('| Sound | Take (MP3)')
     start = text.index('\n', text.index('\n', head) + 1) + 1
-    rows = [f"| `{k}` | `{v['take_sha256']}` | `{v['sha256']}` |" for k, v in sorted(made.items()) if k in used]
+    rows = [f"| `{k}` | `{v['take_sha256']}` | `{v['sha256']}` |" for k, v in sorted(made.items()) if k in used or k in retired]
     end = text.find('\n\n', start)  # the table may end the file
     path.write_text(text[:start] + '\n'.join(rows) + (text[end:] if end >= 0 else '\n'))
     wrong = [k for k in used if k not in made or abs(made[k]['length_ms'] - used[k]['length_ms']) > 2]

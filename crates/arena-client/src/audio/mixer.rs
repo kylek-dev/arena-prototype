@@ -60,6 +60,22 @@ pub(crate) enum Moment {
         kind: AnchorKind,
         at: Vec3,
     },
+    /// `unit` cast its stance `spell` off and took the other one.
+    Swapped { unit: usize, spell: SpellId },
+    /// The mark `from` left on `unit` with `spell` struck as its time was
+    /// up.
+    Tolled {
+        unit: usize,
+        from: Option<usize>,
+        spell: SpellId,
+    },
+    /// The wall `by` raised with `spell` about `at`, which everyone sees.
+    Wall {
+        edge: WallEdge,
+        by: Option<usize>,
+        spell: SpellId,
+        at: Vec3,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,6 +93,16 @@ pub(crate) enum AnchorEdge {
     Flare(SpellId),
     Crush(SpellId),
     Close,
+}
+
+/// What a raised wall does (ADR 0232).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum WallEdge {
+    Rise,
+    /// Blows broke it.
+    Break,
+    /// Its time was up.
+    Crumble,
 }
 
 /// Moments kept until the mixer takes them; past it the oldest goes.
@@ -661,6 +687,28 @@ impl Mixer {
                 };
                 let who = share(sounds, me, by, None);
                 self.sound(sounds, frame, which, (None, at), who);
+            }
+            Moment::Swapped { unit, spell } => {
+                let who = share(sounds, me, Some(unit), None);
+                self.on_unit(sounds, frame, (spell, Kind::StanceOff), unit, who);
+            }
+            Moment::Tolled { unit, from, spell } => {
+                let who = share(sounds, me, from, Some(unit));
+                self.on_unit(sounds, frame, (spell, Kind::Toll), unit, who);
+            }
+            Moment::Wall {
+                edge,
+                by,
+                spell,
+                at,
+            } => {
+                let kind = match edge {
+                    WallEdge::Rise => Kind::WallRise,
+                    WallEdge::Break => Kind::WallBreak,
+                    WallEdge::Crumble => Kind::WallCrumble,
+                };
+                let who = share(sounds, me, by, None);
+                self.sound(sounds, frame, (Of::Spell(spell), kind), (None, at), who);
             }
         }
     }
