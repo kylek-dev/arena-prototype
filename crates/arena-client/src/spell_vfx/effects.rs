@@ -126,6 +126,25 @@ pub(crate) struct Impact {
     pub(super) found: Found,
 }
 
+/// A body an aura brought along, standing beside that aura's bearer.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Guest {
+    pub kind: SummonId,
+    /// Whose aura, on whom, and which spell's.
+    pub who: (usize, usize, SpellId),
+    /// Where it stands, its front -Z as a fighter's.
+    pub at: GlobalTransform,
+}
+
+/// A burst at a place, for the viewers who see `unit`, whom it is about.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Spot {
+    pub unit: usize,
+    pub of: Of,
+    pub at: GlobalTransform,
+    pub age: f32,
+}
+
 /// What a blow found on the one it struck ([`When`]).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Found {
@@ -285,6 +304,13 @@ pub(crate) struct Effects {
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// The skins on the bodies now (ADR 0171).
     pub(crate) skins: Vec<skin::Worn>,
+    /// The bodies auras brought along, where they stand this frame, and the
+    /// blows those auras dealt since the last (caster, bearer, spell): a claw
+    /// each ([`crate::unit_body::brought`]).
+    pub(crate) guests: Vec<Guest>,
+    pub(crate) bites: Vec<(usize, usize, SpellId)>,
+    /// Bursts at a place beside a unit, not on it: a body coming up there.
+    pub(crate) spots: Vec<Spot>,
     /// This frame's tongues of flame off burning bodies ([`flames::follow`]).
     pub(crate) tongues: Vec<fx::Tongue>,
     /// How each unit's animation is frozen by a blow, by actor
@@ -415,6 +441,9 @@ impl Effects {
             returning: Vec::with_capacity(limits.projectiles),
             claws: Vec::with_capacity(crate::MAX_ACTORS),
             completed: Vec::with_capacity(crate::MAX_ACTORS),
+            guests: Vec::new(),
+            bites: Vec::new(),
+            spots: Vec::new(),
             holds: Vec::with_capacity(crate::MAX_ACTORS),
             blades: Vec::with_capacity(crate::MAX_ACTORS),
             glow_wakes: Vec::with_capacity(crate::weapon_glow::TRAILS),
@@ -588,6 +617,7 @@ impl Effects {
         self.projectiles
             .retain(|shot| shot.actor != actor && shot.target != actor);
         self.impacts.retain(|impact| impact.unit != actor);
+        self.spots.retain(|spot| spot.unit != actor);
         self.streaks.retain(|streak| streak.unit != actor);
         self.trails.retain(|trail| trail.unit != actor);
         self.tows

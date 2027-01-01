@@ -47,6 +47,7 @@ pub(crate) fn add(app: &mut App) {
                     character_animation::animate,
                     held_weapon::place,
                     unit_body::animate,
+                    (unit_body::brought::follow, unit_body::brought::warm).chain(),
                 )
                     .chain(),
                 lightning::tag_hands,
@@ -236,6 +237,7 @@ fn effects() -> Systems {
         spell_vfx::blades::follow,
         weapon_glow::follow,
         spell_vfx::palms::track,
+        spell_vfx::palms::look,
         spell_vfx::flames::track,
         spell_vfx::flames::follow,
         spell_vfx::draw,

@@ -92,8 +92,8 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
         assert!(!look.fallback, "{id} names its look");
         assert!(!SHARED.contains(&look.id.as_str()), "{id}: {}", look.id);
         assert!(!others.contains(&look.id.as_str()), "{id}: {}", look.id);
-        // Two new spells borrow a kept spell's look until theirs are made.
-        if matches!(id, "marrow_shard" | "soul_spike") {
+        // A new spell borrows a kept spell's look until its own is made.
+        if id == "marrow_shard" {
             assert!(seen.contains(&look.id), "{id}: its own look by now?");
         } else {
             assert!(!seen.contains(&look.id), "{id} shares {}", look.id);
@@ -106,8 +106,8 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
         // A caster: every spell gestures; the scythe sweep strikes; the
         // dash plays none (the run plays from the movement), nor
-        // does the phylactery: its bearer stands still as it was, and a cast
-        // would freeze with an arm out through the bones.
+        // does the phylactery: it is off the global cooldown, in the midst of
+        // another cast.
         let clip = look.parts.clip;
         match id {
             "reap" => assert_eq!(clip, Some(ClipName::Attack), "{id}"),
@@ -117,7 +117,7 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
-    assert_eq!(seen.len(), 16);
+    assert_eq!(seen.len(), 17);
     // Its counter, proc and buff name no look: they draw nothing.
     for id in ["dirge", "restless_souls", "restless_soul"] {
         assert!(registry().look(spell(id)).fallback, "{id}");
@@ -214,7 +214,7 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
             .flat_map(|e| e.size.clone())
             .fold(0.0_f32, f32::max)
     };
-    assert!(largest("requiem-spike") > 1.5 * largest("pallid-bolt"));
+    assert!(largest("requiem-spike") > 1.2 * largest("pallid-bolt"));
     assert!(bits("requiem-spike") > 2 * bits("pallid-bolt"));
     assert!(kept("hush-of-the-grave").projectile.is_none());
     let caught = kept("hush-of-the-grave").impact.unwrap().more.unwrap();
@@ -277,21 +277,17 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
         .find(|e| e.mesh == Some(fx_data::ShapeName::Mire))
         .unwrap();
     assert!(field.fit && field.size == [1.0]);
-    // The self defences are bone standing off the body: staves shut round
-    // the phylactery, unmoving, and ribs and plates worn as a mantle, which
-    // draws a trail for the Ghouls it eats. None paints the skin: a skin
-    // draws every part of its bearer twice (ADR 0226, what it costs).
+    // The looks kept from before the redesign are bone standing off the body.
     for (id, shape) in [
-        ("sealed-phylactery", fx_data::ShapeName::Casket),
         ("ossuary-mantle", fx_data::ShapeName::Mantle),
         ("grave-wardens", fx_data::ShapeName::Ribs),
         ("gravetide", fx_data::ShapeName::Crown),
     ] {
         assert!(shapes(id).contains(&shape), "{id}");
-        assert!(kept(id).skin.is_none(), "{id}");
     }
-    assert!(kept("sealed-phylactery").aura.unwrap().still);
     assert!(kept("ossuary-mantle").trail.is_some());
+    // Its caster goes on casting inside the seal.
+    assert!(!kept("sealed-phylactery").aura.unwrap().still);
     // The dash leaves ash along its way.
     assert!(look("ashen_flight").parts.trail.is_some());
 }
@@ -342,6 +338,78 @@ fn the_necromancers_marks_are_not_confused_with_another() {
         worn.push((ability.id.clone(), mark));
     }
     assert!(lasting >= 9, "{lasting}");
+}
+
+/// The user, 2027-01-01: no big bones on or around a body. Only the nail of
+/// Requiem Spike, the splinter of Pallid Bolt and the dead hands stay, all
+/// three approved.
+#[test]
+fn no_spell_of_the_necromancer_shows_big_bones() {
+    use fx_data::ShapeName::{Bone, Casket, Mantle, Ribs};
+    let class = CombatData::embedded().class("necromancer").unwrap();
+    let file = riftcaller::file();
+    for ability in class.abilities.iter().filter(|a| !a.passive) {
+        for name in emitters_of(&fx(&ability.id)) {
+            let e = &file.emitters[&name];
+            let bone = matches!(e.mesh, Some(Bone | Casket | Mantle | Ribs));
+            let size = e.size.iter().copied().fold(0.0, f32::max);
+            assert!(!bone || size <= 0.3, "{}: {name} {size}", ability.id);
+        }
+    }
+}
+
+/// Which of its two stances is on shows on the Necromancer all the time:
+/// Coldstare by its aura, Boneplate by the lack of it.
+#[test]
+fn one_stance_or_the_other_shows_on_a_living_necromancer() {
+    let arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[NECROMANCER, Class::TestMelee],
+    )
+    .unwrap();
+    let mut fighter = arena.fighters()[0].clone();
+    let off = registry().off_stance(&fighter).expect("Boneplate");
+    assert_eq!(off.id, "boneplate");
+    assert!(off.fx.as_ref().is_some_and(|fx| !fx.aura.is_empty()));
+    assert!(kept("boneplate").skin.is_some());
+    let cold = arena_sim::auras::Aura {
+        spell: spell("coldstare"),
+        effect: 0,
+        caster: 0,
+        remaining_ticks: 900,
+        amount: 0,
+    };
+    fighter.auras = arena_sim::auras::Auras::from_list(&[cold]).unwrap();
+    assert!(registry().off_stance(&fighter).is_none());
+    fighter.auras = Default::default();
+    fighter.health = 0;
+    assert!(registry().off_stance(&fighter).is_none(), "a dead one");
+    assert!(registry().off_stance(&arena.fighters()[1]).is_none());
+}
+
+/// The Ghoul of Unleash the Starved does the hurting: nothing strikes the
+/// target at the cast, every pulse bites, and a spent Soul bites harder.
+#[test]
+fn the_ghoul_bites_with_each_pulse_and_each_spent_soul() {
+    let starved = spell("unleash_the_starved");
+    let kind = SummonId::named("test_ghoul").unwrap();
+    assert_eq!(registry().look(starved).brings, Some(kind));
+    assert!(registry().brought_by(NECROMANCER).any(|of| of == kind));
+    let mut practice = necromancers();
+    apply(&mut practice, vec![applied(0, 1, starved)]);
+    assert!(practice.vfx.impacts.is_empty() && practice.vfx.bites.is_empty());
+    assert_eq!(practice.vfx.flashes.len(), 1);
+    apply(
+        &mut practice,
+        vec![
+            hit(0, 1, Source::Periodic(starved)),
+            hit(0, 1, Source::Spell(starved)),
+        ],
+    );
+    assert_eq!(practice.vfx.bites, [(0, 1, starved); 2]);
+    let scales: Vec<f32> = practice.vfx.impacts.iter().map(|i| i.scale).collect();
+    assert_eq!(scales.len(), 2);
+    assert!(scales[0] > 0.0 && scales[0] < scales[1]);
 }
 
 /// The user, 2026-12-28: no new effect turns with the camera (ADR 0221).
@@ -445,6 +513,7 @@ fn ghouls_rise_and_shed_soil_only_where_seen() {
                 (0..arena.fighters().len())
                     .map(|actor| Some(GlobalTransform::from_xyz(actor as f32, 0.0, 0.0)))
                     .collect(),
+                Vec::new(),
                 Vec::new(),
                 Vec::new(),
                 Vec::new(),

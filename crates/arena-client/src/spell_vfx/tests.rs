@@ -82,6 +82,7 @@ fn drawn() -> Drawn {
         Vec::new(),
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     )
 }
 
@@ -755,6 +756,7 @@ fn a_blow_shows_the_batch_then_hides_it_when_every_effect_is_done() {
         .init_resource::<crate::startup::State>()
         .init_resource::<crate::stature::Statures>()
         .init_resource::<super::palms::Palms>()
+        .init_resource::<super::palms::Eyes>()
         .insert_resource(TimeUpdateStrategy::ManualDuration(
             std::time::Duration::from_millis(50),
         ))
@@ -1359,6 +1361,7 @@ fn drawn_at(arena: &Arena) -> Drawn {
             .iter()
             .map(|fighter| Some(GlobalTransform::from_translation(world(fighter.position))))
             .collect(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
         Vec::new(),

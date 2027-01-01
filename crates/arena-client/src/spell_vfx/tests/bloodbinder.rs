@@ -727,6 +727,7 @@ fn a_crowd_of_lasting_marks_leaves_room_for_what_strikes() {
         Vec::new(),
         Vec::new(),
         Vec::new(),
+        Vec::new(),
     );
     let mut out = Geometry::default();
     let limits = registry().limits;

@@ -55,7 +55,7 @@ use super::{
 use crate::{FighterVisual, Practice, worn_gear};
 
 /// Skins drawn at once on one body.
-pub(crate) const MAX_SKINS: usize = 2;
+pub(crate) const MAX_SKINS: usize = 3;
 /// How far up from a mesh its region's node may be: the mesh itself, the
 /// node it is a primitive of, and that node's parent.
 const REGION_DEPTH: usize = 3;
@@ -465,6 +465,13 @@ pub(crate) fn borne(
         }
         let seed = super::borne_salt(actor, aura.spell);
         found.push((look.id.clone(), skin, seed));
+    }
+    // And what its class wears while a stance is off.
+    if found.len() < MAX_SKINS
+        && let Some(look) = registry.off_stance(fighter)
+        && let Some(skin) = look.fx.as_ref().and_then(|moments| moments.skin)
+    {
+        found.push((look.id.clone(), skin, actor as u32 ^ 0x0ff5));
     }
     found
 }

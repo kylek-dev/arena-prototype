@@ -198,6 +198,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<stature::Statures>()
         .init_resource::<unit_body::UnitModels>()
         .init_resource::<spell_vfx::palms::Palms>()
+        .init_resource::<spell_vfx::palms::Eyes>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<staff_carry::Turned>()

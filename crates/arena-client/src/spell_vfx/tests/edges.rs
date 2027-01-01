@@ -253,6 +253,7 @@ fn what_changed_while_the_tab_was_away_is_past() {
             .init_resource::<crate::startup::State>()
             .init_resource::<crate::stature::Statures>()
             .init_resource::<crate::spell_vfx::palms::Palms>()
+            .init_resource::<crate::spell_vfx::palms::Eyes>()
             .add_systems(Update, draw);
         let world = app.world_mut();
         world

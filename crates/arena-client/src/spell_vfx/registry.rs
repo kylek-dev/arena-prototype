@@ -695,6 +695,8 @@ pub(crate) struct Look {
     pub tether: fx_data::TetherStyle,
     /// The look not drawn beside this one (a new-form look's `covers`).
     pub covers: Option<String>,
+    /// The body its aura brings along (a new-form look's `brings`).
+    pub brings: Option<SummonId>,
 }
 
 impl Look {
@@ -728,6 +730,11 @@ pub(crate) struct Registry {
     /// By spell index: the look of the auras its proc lays on another
     /// unit, if the file names one.
     procs: Arc<[Option<Look>]>,
+    /// The stances whose class wears a look while they are off: that class,
+    /// the spell and the look.
+    stances: Vec<(Class, SpellId, Look)>,
+    /// The bodies each class's auras bring along.
+    brought: Vec<(Class, SummonId)>,
     /// The burst on a caster paying a health cost, if the file names one.
     health_cost: Option<Look>,
     /// The motes under a fighter whose beat is open, if the file names one.
@@ -984,6 +991,26 @@ impl Registry {
                 Some(look_of(&file, id, false, (&school.core, &school.glow)))
             })
             .collect();
+        let (mut stances, mut brought) = (Vec::new(), Vec::new());
+        for (class, ability) in data
+            .classes()
+            .iter()
+            .filter_map(|class| Some((Class::from_id(&class.id)?, class)))
+            .flat_map(|(kind, class)| class.abilities.iter().map(move |ability| (kind, ability)))
+        {
+            let look = ability.vfx_id.as_ref().and_then(|id| file.fx.get(id));
+            let (Some(look), Some(spell)) = (look, SpellId::from_key(&ability.id)) else {
+                continue;
+            };
+            if let Some(id) = &look.without {
+                let school = &file.schools[ability.school.as_str()];
+                let off = look_of(&file, id, false, (&school.core, &school.glow));
+                stances.push((class, spell, off));
+            }
+            if let Some(kind) = look.brings.as_deref().and_then(SummonId::named) {
+                brought.push((class, kind));
+            }
+        }
         let health_cost = file
             .costs
             .health
@@ -1006,6 +1033,8 @@ impl Registry {
             units,
             anchors,
             procs: procs.into(),
+            stances,
+            brought,
             health_cost,
             beat,
             glows: glows::resolve(&file.glows, &file.emitter_index),
@@ -1107,6 +1136,26 @@ impl Registry {
     /// off, if the file names one (`procs`).
     pub(crate) fn proc_look(&self, spell: SpellId) -> Option<&Look> {
         self.procs.get(spell.index()).and_then(Option::as_ref)
+    }
+
+    /// The look `fighter` wears because a stance of its class is off, if
+    /// that has one (a look's `without`).
+    pub(crate) fn off_stance(&self, fighter: &arena_sim::arena::Combatant) -> Option<&Look> {
+        if fighter.unit.is_some() || fighter.health == 0 {
+            return None;
+        }
+        self.stances
+            .iter()
+            .find(|(class, spell, _)| {
+                *class == fighter.class && fighter.auras.iter().all(|aura| aura.spell != *spell)
+            })
+            .map(|(.., look)| look)
+    }
+
+    /// The bodies the auras of `class` bring along.
+    pub(crate) fn brought_by(&self, class: Class) -> impl Iterator<Item = SummonId> + '_ {
+        let of = self.brought.iter().filter(move |(by, _)| *by == class);
+        of.map(|(_, kind)| *kind)
     }
 
     /// The burst drawn on a caster as it pays a spell's health cost, if
@@ -1283,6 +1332,9 @@ fn look_of(file: &File, id: &str, fallback: bool, school: (&str, &str)) -> Look 
         decal: fx.map(|look| look.decal).unwrap_or_default(),
         tether: fx.map(|look| look.tether).unwrap_or_default(),
         covers: fx.and_then(|look| look.covers.clone()),
+        brings: fx
+            .and_then(|look| look.brings.as_deref())
+            .and_then(SummonId::named),
         parts,
     }
 }
@@ -1308,6 +1360,21 @@ fn check_fx(file: &File, errors: &mut Vec<String>) {
         if let Some(other) = look.covers.as_ref().filter(|id| !file.fx.contains_key(*id)) {
             errors.push(format!(
                 "{PATH}: `fx.{id}.covers` `{other}` is not a look of `fx`"
+            ));
+        }
+        if let Some(unit) = &look.brings
+            && (look.aura.is_none()
+                || (file.units.get(unit)).is_none_or(|unit| unit.model.is_none()))
+        {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.brings` `{unit}` must be one of `units` with a `model`, and the look needs an `aura`"
+            ));
+        }
+        if let Some(off) = &look.without
+            && (look.aura.is_none() || (file.fx.get(off)).is_none_or(|off| off.aura.is_none()))
+        {
+            errors.push(format!(
+                "{PATH}: `fx.{id}.without` `{off}` must be a look of `fx` with an `aura`, as the look itself"
             ));
         }
     }

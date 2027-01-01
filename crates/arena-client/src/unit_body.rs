@@ -28,6 +28,8 @@ use crate::{
     spell_vfx::registry::{Registry, UnitModel},
 };
 
+pub(crate) mod brought;
+
 /// The clips a model may have, by their names in the file.
 const CLIPS: [&str; 11] = [
     "Idle", "Walk", "Run", "Strike", "Strike_2", "Strike_3", "Strike_4", "Hit", "Rise", "Rise_2",
@@ -172,7 +174,9 @@ pub(crate) fn load(
             .into_iter()
             .flat_map(|class| &class.units)
             .filter_map(|unit| SummonId::named(&unit.id));
-        for kind in own.into_iter().chain(raised) {
+        // And those its auras bring along, which are no units.
+        let brought = Registry::embedded().brought_by(fighter.class);
+        for kind in own.into_iter().chain(raised).chain(brought) {
             if models.kinds.contains_key(&kind) {
                 continue;
             }
@@ -431,18 +435,40 @@ fn on_ready(
     let Ok(mut body) = bodies.get_mut(ready.entity) else {
         return;
     };
-    let Some(model) = models.kinds.get(&body.who.0) else {
+    let all = (&children, &players, &bones);
+    let Some((player, graph)) = wire(ready.entity, body.who.0, all, &models, &mut graphs) else {
         return;
     };
+    commands
+        .entity(player)
+        .insert((graph, AnimationLod::of(body.actor)));
+    body.player = Some(player);
+}
+
+/// The animation player of `kind`'s file spawned at `root`, and the graph
+/// it plays.
+#[allow(clippy::type_complexity)]
+fn wire(
+    root: Entity,
+    kind: SummonId,
+    (children, players, bones): (
+        &Query<&Children>,
+        &Query<(), With<AnimationPlayer>>,
+        &Query<(&AnimationTargetId, &Name)>,
+    ),
+    models: &UnitModels,
+    graphs: &mut Assets<AnimationGraph>,
+) -> Option<(Entity, AnimationGraphHandle)> {
+    let model = models.kinds.get(&kind)?;
     let Some(player) = children
-        .iter_descendants(ready.entity)
+        .iter_descendants(root)
         .find(|entity| players.contains(*entity))
     else {
         warn!("A summon's model has no animation player");
-        return;
+        return None;
     };
     let legs = Registry::embedded()
-        .unit_model(body.who.0)
+        .unit_model(kind)
         .map_or(&[][..], |look| &look.legs);
     let grouped = (graphs.get(&model.graph)).is_some_and(|graph| !graph.mask_groups.is_empty());
     if !grouped
@@ -457,11 +483,26 @@ fn on_ready(
             }
         }
     }
-    commands.entity(player).insert((
-        AnimationGraphHandle(model.graph.clone()),
-        AnimationLod::of(body.actor),
-    ));
-    body.player = Some(player);
+    Some((player, AnimationGraphHandle(model.graph.clone())))
+}
+
+/// Poses a body: each of its graph's clips as far in and as much as `pose`
+/// says.
+fn play(player: &mut AnimationPlayer, nodes: &[Option<AnimationNodeIndex>; NODES], pose: Pose) {
+    for (node, (at, share)) in nodes.iter().zip(pose) {
+        let Some(node) = *node else { continue };
+        if share <= 0.001 {
+            if player.is_playing_animation(node) {
+                player.stop(node);
+            }
+            continue;
+        }
+        player
+            .play(node)
+            .pause()
+            .set_seek_time(at)
+            .set_weight(share);
+    }
 }
 
 /// The seconds until the next blow of the unit `actor` lands, if it would as
@@ -808,20 +849,7 @@ pub(crate) fn animate(
             continue;
         };
         let pose = body.moves.step(look, &model.lengths, frame);
-        for (node, (at, share)) in model.nodes.iter().zip(pose) {
-            let Some(node) = *node else { continue };
-            if share <= 0.001 {
-                if player.is_playing_animation(node) {
-                    player.stop(node);
-                }
-                continue;
-            }
-            player
-                .play(node)
-                .pause()
-                .set_seek_time(at)
-                .set_weight(share);
-        }
+        play(&mut player, &model.nodes, pose);
         visibility.set_if_neq(Visibility::Inherited);
     }
 }

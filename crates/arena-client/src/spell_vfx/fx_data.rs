@@ -152,6 +152,16 @@ pub(crate) struct FxLook {
     /// is drawn neither landing with it nor while both last.
     #[serde(default)]
     pub covers: Option<String>,
+    /// A body its aura brings along (a unit of the `units` table with a
+    /// `model`): drawn beside the bearer for as long as the aura lasts,
+    /// clawing at it with each of its blows (`unit_body::brought`). No unit
+    /// of the rules.
+    #[serde(default)]
+    pub brings: Option<String>,
+    /// For a stance (an aura put on and taken off by the same spell): the
+    /// look its class wears while it is off.
+    #[serde(default)]
+    pub without: Option<String>,
     /// Tongues of flame off the body of a bearer of its `skin`
     /// ([`super::flames`]).
     #[serde(default)]
@@ -426,6 +436,10 @@ pub(crate) enum At {
     /// Only on a cast (`cast.emit`, `cast.flash`); a body without bones
     /// (a summon, a stand-in) has its `hand` here.
     Palm,
+    /// Between the bearer's eyes, this frame: it follows the head bone.
+    /// Only on an aura (`aura.emit`); a body without one has it on its
+    /// `head` point, a little forward.
+    Eyes,
     Chest,
     Head,
     Feet,
@@ -2268,6 +2282,11 @@ fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut V
 /// bearer wears an aura (there the palm of the weapon hand), and
 /// moves with the hand rather than staying where its moment began.
 fn check_palm(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
+    if e.at == At::Eyes && which != "aura.emit" {
+        errors.push(format!(
+            "{PATH}: `{at}` `{name}`: `at = \"eyes\"` is an aura's bearer's; only `aura.emit` has one (`head` is the body's fixed point)"
+        ));
+    }
     if e.at != At::Palm {
         return;
     }

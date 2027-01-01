@@ -26,6 +26,24 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         return;
     };
     let look = Registry::embedded().look(spell);
+    // What an aura brought along strikes: with each pulse, and with each
+    // further blow of that aura's (a spent Soul's bite). No gesture of its
+    // caster's.
+    if look.brings.is_some() {
+        practice.vfx.bites.push((actor, target, spell));
+        if let Some(impact) = look.parts.impact
+            && practice.shows(target)
+        {
+            let pulse = matches!(source, Source::Periodic(_));
+            let scale = if pulse { impact.periodic } else { 1.0 };
+            let seed = seed(practice.arena.tick(), actor, target, spell);
+            (practice.vfx).impact(target, Of::Spell(spell), scale, seed);
+            if !pulse {
+                land(practice, actor, target, spell);
+            }
+        }
+        return;
+    }
     // A pulse of a lasting zone (Pack Oath, Crimson Font, Ashfall Breach,
     // Fume Flask: an instant spell whose own effects neither hit nor heal,
     // so no `CastCompleted` shows it) is its cast's only gesture on its
@@ -44,12 +62,7 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
             // Each fall of a zone is a blow to the ear; damage over time
             // is not.
             if later_pulse {
-                let landed = crate::audio::Moment::Landed {
-                    unit: target,
-                    from: practice.shows(actor).then_some(actor),
-                    spell,
-                };
-                crate::audio::note(&mut practice.vfx.moments, landed);
+                land(practice, actor, target, spell);
             }
         }
         return;
@@ -64,6 +77,16 @@ pub(crate) fn on_blow(practice: &mut Practice, actor: usize, target: usize, sour
         practice.push_zap(lightning::Zap::new(actor, target, tick));
     }
     strike(practice, actor, target, spell);
+}
+
+/// Tells the sounds that `spell` landed on `target`.
+fn land(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    let landed = crate::audio::Moment::Landed {
+        unit: target,
+        from: practice.shows(actor).then_some(actor),
+        spell,
+    };
+    crate::audio::note(&mut practice.vfx.moments, landed);
 }
 
 /// What a harmful blow from `source` does to the skin its target burns in
@@ -153,7 +176,13 @@ pub(crate) fn on_applied(
         return;
     }
     flash(practice, actor, spell);
-    if actor != target {
+    // What it brings along strikes once it is there; until then it is heard.
+    if Registry::embedded().look(spell).brings.is_some() {
+        let tick = practice.arena.tick();
+        if practice.shows(target) && practice.vfx.first((tick, actor, target, spell)) {
+            land(practice, actor, target, spell);
+        }
+    } else if actor != target {
         strike(practice, actor, target, spell);
     }
 }
