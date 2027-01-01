@@ -317,22 +317,30 @@ export function stageNumber({ level, count }: { level?: number; count?: number }
   return level ?? null;
 }
 
-/** The last seconds of an effect, when renewing it is rewarded (ADR 0231);
- * its icon lights up as they start. To come from the generated spell table. */
-export const RENEW_WINDOW_SECONDS = 3;
-/** Only an effect at least this long (s) has that window. */
-export const RENEW_MIN_DURATION_SECONDS = 6;
+/** How near its end casting a spell again renews its auras, seconds: the
+ * spells whose data gives `renew` (ADR 0231). */
+const RENEW_SECONDS: ReadonlyMap<string, number> = new Map(
+  SPELL_ROWS.flatMap((row) => (row.renew ? [[row.id, row.renew.withinMs / 1000] as const] : [])),
+);
+/** What a renewal extends; never the crowd control of the same spell. */
+const RENEWED_KINDS: ReadonlySet<Aura["kind"]> = new Set([
+  "damageOverTime",
+  "healOverTime",
+  "movement",
+  "modifier",
+]);
 
-/** Whether an aura is in its last seconds, when renewing it is rewarded. */
+/** Whether casting an aura's spell again now would renew it. */
 export function inRenewWindow(
-  aura: Pick<Aura, "remainingTicks" | "durationTicks" | "untimed">,
+  aura: Pick<Aura, "spell" | "kind" | "remainingTicks" | "untimed">,
   tickRate = 30,
 ): boolean {
-  const rate = tickRate > 0 ? tickRate : 30;
+  const within = RENEW_SECONDS.get(aura.spell);
   return (
+    within !== undefined &&
     !aura.untimed &&
-    aura.durationTicks / rate >= RENEW_MIN_DURATION_SECONDS &&
-    auraSeconds(aura, rate) <= RENEW_WINDOW_SECONDS
+    RENEWED_KINDS.has(aura.kind) &&
+    auraSeconds(aura, tickRate) <= within
   );
 }
 
