@@ -797,6 +797,7 @@ pub(super) fn queue_effects_on(
                         taker: target,
                         spell: Some(spell),
                         extra: ambush,
+                        settled: 0,
                         categories,
                         amount: {
                             let amount = crate::procs::scaled(
@@ -859,6 +860,7 @@ pub(super) fn queue_effects_on(
                                 taker: target,
                                 spell: Some(spell),
                                 extra: 0,
+                                settled: 0,
                                 categories: copied,
                                 amount: copy,
                                 source,
@@ -1147,6 +1149,7 @@ pub(super) fn queue_effects_on(
                         taker: target,
                         spell: Some(spell),
                         extra: 0,
+                        settled: 0,
                         categories,
                         amount,
                         source,

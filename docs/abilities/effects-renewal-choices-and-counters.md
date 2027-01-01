@@ -45,7 +45,7 @@ effects = [{ type = "Conditional", condition = { type = "TargetHasAura", ability
   else = [{ type = "Damage", amount = 1_000, categories = ["Physical"] }] }]
 ```
 
-With `amount`, `percent` or both (and then `categories`) it is a delayed curse: as its time runs out it deals `amount` plus `percent` of the damage its caster dealt the bearer since it landed, absorbed or not, damage over time included, summons and friends not. It lands like a pulse of damage over time (modifiers, shields and immunities apply, no critical strike). Cast again it starts over. A dispel ends it without damage and gives its caster `on_dispel` (`GainResource`, `ApplyAura`), even one that carries effects onto the dispeller. The sum is the aura's `amount`. In tooltips `{total}` reads `amount` and `{percent}` the share.
+With `amount`, `percent` or both (and then `categories`) it is a delayed curse: as its time runs out it deals `amount` plus `percent` of the damage its caster dealt the bearer since it landed, absorbed or not, damage over time included, summons and friends not. It lands like a pulse of damage over time (shields and immunities apply, no critical strike). The caster's and the bearer's modifiers change `amount` only: the share is of damage that already had them, so nothing changes it again, the bearer's defense included. Cast again it starts over. A dispel ends it without damage and gives its caster `on_dispel` (`GainResource`, `ApplyAura`), even one that carries effects onto the dispeller. The sum is the aura's `amount`. In tooltips `{total}` reads `amount` and `{percent}` the share.
 
 ```toml
 effects = [{ type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Souls", amount = 1 }] }]
@@ -106,7 +106,7 @@ effects = [{ type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25]
 effects = [{ type = "Levels", duration_ms = 20_000, max = 3, per_level = 5, damage_done_percent = [10, 20, 50], gain = [{ on = "Used", abilities = ["twinfang_cut"] }] }]
 ```
 
-**For the page.** The aura's `amount` in the snapshot is the counter's points (`per_level` a level), and a delayed curse's is the damage it has counted. Both already cross the wire; the client hands the page an aura's amount only for shields (`publish/units.rs`), so showing them needs that opened, not a new message.
+**For the page.** The aura's `amount` in the snapshot is the counter's points (`per_level` a level). The client hands the page its `level` (none below the first) and, where a level takes more than one point, `count`, the points toward the next; the icon shows them in its corner, on every frame. `max` is at most 9, what the corner holds. A delayed curse's `amount` is the damage it has counted, which the page does not show.
 
 ### When an ally is in danger
 

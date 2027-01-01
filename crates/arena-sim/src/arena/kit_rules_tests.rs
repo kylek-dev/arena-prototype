@@ -410,6 +410,59 @@ fn a_delayed_curse_counts_damage_over_time_and_what_shields_took() {
     assert_eq!(aura(&arena, 1, "test_knell", 0).unwrap().amount, 7_900);
 }
 
+/// Puts `key`'s first effect on `bearer` by `caster`, as if just cast.
+fn put(arena: &mut Arena, bearer: usize, key: &str, caster: usize, amount: u32) {
+    arena.fighters[bearer].auras.apply(Aura {
+        spell: spell(key),
+        effect: 0,
+        caster,
+        remaining_ticks: 30,
+        amount,
+    });
+}
+
+/// The share is of damage dealt: what raised or lowered that damage as it
+/// was dealt does so once, and nothing held as the curse ends does again.
+#[test]
+fn a_delayed_curses_share_takes_no_modifier_a_second_time() {
+    let ends = |modify: &dyn Fn(&mut Arena)| {
+        let mut arena = arena_of(1);
+        cast(&mut arena, 0, "test_knell", 1);
+        cast(&mut arena, 0, "test_strike", 1);
+        idle(&mut arena, ticks(7_000));
+        arena.fighters[1].health = 30_000;
+        modify(&mut arena);
+        replays(&arena, 60);
+        let events = idle(&mut arena, ticks(1_000) + 2);
+        (dealt(&events, "test_knell", 1), arena.fighters[1].health)
+    };
+    // 1,500 of its own and 20% of 7,500.
+    assert_eq!(ends(&|_| {}), (vec![1_500 + 1_500], 27_000));
+    // +25% dealt, then +20% taken: only its own damage grows.
+    let fervor = |arena: &mut Arena| put(arena, 0, "fervor", 0, 0);
+    assert_eq!(ends(&fervor).0, [1_875 + 1_500]);
+    let ruin = |arena: &mut Arena| put(arena, 1, "mark_of_ruin", 0, 0);
+    assert_eq!(ends(&ruin).0, [1_800 + 1_500]);
+    // A shield takes its part of both.
+    let ward = |arena: &mut Arena| put(arena, 1, "test_ward", 1, 2_000);
+    assert_eq!(ends(&ward), (vec![1_000], 29_000));
+    // An immunity refuses all of it.
+    let seal = |arena: &mut Arena| put(arena, 1, "test_seal", 1, 0);
+    assert_eq!(ends(&seal), (Vec::new(), 30_000));
+}
+
+/// A modifier held while the damage was dealt is in the share, once.
+#[test]
+fn a_delayed_curse_counts_the_damage_as_it_was_dealt() {
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_knell", 1);
+    put(&mut arena, 1, "mark_of_ruin", 0, 0);
+    cast(&mut arena, 0, "test_strike", 1);
+    assert_eq!(aura(&arena, 1, "test_knell", 0).unwrap().amount, 9_000);
+    let events = idle(&mut arena, ticks(8_000) + 2);
+    assert_eq!(dealt(&events, "test_knell", 1), [1_500 + 1_800]);
+}
+
 #[test]
 fn a_dispelled_curse_pays_its_caster_and_deals_nothing() {
     let mut arena = arena_of(2);

@@ -356,6 +356,7 @@ pub(super) fn pulse_damage(
             extra: 0,
             categories,
             amount: per_pulse,
+            settled: 0,
             source: Source::Periodic(aura.spell),
             roll: None,
             spare: non_lethal.then(|| bearer.health.saturating_sub(1)),
