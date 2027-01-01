@@ -1,7 +1,7 @@
 {
  "spell": "marrow_shard.hit-3",
  "kind": "hit",
- "target_lufs": -19,
+ "target_lufs": -23,
  "limiter_ceiling_db": -1.0,
  "length_ms": 700,
  "fade_out_ms": 250,

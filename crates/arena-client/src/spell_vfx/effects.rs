@@ -185,6 +185,17 @@ impl Impact {
             _ => return,
         };
         crate::audio::note(moments, landed);
+        if self.found.echoed {
+            self.heard_again(moments);
+        }
+    }
+
+    /// Notes that this blow made an aura hurt once more.
+    fn heard_again(&self, moments: &mut Vec<crate::audio::Moment>) {
+        if let Of::Spell(spell) = self.of {
+            let (unit, from) = (self.unit, self.actor);
+            crate::audio::note(moments, crate::audio::Moment::Echoed { unit, from, spell });
+        }
     }
 }
 
@@ -543,21 +554,28 @@ impl Effects {
         (actor, unit): (usize, usize),
         of: impl Fn(SpellId) -> bool,
     ) -> bool {
-        let found = self
+        let shot = self
             .projectiles
             .iter_mut()
             .filter(|shot| shot.age == 0.0 && (shot.actor, shot.target) == (actor, unit))
-            .filter(|shot| !shot.back && of(shot.spell))
-            .map(|shot| &mut shot.found)
-            .chain(
-                self.impacts
-                    .iter_mut()
-                    .filter(|impact| impact.age == 0.0 && impact.direct && impact.unit == unit)
-                    .filter(|impact| matches!(impact.of, Of::Spell(spell) if of(spell)))
-                    .map(|impact| &mut impact.found),
-            )
-            .find(|found| !found.echoed);
-        found.map(|found| found.echoed = true).is_some()
+            .find(|shot| !shot.back && of(shot.spell) && !shot.found.echoed);
+        if let Some(shot) = shot {
+            shot.found.echoed = true;
+            return true;
+        }
+        let impact = self
+            .impacts
+            .iter_mut()
+            .filter(|impact| impact.age == 0.0 && impact.direct && impact.unit == unit)
+            .filter(|impact| matches!(impact.of, Of::Spell(spell) if of(spell)))
+            .find(|impact| !impact.found.echoed);
+        let Some(impact) = impact else {
+            return false;
+        };
+        impact.found.echoed = true;
+        // One without a flight was told to the sounds as it was made.
+        impact.heard_again(&mut self.moments);
+        true
     }
 
     /// Whether a summon of `owner` struck `target` on `tick`.

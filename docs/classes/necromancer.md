@@ -41,7 +41,7 @@ numbers and wording change only with them.
 - **Sounds:** all their own (the newest 2027-01-01, chosen by measurement and
   heard by nobody yet) but for Reap, Burden and Inflict Dread, which borrow
   older ones of the class. Each stance has its sound at the swap, Knell tolls
-  as it lands, and Ossuary is heard to rise, and to break or crumble.
+  twice as it lands, Marrow Shard bursts on Soulwither alone, and Ossuary is heard to rise, and to break or crumble.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
   Clutching Dead, Hollow Brand, Hush of the Grave, Funeral March, Stitch the
   Vessel and The Hollow Host. Their art and sounds are kept.

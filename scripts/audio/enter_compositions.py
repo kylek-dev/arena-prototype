@@ -43,9 +43,10 @@ def cue_lines(spell, cue, turns, samples_of=prepare_sounds.composed):
         sounds.append(f'"{game}" = {{ length_ms = {round(len(samples) / spell_sounds.RATE * 1000)} }}')
         names.append(game)
     listed = json.dumps(names) if len(names) == 1 else '[\n    ' + ',\n    '.join(map(json.dumps, names)) + ',\n  ]'
+    wait = f', delay_ms = {first["delay_ms"]}' if 'delay_ms' in first else ''
     vary = '' if cue == 'charge' else f', pitch = {pitch}'
     return recipes, sounds, (f'[spells.{spell}.{cue}]\nnear = {near}\nfar = {far}\npriority = {priority}\n'
-                             f'voices = {voices}\nlayers = [\n  {{ sounds = {listed}, gain = {gain:.2f}{vary}, '
+                             f'voices = {voices}\nlayers = [\n  {{ sounds = {listed}, gain = {gain:.2f}{wait}{vary}, '
                              'volume_db = 0.5 },\n]\n')
 
 

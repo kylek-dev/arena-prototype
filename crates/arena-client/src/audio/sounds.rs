@@ -137,6 +137,7 @@ struct CuesFile {
     crush: Option<CueFile>,
     stance_off: Option<CueFile>,
     toll: Option<CueFile>,
+    echo: Option<CueFile>,
     wall_rise: Option<CueFile>,
     wall_break: Option<CueFile>,
     wall_crumble: Option<CueFile>,
@@ -208,6 +209,8 @@ pub(super) enum Kind {
     StanceOff,
     /// Its mark's time is up and its blow lands.
     Toll,
+    /// Its blow made an aura on the one it struck hurt once more.
+    Echo,
     /// Its wall comes out of the floor, is broken by blows, or falls as its
     /// time is up.
     WallRise,
@@ -358,6 +361,10 @@ fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
         Kind::Flare | Kind::Crush => (flare_ticks(spell) == 0, "makes no anchor flare"),
         Kind::StanceOff => (!crate::spell_vfx::swaps(spell), "is no stance"),
         Kind::Toll => (!marks(spell), "leaves no mark"),
+        Kind::Echo => {
+            let calls = |effect: &&SpellEffect| matches!(effect, SpellEffect::TickAura { .. });
+            (!leaves.iter().any(calls), "makes no aura hurt once more")
+        }
         Kind::WallRise | Kind::WallBreak | Kind::WallCrumble => {
             (rule_of(spell).is_none(), "raises no wall")
         }
@@ -563,6 +570,7 @@ impl Sounds {
                 (Kind::Crush, "crush", written.crush),
                 (Kind::StanceOff, "stance_off", written.stance_off),
                 (Kind::Toll, "toll", written.toll),
+                (Kind::Echo, "echo", written.echo),
                 (Kind::WallRise, "wall_rise", written.wall_rise),
                 (Kind::WallBreak, "wall_break", written.wall_break),
                 (Kind::WallCrumble, "wall_crumble", written.wall_crumble),

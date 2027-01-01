@@ -276,6 +276,11 @@ fn once(arena: &arena_sim::arena::Arena, moments: &mut Vec<Moment>) {
             from: Some(from),
             spell,
             ..
+        }
+        | Moment::Echoed {
+            from: Some(from),
+            spell,
+            ..
         } => Some((from, spell)),
         _ => None,
     };

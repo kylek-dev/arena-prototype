@@ -108,10 +108,11 @@ Generated weapon hits never satisfied: "i don't like the auto attack sounds", in
 
 ## Amended 2027-01-01: stances, marks and raised walls are heard
 
-The Soultaker's new kit (ADRs 0231 and 0232) had moments no cue reached. `sounds.toml` takes five more, each read from what the client already shows:
+The Soultaker's new kit (ADRs 0231 and 0232) had moments no cue reached. `sounds.toml` takes six more, each read from what the client already shows:
 
 - **`stance_off`**: a stance thrown off for the one it swaps with; `aura_start` is the stance taken up.
 - **`toll`**: a mark coming due, whether it hurts or a shield takes it, once.
+- **`echo`**: a blow that made an aura of its caster's hurt once more (Marrow Shard on Soulwither), as it lands; the cue's `delay_ms` sets it on the burst. Without the aura there is none.
 - **`wall_rise`, `wall_break`, `wall_crumble`**: a raised wall coming up, beaten down, or out of time. They come from comparing one frame's walls with the last, as auras do, so practice and online need no event, and a new world or the loading screen starts silent.
 
 A cue on a spell without a stance, a mark or a wall is refused when the table is read.

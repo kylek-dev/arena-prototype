@@ -69,6 +69,13 @@ pub(crate) enum Moment {
         from: Option<usize>,
         spell: SpellId,
     },
+    /// The blow of `from`'s `spell` that landed on `unit` made an aura
+    /// there hurt once more.
+    Echoed {
+        unit: usize,
+        from: Option<usize>,
+        spell: SpellId,
+    },
     /// The wall `by` raised with `spell` about `at`, which everyone sees.
     Wall {
         edge: WallEdge,
@@ -695,6 +702,10 @@ impl Mixer {
             Moment::Tolled { unit, from, spell } => {
                 let who = share(sounds, me, from, Some(unit));
                 self.on_unit(sounds, frame, (spell, Kind::Toll), unit, who);
+            }
+            Moment::Echoed { unit, from, spell } => {
+                let who = share(sounds, me, from, Some(unit));
+                self.on_unit(sounds, frame, (spell, Kind::Echo), unit, who);
             }
             Moment::Wall {
                 edge,

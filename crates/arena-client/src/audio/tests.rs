@@ -826,7 +826,7 @@ fn own_cues(list: &[(&str, &str)]) -> String {
     [&EMBEDDED[..spells], &every, &cues(list)].concat()
 }
 
-const LASTING: [(&str, &str); 20] = [
+const LASTING: [(&str, &str); 21] = [
     ("spells.misplace.leave", "rift-bolt/release-1"),
     ("spells.misplace.arrive", "rift-bolt/hit-1"),
     ("spells.brimming.aura_start", "rift-bolt/charge-1"),
@@ -839,6 +839,7 @@ const LASTING: [(&str, &str); 20] = [
     ("spells.coldstare.aura_start", "rift-bolt/charge-1"),
     ("spells.coldstare.stance_off", "rift-bolt/hit-1"),
     ("spells.knell.toll", "sundering-lance/hit-1"),
+    ("spells.marrow_shard.echo", "fold-shut/hit-3"),
     ("spells.ossuary.wall_rise", "fold-shut/hit-3"),
     ("spells.ossuary.wall_break", "fold-shut/charge-3"),
     ("spells.ossuary.wall_crumble", "fold-shut/aftermath-3"),
@@ -874,6 +875,7 @@ fn a_cue_for_a_moment_its_ability_never_has_is_refused() {
         ("spells.pare_away.aura_start", "lays no aura"),
         ("spells.misplace.flare", "makes no anchor flare"),
         ("spells.soulwither.toll", "leaves no mark"),
+        ("spells.pallid_bolt.echo", "makes no aura hurt once more"),
         ("spells.soulwither.stance_off", "is no stance"),
         ("spells.soulwither.wall_rise", "raises no wall"),
         ("spells.misplace.charge", "has no cast time"),
@@ -1411,6 +1413,46 @@ fn a_mark_tolls_once_as_its_time_is_up() {
     let soulwither = SpellId::named("soulwither");
     round.apply(vec![pulse(Source::Periodic(soulwither))]);
     assert!(round.lasts(DRAWN).0.is_empty());
+}
+
+/// Marrow Shard's burst is heard as the splinter lands on a unit with its
+/// caster's Soulwither, once, and never without it.
+#[test]
+fn a_blow_is_heard_again_only_when_it_made_an_aura_hurt_once_more() {
+    let burst = sound_of("spells.marrow_shard.echo");
+    let shard = [cast_on(ME, "marrow_shard", Some(ENEMY))];
+    let mut round = soultakers();
+    assert!(round.ticks(&shard, 60).is_empty(), "no Soulwither");
+    for hidden in [false, true] {
+        let mut round = soultakers();
+        let wither = [cast_on(ME, "soulwither", Some(ENEMY))];
+        assert!(round.ticks(&wither, 60).is_empty());
+        round.practice.hidden = vec![false, hidden];
+        let heard = round.ticks(&shard, 60);
+        if hidden {
+            assert!(heard.is_empty(), "{heard:?}");
+            continue;
+        }
+        assert_eq!(heard.len(), 1, "{heard:?}");
+        // As it lands, not as it is thrown.
+        assert!(heard[0].1 == burst && heard[0].0 > 3, "{heard:?}");
+    }
+    // By a caster who is not shown nothing flies: heard at once, from no one.
+    let mut round = soultakers();
+    round.practice.hidden = vec![false, true];
+    let hit = |source| ArenaEvent::Hit {
+        actor: ENEMY,
+        target: ME,
+        damage: 100,
+        source,
+        critical: false,
+    };
+    let (shard, wither) = ("marrow_shard", "soulwither");
+    round.apply(vec![
+        hit(Source::Spell(SpellId::named(shard))),
+        hit(Source::Periodic(SpellId::named(wither))),
+    ]);
+    assert_eq!(round.lasts(DRAWN).0, [burst]);
 }
 
 #[test]
