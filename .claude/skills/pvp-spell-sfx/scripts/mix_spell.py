@@ -22,6 +22,7 @@ and the recipe:
   game_level_db  how loud the game plays it (sound_taste.loudness), for the
                gain in sounds.toml, and `weight`, the row of spell_sounds.WEIGHTS
                that says how far it carries; the mixer only keeps them
+  delay_ms     how long after its moment the game plays it; kept too
   room         {seconds, dark}; high_shelf_db, a gentle tilt over 2.5 kHz
 """
 import argparse
@@ -42,7 +43,7 @@ RATE = sfx.RATE
 LAYER = {'slot', 'path', 'offset_ms', 'trim_silence_db', 'pitch_semitones', 'hpf_hz', 'lpf_hz', 'gain_db', 'fade_out_ms',
          'job', 'from_s', 'to_s', 'mark_s', 'fade_in_ms', 'swell_db', 'reverse', 'notch_hz', 'room_db', 'pan', 'waive'}
 RECIPE = {'spell', 'target_lufs', 'limiter_ceiling_db', 'layers', 'kind', 'heavy', 'length_ms', 'fade_out_ms', 'room',
-          'high_shelf_db', 'game_level_db', 'weight', 'waive'}
+          'high_shelf_db', 'game_level_db', 'weight', 'delay_ms', 'waive'}
 
 
 def source(path):

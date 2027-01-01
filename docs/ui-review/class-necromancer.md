@@ -10,14 +10,14 @@
 - **Knell:** a cracked bell half sunk in grave soil. **Marrow Shard:** the one amber icon among the red ones, so it is not taken for Pallid Bolt.
 - **Ossuary:** one wall of thick bones. Told apart from Boneplate at once?
 
-2027-01-01: **pending human review.** New sounds for six Soultaker spells, 19 in all. They were chosen by measurement; nobody has heard them, not even an agent. Times follow the spells' rules, not a film. Listen for one that is harsh, rings, is too loud or comes late, or has anything like a flute, whistle or wind in it.
+2027-01-01: **pending human review.** New sounds for six Soultaker spells, 21 in all. They were chosen by measurement; nobody has heard them, not even an agent. Times follow the spells' rules; Knell's toll and Marrow Shard's burst follow their looks. Listen for one that is harsh, rings, is too loud or comes late, or has anything like a flute, whistle or wind in it.
 
 - **Soul Spike:** a bone snaps in the hand, then a heavy spike goes in; three hits in turn. Still fine when pressed every 3 seconds?
 - **Coldstare and Boneplate:** frost cracking and a heavy lid opening; bone plates locking shut. Told apart without looking?
 - **Wall of Flesh:** meat slapped on and drawn tight; a wet drop as it ends. Too wet?
 - **Ossuary:** the floor bursts and bone grinds up for half a second. Broken is a heavy smash, out of time is quieter. Is the rise too long or too loud?
-- **Knell:** a soft muffled knock as it is put on, a deep buried strike as it lands. Does the strike read as a bell, and does it ring?
-- **Marrow Shard:** a small snap and a hollow knock; four hits in turn. They flutter a little more than the sounds you accepted: are they rough?
+- **Knell:** a soft muffled knock as it is put on, a deep buried strike as it lands, its crust breaking off, and a weaker second stroke a third of a second later. Two strokes to the ear? Does it read as a bell, and does it ring?
+- **Marrow Shard:** a small snap and a hollow knock; four hits in turn. On an enemy with your Soulwither the stuck splinter bursts right after, a small dry crack; without it nothing more is heard. Is the burst on time? The hits flutter a little more than the sounds you accepted: are they rough?
 
 2027-01-01: **pending human review.** The Ghoul of Unleash the Starved is back, and the big bones are gone, both asked for by the user after playing the redesigned kit. Seen by agents in films of the native renderer on the male body in the starting outfit, not in a browser.
 

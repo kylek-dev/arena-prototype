@@ -256,6 +256,18 @@ export function readyButForTarget(state: Snapshot | null, ability: AbilityId) {
   return spec.lockout <= 0 && spec.cooldown <= 0;
 }
 
+/** Whether only the global cooldown or the player's own cast keeps
+ * `ability` from being pressed: it is next in line, so a proc on it must
+ * stay in sight (the user's request of 2027-01-01). */
+export function onlyWaits(state: Snapshot | null, ability: AbilityId): boolean {
+  const spec = state?.spells?.[ability];
+  if (!state || !spec || spec.lockout > 0) return false;
+  if (spec.cooldown <= 0) return spec.status === "Casting";
+  // Its own cooldown, if it has one left, is over no later than the GCD.
+  const tick = 1 / (state.tickRate ?? 30);
+  return spec.cooldown <= (state.player.gcdRemaining ?? 0) * tick + tick / 2;
+}
+
 /** How far behind the server the HUD's timers may be (snapshot age and
  * interpolation), so presses near the window's edge still reach it. */
 export const CAST_BUFFER_SLACK_MS = 500;

@@ -264,14 +264,6 @@ pause_ms = 120
 "requiem-spike/hit-layers" = { length_ms = 1800 }
 "coldstare/aura-start-layers" = { length_ms = 800 }
 "coldstare/stance-off-layers" = { length_ms = 800 }
-"knell/hit-layers" = { length_ms = 800 }
-"knell/toll-layers" = { length_ms = 1700 }
-"marrow-shard/release-layers-1" = { length_ms = 450 }
-"marrow-shard/release-layers-2" = { length_ms = 450 }
-"marrow-shard/hit-layers-1" = { length_ms = 700 }
-"marrow-shard/hit-layers-2" = { length_ms = 700 }
-"marrow-shard/hit-layers-3" = { length_ms = 700 }
-"marrow-shard/hit-layers-4" = { length_ms = 700 }
 "ossuary/wall-rise-layers" = { length_ms = 1500 }
 "ossuary/wall-break-layers" = { length_ms = 1500 }
 "ossuary/wall-crumble-layers" = { length_ms = 1400 }
@@ -281,6 +273,16 @@ pause_ms = 120
 "soul-spike/hit-layers-3" = { length_ms = 1100 }
 "wall-of-flesh/release-layers" = { length_ms = 1200 }
 "wall-of-flesh/aura-end-layers" = { length_ms = 900 }
+"knell/hit-layers" = { length_ms = 800 }
+"knell/toll-layers" = { length_ms = 1300 }
+"marrow-shard/release-layers-1" = { length_ms = 450 }
+"marrow-shard/release-layers-2" = { length_ms = 450 }
+"marrow-shard/hit-layers-1" = { length_ms = 700 }
+"marrow-shard/hit-layers-2" = { length_ms = 700 }
+"marrow-shard/hit-layers-3" = { length_ms = 700 }
+"marrow-shard/hit-layers-4" = { length_ms = 700 }
+"marrow-shard/echo-layers-1" = { length_ms = 600 }
+"marrow-shard/echo-layers-2" = { length_ms = 600 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -310,6 +312,8 @@ pause_ms = 120
 #              (taking it is its `aura_start`).
 #   toll       as the time of the mark it left is up and its blow lands, on
 #              that unit; not when the mark is dispelled.
+#   echo       as its blow lands and makes an aura of its caster's there hurt
+#              once more; `delay_ms` sets it on the burst the look shows.
 #   wall_rise, wall_break, wall_crumble
 #              as its wall starts out of the floor, as blows break it, and as
 #              its time is up, at its middle.
@@ -1923,52 +1927,6 @@ layers = [
   { sounds = ["coldstare/stance-off-layers"], gain = 0.32, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# knell, version in layers (not yet heard by the user).
-[spells.knell.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["knell/hit-layers"], gain = 0.22, pitch = 0.05, volume_db = 0.5 },
-]
-
-[spells.knell.toll]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["knell/toll-layers"], gain = 0.34, pitch = 0.03, volume_db = 0.5 },
-]
-
-# marrow-shard, version in layers (not yet heard by the user).
-[spells.marrow_shard.release]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = [
-    "marrow-shard/release-layers-1",
-    "marrow-shard/release-layers-2",
-  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
-]
-
-[spells.marrow_shard.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = [
-    "marrow-shard/hit-layers-1",
-    "marrow-shard/hit-layers-2",
-    "marrow-shard/hit-layers-3",
-    "marrow-shard/hit-layers-4",
-  ], gain = 0.46, pitch = 0.05, volume_db = 0.5 },
-]
-
 # ossuary, version in layers (not yet heard by the user).
 [spells.ossuary.wall_rise]
 near = 12
@@ -2037,4 +1995,62 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["wall-of-flesh/aura-end-layers"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
+]
+
+# knell, version in layers (not yet heard by the user).
+[spells.knell.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["knell/hit-layers"], gain = 0.22, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.knell.toll]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["knell/toll-layers"], gain = 0.59, pitch = 0.03, volume_db = 0.5 },
+]
+
+# marrow-shard, version in layers (not yet heard by the user).
+[spells.marrow_shard.release]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = [
+    "marrow-shard/release-layers-1",
+    "marrow-shard/release-layers-2",
+  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.marrow_shard.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = [
+    "marrow-shard/hit-layers-1",
+    "marrow-shard/hit-layers-2",
+    "marrow-shard/hit-layers-3",
+    "marrow-shard/hit-layers-4",
+  ], gain = 0.60, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.marrow_shard.echo]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = [
+    "marrow-shard/echo-layers-1",
+    "marrow-shard/echo-layers-2",
+  ], gain = 0.49, delay_ms = 190, pitch = 0.05, volume_db = 0.5 },
 ]

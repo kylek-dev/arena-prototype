@@ -1040,38 +1040,6 @@ composition = "necromancer/coldstare.aura_start"
 [sounds."coldstare/stance-off-layers"]
 composition = "necromancer/coldstare.stance_off"
 
-# knell: version in layers, not yet heard by the user.
-[sounds."knell/hit-layers"]
-composition = "necromancer/knell.hit"
-
-[sounds."knell/toll-layers"]
-composition = "necromancer/knell.toll"
-
-# marrow-shard: version in layers, not yet heard by the user.
-[sounds."marrow-shard/release-layers-1"]
-composition = "necromancer/marrow_shard.release-1"
-level = 0.785
-
-[sounds."marrow-shard/release-layers-2"]
-composition = "necromancer/marrow_shard.release-2"
-level = 1.000
-
-[sounds."marrow-shard/hit-layers-1"]
-composition = "necromancer/marrow_shard.hit-1"
-level = 0.846
-
-[sounds."marrow-shard/hit-layers-2"]
-composition = "necromancer/marrow_shard.hit-2"
-level = 0.863
-
-[sounds."marrow-shard/hit-layers-3"]
-composition = "necromancer/marrow_shard.hit-3"
-level = 1.000
-
-[sounds."marrow-shard/hit-layers-4"]
-composition = "necromancer/marrow_shard.hit-4"
-level = 0.812
-
 # ossuary: version in layers, not yet heard by the user.
 [sounds."ossuary/wall-rise-layers"]
 composition = "necromancer/ossuary.wall_rise"
@@ -1104,3 +1072,43 @@ composition = "necromancer/wall_of_flesh.release"
 
 [sounds."wall-of-flesh/aura-end-layers"]
 composition = "necromancer/wall_of_flesh.aura_end"
+
+# knell: version in layers, not yet heard by the user.
+[sounds."knell/hit-layers"]
+composition = "necromancer/knell.hit"
+
+[sounds."knell/toll-layers"]
+composition = "necromancer/knell.toll"
+
+# marrow-shard: version in layers, not yet heard by the user.
+[sounds."marrow-shard/release-layers-1"]
+composition = "necromancer/marrow_shard.release-1"
+level = 0.785
+
+[sounds."marrow-shard/release-layers-2"]
+composition = "necromancer/marrow_shard.release-2"
+level = 1.000
+
+[sounds."marrow-shard/hit-layers-1"]
+composition = "necromancer/marrow_shard.hit-1"
+level = 0.967
+
+[sounds."marrow-shard/hit-layers-2"]
+composition = "necromancer/marrow_shard.hit-2"
+level = 1.000
+
+[sounds."marrow-shard/hit-layers-3"]
+composition = "necromancer/marrow_shard.hit-3"
+level = 0.844
+
+[sounds."marrow-shard/hit-layers-4"]
+composition = "necromancer/marrow_shard.hit-4"
+level = 0.941
+
+[sounds."marrow-shard/echo-layers-1"]
+composition = "necromancer/marrow_shard.echo-1"
+level = 1.000
+
+[sounds."marrow-shard/echo-layers-2"]
+composition = "necromancer/marrow_shard.echo-2"
+level = 0.961

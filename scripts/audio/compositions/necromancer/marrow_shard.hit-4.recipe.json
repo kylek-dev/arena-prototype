@@ -1,7 +1,7 @@
 {
  "spell": "marrow_shard.hit-4",
  "kind": "hit",
- "target_lufs": -19,
+ "target_lufs": -23,
  "limiter_ceiling_db": -1.0,
  "length_ms": 700,
  "fade_out_ms": 250,
@@ -18,7 +18,7 @@
    "job": "a splinter strikes and snaps",
    "path": "generated/necromancer-layers/marrow-snap-4.mp3",
    "offset_ms": 4,
-   "gain_db": 1,
+   "gain_db": -1,
    "from_s": 0.114,
    "to_s": 0.2,
    "mark_s": 0.115,
