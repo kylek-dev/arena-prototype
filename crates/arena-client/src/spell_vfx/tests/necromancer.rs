@@ -180,8 +180,8 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
         );
     }
     // All of it is grave matter: bone, soil, ash, cloth and tallow light,
-    // nothing of slime green, ink violet or blood (the ward's own pieces
-    // and the candle flames apart).
+    // nothing of slime green, ink violet or blood (the ward's own pieces,
+    // the candle flames and the light of Coldstare's eye apart).
     for ability in class.abilities.iter().filter(|a| !a.passive) {
         let id = ability.id.as_str();
         for name in emitters_of(&fx(id)) {
@@ -190,8 +190,10 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
                 let grave = ["obsidian-", "sand-", "white", "core"]
                     .iter()
                     .any(|family| colour.starts_with(family));
-                // The candles of Sealed Phylactery burn.
-                let flame = id == "sealed_phylactery" && colour.starts_with("gold-");
+                // The candles of Sealed Phylactery burn, and Coldstare's eye
+                // is ice blue.
+                let flame = id == "sealed_phylactery" && colour.starts_with("gold-")
+                    || id == "coldstare" && colour.starts_with("sky-");
                 assert!(
                     (grave || flame) && not_brown(colour) || id == "rend_the_ward",
                     "{id}: {name}: {colour}"
@@ -362,25 +364,28 @@ fn no_spell_of_the_necromancer_shows_big_bones() {
 
 /// The user, 2027-01-01: no stance changes how the Necromancer looks. The
 /// one taken stands over the head as a solid emblem for a moment, and the
-/// two are two shapes.
+/// two are two pictures, each with light of its own colour about it.
 #[test]
 fn a_stance_is_an_emblem_over_the_head_and_never_worn() {
-    use fx_data::ShapeName::{Glower, GlowerSlit, Headstone, HeadstoneIron};
+    use fx_data::ShapeName::{EmblemEye, EmblemShield};
     let file = riftcaller::file();
     let (cold, bone) = (fx("coldstare"), kept("boneplate"));
     assert_eq!(cold.off.as_deref(), Some("boneplate"));
-    for (look, shapes) in [
-        (&cold, [Glower, GlowerSlit]),
-        (&bone, [Headstone, HeadstoneIron]),
-    ] {
+    for (look, shape, light) in [(&cold, EmblemEye, "sky-"), (&bone, EmblemShield, "gold-")] {
         assert!(look.aura.is_none() && look.skin.is_none() && look.aura_end.is_none());
         let impact = look.impact.as_ref().unwrap();
         assert!(impact.duration_ms <= 1_400);
         let of = |name: &String| &file.emitters[name];
         assert!(impact.emit.iter().all(|e| of(e).at == fx_data::At::Head));
-        for shape in shapes {
-            assert!(impact.emit.iter().any(|e| of(e).mesh == Some(shape)));
+        let meshes: Vec<_> = (impact.emit.iter().map(of))
+            .filter(|e| e.paint == fx_data::Paint::Picture)
+            .collect();
+        assert!(!meshes.is_empty());
+        for e in meshes {
+            assert_eq!(e.mesh, Some(shape));
         }
+        let lit = (impact.emit.iter().map(of)).find(|e| e.kind == fx_data::Kind::Light);
+        assert!(lit.unwrap().color.iter().all(|c| c.starts_with(light)));
     }
 }
 

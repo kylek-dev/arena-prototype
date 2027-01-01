@@ -87,8 +87,8 @@ pub(crate) struct Lab {
 
 /// Seconds after a loop's seating that its cast is sent.
 pub(crate) const CAST_AT: f32 = 0.5;
-/// Seconds into a stance's loop that it is cast again.
-const SWAP_AT: f32 = 2.5;
+/// Seconds into a stance's loop that it is cast again: its cooldown is over.
+const SWAP_AT: f32 = 3.7;
 /// Seconds each loop runs after the cast is released: at least three after
 /// the slowest projectile lands, for a long aftermath.
 const AFTER: f32 = 4.0;
@@ -98,6 +98,9 @@ const AFTER_END: f32 = 1.5;
 /// Seconds `spell`'s loop runs after its release: [`AFTER`], or for a look
 /// with an ending (ADR 0132) long enough to see it.
 fn after(spell: SpellId) -> f32 {
+    if crate::spell_vfx::swaps(spell) {
+        return SWAP_AT + AFTER_END;
+    }
     let look = Registry::embedded().look(spell);
     let ends = |burst: &fx_data::Burst| !burst.emit.is_empty();
     if !look

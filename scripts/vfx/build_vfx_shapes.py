@@ -70,12 +70,9 @@ Frames and conventions
     crown       three dead hands standing round a head, without forearms
     mire        a field of broken ground, 1 m out to its torn edge: tilted slabs over
                 dark soil, the `rubble` layer's stones and its gaps
-    headstone   a grave slab 1 tall, broken in three and still holding: the `verdict`
-                layer's grain, as the six below
-    headstone_iron  the riveted iron edge and strap that bind it
-    glower      a narrowed eye in iron, 1 across, open between its lids
-    glower_slit     the light between them: the middle of a `glow` layer, brightest at the
-                pupil
+    emblem_eye, emblem_shield
+                the stance emblems of make_emblems.py, 1 across: a rounded relief on both
+                sides, its own `emblem-` layer laid flat on it, the right way round from +Z
     candle      a tallow candle on its foot, 1 tall and 1 across
     candle_wax  the wax set round that candle's foot
     flame       a candle's flame, 1 tall: one point of its layer all over
@@ -111,6 +108,7 @@ from mathutils.geometry import delaunay_2d_cdt
 SEED = 1729
 TAU = 2.0 * math.pi
 MAX_TRIS = 960  # `grasp`, five hands; all others stay under 700
+MAX_RELIEF = 3600  # an emblem, close over the head and alone
 
 
 # ---------------------------------------------------------------- helpers
@@ -718,8 +716,8 @@ def broken_dome():
     return Facets(faces, (0.0, 0.0, 0.0))
 
 
-def shipped(name):
-    """The faces of `name` as assets/vfx/shapes.glb has them now."""
+def shipped_arrays(name):
+    """`name` as assets/vfx/shapes.glb has it now: points, normals, UVs, indices."""
     with open("assets/vfx/shapes.glb", "rb") as file:
         data = file.read()
     size = struct.unpack_from("<I", data, 12)[0]
@@ -735,10 +733,20 @@ def shipped(name):
         flat = struct.unpack_from(f"<{acc['count'] * wide}{kind}", blob, at)
         return flat if wide == 1 else [flat[i:i + wide] for i in range(0, len(flat), wide)]
 
-    points, uvs = read(part["attributes"]["POSITION"]), read(part["attributes"]["TEXCOORD_0"])
-    order = read(part["indices"])
+    return [read(part["attributes"][key]) for key in ("POSITION", "NORMAL", "TEXCOORD_0")] + [read(part["indices"])]
+
+
+def shipped(name):
+    """The faces of `name` as the shipped file has them, flat."""
+    points, _, uvs, order = shipped_arrays(name)
     return Facets([[(points[k], (uvs[k][0], 1.0 - uvs[k][1])) for k in order[i:i + 3]]
                    for i in range(0, len(order), 3)])
+
+
+def shipped_relief(name):
+    """`name` as the shipped file has it, its own normals kept."""
+    points, normals, uvs, order = shipped_arrays(name)
+    return Relief(points, normals, uvs, [order[i:i + 3] for i in range(0, len(order), 3)])
 
 
 def rock(name):
@@ -1397,102 +1405,36 @@ def solid(rows, uv, loop=False):
     return [[(p, uv(p)) for p in f] for f in faces]
 
 
-IRON = lambda p: (0.48 + 0.26 * p[0] + 0.2 * p[2], 0.48 + 0.42 * p[1] + 0.2 * p[2])
+class Relief:
+    """Points with their own ways out and places in a picture, and faces of them."""
 
-# The grave slab's outline, from its chipped corner round over its arch.
-STONE = [(0.24, -0.50), (0.34, -0.38), (0.35, -0.05), (0.345, 0.19), (0.28, 0.345), (0.16, 0.455), (0.0, 0.495), (-0.16, 0.455), (-0.28, 0.345), (-0.35, 0.19), (-0.345, -0.15), (-0.35, -0.50), (-0.05, -0.49)]
-
-
-def headstone():
-    """A grave slab broken in three that still holds, each piece a little out of
-    its place, chamfered on both sides, 0.09 thick."""
-    west, mid, east, top = (-0.348, 0.02), (0.03, 0.10), (0.348, 0.08), (0.07, 0.48)
-    low = [(-0.17, -0.045), (-0.06, 0.07)]
-    right, up = [(0.13, 0.02), (0.24, 0.11)], [(-0.04, 0.21), (0.08, 0.33)]
-    foot = STONE[:3] + [east] + right[::-1] + [mid] + low[::-1] + [west] + STONE[10:]
-    left = [west] + low + [mid] + up + [top, STONE[6], STONE[7], STONE[8], STONE[9]]
-    side = [mid] + right + [east, STONE[3], STONE[4], STONE[5], top] + up[::-1]
-    faces = []
-    for poly, (dx, dy, dz), turn in ((foot, (0.0, -0.008, 0.0), 0.0), (left, (-0.008, 0.008, 0.012), 0.02), (side, (0.012, 0.004, -0.012), -0.03)):
-        cx, cy = (sum(p[k] for p in poly) / len(poly) for k in (0, 1))
-        ring = lambda keep, z: [(cx + dx + (x - cx) * keep * math.cos(turn) - (y - cy) * keep * math.sin(turn), cy + dy + (y - cy) * keep * math.cos(turn) + (x - cx) * keep * math.sin(turn), z + dz) for x, y in poly]
-        faces += solid([ring(0.90, -0.045), ring(0.98, -0.022), ring(0.98, 0.022), ring(0.90, 0.045)], IRON)
-    return Facets(faces)
+    def __init__(self, points, normals, uvs, faces):
+        self.points, self.normals, self.uvs, self.faces = points, normals, uvs, faces
 
 
-def rivet(x, y, z, big=0.024):
-    """A square-headed rivet through a thing: its head on both sides, and nothing
-    of what the thing hides."""
-    ring = lambda r, z: [(x + r * math.cos(a), y + r * math.sin(a), z) for a in (0.5, 0.5 + TAU / 4, 0.5 + TAU / 2, 0.5 + 3 * TAU / 4)]
-    faces = []
-    for way in (1, -1):
-        low, top = ring(big, z * way), ring(big * 0.5, (z + 0.022) * way)
-        head = [[top[0], top[1], top[2]], [top[0], top[2], top[3]]]
-        for i in range(4):
-            k = (i + 1) % 4
-            head += [[low[i], low[k], top[k]], [low[i], top[k], top[i]]]
-        faces += [[(p, IRON(p)) for p in f[::way]] for f in head]
-    return faces
+def build_relief(name, made):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([to_blender(p) for p in made.points], [], made.faces)
+    uv_layer = me.uv_layers.new(name="UVMap")
+    for loop in me.loops:
+        u, v = made.uvs[loop.vertex_index]
+        uv_layer.data[loop.index].uv = (u, 1.0 - v)
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.normals_split_custom_set_from_vertices([to_blender(n) for n in made.normals])
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
 
 
-def headstone_iron():
-    """What binds it: an iron edge all round but at the chipped corner, riveted,
-    and a strap across the crack."""
-    path = STONE[1:] + [(0.12, -0.50)]
-    rows, faces = [], []
-    for k, (x, y) in enumerate(path):
-        a, b = path[max(k - 1, 0)], path[min(k + 1, len(path) - 1)]
-        tx, ty = b[0] - a[0], b[1] - a[1]
-        long = math.hypot(tx, ty)
-        nx, ny = ty / long, -tx / long
-        rows.append([(x + nx * out, y + ny * out, z) for out, z in ((0.036, 0.030), (0.022, 0.058), (-0.048, 0.064), (-0.048, -0.064), (0.022, -0.058), (0.036, -0.030))])
-    faces += solid(rows, IRON)
-    for a, b in zip(path, path[1:]):
-        far = math.dist(a, b)
-        for j in range(1 if far < 0.26 else 2):
-            t = (j + 0.5) / (1 if far < 0.26 else 2)
-            x, y = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
-            faces += rivet(x * 0.965, y * 0.965, 0.060)
-    strap = lambda x, y: [(x, y + 0.045, 0.050), (x, y + 0.036, 0.066), (x, y - 0.036, 0.066), (x, y - 0.045, 0.050), (x, y - 0.045, -0.050), (x, y - 0.036, -0.066), (x, y + 0.036, -0.066), (x, y + 0.045, -0.050)]
-    faces += solid([strap(-0.33, -0.16), strap(0.0, 0.0), strap(0.33, 0.16)], IRON)
-    for x in (-0.22, -0.08, 0.10, 0.22):
-        faces += rivet(x, x * 0.485, 0.066)
-    return Facets(faces)
-
-
-def lid(outer, inner, thick):
-    """One lid of the eye: ridged iron between its outer edge and the slit."""
-    rows = []
-    for k, ((ox, oy), (ix, iy)) in enumerate(zip(outer, inner)):
-        t = thick * (0.25 + 0.75 * math.sin(math.pi * k / (len(outer) - 1)))
-        at = lambda s, z: (ox + (ix - ox) * s, oy + (iy - oy) * s, z)
-        rows.append([at(0.0, 0.0), at(0.42, t), at(0.80, t * 0.9), at(1.0, t * 0.45), at(1.0, -t * 0.45), at(0.80, -t * 0.9), at(0.42, -t)])
-    return solid(rows, IRON)
-
-
-def glower():
-    """A narrowed eye in black iron, 1 across: a heavy slanting lid, a lower one,
-    five barbs, and the bar that is its pupil. Open between the lids."""
-    faces = lid([(-0.50, 0.10), (-0.34, 0.205), (-0.12, 0.245), (0.12, 0.215), (0.34, 0.10), (0.52, -0.09)],
-                [(-0.42, 0.065), (-0.26, 0.075), (-0.08, 0.070), (0.10, 0.045), (0.26, 0.0), (0.42, -0.065)], 0.075)
-    faces += lid([(-0.47, 0.06), (-0.33, -0.08), (-0.12, -0.175), (0.12, -0.195), (0.33, -0.165), (0.50, -0.10)],
-                 [(-0.41, 0.050), (-0.26, -0.015), (-0.08, -0.060), (0.10, -0.085), (0.26, -0.090), (0.41, -0.082)], 0.060)
-    for (x, y), (tx, ty), wide in (((-0.30, 0.19), (-0.43, 0.36), 0.050), ((-0.06, 0.215), (-0.10, 0.43), 0.058), ((0.18, 0.165), (0.25, 0.345), 0.050), ((-0.16, -0.145), (-0.22, -0.27), 0.036), ((0.14, -0.170), (0.17, -0.32), 0.042)):
-        way = Vector((tx - x, ty - y, 0.0)).normalized()
-        side = Vector((way.y, -way.x, 0.0))
-        ring = lambda p, r: [tuple(Vector((*p, 0.0)) + side * r * a + Vector((0, 0, r * 0.8 * b))) for a, b in ((1, 0), (0, 1), (-1, 0), (0, -1))]
-        faces += solid([ring((x, y), wide), ring((x + (tx - x) * 0.5, y + (ty - y) * 0.5), wide * 0.62), ring((tx, ty), 0.002)], IRON)
-    bar = lambda y, r: [(0.01 + r, y, 0.0), (0.01, y, r * 1.6), (0.01 - r, y, 0.0), (0.01, y, -r * 1.6)]
-    faces += solid([bar(0.085, 0.012), bar(0.0, 0.034), bar(-0.10, 0.012)], IRON)
-    return Facets(faces)
-
-
-def glower_slit():
-    """The light between its lids: a lens as long as the slit."""
-    top = [(-0.42, 0.06), (-0.26, 0.08), (-0.08, 0.075), (0.10, 0.05), (0.26, 0.005), (0.42, -0.065)]
-    low = [(-0.42, 0.05), (-0.26, -0.02), (-0.08, -0.065), (0.10, -0.09), (0.26, -0.095), (0.42, -0.08)]
-    rows = [[(x, y, 0.0), (x, (y + v) / 2, 0.02), (x, v, 0.0), (x, (y + v) / 2, -0.02)] for (x, y), (_, v) in zip(top, low)]
-    return Facets(solid(rows, lambda p: (0.5 + 0.8 * p[0], 0.5 + 1.3 * p[1])))
+def emblem(name):
+    """A picture turned into a thing by make_emblems.py, 1 across; where its cache
+    is gone, as the shipped file has it."""
+    cache = f"target/vfx-cache/told/{name}.json"
+    if not os.path.exists(cache):
+        return shipped_relief(name.replace("-", "_"))
+    with open(cache, encoding="utf-8") as file:
+        made = json.load(file)
+    return Relief(made["points"], made["normals"], made["uvs"], made["faces"])
 
 
 def candle():
@@ -1587,10 +1529,8 @@ SHAPES = {
     "casket": casket,
     "crown": crown,
     "mire": mire,
-    "headstone": headstone,
-    "headstone_iron": headstone_iron,
-    "glower": glower,
-    "glower_slit": glower_slit,
+    "emblem_eye": lambda: emblem("emblem-eye"),
+    "emblem_shield": lambda: emblem("emblem-shield"),
     "candle": candle,
     "candle_wax": candle_wax,
     "flame": flame,
@@ -1652,8 +1592,9 @@ def read_back(path):
             pa = acc[prim["attributes"]["POSITION"]]
             lo = [min(a, b) for a, b in zip(lo, pa["min"])]
             hi = [max(a, b) for a, b in zip(hi, pa["max"])]
-        if tris > MAX_TRIS:
-            problems.append(f"{m['name']}: {tris} triangles > {MAX_TRIS}")
+        most = MAX_RELIEF if m["name"].startswith("emblem_") else MAX_TRIS
+        if tris > most:
+            problems.append(f"{m['name']}: {tris} triangles > {most}")
         print(f"  {m['name']:11s} tris={tris:4d}  min=({lo[0]:+.3f}, {lo[1]:+.3f}, {lo[2]:+.3f})"
               f"  max=({hi[0]:+.3f}, {hi[1]:+.3f}, {hi[2]:+.3f})")
     if sorted(names) != sorted(SHAPES):
@@ -1691,7 +1632,8 @@ def main():
 
     for name, make in SHAPES.items():
         made = make()
-        ob = (build_facets if isinstance(made, Facets) else build_mesh)(name, made)
+        build = build_relief if isinstance(made, Relief) else build_facets if isinstance(made, Facets) else build_mesh
+        ob = build(name, made)
         print(f"built {name}: {len(ob.data.vertices)} verts, {len(ob.data.polygons)} tris")
 
     os.makedirs(os.path.dirname(out), exist_ok=True)

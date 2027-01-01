@@ -218,7 +218,9 @@ layers = ["noise", "glow", "spark", "ember", "smoke", "wisp", "crack",
   # Stone, steel and torn matter (scripts/vfx/render_told.py).
   "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
   "verdict", "word", "crossed", "reel", "drag",
-  "coal-ring"]
+  "coal-ring",
+  # Pictures in their own colors (scripts/vfx/make_emblems.py).
+  "emblem-eye", "emblem-shield"]
 shapes = "vfx/shapes.glb"
 # Flipbook sheets (ADR 0132): `grid` x `grid` cells of simulated fire,
 # smoke and broken glass (scripts/vfx/make_flipbooks.py).
@@ -462,6 +464,11 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               `paint = "nacre"` makes `valves` mother-of-pearl: `color`
 #               turning to a dull `hot` with the light, `dissolve` breaks
 #               it up.
+#               `paint = "picture"` draws a `solid` mesh in the colors of
+#               its sprite, a layer that is a picture (`emblem-eye`,
+#               `emblem-shield`; its alpha is what glows by itself):
+#               `color` tints it ("white": not at all), `hot` is the shine
+#               on what stands out.
 #               "light": a point light. `size` its range in metres,
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the
@@ -506,9 +513,8 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               it is drawn before: a glow round a ball takes one below 0.
 #   sheer       a mesh of thin sheets fades where one is seen from its
 #               edge, so its smoke never ends in a hard line
-#   mesh        "headstone" and "headstone_iron" (a cracked slab and its
-#               iron), "glower" and "glower_slit" (a narrowed eye in iron
-#               and the light in it), "candle", "candle_wax" and "flame".
+#   mesh        "emblem_eye" and "emblem_shield" (reliefs 1 m wide, with the
+#               front on both sides), "candle", "candle_wax" and "flame".
 #   at          "candle" and "wick", in `aura.emit` and `aura_end` of a look
 #               with `candles`: the foot and the burning end of each.
 #   at          "to" while a cast fills: the chest of its target (nothing
