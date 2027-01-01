@@ -383,6 +383,8 @@ impl Arena {
         // spell completed this tick (the beat, `NoSpellCompleted` decay and
         // `OnSpellCompleted`), in order.
         let mut paid: Vec<(usize, SpellId, u32)> = Vec::new();
+        // Each cast that took some of a resource from its caster (ADR 0231).
+        let mut vented: Vec<(usize, SpellId, Resource)> = Vec::new();
         // (actor, spell, ticks the cast took: 0 for an instant one).
         let mut completed: Vec<(usize, SpellId, u32)> = Vec::new();
 
@@ -577,7 +579,8 @@ impl Arena {
                     }
                     completed.push((actor, active.spell, active.total_ticks));
                     self.fighters[actor].health = health;
-                    self.fighters[actor].store_resource_map(&resources);
+                    let took = self.fighters[actor].store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, active.spell, of)));
                     self.fighters[actor].active_cast = None;
                     let at_enemy = prepared
                         .target_id
@@ -1180,7 +1183,8 @@ impl Arena {
                     }
                     completed.push((actor, spell, 0));
                     fighter.health = health;
-                    fighter.store_resource_map(&resources);
+                    let took = fighter.store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, spell, of)));
                     fighter.gcd_remaining = combat.gcd_remaining();
                     after_cast(
                         fighter,
@@ -2138,10 +2142,14 @@ impl Arena {
                 // end of the list, so it drains as the newest.
                 let fighter = &mut self.fighters[target];
                 let max_health = fighter.max_health();
+                // Of the branches of a `Conditional` one shield at most: the
+                // later takes the earlier's place (ADR 0231).
+                let branches = conditional_shields(aura.spell);
                 let same = |held: &Aura| {
                     held.spell == aura.spell
-                        && held.effect == aura.effect
                         && held.caster == aura.caster
+                        && (held.effect == aura.effect
+                            || (branches.contains(&held.effect) && branches.contains(&aura.effect)))
                 };
                 let held = fighter.auras.iter().find(|held| same(held)).copied();
                 let (stack, max_percent) = shield_stacking(aura);
@@ -2165,10 +2173,22 @@ impl Arena {
                 if aura.amount == 0 {
                     continue;
                 }
-                if held.is_some() {
+                if let Some(held) = held {
                     fighter.auras.remove_where(same);
+                    let landed = if held.effect == aura.effect {
+                        Landed::Refreshed
+                    } else {
+                        events.push(ArenaEvent::AuraRemoved {
+                            actor: held.caster,
+                            target,
+                            spell: held.spell,
+                            effect: held.effect,
+                            reason: AuraRemoval::Cancelled,
+                        });
+                        Landed::Added
+                    };
                     fighter.auras.apply(aura);
-                    push_landed(&mut events, target, aura, Landed::Refreshed);
+                    push_landed(&mut events, target, aura, landed);
                     continue;
                 }
             }
@@ -2852,7 +2872,7 @@ impl Arena {
         self.fire_expiries(&expired, pre_combat, &mut events);
         // Counters (ADR 0231), by all the tick did; the server's alone.
         if !self.replaying {
-            self.count_levels(pre_combat, &completed_spells, &mut events);
+            self.count_levels(pre_combat, (&completed_spells, &vented), &mut events);
         }
         // An expiring proc's teleport (to the companion) is held too.
         self.hold_behind_gates(&gates, &mut events);

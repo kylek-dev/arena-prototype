@@ -107,6 +107,10 @@ pub(super) fn condition(condition: &ConditionData) -> String {
         ConditionData::CasterBehind => "{ type: \"CasterBehind\" }".to_owned(),
         ConditionData::Empowered => "{ type: \"Empowered\" }".to_owned(),
         ConditionData::IsCastTarget => "{ type: \"IsCastTarget\" }".to_owned(),
+        ConditionData::CastTargetHasAura { ability } => format!(
+            "{{ type: \"CastTargetHasAura\", ability: {} }}",
+            quote(ability)
+        ),
         ConditionData::CasterSummons {
             unit,
             at_least,

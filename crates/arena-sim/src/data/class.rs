@@ -353,7 +353,8 @@ pub struct Rate {
 /// (on the ticks that are multiples of it), at all times (`when =
 /// "Always"`, the default) or only once its fighter has gone without
 /// something for a while: `after_ms` without a gain of it (`NoGain`),
-/// without dealing damage to an enemy (`NoDamageDealt`) or without
+/// without dealing damage to an enemy (`NoDamageDealt`), without striking
+/// one (`NoBlowDealt`: damage over time does not count) or without
 /// completing a spell (`NoSpellCompleted`), or out of combat
 /// (`OutOfCombat`: `combat.toml`'s `resources.out_of_combat_ms` without
 /// dealing or taking damage).
@@ -364,7 +365,8 @@ pub struct DecayData {
     pub every_ms: u32,
     #[serde(default)]
     pub when: DecayWhen,
-    /// The pause, for `NoGain`, `NoDamageDealt` and `NoSpellCompleted`.
+    /// The pause, for `NoGain`, `NoDamageDealt`, `NoBlowDealt` and
+    /// `NoSpellCompleted`.
     #[serde(default)]
     pub after_ms: Option<u32>,
 }
@@ -379,6 +381,9 @@ pub enum DecayWhen {
     NoGain,
     /// `after_ms` after the fighter last dealt damage to an enemy.
     NoDamageDealt,
+    /// `after_ms` after a swing or spell of the fighter last struck an
+    /// enemy; a pulse of damage over time is no blow (ADR 0231: Heat).
+    NoBlowDealt,
     /// `after_ms` after the fighter last completed a spell.
     NoSpellCompleted,
     /// While the fighter is out of combat (`resources.out_of_combat_ms`).
@@ -434,7 +439,7 @@ pub struct GainData {
     #[serde(default)]
     pub caps: Vec<GainCapData>,
     /// The most this rule grants in one second of the match clock, after
-    /// rate modifiers (ADR 0114: the Sunwarden's 5 Zeal a second). At most
+    /// rate modifiers (ADR 0114: the Sunwarden's old 5 Zeal a second). At most
     /// one capped rule per resource. Default no cap.
     #[serde(default)]
     pub per_second: Option<u32>,

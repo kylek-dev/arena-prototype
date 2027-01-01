@@ -172,8 +172,9 @@ crowd_control = 3
 # Most allies one area heal reaches, the healer included.
 heal = 3
 # No spammable area damage: an ability that damages more than one enemy has
-# at least this cooldown. proposed (ADR 0100), user to tune
-min_damage_cooldown_ms = 15_000
+# at least this cooldown: 8 s, Chainsweep's, since the class redesign
+# (ADR 0231; was 15 s).
+min_damage_cooldown_ms = 8_000
 
 # Absorb shields (ADR 0103). A unit's shields together hold at most
 # `max_absorb_percent` of its maximum health: a shield landing beyond it

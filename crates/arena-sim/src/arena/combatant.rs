@@ -541,14 +541,21 @@ impl Combatant {
             .collect()
     }
 
-    /// Writes back what `casting` left in a map from [`Self::resource_map`].
-    pub(super) fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) {
+    /// Writes back what `casting` left in a map from [`Self::resource_map`];
+    /// returns the resources that went down.
+    pub(super) fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) -> Vec<Resource> {
+        let mut took = Vec::new();
         for (slot, kit) in self.class_kit().resources.iter().enumerate() {
             if let Some(value) = self.resources.as_mut_slice().get_mut(slot) {
                 let left = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
-                *value = self.auras.kept(kit.resource, *value, left);
+                let left = self.auras.kept(kit.resource, *value, left);
+                if left < *value {
+                    took.push(kit.resource);
+                }
+                *value = left;
             }
         }
+        took
     }
 
     pub const fn is_casting(&self) -> bool {

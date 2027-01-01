@@ -586,8 +586,8 @@ fn has_blow(effect: &EffectData) -> bool {
     }
 }
 
-/// Whether a conditional branch deals damage, heals, gains a resource or
-/// lays a crowd control (its time): what `{then}` and `{else}` read.
+/// Whether a conditional branch deals damage, heals, shields, gains a
+/// resource or lays a crowd control (its time): what `{then}` and `{else}` read.
 fn has_amount(branch: &[EffectData]) -> bool {
     branch.iter().any(|e| {
         matches!(
@@ -596,6 +596,7 @@ fn has_amount(branch: &[EffectData]) -> bool {
                 | EffectData::Heal { .. }
                 | EffectData::GainResource { .. }
                 | EffectData::ApplyCC { .. }
+                | EffectData::Shield { scale: None, .. }
         )
     })
 }
@@ -740,7 +741,10 @@ fn ability_has(name: &str, ability: &AbilityData, class: Option<&ClassData>) -> 
         "cast_gain" => class.is_some_and(|class| {
             class.resources.iter().any(|resource| {
                 resource.gains.iter().any(|gain| {
-                    gain.trigger == GainTrigger::OnSpellCompleted
+                    matches!(
+                        gain.trigger,
+                        GainTrigger::OnSpellCompleted | GainTrigger::OnHit
+                    )
                         && gain.while_aura.is_none()
                         && gain.unless_aura.is_none()
                         && gain.abilities.contains(&ability.id)

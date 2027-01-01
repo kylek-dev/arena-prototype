@@ -96,6 +96,9 @@ pub(super) fn validate_condition(
         ConditionData::IsCastTarget => errors.push(format!(
             "{at}: `IsCastTarget` is only in an area's `filters`"
         )),
+        ConditionData::CastTargetHasAura { .. } => errors.push(format!(
+            "{at}: `CastTargetHasAura` is only a `Conditional`'s own condition"
+        )),
         ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
         | ConditionData::CasterHasAura { .. }
@@ -155,6 +158,7 @@ pub(super) fn reads_target(condition: &ConditionData) -> bool {
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl
         | ConditionData::TargetSlowedOrRooted
+        | ConditionData::CastTargetHasAura { .. }
         | ConditionData::IsCastTarget => true,
     }
 }
@@ -177,6 +181,7 @@ pub(super) fn condition_abilities<'a>(condition: &'a ConditionData, out: &mut Ve
     match condition {
         ConditionData::TargetHasAura { ability, .. }
         | ConditionData::TargetLacksAura { ability, .. }
+        | ConditionData::CastTargetHasAura { ability }
         | ConditionData::CasterHasAura { ability } => out.push(ability),
         ConditionData::Any { conditions } | ConditionData::All { conditions } => {
             for inner in conditions {

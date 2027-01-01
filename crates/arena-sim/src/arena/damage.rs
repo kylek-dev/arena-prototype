@@ -698,6 +698,31 @@ pub(super) fn shield_stacking(shield: Aura) -> (crate::data::ShieldStack, Option
     }
 }
 
+/// The leaves of `spell` that are shields in a `Conditional`'s branches: a
+/// caster's cast lays one of them, in place of the other (ADR 0231).
+pub(super) fn conditional_shields(spell: SpellId) -> Vec<u8> {
+    let def = spell.spell();
+    let mut shields = Vec::new();
+    let mut leaf = 0u8;
+    for effect in &def.effects {
+        let count = match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => {
+                for (index, inner) in effects.iter().chain(otherwise).enumerate() {
+                    if matches!(inner, SpellEffect::Shield { .. }) {
+                        shields.push(leaf + index as u8);
+                    }
+                }
+                effects.len() + otherwise.len()
+            }
+            other => other.with_triggers().len(),
+        };
+        leaf += count as u8;
+    }
+    shields
+}
+
 /// `percent` of `max_health`, rounded down.
 pub(super) fn percent_of_health(max_health: u32, percent: u32) -> u32 {
     (u64::from(max_health) * u64::from(percent) / 100).min(u64::from(u32::MAX)) as u32

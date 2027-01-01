@@ -265,11 +265,14 @@ fn bad_shields_and_modifiers_are_rejected() {
             "{ type = \"RefreshAura\", ability = \"pulse\" }",
             &["ability `breaker`", "names `pulse`, which leaves no aura"],
         ),
-        // A shield cannot be conditional.
+        // A shield that gives something as it goes cannot be conditional.
         (
             "effects = [\n  { type = \"HealingTaken\"",
-            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000 }] },\n  { type = \"HealingTaken\"",
-            &["ability `hide`", "a `Shield` cannot be conditional"],
+            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000, on_depleted = { to = \"Bearer\", effects = [{ type = \"Heal\", amount = 5 }] } }] },\n  { type = \"HealingTaken\"",
+            &[
+                "ability `hide`",
+                "a `Shield` with `on_depleted` or `on_removed` cannot be conditional",
+            ],
         ),
     ];
     for &(from, to, parts) in cases {

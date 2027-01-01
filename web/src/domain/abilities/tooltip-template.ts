@@ -359,7 +359,7 @@ function anchorOf(spell: SpellRow) {
   return row ? { row, raised: true } : undefined;
 }
 
-/** A class resource gain as the spell is cast (ADR 0108): `10 Flux`. */
+/** A class resource gain as the spell is cast or strikes (ADR 0108): `10 Flux`. */
 function castGainOf(spell: SpellRow): string | undefined {
   const row = CLASSES.find((entry) => entry.id === spell.class);
   for (const resource of row?.resources ?? []) {
@@ -385,7 +385,7 @@ const eachTime = (ms: number) => (ms === 1000 ? "each second" : `every ${formatT
 
 /** A conditional branch's amount: its damage, else its healing. */
 function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
-  for (const type of ["Damage", "Heal"] as const) {
+  for (const type of ["Damage", "Heal", "Shield"] as const) {
     const amounts = branch.flatMap((e) => (e.type === type ? [e.amount] : []));
     if (amounts.length) return formatAmount(amounts.reduce((a, b) => a + b, 0));
   }

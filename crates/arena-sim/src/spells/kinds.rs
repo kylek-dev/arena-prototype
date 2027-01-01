@@ -144,6 +144,9 @@ pub enum SpellCondition {
     /// The unit an area weighs is the cast's target (ADR 0115); only in an
     /// area's filters, which the arena decides.
     IsCastTarget,
+    /// The cast's target bears the caster's own aura of this spell (ADR
+    /// 0231); only a `Conditional`'s own condition, which the arena decides.
+    CastTargetHasAura(SpellId),
 
     // At least one condition must be true.
     Any(Vec<SpellCondition>),

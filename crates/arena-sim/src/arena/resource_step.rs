@@ -105,15 +105,21 @@ impl Arena {
         }
         // Who dealt damage to an enemy, and who took damage from one.
         let mut dealt = [false; MAX_ROSTER];
+        // Who struck one: a swing or a spell, not a pulse (ADR 0231).
+        let mut struck = [false; MAX_ROSTER];
         let mut taken = [false; MAX_ROSTER];
         // Crowd control given or taken (ADR 0112); not resource decay's.
         let mut controlled = [false; MAX_ROSTER];
         for event in events {
             match *event {
-                ArenaEvent::Hit { actor, target, .. }
-                    if friendly(&self.slots, actor, target) == Some(false) =>
-                {
+                ArenaEvent::Hit {
+                    actor,
+                    target,
+                    source,
+                    ..
+                } if friendly(&self.slots, actor, target) == Some(false) => {
                     dealt[actor] = true;
+                    struck[actor] |= !matches!(source, Source::Periodic(_));
                     taken[target] = true;
                 }
                 ArenaEvent::ControlApplied { actor, target, .. }
@@ -165,6 +171,7 @@ impl Arena {
                     DecayWhen::Always => false,
                     DecayWhen::NoGain => gained[unit][slot],
                     DecayWhen::NoDamageDealt => dealt[unit],
+                    DecayWhen::NoBlowDealt => struck[unit],
                     DecayWhen::OutOfCombat => dealt[unit] || taken[unit],
                     DecayWhen::NoSpellCompleted => {
                         completed.iter().any(|&(actor, _)| actor == unit)
