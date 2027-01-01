@@ -224,6 +224,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
             proving::ProvingPlugin,
             haze::HazePlugin,
             vapour::VapourPlugin,
+            fire::FirePlugin,
             peaks::PeaksPlugin,
             arena_scene::ArenaScenePlugin,
         ))
