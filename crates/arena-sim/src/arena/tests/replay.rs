@@ -232,6 +232,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
                 engaged: None,
                 areas: Vec::new(),
                 anchors: Vec::new(),
+                wall: None,
                 motion: None,
                 tempo: Tempo::IDLE,
                 unit: None,
@@ -293,6 +294,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
                 engaged: None,
                 areas: Vec::new(),
                 anchors: Vec::new(),
+                wall: None,
                 // A knockback in flight (ADR 0106).
                 motion: Some(ForcedMotion {
                     kind: Displacement::Knockback,
@@ -867,4 +869,7 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // Rules 61: the Bloodbinder's Arterial Surge proc (2026-12-21; the
 // byte layout unchanged) added a hidden ability to its file, moving
 // the spell indices after it once more.
-const GOLDEN_STATE_HASH: u64 = 17_826_154_611_072_404_010;
+// ADR 0232: the wall fixture lengthened the test class's kit and moved
+// the shared abilities' indices. Without that ability the digest is the
+// one before: a fighter with no wall is hashed as it was.
+const GOLDEN_STATE_HASH: u64 = 17_445_203_175_451_464_474;

@@ -633,6 +633,21 @@ pub enum WireEvent {
         effect: u8,
         remaining_ticks: u32,
     },
+    /// What happened to the wall `actor`'s `spell` raised (ADR 0232).
+    Wall {
+        actor: u8,
+        spell: WireSpell,
+        change: WireWallChange,
+    },
+}
+
+/// What happened to a wall (ADR 0232).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireWallChange {
+    Raised,
+    Struck { by: u8, amount: u32 },
+    Broken { by: u8 },
+    Gone,
 }
 
 /// How a ground anchor opened or closed (ADR 0117).
@@ -973,6 +988,23 @@ impl WireEvent {
                 kind: kind.0,
                 at: [at.x, at.z],
                 change: change.into(),
+            }),
+            ArenaEvent::Wall {
+                actor: index,
+                spell,
+                change,
+            } => Some(Self::Wall {
+                actor: actor(index)?,
+                spell: spell.into(),
+                change: match change {
+                    WallChange::Raised => WireWallChange::Raised,
+                    WallChange::Struck { by, amount } => WireWallChange::Struck {
+                        by: actor(by)?,
+                        amount,
+                    },
+                    WallChange::Broken { by } => WireWallChange::Broken { by: actor(by)? },
+                    WallChange::Gone => WireWallChange::Gone,
+                },
             }),
             ArenaEvent::Died {
                 actor: index,
@@ -1531,6 +1563,24 @@ impl WireEvent {
                         | WireAnchorChange::Dropped => true,
                     }
             }
+            // Only a spell that raises a wall has one, and only one with
+            // health is struck (ADR 0232).
+            Self::Wall {
+                actor,
+                spell,
+                change,
+            } => {
+                valid_actor(actor)
+                    && arena_sim::walls::rule_of(spell.into()).is_some_and(|rule| match change {
+                        WireWallChange::Raised | WireWallChange::Gone => true,
+                        WireWallChange::Struck { by, amount } => {
+                            valid_actor(by) && by != actor && (1..=rule.health).contains(&amount)
+                        }
+                        WireWallChange::Broken { by } => {
+                            valid_actor(by) && by != actor && rule.health > 0
+                        }
+                    })
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -1703,7 +1753,10 @@ impl WireEvent {
                         | WireAnchorChange::Dropped => false,
                     }
             }
+            // Everyone sees a wall and who strikes it, as they see a unit
+            // struck.
             Self::Finished(_)
+            | Self::Wall { .. }
             | Self::Rejected(_)
             | Self::Summoned { .. }
             | Self::Died { .. }

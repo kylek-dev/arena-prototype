@@ -103,6 +103,17 @@ fn widen(fighter: &mut FighterState) {
     widen_auras(fighter);
     widen_motion(fighter);
     widen_kit_state(fighter);
+    // Its wall (ADR 0232), at the floor's far corner, as late as ticks go.
+    fighter.wall = Some(WireWall {
+        spell: WireSpell(u16::MAX),
+        x: -arena_sim::arena::MAX_GROUND_COORD,
+        z: -arena_sim::arena::MAX_GROUND_COORD,
+        aim: u16::MAX,
+        half_length: arena_sim::walls::MAX_WALL_WIDTH_MM / 2,
+        solid_at: u64::MAX,
+        ends_at: u64::MAX,
+        health: arena_sim::data::MAX_AMOUNT,
+    });
 }
 
 /// A unit (a hub world's pet, ADR 0110 amended) at its widest: what a
@@ -314,6 +325,7 @@ fn the_largest_match_with_summons_fits_a_frame() {
     summon.areas = WireAreas(Vec::new());
     // 38: a summon holds no anchors (ADR 0117).
     summon.anchors = WireAnchors(Vec::new());
+    summon.wall = None;
     summon.tempo = WireTempo(arena_sim::resources::Tempo::IDLE);
     summon.health = arena_sim::data::MAX_AMOUNT;
     summon.swing_remaining = u32::MAX;
@@ -1473,6 +1485,11 @@ fn fuzz_client_and_server_frames_preserve_all_wire_invariants() {
                             WireEvent::Anchor { actor, kind, .. } => {
                                 assert!(usize::from(actor) < count);
                                 assert!(arena_sim::anchors::AnchorKind::from_index(kind).is_some());
+                            }
+                            // A wall rose, was struck or went (ADR 0232).
+                            WireEvent::Wall { actor, spell, .. } => {
+                                assert!(usize::from(actor) < count);
+                                assert!(arena_sim::walls::rule_of(spell.into()).is_some());
                             }
                             // 24: a telegraphed spell's area acted.
                             WireEvent::AreaResolved { actor, spell } => {

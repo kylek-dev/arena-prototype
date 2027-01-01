@@ -317,6 +317,39 @@ fn done_percent(
     from.auras.damage_done_percent_for(blow, passives)
 }
 
+/// What `from` (the fighter `dealer`) does to a wall (ADR 0232) with a blow
+/// of `amount` (of `spell`, if a spell's, and `categories`): its own damage
+/// bonuses count as on a unit with nothing on it. Never a critical hit.
+pub(super) fn blow_on_wall(
+    from: &Combatant,
+    dealer: usize,
+    spell: Option<SpellId>,
+    categories: &[crate::spells::DamageCategory],
+    amount: u32,
+) -> u32 {
+    let (modified, passives) = spell.map_or((0, 0), |spell| {
+        (
+            crate::procs::amount_percent(&from.auras, spell),
+            from.class_kit()
+                .passives
+                .damage_bonus_percent(spell, categories),
+        )
+    });
+    let blow = crate::auras::Blow {
+        categories,
+        dealer,
+        // No unit: a bonus against a named one does not count.
+        taker: usize::MAX,
+        spell,
+    };
+    let done = from.auras.damage_done_percent_for(blow, passives);
+    let rules = crate::data::CombatData::embedded().rules();
+    crate::formulas::ruinous_damage(
+        modified_damage(crate::procs::scaled(amount, modified), done, 0),
+        from.stats.ruin_permille(rules),
+    )
+}
+
 /// The damage-taken percent of `unit` against a blow from `dealer` (of
 /// `spell` and `categories`): its damage-taken auras that count it, plus a
 /// summon's own (ADR 0110; a companion's against an area's blows, ADR

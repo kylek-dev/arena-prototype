@@ -239,6 +239,7 @@ impl Ground {
                 })
                 .collect(),
             rounds: Vec::new(),
+            risen: Vec::new(),
         }
     }
 

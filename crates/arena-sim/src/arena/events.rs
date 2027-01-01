@@ -77,6 +77,19 @@ pub enum AnchorChange {
     Dropped,
 }
 
+/// What happened to a wall (ADR 0232).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WallChange {
+    /// Its cast landed: it rises.
+    Raised,
+    /// `by`'s blow took `amount` off it.
+    Struck { by: usize, amount: u32 },
+    /// That blow broke it: it falls shortly.
+    Broken { by: usize },
+    /// It fell, broken or its time up.
+    Gone,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InterruptReason {
     Cancelled,
@@ -434,6 +447,12 @@ pub enum ArenaEvent {
         at: Position,
         change: AnchorChange,
     },
+    /// `actor`'s wall, `spell`'s, changed (ADR 0232).
+    Wall {
+        actor: usize,
+        spell: SpellId,
+        change: WallChange,
+    },
     /// `actor` fell this tick. `killer` and `source` name the killing blow:
     /// the hit that took the last of its health, in event order.
     Died {
@@ -475,7 +494,17 @@ impl ArenaEvent {
             | Self::Rejected { actor, .. }
             | Self::Despawned { actor, .. }
             | Self::Anchor { actor, .. }
+            | Self::Wall {
+                actor,
+                change: WallChange::Raised | WallChange::Gone,
+                ..
+            }
             | Self::AreaResolved { actor, .. } => [Some(actor), None, None],
+            Self::Wall {
+                actor,
+                change: WallChange::Struck { by, .. } | WallChange::Broken { by },
+                ..
+            } => [Some(actor), Some(by), None],
             Self::Summoned { actor, unit, .. } | Self::Regrown { actor, unit } => {
                 [Some(actor), Some(unit), None]
             }

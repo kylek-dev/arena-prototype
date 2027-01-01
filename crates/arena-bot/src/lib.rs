@@ -253,6 +253,7 @@ impl Shared {
                         | WireEvent::Transferred { .. }
                         | WireEvent::Spread { .. }
                         | WireEvent::Anchor { .. }
+                        | WireEvent::Wall { .. }
                         | WireEvent::Regrown { .. }
                         | WireEvent::AreaResolved { .. }
                         | WireEvent::Immune { .. }

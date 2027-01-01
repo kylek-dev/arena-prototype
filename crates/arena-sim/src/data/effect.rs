@@ -551,6 +551,27 @@ pub enum EffectData {
         #[serde(default)]
         at: crate::anchors::AnchorAt,
     },
+    /// Raises a wall across the caster's aim at the cast's point (ADR
+    /// 0232), once per cast: `width_mm` long where there is room for it, at
+    /// least `min_width_mm`. Solid after `rise_ms`, it stands `duration_ms`
+    /// and falls `crumble_ms` after `health` damage broke it (0: nothing
+    /// breaks it).
+    RaiseWall {
+        width_mm: u32,
+        min_width_mm: u32,
+        thickness_mm: u32,
+        height_mm: u32,
+        rise_ms: u32,
+        duration_ms: u32,
+        #[serde(default)]
+        crumble_ms: u32,
+        #[serde(default)]
+        health: u32,
+        #[serde(default = "yes")]
+        blocks_walking: bool,
+        #[serde(default = "yes")]
+        blocks_sight: bool,
+    },
     /// The caster and its target swap places at once (ADR 0106); an
     /// enemy's swap counts as its displacement.
     Swap {

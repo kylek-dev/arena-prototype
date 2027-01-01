@@ -18,7 +18,7 @@ use arena_sim::arena::{
     ActiveCastState, ActorInput, Arena, ArenaEvent, AuraRemoval, Axes, BufferedCast, CastAction,
     Combatant, Displacement, Engaged, InterruptReason, Interrupter, MAX_PREPARATION_TICKS,
     MAX_ROSTER, MAX_ROUND_TICKS, Occupant, Position, Rejection, Resisted, Resources, RoundResult,
-    Rules, Slot, Source, ground_point_in_bounds, max_cast_buffer_ticks,
+    Rules, Slot, Source, WallChange, ground_point_in_bounds, max_cast_buffer_ticks,
 };
 use arena_sim::auras::{Aura, Auras, MAX_AURAS, MAX_SPELL_EFFECTS, aura_spec};
 use arena_sim::classes::Class;
@@ -69,8 +69,9 @@ pub const MAX_CLIENT_FRAME: usize = 2048;
 /// window, lockouts, tempo and anchors, at full health and waiting; each
 /// pet with what a unit may hold: full shields, every window and a move)
 /// the largest world is 28,853 (30,741) bytes, 2,027 under the limit, and
-/// the largest match with summons 20,498 (22,206). The server never sends
-/// a larger frame.
+/// the largest match with summons 20,498 (22,206). With a wall on every player (ADR 0232)
+/// they are 30,138 (32,036), 732 under the limit, and 21,062 (22,770).
+/// The server never sends a larger frame.
 pub const MAX_SERVER_FRAME: usize = 32 * 1024;
 /// Largest join ticket accepted in `Hello` (and `Restyle`): 1,280 bytes
 /// since protocol 51, when tickets began to carry the holder's

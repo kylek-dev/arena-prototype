@@ -517,7 +517,7 @@ impl Predictor {
         }
         let round_ticks = self.round_ticks.unwrap_or(MAX_ROUND_TICKS);
         let mut arena = match self.arena.take() {
-            Some(mut existing) if existing.layout() == layout => {
+            Some(mut existing) if existing.layout().same_map(layout) => {
                 if !existing.restore_in_place(tick, &fighters, result)
                     || !existing.set_round_limit(round_ticks)
                     || !existing.set_preparation(self.preparation_ticks)
@@ -568,7 +568,8 @@ fn strip_unpredicted(fighter: &mut Combatant) {
     fighter.buffered_cast = None;
     // Telegraphs and zones act on others (ADR 0102): never replayed; nor
     // are ground anchors, whose flares act and which close on their own
-    // (ADR 0117).
+    // (ADR 0117). Everyone's wall stays (ADR 0232): it is in this player's
+    // way, and the ticks it turns solid and goes on are known.
     fighter.areas.clear();
     fighter.anchors.clear();
     fighter.auras.remove_where(|aura| {

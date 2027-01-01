@@ -155,6 +155,9 @@ pub struct Combatant {
     /// [`crate::anchors::MAX_FIGHTER_ANCHORS`], oldest first. Everyone sees
     /// them.
     pub anchors: Vec<crate::anchors::Anchor>,
+    /// The wall it raised (ADR 0232), rising or standing. Everyone sees it;
+    /// it outlives a fallen caster.
+    pub wall: Option<crate::walls::Wall>,
     /// A timed move in progress (ADR 0106): a knockback or pull on it, or
     /// its own charge, leap or dash. Its own walking and jumping wait.
     pub motion: Option<ForcedMotion>,
@@ -201,6 +204,7 @@ impl Combatant {
             engaged: None,
             areas: Vec::new(),
             anchors: Vec::new(),
+            wall: None,
             motion: None,
             tempo: Tempo::start(class),
             unit: None,
@@ -588,6 +592,7 @@ impl Combatant {
             && self.buffered_cast.is_none()
             && self.areas.is_empty()
             && self.anchors.is_empty()
+            && self.wall.is_none()
             && self.swing_remaining <= def.swing_ticks
             && self
                 .engaged
@@ -700,6 +705,10 @@ impl Combatant {
         crate::zones::valid_areas(&self.areas, roster_len, |spell| self.knows(spell))
             // Its anchors (ADR 0117), flaring only for spells it knows.
             && crate::anchors::valid_anchors(&self.anchors, |spell| self.knows(spell))
+            // Its wall (ADR 0232), of a spell it knows.
+            && self
+                .wall
+                .is_none_or(|wall| wall.is_valid(|spell| self.knows(spell)))
     }
 }
 

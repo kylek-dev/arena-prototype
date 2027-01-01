@@ -348,6 +348,7 @@ export type SpellKey =
   | "test_reel"
   | "test_shadow_ward"
   | "test_strike"
+  | "test_wall"
   | "break_free";
 
 export type DamageCategory =
@@ -743,6 +744,18 @@ export type SpellEffectData = (
       readonly type: "OpenAnchor";
       readonly anchor: string;
       readonly at: "Point" | "Caster" | "Target";
+    }
+  | {
+      /** Raises a wall across the aim at the point (ADR 0232). */
+      readonly type: "RaiseWall";
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly riseMs: number;
+      readonly durationMs: number;
+      /** Damage that breaks it; 0 for one nothing breaks. */
+      readonly health: number;
+      readonly blocksWalking: boolean;
+      readonly blocksSight: boolean;
     }
   | {
       readonly type: "Swap";

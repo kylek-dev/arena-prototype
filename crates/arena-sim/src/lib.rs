@@ -223,4 +223,5 @@ pub mod stealth;
 pub mod summons;
 pub mod talents;
 pub mod tooltip;
+pub mod walls;
 pub mod zones;

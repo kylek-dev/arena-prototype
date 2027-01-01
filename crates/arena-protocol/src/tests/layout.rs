@@ -257,19 +257,20 @@ fn the_wire_layout_is_pinned() {
     // 35: the tempo's ticks in combat (0) last in it, and `hidden` (false
     // 0) after `connected` (ADR 0112); 38: the anchors (an empty list 0)
     // after the summon's state (ADR 0117); 54: then the stat points (cast
-    // speed, critical strikes, defense; 56: Ruin), a byte each (ADR 0168).
+    // speed, critical strikes, defense; 56: Ruin), a byte each (ADR 0168), and
+    // then the wall it raised (`None` 0) (ADR 0232).
     let mut fighter = snapshot.fighters[0].clone();
     fighter.swing_remaining = 300;
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 16..],
-        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 17..],
+        [0xAC, 0x02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
     );
     // The build is those four bytes and nothing else of the fighter.
     let mut built = fighter.clone();
     built.stats = stats;
     let mut expected = bytes.clone();
-    expected[bytes.len() - 6..bytes.len() - 2].copy_from_slice(&[1, 2, 3, 4]);
+    expected[bytes.len() - 7..bytes.len() - 3].copy_from_slice(&[1, 2, 3, 4]);
     assert_eq!(postcard::to_allocvec(&built).unwrap(), expected);
     fighter.engaged = Some(WireEngaged {
         actor: 1,
@@ -277,8 +278,10 @@ fn the_wire_layout_is_pinned() {
     });
     let bytes = postcard::to_allocvec(&fighter).unwrap();
     assert_eq!(
-        bytes[bytes.len() - 18..],
-        [0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0]
+        bytes[bytes.len() - 19..],
+        [
+            0xAC, 0x02, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0
+        ]
     );
     // 28: a move is `Some` 1, its kind, spell index, goal (0 a point and
     // its `[x, z]` as zigzag varints, or 1 a unit and its stop), step and
@@ -298,7 +301,7 @@ fn the_wire_layout_is_pinned() {
     let expected = tail(&[
         &[1, 0],
         &spell_bytes("test_shove"),
-        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
+        &[0, 2, 1, 100, 5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
     fighter.motion = Some(WireMotion {
@@ -317,7 +320,7 @@ fn the_wire_layout_is_pinned() {
         &[1, 3],
         &spell_bytes("test_rush"),
         &[
-            1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
+            1, 1, 0xDC, 0x0B, 0xE8, 0x07, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,
         ],
     ]);
     assert_eq!(bytes[bytes.len() - expected.len()..], expected);
@@ -644,7 +647,8 @@ fn the_wire_layout_is_pinned() {
     // areas (none), 28: the timed move (none), and 30: the resource
     // timing (no holds, no beat, 35: out of combat), and 32: a summon's
     // state (none), and 38: the anchors (none), and 54: the stat points
-    // (none), sit between the DR and `connected`; 35: `hidden` last.
+    // (none), and the wall (none, ADR 0232), sit between the DR and
+    // `connected`; 35: `hidden` last.
     let tail = [
         &auras[..],
         &bytes[..],
@@ -653,13 +657,14 @@ fn the_wire_layout_is_pinned() {
         &[0],
         &[0],
         &[0, 0, 0, 0],
+        &[0],
         &[1],
         &[0],
     ]
     .concat();
     assert!(
         encoded.ends_with(&tail),
-        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, anchors, stats, connected, hidden"
+        "auras, DR, swing timer, engagement, areas, motion, tempo, unit, anchors, stats, wall, connected, hidden"
     );
     // 32: a summon's state is `Some` 1, its kind, owner, birth and expiry
     // ticks, order (0 free, 1 attack and its target, 2 guard and its ally),
@@ -815,6 +820,41 @@ fn the_wire_layout_is_pinned() {
         too_many.extend_from_slice(&anchor_bytes[1..]);
     }
     assert!(postcard::from_bytes::<WireAnchors>(&too_many).is_err());
+    // A wall (ADR 0232) is its spell, the centre as zigzag varints, its
+    // aim and half length, the ticks it turns solid and goes on, and its
+    // health; its events are variant 29: the owner, the spell, and the
+    // change (`Struck` is 1: who, how much).
+    let raises = WireSpell::named("test_wall");
+    let wall = WireWall {
+        spell: raises,
+        x: -2,
+        z: 300,
+        aim: 5,
+        half_length: 4_000,
+        solid_at: 600,
+        ends_at: 750,
+        health: 6_000,
+    };
+    let raised = postcard::to_allocvec(&raises).unwrap();
+    assert_eq!(
+        postcard::to_allocvec(&wall).unwrap(),
+        [
+            &raised[..],
+            &[
+                3, 0xD8, 0x04, 5, 0xA0, 0x1F, 0xD8, 0x04, 0xEE, 0x05, 0xF0, 0x2E
+            ]
+        ]
+        .concat()
+    );
+    assert_eq!(
+        postcard::to_allocvec(&WireEvent::Wall {
+            actor: 0,
+            spell: raises,
+            change: WireWallChange::Struck { by: 1, amount: 9 },
+        })
+        .unwrap(),
+        [&[29, 0][..], &raised, &[1, 1, 9]].concat()
+    );
     // 29: a fighter's lockouts are a list of (school, ticks left) for each
     // locked school, in school order (600 ticks is 0xD8 0x04), after the
     // GCD and before the cooldowns (ADR 0107).

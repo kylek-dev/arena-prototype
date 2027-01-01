@@ -127,6 +127,7 @@ pub fn plaza() -> Layout {
             })
             .collect(),
         rounds: rounds(),
+        risen: Vec::new(),
     }
 }
 

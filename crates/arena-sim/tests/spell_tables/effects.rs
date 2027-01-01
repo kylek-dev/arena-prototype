@@ -881,6 +881,18 @@ fn effect_fields(effect: &EffectData) -> String {
             quote(anchor),
             quote(&format!("{at:?}"))
         ),
+        EffectData::RaiseWall {
+            width_mm,
+            height_mm,
+            rise_ms,
+            duration_ms,
+            health,
+            blocks_walking,
+            blocks_sight,
+            ..
+        } => format!(
+            "{{ type: \"RaiseWall\", widthMm: {width_mm}, heightMm: {height_mm}, riseMs: {rise_ms}, durationMs: {duration_ms}, health: {health}, blocksWalking: {blocks_walking}, blocksSight: {blocks_sight} }}"
+        ),
         EffectData::Swap {
             blocked_by_root,
             with,

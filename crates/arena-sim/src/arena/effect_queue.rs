@@ -119,6 +119,10 @@ pub(super) struct Queued {
     /// Anchors this tick's casts open, flare or use up (ADR 0117), landed
     /// in 4z after the anchor step.
     pub(super) anchors: Vec<anchor_step::Queued>,
+    /// Walls this tick's casts raised and the blows on those standing (ADR
+    /// 0232), landed after the swings.
+    pub(super) walls: Vec<(usize, crate::walls::Wall)>,
+    pub(super) wall_blows: Vec<wall_step::WallBlow>,
     /// `(owner, anchor as the tick began)` for each anchor a cast this tick
     /// found and used (ADR 0117): it serves no later cast this tick.
     pub(super) taken_anchors: Vec<(usize, crate::anchors::Anchor)>,
@@ -246,6 +250,12 @@ pub(super) fn queue_spell_effects(
             });
         }
     }
+    // A wall it raises (ADR 0232), once per cast.
+    if crate::walls::rule_of(prepared.spell.id).is_some()
+        && let Some(point) = prepared.point
+    {
+        wall_step::raise(actor, prepared.spell.id, point, before, out);
+    }
     // An area around the caster's anchors (ADR 0117) acts around each it
     // finds, or with a delay makes them flare; nothing else of it acts.
     if let Some(area) = prepared.spell.area.as_ref()
@@ -324,6 +334,20 @@ pub(super) fn queue_spell_effects(
         }
     }
     let spell = prepared.spell.id;
+    // Its area strikes the enemy walls it reaches (ADR 0232).
+    if let (Some(area), Some(at)) = (
+        prepared.spell.area.as_ref(),
+        cast_placement(actor, prepared, before.pre_combat, unit),
+    ) {
+        wall_step::strike_area(
+            actor,
+            (spell, area),
+            (&prepared.spell.effects, 0),
+            &[at],
+            before,
+            out,
+        );
+    }
     let first_summon = out.queued.summons.len();
     let mut reached = spell_targets(
         actor,
@@ -414,6 +438,19 @@ pub(super) fn queue_channel_effects(
         None,
     );
     if pulse {
+        if let (Some(area), Some(at)) = (
+            placed.spell.area.as_ref(),
+            cast_placement(actor, &placed, before.pre_combat, None),
+        ) {
+            wall_step::strike_area(
+                actor,
+                (spell, area),
+                (&placed.spell.effects, 0),
+                &[at],
+                before,
+                out,
+            );
+        }
         for &target in &reached {
             queue_effects_on(
                 actor,

@@ -291,6 +291,10 @@ pub enum SpellEffect {
         at: crate::anchors::AnchorAt,
     },
 
+    /// Raises a wall across the caster's aim at the cast's point (ADR
+    /// 0232), once per cast.
+    RaiseWall(crate::walls::WallRule),
+
     /// The caster and its target (or with `companion`, its companion:
     /// the ability's `relay` unit, ADR 0111) swap places (ADR 0106).
     Swap {
@@ -515,7 +519,9 @@ pub(super) const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
         | SpellEffect::BreakShields
         | SpellEffect::ReduceResource { .. }
         | SpellEffect::Knockback { .. }
-        | SpellEffect::Pull { .. } => true,
+        | SpellEffect::Pull { .. }
+        // A wall stands in everyone's way (ADR 0232).
+        | SpellEffect::RaiseWall(_) => true,
         other => !self_only && matches!(other.polarity(), Some(Polarity::Debuff)),
     }
 }

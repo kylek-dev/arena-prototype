@@ -429,9 +429,11 @@ impl Session {
             // Summons show in the roster (ADR 0110); their rising and
             // their eating are drawn above.
             | WireEvent::Regrown { .. }
-            // Anchors show in their owners' state (ADR 0117), and why one
+            // Anchors, and walls (ADR 0232), show in their owners' state
+            // (ADR 0117), and why one
             // went is left unsaid (ADR 0136).
             | WireEvent::Anchor { .. }
+            | WireEvent::Wall { .. }
             | WireEvent::AreaResolved { .. }
             // Deaths and the auras they clear go to the combat log
             // (ADR 0123).
