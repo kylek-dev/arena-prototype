@@ -246,6 +246,35 @@ export function buffsAndDebuffs(auras: readonly Aura[] | undefined): {
   return { buffs: list.filter((aura) => !aura.debuff), debuffs };
 }
 
+/** What one spell of one caster leaves on a unit, shown as one icon: the
+ * part whose time it shows, and the spell's other parts. */
+export type AuraGroup = { key: string; aura: Aura; also: Aura[] };
+
+/** Whether `a` leads `b` in their icon: the more severe crowd control, then
+ * what lasts until broken, then the one with the longest left. */
+function leads(a: Aura, b: Aura): boolean {
+  if (severity(a) !== severity(b)) return severity(a) < severity(b);
+  if (!!a.untimed !== !!b.untimed) return !!a.untimed;
+  return a.remainingTicks > b.remainingTicks;
+}
+
+/** One group a spell and caster, buffs apart from debuffs, each where its
+ * first aura stood: a spell that does three things is one icon, never the
+ * same icon three times. */
+export function auraGroups(auras: readonly Aura[]): AuraGroup[] {
+  const groups = new Map<string, AuraGroup>();
+  for (const aura of auras) {
+    const key = `${aura.spell}:${aura.caster ?? "-"}:${aura.debuff ? "debuff" : "buff"}`;
+    const group = groups.get(key);
+    if (!group) groups.set(key, { key, aura, also: [] });
+    else if (leads(aura, group.aura)) {
+      group.also.unshift(group.aura);
+      group.aura = aura;
+    } else group.also.push(aura);
+  }
+  return [...groups.values()];
+}
+
 /** The crowd control to highlight on a unit's portrait and in the alert:
  * the most severe, and of those the one with the longest left. */
 export function priorityControl(auras: readonly Aura[] | undefined): Aura | null {

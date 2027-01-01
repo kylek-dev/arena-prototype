@@ -3,7 +3,7 @@ import { SPELLS } from "../../domain/abilities/catalog";
 import { ownKit } from "../../domain/classes";
 import {
   type Aura,
-  auraKey,
+  auraGroups,
   auraSeconds,
   auraSpent,
   controlLabel,
@@ -53,8 +53,26 @@ function timeLeft(seconds: number) {
   return text.endsWith("m") ? text : `${text} s`;
 }
 
+/** What a spell does to the unit, all its parts in one line: each thing
+ * once, with its own time where that is not the icon's. "Active" says
+ * nothing beside another effect, so it stands only alone. */
+export function auraEffects(aura: Aura, also: readonly Aura[], tickRate: number): string {
+  if (!also.length) return auraEffectLabel(aura);
+  const shown = timeLeft(auraSeconds(aura, tickRate));
+  const words = [aura, ...also].map((part) => {
+    const label = auraEffectLabel(part);
+    const left = timeLeft(auraSeconds(part, tickRate));
+    const same = part === aura || label === "Active" || (!aura.untimed && left === shown);
+    return same || part.untimed ? label : `${label} (${left})`;
+  });
+  const telling = [...new Set(words)].filter((word) => word !== "Active");
+  return telling.length ? telling.join(", ") : "Active";
+}
+
 type AuraIconProps = {
   aura: Aura;
+  /** The same spell's other parts, told in the tooltip (`auraGroups`). */
+  also?: readonly Aura[];
   tickRate: number;
   showTime?: boolean;
   /** Off for layout samples: the editor shows no tooltips. */
@@ -64,6 +82,8 @@ type AuraIconProps = {
   /** A right-click cancels it (the player's own buffs, ADR 0146). */
   onCancel?: (aura: Aura) => void;
 };
+
+const NO_PARTS: readonly Aura[] = [];
 
 /** Whether an icon would look, read and act the same for both (ADR 0204):
  * a state arrives many times a second, and an aura with 15 s left shows
@@ -79,6 +99,8 @@ export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
     was.caster === is.caster &&
     was.amount === is.amount &&
     was.untimed === is.untimed &&
+    auraEffects(was, a.also ?? NO_PARTS, a.tickRate) ===
+      auraEffects(is, b.also ?? NO_PARTS, b.tickRate) &&
     auraSpent(was) === auraSpent(is) &&
     formatAuraTime(auraSeconds(was, a.tickRate)) === formatAuraTime(auraSeconds(is, b.tickRate)) &&
     before.label === after.label &&
@@ -91,7 +113,8 @@ export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
 }
 
 /**
- * One buff or debuff (ADR 0064): the spell's icon (or symbol) in a square
+ * One spell's buff or debuff (ADR 0064), however many things it does: the
+ * spell's icon (or symbol) in a square
  * stone edge lined jade for a buff, ember for a debuff and arcane for crowd
  * control, a shade sweeping down as its time runs out, and the time left
  * under it (never over the icon). With the dispel colours option (ADR
@@ -102,6 +125,7 @@ export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
  */
 export const AuraIcon = memo(function AuraIcon({
   aura,
+  also = NO_PARTS,
   tickRate,
   showTime = true,
   tooltip = true,
@@ -110,7 +134,7 @@ export const AuraIcon = memo(function AuraIcon({
 }: AuraIconProps) {
   const meta = SPELLS[aura.spell];
   const seconds = auraSeconds(aura, tickRate);
-  const effect = auraEffectLabel(aura);
+  const effect = auraEffects(aura, also, tickRate);
   // A link lasting until broken (ADR 0113) shows no clock and no sweep.
   const untimed = aura.untimed === true;
   const left = untimed ? "Until broken" : timeLeft(seconds);
@@ -131,7 +155,8 @@ export const AuraIcon = memo(function AuraIcon({
         onCancel
           ? (event) => {
               event.preventDefault();
-              onCancel(aura);
+              // A link stays, and asks for nothing: another part goes.
+              onCancel(also.find((part) => aura.kind === "link" && part.kind !== "link") ?? aura);
             }
           : undefined
       }
@@ -176,6 +201,12 @@ export const AuraIcon = memo(function AuraIcon({
   );
 }, sameIcon);
 
+/** The part that says how a spell's icon is dispelled: one that can be, if
+ * any, or the healer would pass over it. */
+function dispelPart(aura: Aura, also: readonly Aura[]): Aura {
+  return [aura, ...also].find((part) => part.dispel && part.dispel !== "None") ?? aura;
+}
+
 /** A row of buffs or debuffs, wrapping after `perRow` icons; `align` end
  * grows them from the right. `hostile`: the unit is an enemy, so its buffs
  * say whether the player can purge them (ADR 0105). */
@@ -215,14 +246,15 @@ export function AuraRow({
       role="group"
       aria-label={label}
     >
-      {auras.map((aura) => (
+      {auraGroups(auras).map(({ key, aura, also }) => (
         <AuraIcon
-          key={auraKey(aura)}
+          key={key}
           aura={aura}
+          also={also}
           tickRate={tickRate}
           showTime={showTime}
           tooltip={tooltips}
-          dispel={dispelView(aura, { colours, hostile, purges })}
+          dispel={dispelView(dispelPart(aura, also), { colours, hostile, purges })}
           onCancel={onCancel && !SPELLS[aura.spell]?.noCancel ? onCancel : undefined}
         />
       ))}
