@@ -26,8 +26,10 @@ use crate::spells::{DamageCategory, MAX_RESOURCES, SpellEffect, SpellId, SummonI
 pub struct ProcRule {
     pub on: ProcTrigger,
     pub to: ProcRecipient,
-    /// `LowestHealthAlly`'s reach, millimetres.
+    /// `LowestHealthAlly`'s and `OnAllyLow`'s reach, millimetres.
     pub range_mm: u32,
+    /// `OnAllyLow`'s share of health, percent.
+    pub below_percent: u32,
     /// Only events of these spells; empty is any.
     pub abilities: Vec<SpellId>,
     /// Only blows of a spell dealing this category (a swing's are its

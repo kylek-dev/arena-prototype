@@ -107,3 +107,11 @@ effects = [{ type = "Levels", duration_ms = 20_000, max = 3, per_level = 5, dama
 ```
 
 **For the page.** The aura's `amount` in the snapshot is the counter's points (`per_level` a level), and a delayed curse's is the damage it has counted. Both already cross the wire; the client hands the page an aura's amount only for shields (`publish/units.rs`), so showing them needs that opened, not a new message.
+
+### When an ally is in danger
+
+The proc trigger `OnAllyLow` (`below_percent`, `range_mm`) fires for its bearer when an ally that near falls below that share of its health and lives. One already below does not fire it by being struck again or by walking into range. `cooldown_ms` is the proc's own wait; a fall during the wait is not made up for.
+
+```toml
+effects = [{ type = "Proc", on = "OnAllyLow", below_percent = 35, range_mm = 20_000, cooldown_ms = 20_000, effects = [{ type = "ApplyAura", ability = "white_heat", effect = 0 }] }]
+```

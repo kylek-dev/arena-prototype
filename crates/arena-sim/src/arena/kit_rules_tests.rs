@@ -877,3 +877,60 @@ fn counters_end_with_their_bearer_and_wait_for_no_one_dead() {
     idle(&mut arena, 2);
     assert!(arena.fighters[0].auras.is_empty());
 }
+
+// When an ally is in danger.
+
+#[test]
+fn an_ally_falling_low_near_the_bearer_fires_its_proc_once_in_its_wait() {
+    let mut arena = arena_of(3);
+    let percent = |arena: &mut Arena, unit: usize, percent: u32, over: u32| {
+        arena.fighters[unit].health = arena.fighters[unit].max_health() * percent / 100 + over;
+    };
+    cast(&mut arena, 0, "test_lookout", 0);
+    // From 35% and a little to below it; the watcher's own fall is not an
+    // ally's, nor is an enemy's.
+    for unit in 0..3 {
+        percent(&mut arena, unit, 35, 500);
+    }
+    cast(&mut arena, 1, "test_cut", 0);
+    cast(&mut arena, 2, "test_cut", 1);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 0);
+    cast(&mut arena, 1, "test_cut", 2);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 7);
+    replays(&arena, 60);
+    // Struck again below it, and another ally within the wait: nothing.
+    percent(&mut arena, 4, 35, 500);
+    cast(&mut arena, 1, "test_cut", 2);
+    cast(&mut arena, 1, "test_cut", 4);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 7);
+    // After the wait, but out of reach, or killed outright: nothing.
+    idle(&mut arena, ticks(20_000));
+    set(&mut arena, 0, Resource::Momentum, 0);
+    let near = arena.fighters[2].position;
+    arena.fighters[2].position.x -= 15_000;
+    percent(&mut arena, 2, 35, 500);
+    cast(&mut arena, 1, "test_cut", 2);
+    arena.fighters[2].position = near;
+    percent(&mut arena, 4, 35, 0);
+    arena.fighters[4].health = 900;
+    cast(&mut arena, 1, "test_cut", 4);
+    assert_eq!(arena.fighters[4].health, 0);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 0);
+    // And once more in reach.
+    percent(&mut arena, 2, 35, 500);
+    cast(&mut arena, 1, "test_cut", 2);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 7);
+}
+
+#[test]
+fn a_proc_for_a_low_ally_may_help_that_ally() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_lookout", 0);
+    arena.fighters[2].health = arena.fighters[2].max_health() / 5 + 500;
+    cast(&mut arena, 1, "test_cut", 2);
+    assert!(aura(&arena, 2, "test_lookout", 0).is_some());
+    assert!(
+        aura(&arena, 1, "test_lookout", 0).is_none(),
+        "nothing for who struck it"
+    );
+}

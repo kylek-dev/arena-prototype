@@ -3462,3 +3462,23 @@ cast_while_moving = true
 school = "Umbral"
 dispel = "None"
 effects = [{ type = "Shield", amount = 1_000, duration_ms = 10_000 }]
+
+# White Heat's second way (ADR 0231): an ally near falls below 35% of its
+# health, at most once every 20 s.
+[[abilities]]
+id = "test_lookout"
+name = "Test Lookout"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 35, range_mm = 10_000, cooldown_ms = 20_000, effects = [{ type = "GainResource", resource = "Momentum", amount = 7 }] },
+  { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 20, range_mm = 10_000, to = "Other", effects = [{ type = "DamageTaken", percent = -10, duration_ms = 5_000 }] },
+]

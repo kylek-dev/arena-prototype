@@ -1502,6 +1502,7 @@ pub(super) fn validate_proc(
         on,
         to,
         range_mm,
+        below_percent,
         ref abilities,
         category,
         ref units,
@@ -1549,13 +1550,21 @@ pub(super) fn validate_proc(
         to,
         ProcRecipient::LowestHealthAlly | ProcRecipient::LowestHealthAllyNotSelf
     );
-    if (lowest || companion_teleport) != range_mm.is_some() {
+    if (lowest || companion_teleport || on == T::OnAllyLow) != range_mm.is_some() {
         errors.push(format!(
-            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or `\"LowestHealthAllyNotSelf\"` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
+            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or `\"LowestHealthAllyNotSelf\"`, `OnAllyLow` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
         ));
     }
     if range_mm == Some(0) {
         errors.push(format!("{at}: `range_mm` must be above 0"));
+    }
+    if (on == T::OnAllyLow) != below_percent.is_some() {
+        errors.push(format!(
+            "{at}: `below_percent` goes with `OnAllyLow`, which needs it"
+        ));
+    }
+    if let Some(percent) = below_percent {
+        check_range(percent, 1, 100, at, "below_percent", errors);
     }
     if on == T::OnExpire {
         if duration_ms.is_none() {
@@ -1589,7 +1598,7 @@ pub(super) fn validate_proc(
             "{at}: `category` and `direct` are for `OnHitTaken`, `OnDamageDealt` and `OnPetHit`"
         ));
     }
-    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire | T::OnBeat) {
+    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire | T::OnBeat | T::OnAllyLow) {
         errors.push(format!("{at}: `abilities` does not filter `{on:?}`"));
     }
     if while_aura.is_some() && while_aura == unless_aura {
@@ -1600,7 +1609,7 @@ pub(super) fn validate_proc(
     // Who the effects reach: the bearer is a friend (a proc is a buff),
     // the other unit an enemy (for `OnExpire` the bearer).
     let side = match to {
-        ProcRecipient::Other if on != T::OnExpire => Side::Enemies,
+        ProcRecipient::Other if !matches!(on, T::OnExpire | T::OnAllyLow) => Side::Enemies,
         _ => Side::Allies,
     };
     for (index, effect) in effects.iter().enumerate() {

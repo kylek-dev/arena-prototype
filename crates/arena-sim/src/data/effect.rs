@@ -648,6 +648,10 @@ pub enum EffectData {
         /// bearer.
         #[serde(default)]
         range_mm: Option<u32>,
+        /// `OnAllyLow` only: the share of health the ally falls below
+        /// (`range_mm` is then how near it stands).
+        #[serde(default)]
+        below_percent: Option<u32>,
         #[serde(default)]
         abilities: Vec<String>,
         #[serde(default)]
@@ -836,6 +840,10 @@ pub enum ProcTrigger {
     /// the match's or hub world's ticks, whatever the bearer did; the
     /// other unit is the bearer.
     OnBeat,
+    /// An ally (a player's fighter, not the bearer) within `range_mm`
+    /// falling below `below_percent` of its health by this tick's damage
+    /// and living (ADR 0231); the other unit is that ally.
+    OnAllyLow,
 }
 
 /// Who a `Proc`'s effects reach (ADR 0114).

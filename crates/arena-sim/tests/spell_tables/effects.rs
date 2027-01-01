@@ -610,6 +610,7 @@ fn effect_fields(effect: &EffectData) -> String {
             on,
             to,
             range_mm,
+            below_percent,
             ref abilities,
             category,
             ref units,
@@ -632,6 +633,9 @@ fn effect_fields(effect: &EffectData) -> String {
             }
             if let Some(range) = range_mm {
                 let _ = write!(out, ", rangeMm: {range}");
+            }
+            if let Some(percent) = below_percent {
+                let _ = write!(out, ", belowPercent: {percent}");
             }
             if !abilities.is_empty() {
                 let _ = write!(out, ", abilities: {}", keys(abilities));

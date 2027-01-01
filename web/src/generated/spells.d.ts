@@ -376,6 +376,7 @@ export type SpellKey =
   | "test_cut"
   | "test_stoke"
   | "test_scute"
+  | "test_lookout"
   | "break_free";
 
 export type DamageCategory =
@@ -632,11 +633,14 @@ export type SpellEffectData = (
         | "OnInterrupt"
         | "OnPetHit"
         | "OnExpire"
-        | "OnBeat";
+        | "OnBeat"
+        | "OnAllyLow";
       readonly durationMs?: number;
       /** Who its effects reach (absent: its bearer). */
       readonly to?: "Other" | "LowestHealthAlly" | "LowestHealthAllyNotSelf";
       readonly rangeMm?: number;
+      /** `OnAllyLow`: the share of health the ally falls below. */
+      readonly belowPercent?: number;
       readonly abilities?: readonly SpellKey[];
       readonly category?: DamageCategory;
       readonly units?: readonly string[];

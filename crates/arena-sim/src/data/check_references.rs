@@ -191,9 +191,12 @@ pub(super) fn validate_references(
                 // the event's other unit, a renewal's its caster.
                 .chain(ability.leaves().into_iter().flat_map(|effect| {
                     let (fired, enemies): (&[EffectData], bool) = match effect {
-                        EffectData::Proc { effects, to, .. } => {
-                            (effects, *to == ProcRecipient::Other)
-                        }
+                        EffectData::Proc {
+                            effects, to, on, ..
+                        } => (
+                            effects,
+                            *to == ProcRecipient::Other && *on != ProcTrigger::OnAllyLow,
+                        ),
                         _ => (&[], false),
                     };
                     fired.iter().map(move |effect| (effect, enemies))

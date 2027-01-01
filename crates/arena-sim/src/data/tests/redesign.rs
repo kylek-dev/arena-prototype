@@ -304,3 +304,35 @@ fn counters_load_and_bad_ones_are_rejected() {
     );
     assert_error(&errors, &["`Souls` is not a resource of class"]);
 }
+
+#[test]
+fn procs_for_low_allies_load_and_bad_ones_are_rejected() {
+    let proc = |rule: &str, to: &str, effect: &str| {
+        self_ability(
+            &format!(
+                r#"[{{ type = "Proc", duration_ms = 9_000, on = "OnAllyLow", {rule}{to}, effects = [{effect}] }}]"#
+            ),
+            "",
+        )
+    };
+    let gain = r#"{ type = "GainResource", resource = "Mana", amount = 1 }"#;
+    let both = "below_percent = 35, range_mm = 9_000";
+    with_ability(&proc(both, "", gain)).expect("the trigger loads");
+    refused(
+        &proc("range_mm = 9_000", "", gain),
+        "`below_percent` goes with `OnAllyLow`",
+    );
+    refused(
+        &proc("below_percent = 35", "", gain),
+        "`range_mm` goes with",
+    );
+    // The other unit is a friend: nothing harmful.
+    refused(
+        &proc(
+            both,
+            r#", to = "Other""#,
+            r#"{ type = "DamageTaken", percent = 10, duration_ms = 5_000 }"#,
+        ),
+        "immunity_probe",
+    );
+}
