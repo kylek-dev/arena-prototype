@@ -319,6 +319,14 @@ pub fn holds(
         Condition::TargetLacksAura { spell, own } => {
             target(&|them| !own_aura(them, *spell, own.then_some(view.actor)))
         }
+        Condition::TargetAuraEnding { spell, ticks } => target(&|them| {
+            them.auras
+                .iter()
+                .filter(|aura| aura.spell == *spell && aura.caster == view.actor)
+                .map(|aura| aura.remaining_ticks)
+                .max()
+                .is_some_and(|left| left <= *ticks)
+        }),
         Condition::TargetControlled(control) => target(&|them| them.auras.controls().has(*control)),
         Condition::TargetLostControl => target(&|them| them.auras.controls().lost_control()),
         Condition::TargetFree => target(&|them| !them.auras.controls().lost_control()),
@@ -336,18 +344,6 @@ pub fn holds(
         Condition::TargetPurgeable => {
             ability.is_some_and(|ability| target(&|them| purgeable(them, ability)))
         }
-        Condition::TargetRenewable => ability.is_some_and(|ability| {
-            let renew = ability.spell().renew.as_ref();
-            renew.is_some_and(|renew| {
-                target(&|them| {
-                    them.auras.iter().any(|aura| {
-                        aura.spell == ability
-                            && aura.caster == view.actor
-                            && aura.remaining_ticks <= renew.within_ticks
-                    })
-                })
-            })
-        }),
         Condition::TargetNotImmune => {
             ability.is_some_and(|ability| target(&|them| !immune_to(them, ability)))
         }

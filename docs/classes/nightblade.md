@@ -575,9 +575,9 @@ is what plays.
   received is reduced by 30%. Twinfang Cut refreshes it if it is there;
   Hollow Rend applies or refreshes it (the same Gloomscar, never a second
   one, the user's decision 2026-12-13).
-  A healing reduction, so it cannot be dispelled (template "Dispels").
+  It cannot be dispelled.
   School: Umbral.
-- **Dispel:** None (a healing reduction, template "Dispels").
+- **Dispel:** None.
 - **Use:** keep it on the kill target; refresh it for free with the
   builder.
 - **Icon brief:** a dark violet scar across a pale hand, a green healing

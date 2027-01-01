@@ -68,7 +68,7 @@ describe("low alerts", () => {
   });
 });
 
-it("only a pool the class spends down alerts when low: Energy does, an empty Momentum or Zeal does not", () => {
+it("only a pool the class spends down alerts when low: Energy does, an empty Momentum or Heat does not", () => {
   const at = (classId: string, id: string, resource: number) => ({
     health: 100,
     maxHealth: 100,
@@ -82,7 +82,7 @@ it("only a pool the class spends down alerts when low: Energy does, an empty Mom
   expect(isLowResource(at("plaguedoctor", "Mana", 0), on)).toBe(true);
   for (const [classId, id] of [
     ["gladiator", "Momentum"],
-    ["sunwarden", "Zeal"],
+    ["sunwarden", "Heat"],
     ["riftcaller", "Flux"],
     ["necromancer", "Souls"],
     ["bloodbinder", "Blood"],

@@ -186,7 +186,7 @@ fail without one).
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
-| `TargetRenewable` | | The target bears the bot's own aura of the rule's ability, in the last moments in which casting it again renews it (the ability's `renew`: Soulwither's last 3 seconds); the rule's ability must have a `renew`. |
+| `TargetAuraEnding` | `ability`, `within_ms` | The target bears the bot's own aura of it and the longest has at most this left: time to renew it ([ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md)). |
 | `TargetNotImmune` | | None of what the rule's ability does to its target is refused by the target's immunities, read from that ability's data: its damage (all damage, or one of its categories), the debuffs it leaves (crowd control, roots and slows, every harmful effect) and its knockbacks, pulls and teleports. Keeps a slow-keeping rule (`TargetLacksAura` of its own slow) from firing into an immunity to slows every global cooldown. The rule's ability must deal damage, leave a debuff or move its target. |
 | `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (a Ghoul beside the target). |
 | `AnchorsAtLeast` / `AnchorsBelow` | `anchor`, `count` (1 to the anchor's cap with every raise) | The bot holds at least / fewer than that many idle anchors of `anchor`, a kind of its own class's `[[anchors]]` (the Riftcaller's Tears); a flaring one (Seam Collapse's) is spent and does not count. |
@@ -280,34 +280,19 @@ builder, and on an enemy summon in reach.
 
 ## The Sunwarden
 
-`assets/data/bots/sunwarden.toml`, from its gameplay loop and guide; its
-proof opponent is the Nightblade (a melee diver with casts to stop and a
-cleansable wound). Break Free; Chainbite on any cast past 467 ms. Slagskin
-below 60% in combat, or below 85% while the target bears its burst
-(Moonless Hour, Roar of the Stands or Molten Vigil) within 8 m; Tempered
-Hide below 85% in combat with an enemy within 8 m and no Slagskin; Kiln
-Flash with two enemies within 6 m, or one below 70%, or one below 85% with
-Slagskin spent; Ember Mend below 50%, below 85% behind its own Kiln Flash,
-or on an ally below 50%. Rescue Chain on an ally below 60% beyond 5 m, or a
-controlled one below 80% beyond 4 m; Hearthring at an ally below 60%, or at
-its own feet below 80% in combat; Burn Clean on itself or an ally bearing
-what Burn Clean takes; Chainvault to an ally below 50% beyond 8 m;
-Shackle Wrap on a target in hammer reach while below 80% in combat; Kindled
-Stride when snared with the target out of hammer reach; Chain Haul a
-target out of hammer reach while Chainvault cools; then a hold while its Kiln Flash
-holds the target (any damage breaks it). Chainvault onto a
-target out of hammer reach; Chain Haul one beyond hammer reach once
-the vault cools, or one just out of reach while Chainsweep is ready (the
-root sets up its larger Zeal); Hobbling Chain on an unslowed target while Chainsweep is ready, or out of reach; Scour
-from range with 20 Zeal. Sundown in its window; Molten Vigil once the target
-is below 70% within reach, Anvilfall inside it on a free target, on a cast
-while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
-into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
-Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
-(White Heat holds after the spend); Scour from 55; Chainsweep on a snared
-target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
-builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
-meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.
+`assets/data/bots/sunwarden.toml`, for the kit of
+[ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md); its proof opponent
+is the Nightblade (a melee diver with a cleansable wound). Break Free;
+Slagskin below 60% in combat. Unshackle a snared ally, or itself when snared
+and out of hammer reach; Sun Tithe an ally below 65% or itself below 50%; Burn
+Clean on itself or an ally bearing what it takes. Sundown in its window; Molten
+Vigil from 80 Heat on a target below 80% in reach; Anvilfall in the Vigil, on a
+cast while below 70%, or from above 80 Heat on a target below 50%, always at
+the stun's full length. Above 80 Heat it vents: Sun Tithe on an ally below 95%
+or itself, else Unshackle. Slagburn on a target without it, and again in its
+last 3 s. On a brand: Chainsweep with two enemies in reach, Crucible Blow while
+Thrown Hammer cools, else Thrown Hammer. Searbrand when it opens, Crucible
+Blow, Chainsweep; out of reach Long Shadow and Thrown Hammer; Anvil Blow.
 
 ## The Necromancer
 
@@ -316,19 +301,19 @@ redesign, ADR 0231); its proof opponent is the Sunwarden. Break Free. The
 big moment: Sealed Phylactery below 40%, or with Knell on the target and the
 Ghoul ready; Unleash the Starved into Knell with two Souls; Inflict Dread on
 the other enemy while sealed, or on a near enemy it slowed below 65% with
-the Choir spent. Defense: Choir of the Unburied below 70% with an enemy
-around it, or with two; Wall of Flesh below 65% or on an ally below 55%;
-Ashen Flight below 60% with an enemy within 5 m and the Choir spent; Ossuary
-at the feet of a target beyond 8 m, below 55%. The stance: Boneplate below
-35%, Coldstare above 70%, each with three Souls. Kept up: Soulwither on the
-target, then the other enemy, put on and renewed in its last 3 seconds
-(`TargetRenewable`); Rend the Ward on any enemy with a buff it takes; Burden
-below 70% on a free target within 12 m. Then Knell on the cursed target;
-Requiem Spike with both curses up, or while Knell cools; Restless Soul on
-Reap or Burden when hurt, else on Pallid Bolt; Gravemire; Soul Spike into
-Knell or the Ghoul's target, from 5 Souls, or to keep the wound on; Reap
-below 75%; Marrow Shards into Knell or with all three back; Pallid Bolt as
-the filler.
+the Choir spent, never where less than half the fear would last. Defense:
+Choir of the Unburied below 70% with an enemy around it, or with two; Wall
+of Flesh below 65% or on an ally below 55%; Ashen Flight below 60% with an
+enemy within 5 m and the Choir spent; Ossuary at the feet of a target beyond
+8 m, below 55%. The stance: Boneplate below 35%, Coldstare above 70%, each
+with three Souls. Kept up: Soulwither on the target, then the other enemy,
+put on and renewed in its last 3 seconds (`TargetAuraEnding`); Rend the Ward
+on any enemy with a buff it takes; Burden below 70% on a free target within
+12 m. Then Knell on the cursed target; Requiem Spike with both curses up, or
+while Knell cools; Restless Soul on Reap or Burden when hurt, else on Pallid
+Bolt; a Marrow Shard with all three back; Gravemire; Soul Spike into Knell
+or the Ghoul's target, from 5 Souls, or to keep the wound on; Reap below
+75%; the other Marrow Shards into Knell; Pallid Bolt as the filler.
 
 ## The PlagueDoctor
 

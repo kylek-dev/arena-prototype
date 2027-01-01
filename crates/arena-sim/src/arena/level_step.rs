@@ -4,16 +4,20 @@ use super::*;
 use crate::levels::{Gain, LossEvent};
 use crate::procs::{Entry, Mark};
 
+/// A tick's finished casts, and each that took some of a resource.
+type Casts<'a> = (&'a [(usize, SpellId)], &'a [(usize, SpellId, Resource)]);
+
 impl Arena {
     /// Raises and lowers each fighter's counters (its class's `Levels`
     /// passives) by what the tick did, once its auras ran out and its
     /// resources moved: losses first, then gains, each in data order. A
     /// gain starts the counter's time over; a counter without points is
-    /// gone.
+    /// gone. `completed` are the tick's finished casts, `vented` those that
+    /// took some of a resource: a free cast vents nothing.
     pub(super) fn count_levels(
         &mut self,
         pre_combat: &[Combatant],
-        completed: &[(usize, SpellId)],
+        (completed, vented): Casts,
         events: &mut Vec<ArenaEvent>,
     ) {
         for unit in 0..self.fighters.len() {
@@ -25,7 +29,7 @@ impl Arena {
                 continue;
             }
             for &spell in &kit.levels {
-                self.count_level(unit, spell, pre_combat, completed, events);
+                self.count_level(unit, spell, pre_combat, (completed, vented), events);
             }
         }
     }
@@ -35,7 +39,7 @@ impl Arena {
         unit: usize,
         spell: SpellId,
         pre_combat: &[Combatant],
-        completed: &[(usize, SpellId)],
+        (completed, vented): Casts,
         events: &mut Vec<ArenaEvent>,
     ) {
         let (Some(rules), Some(spec)) = (
@@ -150,7 +154,9 @@ impl Arena {
                     abilities,
                 } => {
                     if let Some(at) = clock
-                        && used(abilities) > 0
+                        && vented.iter().any(|&(actor, of, took)| {
+                            actor == unit && took == *resource && abilities.contains(&of)
+                        })
                     {
                         ledger.entries.remove(at);
                         points = points.saturating_add(rules.per_level);

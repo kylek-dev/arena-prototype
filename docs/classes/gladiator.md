@@ -413,7 +413,7 @@ what plays.
 - **Area:** single target
 - **Effects:** 4% Physical damage; debuff for 10 s: healing received
   reduced by 35%.
-- **Dispel:** None (physical, and healing reduction is never dispellable).
+- **Dispel:** None (physical).
 - **Use:** keep it on the kill target before and during every burst
   window.
 - **Icon brief:** the serrated back edge of a greatsword dragged across

@@ -877,4 +877,4 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // abilities' indices.
 // The Necromancer's redesigned kit (data only; the byte layout unchanged)
 // has fewer abilities, which moved the spell indices after it.
-const GOLDEN_STATE_HASH: u64 = 11_592_566_405_545_353_474;
+const GOLDEN_STATE_HASH: u64 = 9_901_448_255_291_457_446;

@@ -265,11 +265,14 @@ fn bad_shields_and_modifiers_are_rejected() {
             "{ type = \"RefreshAura\", ability = \"pulse\" }",
             &["ability `breaker`", "names `pulse`, which leaves no aura"],
         ),
-        // A shield cannot be conditional.
+        // A shield that gives something as it goes cannot be conditional.
         (
             "effects = [\n  { type = \"HealingTaken\"",
-            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000 }] },\n  { type = \"HealingTaken\"",
-            &["ability `hide`", "a `Shield` cannot be conditional"],
+            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000, on_depleted = { to = \"Bearer\", effects = [{ type = \"Heal\", amount = 5 }] } }] },\n  { type = \"HealingTaken\"",
+            &[
+                "ability `hide`",
+                "a `Shield` with `on_depleted` or `on_removed` cannot be conditional",
+            ],
         ),
     ];
     for &(from, to, parts) in cases {
@@ -537,8 +540,8 @@ fn dispels_read_and_are_checked() {
             .expect_err("an unknown type"),
         &["unknown variant `Disease`"],
     );
-    // A transfer may move healing reduction (Shoulder the Wound); a plain
-    // cleanse may not, any type or not.
+    // A transfer may name healing reductions (Shoulder the Wound); a plain
+    // cleanse takes them by type and may not.
     let shoulder = r#"[{ type = "Cleanse", types = ["Magic"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]"#;
     let data = with_ability(&area_ability("FriendlyNotSelf", 0, shoulder, "")).unwrap();
     let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
@@ -549,7 +552,7 @@ fn dispels_read_and_are_checked() {
     let cases: [(&str, &str); 14] = [
         (
             r#"[{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_healing_reduction = true }]"#,
-            "`include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled",
+            "`include_healing_reduction` is only for a transfer (`transfer_percent`): a cleanse takes a healing reduction by its type",
         ),
         (
             r#"[{ type = "Cleanse" }]"#,
@@ -640,7 +643,7 @@ fn dispels_read_and_are_checked() {
         assert_error(&errors, &["area_probe", error]);
     }
     // Physical and martial effects are `None` or `Bleed`; a healing
-    // reduction is `None`, on the effect when the ability says otherwise.
+    // reduction takes its ability's type or its own, like any effect.
     let blow = r#"[{ type = "Damage", amount = 100, categories = ["Physical"] }, { type = "MovementSpeed", percent = -30, duration_ms = 2_000 }]"#;
     let martial = "a physical or martial ability's effects are never dispellable: `dispel` is `None` or `Bleed`, not `Magic`";
     assert_error(
@@ -671,13 +674,16 @@ fn dispels_read_and_are_checked() {
         &["`area_probe` leaf 2", "not `Poison`"],
     );
     let cut = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000 }]"#;
-    assert_error(
-        &with_ability(&area_ability("Enemy", 0, cut, "")).expect_err("a Magic healing reduction"),
-        &[
-            "`area_probe` leaf 1",
-            "a healing reduction is never dispellable",
-        ],
-    );
+    let typed = |effects: &str, ability: &str| {
+        let text = area_ability("Enemy", 0, effects, "").replace("\"Magic\"", ability);
+        let data: &'static CombatData = Box::leak(Box::new(with_ability(&text).unwrap()));
+        ArenaKit::from_data(data)
+            .spells
+            .last()
+            .unwrap()
+            .dispel_of(0)
+    };
+    assert_eq!(typed(cut, "\"Magic\""), Some(DispelType::Magic));
     let marked = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "None" }, { type = "DamageOverTime", amount = 300, duration_ms = 4_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]"#;
     let data: &'static CombatData = Box::leak(Box::new(
         with_ability(&area_ability("Enemy", 0, marked, "")).unwrap(),
@@ -689,11 +695,7 @@ fn dispels_read_and_are_checked() {
     );
     let own_cut =
         r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "Curse" }]"#;
-    assert_error(
-        &with_ability(&area_ability("Enemy", 0, own_cut, "").replace("\"Magic\"", "\"None\""))
-            .expect_err("a Curse healing reduction"),
-        &["`area_probe` leaf 1", "not `Curse`"],
-    );
+    assert_eq!(typed(own_cut, "\"None\""), Some(DispelType::Curse));
     // Not in a zone's rules.
     let zone = r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, interval_ms = 1_000, rules = [{ when = "Tick", effects = [{ type = "Cleanse", types = ["Magic"] }] }] } }"#;
     let errors =

@@ -45,6 +45,10 @@ pub enum Condition {
         spell: SpellId,
         own: bool,
     },
+    TargetAuraEnding {
+        spell: SpellId,
+        ticks: u32,
+    },
     TargetControlled(Control),
     TargetLostControl,
     TargetFree,
@@ -53,7 +57,6 @@ pub enum Condition {
     Afflicted,
     TargetAfflicted,
     TargetPurgeable,
-    TargetRenewable,
     TargetNotImmune,
     Snared,
     LostControlFor {
@@ -537,6 +540,10 @@ fn resolve_condition(
             spell: known(ability, at, "ability", errors)?,
             own: *own,
         },
+        ConditionData::TargetAuraEnding { ability, within_ms } => Condition::TargetAuraEnding {
+            spell: known(ability, at, "ability", errors)?,
+            ticks: wait(*within_ms, errors),
+        },
         ConditionData::TargetControlled { control } => Condition::TargetControlled(*control),
         ConditionData::TargetLostControl => Condition::TargetLostControl,
         ConditionData::TargetFree => Condition::TargetFree,
@@ -561,14 +568,6 @@ fn resolve_condition(
                 ));
             }
             Condition::TargetPurgeable
-        }
-        ConditionData::TargetRenewable => {
-            if !ability.is_some_and(|ability| ability.spell().renew.is_some()) {
-                errors.push(format!(
-                    "{at}: `TargetRenewable` needs a rule whose ability has a `renew`"
-                ));
-            }
-            Condition::TargetRenewable
         }
         ConditionData::TargetNotImmune => {
             if !ability.is_some_and(refusable) {

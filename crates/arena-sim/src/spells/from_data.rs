@@ -219,6 +219,9 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
         ConditionData::CasterBehind => SpellCondition::CasterBehind,
         ConditionData::Empowered => SpellCondition::Empowered,
         ConditionData::IsCastTarget => SpellCondition::IsCastTarget,
+        ConditionData::CastTargetHasAura { ability } => {
+            SpellCondition::CastTargetHasAura(spell(ability))
+        }
         ConditionData::CasterSummons {
             unit,
             at_least,

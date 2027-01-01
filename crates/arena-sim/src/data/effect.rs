@@ -233,11 +233,11 @@ pub enum EffectData {
     /// type; `include_control = false` leaves it (roots excepted with
     /// `roots_and_slows`). At most `max` (all without); one that cannot
     /// take every match picks at random (seeded, deterministic) unless
-    /// `order = "Newest"` or `"Oldest"`. `on_each` fires once per aura taken;
+    /// `order = "Newest"` or `"Oldest"`. `on_each` fires once per removal;
     /// `transfer_percent` moves what it takes onto the caster with that
     /// percent of its time left (Shoulder the Wound), and with
-    /// `include_healing_reduction` healing reductions too (only on a
-    /// transfer: a healing reduction is never dispelled).
+    /// `include_healing_reduction` healing reductions too, whatever their
+    /// type (only on a transfer: a cleanse takes them by type).
     Cleanse {
         #[serde(default)]
         max: Option<u32>,
@@ -1088,12 +1088,6 @@ impl EffectData {
             | Self::Mark { dispel, .. } => dispel,
             _ => None,
         }
-    }
-
-    /// Whether this effect is a healing reduction (a negative
-    /// `HealingTaken`), which is never dispellable (ADR 0105).
-    pub const fn reduces_healing(&self) -> bool {
-        matches!(*self, Self::HealingTaken { percent, .. } if percent < 0)
     }
 
     /// Whether this effect moves its caster (a charge, leap, dash,

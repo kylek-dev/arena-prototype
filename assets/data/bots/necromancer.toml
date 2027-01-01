@@ -55,6 +55,7 @@ when = [
   { type = "HasAura", ability = "sealed_phylactery" },
   { type = "TargetFree" },
   { type = "TargetNotImmune" },
+  { type = "TargetDrAllows", at_least_percent = 50 },
 ]
 
 [[rules]]
@@ -66,6 +67,7 @@ when = [
   { type = "TargetHasAura", ability = "burden" },
   { type = "TargetFree" },
   { type = "TargetNotImmune" },
+  { type = "TargetDrAllows", at_least_percent = 50 },
 ]
 
 # ---- Defense ------------------------------------------------------------
@@ -143,7 +145,7 @@ when = [{ type = "TargetLacksAura", ability = "soulwither" }]
 
 [[rules]]
 ability = "soulwither"
-when = [{ type = "TargetRenewable" }]
+when = [{ type = "TargetAuraEnding", ability = "soulwither", within_ms = 3_000 }]
 
 [[rules]]
 ability = "soulwither"
@@ -157,7 +159,7 @@ when = [
 ability = "soulwither"
 on = "OtherEnemy"
 when = [
-  { type = "TargetRenewable" },
+  { type = "TargetAuraEnding", ability = "soulwither", within_ms = 3_000 },
   { type = "TargetFree" },
 ]
 
@@ -228,6 +230,11 @@ when = [
 ability = "pallid_bolt"
 when = [{ type = "HasAura", ability = "restless_soul" }]
 
+# A Marrow Shard whenever all three are back: a fourth would be lost.
+[[rules]]
+ability = "marrow_shard"
+when = [{ type = "ChargesAtLeast", count = 3 }]
+
 # Gravemire under the target before the Soul Spikes that reach everyone in
 # it.
 [[rules]]
@@ -261,17 +268,13 @@ when = [
 ability = "reap"
 when = [{ type = "HealthBelow", percent = 75 }]
 
-# Marrow Shards into Knell, and one whenever all three are back.
+# The other Marrow Shards go into Knell.
 [[rules]]
 ability = "marrow_shard"
 when = [
   { type = "TargetHasAura", ability = "soulwither" },
   { type = "TargetHasAura", ability = "knell" },
 ]
-
-[[rules]]
-ability = "marrow_shard"
-when = [{ type = "ChargesAtLeast", count = 3 }]
 
 # Pallid Bolt, the filler (also its attack input).
 [[rules]]

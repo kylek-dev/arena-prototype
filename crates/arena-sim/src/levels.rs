@@ -37,8 +37,9 @@ pub enum Gain {
         abilities: Vec<SpellId>,
         every_ticks: u32,
     },
-    /// A level for completing one of `abilities` within `within_ticks` of
-    /// `resource` rising to `at_least`, once for each rise.
+    /// A level for completing one of `abilities`, which must take some of
+    /// `resource`, within `within_ticks` of it rising to `at_least`, once
+    /// for each rise.
     Vented {
         resource: Resource,
         at_least: u32,

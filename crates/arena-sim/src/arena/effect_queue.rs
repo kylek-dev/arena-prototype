@@ -625,6 +625,10 @@ pub(super) fn queue_effects_on(
                     crate::procs::empowered_through(&caster.auras, spell, before.cast_ticks)
                 } else if matches!(condition, crate::spells::SpellCondition::IsCastTarget) {
                     before.cast_target == Some(target)
+                } else if let crate::spells::SpellCondition::CastTargetHasAura(aura) = condition {
+                    before.cast_target.is_some_and(|named| {
+                        conditions::has_aura(&pre_combat[named].auras, *aura, Some(actor))
+                    })
                 } else {
                     conditions::holds_in(
                         condition,

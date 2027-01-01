@@ -239,11 +239,11 @@ fn crowd_control_follows_its_dispel_type_and_physical_control_stays() {
     assert!(holds(&arena, 0, "test_bash") && holds(&arena, 0, "test_challenge"));
 }
 
-/// A bleed goes only to a cleanse naming Bleed; a healing reduction to no
-/// cleanse, only to a transfer that names it (Shoulder the Wound, decided
-/// 2026-12-12).
+/// A bleed goes only to a cleanse naming Bleed; a healing reduction typed
+/// `None` to no cleanse, only to a transfer that names it (Shoulder the
+/// Wound, decided 2026-12-12).
 #[test]
-fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_only_to_a_transfer() {
+fn a_bleed_goes_only_to_a_cleanse_naming_it_and_a_none_reduction_only_to_a_transfer() {
     let shoulder = SpellId::named("test_shoulder");
     let both_reductions = [
         (2, 0, shoulder, SpellId::named("test_sear")),
@@ -304,7 +304,7 @@ fn a_bleed_goes_only_to_a_cleanse_naming_it_and_healing_reduction_only_to_a_tran
 }
 
 #[test]
-fn a_category_cleanse_takes_all_its_damage_over_time_and_one_root_or_slow() {
+fn a_category_cleanse_takes_all_its_damage_over_time_and_one_spells_root_and_slow() {
     let mut arena = fixture_match(2);
     // Poison, Bleed and Magic damage over time, a root and a slow.
     for spell in ["test_venom", "test_gash", "test_hex", "test_pin"] {
@@ -319,22 +319,20 @@ fn a_category_cleanse_takes_all_its_damage_over_time_and_one_root_or_slow() {
             (2, 0, salts, SpellId::named("test_venom")),
             (2, 0, salts, pin)
         ],
-        "the Poison damage over time, then one of root and slow"
+        "the Poison damage over time, then the root and slow as one"
     );
-    // One of the root and the slow went, drawn from the match's seeded
-    // rolls (the user's decision, 2026-12-12); the other stays.
-    let pin_effects: Vec<u8> = arena.fighters[0]
-        .auras
+    // One spell left both, so its `max` of one takes both (the user's
+    // decision, 2026-12-31), each with its own removal.
+    let ended: Vec<u8> = events
         .iter()
-        .filter(|aura| aura.spell == pin)
-        .map(|aura| aura.effect)
+        .filter_map(|event| match *event {
+            ArenaEvent::AuraRemoved { spell, effect, .. } if spell == pin => Some(effect),
+            _ => None,
+        })
         .collect();
-    assert_eq!(pin_effects.len(), 1);
-    assert!(holds(&arena, 0, "test_gash") && holds(&arena, 0, "test_hex"));
-    // Again: the other goes.
-    let events = cast(&mut arena, 2, "test_salts", 0);
-    assert_eq!(dispelled(&events), [(2, 0, salts, pin)]);
+    assert_eq!(ended, [0, 1]);
     assert!(!holds(&arena, 0, "test_pin"));
+    assert!(holds(&arena, 0, "test_gash") && holds(&arena, 0, "test_hex"));
 }
 
 #[test]

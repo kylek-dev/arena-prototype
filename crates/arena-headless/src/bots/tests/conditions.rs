@@ -47,8 +47,7 @@ fn enemies_within_reads_an_ability_s_reach() {
 }
 
 /// `Afflicted` reads the rule's own cleanse, from its data: Burn Clean
-/// takes a Poison or Shadow damage over time, not a Radiant one (Magic,
-/// another cleanse's) nor a Magic root; a rule whose ability does not
+/// takes a Poison, Shadow or Radiant damage over time, not a Magic root; a rule whose ability does not
 /// cleanse is refused.
 #[test]
 fn afflicted_reads_the_rules_own_cleanse() {
@@ -72,7 +71,7 @@ fn afflicted_reads_the_rules_own_cleanse() {
     for (key, taken) in [
         ("blight", true),
         ("hollow_rend", true),
-        ("slagburn", false),
+        ("slagburn", true),
         ("thornbind", false),
     ] {
         let me = bearing(key);
@@ -262,63 +261,6 @@ fn summon_conditions_count_the_bots_own_living_units() {
     );
 }
 
-/// A renewal's rule reads its own `renew`: only the bot's own aura of the
-/// ability, and only in its last moments. A rule whose ability renews
-/// nothing is refused.
-#[test]
-fn target_renewable_reads_the_rules_own_renewal() {
-    let curse = SpellId::named("soulwither");
-    let window = curse.spell().renew.as_ref().unwrap().within_ticks;
-    let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
-    let check = |caster: usize, remaining_ticks: u32| {
-        let mut enemy = gladiator(0, -10_000);
-        enemy.auras = Auras::from_list(&[Aura {
-            spell: curse,
-            effect: 0,
-            caster,
-            remaining_ticks,
-            amount: 0,
-        }])
-        .unwrap();
-        holds(
-            &Condition::TargetRenewable,
-            &view(&[me.clone(), enemy], Some(1)),
-            Some(curse),
-            Some(1),
-        )
-    };
-    assert!(check(0, window));
-    assert!(!check(0, window + 1), "too early");
-    assert!(!check(2, window), "another's curse");
-    assert!(!holds(
-        &Condition::TargetRenewable,
-        &view(&[me.clone(), gladiator(0, -10_000)], Some(1)),
-        Some(curse),
-        Some(1),
-    ));
-    let rule = |ability: &str| {
-        format!("[[rules]]\nability = \"{ability}\"\nwhen = [{{ type = \"TargetRenewable\" }}]\n")
-    };
-    assert_eq!(
-        necromancer_list(&rule("soulwither"))[0].when,
-        vec![Condition::TargetRenewable]
-    );
-    let errors = with(Source {
-        path: "assets/data/bots/necromancer.toml",
-        text: &format!(
-            "class = \"necromancer\"\nsearch_arrive_mm = 500\n{}",
-            rule("knell")
-        ),
-    })
-    .expect_err("refused");
-    assert!(
-        errors
-            .iter()
-            .any(|error| error.contains("`TargetRenewable` needs a rule whose ability has a")),
-        "{errors:#?}"
-    );
-}
-
 /// Rend the Ward's rule reads its own purge: the target must bear a
 /// buff it takes (a Magic one here, Wall of Flesh); an undispellable buff
 /// (Sealed Phylactery) or none does not count. A rule whose ability
@@ -405,14 +347,14 @@ fn target_not_immune_reads_the_rules_own_ability() {
         "Nature"
     );
     // Moves: an immunity to knockbacks and pulls refuses Broadside's
-    // knockback and Chain Haul's pull; one to roots and slows still
+    // knockback and Test Haul's pull; one to roots and slows still
     // lets Broadside's knockback through.
     enemy.auras = Auras::from_list(&[immune("test_hollow")]).unwrap();
     assert!(
         !check(&[me.clone(), enemy.clone()], "broadside"),
         "knockback"
     );
-    assert!(!check(&[me.clone(), enemy.clone()], "chain_haul"), "pull");
+    assert!(!check(&[me.clone(), enemy.clone()], "test_haul"), "pull");
     assert!(check(&[me.clone(), enemy.clone()], "numbroot_dart"));
     enemy.auras = Auras::from_list(&[immune("quicksilver_tonic")]).unwrap();
     assert!(check(&[me.clone(), enemy.clone()], "broadside"));
@@ -805,4 +747,37 @@ fn no_free_enemy_within_ignores_controlled_and_far_enemies() {
         wildkeeper(1_000, 0),
     ];
     assert!(check(&far));
+}
+
+/// `TargetAuraEnding` (ADR 0231) holds only in the last moments of the
+/// bot's own aura: the longest of them, and never without one.
+#[test]
+fn an_aura_ending_is_the_bots_own_and_the_longest() {
+    let slagburn = SpellId::named("slagburn");
+    let aura = |effect: u8, caster: usize, remaining_ticks: u32| Aura {
+        spell: slagburn,
+        effect,
+        caster,
+        remaining_ticks,
+        amount: 0,
+    };
+    let check = |auras: &[Aura]| {
+        let me = Combatant::of_class(Class::Sunwarden, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Sunwarden, Position { x: 0, z: -2_000 }, 0);
+        enemy.auras = Auras::from_list(auras).unwrap();
+        holds(
+            &Condition::TargetAuraEnding {
+                spell: slagburn,
+                ticks: 90,
+            },
+            &view(&[me, enemy], Some(1)),
+            Some(slagburn),
+            Some(1),
+        )
+    };
+    assert!(!check(&[]), "none at all");
+    assert!(check(&[aura(0, 0, 90)]));
+    assert!(!check(&[aura(0, 0, 91)]));
+    assert!(!check(&[aura(0, 0, 60), aura(1, 0, 200)]), "the longest");
+    assert!(!check(&[aura(0, 1, 60)]), "another's");
 }

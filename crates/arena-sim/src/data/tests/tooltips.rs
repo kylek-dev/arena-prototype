@@ -883,10 +883,7 @@ fn passive_texts_match_the_data() {
         }
     }
     borne.sort();
-    assert_eq!(
-        borne,
-        ["Arterial Surge", "Brimming", "Sun Tithe", "White Heat"]
-    );
+    assert_eq!(borne, ["Arterial Surge", "Brimming"]);
     let effects = |id: &str| -> Vec<PassiveEffectData> {
         Class::ALL
             .into_iter()
@@ -1212,6 +1209,100 @@ fn passive_texts_match_the_data() {
             "{} also reach allies your hound sees within {} m of it.",
             listed(relayed.into_iter().map(|(name, _)| name).collect()),
             reach / 1_000,
+        ),
+    );
+    let of = |id: &str| data.ability(data.spell_id(id).unwrap());
+    let [
+        PassiveEffectData::ResourcePower {
+            every, damage_done, ..
+        },
+        PassiveEffectData::Threshold { at_least, .. },
+    ] = &effects("heat_passive")[..]
+    else {
+        panic!("Heat gives damage, then burns");
+    };
+    let burn = of("overheat")
+        .effects
+        .iter()
+        .find_map(|effect| match effect {
+            EffectData::DamageOverTime {
+                health_percent,
+                non_lethal: true,
+                ..
+            } => Some(*health_percent),
+            _ => None,
+        })
+        .unwrap();
+    expect(
+        "heat_passive",
+        format!(
+            "Every {every} Heat gives you {damage_done}% more damage. Above {} Heat you burn for {burn}% of your health each second. The burn cannot kill you.",
+            at_least - 1
+        ),
+    );
+    let [
+        EffectData::Levels {
+            max,
+            damage_done_percent,
+            shield_percent,
+            gain,
+            lose,
+            ..
+        },
+    ] = &of("tempering").effects[..]
+    else {
+        panic!("Tempering is a counter");
+    };
+    assert_eq!(damage_done_percent, shield_percent);
+    let (
+        [
+            LevelGainData::Vented {
+                at_least,
+                within_ms,
+                ..
+            },
+        ],
+        [
+            LevelLossData::Reached {
+                at_least: cracks,
+                levels,
+                ..
+            },
+        ],
+    ) = (&gain[..], &lose[..])
+    else {
+        panic!("vented and cracked: {gain:?} {lose:?}");
+    };
+    let text = format!(
+        "Go above {} Heat, then vent Heat within {} seconds: you deal {step}% more damage and your shields absorb {step}% more for the rest of the match, up to {max} times. At {cracks} Heat you lose {levels} of them.",
+        at_least - 1,
+        within_ms / 1_000,
+        step = damage_done_percent[0],
+    );
+    expect("tempering_passive", text);
+    let [
+        EffectData::Proc { chance_percent, .. },
+        EffectData::Proc {
+            below_percent,
+            range_mm,
+            cooldown_ms,
+            ..
+        },
+    ] = &of("white_heat_flare").effects[..]
+    else {
+        panic!("White Heat comes two ways");
+    };
+    let [EffectData::ModifyAbilities { duration_ms, .. }] = &of("white_heat").effects[..] else {
+        panic!("White Heat changes abilities");
+    };
+    expect(
+        "white_heat_passive",
+        format!(
+            "Each time Slagburn deals damage, there is a {chance_percent}% chance you gain White Heat for {} seconds. You also gain it when an ally within {} m drops below {}% health, at most once every {} seconds.",
+            duration_ms / 1_000,
+            range_mm.unwrap() / 1_000,
+            below_percent.unwrap(),
+            cooldown_ms.unwrap() / 1_000,
         ),
     );
     assert!(texts.is_empty(), "unchecked: {texts:?}");

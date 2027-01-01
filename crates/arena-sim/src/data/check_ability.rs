@@ -421,7 +421,7 @@ pub(super) fn validate_ability(
                 // The unit the cast names (ADR 0115, amended for Twilight
                 // Reel): an area's main target, on an ability cast at a
                 // unit whose effects act as it lands.
-                ConditionData::IsCastTarget => {
+                ConditionData::IsCastTarget | ConditionData::CastTargetHasAura { .. } => {
                     if matches!(
                         ability.target_type,
                         TargetType::SelfTarget | TargetType::Ground
@@ -429,7 +429,12 @@ pub(super) fn validate_ability(
                         || ability.channel.is_some()
                     {
                         errors.push(format!(
-                            "{at} `condition`: `IsCastTarget` needs an ability cast at a unit, acting as it lands (no telegraph, zone or channel)"
+                            "{at} `condition`: `{}` needs an ability cast at a unit, acting as it lands (no telegraph, zone or channel)",
+                            if matches!(condition, ConditionData::IsCastTarget) {
+                                "IsCastTarget"
+                            } else {
+                                "CastTargetHasAura"
+                            }
                         ));
                     }
                 }
@@ -448,8 +453,13 @@ pub(super) fn validate_ability(
                         EffectData::Interrupt { .. } => errors.push(format!(
                             "{at}: an `Interrupt` cannot be conditional"
                         )),
+                        EffectData::Shield {
+                            on_depleted: None,
+                            on_removed: None,
+                            ..
+                        } => {}
                         EffectData::Shield { .. } => errors.push(format!(
-                            "{at}: a `Shield` cannot be conditional"
+                            "{at}: a `Shield` with `on_depleted` or `on_removed` cannot be conditional"
                         )),
                         EffectData::Immunity { .. }
                         | EffectData::Parry { .. }

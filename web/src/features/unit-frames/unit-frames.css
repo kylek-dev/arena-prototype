@@ -548,8 +548,8 @@
   --bar-color: var(--pal-arcane-4);
   --spark: var(--pal-arcane-5);
 }
-/* Zeal (the Sunwarden) is forge gold: deeper and oranger than Energy. */
-:is(.resource-track, .second-resource-track)[data-resource="Zeal"] {
+/* Heat (the Sunwarden) is forge gold: deeper and oranger than Energy. */
+:is(.resource-track, .second-resource-track)[data-resource="Heat"] {
   --bar-color: var(--pal-gold-3);
   --spark: var(--pal-gold-6);
 }

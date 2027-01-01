@@ -403,7 +403,7 @@ pub(crate) fn on_spread(
 /// A passive ability drawing only its school's default: its auras and
 /// procs draw nothing (a passive's state is no event to show). One that
 /// names a look of its own draws it like any ability (ADR 0127, the
-/// Sunwarden's Sun Tithe and White Heat).
+/// Sunwarden's White Heat).
 pub(super) fn unnamed_passive(registry: &Registry, spell: SpellId) -> bool {
     spell.spell().spell_type == SpellType::Passive && registry.look(spell).fallback
 }

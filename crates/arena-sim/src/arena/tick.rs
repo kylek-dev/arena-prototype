@@ -383,6 +383,8 @@ impl Arena {
         // spell completed this tick (the beat, `NoSpellCompleted` decay and
         // `OnSpellCompleted`), in order.
         let mut paid: Vec<(usize, SpellId, u32)> = Vec::new();
+        // Each cast that took some of a resource from its caster (ADR 0231).
+        let mut vented: Vec<(usize, SpellId, Resource)> = Vec::new();
         // (actor, spell, ticks the cast took: 0 for an instant one).
         let mut completed: Vec<(usize, SpellId, u32)> = Vec::new();
 
@@ -577,7 +579,8 @@ impl Arena {
                     }
                     completed.push((actor, active.spell, active.total_ticks));
                     self.fighters[actor].health = health;
-                    self.fighters[actor].store_resource_map(&resources);
+                    let took = self.fighters[actor].store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, active.spell, of)));
                     self.fighters[actor].active_cast = None;
                     let at_enemy = prepared
                         .target_id
@@ -1180,7 +1183,8 @@ impl Arena {
                     }
                     completed.push((actor, spell, 0));
                     fighter.health = health;
-                    fighter.store_resource_map(&resources);
+                    let took = fighter.store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, spell, of)));
                     fighter.gcd_remaining = combat.gcd_remaining();
                     after_cast(
                         fighter,
@@ -1653,19 +1657,27 @@ impl Arena {
             let taken = rule.pick(&fighter.auras, |index| {
                 rolls.draw(actor, target, spell, leaf, index)
             });
-            fighter.auras.remove_where(|aura| taken.contains(aura));
             for aura in taken {
                 purged.push((actor, spell, leaf, target));
-                strips.push((
-                    target,
-                    ArenaEvent::AuraRemoved {
-                        actor: aura.caster,
+                // What its spell left beside it goes as the same removal.
+                let mut whole = vec![aura];
+                whole.extend(rule.companions(&aura, &fighter.auras));
+                fighter.auras.remove_where(|aura| whole.contains(aura));
+                for aura in whole {
+                    strips.push((
                         target,
-                        spell: aura.spell,
-                        effect: aura.effect,
-                        reason: AuraRemoval::Dispelled,
-                    },
-                ));
+                        ArenaEvent::AuraRemoved {
+                            actor: aura.caster,
+                            target,
+                            spell: aura.spell,
+                            effect: aura.effect,
+                            reason: AuraRemoval::Dispelled,
+                        },
+                    ));
+                    if aura.is_shield() {
+                        fired.push((aura, target, Fired::Removed));
+                    }
+                }
                 strips.push((
                     target,
                     ArenaEvent::Dispelled {
@@ -1676,9 +1688,6 @@ impl Arena {
                         aura: aura.spell,
                     },
                 ));
-                if aura.is_shield() {
-                    fired.push((aura, target, Fired::Removed));
-                }
             }
         }
         let order = crate::data::CombatData::embedded()
@@ -2139,10 +2148,14 @@ impl Arena {
                 // end of the list, so it drains as the newest.
                 let fighter = &mut self.fighters[target];
                 let max_health = fighter.max_health();
+                // Of the branches of a `Conditional` one shield at most: the
+                // later takes the earlier's place (ADR 0231).
+                let branches = conditional_shields(aura.spell);
                 let same = |held: &Aura| {
                     held.spell == aura.spell
-                        && held.effect == aura.effect
                         && held.caster == aura.caster
+                        && (held.effect == aura.effect
+                            || (branches.contains(&held.effect) && branches.contains(&aura.effect)))
                 };
                 let held = fighter.auras.iter().find(|held| same(held)).copied();
                 let (stack, max_percent) = shield_stacking(aura);
@@ -2166,10 +2179,22 @@ impl Arena {
                 if aura.amount == 0 {
                     continue;
                 }
-                if held.is_some() {
+                if let Some(held) = held {
                     fighter.auras.remove_where(same);
+                    let landed = if held.effect == aura.effect {
+                        Landed::Refreshed
+                    } else {
+                        events.push(ArenaEvent::AuraRemoved {
+                            actor: held.caster,
+                            target,
+                            spell: held.spell,
+                            effect: held.effect,
+                            reason: AuraRemoval::Cancelled,
+                        });
+                        Landed::Added
+                    };
                     fighter.auras.apply(aura);
-                    push_landed(&mut events, target, aura, Landed::Refreshed);
+                    push_landed(&mut events, target, aura, landed);
                     continue;
                 }
             }
@@ -2318,7 +2343,8 @@ impl Arena {
         // what its receiver, the caster, would take: nothing for a fallen
         // caster, nothing its immunity refuses (by the state as the tick
         // began). What it takes moves to the caster with part of its time;
-        // `on_each` fires once per aura taken.
+        // `on_each` fires once per removal: what one spell left of one
+        // dispel type goes as one.
         let mut later_gains = Vec::new();
         for &(actor, spell, target, removal) in &queued.cleanses {
             if self.fighters[target].health == 0 {
@@ -2346,17 +2372,23 @@ impl Arena {
                     .copied()
                     .collect(),
             };
-            self.fighters[target]
-                .auras
-                .remove_where(|aura| taken.contains(aura));
+            // Every aura that goes: each one taken, then its companions.
+            let mut gone: Vec<Aura> = Vec::with_capacity(taken.len());
             for aura in &taken {
-                events.push(ArenaEvent::AuraRemoved {
-                    actor: aura.caster,
-                    target,
-                    spell: aura.spell,
-                    effect: aura.effect,
-                    reason: AuraRemoval::Dispelled,
-                });
+                let first = gone.len();
+                gone.push(*aura);
+                if let Removal::Dispel { rule, .. } = removal {
+                    gone.extend(rule.companions(aura, &self.fighters[target].auras));
+                }
+                for aura in &gone[first..] {
+                    events.push(ArenaEvent::AuraRemoved {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        reason: AuraRemoval::Dispelled,
+                    });
+                }
                 events.push(ArenaEvent::Dispelled {
                     actor,
                     target,
@@ -2365,11 +2397,14 @@ impl Arena {
                     aura: aura.spell,
                 });
             }
+            self.fighters[target]
+                .auras
+                .remove_where(|aura| gone.contains(aura));
             let Removal::Dispel { rule, leaf } = removal else {
                 continue;
             };
             // A mark dispelled gives its caster its reward (ADR 0231).
-            for aura in &taken {
+            for aura in &gone {
                 if let Some(SpellEffect::Mark { on_dispel, .. }) = aura
                     .spell
                     .spell()
@@ -2853,7 +2888,7 @@ impl Arena {
         self.fire_expiries(&expired, pre_combat, &mut events);
         // Counters (ADR 0231), by all the tick did; the server's alone.
         if !self.replaying {
-            self.count_levels(pre_combat, &completed_spells, &mut events);
+            self.count_levels(pre_combat, (&completed_spells, &vented), &mut events);
         }
         // An expiring proc's teleport (to the companion) is held too.
         self.hold_behind_gates(&gates, &mut events);

@@ -281,7 +281,10 @@ pub(super) fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<Str
         if let Some(decay) = resource.decay {
             let waits = matches!(
                 decay.when,
-                DecayWhen::NoGain | DecayWhen::NoDamageDealt | DecayWhen::NoSpellCompleted
+                DecayWhen::NoGain
+                    | DecayWhen::NoDamageDealt
+                    | DecayWhen::NoBlowDealt
+                    | DecayWhen::NoSpellCompleted
             );
             match decay.after_ms {
                 Some(ms) if waits => check_wait(ms, &at, "decay.after_ms", errors),
@@ -290,7 +293,7 @@ pub(super) fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<Str
                     decay.when
                 )),
                 Some(_) => errors.push(format!(
-                    "{at}: `decay.after_ms` is only for `when` `NoGain`, `NoDamageDealt` or `NoSpellCompleted` (`OutOfCombat` waits `resources.out_of_combat_ms`)"
+                    "{at}: `decay.after_ms` is only for `when` `NoGain`, `NoDamageDealt`, `NoBlowDealt` or `NoSpellCompleted` (`OutOfCombat` waits `resources.out_of_combat_ms`)"
                 )),
                 None => {}
             }

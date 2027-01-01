@@ -407,14 +407,17 @@ pub(super) fn resource_row(indent: &str, resource: &data::ResourceData) -> Strin
     } else {
         format!(", auraGains: [{}]", aura_gains.join(", "))
     };
-    // Gains as a named ability is cast (`OnSpellCompleted`, for
+    // Gains as a named ability is cast or strikes (`OnSpellCompleted`,
+    // `OnHit`, for
     // `{cast_gain}`, ADR 0121): Score the Air's 10 Flux.
     let cast_gains: Vec<String> = resource
         .gains
         .iter()
         .filter(|gain| {
-            gain.trigger == data::GainTrigger::OnSpellCompleted
-                && gain.while_aura.is_none()
+            matches!(
+                gain.trigger,
+                data::GainTrigger::OnSpellCompleted | data::GainTrigger::OnHit
+            ) && gain.while_aura.is_none()
                 && gain.unless_aura.is_none()
         })
         .flat_map(|gain| {

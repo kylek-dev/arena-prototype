@@ -126,6 +126,9 @@ pub enum ConditionData {
         #[serde(default = "own_by_default")]
         own: bool,
     },
+    /// The target bears the bot's own aura of `ability` and the longest of
+    /// them has at most `within_ms` left: time to renew it (ADR 0231).
+    TargetAuraEnding { ability: String, within_ms: u32 },
     /// The target is under `control` (`Stun`, `Incapacitate`, `Fear`,
     /// `Silence`, `Root` or `Disarm`).
     TargetControlled { control: Control },
@@ -147,10 +150,6 @@ pub enum ConditionData {
     /// tiers, from the ability's data): Rend the Ward's shield or Magic
     /// buff. The rule's ability must purge.
     TargetPurgeable,
-    /// The target bears the bot's own aura of the rule's ability, in the
-    /// last moments in which casting it again renews it (`renew`, ADR 0231):
-    /// Soulwither's last 3 seconds. The rule's ability must have a `renew`.
-    TargetRenewable,
     /// None of what the rule's ability does to its target is refused by
     /// the target's immunities, read from the ability's data: its damage
     /// (all damage or its categories), its debuffs (crowd control, roots

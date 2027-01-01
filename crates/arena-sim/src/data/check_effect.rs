@@ -416,10 +416,10 @@ pub(super) fn validate_effect(
             ..
         } => {
             helpful(errors, "Cleanse");
-            // Healing reduction is never dispelled: only a transfer moves it.
+            // A plain cleanse takes a healing reduction by its type.
             if include_healing_reduction && transfer_percent.is_none() {
                 errors.push(format!(
-                    "{at}: `include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled"
+                    "{at}: `include_healing_reduction` is only for a transfer (`transfer_percent`): a cleanse takes a healing reduction by its type"
                 ));
             }
             if let Some(max) = max {
@@ -1378,8 +1378,7 @@ pub fn is_martial_effect(
 
 /// Checks the dispel types of an ability's auras (ADR 0105): every debuff
 /// has one (its effect's `dispel`, else the ability's); a physical or
-/// martial ability's auras are `None` or `Bleed`; a healing reduction is
-/// `None`.
+/// martial ability's auras are `None` or `Bleed`.
 pub(super) fn validate_dispel_types(
     ability: &AbilityData,
     rules: Option<&CombatRules>,
@@ -1414,12 +1413,6 @@ pub(super) fn validate_dispel_types(
         }
         match effect.own_dispel().or(ability.dispel) {
             None => missing = true,
-            Some(kind) if effect.reduces_healing() && kind != DispelType::Undispellable => {
-                errors.push(format!(
-                    "{at}: a healing reduction is never dispellable: its `dispel` is `None`, not `{}` (name `dispel = \"None\"` on the effect when the ability's type is another)",
-                    kind.name()
-                ));
-            }
             Some(kind)
                 if !effect.leaves_debuff()
                     && !matches!(kind, DispelType::Magic | DispelType::Undispellable) =>

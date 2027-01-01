@@ -532,6 +532,9 @@ mod gladiator_tests;
 mod nightblade_tests;
 
 #[cfg(test)]
+mod sunwarden_balance_tests;
+
+#[cfg(test)]
 mod sunwarden_tests;
 
 #[cfg(test)]
