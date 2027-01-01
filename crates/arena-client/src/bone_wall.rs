@@ -377,7 +377,7 @@ fn parts(standing: &Standing, length: f32) -> Vec<Part> {
     out
 }
 
-/// The wall's model and textures, asked for with the first map.
+/// The wall's model and textures, asked for when one may rise ([`wanted`]).
 #[derive(Resource)]
 pub(crate) struct BoneWall {
     meshes: Vec<Handle<Mesh>>,
@@ -385,6 +385,9 @@ pub(crate) struct BoneWall {
     bone: Handle<StandardMaterial>,
     tint: (Handle<Mesh>, Handle<StandardMaterial>),
     drawn: [usize; 2],
+    /// Whether it can be drawn; until then a wall is a plain slab
+    /// (`raised_walls`), for one that blocks is never out of sight.
+    ready: bool,
 }
 
 /// What an entity draws: part `n` of all walls, the red about the foot of
@@ -437,6 +440,7 @@ impl BoneWall {
                 }),
             ),
             drawn: [0; 2],
+            ready: false,
         }
     }
 
@@ -457,9 +461,15 @@ impl BoneWall {
         (done, MESHES + self.images.len())
     }
 
-    /// Whether it can be drawn.
+    /// Whether all of it is in: a mesh without its textures draws nothing.
     fn whole(&self, server: &AssetServer) -> bool {
         self.meshes.iter().all(|mesh| server.is_loaded(mesh.id()))
+            && (self.images.iter()).all(|image| server.is_loaded(image.id()))
+    }
+
+    /// Whether the walls of bone are drawn with it now.
+    pub(crate) fn ready(&self) -> bool {
+        self.ready
     }
 }
 
@@ -467,6 +477,13 @@ impl BoneWall {
 pub(crate) fn is_bone(spell: arena_sim::spells::SpellId) -> bool {
     let look = Registry::embedded().look(spell);
     (look.fx.as_ref()).is_some_and(|fx| !fx.wall_rise.emit.is_empty())
+}
+
+/// Whether somebody in `arena` can raise one: in a hub, where no map's
+/// package is asked for, a wall rises as it does in a match.
+fn wanted(arena: &arena_sim::arena::Arena) -> bool {
+    let raises = |spell: &_| arena_sim::walls::rule_of(*spell).is_some() && is_bone(*spell);
+    (arena.fighters().iter()).any(|unit| unit.kit().iter().any(raises))
 }
 
 /// A strip of floor 1 m each way, its vertex alpha fading out to its edges.
@@ -515,8 +532,8 @@ fn tint(standing: &Standing, slab: &Slab) -> Vec3 {
     Vec3::new(slab.size.x + 1.5, 1.0, (slab.size.z + 1.5) * share)
 }
 
-/// Asks for the model once a map or the Proving Ground is, and draws every
-/// wall of bone with it.
+/// Asks for the model once a map or the Proving Ground is, or somebody about
+/// can raise one, and draws every wall of bone with it.
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn place(
     practice: Res<Practice>,
@@ -529,7 +546,9 @@ pub(crate) fn place(
     mut entities: Query<(&BonePart, &mut Mesh3d, &mut Transform, &mut Visibility)>,
 ) {
     let Some(mut wall) = wall else {
-        let fights = package.is_some_and(|package| package.wanted()) || practice.zone.is_some();
+        let fights = package.is_some_and(|package| package.wanted())
+            || practice.zone.is_some()
+            || wanted(&practice.arena);
         if fights {
             let wall = BoneWall::load(&server, &mut meshes, &mut materials);
             // Out of sight under the floor, so the loading screen waits
@@ -551,7 +570,10 @@ pub(crate) fn place(
     let ground = ground::under(ground);
     let mut shown = Vec::new();
     let mut tints = Vec::new();
-    if wall.whole(&server) {
+    if !wall.ready && wall.whole(&server) {
+        wall.ready = true;
+    }
+    if wall.ready {
         let own = practice.arena.team(0);
         for standing in practice.vfx.walls.all() {
             if !is_bone(standing.wall.spell) {
@@ -786,5 +808,18 @@ mod tests {
     fn only_ossuary_is_a_wall_of_bone() {
         assert!(is_bone(SpellId::named("ossuary")));
         assert!(!is_bone(SpellId::named("test_wall")));
+    }
+
+    /// A hub asks for no map, and a Soultaker there raises walls all the same.
+    #[test]
+    fn it_is_asked_for_wherever_somebody_can_raise_it() {
+        use arena_sim::{arena::Arena, classes::Class};
+        let layout = arena_map::colosseum().layout;
+        let with = |classes: [&str; 2]| {
+            let classes = classes.map(|id| Class::from_id(id).unwrap());
+            wanted(&Arena::seated(layout.clone(), &classes).unwrap())
+        };
+        assert!(with(["gladiator", "necromancer"]));
+        assert!(!with(["gladiator", "riftcaller"]));
     }
 }
