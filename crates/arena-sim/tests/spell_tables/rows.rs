@@ -4,7 +4,8 @@ use super::*;
 
 /// The icon an ability shows: its own `icon_id`, or for a passive's hidden
 /// ability (`passive = true`) that names none, the icon of the passive that
-/// bears it (its `Proc` or `Threshold` ability): Sun Tithe's procs show
+/// bears it (its `Proc`, `Threshold` or `Levels` ability, or what its
+/// proc gives): Sun Tithe's procs show
 /// Sun Tithe.
 pub(super) fn icon_of<'a>(
     owner: Option<&'a data::ClassData>,
@@ -14,13 +15,31 @@ pub(super) fn icon_of<'a>(
         if !ability.passive {
             return None;
         }
-        owner?
+        let owner = owner?;
+        // The buff a passive's proc gives is the passive's too (Restless
+        // Soul, ADR 0231).
+        let proc_gives = |id: &String| {
+            owner
+                .abilities
+                .iter()
+                .filter(|bearer| bearer.id == *id)
+                .flat_map(|bearer| &bearer.effects)
+                .any(|effect| {
+                    matches!(effect, data::EffectData::Proc { effects, .. } if effects.iter().any(
+                        |given| matches!(given, data::EffectData::ApplyAura { ability: of, .. } if *of == ability.id),
+                    ))
+                })
+        };
+        owner
             .passives
             .iter()
             .find(|passive| {
                 passive.effects.iter().any(|effect| match effect {
-                    data::PassiveEffectData::Proc { ability: id }
-                    | data::PassiveEffectData::Threshold { ability: id, .. } => *id == ability.id,
+                    data::PassiveEffectData::Proc { ability: id } => {
+                        *id == ability.id || proc_gives(id)
+                    }
+                    data::PassiveEffectData::Threshold { ability: id, .. }
+                    | data::PassiveEffectData::Levels { ability: id } => *id == ability.id,
                     _ => false,
                 })
             })

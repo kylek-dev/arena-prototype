@@ -414,38 +414,40 @@ fn tooltip_templates_read_procs_and_splashes() {
     }
 }
 
-/// The placeholders Necromancer step f added (ADR 0121, amended): the
-/// summons an ability eats, a telegraph's delay, the cap its aura lifts, a
-/// summon's count, cost and least, an order's swing, reach and guard
-/// share, and a branch's control time. Read from the shipped Necromancer's
-/// abilities with its class, refused on an ability without them; the
-/// page's filler has the same tests on synthetic spells.
+/// The placeholders of summons (ADR 0121, amended): the summons an ability
+/// eats, a telegraph's delay, the cap its aura lifts, a summon's count,
+/// cost and least, an order's swing, reach and guard share, and a branch's
+/// control time. Read from the melee fixture's abilities with its class (no
+/// roster kit has them all since the Necromancer's redesign), refused on an
+/// ability without them; the page's filler has the same tests on synthetic
+/// spells.
 #[test]
 fn tooltip_templates_read_summons_delays_and_branch_controls() {
     let data = CombatData::embedded();
-    let class = data.class_of(Class::Necromancer).unwrap();
+    let class = data.class_of(Class::TestMelee).unwrap();
     let ability = |id: &str| class.abilities.iter().find(|a| a.id == id).unwrap();
     for (id, template) in [
-        ("ossuary_mantle", "{consume}"),
-        ("carrion_bloom", "{delay}"),
-        ("gravemire", "{delay}"),
-        ("gravetide", "{cap_raise} {count} {count.2}"),
-        ("reapers_crescent", "{summon_cost} {least} {count.2}"),
-        ("unleash_the_starved", "{swing} {swing.1}"),
-        ("clutching_dead", "{within} {then} {else}"),
-        ("grave_wardens", "{count.2} {guard} {guard.2}"),
+        ("test_ossuary", "{consume}"),
+        ("test_bloom", "{delay}"),
+        ("test_ground_mire", "{delay}"),
+        ("test_command", "{cap_raise}"),
+        ("test_raise", "{count}"),
+        ("test_hands", "{summon_cost} {least} {count}"),
+        ("test_unleash", "{swing} {swing.1}"),
+        ("test_clutch", "{within} {then} {else}"),
+        ("test_wardens", "{count.2} {guard} {guard.2}"),
     ] {
         let errors = crate::tooltip::check(template, ability(id), Some(class));
         assert!(errors.is_empty(), "{id}: {template}: {errors:?}");
     }
     // Without the class, a guard share and a cap have no unit to read.
-    for (id, template) in [("grave_wardens", "{guard}"), ("gravetide", "{cap_raise}")] {
+    for (id, template) in [("test_wardens", "{guard}"), ("test_command", "{cap_raise}")] {
         assert!(
             !crate::tooltip::check(template, ability(id), None).is_empty(),
             "{id}: {template}"
         );
     }
-    let probe = ability("pallid_bolt");
+    let probe = ability("test_strike");
     for (template, expected) in [
         ("{consume}", "the ability has no consume"),
         ("{delay}", "the ability has no delay"),
@@ -464,11 +466,11 @@ fn tooltip_templates_read_summons_delays_and_branch_controls() {
             "{template}: {errors:?}"
         );
     }
-    // Gravetide raises with no cost or least; Crescent orders nothing.
+    // Test Raise has no cost or least; Test Hands orders nothing.
     for (id, template) in [
-        ("gravetide", "{summon_cost.2}"),
-        ("gravetide", "{least.2}"),
-        ("reapers_crescent", "{swing}"),
+        ("test_raise", "{summon_cost.1}"),
+        ("test_raise", "{least.1}"),
+        ("test_hands", "{swing}"),
     ] {
         assert!(
             !crate::tooltip::check(template, ability(id), Some(class)).is_empty(),
@@ -978,31 +980,114 @@ fn passive_texts_match_the_data() {
         ),
     );
     let souls = gains("ledger_of_souls");
-    assert_eq!(souls.len(), 3);
-    assert!(souls.iter().all(|gain| gain.amount == 1));
-    assert_eq!(souls[0].every_pulse, Some(2));
-    assert_eq!(souls[0].unless_aura, souls[1].while_aura);
+    let [torn, rent] = &souls[..] else {
+        panic!("{souls:?}");
+    };
+    assert_eq!(
+        (torn.trigger, rent.trigger),
+        (GainTrigger::OnBearing, GainTrigger::OnDispel)
+    );
+    assert_eq!(
+        (torn.amount, rent.amount),
+        (1, 1),
+        "the text says a Soul; Rend the Ward's tooltip says its own"
+    );
+    let stances: Vec<_> = effects("ledger_of_souls")
+        .into_iter()
+        .filter_map(|effect| match effect {
+            PassiveEffectData::ResourcePower {
+                every,
+                damage_done,
+                damage_taken,
+                while_aura,
+                unless_aura,
+                ..
+            } => Some((every, damage_done, damage_taken, while_aura, unless_aura)),
+            _ => None,
+        })
+        .collect();
+    let stance = Some("coldstare".to_owned());
+    let (less, more) = (-stances[0].2, stances[1].1);
+    assert_eq!(
+        stances,
+        [
+            (1, 0, -less, None, stance.clone()),
+            (1, more, 0, stance, None)
+        ]
+    );
     expect(
         "ledger_of_souls",
         format!(
-            "{} gives a Soul every second pulse, or every pulse during {}. {} gives a Soul when it removes something.",
-            names(&souls[0].abilities).join(" or "),
-            name(souls[1].while_aura.as_deref().unwrap()),
-            names(&souls[2].abilities).join(" or "),
+            "Each enemy with your {} loses a Soul to you every {} seconds. Each Soul you hold means {less}% less damage taken in Boneplate, or {more}% more damage dealt in {}.",
+            names(&torn.abilities).join(" or "),
+            torn.every_ms.unwrap() / 1_000,
+            name("coldstare"),
         ),
     );
-    let host = gains("the_hollow_host");
-    assert_eq!(
-        (host[0].trigger, host[1].trigger),
-        (GainTrigger::OnPetHit, GainTrigger::OnPetDeath)
+    let dirge = &data.ability(data.spell_id("dirge").unwrap()).effects[..];
+    let [
+        EffectData::Levels {
+            max,
+            per_level: 1,
+            cast_speed_percent,
+            top,
+            gain,
+            lose,
+            ..
+        },
+    ] = dirge
+    else {
+        panic!("{dirge:?}");
+    };
+    let [LevelGainData::Kept { every_ms, .. }] = &gain[..] else {
+        panic!("{gain:?}");
+    };
+    assert!(
+        lose.iter().all(|loss| matches!(
+            loss,
+            LevelLossData::RanOut { levels: 1, .. } | LevelLossData::Interrupted { levels: 1 }
+        )),
+        "{lose:?}"
     );
+    let faster = cast_speed_percent[0];
+    assert!((1..).zip(cast_speed_percent).all(|(n, &p)| p == n * faster));
+    assert_eq!(top[0].splash.as_ref().unwrap().max_targets, 1);
     expect(
-        "the_hollow_host",
+        "the_dirge",
         format!(
-            "Each Ghoul claw builds {} Suffering and restarts your {}. Each of your Ghouls that an enemy kills builds {}.",
-            host[0].amount,
-            name("hollow_brand"),
-            host[1].amount,
+            "Every {} seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to {max}. Each one makes your casts {faster}% faster. With {max}, {} also hits your second cursed enemy. You lose one when Soulwither runs out or you are interrupted.",
+            every_ms / 1_000,
+            name(&top[0].ability),
+        ),
+    );
+    let loose = &data
+        .ability(data.spell_id("restless_souls").unwrap())
+        .effects[..];
+    let [EffectData::Proc { chance_percent, .. }] = loose else {
+        panic!("{loose:?}");
+    };
+    let buff = &data
+        .ability(data.spell_id("restless_soul").unwrap())
+        .effects[..];
+    let [
+        EffectData::ModifyAbilities {
+            duration_ms, each, ..
+        },
+    ] = buff
+    else {
+        panic!("{buff:?}");
+    };
+    assert!(each[0].instant && each[0].amount_percent == 100);
+    assert!(each[1..].iter().all(|change| change.cost_percent == -100));
+    expect(
+        "restless_soul_passive",
+        format!(
+            "Each time Soulwither deals damage, there is a {}% chance that a Soul breaks loose. For {} seconds, your next {} is instant and deals double damage, or your next {} or {} is free. Using one of the three ends it.",
+            chance_percent,
+            duration_ms / 1_000,
+            name(&each[0].ability),
+            name(&each[1].ability),
+            name(&each[2].ability),
         ),
     );
     let dark = gains("from_the_dark");

@@ -875,4 +875,6 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // The class redesign's rule fixtures (ADR 0231; the byte layout
 // unchanged) lengthened the test class's kit and moved the shared
 // abilities' indices.
-const GOLDEN_STATE_HASH: u64 = 17_832_777_283_538_619_722;
+// The Necromancer's redesigned kit (data only; the byte layout unchanged)
+// has fewer abilities, which moved the spell indices after it.
+const GOLDEN_STATE_HASH: u64 = 11_592_566_405_545_353_474;

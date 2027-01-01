@@ -424,6 +424,10 @@ fn hidden_abilities_show_their_passives_icon() {
     assert_eq!(icon("sun_tithe").as_deref(), Some("sun-tithe"));
     assert_eq!(icon("white_heat").as_deref(), Some("white-heat"));
     assert_eq!(icon("searbrand").as_deref(), Some("searbrand"));
+    // A counter's, a proc's and the buff that proc gives (ADR 0231).
+    assert_eq!(icon("dirge").as_deref(), Some("funeral-march"));
+    assert_eq!(icon("restless_souls").as_deref(), Some("the-hollow-host"));
+    assert_eq!(icon("restless_soul").as_deref(), Some("the-hollow-host"));
     let js = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/src/generated/spells.js"),
     )

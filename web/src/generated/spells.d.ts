@@ -69,26 +69,25 @@ export type SpellKey =
   | "white_heat"
   | "pallid_bolt"
   | "soulwither"
+  | "knell"
   | "requiem_spike"
-  | "reapers_crescent"
-  | "gravetide"
-  | "unleash_the_starved"
-  | "carrion_bloom"
-  | "hush_of_the_grave"
-  | "clutching_dead"
-  | "dread_visitation"
-  | "choir_of_the_unburied"
-  | "weight_of_years"
+  | "marrow_shard"
+  | "soul_spike"
+  | "reap"
   | "gravemire"
-  | "sealed_phylactery"
-  | "ossuary_mantle"
-  | "stitch_the_vessel"
-  | "ashen_flight"
-  | "funeral_march"
-  | "hollow_brand"
+  | "unleash_the_starved"
+  | "inflict_dread"
+  | "choir_of_the_unburied"
+  | "burden"
   | "rend_the_ward"
-  | "grave_wardens"
-  | "hollow_host"
+  | "coldstare"
+  | "wall_of_flesh"
+  | "ossuary"
+  | "sealed_phylactery"
+  | "ashen_flight"
+  | "dirge"
+  | "restless_souls"
+  | "restless_soul"
   | "bile_needle"
   | "toxic_dart"
   | "caustic_rupture"
@@ -730,7 +729,7 @@ export type SpellEffectData = (
       readonly type: "Immunity";
       readonly durationMs: number;
       /** What the bearer is immune to (ADR 0104). */
-      readonly to: readonly ("Damage" | "Harmful" | "Control" | "RootsAndSlows" | "Displacement")[];
+      readonly to: readonly ("Damage" | "Harmful" | "Control" | "RootsAndSlows" | "InterruptsAndSilences" | "Displacement")[];
       /** Immune to damage of this one category. */
       readonly category?: DamageCategory;
       readonly untargetable?: true;

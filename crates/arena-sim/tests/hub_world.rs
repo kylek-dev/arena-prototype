@@ -742,7 +742,7 @@ fn crowded_parts(
     let mut roster = arena.slots().to_vec();
     let mut fighters = arena.fighters().to_vec();
     let mut next = arena.next_id();
-    let ghoul = SummonId::named("ghoul").unwrap();
+    let ghoul = SummonId::named("test_ghoul").unwrap();
     let mut born = 0;
     for (&owner, &count) in slots.iter().zip(pets) {
         for _ in 0..count {
@@ -773,6 +773,19 @@ fn crowded(players: usize, classes: &[Class], pets: &[usize]) -> (Arena, Vec<usi
     )
 }
 
+/// Two Test Ghouls of the melee fixture `owner`, one after the other, as
+/// `(owner, ghoul)`.
+fn raise_two(arena: &mut Arena, owner: usize) -> Vec<(usize, usize)> {
+    let raise = cast(SpellId::named("test_raise"), owner);
+    let mut ghouls = raised(&arena.advance(&inputs(&[(owner, raise)])));
+    for _ in 0..TICKS_PER_SECOND {
+        arena.advance(&[]);
+    }
+    ghouls.extend(raised(&arena.advance(&inputs(&[(owner, raise)]))));
+    assert_eq!(ghouls.len(), 2);
+    ghouls
+}
+
 fn assert_valid(arena: &Arena) {
     assert!(valid_hub_roster(
         arena.slots(),
@@ -795,17 +808,13 @@ fn assert_valid(arena: &Arena) {
 /// fresh ids, on the friendly team, and fight the training enemies.
 #[test]
 fn every_summoning_class_raises_its_pets_in_the_hub() {
-    // The Necromancer's Ghouls (Gravetide raises two at its side), which
-    // claw the training enemy beside their owner.
-    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Necromancer]);
+    // The melee fixture's Test Ghouls (no roster class has a pack since the
+    // Necromancer's redesign), which claw the training enemy beside their
+    // owner.
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::TestMelee]);
     let necro = players[0];
     let next = arena.next_id();
-    let events = arena.advance(&inputs(&[(
-        necro,
-        cast(SpellId::named("gravetide"), necro),
-    )]));
-    let ghouls = raised(&events);
-    assert_eq!(ghouls.len(), 2, "{events:?}");
+    let ghouls = raise_two(&mut arena, necro);
     for (index, &(owner, ghoul)) in ghouls.iter().enumerate() {
         assert_eq!(owner, necro);
         assert_eq!(arena.slots()[ghoul].occupant, Occupant::Summon);
@@ -938,14 +947,10 @@ fn a_leavers_pets_go_with_them() {
     let (mut arena, players) = world_of(
         2,
         &[NEAR_DUMMY, next_to],
-        &[Class::Necromancer, Class::DEFAULT],
+        &[Class::TestMelee, Class::DEFAULT],
     );
     let (necro, healer) = (players[0], players[1]);
-    let events = arena.advance(&inputs(&[(
-        necro,
-        cast(SpellId::named("gravetide"), necro),
-    )]));
-    let ghouls: Vec<usize> = raised(&events)
+    let ghouls: Vec<usize> = raise_two(&mut arena, necro)
         .into_iter()
         .map(|(_, ghoul)| ghoul)
         .collect();
@@ -978,14 +983,10 @@ fn a_leavers_pets_go_with_them() {
 /// again: its slot falls vacant as the next tick begins.
 #[test]
 fn a_gone_pet_never_stands_up_again() {
-    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::Necromancer]);
+    let (mut arena, players) = world_of(1, &[NEAR_DUMMY], &[Class::TestMelee]);
     let necro = players[0];
-    let events = arena.advance(&inputs(&[(
-        necro,
-        cast(SpellId::named("gravetide"), necro),
-    )]));
-    let (_, ghoul) = raised(&events)[0];
-    let (_, other) = raised(&events)[1];
+    let pair = raise_two(&mut arena, necro);
+    let ((_, ghoul), (_, other)) = (pair[0], pair[1]);
     // One falls (as only a test can make it in the hub).
     let mut fighters = arena.fighters().to_vec();
     fighters[other].health = 0;
@@ -1054,10 +1055,11 @@ fn an_arrival_into_a_world_full_of_pets_frees_a_pets_slot() {
 fn a_full_world_shares_its_pet_places_fairly() {
     assert_eq!(HUB_PET_PLACES, 35);
     let classes = [Class::DEFAULT, Class::TestMelee];
+    // A hound, another unit than the crowd's, whose own cap is no matter.
     let raise = |arena: &mut Arena, raiser: usize| {
         arena.advance(&inputs(&[(
             raiser,
-            cast(SpellId::named("test_raise"), raiser),
+            cast(SpellId::named("test_call_hound"), raiser),
         )]))
     };
     // 20 players, two of them with 18 and 17 Ghouls: every place is held.
