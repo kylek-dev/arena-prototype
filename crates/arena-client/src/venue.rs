@@ -8,10 +8,12 @@
 //! after an edit and the camera tests all see exactly the same geometry.
 //! Starting rooms are cut out of the walls and stands by box subtraction, so a
 //! room can sit on any edge at any size the map allows.
+use crate::arena_scene::gates::Gate;
 use crate::{camera, heraldry, palette, textures};
 use arena_map::{Ground, MapFile, Venue};
 use arena_sim::map::Edge;
 use bevy::prelude::*;
+use std::f32::consts::FRAC_PI_2;
 
 mod shell;
 
@@ -50,6 +52,12 @@ pub(crate) enum Surface {
     PillarEdge,
     /// The plinth course between the floor and the shaft.
     PillarBase,
+    /// A free-standing wall: full cover.
+    Block,
+    /// A low block players jump onto.
+    Ledge,
+    /// The same, round; drawn as a hexagon until a scene has a model for it.
+    RoundLedge,
     /// Still water over the floor, on maps with plain walls (`shell`).
     Water,
 }
@@ -65,7 +73,7 @@ impl Surface {
         }
     }
 
-    const ALL: [Surface; 18] = [
+    const ALL: [Surface; 21] = [
         Surface::Floor,
         Surface::RoomFloor,
         Surface::Sand,
@@ -83,6 +91,9 @@ impl Surface {
         Surface::PillarStone,
         Surface::PillarEdge,
         Surface::PillarBase,
+        Surface::Block,
+        Surface::Ledge,
+        Surface::RoundLedge,
         Surface::Water,
     ];
 
@@ -101,9 +112,12 @@ impl Surface {
             Surface::PitWall | Surface::Trim => (textures::BRICKS_PATH, textures::BRICKS_TILE),
             // Pillars are speckled granite, not the walls' bricks, so cover
             // reads against the wall behind it by pattern, not only tint.
-            Surface::PillarStone | Surface::PillarEdge | Surface::PillarBase => {
-                (textures::GRANITE_PATH, textures::GRANITE_TILE)
-            }
+            Surface::PillarStone
+            | Surface::PillarEdge
+            | Surface::PillarBase
+            | Surface::Block
+            | Surface::Ledge
+            | Surface::RoundLedge => (textures::GRANITE_PATH, textures::GRANITE_TILE),
             Surface::OuterWall => (textures::STONE_WALL_PATH, 6.0),
             Surface::Bench | Surface::Door => (textures::WOOD_PATH, 1.6),
             Surface::Gate => (textures::GRATE_PATH, 2.0),
@@ -133,8 +147,8 @@ impl Surface {
             // pillars are light granite with lighter bands and crowns
             // so cover stands out against the walls behind it, and
             // their plinths step between floor and shaft.
-            Surface::PillarStone => palette::STONE_6,
-            Surface::PillarEdge => palette::STONE_7,
+            Surface::PillarStone | Surface::Block => palette::STONE_6,
+            Surface::PillarEdge | Surface::Ledge | Surface::RoundLedge => palette::STONE_7,
             Surface::PillarBase => palette::STONE_5,
             Surface::Water => palette::NIGHT_4,
         })
@@ -147,7 +161,9 @@ impl Surface {
             Surface::Water => 0.24,
             Surface::Base => 0.3,
             Surface::PitWall | Surface::PillarBase => 0.5,
-            Surface::PillarStone => 0.66,
+            Surface::Gate => 0.2,
+            Surface::PillarStone | Surface::Block => 0.66,
+            Surface::Ledge | Surface::RoundLedge => 0.82,
             Surface::PillarEdge => 0.74,
             _ => 0.4,
         };
@@ -186,7 +202,7 @@ impl Piece {
     fn hexagonal(&self) -> bool {
         matches!(
             self.surface,
-            Surface::PillarStone | Surface::PillarEdge | Surface::PillarBase
+            Surface::PillarStone | Surface::PillarEdge | Surface::PillarBase | Surface::RoundLedge
         )
     }
     fn obstacle(&self) -> Option<(Transform, camera::Obstacle)> {
@@ -616,7 +632,122 @@ pub(crate) fn boxes(map: &MapFile) -> Vec<Piece> {
         );
     }
     pieces.extend(pillars(map));
+    pieces.extend(blocks(map));
     pieces
+}
+
+/// The map's blocks, as the rules have them: walls and what one jumps onto.
+fn blocks(map: &MapFile) -> impl Iterator<Item = Piece> + '_ {
+    let rounds = map.layout.rounds.iter().map(|round| {
+        let (radius, top) = (mm(round.radius), mm(round.top));
+        Piece {
+            transform: Transform::from_translation(
+                crate::world(round.center) + Vec3::Y * top * 0.5,
+            )
+            .with_scale(Vec3::new(radius * 2.0, top, radius * 1.8)),
+            surface: Surface::RoundLedge,
+            collision: Collision::Pillar,
+        }
+    });
+    let blocks = map.layout.blocks.iter().zip(&map.blocks);
+    let blocks = blocks.map(|(block, &height)| {
+        let corner = |p: arena_sim::arena::Position, y| Vec3::new(mm(p.x), y, mm(p.z));
+        Piece {
+            transform: from_bounds(corner(block.rect.min, 0.0), corner(block.rect.max, height)),
+            surface: if block.hides {
+                Surface::Block
+            } else {
+                Surface::Ledge
+            },
+            collision: Collision::Pillar,
+        }
+    });
+    blocks.chain(rounds)
+}
+
+/// How far a swinging leaf's hinge stands from the side of the opening, and
+/// into the room from the floor's edge (metres).
+const HINGE: Vec2 = Vec2::new(0.12, 0.12);
+/// The bars' thickness (metres).
+const BAR: f32 = 0.16;
+
+/// The two leaves of each gate that swings: where a leaf's hinge stands, its
+/// own +X along the closed leaf, how far it turns to open (radians), and its
+/// width and height.
+pub(crate) fn leaves(map: &MapFile) -> Vec<(Transform, f32, Vec2)> {
+    let plan = Plan::new(map);
+    let rooms = map.layout.rooms.iter().zip(&map.rooms);
+    rooms
+        .filter(|(_, look)| look.gate == arena_map::Gate::Swinging)
+        .flat_map(|(room, look)| {
+            let half = mm(room.width) * 0.5;
+            let size = Vec2::new(half - HINGE.x - 0.02, look.ceiling - 0.1);
+            let plan = &plan;
+            [-1.0, 1.0].map(move |side: f32| {
+                let at = |along: f32, out| {
+                    plan.edge_point(room.edge, mm(room.offset) + side * along, out, 0.0)
+                };
+                let hinge = at(half - HINGE.x, HINGE.y);
+                let shut = (at(0.0, HINGE.y) - hinge).normalize();
+                let inward = (at(0.0, 1.0) - at(0.0, 0.0)).normalize();
+                let turn = Quat::from_rotation_y((-shut.z).atan2(shut.x));
+                let open = FRAC_PI_2 * shut.cross(inward).y.signum();
+                let at = Transform::from_translation(hinge).with_rotation(turn);
+                (at, open, size)
+            })
+        })
+        .collect()
+}
+
+/// A leaf's bars and rails in its own frame.
+fn bars(size: Vec2) -> Vec<Transform> {
+    let part = |x: f32, y: f32, width: f32, height: f32, thick: f32| {
+        Transform::from_xyz(x, y, 0.0).with_scale(Vec3::new(width, height, thick))
+    };
+    let count = (size.x / 0.6).round().max(2.0) as i32;
+    let mut parts: Vec<_> = (0..=count)
+        .map(|i| {
+            let x = BAR * 0.5 + (size.x - BAR) * i as f32 / count as f32;
+            part(x, size.y * 0.5 + 0.05, BAR, size.y, BAR)
+        })
+        .collect();
+    parts.extend([0.06, 0.5, 0.96].map(|y| {
+        let height = size.y * y + 0.05;
+        part(size.x * 0.5, height, size.x, BAR * 1.6, BAR * 1.3)
+    }));
+    parts
+}
+
+fn spawn_leaves(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    assets: &VenueAssets,
+    map: &MapFile,
+) {
+    let leaves = leaves(map);
+    if leaves.is_empty() {
+        return;
+    }
+    let (bar, iron) = (
+        meshes.add(Cuboid::default()),
+        assets.material(Surface::Gate),
+    );
+    for (at, open, size) in leaves {
+        let (gate, at) = Gate::swinging(at, open);
+        commands
+            .spawn((
+                VenueEntity,
+                Name::new("Gate leaf"),
+                gate,
+                at,
+                Visibility::default(),
+            ))
+            .with_children(|leaf| {
+                for part in bars(size) {
+                    leaf.spawn((Mesh3d(bar.clone()), MeshMaterial3d(iron.clone()), part));
+                }
+            });
+    }
 }
 
 /// The map's pillars: plinth, shaft, bands and crown. One drawn at a height
@@ -866,6 +997,10 @@ pub(crate) fn spawn(
             None => entity.insert(piece.transform),
         };
     }
+    let modelled = scene.is_some_and(|scene| scene.has(crate::arena_scene::Role::Leaf));
+    if !modelled {
+        spawn_leaves(commands, meshes, assets, map);
+    }
     let gold = assets.material(Surface::Gold);
     for (i, (top, facing)) in banner_slots(map).into_iter().enumerate() {
         let banner = Transform::from_translation(top).with_rotation(facing);
@@ -1016,6 +1151,49 @@ mod tests {
             }
         }
         assert!(map.venue.pillar_height > arena_map::HIGHEST_EYE + 10.0);
+    }
+
+    /// A gate's leaves fill its opening when shut, and open stand along the
+    /// room's sides, inside it: never out on the floor on the way.
+    #[test]
+    fn swinging_leaves_close_the_opening_and_open_into_the_room() {
+        let mut map = arena_map::built_in("candle-crypt").unwrap().map.clone();
+        for edges in [[Edge::South, Edge::North], [Edge::West, Edge::East]] {
+            for (room, edge) in map.layout.rooms.iter_mut().zip(edges) {
+                room.edge = edge;
+            }
+            let plan = Plan::new(&map);
+            let leaves = leaves(&map);
+            assert_eq!(leaves.len(), 4);
+            for (i, (shut, open, size)) in leaves.iter().enumerate() {
+                let room = &map.layout.rooms[i / 2];
+                // How far a point of the floor's plan is along and out.
+                let frame = |p: Vec3| {
+                    let (along, beyond) = match room.edge {
+                        Edge::North | Edge::South => (p.x, p.z.abs()),
+                        Edge::West | Edge::East => (p.z, p.x.abs()),
+                    };
+                    (along.abs(), beyond - plan.edge_distance(room.edge))
+                };
+                let half = mm(room.width) * 0.5;
+                for step in 0..=20 {
+                    let turn = open * step as f32 / 20.0;
+                    let now = shut.with_rotation(Quat::from_rotation_y(turn) * shut.rotation);
+                    let (along, out) = frame(now.transform_point(Vec3::X * size.x));
+                    assert!(out > 0.0 && along < half, "{:?} {along} {out}", room.edge);
+                    // Whoever waits behind it is not touched.
+                    let held = mm(room.held_back);
+                    assert!(out < held, "{out}");
+                    if step == 0 {
+                        assert!(along < 0.05, "{along}");
+                    }
+                    if step == 20 {
+                        assert!(along > half - 0.2 && out > size.x, "{along} {out}");
+                    }
+                }
+            }
+        }
+        assert!(leaves(&colosseum()).is_empty());
     }
 
     #[test]

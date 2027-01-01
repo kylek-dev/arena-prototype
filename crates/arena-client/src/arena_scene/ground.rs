@@ -1,7 +1,8 @@
 //! The drawn floor's heights, which the rules do not know: bodies and ground
 //! marks are drawn up or down by them. The server, prediction, ranges and
 //! sight have a flat floor at 0, and so has every map without a scene of its
-//! own (the hub, the Colosseum, the Proving Ground), where this gives 0.
+//! own (the hub, the Colosseum, the Proving Ground) and every scene without
+//! water, where this gives 0.
 //!
 //! The table is written by `scripts/arenas/cathedral_floor.py` with the
 //! floor's model, from the same slabs.
@@ -115,7 +116,7 @@ impl Table {
     }
 }
 
-/// The floor in front of the player: level at 0 unless a scene is.
+/// The floor in front of the player: level at 0 unless a scene with water is.
 #[derive(Resource, Clone, Copy, Default)]
 pub(crate) struct Ground(Option<&'static Table>);
 
@@ -131,7 +132,8 @@ impl std::fmt::Debug for Ground {
 
 impl Ground {
     pub(crate) fn of(front: Front) -> Self {
-        Self(front.0.map(|scene| Table::of(scene.water.surface)))
+        let water = front.0.and_then(|scene| scene.water);
+        Self(water.map(|water| Table::of(water.surface)))
     }
 
     pub(crate) fn table(self) -> Option<&'static Table> {
@@ -283,6 +285,9 @@ pub(crate) mod tests {
             app.world().get::<Transform>(body).unwrap().translation.y
         };
         assert_eq!(drawn(None), 0.5);
+        let mut dry = Scene::of("drowned-cathedral").unwrap().clone();
+        dry.water = None;
+        assert_eq!(drawn(Some(Box::leak(Box::new(dry)))), 0.5);
         // In the cathedral's nave the same body wades, in a jump too.
         let waded = drawn(Scene::of("drowned-cathedral"));
         assert!((0.38..0.42).contains(&waded), "{waded}");

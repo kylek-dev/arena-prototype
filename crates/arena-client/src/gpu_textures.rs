@@ -40,9 +40,9 @@ fn has_copy(path: &Path) -> bool {
         .any(|folder| path.starts_with(folder));
     image
         && folder
-        // Every sky (`textures/sky.png`, `textures/sky-….png`) is read here
-        // for its light.
-        && !(path.starts_with("textures")
+        // Every sky (`sky.png`, `sky-….png`, in `textures` or an arena
+        // map's own folder) is read here for its light.
+        && !((path.starts_with("textures") || path.starts_with("arenas"))
             && path
                 .file_stem()
                 .is_some_and(|name| name == "sky" || name.to_string_lossy().starts_with("sky-")))
@@ -479,6 +479,7 @@ mod tests {
             ("hub/models/textures/a.jpg", true),
             ("arenas/a/models/textures/a.jpg", true),
             ("textures/sky-storm.png", false),
+            ("arenas/a/textures/sky.png", false),
             ("characters/kits/images/b.png", true),
             ("textures/sky.png", false),
             ("vfx/sheets.png", false),

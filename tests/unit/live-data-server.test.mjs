@@ -16,6 +16,7 @@ test('tells what the engine takes from what the rules read', () => {
     'assets/lighting.json',
     'assets/hub/look.json',
     'assets/arenas/drowned-cathedral/scene.json',
+    'assets/arenas/candle-crypt/scene.json',
     'crates/arena-client/src/water.wesl',
     'crates/arena-client/src/weapon_glow/crimson-oath/blade.wesl',
   ])

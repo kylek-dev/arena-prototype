@@ -12,7 +12,7 @@ mod builtin;
 pub use builtin::{BuiltIn, built_in, built_in_by_hash, built_ins, fnv1a};
 
 use arena_sim::arena::Position;
-use arena_sim::map::{Edge, Layout, Pillar, Room, Spawn};
+use arena_sim::map::{Block, Edge, Layout, Pillar, Rect, Room, Round, Spawn};
 use serde::{Deserialize, Serialize};
 
 /// The file format this crate reads and writes.
@@ -176,13 +176,41 @@ const MAX_WATER: usize = 32;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RoomLook {
     pub ceiling: f32,
+    pub gate: Gate,
 }
+
+/// How a starting room's gate opens as the round begins.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Gate {
+    /// As the map's scene has it, if it has one.
+    #[default]
+    Scene,
+    /// Two leaves, hinged at the opening's sides, that swing into the room.
+    /// Closed, it keeps the players behind it out of their sweep.
+    Swinging,
+}
+impl Gate {
+    fn is_scene(&self) -> bool {
+        *self == Self::Scene
+    }
+}
+
+/// Lowest block that hides what is behind it, and lowest pillar (metres):
+/// lower than this and nobody would believe it stops a spell.
+pub const HIDES_FROM: f32 = 4.0;
+/// Highest block a standing jump (1.56 m) gets onto with a little to spare.
+pub const HIGHEST_LEDGE: f32 = 1.4;
+/// Most blocks one map may have.
+const MAX_BLOCKS: usize = 64;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapFile {
     pub name: String,
     pub layout: Layout,
     pub pillars: Vec<PillarLook>,
+    /// How high each of the layout's blocks is drawn (metres).
+    pub blocks: Vec<f32>,
     pub rooms: Vec<RoomLook>,
     pub venue: Venue,
     /// Plain walls instead of the venue's stands and building.
@@ -199,6 +227,10 @@ struct FileJson {
     name: String,
     floor: FloorJson,
     pillars: Vec<PillarJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    blocks: Vec<BlockJson>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    rounds: Vec<RoundJson>,
     rooms: Vec<RoomJson>,
     venue: Venue,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -226,6 +258,27 @@ struct PillarJson {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     height: Option<f32>,
 }
+/// A rectangular obstacle. From [`HIDES_FROM`] up it is a wall: full cover.
+/// Up to [`HIGHEST_LEDGE`] players jump onto it and see over it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BlockJson {
+    x: f64,
+    z: f64,
+    width: f64,
+    depth: f64,
+    height: f32,
+}
+/// A low round stone, at most [`HIGHEST_LEDGE`] high: players jump onto it
+/// and see over it.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RoundJson {
+    x: f64,
+    z: f64,
+    radius: f64,
+    height: f64,
+}
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq)]
 #[serde(rename_all = "lowercase")]
 enum TeamJson {
@@ -249,6 +302,8 @@ struct RoomJson {
     width: f64,
     depth: f64,
     ceiling: f32,
+    #[serde(default, skip_serializing_if = "Gate::is_scene")]
+    gate: Gate,
     spawns: Vec<SpawnJson>,
 }
 #[derive(Serialize, Deserialize)]
@@ -269,6 +324,32 @@ fn mm(value: f64, what: &str, errors: &mut Vec<String>) -> i32 {
 
 fn metres(mm: i32) -> f64 {
     f64::from(mm) / 1000.0
+}
+
+fn block(json: &BlockJson, errors: &mut Vec<String>) -> Block {
+    let (x, z) = (mm(json.x, "Block x", errors), mm(json.z, "Block z", errors));
+    let half_x = mm(json.width, "Block width", errors) / 2;
+    let half_z = mm(json.depth, "Block depth", errors) / 2;
+    let rect = Rect {
+        min: Position {
+            x: x - half_x,
+            z: z - half_z,
+        },
+        max: Position {
+            x: x + half_x,
+            z: z + half_z,
+        },
+    };
+    let top = mm(f64::from(json.height), "Block height", errors);
+    if json.height >= HIDES_FROM {
+        Block::wall(rect)
+    } else {
+        Block {
+            rect,
+            top,
+            hides: false,
+        }
+    }
 }
 
 /// Parses and validates a map file. Every problem is reported, in plain
@@ -316,6 +397,11 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
                 offset: mm(room.offset, "Room offset", &mut errors),
                 width: mm(room.width, "Room width", &mut errors),
                 depth: mm(room.depth, "Room depth", &mut errors),
+                held_back: match room.gate {
+                    Gate::Scene => 0,
+                    // Each leaf spans half the opening.
+                    Gate::Swinging => half(room.width, "Room width", &mut errors),
+                },
                 spawns: room
                     .spawns
                     .iter()
@@ -327,8 +413,24 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
             })
             .collect(),
         areas: Vec::new(),
-        blocks: Vec::new(),
-        rounds: Vec::new(),
+        blocks: file
+            .blocks
+            .iter()
+            .map(|json| block(json, &mut errors))
+            .collect(),
+        rounds: file
+            .rounds
+            .iter()
+            .map(|round| Round {
+                center: Position {
+                    x: mm(round.x, "Round stone x", &mut errors),
+                    z: mm(round.z, "Round stone z", &mut errors),
+                },
+                radius: mm(round.radius, "Round stone radius", &mut errors),
+                inner: 0,
+                top: mm(round.height, "Round stone height", &mut errors),
+            })
+            .collect(),
         risen: Vec::new(),
     };
     if !errors.is_empty() {
@@ -344,11 +446,13 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
                 height: pillar.height,
             })
             .collect(),
+        blocks: file.blocks.iter().map(|block| block.height).collect(),
         rooms: file
             .rooms
             .iter()
             .map(|room| RoomLook {
                 ceiling: room.ceiling,
+                gate: room.gate,
             })
             .collect(),
         venue: file.venue,
@@ -360,6 +464,7 @@ pub fn parse(json: &str) -> Result<MapFile, Vec<String>> {
     let mut errors = map.layout.validate().err().unwrap_or_default();
     errors.extend(map.check_venue());
     errors.extend(map.check_shell());
+    errors.extend(map.check_blocks());
     errors.extend(map.check_props());
     if map.name.trim().is_empty() {
         errors.push("The map needs a name.".into());
@@ -441,8 +546,10 @@ impl MapFile {
     fn check_shell(&self) -> Vec<String> {
         let mut errors = Vec::new();
         for (i, look) in self.pillars.iter().enumerate() {
-            // Lower than this and nobody would believe it stops a spell.
-            if look.height.is_some_and(|h| !(4.0..=150.0).contains(&h)) {
+            if look
+                .height
+                .is_some_and(|h| !(HIDES_FROM..=150.0).contains(&h))
+            {
                 errors.push(format!("Pillar {}'s height must be 4–150 m.", i + 1));
             }
         }
@@ -477,6 +584,49 @@ impl MapFile {
                 errors.push(format!(
                     "Water {} must be at least 0.5 m wide and lie on the floor.",
                     i + 1
+                ));
+            }
+        }
+        errors
+    }
+
+    fn check_blocks(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        let layout = &self.layout;
+        if self.blocks.len() + layout.rounds.len() > MAX_BLOCKS {
+            errors.push(format!("A map can have at most {MAX_BLOCKS} blocks."));
+        }
+        for (i, (block, height)) in layout.blocks.iter().zip(&self.blocks).enumerate() {
+            let n = i + 1;
+            let Rect { min, max } = block.rect;
+            if max.x - min.x < 1_000 || max.z - min.z < 1_000 {
+                errors.push(format!("Block {n} must be at least 1 m on each side."));
+            }
+            if min.x < -layout.half_x
+                || max.x > layout.half_x
+                || min.z < -layout.half_z
+                || max.z > layout.half_z
+            {
+                errors.push(format!("Block {n} must lie entirely on the floor."));
+            }
+            if !(0.3..=HIGHEST_LEDGE).contains(height) && !(HIDES_FROM..=60.0).contains(height) {
+                errors.push(format!(
+                    "Block {n} must be 0.3–{HIGHEST_LEDGE} m high, to jump onto, or {HIDES_FROM}–60 m, to hide behind."
+                ));
+            }
+        }
+        for (i, round) in layout.rounds.iter().enumerate() {
+            let n = i + 1;
+            let Position { x, z } = round.center;
+            if round.radius < 500 {
+                errors.push(format!("Round stone {n} must be at least 1 m across."));
+            }
+            if x.abs() + round.radius > layout.half_x || z.abs() + round.radius > layout.half_z {
+                errors.push(format!("Round stone {n} must lie entirely on the floor."));
+            }
+            if !(0.3..=HIGHEST_LEDGE).contains(&(metres(round.top) as f32)) {
+                errors.push(format!(
+                    "Round stone {n} must be 0.3–{HIGHEST_LEDGE} m high, to jump onto."
                 ));
             }
         }
@@ -561,6 +711,33 @@ impl MapFile {
                     height: self.pillars.get(i).and_then(|look| look.height),
                 })
                 .collect(),
+            blocks: self
+                .layout
+                .blocks
+                .iter()
+                .zip(&self.blocks)
+                .map(|(block, &height)| {
+                    let Rect { min, max } = block.rect;
+                    BlockJson {
+                        x: metres(min.x + max.x) / 2.0,
+                        z: metres(min.z + max.z) / 2.0,
+                        width: metres(max.x - min.x),
+                        depth: metres(max.z - min.z),
+                        height,
+                    }
+                })
+                .collect(),
+            rounds: self
+                .layout
+                .rounds
+                .iter()
+                .map(|round| RoundJson {
+                    x: metres(round.center.x),
+                    z: metres(round.center.z),
+                    radius: metres(round.radius),
+                    height: metres(round.top),
+                })
+                .collect(),
             rooms: self
                 .layout
                 .rooms
@@ -582,6 +759,7 @@ impl MapFile {
                     width: metres(room.width),
                     depth: metres(room.depth),
                     ceiling: look.ceiling,
+                    gate: look.gate,
                     spawns: room
                         .spawns
                         .iter()
@@ -681,6 +859,80 @@ mod tests {
         assert!(bad.contains("Prop 3 (Barrel)'s scale"), "{bad}");
         let ground = edited(|v| v["ground"] = "lava".into()).unwrap_err();
         assert!(ground[0].contains("malformed"), "{ground:?}");
+    }
+
+    #[test]
+    fn blocks_are_walls_or_ledges_and_round_trip() {
+        let block = |height: f32| {
+            edited(|v| {
+                v["blocks"] = serde_json::json!([
+                    { "x": 3, "z": -4, "width": 3.5, "depth": 20, "height": height }
+                ]);
+            })
+        };
+        let wall = block(6.0).unwrap();
+        assert!(wall.layout.blocks[0].hides && wall.layout.blocks[0].top == i32::MAX);
+        let ledge = block(1.25).unwrap();
+        assert!(!ledge.layout.blocks[0].hides && ledge.layout.blocks[0].top == 1_250);
+        for map in [wall, ledge] {
+            assert_eq!(parse(&map.to_json()), Ok(map));
+        }
+        for height in [0.1, 2.0, 3.9, 61.0, f32::MAX] {
+            assert!(block(height).is_err(), "{height}");
+        }
+        let outside = edited(|v| {
+            v["blocks"] = serde_json::json!([
+                { "x": 53, "z": 0, "width": 4, "depth": 4, "height": 1 }
+            ]);
+        });
+        assert!(
+            outside
+                .unwrap_err()
+                .join(" ")
+                .contains("entirely on the floor")
+        );
+    }
+
+    #[test]
+    fn round_stones_are_low_and_round_trip() {
+        let round = |x: f32, radius: f32, height: f32| {
+            edited(|v| {
+                v["rounds"] = serde_json::json!([
+                    { "x": x, "z": -4, "radius": radius, "height": height }
+                ]);
+            })
+        };
+        let map = round(3.0, 3.0, 1.35).unwrap();
+        assert_eq!(map.layout.rounds[0].top, 1_350);
+        assert_eq!(parse(&map.to_json()), Ok(map));
+        // Too low, too high to jump onto, too small, over the floor's edge.
+        for (x, radius, height) in [
+            (3.0, 3.0, 0.1),
+            (3.0, 3.0, 1.5),
+            (3.0, 0.2, 1.0),
+            (53.0, 3.0, 1.0),
+        ] {
+            assert!(round(x, radius, height).is_err(), "{x} {radius} {height}");
+        }
+    }
+
+    #[test]
+    fn a_swinging_gate_holds_players_back_by_a_leaf() {
+        let swinging = |back: f32| {
+            edited(|v| {
+                v["rooms"][0]["gate"] = "swinging".into();
+                for spawn in v["rooms"][0]["spawns"].as_array_mut().unwrap() {
+                    spawn["back"] = back.into();
+                }
+            })
+        };
+        let map = swinging(7.5).unwrap();
+        assert_eq!(map.rooms[0].gate, Gate::Swinging);
+        assert_eq!(map.layout.rooms[0].held_back, map.layout.rooms[0].width / 2);
+        assert_eq!(map.layout.rooms[1].held_back, 0);
+        assert_eq!(parse(&map.to_json()), Ok(map));
+        let close = swinging(5.0).unwrap_err().join(" ");
+        assert!(close.contains("clear of its gate"), "{close}");
     }
 
     #[test]

@@ -8,6 +8,7 @@ use serde::Deserialize;
 use crate::live::Data;
 
 pub(crate) mod flood;
+pub(crate) mod gates;
 pub(crate) mod ground;
 pub(crate) mod models;
 pub(crate) mod rain;
@@ -16,15 +17,17 @@ pub(crate) mod rain;
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct Scene {
-    /// The painted sky, under `assets/`.
+    /// The painted sky, under `assets/`: `sky.png` or `sky-<name>.png`, in
+    /// `textures/` or the map's own folder (`gpu_textures::has_copy`).
     pub sky: String,
     pub light: Light,
     pub fog: Fog,
     pub models: Vec<Placed>,
     pub lamps: Vec<Lamp>,
-    pub window: Window,
-    pub water: Water,
-    pub rain: Rain,
+    /// None of these is drawn where the file does not give it.
+    pub window: Option<Window>,
+    pub water: Option<Water>,
+    pub rain: Option<Rain>,
 }
 
 /// The fields of the hub's `look.json`, and the exposure.
@@ -90,6 +93,18 @@ pub(crate) struct Placed {
     /// place of; those no model names are still drawn.
     #[serde(default)]
     pub replaces: Vec<Part>,
+    /// What it does besides standing there.
+    pub role: Option<Role>,
+}
+
+/// A model that takes part in the round.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub(crate) enum Role {
+    /// A leaf of the gates the map file says swing, in place of the plain
+    /// one: it stands at each leaf's hinge, its +x along the closed leaf, and
+    /// neither `at` nor `turn` counts.
+    Leaf,
 }
 
 /// A part of the plain grey layout.
@@ -100,6 +115,8 @@ pub(crate) enum Part {
     Pillars,
     /// The pillars with a height of their own.
     LowCovers,
+    /// The long walls, the low blocks and the round stones.
+    Blocks,
     /// The floor and the slab under it.
     Floor,
     Water,
@@ -133,7 +150,9 @@ pub(crate) struct Window {
     pub height: f32,
 }
 
-/// How high the water stands over the rules' flat floor (metres).
+/// How high the water stands over the rules' flat floor (metres). Where it
+/// lies and how deep is in the cathedral's own table (`ground`), so no other
+/// map can have it yet.
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Water {
@@ -152,14 +171,24 @@ pub(crate) struct Rain {
 }
 
 /// Every scene file, by map id.
-pub(crate) static SCENES: [(&str, Data<Scene>); 1] = [(
-    "drowned-cathedral",
-    Data::new(
-        "assets/arenas/drowned-cathedral/scene.json",
-        include_str!("../../../assets/arenas/drowned-cathedral/scene.json"),
-        |text| serde_json::from_str(text).map_err(|error| error.to_string()),
+pub(crate) static SCENES: [(&str, Data<Scene>); 2] = [
+    (
+        "candle-crypt",
+        Data::new(
+            "assets/arenas/candle-crypt/scene.json",
+            include_str!("../../../assets/arenas/candle-crypt/scene.json"),
+            |text| serde_json::from_str(text).map_err(|error| error.to_string()),
+        ),
     ),
-)];
+    (
+        "drowned-cathedral",
+        Data::new(
+            "assets/arenas/drowned-cathedral/scene.json",
+            include_str!("../../../assets/arenas/drowned-cathedral/scene.json"),
+            |text| serde_json::from_str(text).map_err(|error| error.to_string()),
+        ),
+    ),
+];
 
 impl Scene {
     /// The scene of the built-in map with this id, if it has one.
@@ -179,6 +208,11 @@ impl Scene {
     /// Whether a model takes the place of this part of the grey layout.
     pub(crate) fn replaces(&self, part: Part) -> bool {
         self.models.iter().any(|m| m.replaces.contains(&part))
+    }
+
+    /// Whether a model has this part in the round.
+    pub(crate) fn has(&self, role: Role) -> bool {
+        self.models.iter().any(|m| m.role == Some(role))
     }
 
     /// Shows a map with the scene of a file, or in another exposure; with
@@ -261,8 +295,27 @@ mod tests {
         for (id, _) in &SCENES {
             assert!(Scene::of(id).is_some());
             assert!(arena_map::built_in(id).is_some(), "{id}");
+            let water = Scene::of(id).unwrap().water;
+            assert!(water.is_none() || *id == "drowned-cathedral", "{id}");
         }
         assert!(Scene::of("colosseum").is_none());
+    }
+
+    /// The least a scene file has to say, and the most a model can.
+    #[test]
+    fn what_a_scene_does_not_give_it_does_not_have() {
+        let own = include_str!("../../../assets/arenas/drowned-cathedral/scene.json");
+        let mut file: serde_json::Value = serde_json::from_str(own).unwrap();
+        let fields = file.as_object_mut().unwrap();
+        for optional in ["window", "water", "rain"] {
+            assert!(fields.remove(optional).is_some());
+        }
+        file["models"] =
+            serde_json::json!([{ "file": "leaf", "role": "leaf" }, { "file": "rock" }]);
+        let scene: Scene = serde_json::from_value(file).unwrap();
+        assert!(scene.window.is_none() && scene.water.is_none() && scene.rain.is_none());
+        assert!(scene.has(Role::Leaf));
+        assert_eq!(scene.models[1].role, None);
     }
 
     /// Both lights shine down; the cathedral's key from the west, 60 degrees

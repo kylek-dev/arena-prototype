@@ -25,6 +25,7 @@ fn arena_with_block(top: i32) -> Arena {
             max: Position { x: 1_000, z: FAR },
         },
         top,
+        hides: false,
     });
     arena
 }

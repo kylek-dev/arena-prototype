@@ -195,6 +195,7 @@ fn teleport_stands_a_unit_on_open_floor_only() {
             max: Position { x: 9_000, z: 4_000 },
         },
         top: 800,
+        hides: false,
     });
     let mut arena = Arena::testing_zone(layout, Class::DEFAULT, HOME, 0).unwrap();
     assert!(!arena.teleport(0, Position { x: 61_000, z: 0 }));

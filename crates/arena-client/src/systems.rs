@@ -129,6 +129,7 @@ fn map_in_play() -> Systems {
             .run_if(resource_exists::<venue::VenueAssets>),
         arena_scene::models::load,
         arena_scene::show,
+        arena_scene::gates::follow,
     )
         .chain()
 }

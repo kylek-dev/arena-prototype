@@ -255,6 +255,27 @@ export function MapPlan({
           </g>
         );
       })}
+      {shown.blocks?.map((block, i) => (
+        <rect
+          key={`block-${i}`}
+          className="plan-pillar"
+          x={block.x - block.width / 2}
+          y={block.z - block.depth / 2}
+          width={block.width}
+          height={block.depth}
+          pointerEvents="none"
+        />
+      ))}
+      {shown.rounds?.map((round, i) => (
+        <circle
+          key={`round-${i}`}
+          className="plan-pillar"
+          cx={round.x}
+          cy={round.z}
+          r={round.radius}
+          pointerEvents="none"
+        />
+      ))}
       {shown.pillars.map((pillar, i) => {
         const r = pillarRect(pillar);
         const sel = selected({ kind: "pillar", index: i });

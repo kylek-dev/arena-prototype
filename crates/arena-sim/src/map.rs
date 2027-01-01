@@ -273,6 +273,9 @@ pub struct Room {
     pub width: i32,
     /// From the floor edge to the back wall.
     pub depth: i32,
+    /// How far back from the opening its closed gate also keeps bodies, clear
+    /// of leaves that swing into the room; 0 for a gate that needs no room.
+    pub held_back: i32,
     pub spawns: Vec<Spawn>,
 }
 
@@ -289,13 +292,12 @@ pub struct Layout {
     pub areas: Vec<Rect>,
     /// Rectangular obstacles standing in the walkable space (counters,
     /// stalls, a well): bodies slide along their faces and round their
-    /// corners, as round pillars. They don't block sight. A body whose feet
+    /// corners, as round pillars. Only walls ([`Block::wall`]) block sight. A body whose feet
     /// are at or above a block's top passes over it and can stand on it
     /// ([ADR 0141](../../../docs/decisions/0141-standing-on-low-obstacles.md)).
     pub blocks: Vec<Block>,
     /// Low round obstacles (a fountain's basin, a planter): as blocks, but
-    /// round, so bodies slide smoothly along their curve. Arena maps have
-    /// none.
+    /// round, so bodies slide smoothly along their curve.
     pub rounds: Vec<Round>,
     /// The walls standing now that a fight raised (ADR 0232): no part of a
     /// map. The arena keeps them in step with its own ([`crate::walls`]).
@@ -375,13 +377,25 @@ pub struct Block {
     /// Millimetres above the floor: feet at or above it pass over the block
     /// and stand on it; lower feet are stopped by it.
     pub top: i32,
+    /// Whether it blocks sight, as a pillar does.
+    pub hides: bool,
 }
 impl Block {
+    /// A free-standing wall: nothing jumps onto it or sees through it.
+    pub const fn wall(rect: Rect) -> Self {
+        Self {
+            rect,
+            top: i32::MAX,
+            hides: true,
+        }
+    }
+
     /// A block nothing can jump onto (taller than any jump).
     pub const fn tall(rect: Rect) -> Self {
         Self {
             rect,
             top: i32::MAX,
+            hides: false,
         }
     }
 
@@ -414,6 +428,20 @@ impl Rect {
                 z: self.max.z - by,
             },
         }
+    }
+
+    /// Whether the segment `a`–`b` touches the rectangle or its inside.
+    fn crossed(self, a: Position, b: Position) -> bool {
+        let Rect { min, max } = self;
+        let corners = [
+            min,
+            Position { x: max.x, z: min.z },
+            max,
+            Position { x: min.x, z: max.z },
+        ];
+        self.contains(a)
+            || self.contains(b)
+            || (0..4).any(|i| segments_intersect(a, b, corners[i], corners[(i + 1) % 4]))
     }
 
     /// The point of the rectangle (or its inside) nearest `p`.
@@ -634,14 +662,15 @@ impl Layout {
     /// Where a body's centre may stand in `room` while its gate is closed
     /// (ADR 0119, a round's preparation phase): the room's walkable region
     /// cut at the floor edge, so the body keeps `BODY_RADIUS` from the gate
-    /// as from the room's walls.
+    /// as from the room's walls, and from the sweep of one that swings in
+    /// ([`Room::held_back`]).
     pub fn gated_region(&self, room: &Room) -> Rect {
         let r = BODY_RADIUS;
         let half = room.width / 2;
         self.edge_rect(
             room.edge,
             (room.offset - half + r, room.offset + half - r),
-            (r, room.depth - r),
+            (room.held_back + r, room.depth - r),
         )
     }
 
@@ -1106,7 +1135,7 @@ impl Layout {
         false
     }
 
-    /// Pillars and walls block sight, the map's and those a fight raised
+    /// Pillars, blocks that hide and walls block sight, the map's and those a fight raised
     /// (ADR 0232); segments touching an edge are blocked too.
     pub fn line_of_sight(&self, start: Position, end: Position) -> bool {
         self.line_of_sight_past(start, end, |_| false)
@@ -1132,6 +1161,13 @@ impl Layout {
         let (seg_min_x, seg_max_x) = (start.x.min(end.x), start.x.max(end.x));
         let (seg_min_z, seg_max_z) = (start.z.min(end.z), start.z.max(end.z));
         if self.hits_wall(start, end, seg_min_x, seg_max_x, seg_min_z, seg_max_z) {
+            return false;
+        }
+        if self
+            .blocks
+            .iter()
+            .any(|block| block.hides && block.rect.crossed(start, end))
+        {
             return false;
         }
         !self.pillars.iter().any(|pillar| {
@@ -1209,9 +1245,12 @@ impl Layout {
             }
             for (k, spawn) in room.spawns.iter().enumerate() {
                 if spawn.across.abs() > room.width / 2 - r
-                    || !(r..=room.depth - r).contains(&spawn.back)
+                    || !(room.held_back + r..=room.depth - r).contains(&spawn.back)
                 {
-                    errors.push(format!("Room {n} spawn {} must be inside the room.", k + 1));
+                    errors.push(format!(
+                        "Room {n} spawn {} must be inside the room, clear of its gate.",
+                        k + 1
+                    ));
                 }
             }
             let lookout = self.lookout(room);
@@ -1396,6 +1435,7 @@ pub(crate) fn fixture() -> Layout {
         offset: 0,
         width: 6_000,
         depth: 11_000,
+        held_back: 0,
         spawns: vec![
             Spawn {
                 across: 0,
@@ -1458,6 +1498,69 @@ mod tests {
             assert_eq!(layout.room_holding(floor), Some(room));
         }
         assert_eq!(layout.room_holding(Position { x: 0, z: 0 }), None);
+    }
+
+    /// A long wall stops bodies and sight at any height; a low block stops
+    /// neither sight nor whoever stands on it.
+    #[test]
+    fn walls_hide_and_low_blocks_do_not() {
+        let rect = Rect {
+            min: Position {
+                x: -1_750,
+                z: -10_000,
+            },
+            max: Position {
+                x: 1_750,
+                z: 10_000,
+            },
+        };
+        let mut layout = fixture();
+        let (west, east) = (
+            Position {
+                x: -5_000,
+                z: 2_000,
+            },
+            Position {
+                x: 5_000,
+                z: -3_000,
+            },
+        );
+        assert!(layout.line_of_sight(west, east));
+        layout.blocks.push(Block::wall(rect));
+        assert!(!layout.line_of_sight(west, east) && !layout.line_of_sight(east, west));
+        // Along its face, past its end, and from within.
+        let along = Position {
+            x: -5_000,
+            z: -9_000,
+        };
+        assert!(layout.line_of_sight(west, along));
+        let past = |x| Position { x, z: 10_001 };
+        assert!(layout.line_of_sight(past(-5_000), past(5_000)));
+        assert!(!layout.line_of_sight(Position { x: 0, z: 0 }, Position { x: 0, z: 20_000 }));
+        let middle = Position { x: 0, z: 0 };
+        assert!(!layout.walkable_at(middle, 1_000_000));
+        assert_eq!(layout.top_at(middle), 0);
+        layout.blocks[0] = Block {
+            rect,
+            top: 1_250,
+            hides: false,
+        };
+        assert!(layout.line_of_sight(west, east));
+        assert!(!layout.walkable(middle) && layout.walkable_at(middle, 1_250));
+        assert_eq!(layout.ground(middle, 1_250), 1_250);
+    }
+
+    /// A gate that swings in holds bodies back behind its leaves' sweep.
+    #[test]
+    fn a_gate_that_swings_in_keeps_its_sweep_clear() {
+        let mut layout = fixture();
+        layout.rooms[0].held_back = 3_000;
+        let gated = layout.gated_region(&layout.rooms[0]);
+        assert_eq!(gated.min.z, layout.half_z + 3_000 + BODY_RADIUS);
+        assert_eq!(layout.validate(), Ok(()));
+        layout.rooms[0].held_back = 5_000;
+        let errors = layout.validate().unwrap_err().join(" ");
+        assert!(errors.contains("clear of its gate"), "{errors}");
     }
 
     #[test]
@@ -1839,6 +1942,7 @@ mod tests {
         town.blocks.push(Block {
             rect: low,
             top: 900,
+            hides: false,
         });
         let before = Position {
             x: 21_500,

@@ -236,6 +236,7 @@ impl Ground {
                         max: place(block.to),
                     },
                     top: block.top_mm,
+                    hides: false,
                 })
                 .collect(),
             rounds: Vec::new(),

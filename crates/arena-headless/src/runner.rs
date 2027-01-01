@@ -342,6 +342,34 @@ fn layout_digest(layout: &Layout) -> u64 {
             hash = fnv_i32(hash, spawn.back);
         }
     }
+    // Only maps with blocks or gates that swing in have these (ADR 0235):
+    // the others keep the hash they had.
+    for block in &layout.blocks {
+        for value in [
+            block.rect.min.x,
+            block.rect.min.z,
+            block.rect.max.x,
+            block.rect.max.z,
+            block.top,
+            i32::from(block.hides),
+        ] {
+            hash = fnv_i32(hash, value);
+        }
+    }
+    for round in &layout.rounds {
+        for value in [
+            round.center.x,
+            round.center.z,
+            round.radius,
+            round.inner,
+            round.top,
+        ] {
+            hash = fnv_i32(hash, value);
+        }
+    }
+    for room in layout.rooms.iter().filter(|room| room.held_back != 0) {
+        hash = fnv_i32(hash, room.held_back);
+    }
     hash
 }
 
@@ -553,6 +581,7 @@ mod tests {
                     offset: 0,
                     width: 8_000,
                     depth: 6_000,
+                    held_back: 0,
                     spawns: vec![
                         Spawn {
                             across: 0,
@@ -574,6 +603,7 @@ mod tests {
                     offset: 0,
                     width: 8_000,
                     depth: 6_000,
+                    held_back: 0,
                     spawns: vec![
                         Spawn {
                             across: 0,

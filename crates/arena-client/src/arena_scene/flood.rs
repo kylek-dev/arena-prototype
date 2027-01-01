@@ -179,7 +179,8 @@ fn material(app: &mut App) {
         .add_plugins(crate::sharpen::follow::<FloodMaterial>);
 }
 
-/// Puts the water in while a scene is in front, and takes it away after.
+/// Puts the water in while a scene with any is in front, and takes it away
+/// after.
 /// (A rebuilt venue takes it along, so this looks, not waits for a change.)
 #[allow(clippy::too_many_arguments)]
 fn fill(
@@ -192,7 +193,8 @@ fn fill(
     mut images: ResMut<Assets<Image>>,
     mut materials: ResMut<Assets<FloodMaterial>>,
 ) {
-    let (Some(scene), Some(table)) = (front.0, ground.table()) else {
+    let water = front.0.and_then(|scene| Some((scene, scene.water?)));
+    let (Some((scene, water)), Some(table)) = (water, ground.table()) else {
         for entity in &old {
             commands.entity(entity).despawn();
         }
@@ -210,7 +212,7 @@ fn fill(
         Name::new("Flood"),
         Flood,
         VenueEntity,
-        Mesh3d(meshes.add(surface(table.water, scene.water.surface))),
+        Mesh3d(meshes.add(surface(table.water, water.surface))),
         MeshMaterial3d(materials.add(look)),
         Transform::default(),
         NotShadowCaster,
@@ -239,7 +241,14 @@ fn still(scene: &Scene, map: &arena_map::MapFile) -> FloodUniform {
         *fire = (Vec3::from(basket.at) + flame).extend(1.0);
         burning += 1;
     }
-    let window = &scene.window;
+    // One that is not there is so far aside that no ray comes near it.
+    let window = scene.window.unwrap_or(super::Window {
+        x: HALF.x,
+        z: 1.0e6,
+        sill: 1.0,
+        width: 1.0,
+        height: 1.0,
+    });
     let walls = map.walls.unwrap_or(arena_map::Walls {
         north: map.venue.pit_wall_height,
         south: map.venue.pit_wall_height,

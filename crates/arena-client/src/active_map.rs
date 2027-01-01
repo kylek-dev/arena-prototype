@@ -105,7 +105,7 @@ pub(crate) fn rebuild_venue(
     let scene = map.scene();
     venue::spawn(&mut commands, &mut meshes, &assets, &map.0, scene);
     if let (Some(scene), Some(built_in)) = (scene, arena_map::built_in_by_hash(map.id())) {
-        arena_scene::models::spawn(&mut commands, &mut scene_models, built_in.id, scene);
+        arena_scene::models::spawn(&mut commands, &mut scene_models, built_in.id, &map.0, scene);
     }
     props::spawn(&mut commands, &server, &mut prop_models, &map.0);
     // The previous eye may now be inside new geometry.

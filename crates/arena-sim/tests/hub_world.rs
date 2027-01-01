@@ -159,6 +159,7 @@ fn match_layout() -> arena_sim::map::Layout {
         offset: 0,
         width: 8_000,
         depth: 6_000,
+        held_back: 0,
         spawns: vec![
             Spawn {
                 across: -2_000,

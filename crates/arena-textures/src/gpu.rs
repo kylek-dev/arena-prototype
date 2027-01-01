@@ -59,7 +59,7 @@ pub fn wanted(path: &Path) -> bool {
         .any(|folder| path.starts_with(folder));
     image
         && folder
-        && !(path.starts_with("textures")
+        && !((path.starts_with("textures") || path.starts_with("arenas"))
             && path
                 .file_stem()
                 .is_some_and(|name| name == "sky" || name.to_string_lossy().starts_with("sky-")))
@@ -561,6 +561,7 @@ mod tests {
             ("hub/models/textures/a.jpg", true),
             ("arenas/a/models/textures/a.jpg", true),
             ("textures/sky-storm.png", false),
+            ("arenas/a/textures/sky.png", false),
             ("characters/kits/images/b.png", true),
             ("gear/gladiator/textures/chest-orm.jpg", true),
             ("textures/sky.png", false),
