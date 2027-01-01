@@ -68,6 +68,8 @@ LAYERS = [
     "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
     "verdict", "word", "crossed", "reel", "drag",
     "coal-ring",
+    # The stance emblems' pictures (make_emblems.py).
+    "emblem-eye", "emblem-shield",
 ]
 # Layers that repeat both ways and fill their square.
 TILING = ("noise", "glass", "rough-glass", "broken-pane")
@@ -1104,6 +1106,18 @@ LOOKS = {"smoke": "smoke", "ribbon-energy": "energy", "rift-cut": "energy", "sea
          "coal-ring": "scorch", **dict.fromkeys(TOLD, "glass")}
 
 
+def emblem(name: str) -> np.ndarray:
+    """A picture of make_emblems.py's in its own colours, its shine as alpha."""
+    path = Path("target/vfx-cache/told") / f"{name}.npy"
+    if not path.exists():
+        sys.exit(f"{path} is missing: run scripts/vfx/make_emblems.py first")
+    return np.load(path).astype(np.float64)
+
+
+EMBLEMS = ("emblem-eye", "emblem-shield")
+MAKERS |= {name: (lambda name=name: emblem(name)) for name in EMBLEMS}
+
+
 def from_painting(path: Path) -> np.ndarray:
     """A painted element on black: brightness is coverage, its top heat."""
     image = Image.open(path).convert("RGB").resize((N, N), Image.Resampling.LANCZOS)
@@ -1132,7 +1146,9 @@ def review(layers: list[np.ndarray], folder: Path) -> None:
 def stored(name: str, data: np.ndarray) -> np.ndarray:
     """Bytes as small as looks the same: seven bits where the eye reads a
     ramp, five for where it burns away, all eight for wide soft glows."""
-    if name in ("noise", "glass"):
+    if name in EMBLEMS:
+        steps = (63, 63, 63, 15)
+    elif name in ("noise", "glass"):
         steps = (127, 127, 127, 127)
     elif name in ("glow", "flash", "mote"):
         steps = (127, 31, 31, 255)
@@ -1144,7 +1160,7 @@ def stored(name: str, data: np.ndarray) -> np.ndarray:
         steps = (127, 31, 63, 127)
     steps = np.array(steps)
     out = (np.round(data * steps) / steps * 255 + 0.5).astype(np.uint8)
-    if name not in ("noise", "glass"):
+    if name not in ("noise", "glass", *EMBLEMS):
         out[out[..., 3] == 0] = 0  # nothing there: nothing stored
     return out
 

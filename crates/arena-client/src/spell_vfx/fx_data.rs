@@ -420,6 +420,10 @@ pub(crate) enum Paint {
     /// Mother-of-pearl (`fx.wesl`'s `nacre`, [`super::fx::nacre`]): `color`
     /// turning to a dull `hot` with the light, on the mesh `valves`.
     Nacre,
+    /// A picture in its own colours on a solid mesh (`fx.wesl`'s `picture`):
+    /// its sprite is a layer of them, `color` what they are multiplied by
+    /// (`"white"`: nothing) and `hot` what its shining parts shine with.
+    Picture,
 }
 
 /// How an element blends: added light, painted over (smoke), or bending
@@ -628,13 +632,11 @@ pub(crate) enum ShapeName {
     Casket,
     Crown,
     Mire,
-    // The emblems of the two stances (ADR 0221): a broken grave slab and the
-    // iron that binds it, an iron eye and the light in its slit. A grave
-    // candle, the wax set round its foot, and its flame.
-    Headstone,
-    HeadstoneIron,
-    Glower,
-    GlowerSlit,
+    // The emblems of the two stances (ADR 0221): reliefs of two pictures,
+    // with a front on both sides. A grave candle, the wax set round its
+    // foot, and its flame.
+    EmblemEye,
+    EmblemShield,
     Candle,
     CandleWax,
     Flame,
@@ -658,7 +660,7 @@ pub(crate) enum ShapeName {
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 61] = [
+    pub(crate) const ALL: [Self; 59] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -703,10 +705,8 @@ impl ShapeName {
         Self::Casket,
         Self::Crown,
         Self::Mire,
-        Self::Headstone,
-        Self::HeadstoneIron,
-        Self::Glower,
-        Self::GlowerSlit,
+        Self::EmblemEye,
+        Self::EmblemShield,
         Self::Candle,
         Self::CandleWax,
         Self::Flame,
@@ -769,10 +769,8 @@ impl ShapeName {
             Self::Casket => "casket",
             Self::Crown => "crown",
             Self::Mire => "mire",
-            Self::Headstone => "headstone",
-            Self::HeadstoneIron => "headstone_iron",
-            Self::Glower => "glower",
-            Self::GlowerSlit => "glower_slit",
+            Self::EmblemEye => "emblem_eye",
+            Self::EmblemShield => "emblem_shield",
             Self::Candle => "candle",
             Self::CandleWax => "candle_wax",
             Self::Flame => "flame",
@@ -1787,7 +1785,8 @@ pub(crate) fn check_emitter(
             (
                 "paint",
                 e.paint == Paint::Torn
-                    || (matches!(e.paint, Paint::Water | Paint::Nacre) && e.kind != Kind::Mesh),
+                    || (matches!(e.paint, Paint::Water | Paint::Nacre | Paint::Picture)
+                        && e.kind != Kind::Mesh),
             ),
         ] {
             if set {
@@ -1821,6 +1820,12 @@ pub(crate) fn check_emitter(
     {
         errors.push(format!(
             "{PATH}: `{at}`: `paint = \"water\"` or `\"nacre\"` needs `blend = \"alpha\"` and has a light of its own: no `edge`, no `facet`"
+        ));
+    }
+    if e.paint == Paint::Picture && (e.blend != Blend::Alpha || !e.solid || e.facet != 0.0 || sheet)
+    {
+        errors.push(format!(
+            "{PATH}: `{at}`: `paint = \"picture\"` needs a layer as its sprite, `blend = \"alpha\"` and `solid`, and has a light of its own: no `facet`"
         ));
     }
     range(errors, &format!("{at}.streaks"), e.streaks, 0.25, 4.0);

@@ -4,42 +4,42 @@
 # body (the user, 2027-01-01). As one is taken its emblem is struck in the air
 # over the caster's raised hand: heavy, solid, square to the caster's body
 # whoever looks. It snaps in, hangs for a second, and goes to ash and smoke.
-# Coldstare (attack): a narrowed eye cut in black iron, pale cold light in
-# its slit. `off`: what shows when the spell takes Coldstare off again.
+# Coldstare (attack): a bronze eye in violet and blue enamel, its iris lit ice
+# blue, frost on its lids. `off`: what shows when the spell takes Coldstare off again.
 [fx.coldstare]
 role = "utility"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
 clip = "cast"
-impact = { emit = ["co-halo", "co-smoke", "co-eye-in", "co-eye", "co-slit-in", "co-slit", "co-lit", "co-ash", "co-gone"], duration_ms = 1400 }
+impact = { emit = ["co-halo", "co-smoke", "co-eye-in", "co-eye", "co-lit", "co-ash", "co-gone"], duration_ms = 1400 }
 off = "boneplate"
 
 [emitters.co-eye-in]
 kind = "mesh"
-mesh = "glower"
-sprite = "verdict"
+mesh = "emblem_eye"
+sprite = "emblem-eye"
+paint = "picture"
 blend = "alpha"
 solid = true
-facet = 1.0
-color = ["obsidian-5"]
-hot = "obsidian-11"
-brightness = [0.72]
-scale = [1, 1.35, 1]
+color = ["white"]
+hot = "sky-7"
+brightness = [1.35]
+scale = [1, 1.2, 1]
 at = "head"
 offset = [0, 0.86, 0]
 life = [0.11, 0.11]
-size = [0.21, 0.98, 0.85]
+size = [0.24, 1.09, 0.95]
 
 [emitters.co-eye]
 kind = "mesh"
-mesh = "glower"
-sprite = "verdict"
+mesh = "emblem_eye"
+sprite = "emblem-eye"
+paint = "picture"
 blend = "alpha"
 solid = true
-facet = 1.0
-color = ["obsidian-5"]
-hot = "obsidian-11"
-brightness = [0.72]
-scale = [1, 1.35, 1]
+color = ["white"]
+hot = "sky-7"
+brightness = [1.35]
+scale = [1, 1.2, 1]
 at = "head"
 offset = [0, 0.86, 0]
 delay_ms = 110
@@ -47,46 +47,7 @@ life = [1.19, 1.19]
 direction = "up"
 speed = [0.16, 0.16]
 drag = 1.0
-size = [0.85]
-dissolve = [0, 0, 0, 1]
-crumble = true
-edge = 0.3
-
-[emitters.co-slit-in]
-kind = "mesh"
-mesh = "glower_slit"
-sprite = "glow"
-blend = "alpha"
-solid = true
-color = ["obsidian-11"]
-hot = "white"
-brightness = [1.9]
-nearer = -0.1
-scale = [1, 1.35, 1]
-at = "head"
-offset = [0, 0.86, 0]
-life = [0.11, 0.11]
-size = [0.21, 0.98, 0.85]
-
-[emitters.co-slit]
-kind = "mesh"
-mesh = "glower_slit"
-sprite = "glow"
-blend = "alpha"
-solid = true
-color = ["obsidian-11"]
-hot = "white"
-brightness = [1.9]
-nearer = -0.1
-scale = [1, 1.35, 1]
-at = "head"
-offset = [0, 0.86, 0]
-delay_ms = 110
-life = [1.19, 1.19]
-direction = "up"
-speed = [0.16, 0.16]
-drag = 1.0
-size = [0.85]
+size = [0.95]
 dissolve = [0, 0, 0, 1]
 crumble = true
 edge = 0.3
@@ -95,8 +56,8 @@ edge = 0.3
 kind = "mesh"
 mesh = "rift"
 sprite = "glow"
-color = ["obsidian-11"]
-hot = "obsidian-11"
+color = ["sky-6"]
+hot = "sky-6"
 brightness = [2.4, 1.7, 1.3, 0]
 at = "head"
 offset = [0, 0.86, 0]
@@ -142,7 +103,7 @@ offset = [0, 0.9, 0]
 [emitters.co-lit]
 kind = "light"
 size = [3.4]
-color = ["obsidian-11"]
+color = ["sky-6"]
 brightness = [0.3, 0.13, 0.1, 0]
 life = [1.2, 1.2]
 at = "head"
@@ -198,40 +159,40 @@ size_jitter = 0.4
 at = "head"
 offset = [0, 0.9, 0]
 
-# Boneplate (defense), taken as Coldstare comes off: a grave slab, broken and
-# held together by a riveted iron edge, dull tallow light in its cracks.
+# Boneplate (defense), taken as Coldstare comes off: a round shield of bones
+# bound in bronze over red leather, an ember crack down its middle.
 [fx.boneplate]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
-impact = { emit = ["bp-halo", "bp-smoke", "bp-slab-in", "bp-slab", "bp-iron-in", "bp-iron", "bp-lit", "bp-ash", "bp-gone"], duration_ms = 1400 }
+impact = { emit = ["bp-halo", "bp-smoke", "bp-shield-in", "bp-shield", "bp-lit", "bp-ash", "bp-gone"], duration_ms = 1400 }
 
-[emitters.bp-slab-in]
+[emitters.bp-shield-in]
 kind = "mesh"
-mesh = "headstone"
-sprite = "verdict"
+mesh = "emblem_shield"
+sprite = "emblem-shield"
+paint = "picture"
 blend = "alpha"
 solid = true
-facet = 0.7
-color = ["obsidian-8"]
-hot = "sand-6"
-brightness = [0.8]
-nearer = -0.05
+color = ["white"]
+hot = "gold-4"
+brightness = [1.1]
+scale = [1, 1.06, 1]
 at = "head"
 offset = [0, 0.86, 0]
 life = [0.11, 0.11]
-size = [0.17, 0.80, 0.70]
+size = [0.22, 1.01, 0.88]
 
-[emitters.bp-slab]
+[emitters.bp-shield]
 kind = "mesh"
-mesh = "headstone"
-sprite = "verdict"
+mesh = "emblem_shield"
+sprite = "emblem-shield"
+paint = "picture"
 blend = "alpha"
 solid = true
-facet = 0.7
-color = ["obsidian-8"]
-hot = "sand-6"
-brightness = [0.8]
-nearer = -0.05
+color = ["white"]
+hot = "gold-4"
+brightness = [1.1]
+scale = [1, 1.06, 1]
 at = "head"
 offset = [0, 0.86, 0]
 delay_ms = 110
@@ -239,44 +200,7 @@ life = [1.19, 1.19]
 direction = "up"
 speed = [0.16, 0.16]
 drag = 1.0
-size = [0.7]
-dissolve = [0, 0, 0, 1]
-crumble = true
-edge = 0.3
-
-[emitters.bp-iron-in]
-kind = "mesh"
-mesh = "headstone_iron"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["obsidian-5"]
-hot = "obsidian-11"
-brightness = [0.8]
-at = "head"
-offset = [0, 0.86, 0]
-life = [0.11, 0.11]
-size = [0.17, 0.80, 0.70]
-
-[emitters.bp-iron]
-kind = "mesh"
-mesh = "headstone_iron"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["obsidian-5"]
-hot = "obsidian-11"
-brightness = [0.8]
-at = "head"
-offset = [0, 0.86, 0]
-delay_ms = 110
-life = [1.19, 1.19]
-direction = "up"
-speed = [0.16, 0.16]
-drag = 1.0
-size = [0.7]
+size = [0.88]
 dissolve = [0, 0, 0, 1]
 crumble = true
 edge = 0.3
@@ -285,8 +209,8 @@ edge = 0.3
 kind = "mesh"
 mesh = "rift"
 sprite = "glow"
-color = ["sand-6"]
-hot = "sand-6"
+color = ["gold-3"]
+hot = "gold-3"
 brightness = [2.4, 1.7, 1.3, 0]
 at = "head"
 offset = [0, 0.86, 0]
@@ -332,7 +256,7 @@ offset = [0, 0.9, 0]
 [emitters.bp-lit]
 kind = "light"
 size = [3.4]
-color = ["sand-6"]
+color = ["gold-3"]
 brightness = [0.3, 0.13, 0.1, 0]
 life = [1.2, 1.2]
 at = "head"
