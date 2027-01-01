@@ -356,6 +356,10 @@ export type SpellKey =
   | "test_omen_bolt"
   | "test_omen_brand"
   | "test_omen_tithe"
+  | "test_scald"
+  | "test_scald_blow"
+  | "test_scald_sweep"
+  | "test_knell"
   | "break_free";
 
 export type DamageCategory =
@@ -582,6 +586,17 @@ export type SpellEffectData = (
       /** Takes the caster's auras of `ability` off the target and deals the
        * damage their pulses had left at once, at `percent` of it (ADR
        * 0116). */
+      /** A debuff other effects look for; with an amount it deals that and
+       * `percent` of its caster's damage meanwhile as it ends (ADR 0231). */
+      readonly type: "Mark";
+      readonly durationMs: number;
+      readonly amount?: number;
+      readonly percent?: number;
+      readonly categories?: readonly DamageCategory[];
+      /** What a dispel of it gives its caster. */
+      readonly onDispel?: readonly SpellEffectData[];
+    }
+  | {
       readonly type: "ConsumeAura";
       readonly ability: SpellKey;
       readonly percent: number;

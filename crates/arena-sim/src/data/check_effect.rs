@@ -411,6 +411,25 @@ pub(super) fn validate_effect(
             harmful(errors, "ConsumeAura");
             check_range(percent, 1, MAX_CONSUME_PERCENT, at, "percent", errors);
         }
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            ref categories,
+            ref on_dispel,
+            dispel: _,
+        } => {
+            harmful(errors, "Mark");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_range(amount, 0, MAX_AMOUNT, at, "amount", errors);
+            check_range(percent, 0, 100, at, "percent", errors);
+            if (amount > 0 || percent > 0) != categories.is_some() {
+                errors.push(format!(
+                    "{at}: a `Mark` that deals damage as it ends names its `categories`, and only then"
+                ));
+            }
+            check_rewards(on_dispel, at, "on_dispel", errors);
+        }
         // ADR 0114: its nested effects and its fit with the ability are
         // checked by `validate_proc`.
         EffectData::Proc {

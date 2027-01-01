@@ -68,6 +68,18 @@ pub enum SpellEffect {
         filter: DamageFilter,
     },
 
+    /// A mark (ADR 0231): nothing while it lasts; as its time runs out,
+    /// `amount` plus `percent` of the damage its caster dealt its bearer
+    /// while it lasted (the aura's own `amount` counts it), if either is
+    /// set. A dispel gives its caster `on_dispel` instead.
+    Mark {
+        duration_ticks: u32,
+        amount: u32,
+        percent: u32,
+        categories: Vec<DamageCategory>,
+        on_dispel: Vec<SpellEffect>,
+    },
+
     /// Damage this unit takes changed by `percentage` (a modifier; raised
     /// is a debuff, lowered a buff), for the blows `filter` passes.
     DamageTaken {
@@ -375,6 +387,7 @@ impl SpellEffect {
             | Self::Link { duration_ticks, .. }
             | Self::ResourceRates { duration_ticks, .. }
             | Self::ModifyAbilities { duration_ticks, .. }
+            | Self::Mark { duration_ticks, .. }
             | Self::CommandSummons {
                 duration_ticks,
                 mark: true,
@@ -441,7 +454,9 @@ impl SpellEffect {
     /// for an effect without an aura).
     pub const fn polarity(&self) -> Option<Polarity> {
         Some(match self {
-            Self::DamageOverTime { .. } | Self::CrowdControl { .. } => Polarity::Debuff,
+            Self::DamageOverTime { .. } | Self::CrowdControl { .. } | Self::Mark { .. } => {
+                Polarity::Debuff
+            }
             Self::HealOverTime { .. }
             | Self::Shield { .. }
             | Self::Immunity { .. }
@@ -492,7 +507,8 @@ impl SpellEffect {
             | Self::Stealth { .. }
             | Self::Link { .. }
             | Self::Proc { .. }
-            | Self::ModifyAbilities { .. } => EffectKind::Modifier,
+            | Self::ModifyAbilities { .. }
+            | Self::Mark { .. } => EffectKind::Modifier,
             _ => return None,
         })
     }

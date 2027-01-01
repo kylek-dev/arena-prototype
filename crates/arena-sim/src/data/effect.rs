@@ -712,7 +712,27 @@ pub enum EffectData {
     /// (ADR 0116, M61: Caustic Rupture's 150). Nothing without them.
     ConsumeAura {
         ability: String,
+        #[serde(default = "always")]
         percent: u32,
+    },
+    /// A debuff that does nothing while it lasts (ADR 0231): a mark other
+    /// effects look for (`TargetHasAura`) and use up (`ConsumeAura`), or,
+    /// with an `amount` or a `percent`, a delayed curse: as its time runs
+    /// out it deals `amount` plus `percent` of the damage its caster dealt
+    /// its bearer while it lasted. Dispelled it deals nothing and gives
+    /// its caster `on_dispel` (`GainResource`, `ApplyAura`).
+    Mark {
+        duration_ms: u32,
+        #[serde(default)]
+        amount: u32,
+        #[serde(default)]
+        percent: u32,
+        #[serde(default)]
+        categories: Option<DamageCategories>,
+        #[serde(default)]
+        on_dispel: Vec<EffectData>,
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Shortens the cooldowns of `abilities` of the unit it reaches by
     /// `by_ms`, or with `reset` ends them (every charge back) (ADR 0114,
@@ -898,7 +918,7 @@ impl EffectData {
     /// [`crate::spells::SpellEffect::polarity`] decides).
     pub const fn leaves_debuff(&self) -> bool {
         match *self {
-            Self::DamageOverTime { .. } | Self::ApplyCC { .. } => true,
+            Self::DamageOverTime { .. } | Self::ApplyCC { .. } | Self::Mark { .. } => true,
             Self::MovementSpeed { percent, .. }
             | Self::DamageDone { percent, .. }
             | Self::HealingDone { percent, .. }
@@ -927,7 +947,8 @@ impl EffectData {
             | Self::HealingTaken { dispel, .. }
             | Self::ResourceRates { dispel, .. }
             | Self::Proc { dispel, .. }
-            | Self::ModifyAbilities { dispel, .. } => dispel,
+            | Self::ModifyAbilities { dispel, .. }
+            | Self::Mark { dispel, .. } => dispel,
             _ => None,
         }
     }
@@ -979,6 +1000,7 @@ impl EffectData {
                 | Self::Link { .. }
                 | Self::ResourceRates { .. }
                 | Self::ModifyAbilities { .. }
+                | Self::Mark { .. }
                 | Self::Proc {
                     duration_ms: Some(_),
                     ..

@@ -31,3 +31,22 @@ A minimum that is not spent, or a stronger effect above a threshold, is the cond
 ```toml
 conditions = [{ type = "CasterResource", resource = "Heat", at_least = 60 }]
 ```
+
+### Marks and delayed curses
+
+`Mark { duration_ms }` is a debuff that does nothing by itself. A blow asks for the caster's own (`TargetHasAura` with `own = true`), says what it gains, and uses it up with `ConsumeAura` (its `percent` default 100, only for damage over time). A blow that is parried or refused leaves the mark. Two of the caster's blows landing in the same tick both gain.
+
+```toml
+# Searbrand
+effects = [{ type = "Damage", amount = 2_800, categories = ["Fire"] }, { type = "Mark", duration_ms = 6_000 }]
+# Anvil Blow
+effects = [{ type = "Conditional", condition = { type = "TargetHasAura", ability = "searbrand", own = true },
+  then = [{ type = "Damage", amount = 2_200, categories = ["Physical"] }, { type = "ConsumeAura", ability = "searbrand" }],
+  else = [{ type = "Damage", amount = 1_000, categories = ["Physical"] }] }]
+```
+
+With `amount`, `percent` or both (and then `categories`) it is a delayed curse: as its time runs out it deals `amount` plus `percent` of the damage its caster dealt the bearer since it landed, absorbed or not, damage over time included, summons and friends not. It lands like a pulse of damage over time (modifiers, shields and immunities apply, no critical strike). Cast again it starts over. A dispel ends it without damage and gives its caster `on_dispel` (`GainResource`, `ApplyAura`), even one that carries effects onto the dispeller. The sum is the aura's `amount`. In tooltips `{total}` reads `amount` and `{percent}` the share.
+
+```toml
+effects = [{ type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Souls", amount = 1 }] }]
+```

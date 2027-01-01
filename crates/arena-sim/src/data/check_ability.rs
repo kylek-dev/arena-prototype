@@ -308,7 +308,16 @@ pub(super) fn validate_ability(
     validate_ability_rules(ability, &at, errors);
     validate_channel(class, ability, rules, &at, errors);
     validate_spread(ability, rules, &at, errors);
-    validate_renew(class, ability, &at, errors);
+    validate_renew(ability, &at, errors);
+    for effect in ability.rewards() {
+        if let EffectData::GainResource { resource, .. } = effect
+            && !holds_resource(class, resource)
+        {
+            errors.push(format!(
+                "{at}: `resource` `{resource}` is not a resource of the ability's class"
+            ));
+        }
+    }
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -983,12 +992,7 @@ pub(super) fn holds_resource(class: Option<&ClassData>, resource: &str) -> bool 
 
 /// Checks a renewal: a window shorter than every aura it renews, on an
 /// ability whose cast itself leaves one, and a reward of gains and buffs.
-fn validate_renew(
-    class: Option<&ClassData>,
-    ability: &AbilityData,
-    at: &str,
-    errors: &mut Vec<String>,
-) {
+fn validate_renew(ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
     let Some(renew) = &ability.renew else {
         return;
     };
@@ -1020,24 +1024,30 @@ fn validate_renew(
             "{at}: `renew` is for an ability whose cast lands its auras at once (no passive, channel, `spread`, telegraph or zone)"
         ));
     }
-    if renew.effects.len() > crate::auras::MAX_SPELL_EFFECTS {
-        errors.push(format!("{at}: `renew.effects` lists too many"));
+    check_rewards(&renew.effects, at, "renew.effects", errors);
+}
+
+/// Checks what a rule rewards its caster with (`field`: a renewal's
+/// `effects`, a mark's `on_dispel`): gains and buffs, few enough. Their
+/// resources are the class's ([`validate_ability`]), their auras checked
+/// in [`validate_references`].
+pub(super) fn check_rewards(
+    effects: &[EffectData],
+    at: &str,
+    field: &str,
+    errors: &mut Vec<String>,
+) {
+    if effects.len() > crate::auras::MAX_SPELL_EFFECTS {
+        errors.push(format!("{at}: `{field}` lists too many"));
     }
-    for (index, effect) in renew.effects.iter().enumerate() {
-        let at = format!("{at} renewal effect {}", index + 1);
+    for (index, effect) in effects.iter().enumerate() {
+        let at = format!("{at} `{field}` {}", index + 1);
         match effect {
-            EffectData::GainResource { resource, amount } => {
+            EffectData::GainResource { amount, .. } => {
                 check_range(*amount, 1, MAX_AMOUNT, &at, "amount", errors);
-                if !holds_resource(class, resource) {
-                    errors.push(format!(
-                        "{at}: `resource` `{resource}` is not a resource of the ability's class"
-                    ));
-                }
             }
             EffectData::ApplyAura { .. } => {}
-            _ => errors.push(format!(
-                "{at}: a renewal gives `GainResource` or `ApplyAura`"
-            )),
+            _ => errors.push(format!("{at}: only `GainResource` or `ApplyAura`")),
         }
     }
 }

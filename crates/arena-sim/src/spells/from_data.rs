@@ -903,6 +903,23 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             spell: data.spell_id(ability).expect("validated ability id"),
             percent,
         },
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            ref categories,
+            ref on_dispel,
+            ..
+        } => SpellEffect::Mark {
+            duration_ticks: ticks(duration_ms),
+            amount,
+            percent,
+            categories: categories.map_or(Vec::new(), |categories| categories.to_vec()),
+            on_dispel: on_dispel
+                .iter()
+                .map(|effect| effect_from_data(data, effect))
+                .collect(),
+        },
         EffectData::GainResource {
             ref resource,
             amount,

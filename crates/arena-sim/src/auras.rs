@@ -151,6 +151,12 @@ pub enum AuraEffect {
     /// A modifier of its bearer's abilities (ADR 0114): its rules are its
     /// spell's leaf.
     Modify,
+    /// A mark (ADR 0231): `amount` plus `percent` of what its caster dealt
+    /// its bearer meanwhile (the aura's `amount`) lands as it runs out.
+    Mark {
+        amount: u32,
+        percent: u32,
+    },
     /// A guard order's mark on the ally its caster's summons guard: the
     /// order ends once it goes.
     Guarded,
@@ -464,6 +470,9 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Link { rules, .. } => AuraEffect::Link(rules),
         SpellEffect::Proc { .. } => AuraEffect::Proc,
         SpellEffect::ModifyAbilities { .. } => AuraEffect::Modify,
+        SpellEffect::Mark {
+            amount, percent, ..
+        } => AuraEffect::Mark { amount, percent },
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
@@ -1026,6 +1035,21 @@ impl Auras {
         })
     }
 
+    /// Adds `damage` its bearer took from `dealer` (absorbed or not) to what
+    /// that caster's marks on it remember (ADR 0231).
+    pub fn count_dealt(&mut self, dealer: usize, damage: u32) {
+        for aura in self.slots.iter_mut().flatten() {
+            if aura.caster == dealer
+                && matches!(spec_effect(aura), Some(AuraEffect::Mark { percent, .. }) if percent > 0)
+            {
+                aura.amount = aura
+                    .amount
+                    .saturating_add(damage)
+                    .min(crate::data::MAX_AMOUNT);
+            }
+        }
+    }
+
     /// Whether these auras are ones the rules could hold: packed, each a real
     /// aura effect with time no longer than its duration, cast by an actor
     /// on the roster, with no two from one caster's same spell effect.
@@ -1045,6 +1069,10 @@ impl Auras {
                 && match spec_effect(aura) {
                     Some(AuraEffect::Shield) => (1..=crate::data::MAX_AMOUNT).contains(&aura.amount),
                     Some(AuraEffect::DamageOverTime { .. }) => {
+                        aura.amount <= crate::data::MAX_AMOUNT
+                    }
+                    // A mark that counts its caster's damage (ADR 0231).
+                    Some(AuraEffect::Mark { percent, .. }) if percent > 0 => {
                         aura.amount <= crate::data::MAX_AMOUNT
                     }
                     // Stealth holds the duration it was put on with (ADR

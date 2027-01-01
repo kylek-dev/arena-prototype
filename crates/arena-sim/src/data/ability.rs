@@ -741,6 +741,20 @@ impl AbilityData {
         })
     }
 
+    /// What its rules reward its caster with, beside its effects: a
+    /// renewal's `effects` and its marks' `on_dispel` (no leaves of it).
+    pub fn rewards(&self) -> Vec<&EffectData> {
+        let dispelled = self.leaves().into_iter().flat_map(|effect| match effect {
+            EffectData::Mark { on_dispel, .. } => &on_dispel[..],
+            _ => &[],
+        });
+        self.renew
+            .iter()
+            .flat_map(|renew| &renew.effects)
+            .chain(dispelled)
+            .collect()
+    }
+
     /// Whether some effect of the ability leaves an aura.
     pub fn leaves_aura(&self) -> bool {
         self.leaves().iter().any(|effect| effect.lasts())

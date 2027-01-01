@@ -1263,6 +1263,47 @@ impl Arena {
                             &mut queued.hit_categories,
                         );
                     }
+                    // A mark's end (ADR 0231), on its last tick: its own
+                    // damage and its share of what its caster dealt.
+                    Some(AuraEffect::Mark { amount, percent })
+                        if aura.remaining_ticks == 0 && (amount > 0 || percent > 0) =>
+                    {
+                        let leaves = aura.spell.spell().leaves();
+                        let categories = match leaves.get(usize::from(aura.effect)).copied() {
+                            Some(SpellEffect::Mark { categories, .. }) => &categories[..],
+                            _ => &[],
+                        };
+                        if immunity.refuses_damage(categories) {
+                            events.push(ArenaEvent::Immune {
+                                actor: aura.caster,
+                                target,
+                                source: Source::Periodic(aura.spell),
+                            });
+                            continue;
+                        }
+                        let share = u64::from(aura.amount) * u64::from(percent) / 100;
+                        land_blow(
+                            pre_combat,
+                            self.tick,
+                            Landing {
+                                dealer: aura.caster,
+                                taker: target,
+                                spell: Some(aura.spell),
+                                extra: 0,
+                                categories,
+                                amount: (u64::from(amount) + share)
+                                    .min(u64::from(crate::data::MAX_AMOUNT))
+                                    as u32,
+                                source: Source::Periodic(aura.spell),
+                                roll: None,
+                                spare: None,
+                                modified: false,
+                                zero_hits: false,
+                            },
+                            &mut events,
+                            &mut queued.hit_categories,
+                        );
+                    }
                     Some(AuraEffect::HealOverTime {
                         per_pulse,
                         interval,
@@ -1663,6 +1704,7 @@ impl Arena {
                 struck_by_enemy[target] = true;
             }
             let auras = &mut self.fighters[target].auras;
+            auras.count_dealt(actor, damage);
             let mut left = damage;
             for slot in auras.shields_in_order(order) {
                 if left == 0 {
@@ -2292,6 +2334,24 @@ impl Arena {
             let Removal::Dispel { rule, leaf } = removal else {
                 continue;
             };
+            // A mark dispelled gives its caster its reward (ADR 0231).
+            for aura in &taken {
+                if let Some(SpellEffect::Mark { on_dispel, .. }) = aura
+                    .spell
+                    .spell()
+                    .leaves()
+                    .get(usize::from(aura.effect))
+                    .copied()
+                {
+                    aura_step::grant(
+                        &mut self.fighters,
+                        (aura.caster, aura.caster),
+                        on_dispel,
+                        &mut later_gains,
+                        &mut events,
+                    );
+                }
+            }
             if let Some(percent) = rule.transfer_percent {
                 for &aura in &taken {
                     // Its caster stays its caster, so damage over time keeps
@@ -2303,7 +2363,13 @@ impl Arena {
                         ),
                         ..aura
                     };
-                    if moved.remaining_ticks == 0 {
+                    // A mark dispelled is over: it has paid its caster.
+                    if moved.remaining_ticks == 0
+                        || matches!(
+                            moved.spec().map(|spec| spec.effect),
+                            Some(AuraEffect::Mark { .. })
+                        )
+                    {
                         continue;
                     }
                     let auras = &mut self.fighters[actor].auras;

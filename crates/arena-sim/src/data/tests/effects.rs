@@ -1525,7 +1525,7 @@ fn spreading_and_consumes_read_and_are_checked() {
             &format!(r#"[{{ type = "Damage", amount = 10, categories = ["Poison"] }}, {consume}]"#),
             "",
         ),
-        &["`ConsumeAura` names `immunity_probe`, which deals no damage over time"],
+        &["`ConsumeAura` names `immunity_probe`, which leaves no debuff"],
     );
     // A modifier's spread change names a spreading ability.
     let toll = |change: &str, names: &str| {

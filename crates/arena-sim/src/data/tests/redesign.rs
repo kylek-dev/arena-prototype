@@ -37,7 +37,7 @@ fn renewals_load_and_bad_ones_are_rejected() {
     );
     refused(
         &renew(r#"{ within_ms = 3_000, effects = [{ type = "Heal", amount = 1 }] }"#),
-        "a renewal gives",
+        "only `GainResource` or `ApplyAura`",
     );
     refused(
         &renew(
@@ -116,5 +116,44 @@ fn a_resource_condition_names_one_of_its_class() {
     refused(
         &gated(r#"{ type = "CasterResource", resource = "Mana", at_least = 5, at_most = 4 }"#),
         "`at_most` is 4",
+    );
+}
+
+#[test]
+fn marks_load_and_bad_ones_are_rejected() {
+    let mark = |fields: &str| {
+        enemy_ability(
+            &format!(r#"[{{ type = "Mark", duration_ms = 8_000{fields} }}]"#),
+            "",
+        )
+    };
+    with_ability(&mark("")).expect("a plain mark loads");
+    with_ability(&mark(
+        r#", amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Mana", amount = 1 }]"#,
+    ))
+    .expect("a delayed curse loads");
+    refused(
+        &mark(", amount = 10"),
+        "names its `categories`, and only then",
+    );
+    refused(
+        &mark(r#", categories = ["Shadow"]"#),
+        "names its `categories`, and only then",
+    );
+    refused(
+        &mark(r#", percent = 101, categories = ["Shadow"]"#),
+        "`percent` is 101",
+    );
+    refused(
+        &mark(r#", on_dispel = [{ type = "Heal", amount = 1 }]"#),
+        "only `GainResource` or `ApplyAura`",
+    );
+    refused(
+        &mark(r#", on_dispel = [{ type = "GainResource", resource = "Souls", amount = 1 }]"#),
+        "is not a resource of the ability's class",
+    );
+    refused(
+        &self_ability(r#"[{ type = "Mark", duration_ms = 8_000 }]"#, ""),
+        "Mark",
     );
 }

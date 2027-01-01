@@ -16,7 +16,7 @@ fn arena_of(team_size: usize) -> Arena {
             x: 45_000,
             z: -30_000 + actor as i32 * 1_200,
         };
-        fighter.facing = 32_768;
+        fighter.facing = if actor % 2 == 0 { 32_768 } else { 0 };
     }
     arena.position_history.clear();
     arena.position_history.push(&arena.fighters);
@@ -293,4 +293,138 @@ fn a_procs_chance_is_rolled_from_the_match_and_replays() {
     let all: usize = counts.iter().sum();
     // 8 matches of 24 pulses, half of them expected.
     assert!((70..=122).contains(&all), "{counts:?}");
+}
+
+// A mark used up by the next blow.
+
+#[test]
+fn the_next_blow_uses_up_the_mark_and_gains_what_its_own_data_says() {
+    let mut arena = arena_of(1);
+    let events = cast(&mut arena, 0, "test_scald_blow", 1);
+    assert_eq!(dealt(&events, "test_scald_blow", 1), [1_000], "no mark");
+    cast(&mut arena, 0, "test_scald", 1);
+    assert!(aura(&arena, 1, "test_scald", 0).is_some());
+    let events = cast(&mut arena, 0, "test_scald_blow", 1);
+    assert_eq!(dealt(&events, "test_scald_blow", 1), [2_200]);
+    assert!(aura(&arena, 1, "test_scald", 0).is_none());
+    assert!(events.iter().any(|event| matches!(
+        event,
+        ArenaEvent::AuraRemoved { spell: of, reason: AuraRemoval::Consumed, .. } if *of == spell("test_scald")
+    )));
+    let events = cast(&mut arena, 0, "test_scald_blow", 1);
+    assert_eq!(
+        dealt(&events, "test_scald_blow", 1),
+        [1_000],
+        "one blow only"
+    );
+    // Unused it fades, dealing nothing.
+    cast(&mut arena, 0, "test_scald", 1);
+    let events = idle(&mut arena, ticks(6_000));
+    assert!(dealt(&events, "test_scald", 1).is_empty());
+    assert!(aura(&arena, 1, "test_scald", 0).is_none());
+}
+
+#[test]
+fn only_its_casters_blow_uses_a_mark_and_an_area_gains_only_on_the_marked() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_scald", 1);
+    arena.fighters[2].facing = 0;
+    let events = cast(&mut arena, 2, "test_scald_blow", 1);
+    assert_eq!(
+        dealt(&events, "test_scald_blow", 1),
+        [1_000],
+        "a friend's mark"
+    );
+    assert!(aura(&arena, 1, "test_scald", 0).is_some());
+    let events = cast(&mut arena, 0, "test_scald_sweep", 0);
+    assert_eq!(dealt(&events, "test_scald_sweep", 1), [3_400]);
+    assert_eq!(dealt(&events, "test_scald_sweep", 3), [1_900]);
+    assert!(aura(&arena, 1, "test_scald", 0).is_none());
+}
+
+#[test]
+fn a_blow_that_does_not_land_leaves_the_mark() {
+    // Parried.
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_scald", 1);
+    cast(&mut arena, 1, "test_guard", 1);
+    let events = cast(&mut arena, 0, "test_scald_blow", 1);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, ArenaEvent::Parried { .. })),
+        "{events:?}"
+    );
+    assert!(aura(&arena, 1, "test_scald", 0).is_some());
+    // Immune.
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_scald", 1);
+    cast(&mut arena, 1, "test_seal", 1);
+    cast(&mut arena, 0, "test_scald_blow", 1);
+    assert!(aura(&arena, 1, "test_scald", 0).is_some());
+}
+
+// A delayed curse.
+
+#[test]
+fn a_delayed_curse_deals_its_damage_and_a_share_of_its_casters() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_strike", 1);
+    cast(&mut arena, 0, "test_knell", 1);
+    cast(&mut arena, 0, "test_strike", 1);
+    cast(&mut arena, 2, "test_strike", 1);
+    // Its caster's 7,500 since it landed; not the blow before, not the
+    // friend's.
+    assert_eq!(aura(&arena, 1, "test_knell", 0).unwrap().amount, 7_500);
+    replays(&arena, ticks(8_000) + 5);
+    let mut events = Vec::new();
+    while aura(&arena, 1, "test_knell", 0).is_some() {
+        assert!(
+            dealt(&events, "test_knell", 1).is_empty(),
+            "only as it ends"
+        );
+        events.extend(arena.step(&[]));
+    }
+    assert_eq!(dealt(&events, "test_knell", 1), [1_500 + 1_500]);
+    // Alone it deals its base.
+    cast(&mut arena, 1, "test_knell", 0);
+    let events = idle(&mut arena, ticks(8_000) + 2);
+    assert_eq!(dealt(&events, "test_knell", 0), [1_500]);
+}
+
+#[test]
+fn a_delayed_curse_counts_damage_over_time_and_what_shields_took() {
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_knell", 1);
+    cast(&mut arena, 0, "test_wither", 1);
+    idle(&mut arena, ticks(2_000));
+    assert_eq!(aura(&arena, 1, "test_knell", 0).unwrap().amount, 400);
+    arena.fighters[1].auras.apply(Aura {
+        spell: spell("test_ward"),
+        effect: 0,
+        caster: 1,
+        remaining_ticks: 100,
+        amount: 7_000,
+    });
+    cast(&mut arena, 0, "test_strike", 1);
+    assert_eq!(aura(&arena, 1, "test_knell", 0).unwrap().amount, 7_900);
+}
+
+#[test]
+fn a_dispelled_curse_pays_its_caster_and_deals_nothing() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_knell", 1);
+    cast(&mut arena, 0, "test_strike", 1);
+    // Onto the friend who takes it even by a dispel that carries effects.
+    cast(&mut arena, 3, "test_shoulder", 1);
+    assert!(aura(&arena, 1, "test_knell", 0).is_none());
+    assert!(aura(&arena, 3, "test_knell", 0).is_none());
+    assert_eq!(held(&arena, 0, Resource::Momentum), 5);
+    let events = idle(&mut arena, ticks(8_000) + 2);
+    assert!(dealt(&events, "test_knell", 1).is_empty());
+    // Run out undispelled it pays nothing.
+    set(&mut arena, 0, Resource::Momentum, 0);
+    cast(&mut arena, 0, "test_knell", 1);
+    idle(&mut arena, ticks(8_000) + 2);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 0);
 }

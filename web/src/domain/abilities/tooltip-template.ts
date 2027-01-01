@@ -113,6 +113,7 @@ function lasts(effect: Effect): boolean {
     case "Link":
     case "ResourceRates":
     case "ModifyAbilities":
+    case "Mark":
       return true;
     case "Proc":
       return effect.durationMs !== undefined;
@@ -264,6 +265,8 @@ function percentOf(effect: Effect | SpellEffectData): number | undefined {
     case "HealingTaken":
     case "ConsumeAura":
       return effect.percent;
+    case "Mark":
+      return effect.percent || undefined;
     case "Stealth":
       return effect.speedPercent !== 0 ? effect.speedPercent : undefined;
     default:
@@ -429,6 +432,7 @@ function purgeText(effect: Of<"Purge">): string {
 /** The damage categories of a blow, a conditional's branches included. */
 function categoriesOf(effect: Effect): readonly string[] {
   if (effect.type === "Damage" || effect.type === "DamageOverTime") return effect.categories;
+  if (effect.type === "Mark") return effect.categories ?? [];
   if (effect.type === "Conditional")
     return distinct([...effect.then, ...effect.else].flatMap(categoriesOf));
   return [];
@@ -649,7 +653,9 @@ const EFFECT: Record<string, EffectReader> = {
   total: (e) =>
     e.type === "DamageOverTime" || e.type === "HealOverTime"
       ? formatAmount(e.amount * pulsesOf(e))
-      : undefined,
+      : e.type === "Mark" && e.amount
+        ? formatAmount(e.amount)
+        : undefined,
   /** Damage or healing per pulse of an over-time effect. */
   per_tick: (e) =>
     e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,

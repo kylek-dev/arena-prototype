@@ -265,6 +265,7 @@ pub const fn duration_ms(effect: &EffectData) -> Option<u32> {
         | EffectData::MovementSpeed { duration_ms, .. }
         | EffectData::DamageDone { duration_ms, .. }
         | EffectData::DamageTaken { duration_ms, .. }
+        | EffectData::Mark { duration_ms, .. }
         | EffectData::HealingDone { duration_ms, .. }
         | EffectData::HealingTaken { duration_ms, .. }
         | EffectData::Shield { duration_ms, .. }
@@ -325,6 +326,7 @@ fn carries(
         "category" => has_blow(effect),
         "heal" => matches!(effect, EffectData::Heal { .. }),
         "absorb" => matches!(effect, EffectData::Shield { .. }),
+        "total" if matches!(effect, EffectData::Mark { amount, .. } if *amount > 0) => true,
         "total" | "per_tick" | "each" => matches!(
             effect,
             EffectData::DamageOverTime { .. } | EffectData::HealOverTime { .. }
@@ -560,6 +562,7 @@ fn has_percent(effect: &EffectData) -> bool {
         | EffectData::HealingTaken { .. }
         | EffectData::ConsumeAura { .. } => true,
         EffectData::Stealth { speed_percent, .. } => *speed_percent != 0,
+        EffectData::Mark { percent, .. } => *percent > 0,
         _ => false,
     }
 }
@@ -569,7 +572,12 @@ fn has_percent(effect: &EffectData) -> bool {
 /// page's `categoriesOf` reads them).
 fn has_blow(effect: &EffectData) -> bool {
     match effect {
-        EffectData::Damage { .. } | EffectData::DamageOverTime { .. } => true,
+        EffectData::Damage { .. }
+        | EffectData::DamageOverTime { .. }
+        | EffectData::Mark {
+            categories: Some(_),
+            ..
+        } => true,
         EffectData::Conditional {
             then, otherwise, ..
         } => then.iter().chain(otherwise).any(has_blow),

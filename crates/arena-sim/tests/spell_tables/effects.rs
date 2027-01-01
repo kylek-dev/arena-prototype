@@ -523,6 +523,29 @@ fn effect_fields(effect: &EffectData) -> String {
             "{{ type: \"ConsumeAura\", ability: {}, percent: {percent} }}",
             quote(ability)
         ),
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            categories: c,
+            ref on_dispel,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"Mark\", durationMs: {duration_ms}");
+            if let Some(c) = c {
+                let _ = write!(
+                    out,
+                    ", amount: {amount}, percent: {percent}, categories: {}",
+                    categories(c.to_vec())
+                );
+            }
+            if !on_dispel.is_empty() {
+                let rows: Vec<_> = on_dispel.iter().map(self::effect).collect();
+                let _ = write!(out, ", onDispel: [{}]", rows.join(", "));
+            }
+            out.push_str(" }");
+            out
+        }
         // ADR 0114: procs, ability modifiers and cooldown changes.
         EffectData::Proc {
             duration_ms,

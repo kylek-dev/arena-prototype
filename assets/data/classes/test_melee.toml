@@ -3105,3 +3105,82 @@ school = "Umbral"
 effects = [
   { type = "Conditional", condition = { type = "CasterResource", resource = "Momentum", at_least = 80 }, then = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }] },
 ]
+
+# A mark its caster's next blow uses up (Searbrand's shape); each blow's
+# own data says what it gains.
+[[abilities]]
+id = "test_scald"
+name = "Test Scald"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "Damage", amount = 300, categories = ["Shadow"] },
+  { type = "Mark", duration_ms = 6_000 },
+]
+
+# Anvil Blow's shape: a weapon blow, 1,200 more on the mark.
+[[abilities]]
+id = "test_scald_blow"
+name = "Test Scald Blow"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_scald", own = true }, then = [{ type = "Damage", amount = 2_200, categories = ["Physical"] }, { type = "ConsumeAura", ability = "test_scald" }], else = [{ type = "Damage", amount = 1_000, categories = ["Physical"] }] },
+]
+
+# Chainsweep's: everyone around, more only on the marked.
+[[abilities]]
+id = "test_scald_sweep"
+name = "Test Scald Sweep"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_scald", own = true }, then = [{ type = "Damage", amount = 3_400, categories = ["Physical"] }, { type = "ConsumeAura", ability = "test_scald" }], else = [{ type = "Damage", amount = 1_900, categories = ["Physical"] }] },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A delayed curse (Knell's shape): after 8 s 1,500 damage and a fifth of
+# what its caster dealt the target meanwhile; dispelled, 5 Momentum.
+[[abilities]]
+id = "test_knell"
+name = "Test Knell"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+effects = [
+  { type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Momentum", amount = 5 }] },
+]

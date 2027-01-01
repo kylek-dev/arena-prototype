@@ -94,10 +94,10 @@ pub(super) fn validate_references(
                             if !other
                                 .leaves()
                                 .iter()
-                                .any(|leaf| matches!(leaf, EffectData::DamageOverTime { .. })) =>
+                                .any(|leaf| leaf.leaves_debuff() && leaf.lasts()) =>
                         {
                             errors.push(format!(
-                                "{at}: `ConsumeAura` names `{id}`, which deals no damage over time"
+                                "{at}: `ConsumeAura` names `{id}`, which leaves no debuff"
                             ));
                         }
                         Some(_) => {}
@@ -183,13 +183,7 @@ pub(super) fn validate_references(
                     };
                     fired.iter().map(move |effect| (effect, enemies))
                 }))
-                .chain(
-                    ability
-                        .renew
-                        .iter()
-                        .flat_map(|renew| &renew.effects)
-                        .map(|effect| (effect, false)),
-                );
+                .chain(ability.rewards().into_iter().map(|effect| (effect, false)));
             for (effect, at_enemies) in given {
                 let EffectData::ApplyAura {
                     ability: ref id,
@@ -215,6 +209,7 @@ pub(super) fn validate_references(
                         | EffectData::HealingDone { .. }
                         | EffectData::HealingTaken { .. }
                         | EffectData::ResourceRates { .. }
+                        | EffectData::Mark { .. }
                         | EffectData::ModifyAbilities {
                             cooldown_ms: None, ..
                         }),
@@ -231,7 +226,7 @@ pub(super) fn validate_references(
                         }
                     }
                     _ => errors.push(format!(
-                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow or modifier (of abilities without `cooldown_ms`) of it (counted from 0 among its effects)"
+                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow, mark or modifier (of abilities without `cooldown_ms`) of it (counted from 0 among its effects)"
                     )),
                 }
             }

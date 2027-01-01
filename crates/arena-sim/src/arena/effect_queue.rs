@@ -928,15 +928,29 @@ pub(super) fn queue_effects_on(
                 if counted == 0 {
                     continue;
                 }
-                let categories = of
-                    .spell()
-                    .leaves()
-                    .into_iter()
-                    .find_map(|leaf| match leaf {
-                        SpellEffect::DamageOverTime { categories, .. } => Some(&categories[..]),
+                let pulses = of.spell().leaves().into_iter().find_map(|leaf| match leaf {
+                    SpellEffect::DamageOverTime { categories, .. } => Some(&categories[..]),
+                    _ => None,
+                });
+                // A mark holds no damage (ADR 0231): the blow that uses it
+                // up is this spell's own, and one that does not land (an
+                // immunity, a parry) leaves it.
+                let Some(categories) = pulses else {
+                    let blow = def.leaves().into_iter().find_map(|leaf| match leaf {
+                        SpellEffect::Damage { categories, .. } => Some(&categories[..]),
                         _ => None,
-                    })
-                    .unwrap_or(&[]);
+                    });
+                    if blow_outcome(
+                        before,
+                        (actor, target),
+                        blow.unwrap_or(&[]),
+                        blow.is_some() && leaf.weapon,
+                    ) == Blocked::Lands
+                    {
+                        out.queued.consumes.push((actor, target, *of, counted));
+                    }
+                    continue;
+                };
                 let amount = crate::procs::scaled(
                     (left * u64::from(*percent) / 100).min(u64::from(crate::data::MAX_AMOUNT))
                         as u32,
