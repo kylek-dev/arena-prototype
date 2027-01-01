@@ -287,6 +287,13 @@ impl Spell {
         )
     }
 
+    /// Whether some effect of the spell applies crowd control of any kind.
+    pub fn applies_crowd_control(&self) -> bool {
+        self.leaves()
+            .into_iter()
+            .any(|effect| matches!(effect, SpellEffect::CrowdControl { .. }))
+    }
+
     /// Whether any of its effects applies a control that takes control
     /// away and that damage can break (ADR 0118,
     /// [`crate::auras::AuraSpec::pauses_attacks`]).

@@ -407,7 +407,8 @@ here. Amounts are against the 30,000 reference pool.
 - **Category:** passive (grows with good play)
 - **Effects:** every 12 s in which some enemy always has your Soulwither, a
   voice joins in, up to 5. Each makes your casts 4% faster. With 5, Pallid
-  Bolt also hits your second cursed enemy for full damage. You lose one when
+  Bolt also hits your second cursed enemy for full damage. Inflict Dread
+  keeps its cast time. You lose one when
   Soulwither runs out on an enemy, or when an enemy interrupts you. A
   dispelled Soulwither costs no voice, but the 12 s start over.
 - **Icon:** Funeral March's, until its own is made.

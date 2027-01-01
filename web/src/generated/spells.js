@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "b0287e05ca3efcc3";
+export const DATA_VERSION = "89a009b6e82dc6a7";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -157,7 +157,7 @@ export const CLASSES = [
     kit: [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 373],
     attack: { spell: "pallid_bolt" },
     hands: ["main"],
-    passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls", text: "Each enemy with your Soulwither loses a Soul to you every 8 seconds. Each Soul you hold means 3% less damage taken in Boneplate, or 3% more damage dealt in Coldstare." }, { id: "the_dirge", name: "The Dirge", icon: "funeral-march", text: "Every 12 seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to 5. Each one makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. You lose one when Soulwither runs out or you are interrupted." }, { id: "restless_soul_passive", name: "Restless Soul", icon: "the-hollow-host", text: "Each time Soulwither deals damage, there is a 15% chance that a Soul breaks loose. For 8 seconds, your next Pallid Bolt is instant and deals double damage, or your next Reap or Burden is free. Using one of the three ends it." }],
+    passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls", text: "Each enemy with your Soulwither loses a Soul to you every 8 seconds. Each Soul you hold means 3% less damage taken in Boneplate, or 3% more damage dealt in Coldstare." }, { id: "the_dirge", name: "The Dirge", icon: "funeral-march", text: "Every 12 seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to 5. Each one makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. Fears keep their cast time. You lose one when Soulwither runs out or you are interrupted." }, { id: "restless_soul_passive", name: "Restless Soul", icon: "the-hollow-host", text: "Each time Soulwither deals damage, there is a 15% chance that a Soul breaks loose. For 8 seconds, your next Pallid Bolt is instant and deals double damage, or your next Reap or Burden is free. Using one of the three ends it." }],
     guide: {
       role: "Long-range caster of curses. Its Souls make it stronger while it holds them and hit hard when it spends them.",
       resource: "Souls 0–6, 3 at the start. Each enemy with your Soulwither loses one to you every 8 s. Renewing Soulwither in its last 3 s, Rend the Ward and a dispelled Knell give one each.",
@@ -2597,7 +2597,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     passive: true,
-    tooltip: "Each voice makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy.",
+    tooltip: "Each voice makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. Fears keep their cast time.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",

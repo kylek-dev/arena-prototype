@@ -495,7 +495,8 @@ impl Combatant {
         let levels = crate::levels::cast_speed_percent(&self.auras);
         combat.set_haste_percentage(self.stats.haste_percentage(rules) + levels);
         combat.set_gcd_multiplier_percentage(self.class_kit().passives.gcd_percent());
-        combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules) + levels * 10);
+        combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules));
+        combat.set_level_cast_speed_permille(levels * 10);
         combat
     }
 

@@ -1052,7 +1052,7 @@ fn passive_texts_match_the_data() {
     expect(
         "the_dirge",
         format!(
-            "Every {} seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to {max}. Each one makes your casts {faster}% faster. With {max}, {} also hits your second cursed enemy. You lose one when Soulwither runs out or you are interrupted.",
+            "Every {} seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to {max}. Each one makes your casts {faster}% faster. With {max}, {} also hits your second cursed enemy. Fears keep their cast time. You lose one when Soulwither runs out or you are interrupted.",
             every_ms / 1_000,
             name(&top[0].ability),
         ),

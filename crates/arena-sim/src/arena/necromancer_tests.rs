@@ -775,7 +775,7 @@ fn keep_soulwither(arena: &mut Arena, time: u32) {
 }
 
 /// A voice for every 12 seconds of Soulwither without a gap, up to five;
-/// each makes casts 4% faster.
+/// each makes casts 4% faster, all but the fear's.
 #[test]
 fn a_voice_joins_for_every_twelve_seconds_up_to_five() {
     let mut arena = duel(1);
@@ -789,6 +789,8 @@ fn a_voice_joins_for_every_twelve_seconds_up_to_five() {
     assert_eq!(voices(&arena), 5);
     settle(&mut arena);
     assert_eq!(bolt(&arena), 38, "45 ticks at 120%");
+    let dread = arena.fighters[0].cast_ticks(spell("inflict_dread"));
+    assert_eq!(dread, ticks(1_800), "a fear keeps its cast time");
     keep_soulwither(&mut arena, 13_000);
     assert_eq!(voices(&arena), 5, "never a sixth");
     assert!(!crate::auras::cancellable(spell("dirge"), 0));

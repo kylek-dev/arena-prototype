@@ -99,7 +99,7 @@ effects = [
 id = "the_dirge"
 name = "The Dirge"
 icon_id = "funeral-march"
-text = "Every 12 seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to 5. Each one makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. You lose one when Soulwither runs out or you are interrupted."
+text = "Every 12 seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to 5. Each one makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. Fears keep their cast time. You lose one when Soulwither runs out or you are interrupted."
 effects = [{ type = "Levels", ability = "dirge" }]
 
 # Restless Soul: each pulse of Soulwither may break a Soul loose; the
@@ -526,7 +526,7 @@ effects = [
 [[abilities]]
 id = "dirge"
 name = "The Dirge"
-tooltip = "Each voice makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy."
+tooltip = "Each voice makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. Fears keep their cast time."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
