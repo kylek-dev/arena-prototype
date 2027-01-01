@@ -498,7 +498,7 @@ mod tests {
                  compressed_textures = true\n\
                  texture_upload_kib_per_frame = {kib}\nsharpen_kib_per_frame = 4096\nsharpen_kib_per_frame_webgl2 = 1024\n\
                  mesh_slab_start_mib = {start}\nmesh_slab_growth = {growth}\n\
-                 pipeline_variants_per_frame = 1\npipeline_variant_rest_frames = 2\n"
+                 pipelines_at_once = 2\npipeline_variants_per_frame = 1\npipeline_variant_rest_frames = 2\n"
             )
         };
         assert!(Settings::parse(&text("2.0", "4", "8192")).is_ok());
@@ -513,6 +513,14 @@ mod tests {
             "pipeline_variant_rest_frames = 61",
         );
         assert!(Settings::parse(&restless).is_err());
+        // 0 pipelines beside the frames is the switch; a crowd is a mistake.
+        for (count, fine) in [(0, true), (16, true), (17, false)] {
+            let data = text("2.0", "4", "8192").replace(
+                "pipelines_at_once = 2",
+                &format!("pipelines_at_once = {count}"),
+            );
+            assert_eq!(Settings::parse(&data).is_ok(), fine, "{count}");
+        }
         // 0 variants a frame means no pipeline pacing.
         let unpaced = text("2.0", "4", "8192").replace(
             "pipeline_variants_per_frame = 1",
