@@ -36,6 +36,7 @@ mod hover;
 mod hub;
 mod humanoid;
 mod infusion_lab;
+mod joined_shadows;
 mod lean_frame;
 mod leap;
 mod lighting;
@@ -237,6 +238,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .add_plugins(audio::AudioPlugin)
         .add_plugins(render_counts::RenderCountsPlugin)
         .add_plugins(shadow_casters::ShadowCastersPlugin)
+        .add_plugins(joined_shadows::JoinedShadowsPlugin)
         .add_plugins(animation_lod::AnimationLodPlugin)
         .add_plugins(animation_masks::AnimationMasksPlugin);
     systems::add(app);

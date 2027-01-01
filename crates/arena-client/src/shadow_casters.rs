@@ -33,6 +33,7 @@ pub(crate) struct Settings {
     pub casters: Casters,
     pub fade: Fade,
     pub cascades: Cascades,
+    pub join: Join,
 }
 
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq)]
@@ -77,6 +78,17 @@ impl Fade {
             use_aabb: true,
         }
     }
+}
+
+/// What joins the shadows of scenery that stands still (`joined_shadows`).
+#[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Join {
+    pub corner: f32,
+    pub most_vertices: usize,
+    pub fades_past: f32,
+    pub after_seconds: f32,
+    pub overlap_seconds: f32,
 }
 
 #[derive(serde::Deserialize, Debug, Clone, Copy, PartialEq)]
@@ -134,6 +146,17 @@ impl Settings {
             ("fade.prop_reach", f.prop_reach),
             ("fade.building_reach", f.building_reach),
             ("fade.small_reach", f.small_reach),
+        ] {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(format!("{name} must be over 0, not {value}"));
+            }
+        }
+        let j = settings.join;
+        for (name, value) in [
+            ("join.corner", j.corner),
+            ("join.fades_past", j.fades_past),
+            ("join.after_seconds", j.after_seconds),
+            ("join.overlap_seconds", j.overlap_seconds),
         ] {
             if !(value.is_finite() && value > 0.0) {
                 return Err(format!("{name} must be over 0, not {value}"));
@@ -229,9 +252,14 @@ impl Casters {
 #[derive(Component)]
 pub(crate) struct SmallCaster;
 
+/// A scenery mesh that casts wherever it is drawn: what may be joined with
+/// others (`joined_shadows`).
+#[derive(Component)]
+pub(crate) struct LargeCaster;
+
 /// Sorted already, so a mesh is looked at once.
 #[derive(Component)]
-struct Sorted;
+pub(crate) struct Sorted;
 
 pub(crate) struct ShadowCastersPlugin;
 
@@ -264,7 +292,7 @@ fn world_size(aabb: &Aabb, transform: &GlobalTransform) -> Vec3 {
 }
 
 #[allow(clippy::type_complexity)]
-fn sort(
+pub(crate) fn sort(
     mut commands: Commands,
     meshes: Query<
         (Entity, &Aabb, &GlobalTransform, Option<&VisibilityRange>),
@@ -296,7 +324,9 @@ fn sort(
             Kind::Small => {
                 mark.insert(SmallCaster);
             }
-            Kind::Caster => {}
+            Kind::Caster => {
+                mark.insert(LargeCaster);
+            }
         }
         // Only meshes that fade already (the hub's models) fade sooner:
         // a range on a mesh that had none would need new pipelines.
