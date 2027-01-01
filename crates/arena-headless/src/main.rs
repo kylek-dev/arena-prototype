@@ -903,40 +903,14 @@ fn run_nightblade() -> Result<(), String> {
 
 fn run_necromancer() -> Result<(), String> {
     use arena_headless::necromancer;
-    println!("Necromancer scenario (Phase 3 step b)");
+    println!("Necromancer scenario (the class redesign, ADR 0231)");
     let layout = arena_map::colosseum().layout;
     let report = necromancer::run(&layout)?;
     for (tick, step) in &report.steps {
         println!("tick={tick}: {step:?}");
     }
     necromancer::check(&report)?;
-    println!(
-        "Pallid Bolt {:?}; Souls from Soulwither {}; brand kept {}; Weight of Years {}%; Rend the Ward {:?}; hushed {}; Choir {}, Gravemire {}, Dread {}; Ashen Flight {}; Funeral March {}; Stitch {}; Grave Wardens {:?}; sealed {:?}; Gravetide {}, Crescent {}, unleashed {}; Clutching Dead {} ticks; Requiem Spike {}; Carrion Bloom {:?}; Ossuary Mantle {:?}; {} claws; died {:?}; hash {:016x}",
-        report.bolt,
-        report.pulse_souls,
-        report.brand_kept,
-        report.weighed,
-        report.rent,
-        report.hushed,
-        report.choir,
-        report.mired,
-        report.dread,
-        report.flown,
-        report.marched,
-        report.stitched,
-        report.wardens,
-        report.sealed,
-        report.tide,
-        report.crescent,
-        report.unleashed,
-        report.clutched,
-        report.spike,
-        report.bloom,
-        report.mantle,
-        report.claws,
-        report.died,
-        report.hash
-    );
+    println!("{report:?}");
     Ok(())
 }
 

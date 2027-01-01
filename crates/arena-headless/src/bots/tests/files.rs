@@ -155,12 +155,12 @@ fn reaction_times_round_to_the_nearest_tick() {
 fn summon_conditions_are_validated() {
     let rule = |when: &str| {
         format!(
-            "class = \"necromancer\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"carrion_bloom\"\nwhen = [{when}]\n"
+            "class = \"nightblade\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"twinfang_cut\"\nwhen = [{when}]\n"
         )
     };
     let refused = |text: &str, needle: &str| {
         let errors = with(Source {
-            path: "assets/data/bots/necromancer.toml",
+            path: "assets/data/bots/nightblade.toml",
             text,
         })
         .expect_err("refused");
@@ -174,29 +174,29 @@ fn summon_conditions_are_validated() {
         "unknown unit `skeleton`",
     );
     refused(
-        &rule("{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = 0 }"),
+        &rule("{ type = \"SummonsAtLeast\", unit = \"umbral_shade\", count = 0 }"),
         "`count` is 0",
     );
-    // The cap with Gravetide's raise is the most there can be.
+    // The cap with every raise is the most there can be.
     let most = {
-        let unit = SummonId::named("ghoul").unwrap().unit();
+        let unit = SummonId::named("umbral_shade").unwrap().unit();
         unit.cap + unit.cap_raised_by.iter().map(|(_, add)| add).sum::<u32>()
     };
     refused(
         &rule(&format!(
-            "{{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = {} }}",
+            "{{ type = \"SummonsAtLeast\", unit = \"umbral_shade\", count = {} }}",
             most + 1
         )),
         &format!("`count` is {}", most + 1),
     );
     refused(
-        &rule("{ type = \"SummonNearTarget\", unit = \"ghoul\", within_mm = 0 }"),
+        &rule("{ type = \"SummonNearTarget\", unit = \"umbral_shade\", within_mm = 0 }"),
         "`within_mm` is 0",
     );
     // Another class's unit is not the bot's.
     assert_refused(
-        "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"SummonsAtLeast\", unit = \"ghoul\", count = 1 }]\n",
-        "`ghoul` is not a unit of the `gladiator` class",
+        "class = \"gladiator\"\nsearch_arrive_mm = 500\n[[rules]]\nability = \"broadside\"\nwhen = [{ type = \"SummonsAtLeast\", unit = \"umbral_shade\", count = 1 }]\n",
+        "`umbral_shade` is not a unit of the `gladiator` class",
     );
 }
 

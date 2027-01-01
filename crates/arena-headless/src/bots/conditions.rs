@@ -336,6 +336,18 @@ pub fn holds(
         Condition::TargetPurgeable => {
             ability.is_some_and(|ability| target(&|them| purgeable(them, ability)))
         }
+        Condition::TargetRenewable => ability.is_some_and(|ability| {
+            let renew = ability.spell().renew.as_ref();
+            renew.is_some_and(|renew| {
+                target(&|them| {
+                    them.auras.iter().any(|aura| {
+                        aura.spell == ability
+                            && aura.caster == view.actor
+                            && aura.remaining_ticks <= renew.within_ticks
+                    })
+                })
+            })
+        }),
         Condition::TargetNotImmune => {
             ability.is_some_and(|ability| target(&|them| !immune_to(them, ability)))
         }

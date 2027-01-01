@@ -53,6 +53,7 @@ pub enum Condition {
     Afflicted,
     TargetAfflicted,
     TargetPurgeable,
+    TargetRenewable,
     TargetNotImmune,
     Snared,
     LostControlFor {
@@ -560,6 +561,14 @@ fn resolve_condition(
                 ));
             }
             Condition::TargetPurgeable
+        }
+        ConditionData::TargetRenewable => {
+            if !ability.is_some_and(|ability| ability.spell().renew.is_some()) {
+                errors.push(format!(
+                    "{at}: `TargetRenewable` needs a rule whose ability has a `renew`"
+                ));
+            }
+            Condition::TargetRenewable
         }
         ConditionData::TargetNotImmune => {
             if !ability.is_some_and(refusable) {

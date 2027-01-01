@@ -1,18 +1,11 @@
 # The Necromancer's bot priority list (ADR 0126; format: docs/BOTS.md),
-# from its gameplay loop in docs/classes/necromancer.md and the guide in
-# assets/data/classes/necromancer.toml: keep Soulwither on the enemies for
-# Souls, raise Ghouls with Reaper's Crescent (and Gravetide right after
-# it), Hollow Brand the target, spend Suffering on Requiem Spike (harder
-# on its own Soulwither or into a control); Clutching Dead once a Ghoul
-# is beside the target, Unleash the Starved and Carrion Bloom on the
-# army; Hush of the Grave on casts; Rend the Ward on a buff it takes;
-# Dread Visitation the other enemy;
-# Choir of the Unburied, Gravemire and Weight of Years to peel melee; the
-# ghoul ledger for defence (Ossuary Mantle, Grave Wardens), Sealed
-# Phylactery when nearly dead, Stitch the Vessel when hurt, Ashen Flight
-# out of melee and Funeral March out of slows. The first rule that fires
-# each tick wins; with none, the bot presses its attack input (it casts
-# Pallid Bolt). Every threshold is proposed, user to tune.
+# from its gameplay loop in docs/classes/necromancer.md: keep Soulwither on
+# and renew it in its last moments, Knell on top of it, then Requiem Spike;
+# save Souls and Marrow Shards for Knell; Sealed Phylactery, a fear and the
+# Ghoul together; Coldstare while healthy, Boneplate and held Souls when
+# not. The first rule that fires each tick wins; with none, the bot presses
+# its attack input (it casts Pallid Bolt). Every threshold is proposed,
+# user to tune.
 
 class = "necromancer"
 
@@ -21,107 +14,62 @@ class = "necromancer"
 # of it, inside a stealth's detection radius, so hidden teams meet.
 search_arrive_mm = 500
 
-# ---- Loss of control, the seal and interrupts --------------------------
-
-# Sealed Phylactery when nearly dead: usable while stunned, so before Break
-# Free.
-[[rules]]
-ability = "sealed_phylactery"
-when = [
-  { type = "HealthBelow", percent = 25 },
-  { type = "InCombat" },
-]
-
-# Sealed, it presses nothing (it cannot act; the Ghouls fight on).
-[[rules]]
-hold = true
-when = [{ type = "HasAura", ability = "sealed_phylactery" }]
-
 # Break Free (ADR 0104) once a stun, incapacitate or fear has held a
 # reaction time (667 ms, 20 ticks).
 [[rules]]
 ability = "break_free"
 when = [{ type = "LostControlFor", at_least_ms = 667 }]
 
-# Hush of the Grave any enemy whose cast or channel has run a reaction
-# time (467 ms, 14 ticks): a stopped heal, big cast or Millwheel.
+# ---- The big moment -----------------------------------------------------
+
+# Sealed Phylactery when badly hurt, or to open the big moment: Knell on the
+# target, the Ghoul ready.
 [[rules]]
-ability = "hush_of_the_grave"
-on = "AnyEnemy"
-when = [{ type = "TargetCasting", at_least_ms = 467 }]
-
-# ---- Burst: the army -----------------------------------------------------
-
-# Gravetide opens a fight once Soulwither is on the target: two free
-# Ghouls, every Soulwither pulse a Soul.
-[[rules]]
-ability = "gravetide"
-when = [
-  { type = "TargetHasAura", ability = "soulwither" },
-  { type = "InCombat" },
-]
-
-# Unleash the Starved with two Ghouls or more.
-[[rules]]
-ability = "unleash_the_starved"
-when = [{ type = "SummonsAtLeast", unit = "ghoul", count = 2 }]
-
-# Clutching Dead once a Ghoul stands beside the target (the longer stun).
-[[rules]]
-ability = "clutching_dead"
-when = [
-  { type = "SummonNearTarget", unit = "ghoul", within_mm = 5_000 },
-  { type = "TargetFree" },
-]
-
-# Reaper's Crescent on any enemy in its cone, with Souls for two Ghouls.
-[[rules]]
-ability = "reapers_crescent"
-when = [
-  { type = "EnemiesWithin", range_of = "reapers_crescent", at_least = 1 },
-  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
-]
-
-# Requiem Spike into a control.
-[[rules]]
-ability = "requiem_spike"
-when = [{ type = "TargetLostControl" }]
-
-# Carrion Bloom a Ghoul beside the target while another remains.
-[[rules]]
-ability = "carrion_bloom"
-when = [
-  { type = "SummonNearTarget", unit = "ghoul", within_mm = 4_000 },
-  { type = "SummonsAtLeast", unit = "ghoul", count = 2 },
-]
-
-# ---- Defensives: the ghoul ledger ----------------------------------------
-
-# Ossuary Mantle when hurt with Ghouls to eat (two or more), or badly hurt
-# with none.
-[[rules]]
-ability = "ossuary_mantle"
-when = [
-  { type = "HealthBelow", percent = 60 },
-  { type = "InCombat" },
-  { type = "SummonsAtLeast", unit = "ghoul", count = 2 },
-]
-
-[[rules]]
-ability = "ossuary_mantle"
+ability = "sealed_phylactery"
 when = [
   { type = "HealthBelow", percent = 40 },
   { type = "InCombat" },
 ]
 
-# Grave Wardens on an ally below half health.
 [[rules]]
-ability = "grave_wardens"
-on = "Ally"
-when = [{ type = "TargetHealthBelow", percent = 50 }]
+ability = "sealed_phylactery"
+when = [
+  { type = "TargetHasAura", ability = "knell" },
+  { type = "Ready", ability = "unleash_the_starved" },
+]
+
+# The Ghoul on the target with Knell up and Souls to feed it.
+[[rules]]
+ability = "unleash_the_starved"
+when = [
+  { type = "TargetHasAura", ability = "knell" },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
+]
+
+# Sealed, nobody interrupts the fear: the other enemy (the healer) first,
+# or the melee on it when hurt.
+[[rules]]
+ability = "inflict_dread"
+on = "OtherEnemy"
+when = [
+  { type = "HasAura", ability = "sealed_phylactery" },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+]
+
+[[rules]]
+ability = "inflict_dread"
+when = [
+  { type = "HasAura", ability = "sealed_phylactery" },
+  { type = "HealthBelow", percent = 50 },
+  { type = "TargetFree" },
+  { type = "TargetNotImmune" },
+]
+
+# ---- Defense ------------------------------------------------------------
 
 # Choir of the Unburied when an enemy reached it and it is hurt, or two
-# enemies are within its wail.
+# enemies are around it.
 [[rules]]
 ability = "choir_of_the_unburied"
 when = [
@@ -134,8 +82,21 @@ when = [
 ability = "choir_of_the_unburied"
 when = [{ type = "EnemiesWithin", range_of = "choir_of_the_unburied", at_least = 2 }]
 
+# Wall of Flesh on itself, or on a hurt ally.
+[[rules]]
+ability = "wall_of_flesh"
+when = [
+  { type = "HealthBelow", percent = 65 },
+  { type = "InCombat" },
+]
+
+[[rules]]
+ability = "wall_of_flesh"
+on = "Ally"
+when = [{ type = "TargetHealthBelow", percent = 55 }]
+
 # Ashen Flight out of melee reach when hurt (it drifts the way the bot
-# moves, sideways around its target), the wail spent.
+# moves, sideways around its target), the Choir spent.
 [[rules]]
 ability = "ashen_flight"
 when = [
@@ -144,112 +105,172 @@ when = [
   { type = "Cooling", ability = "choir_of_the_unburied" },
 ]
 
-# Stitch the Vessel when hurt (two Souls).
+# Ossuary at the feet of a target still on its way, when hurt.
 [[rules]]
-ability = "stitch_the_vessel"
+ability = "ossuary"
 when = [
   { type = "HealthBelow", percent = 55 },
+  { type = "TargetBeyond", mm = 8_000 },
+]
+
+# Boneplate with Souls to hold when hurt; Coldstare while healthy. The gap
+# between the two keeps it from swapping back and forth.
+[[rules]]
+ability = "coldstare"
+when = [
+  { type = "HasAura", ability = "coldstare" },
+  { type = "HealthBelow", percent = 35 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 3 },
+]
+
+[[rules]]
+ability = "coldstare"
+when = [
+  { type = "LacksAura", ability = "coldstare" },
+  { type = "HealthAbove", percent = 70 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 3 },
+]
+
+# ---- Kept up ------------------------------------------------------------
+
+# Soulwither on the target, then the other enemy: put on, and renewed in
+# its last moments for a Soul. A feared enemy is left alone.
+[[rules]]
+ability = "soulwither"
+when = [{ type = "TargetLacksAura", ability = "soulwither" }]
+
+[[rules]]
+ability = "soulwither"
+when = [{ type = "TargetRenewable" }]
+
+[[rules]]
+ability = "soulwither"
+on = "OtherEnemy"
+when = [
+  { type = "TargetLacksAura", ability = "soulwither" },
   { type = "TargetFree" },
 ]
 
 [[rules]]
-ability = "stitch_the_vessel"
-when = [{ type = "HealthBelow", percent = 35 }]
+ability = "soulwither"
+on = "OtherEnemy"
+when = [
+  { type = "TargetRenewable" },
+  { type = "TargetFree" },
+]
 
-# Funeral March out of a root or slow.
-[[rules]]
-ability = "funeral_march"
-when = [{ type = "Snared" }]
-
-# Rend the Ward on the target when it bears a buff the purge takes (a
-# shield first): a Soul for each take.
+# Rend the Ward on any enemy bearing a buff it takes: a Soul each.
 [[rules]]
 ability = "rend_the_ward"
 when = [{ type = "TargetPurgeable" }]
 
-# Requiem Spike on its own Soulwither once the Crescent cools (its 30
-# Suffering spent).
-[[rules]]
-ability = "requiem_spike"
-when = [
-  { type = "TargetHasAura", ability = "soulwither" },
-  { type = "Cooling", ability = "reapers_crescent" },
-]
-
-# ---- Control -------------------------------------------------------------
-
-# Dread Visitation on the other enemy (the healer) while it is free and
-# bears no Soulwither of the bot's, which would break the fear.
-[[rules]]
-ability = "dread_visitation"
-on = "OtherEnemy"
-when = [
-  { type = "TargetFree" },
-  { type = "TargetLacksAura", ability = "soulwither" },
-  { type = "ResourceAtLeast", resource = "Suffering", amount = 30 },
-]
-
-# In a duel, Dread Visitation a melee target on the bot when hurt and the
-# wail is spent.
-[[rules]]
-ability = "dread_visitation"
-when = [
-  { type = "HealthBelow", percent = 65 },
-  { type = "TargetWithin", mm = 5_000 },
-  { type = "TargetFree" },
-  { type = "Cooling", ability = "choir_of_the_unburied" },
-]
-
-# Gravemire at the target's feet while it is free.
-[[rules]]
-ability = "gravemire"
-when = [
-  { type = "TargetFree" },
-  { type = "TargetWithin", mm = 12_000 },
-]
-
-# ---- Spenders and upkeep -------------------------------------------------
-
-# Rend the Ward on any other enemy bearing such a buff.
 [[rules]]
 ability = "rend_the_ward"
 on = "AnyEnemy"
 when = [{ type = "TargetPurgeable" }]
 
-# Soulwither on the target, then the other enemy, while they lack it.
-[[rules]]
-ability = "soulwither"
-when = [{ type = "TargetLacksAura", ability = "soulwither" }]
+# ---- Knell and what fills it ---------------------------------------------
 
 [[rules]]
-ability = "soulwither"
-on = "OtherEnemy"
-when = [{ type = "TargetLacksAura", ability = "soulwither" }]
+ability = "knell"
+when = [{ type = "TargetHasAura", ability = "soulwither" }]
 
-# Hollow Brand on the target while it lacks it.
-[[rules]]
-ability = "hollow_brand"
-when = [
-  { type = "TargetLacksAura", ability = "hollow_brand" },
-  { type = "ResourceAtLeast", resource = "Suffering", amount = 15 },
-]
-
-# Weight of Years on a free target without it (nor immune to it) that is
-# closing in.
-[[rules]]
-ability = "weight_of_years"
-when = [
-  { type = "TargetLacksAura", ability = "weight_of_years" },
-  { type = "TargetNotImmune" },
-  { type = "TargetFree" },
-  { type = "TargetWithin", mm = 15_000 },
-]
-
-# Requiem Spike from 70 Suffering.
+# Requiem Spike with both curses up, or while Knell is away.
 [[rules]]
 ability = "requiem_spike"
-when = [{ type = "ResourceAtLeast", resource = "Suffering", amount = 70 }]
+when = [
+  { type = "TargetHasAura", ability = "soulwither" },
+  { type = "TargetHasAura", ability = "knell" },
+]
 
-# Pallid Bolt, the builder (also its attack input).
+[[rules]]
+ability = "requiem_spike"
+when = [
+  { type = "TargetHasAura", ability = "soulwither" },
+  { type = "Cooling", ability = "knell" },
+]
+
+# Restless Soul: a heal from Reap when hurt and near, a slow on a melee
+# closing in when hurt, else the double bolt.
+[[rules]]
+ability = "reap"
+when = [
+  { type = "HasAura", ability = "restless_soul" },
+  { type = "HealthBelow", percent = 75 },
+]
+
+[[rules]]
+ability = "burden"
+when = [
+  { type = "HasAura", ability = "restless_soul" },
+  { type = "HealthBelow", percent = 60 },
+  { type = "TargetWithin", mm = 12_000 },
+  { type = "TargetLacksAura", ability = "burden" },
+  { type = "TargetNotImmune" },
+  { type = "TargetFree" },
+]
+
+[[rules]]
+ability = "pallid_bolt"
+when = [{ type = "HasAura", ability = "restless_soul" }]
+
+# Gravemire under the target before the Soul Spikes that reach everyone in
+# it.
+[[rules]]
+ability = "gravemire"
+when = [{ type = "TargetHasAura", ability = "soulwither" }]
+
+# Soul Spike into Knell or the Ghoul's target, when Souls are about to be
+# lost, or to keep the wound on.
+[[rules]]
+ability = "soul_spike"
+when = [{ type = "TargetHasAura", ability = "knell" }]
+
+[[rules]]
+ability = "soul_spike"
+when = [{ type = "TargetHasAura", ability = "unleash_the_starved" }]
+
+[[rules]]
+ability = "soul_spike"
+when = [{ type = "ResourceAtLeast", resource = "Souls", amount = 5 }]
+
+[[rules]]
+ability = "soul_spike"
+when = [
+  { type = "TargetLacksAura", ability = "soul_spike" },
+  { type = "HealthAbove", percent = 50 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
+]
+
+# Reap an enemy that came near, for the heal.
+[[rules]]
+ability = "reap"
+when = [{ type = "HealthBelow", percent = 75 }]
+
+# Burden a free target closing in.
+[[rules]]
+ability = "burden"
+when = [
+  { type = "TargetLacksAura", ability = "burden" },
+  { type = "TargetNotImmune" },
+  { type = "TargetFree" },
+  { type = "HealthBelow", percent = 80 },
+  { type = "TargetWithin", mm = 15_000 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
+]
+
+# Marrow Shards into Knell, and one whenever all three are back.
+[[rules]]
+ability = "marrow_shard"
+when = [
+  { type = "TargetHasAura", ability = "soulwither" },
+  { type = "TargetHasAura", ability = "knell" },
+]
+
+[[rules]]
+ability = "marrow_shard"
+when = [{ type = "ChargesAtLeast", count = 3 }]
+
+# Pallid Bolt, the filler (also its attack input).
 [[rules]]
 ability = "pallid_bolt"

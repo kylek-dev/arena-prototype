@@ -200,16 +200,16 @@ fn conditions_read_health_auras_controls_and_casts() {
     assert!(check(Condition::LostControlFor { ticks: 20 }, &v));
 }
 
-/// The Necromancer's army conditions (Phase 3 step c): how many living
-/// Ghouls the bot has, and whether one stands beside the rule's target;
+/// The summon conditions, on the melee fixture's Test Ghoul: how many living
+/// ones the bot has, and whether one stands beside the rule's target;
 /// another owner's and a dead one do not count.
 #[test]
 fn summon_conditions_count_the_bots_own_living_units() {
-    let ghoul = SummonId::named("ghoul").unwrap();
+    let ghoul = SummonId::named("test_ghoul").unwrap();
     let rising = |owner: usize, x: i32, z: i32| {
-        Combatant::summoned(ghoul, owner, Class::Necromancer, (Position { x, z }, 0), 0)
+        Combatant::summoned(ghoul, owner, Class::TestMelee, (Position { x, z }, 0), 0)
     };
-    let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
+    let me = Combatant::of_class(Class::TestMelee, Position { x: 0, z: 0 }, 0);
     let enemy = gladiator(0, -10_000);
     let mut dead = rising(0, 0, -10_500);
     dead.health = 0;
@@ -243,14 +243,84 @@ fn summon_conditions_count_the_bots_own_living_units() {
     // Without a target, nothing is beside it.
     assert!(!holds(&near(9_000), &v, None, None));
     // The file form resolves.
-    let rules = necromancer_list(
-        "[[rules]]\nability = \"clutching_dead\"\nwhen = [{ type = \"SummonNearTarget\", unit = \"ghoul\", within_mm = 3_000 }, { type = \"SummonsAtLeast\", unit = \"ghoul\", count = 2 }]\n",
+    let shade = SummonId::named("umbral_shade").unwrap();
+    let rules = nightblade_list(
+        "[[rules]]\nability = \"twinfang_cut\"\nwhen = [{ type = \"SummonNearTarget\", unit = \"umbral_shade\", within_mm = 3_000 }, { type = \"SummonsAtLeast\", unit = \"umbral_shade\", count = 1 }]\n",
     );
-    assert_eq!(rules[0].when, vec![near(3_000), at_least(2)]);
+    assert_eq!(
+        rules[0].when,
+        vec![
+            Condition::SummonNearTarget {
+                kind: shade,
+                within_mm: 3_000
+            },
+            Condition::SummonsAtLeast {
+                kind: shade,
+                count: 1
+            }
+        ]
+    );
+}
+
+/// A renewal's rule reads its own `renew`: only the bot's own aura of the
+/// ability, and only in its last moments. A rule whose ability renews
+/// nothing is refused.
+#[test]
+fn target_renewable_reads_the_rules_own_renewal() {
+    let curse = SpellId::named("soulwither");
+    let window = curse.spell().renew.as_ref().unwrap().within_ticks;
+    let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
+    let check = |caster: usize, remaining_ticks: u32| {
+        let mut enemy = gladiator(0, -10_000);
+        enemy.auras = Auras::from_list(&[Aura {
+            spell: curse,
+            effect: 0,
+            caster,
+            remaining_ticks,
+            amount: 0,
+        }])
+        .unwrap();
+        holds(
+            &Condition::TargetRenewable,
+            &view(&[me.clone(), enemy], Some(1)),
+            Some(curse),
+            Some(1),
+        )
+    };
+    assert!(check(0, window));
+    assert!(!check(0, window + 1), "too early");
+    assert!(!check(2, window), "another's curse");
+    assert!(!holds(
+        &Condition::TargetRenewable,
+        &view(&[me.clone(), gladiator(0, -10_000)], Some(1)),
+        Some(curse),
+        Some(1),
+    ));
+    let rule = |ability: &str| {
+        format!("[[rules]]\nability = \"{ability}\"\nwhen = [{{ type = \"TargetRenewable\" }}]\n")
+    };
+    assert_eq!(
+        necromancer_list(&rule("soulwither"))[0].when,
+        vec![Condition::TargetRenewable]
+    );
+    let errors = with(Source {
+        path: "assets/data/bots/necromancer.toml",
+        text: &format!(
+            "class = \"necromancer\"\nsearch_arrive_mm = 500\n{}",
+            rule("knell")
+        ),
+    })
+    .expect_err("refused");
+    assert!(
+        errors
+            .iter()
+            .any(|error| error.contains("`TargetRenewable` needs a rule whose ability has a")),
+        "{errors:#?}"
+    );
 }
 
 /// Rend the Ward's rule reads its own purge: the target must bear a
-/// buff it takes (a Magic one here, Gravetide); an undispellable buff
+/// buff it takes (a Magic one here, Wall of Flesh); an undispellable buff
 /// (Sealed Phylactery) or none does not count. A rule whose ability
 /// does not purge is refused.
 #[test]
@@ -277,7 +347,7 @@ fn target_purgeable_reads_the_rules_own_purge() {
     assert!(!check(&[me.clone(), enemy.clone()]), "nothing to take");
     enemy.auras = Auras::from_list(&[aura("sealed_phylactery")]).unwrap();
     assert!(!check(&[me.clone(), enemy.clone()]), "undispellable");
-    enemy.auras = Auras::from_list(&[aura("gravetide")]).unwrap();
+    enemy.auras = Auras::from_list(&[aura("wall_of_flesh")]).unwrap();
     assert!(check(&[me.clone(), enemy.clone()]));
     // Resolved from the file form; refused on an ability that purges
     // nothing.
