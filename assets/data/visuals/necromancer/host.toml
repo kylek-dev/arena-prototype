@@ -957,7 +957,7 @@ size_jitter = 0.55
 role = "control"
 tint = { core = "obsidian-12", glow = "arcane-1", accent = "sand-7" }
 clip = "cast"
-decal = "outline"
+decal = "tint"
 cast = { flash = ["nm-run"], flash_ms = 260 }
 ground = { emit = ["nm-field", "nm-crumble", "nm-cold", "nm-reach-0", "nm-reach-1", "nm-reach-2", "nm-reach-3", "nm-reach-4", "nm-reach-5", "nm-reach-6", "nm-reach-7"], phases = [0.8, 1.0, 0.9] }
 ground_open = { emit = ["nm-jump", "nm-jump-dust", "nm-jump-field", "nm-lie-field"], duration_ms = 700 }

@@ -426,7 +426,10 @@ pub(crate) fn network_receive(
                     teleport,
                     (from, to),
                 ),
-                network::Shown::Jumped { .. } | network::Shown::CastStarted { .. } => {}
+                network::Shown::CastStarted { actor, spell, .. } => {
+                    practice.cast_ends.start(actor, spell);
+                }
+                network::Shown::Jumped { .. } => {}
             }
         }
     }

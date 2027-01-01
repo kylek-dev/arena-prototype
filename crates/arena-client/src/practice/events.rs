@@ -54,6 +54,9 @@ pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEv
                 source,
                 critical,
             } => show_heal(practice, actor, target, amount, source, critical),
+            ArenaEvent::CastStarted { actor, spell, .. } => {
+                practice.cast_ends.start(actor, spell);
+            }
             ArenaEvent::CastCompleted {
                 actor,
                 spell,

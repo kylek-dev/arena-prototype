@@ -206,7 +206,7 @@ pub(crate) fn publish(
         );
         write_resources_json(&mut json, fighter);
         json.push_str(r#","cast":"#);
-        write_active_cast_json(&mut json, fighter.active_cast);
+        write_active_cast_json(&mut json, fighter);
         write_cast_target_json(&mut json, fighter.active_cast);
         json.push_str(r#","dr":"#);
         write_dr_json(&mut json, &fighter.diminishing, rate);
@@ -267,7 +267,7 @@ pub(crate) fn publish(
     write_player_head_json(&mut json, &practice.arena, practice.frames);
     write_resources_json(&mut json, player);
     json.push_str(r#","cast":"#);
-    write_active_cast_json(&mut json, player.active_cast);
+    write_active_cast_json(&mut json, player);
     json.push_str(r#","auras":"#);
     write_fighter_auras_json(&mut json, player, 0, &tags);
     json.push_str(r#","buffered":"#);
@@ -287,7 +287,7 @@ pub(crate) fn publish(
     );
     write_resources_json(&mut json, target);
     json.push_str(r#","cast":"#);
-    write_active_cast_json(&mut json, target.active_cast);
+    write_active_cast_json(&mut json, target);
     json.push_str(r#","auras":"#);
     write_fighter_auras_json(&mut json, target, 1, &tags);
     let _ = write!(

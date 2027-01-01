@@ -113,3 +113,7 @@
 ### Scenario 169
 
 169. **Own effects on nameplates (pending human review, [ADR 0064](../decisions/0064-effects-buffs-and-debuffs.md) amended 2026-12-31, page only):** in the hub, put two or three debuffs on a training enemy (as a Sunwarden, Slagburn). Each shows as one small icon over the enemy's name, with its seconds. In the last 3 seconds the icon turns gold, there and on the target frame; renew it and it goes dark again. Effects shorter than 6 seconds never light. Click and turn the camera through the icons: they never take the mouse. Another player's debuffs show on the target frame only. Heal an ally over time: the same over their name. With two enemies close together, no plate covers another's icons (When nameplates overlap: Stack). Settings → Nameplates → **Show my effects** turns them off. Stages have no spell yet; to see one without the engine: `npm run dev`, then `/dev/hud.html?show=plates`.
+
+### Scenario 173
+
+173. **Casts nobody can interrupt, instant casts and quick tooltips (pending human review, the user's requests of 2027-01-01):** as a Soultaker, press Sealed Phylactery and start casting: the cast bar is violet with a shield at its left end, on your bar, on frames and on nameplates, and turns back to gold in mid-cast when the 10 seconds run out. Get a proc that makes a cast instant and use it: no cast bar flashes. Move the mouse along the action bars, slowly and fast, also upward through the tooltip: the tooltip is there at once and always names the spell under the mouse.

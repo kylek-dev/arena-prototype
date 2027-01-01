@@ -94,6 +94,56 @@ fn a_cast_publishes_its_target() {
     assert_eq!(json, r#","castTarget":-1"#);
 }
 
+/// The cast bar shows a cast no interrupt stops as such, for as long as the
+/// immunity lasts.
+#[test]
+fn a_cast_no_interrupt_stops_is_published_as_guarded() {
+    use crate::publish::units::write_active_cast_json;
+    use arena_sim::auras::{Aura, Auras};
+    let mut fighter = arena_sim::arena::Arena::seated(
+        arena_map::colosseum().layout,
+        &[arena_sim::classes::Class::Necromancer; 2],
+    )
+    .unwrap()
+    .fighters()[0]
+        .clone();
+    let json = |fighter: &arena_sim::arena::Combatant| {
+        let mut json = String::new();
+        write_active_cast_json(&mut json, fighter);
+        json
+    };
+    let held = |aura: &Aura| Auras::from_list(&[*aura]).unwrap();
+    let sealed = SpellId::named("sealed_phylactery");
+    let immune = (0..sealed.spell().leaves().len())
+        .map(|effect| Aura {
+            spell: sealed,
+            effect: effect as u8,
+            caster: 0,
+            remaining_ticks: 40,
+            amount: 0,
+        })
+        .find(|aura| held(aura).immunity().refuses_interrupts())
+        .unwrap();
+    fighter.auras = held(&immune);
+    assert_eq!(json(&fighter), "null");
+    fighter.active_cast = Some(ActiveCastState {
+        spell: SpellId::named("rift_bolt"),
+        target: None,
+        point: None,
+        remaining_ticks: 10,
+        total_ticks: 30,
+    });
+    assert_eq!(
+        json(&fighter),
+        r#"{"spell":"rift_bolt","remainingTicks":10,"totalTicks":30,"guarded":true}"#
+    );
+    fighter.auras = Auras::default();
+    assert_eq!(
+        json(&fighter),
+        r#"{"spell":"rift_bolt","remainingTicks":10,"totalTicks":30}"#
+    );
+}
+
 #[test]
 fn auras_are_published_with_their_kind_polarity_timer_and_caster() {
     use arena_sim::auras::{Aura, Auras};

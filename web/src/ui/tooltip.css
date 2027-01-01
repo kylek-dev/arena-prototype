@@ -5,6 +5,8 @@
   max-height: var(--radix-tooltip-content-available-height);
   overflow: auto;
   overflow-wrap: anywhere;
+  /* Never between the mouse and the next thing to point at. */
+  pointer-events: none;
   background: var(--pal-obsidian-2);
   color: var(--gray-12);
   border: 1px solid var(--pal-obsidian-7);

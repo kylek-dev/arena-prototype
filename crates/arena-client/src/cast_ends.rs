@@ -2,6 +2,8 @@
 //! completed, cancelled (the caster stopped it, moved, lost range, sight or
 //! its target) or interrupted (by an enemy's interrupt or a lockout). Taken
 //! from the authoritative events only, never inferred from snapshots.
+use std::collections::HashMap;
+
 use arena_sim::arena::InterruptReason;
 use arena_sim::spells::SpellId;
 
@@ -45,6 +47,8 @@ impl Outcome {
 #[derive(Default)]
 pub(super) struct CastEnds {
     next_id: u64,
+    /// The timed cast each unit has under way, by its start.
+    under_way: HashMap<usize, SpellId>,
     pub entries: Vec<Entry>,
 }
 
@@ -57,10 +61,23 @@ pub(super) struct Entry {
 }
 
 impl CastEnds {
-    /// Records how a timed cast ended. Instant spells have no cast bar to
-    /// end, though an instant interrupt (Quell) reports `CastCompleted`.
+    /// `actor` began a timed cast of `spell`: it has a cast bar to end.
+    pub fn start(&mut self, actor: usize, spell: SpellId) {
+        self.under_way.insert(actor, spell);
+    }
+
+    /// Records how a timed cast ended. An instant one has no cast bar to end,
+    /// though it reports `CastCompleted`: a spell that always is (Quell), and
+    /// one with a cast time that a buff or a proc made instant, so a
+    /// completion counts only for a cast that began.
     pub fn record(&mut self, actor: usize, spell: SpellId, outcome: Outcome) {
         if spell.definition().cast_ticks == 0 {
+            return;
+        }
+        let began = self.under_way.get(&actor) == Some(&spell);
+        if began {
+            self.under_way.remove(&actor);
+        } else if outcome == Outcome::Completed {
             return;
         }
         self.next_id += 1;
@@ -113,6 +130,7 @@ mod tests {
     #[test]
     fn endings_get_new_ids_and_expire() {
         let mut ends = CastEnds::default();
+        ends.start(0, SpellId::named("rift_bolt"));
         ends.record(0, SpellId::named("rift_bolt"), Outcome::Completed);
         ends.record(3, SpellId::named("mend"), Outcome::Interrupted);
         assert_eq!(ends.entries.len(), 2);
@@ -130,6 +148,13 @@ mod tests {
         ends.record(1, SpellId::named("quell"), Outcome::Completed);
         ends.record(1, SpellId::named("pulse"), Outcome::Completed);
         assert!(ends.entries.is_empty());
+        // A cast-time spell a proc made instant: it never began casting.
+        ends.record(1, SpellId::named("mend"), Outcome::Completed);
+        assert!(ends.entries.is_empty());
+        ends.start(1, SpellId::named("mend"));
+        ends.record(1, SpellId::named("mend"), Outcome::Completed);
+        assert_eq!(ends.entries.len(), 1);
+        // The next one, instant again, ends nothing.
         ends.record(1, SpellId::named("mend"), Outcome::Completed);
         assert_eq!(ends.entries.len(), 1);
     }

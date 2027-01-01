@@ -14,6 +14,8 @@ export type ActiveCast = {
   spell: SpellKey;
   remainingTicks: number;
   totalTicks: number;
+  /** No interrupt can stop it now: its caster is immune to them. */
+  guarded?: boolean;
 };
 
 const SPELL_ROWS = new Map<SpellKey, SpellRow>(SPELLS.map((spell) => [spell.id, spell]));
@@ -44,7 +46,8 @@ export function isValidActiveCast(value: unknown): value is ActiveCast {
     c.totalTicks >= 1 &&
     Number.isSafeInteger(c.remainingTicks) &&
     c.remainingTicks >= 1 &&
-    c.remainingTicks <= c.totalTicks
+    c.remainingTicks <= c.totalTicks &&
+    (c.guarded === undefined || typeof c.guarded === "boolean")
   );
 }
 

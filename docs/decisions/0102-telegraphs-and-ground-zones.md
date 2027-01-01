@@ -79,3 +79,7 @@ The Wildkeeper's Pack Oath is a ring around its hound that heals up to 3 allies 
 ## Amendment: an outline for a look's own pool (2026-12-23, proposed)
 
 The user, on the Bloodbinder's Crimson Font and Congealing Pool: the coloured disc round the pool is too strong, "a green outline to the pool instead of an entire circle". A second-generation look may set `decal = "outline"` (assets/data/visuals/, `[fx.<id>]`; the default `"full"` draws as before): its spell's decals draw no fill in any phase, a telegraph's and a warning's ring stay as every area's so the danger still reads, and a zone's ring becomes a thin, soft line of the side's colour (14 cm, opaque along its middle and fading to nothing at both edges), so the look's own pool fills the circle. The registry refuses it on a look none of whose abilities lays a ground decal. Crimson Font and Congealing Pool use it. Presentation only; the areas are unchanged.
+
+## Amendment: a red tint in place of circles (2027-01-01, asked for by the user)
+
+The user wants the green and red circles gone from every ground effect, class by class as each is reworked: an enemy's area is told by a slight red on the floor, an ally's by nothing. A look asks for it with `decal = "tint"`: no ring and no edge in any phase, a red disc that fades out toward the area's edge (a little stronger in the warning before it strikes), and nothing at all for an ally's. The look itself must then show how far the area reaches. First on Gravemire; the other classes keep their circles until their rework. Drawing only. Pending human review.

@@ -925,6 +925,48 @@
 .cast-track.channel .cast-fill {
   --spark: var(--pal-teal-5);
 }
+/* A cast no interrupt can stop: a color of its own and a shield over its left end, so it is told by shape as well as by color. */
+:is(.cast-track, .nameplate-cast).guarded :is(.cast-fill, .nameplate-cast-fill) {
+  --spark: var(--pal-arcane-5);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pal-night-12) 24%, transparent) 0%,
+      transparent 42%,
+      color-mix(in srgb, var(--pal-night-1) 45%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      var(--pal-arcane-2) 0%,
+      var(--pal-arcane-3) 55%,
+      var(--pal-arcane-4) 90%,
+      var(--pal-arcane-5) 100%
+    );
+}
+.cast-guard {
+  position: absolute;
+  z-index: 4;
+  left: calc(var(--cast-h) * -0.28);
+  top: 50%;
+  height: calc(var(--cast-h) * 1.12);
+  translate: 0 -50%;
+  filter: drop-shadow(0 1px 2px var(--pal-night-1));
+  pointer-events: none;
+}
+.cast-guard-rim {
+  fill: var(--pal-night-12);
+  stroke: var(--pal-night-1);
+  stroke-width: 1.5;
+}
+.cast-guard-face {
+  fill: var(--pal-arcane-3);
+}
+.cast-guard-light {
+  fill: var(--pal-arcane-4);
+}
+.cast-track.guarded .cast-label {
+  padding-left: calc(var(--cast-h) * 0.5);
+}
 /* A completed channel flashes and bursts in teal, not the cast's gold. */
 .cast-ending.completed.channel .cast-tint {
   background: var(--pal-teal-5);

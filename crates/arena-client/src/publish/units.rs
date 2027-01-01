@@ -64,18 +64,24 @@ pub(crate) fn resource_kinds_json(class: arena_sim::classes::Class) -> &'static 
     })
 }
 
-pub(crate) fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
+/// A unit's cast under way, or `null`. `"guarded":true` while an immunity on
+/// the caster refuses interrupts (Sealed Phylactery), for its cast bar.
+pub(crate) fn write_active_cast_json(json: &mut String, fighter: &arena_sim::arena::Combatant) {
     use std::fmt::Write;
-    match cast {
+    match fighter.active_cast {
         None => json.push_str("null"),
         Some(cast) => {
             let _ = write!(
                 json,
-                r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}}}"#,
+                r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}"#,
                 cast.spell.key(),
                 cast.remaining_ticks,
                 cast.total_ticks,
             );
+            if fighter.auras.immunity().refuses_interrupts() {
+                json.push_str(r#","guarded":true"#);
+            }
+            json.push('}');
         }
     }
 }

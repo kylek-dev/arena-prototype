@@ -200,6 +200,9 @@ pub(crate) enum DecalStyle {
     /// zone's a thin, soft line of the side's colour, so the look's own
     /// pool fills the circle.
     Outline,
+    /// No ring for anybody: a slight red tint on the floor, fading out at
+    /// the edge, under an enemy's area, and nothing under an ally's.
+    Tint,
 }
 
 /// `tether`: how a link is drawn between its bearer and its caster (ADR

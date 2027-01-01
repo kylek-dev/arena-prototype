@@ -75,7 +75,10 @@
 #               or "outline": no fill in any phase, the telegraph's and
 #               warning's ring as ever (the danger still reads), and the
 #               zone's ring a thin, soft line of the side's colour, so the
-#               look's own pool fills the circle.
+#               look's own pool fills the circle. Or "tint", for every
+#               class as it is reworked (the user, 2027-01-01): no ring at
+#               all, a slight red on the floor under an enemy's area and
+#               nothing under an ally's; the look must show the area's reach.
 #   tether      the line between a link's bearer and its caster (ADR
 #               0113): "line" (the default: the thin teal or ember
 #               placeholder), "hidden" (none: the look's aura shows the
