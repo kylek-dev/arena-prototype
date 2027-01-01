@@ -34,7 +34,7 @@ export const BUILDS = {
   // Written into Bevy's shader, and imported by others: no pipeline is told
   // to be theirs, so nothing could say what is wrong with one.
   "the engine": [
-    "crates/arena-client/src/character_light.wesl",
+    "crates/arena-client/src/{character,lamp}_light.wesl",
     "crates/arena-client/src/weapon_glow/{carving,light}.wesl",
   ],
 };
@@ -47,13 +47,18 @@ export const VISUALS = "assets/data/visuals";
 /** The files of `VISUALS` as one text, each under a line with its path; the
  * engine's build does the same (spell_vfx/visual_files/join.rs). */
 export async function visuals(root = repositoryRoot) {
-  const found = globSync(`${VISUALS}/**/*.toml`, { cwd: root }).map((file) => file.split(path.sep).join("/"));
+  const found = globSync(`${VISUALS}/**/*.toml`, { cwd: root }).map((file) =>
+    file.split(path.sep).join("/"),
+  );
   const files = found.filter((file) => !/\/\./.test(file)).sort();
-  const texts = await Promise.all(files.map((file) => readFile(path.join(root, file), "utf8")));
+  const texts = await Promise.all(
+    files.map((file) => readFile(path.join(root, file), "utf8")),
+  );
   return files.map((file, k) => `#@ ${file}\n${texts[k]}\n`).join("");
 }
 
-const within = (patterns, file) => patterns.some((pattern) => path.posix.matchesGlob(file, pattern));
+const within = (patterns, file) =>
+  patterns.some((pattern) => path.posix.matchesGlob(file, pattern));
 
 /** What a saved file is to the game: a source to send whole (all the looks
  * when it is one of theirs), one that needs a build, or nothing. `file` is relative to the repository. */
@@ -73,7 +78,10 @@ export function whenWritten(tell) {
     waiting.add(file);
     try {
       let now = await stat(file);
-      for (let before; before?.mtimeMs !== now.mtimeMs || before.size !== now.size; ) {
+      for (
+        let before;
+        before?.mtimeMs !== now.mtimeMs || before.size !== now.size;
+      ) {
         before = now;
         await new Promise((resolve) => setTimeout(resolve, 40));
         now = await stat(file);
@@ -92,7 +100,8 @@ export function whenWritten(tell) {
 
 /** The text of a source: of a saved file `text`, but all the looks for one of
  * theirs. */
-export const whole = (source, text, root) => (source === VISUALS ? visuals(root) : text);
+export const whole = (source, text, root) =>
+  source === VISUALS ? visuals(root) : text;
 
 /** Calls `tell` with a file once it is gone and no other took its place. */
 export function whenGone(tell) {
@@ -101,10 +110,23 @@ export function whenGone(tell) {
 
 export function liveDataMiddleware(root = repositoryRoot) {
   return async (req, res, next) => {
-    if (req.method !== "GET" || (req.url ?? "").split("?")[0] !== "/__live-data/files") return next();
-    const found = globSync(FILES, { cwd: root }).map((file) => file.split(path.sep).join("/"));
-    const files = found.filter((file) => changed(file).source && changed(file).source !== VISUALS).sort();
-    const texts = files.map(async (file) => [file, await readFile(path.join(root, file), "utf8")]);
+    if (
+      req.method !== "GET" ||
+      (req.url ?? "").split("?")[0] !== "/__live-data/files"
+    )
+      return next();
+    const found = globSync(FILES, { cwd: root }).map((file) =>
+      file.split(path.sep).join("/"),
+    );
+    const files = found
+      .filter(
+        (file) => changed(file).source && changed(file).source !== VISUALS,
+      )
+      .sort();
+    const texts = files.map(async (file) => [
+      file,
+      await readFile(path.join(root, file), "utf8"),
+    ]);
     texts.push(visuals(root).then((text) => [VISUALS, text]));
     res.setHeader("Content-Type", "application/json");
     res.setHeader("Cache-Control", "no-store");
@@ -113,7 +135,8 @@ export function liveDataMiddleware(root = repositoryRoot) {
 }
 
 export function liveDataServer(root = repositoryRoot) {
-  const relative = (file) => path.relative(root, file).split(path.sep).join("/");
+  const relative = (file) =>
+    path.relative(root, file).split(path.sep).join("/");
   return {
     name: "arena-live-data",
     apply: "serve",
@@ -126,11 +149,17 @@ export function liveDataServer(root = repositoryRoot) {
       server.middlewares.use(liveDataMiddleware(root));
       // The folders, not the files: a save may put a new file in the old
       // one's place, and a watch on the old one ends there.
-      const folders = new Set(globSync([...FILES, ...Object.values(BUILDS).flat()], { cwd: root }).map((file) => path.dirname(file)));
+      const folders = new Set(
+        globSync([...FILES, ...Object.values(BUILDS).flat()], {
+          cwd: root,
+        }).map((file) => path.dirname(file)),
+      );
       server.watcher.add([...folders].map((folder) => path.join(root, folder)));
       const written = whenWritten(async (file, text, ago) => {
         const what = changed(relative(file));
-        const data = what.needs ? what : { ...what, text: await whole(what.source, text, root), ago };
+        const data = what.needs
+          ? what
+          : { ...what, text: await whole(what.source, text, root), ago };
         server.ws.send({ type: "custom", event: "live-data:saved", data });
       });
       const saved = (file) => {
