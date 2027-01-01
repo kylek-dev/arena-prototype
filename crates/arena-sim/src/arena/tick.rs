@@ -245,7 +245,11 @@ impl Arena {
                     .unwrap_or(self.fighters[actor].facing);
                 let speed = self.paced(
                     actor,
-                    self.fighters[actor].pace_percent(Axes { x, z }, facing),
+                    self.fighters[actor].pace_percent_along(
+                        Axes { x, z },
+                        facing,
+                        &carried[..count],
+                    ),
                 );
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
@@ -290,7 +294,7 @@ impl Arena {
                     .unwrap_or(at);
                 if let Some((axes, facing)) = flee(away, at) {
                     // Driven, not chosen: it runs, whichever way it looked.
-                    let speed = self.fighters[actor].speed_percent();
+                    let speed = self.fighters[actor].speed_percent_along(axes, &carried[..count]);
                     if self.walk(actor, axes, speed, gates[actor]) {
                         *moved = true;
                     }

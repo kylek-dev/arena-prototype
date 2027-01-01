@@ -115,3 +115,11 @@ The proc trigger `OnAllyLow` (`below_percent`, `range_mm`) fires for its bearer 
 ```toml
 effects = [{ type = "Proc", on = "OnAllyLow", below_percent = 35, range_mm = 20_000, cooldown_ms = 20_000, effects = [{ type = "ApplyAura", ability = "white_heat", effect = 0 }] }]
 ```
+
+### A slow on running away
+
+`fleeing_degrees` on a slowing `MovementSpeed`: it slows only steps within an arc that wide around the direction straight away from its caster, judged by the server each tick from the step taken (not from where the unit looks) and both places as the tick's moves began. The unit counts as slowed all the same, so what frees from slows takes it off. Summons choosing their own steps ignore it; being moved does too.
+
+```toml
+effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 12_000, fleeing_degrees = 120 }]
+```

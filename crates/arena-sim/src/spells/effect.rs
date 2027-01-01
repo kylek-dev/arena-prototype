@@ -58,6 +58,9 @@ pub enum SpellEffect {
     MovementSpeed {
         percentage: i16,
         duration_ticks: u32,
+        /// Only for steps within this half angle of straight away from its
+        /// caster (ADR 0231).
+        fleeing: Option<u16>,
     },
 
     /// Damage this unit deals changed by `percentage` (a modifier; raised

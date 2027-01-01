@@ -336,3 +336,18 @@ fn procs_for_low_allies_load_and_bad_ones_are_rejected() {
         "immunity_probe",
     );
 }
+
+#[test]
+fn slows_on_running_away_load_and_bad_ones_are_rejected() {
+    let slow = |percent: i32, degrees: u32| {
+        enemy_ability(
+            &format!(
+                r#"[{{ type = "MovementSpeed", percent = {percent}, duration_ms = 5_000, fleeing_degrees = {degrees} }}]"#
+            ),
+            "",
+        )
+    };
+    with_ability(&slow(-40, 120)).expect("the slow loads");
+    refused(&slow(-40, 360), "`fleeing_degrees`");
+    refused(&slow(40, 120), "`fleeing_degrees` is for a slow");
+}

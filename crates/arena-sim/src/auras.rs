@@ -271,6 +271,9 @@ pub struct AuraSpec {
     pub polarity: Polarity,
     /// A control's behaviour (ADR 0118); `None` for any other aura.
     pub hold: Option<ControlRules>,
+    /// A slow for steps away from its caster only, within this half angle
+    /// (ADR 0231).
+    pub fleeing: Option<u16>,
 }
 impl AuraSpec {
     /// Whether damage can break this aura: a control that breaks on any
@@ -432,6 +435,10 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::CrowdControl { rules, .. } => Some(rules),
         _ => None,
     };
+    let fleeing = match *effect {
+        SpellEffect::MovementSpeed { fleeing, .. } => fleeing,
+        _ => None,
+    };
     let pulse = |total: u32, interval: u32| {
         (interval > 0 && duration_ticks.is_multiple_of(interval))
             .then(|| total / (duration_ticks / interval))
@@ -489,6 +496,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         longest_ticks,
         polarity,
         hold,
+        fleeing,
     })
 }
 
@@ -845,12 +853,25 @@ impl Auras {
     /// Walking speed in percent of normal: the strongest quickening plus the
     /// strongest slow, within the speed limits in combat data.
     pub fn speed_percent(&self) -> i32 {
+        self.speed_percent_when(|_, _| false)
+    }
+
+    /// [`Self::speed_percent`] for a step that `flees(caster, half_angle)`:
+    /// a slow for steps away from its caster counts only then.
+    pub fn speed_percent_when(&self, flees: impl Fn(usize, u16) -> bool) -> i32 {
         let (mut fastest, mut slowest) = (0i32, 0i32);
         for aura in self.iter() {
+            let Some(spec) = aura.spec() else { continue };
+            if spec
+                .fleeing
+                .is_some_and(|half_angle| !flees(aura.caster, half_angle))
+            {
+                continue;
+            }
             // Stealth slows like a slow (ADR 0112).
-            let change = match aura.spec().map(|spec| spec.effect) {
-                Some(AuraEffect::MovementSpeed(change)) => change,
-                Some(AuraEffect::Stealth(stealth)) => stealth.speed_percent,
+            let change = match spec.effect {
+                AuraEffect::MovementSpeed(change) => change,
+                AuraEffect::Stealth(stealth) => stealth.speed_percent,
                 _ => continue,
             };
             fastest = fastest.max(i32::from(change));

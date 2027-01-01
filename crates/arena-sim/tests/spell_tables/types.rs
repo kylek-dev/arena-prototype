@@ -157,7 +157,14 @@ export type SpellEffectData = (
       readonly ability: SpellKey;
       readonly effect: number;
     }}
-  | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
+  | {{
+      readonly type: \"MovementSpeed\";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Only for steps away from its caster, in an arc this wide (ADR
+       * 0231). */
+      readonly fleeingDegrees?: number;
+    }}
   | {{
       readonly type: \"DamageDone\" | \"DamageTaken\";
       readonly percent: number;

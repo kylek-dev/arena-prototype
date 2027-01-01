@@ -50,6 +50,7 @@ fn shields_and_modifiers_load_into_the_rules() {
                     SpellEffect::MovementSpeed {
                         percentage: 30,
                         duration_ticks: 90,
+                        fleeing: None,
                     },
                     SpellEffect::Heal {
                         amount: 4,

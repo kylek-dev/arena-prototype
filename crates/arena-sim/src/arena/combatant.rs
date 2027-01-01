@@ -241,7 +241,28 @@ impl Combatant {
     /// Its walking speed in percent: its auras', times a summon's own
     /// speed (ADR 0110).
     pub fn speed_percent(&self) -> i32 {
-        let auras = self.auras.speed_percent();
+        self.speed_percent_of(self.auras.speed_percent())
+    }
+
+    /// [`Self::speed_percent`] for a step along `axes` while the fighters
+    /// stand at `places`: a slow may hold only steps away from its caster
+    /// (ADR 0231).
+    pub(super) fn speed_percent_along(&self, axes: Axes, places: &[Position]) -> i32 {
+        let along = Position {
+            x: axes.x.into(),
+            z: axes.z.into(),
+        };
+        let origin = Position { x: 0, z: 0 };
+        self.speed_percent_of(self.auras.speed_percent_when(|caster, half_angle| {
+            along != origin
+                && places
+                    .get(caster)
+                    .and_then(|&from| super::movement::flee(from, self.position))
+                    .is_some_and(|(_, away)| crate::area::in_arc(origin, away, along, half_angle))
+        }))
+    }
+
+    fn speed_percent_of(&self, auras: i32) -> i32 {
         let speed = match self.unit {
             Some(unit) => auras * unit.kind.unit().speed_percent / 100,
             None => auras,
@@ -257,6 +278,16 @@ impl Combatant {
     /// `facing`: slower backwards (ADR 0174). A summon's own mind picks its
     /// steps, at one pace.
     pub fn pace_percent(&self, axes: Axes, facing: u16) -> i32 {
+        self.paced_at(self.speed_percent(), axes, facing)
+    }
+
+    /// [`Self::pace_percent`] while the fighters stand at `places`
+    /// ([`Self::speed_percent_along`]).
+    pub(super) fn pace_percent_along(&self, axes: Axes, facing: u16, places: &[Position]) -> i32 {
+        self.paced_at(self.speed_percent_along(axes, places), axes, facing)
+    }
+
+    fn paced_at(&self, speed: i32, axes: Axes, facing: u16) -> i32 {
         let rules = crate::data::CombatData::embedded().rules();
         let still = axes.x == 0 && axes.z == 0;
         let backwards = !still
@@ -270,7 +301,6 @@ impl Combatant {
                 },
                 crate::area::half_angle_from_degrees(rules.backward_arc_degrees),
             );
-        let speed = self.speed_percent();
         if backwards {
             speed * rules.backward_percent as i32 / 100
         } else {

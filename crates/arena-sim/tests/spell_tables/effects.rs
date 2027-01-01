@@ -368,9 +368,15 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            fleeing_degrees,
             ..
         } => {
-            format!("{{ type: \"MovementSpeed\", percent: {percent}, durationMs: {duration_ms} }}")
+            let fleeing = fleeing_degrees.map_or_else(String::new, |degrees| {
+                format!(", fleeingDegrees: {degrees}")
+            });
+            format!(
+                "{{ type: \"MovementSpeed\", percent: {percent}, durationMs: {duration_ms}{fleeing} }}"
+            )
         }
         EffectData::DamageDone {
             percent,

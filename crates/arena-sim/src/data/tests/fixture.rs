@@ -315,6 +315,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::MovementSpeed {
                 percentage: -50,
                 duration_ticks: 6 * S,
+                fleeing: None,
             },
         ),
         spell(
@@ -326,6 +327,7 @@ fn fixture_spells_keep_their_old_values() {
             SpellEffect::MovementSpeed {
                 percentage: 40,
                 duration_ticks: 6 * S,
+                fleeing: None,
             },
         ),
         spell(

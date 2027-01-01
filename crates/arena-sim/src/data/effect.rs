@@ -130,6 +130,10 @@ pub enum EffectData {
     MovementSpeed {
         percent: i32,
         duration_ms: u32,
+        /// A slow that holds only steps away from its caster (ADR 0231):
+        /// those within an arc this wide around straight away.
+        #[serde(default)]
+        fleeing_degrees: Option<u32>,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,

@@ -207,8 +207,15 @@ pub(super) fn validate_effect(
         EffectData::MovementSpeed {
             percent: value,
             duration_ms,
+            fleeing_degrees,
             ..
         } => {
+            if let Some(degrees) = fleeing_degrees {
+                check_range(degrees, 1, 359, at, "fleeing_degrees", errors);
+                if value >= 0 {
+                    errors.push(format!("{at}: `fleeing_degrees` is for a slow"));
+                }
+            }
             // In an area a slow, like the debuffs below, is harmful: it
             // reaches enemies only (ADR 0100). A single-target one keeps
             // its target type.

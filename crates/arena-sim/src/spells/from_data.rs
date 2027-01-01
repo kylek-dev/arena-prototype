@@ -881,10 +881,12 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            fleeing_degrees,
             ..
         } => SpellEffect::MovementSpeed {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
+            fleeing: fleeing_degrees.map(crate::area::half_angle_from_degrees),
         },
         EffectData::DamageDone {
             percent,

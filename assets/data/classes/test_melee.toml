@@ -3482,3 +3482,19 @@ effects = [
   { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 35, range_mm = 10_000, cooldown_ms = 20_000, effects = [{ type = "GainResource", resource = "Momentum", amount = 7 }] },
   { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 20, range_mm = 10_000, to = "Other", effects = [{ type = "DamageTaken", percent = -10, duration_ms = 5_000 }] },
 ]
+
+# Long Shadow's shape (ADR 0231): slower only running away from its caster.
+[[abilities]]
+id = "test_tether"
+name = "Test Tether"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 12_000, fleeing_degrees = 120 }]

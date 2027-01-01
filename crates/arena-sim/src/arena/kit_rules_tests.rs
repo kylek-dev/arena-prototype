@@ -934,3 +934,47 @@ fn a_proc_for_a_low_ally_may_help_that_ally() {
         "nothing for who struck it"
     );
 }
+
+// A slow on running away.
+
+/// How far `actor` goes in one tick along `(x, z)`, looking that way.
+fn stride(arena: &Arena, actor: usize, x: i16, z: i16, facing: u16) -> i64 {
+    let mut arena = arena.clone();
+    let from = arena.fighters[actor].position;
+    arena.step(&[
+        ArenaCommand::Face { actor, facing },
+        ArenaCommand::Move { actor, x, z },
+    ]);
+    from.distance_squared(arena.fighters[actor].position)
+        .isqrt()
+}
+
+#[test]
+fn a_slow_on_running_away_holds_only_steps_away_from_its_caster() {
+    let mut arena = arena_of(1);
+    // Enemy 1 stands on the +z side of its caster.
+    arena.fighters[1].position.z += 5_000;
+    let (away, toward, side) = ((0, 1_000, 32_768), (0, -1_000, 0), (1_000, 0, 49_152));
+    let go = |arena: &Arena, (x, z, facing)| stride(arena, 1, x, z, facing);
+    let full = go(&arena, away);
+    cast(&mut arena, 0, "test_tether", 1);
+    let slowed = i64::from(MOVE_PER_TICK) * 60 / 100;
+    assert!((go(&arena, away) - slowed).abs() <= 1);
+    assert_eq!(go(&arena, toward), full);
+    assert_eq!(go(&arena, side), full);
+    // Inside and outside of the 120 degrees: 50 and 70 off straight away.
+    assert!(go(&arena, (766, 643, 32_768)) < full - 10);
+    assert!((go(&arena, (940, 342, 32_768)) - full).abs() <= 1);
+    // Backing away is backward and away: both hold.
+    let backward = i64::from(crate::data::CombatData::embedded().rules().backward_percent);
+    assert!((go(&arena, (0, 1_000, 0)) - slowed * backward / 100).abs() <= 1);
+    // The caster passes to the other side: now the other way is away.
+    arena.fighters[0].position.z += 10_000;
+    assert_eq!(go(&arena, away), full);
+    assert!((go(&arena, toward) - slowed).abs() <= 1);
+    // It is a slow for what asks or frees.
+    assert!(arena.fighters[1].auras.snared());
+    replays(&arena, 30);
+    // Its caster is not slowed.
+    assert_eq!(stride(&arena, 0, 0, 1_000, 32_768), full);
+}
