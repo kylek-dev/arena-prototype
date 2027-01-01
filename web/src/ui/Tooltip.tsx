@@ -10,10 +10,15 @@ import {
 
 const Suppressed = createContext(false);
 
+// A tooltip shows at once and always tells what the mouse is over (the user,
+// 2027-01-01). Radix keeps one open while the mouse crosses towards its
+// content, which held the last spell's over its neighbors: none of ours has
+// anything to click, so that is off.
+
 export function TooltipProvider({
   children,
   disabled = false,
-  delayDuration = 300,
+  delayDuration = 0,
 }: {
   children: ReactNode;
   disabled?: boolean;
@@ -21,7 +26,9 @@ export function TooltipProvider({
 }) {
   return (
     <Suppressed.Provider value={disabled}>
-      <Tooltip.Provider delayDuration={delayDuration}>{children}</Tooltip.Provider>
+      <Tooltip.Provider delayDuration={delayDuration} disableHoverableContent>
+        {children}
+      </Tooltip.Provider>
     </Suppressed.Provider>
   );
 }

@@ -58,11 +58,24 @@ export type AmountScale = {{
   readonly max: number;
 }};
 
+/** What a buff gives one ability it names by itself (ADR 0231). */
+export interface AbilityChange {{
+  readonly ability: SpellKey;
+  readonly instant?: true;
+  readonly amountPercent?: number;
+  readonly costPercent?: number;
+  /** It neither waits for its cooldown nor starts it. */
+  readonly noCooldown?: true;
+  /** Its `conditions` need not hold. */
+  readonly noConditions?: true;
+  readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number; readonly bearing?: SpellKey }};
+}}
+
 /** A cast gate or a `Conditional` effect's test (ADR 0098). */
 export type SpellCondition =
   | {{ readonly type: \"TargetHealthAbove\" | \"TargetHealthBelow\"; readonly percent: number }}
   | {{ readonly type: \"TargetHasAura\" | \"TargetLacksAura\"; readonly ability: SpellKey; readonly own: boolean }}
-  | {{ readonly type: \"CasterHasAura\"; readonly ability: SpellKey }}
+  | {{ readonly type: \"CasterHasAura\" | \"CastTargetHasAura\"; readonly ability: SpellKey }}
   | {{ readonly type: \"TargetStunned\" | \"TargetLostControl\" | \"TargetSlowedOrRooted\" }}
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
@@ -71,6 +84,9 @@ export type SpellCondition =
    * `Conditional`'s own condition. */
   | {{ readonly type: \"Empowered\" }}
   | {{ readonly type: \"CasterSummons\"; readonly unit: string; readonly atLeast: number; readonly atMost?: number }}
+  /* How much of a resource the caster holds; an effect's reads it before
+   * the cast pays. */
+  | {{ readonly type: \"CasterResource\"; readonly resource: string; readonly atLeast: number; readonly atMost?: number }}
   | {{ readonly type: \"SummonWithin\"; readonly unit: string; readonly withinMm: number }}
   | {{ readonly type: \"Any\" | \"All\"; readonly conditions: readonly SpellCondition[] }};
 
@@ -112,6 +128,9 @@ export type SpellEffectData = (
       readonly school?: string;
       /** Never takes the last health (ADR 0108). */
       readonly nonLethal?: true;
+      /** Each pulse is this percent of its bearer's maximum health, in
+       * place of `amount` (ADR 0231). */
+      readonly healthPercent?: number;
     }}
   | {{
       readonly type: \"HealOverTime\";
@@ -138,7 +157,14 @@ export type SpellEffectData = (
       readonly ability: SpellKey;
       readonly effect: number;
     }}
-  | {{ readonly type: \"MovementSpeed\"; readonly percent: number; readonly durationMs: number }}
+  | {{
+      readonly type: \"MovementSpeed\";
+      readonly percent: number;
+      readonly durationMs: number;
+      /** Only for steps away from its caster, in an arc this wide (ADR
+       * 0231). */
+      readonly fleeingDegrees?: number;
+    }}
   | {{
       readonly type: \"DamageDone\" | \"DamageTaken\";
       readonly percent: number;
@@ -223,6 +249,17 @@ export type SpellEffectData = (
       /** Takes the caster's auras of `ability` off the target and deals the
        * damage their pulses had left at once, at `percent` of it (ADR
        * 0116). */
+      /** A debuff other effects look for; with an amount it deals that and
+       * `percent` of its caster's damage meanwhile as it ends (ADR 0231). */
+      readonly type: \"Mark\";
+      readonly durationMs: number;
+      readonly amount?: number;
+      readonly percent?: number;
+      readonly categories?: readonly DamageCategory[];
+      /** What a dispel of it gives its caster. */
+      readonly onDispel?: readonly SpellEffectData[];
+    }}
+  | {{
       readonly type: \"ConsumeAura\";
       readonly ability: SpellKey;
       readonly percent: number;
@@ -239,11 +276,14 @@ export type SpellEffectData = (
         | \"OnInterrupt\"
         | \"OnPetHit\"
         | \"OnExpire\"
-        | \"OnBeat\";
+        | \"OnBeat\"
+        | \"OnAllyLow\";
       readonly durationMs?: number;
       /** Who its effects reach (absent: its bearer). */
       readonly to?: \"Other\" | \"LowestHealthAlly\" | \"LowestHealthAllyNotSelf\";
       readonly rangeMm?: number;
+      /** `OnAllyLow`: the share of health the ally falls below. */
+      readonly belowPercent?: number;
       readonly abilities?: readonly SpellKey[];
       readonly category?: DamageCategory;
       readonly units?: readonly string[];
@@ -254,6 +294,8 @@ export type SpellEffectData = (
       readonly unlessAura?: SpellKey;
       /** Its internal cooldown. */
       readonly cooldownMs?: number;
+      /** How often an event fires it (absent: always). */
+      readonly chancePercent?: number;
       /** Once per other unit for each aura. */
       readonly oncePerUnit?: true;
       readonly effects: readonly SpellEffectData[];
@@ -270,11 +312,13 @@ export type SpellEffectData = (
       readonly amountPercent?: number;
       readonly costPercent?: number;
       readonly cooldownMs?: number;
-      readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number }};
+      readonly splash?: {{ readonly radiusMm: number; readonly maxTargets: number; readonly percent: number; readonly bearing?: SpellKey }};
       readonly payHealthIn?: {{ readonly resource: string; readonly perPercent: number }};
       /** A faster pulse or a longer reach for its abilities' spreading
        * (ADR 0116). */
       readonly spread?: {{ readonly everyMs?: number; readonly radiusMm?: number }};
+      /** A choice: what each ability it names gets by itself (ADR 0231). */
+      readonly each?: readonly AbilityChange[];
     }}
   | {{
       /** Shortens or ends cooldowns (ADR 0114). */
@@ -291,13 +335,33 @@ export type SpellEffectData = (
       readonly gainPercent: number;
       readonly regenPercent: number;
       readonly pauseDecay: boolean;
+      /** Costs and decay leave at least this much (ADR 0231). */
+      readonly minHeld?: number;
+    }}
+  /* One pulse of the caster's damage over time at once (ADR 0231). */
+  | {{ readonly type: \"TickAura\"; readonly ability: SpellKey }}
+  /* A stance: on until cast again (ADR 0231). */
+  | {{ readonly type: \"Stance\"; readonly rest?: SpellKey }}
+  | {{
+      /** A counter with levels (ADR 0231): each list holds one percent a
+       * level; the aura's amount is its points, `perLevel` a level. */
+      readonly type: \"Levels\";
+      readonly max: number;
+      readonly perLevel: number;
+      /** Gone this long after its last gain (absent: never). */
+      readonly durationMs?: number;
+      readonly castSpeedPercent?: readonly number[];
+      readonly damageDonePercent?: readonly number[];
+      readonly shieldPercent?: readonly number[];
+      /** What abilities get besides at the highest level. */
+      readonly top?: readonly AbilityChange[];
     }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}
   | {{
       readonly type: \"Immunity\";
       readonly durationMs: number;
       /** What the bearer is immune to (ADR 0104). */
-      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\" | \"Displacement\")[];
+      readonly to: readonly (\"Damage\" | \"Harmful\" | \"Control\" | \"RootsAndSlows\" | \"InterruptsAndSilences\" | \"Displacement\")[];
       /** Immune to damage of this one category. */
       readonly category?: DamageCategory;
       readonly untargetable?: true;
@@ -408,6 +472,18 @@ export type SpellEffectData = (
       readonly type: \"OpenAnchor\";
       readonly anchor: string;
       readonly at: \"Point\" | \"Caster\" | \"Target\";
+    }}
+  | {{
+      /** Raises a wall across the aim at the point (ADR 0232). */
+      readonly type: \"RaiseWall\";
+      readonly widthMm: number;
+      readonly heightMm: number;
+      readonly riseMs: number;
+      readonly durationMs: number;
+      /** Damage that breaks it; 0 for one nothing breaks. */
+      readonly health: number;
+      readonly blocksWalking: boolean;
+      readonly blocksSight: boolean;
     }}
   | {{
       readonly type: \"Swap\";
@@ -567,6 +643,15 @@ export type SpellRow = {{
     readonly maxHosts: number;
     readonly copyMaxMs?: number;
   }};
+  /** Cast again while its aura has at most `withinMs` left, it adds its
+   * full duration to that and gives the caster `effects`. */
+  readonly renew?: {{ readonly withinMs: number; readonly effects: readonly SpellEffectData[] }};
+  /** While its aura is on an enemy, each point of `resource` its caster
+   * spends on that enemy hits it again for `damage` (ADR 0231). */
+  readonly onSpent?: {{ readonly resource: string; readonly damage: number }};
+  /** Cast at an enemy in the caster's ground zone of `zone`, its damage
+   * also reaches others in it at `percent` (ADR 0231). */
+  readonly zoneShare?: {{ readonly zone: SpellKey; readonly percent: number; readonly maxTargets: number }};
   /** Uses the caster's ground anchors of `kind` (ADR 0117): the newest or
    * all of them within `withinMm` (0: any) of the caster or the target,
    * closing those used with `consume`, refused without one if `required`. */
@@ -687,8 +772,9 @@ export type ResourceRow = {{
    * 0108): each hit taken under Grit, for example. Tooltips name them
    * (`{{aura_gain}}`, ADR 0121). */
   readonly auraGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
-  /** Gains as one of its class's abilities is cast (`OnSpellCompleted`
-   * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
+  /** Gains as one of its class's abilities is cast or strikes
+   * (`OnSpellCompleted` or `OnHit` naming it, ADR 0108): Score the Air's
+   * 10 Flux, Anvil Blow's Heat. Tooltips name them
    * (`{{cast_gain}}`, ADR 0121). */
   readonly castGains?: readonly {{ readonly ability: SpellKey; readonly amount: number }}[];
   /** Gains as each pulse of one of its class's heals over time restores

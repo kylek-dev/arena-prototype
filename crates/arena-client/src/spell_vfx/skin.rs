@@ -55,7 +55,7 @@ use super::{
 use crate::{FighterVisual, Practice, worn_gear};
 
 /// Skins drawn at once on one body.
-pub(crate) const MAX_SKINS: usize = 2;
+pub(crate) const MAX_SKINS: usize = 3;
 /// How far up from a mesh its region's node may be: the mesh itself, the
 /// node it is a primitive of, and that node's parent.
 const REGION_DEPTH: usize = 3;

@@ -34,7 +34,7 @@ export const BUILDS = {
   // Written into Bevy's shader, and imported by others: no pipeline is told
   // to be theirs, so nothing could say what is wrong with one.
   "the engine": [
-    "crates/arena-client/src/character_light.wesl",
+    "crates/arena-client/src/{character,lamp}_light.wesl",
     "crates/arena-client/src/weapon_glow/{carving,light}.wesl",
   ],
 };

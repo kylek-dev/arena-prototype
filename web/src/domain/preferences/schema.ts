@@ -14,7 +14,7 @@ import {
   type Slot,
 } from "../action-bars/model";
 import { MAX_RITE_NAME, MAX_RITE_TEXT, MAX_RITES, type SavedRite } from "../rites/types";
-import { CLASSES, DEFAULT_CLASS } from "../../generated/spells.js";
+import { CLASSES, DEFAULT_CLASS, SPELLS } from "../../generated/spells.js";
 import { classById, kitOf } from "../classes";
 import {
   actions as GLOBAL_ACTIONS,
@@ -306,6 +306,7 @@ function cleanNameplateStyle(
     target: oneOf(r.target, ["orbit", "glow", "none"], d.target),
     enlargeTarget: bool(r.enlargeTarget, d.enlargeTarget),
     fadeOthers: bool(r.fadeOthers, d.fadeOthers),
+    ownAuras: bool(r.ownAuras, d.ownAuras),
   };
 }
 function cleanAlert(v: unknown, d: Alert): Alert {
@@ -381,6 +382,10 @@ function cleanRites(raw: unknown): SavedRite[] {
 /** Saved action bars, checked: at most `MAX_BARS` bars of at most
  * `MAX_SLOTS` slots, ids unique, unknown abilities emptied, a rite kept
  * only when `rites` holds it (it then takes the slot alone). */
+/** Abilities nobody can press: no slot holds one. */
+const PASSIVE: ReadonlySet<string> = new Set(
+  SPELLS.filter((row) => row.passive).map((row) => row.id),
+);
 function cleanBars(raw: unknown, rites: ReadonlySet<string>): Bar[] {
   const used = new Set<string>();
   const bars: Bar[] = [];
@@ -399,7 +404,12 @@ function cleanBars(raw: unknown, rites: ReadonlySet<string>): Bar[] {
           used.add(sid);
           if (typeof s.rite === "string" && rites.has(s.rite))
             return [{ id: sid, ability: null, rite: s.rite } satisfies Slot];
-          return [{ id: sid, ability: isAbilityId(s.ability) ? s.ability : null }];
+          return [
+            {
+              id: sid,
+              ability: isAbilityId(s.ability) && !PASSIVE.has(s.ability) ? s.ability : null,
+            },
+          ];
         });
       if (!slots.length) {
         let suffix = 1;
@@ -821,10 +831,10 @@ function movedDefault(value: Layout, olds: Layout[], next: Layout) {
   return olds.some((old) => sameLayout(value, old)) ? next : value;
 }
 /** A class's first bars (ADR 0128): the current bars' places, sizes and
- * slots with the class's kit in data order across them, and more bars
+ * slots with what the class can press in data order across them, and more bars
  * (up to `MAX_BARS`, stacked above the first) while the kit needs them. */
 export function barsForClass(current: readonly Bar[], classId: string): Bar[] {
-  const kit = kitOf(classId);
+  const kit = kitOf(classId).filter((ability) => !PASSIVE.has(ability));
   const bars: Bar[] = current.map((bar) => ({
     ...bar,
     layout: { ...bar.layout },

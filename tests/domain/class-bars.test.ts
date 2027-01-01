@@ -40,6 +40,17 @@ describe("per-class action bars (ADR 0128)", () => {
     expect(validateConfig({ ...fresh(), barsClass: "nope" }).barsClass).toBe("test");
   });
 
+  it("puts no passive on a bar, and takes one off a saved bar", () => {
+    expect(kitOf("necromancer")).toContain("boneplate");
+    const bars = barsForClass(fresh().bars, "necromancer");
+    const placed = bars.flatMap((bar) => bar.slots.map((slot) => slot.ability));
+    expect(placed).toContain("coldstare");
+    for (const passive of ["boneplate", "dirge", "restless_soul"])
+      expect(placed).not.toContain(passive);
+    bars[0].slots[0].ability = "dirge";
+    expect(validateConfig({ ...fresh(), bars }).bars[0].slots[0].ability).toBeNull();
+  });
+
   it("gives a class its kit the first time, on the current layout", () => {
     const start = fresh();
     const next = switchClassBars(start, "gladiator");

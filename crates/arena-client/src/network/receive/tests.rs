@@ -465,6 +465,12 @@ fn every_units_cast_endings_reach_the_page_and_only_the_players_set_feedback() {
     apply_practice_events(
         &mut practice,
         vec![
+            ArenaEvent::CastStarted {
+                actor: 1,
+                spell: SpellId::named("rift_bolt"),
+                target: Some(0),
+                duration_ticks: 45,
+            },
             ArenaEvent::CastCompleted {
                 actor: 1,
                 spell: SpellId::named("rift_bolt"),

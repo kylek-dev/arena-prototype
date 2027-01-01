@@ -113,6 +113,9 @@ function lasts(effect: Effect): boolean {
     case "Link":
     case "ResourceRates":
     case "ModifyAbilities":
+    case "Mark":
+    case "Stance":
+    case "Levels":
       return true;
     case "Proc":
       return effect.durationMs !== undefined;
@@ -161,6 +164,10 @@ function auraNoun(effect: Effect): string {
       return "ability change";
     case "Proc":
       return "proc";
+    case "Stance":
+      return "stance";
+    case "Levels":
+      return "counter";
     default:
       return "mark";
   }
@@ -264,6 +271,10 @@ function percentOf(effect: Effect | SpellEffectData): number | undefined {
     case "HealingTaken":
     case "ConsumeAura":
       return effect.percent;
+    case "Mark":
+      return effect.percent || undefined;
+    case "DamageOverTime":
+      return effect.healthPercent;
     case "Stealth":
       return effect.speedPercent !== 0 ? effect.speedPercent : undefined;
     default:
@@ -348,7 +359,7 @@ function anchorOf(spell: SpellRow) {
   return row ? { row, raised: true } : undefined;
 }
 
-/** A class resource gain as the spell is cast (ADR 0108): `10 Flux`. */
+/** A class resource gain as the spell is cast or strikes (ADR 0108): `10 Flux`. */
 function castGainOf(spell: SpellRow): string | undefined {
   const row = CLASSES.find((entry) => entry.id === spell.class);
   for (const resource of row?.resources ?? []) {
@@ -374,7 +385,7 @@ const eachTime = (ms: number) => (ms === 1000 ? "each second" : `every ${formatT
 
 /** A conditional branch's amount: its damage, else its healing. */
 function branchAmount(branch: readonly SpellEffectData[]): string | undefined {
-  for (const type of ["Damage", "Heal"] as const) {
+  for (const type of ["Damage", "Heal", "Shield"] as const) {
     const amounts = branch.flatMap((e) => (e.type === type ? [e.amount] : []));
     if (amounts.length) return formatAmount(amounts.reduce((a, b) => a + b, 0));
   }
@@ -429,6 +440,7 @@ function purgeText(effect: Of<"Purge">): string {
 /** The damage categories of a blow, a conditional's branches included. */
 function categoriesOf(effect: Effect): readonly string[] {
   if (effect.type === "Damage" || effect.type === "DamageOverTime") return effect.categories;
+  if (effect.type === "Mark") return effect.categories ?? [];
   if (effect.type === "Conditional")
     return distinct([...effect.then, ...effect.else].flatMap(categoriesOf));
   return [];
@@ -649,7 +661,9 @@ const EFFECT: Record<string, EffectReader> = {
   total: (e) =>
     e.type === "DamageOverTime" || e.type === "HealOverTime"
       ? formatAmount(e.amount * pulsesOf(e))
-      : undefined,
+      : e.type === "Mark" && e.amount
+        ? formatAmount(e.amount)
+        : undefined,
   /** Damage or healing per pulse of an over-time effect. */
   per_tick: (e) =>
     e.type === "DamageOverTime" || e.type === "HealOverTime" ? formatAmount(e.amount) : undefined,
@@ -952,7 +966,11 @@ const SUMMED: Record<string, (e: Effect) => number | undefined> = {
   damage: (e) => (e.type === "Damage" ? e.amount : undefined),
   heal: (e) => (e.type === "Heal" ? e.amount : undefined),
   total: (e) =>
-    e.type === "DamageOverTime" || e.type === "HealOverTime" ? e.amount * pulsesOf(e) : undefined,
+    e.type === "DamageOverTime" || e.type === "HealOverTime"
+      ? e.amount * pulsesOf(e)
+      : e.type === "Mark"
+        ? e.amount || undefined
+        : undefined,
 };
 
 /** Every placeholder name a template may use (ADR 0121; the loader's list
@@ -1077,6 +1095,7 @@ const IMMUNE_TO: Record<Of<"Immunity">["to"][number], string> = {
   Harmful: "harmful effects",
   Control: "crowd control",
   RootsAndSlows: "roots and slows",
+  InterruptsAndSilences: "interrupts and silences",
   Displacement: "displacement",
 };
 
@@ -1196,9 +1215,13 @@ export function describeSpell(
 // ---- Openers, rules and facts -----------------------------------------
 
 /** Whether a spell does nothing but open anchors (ADR 0117: Score the
- * Air): its area only names the point, so it shows no radius or area. */
+ * Air) or raise a wall (ADR 0232): its area only names the point, so it
+ * shows no radius or area. */
 export function opensAnchorOnly(spell: SpellRow): boolean {
-  return spell.effects.length > 0 && spell.effects.every((e) => e.type === "OpenAnchor");
+  return (
+    spell.effects.length > 0 &&
+    spell.effects.every((e) => e.type === "OpenAnchor" || e.type === "RaiseWall")
+  );
 }
 
 /** How a ground spell is aimed, from the data (ADR 0101): "Ground target,
@@ -1270,8 +1293,7 @@ export type SpellFact = { readonly label: string; readonly value: string };
  * each with its name from the data; `None` when free. */
 export function costText(spell: SpellRow): string {
   const parts: string[] = [];
-  if (spell.cost > 0 && spell.resource !== "None")
-    parts.push(`${formatAmount(spell.cost)} ${resourceLabel(spell.resource)}`);
+  if (spell.cost > 0 && spell.resource !== "None") parts.push(amountOf(spell.cost, spell.resource));
   if (spell.healthCost) parts.push(`${formatAmount(spell.healthCost)} health`);
   if (spell.spendAll)
     parts.push(

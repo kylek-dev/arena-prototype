@@ -196,6 +196,32 @@ button.nameplate.disconnected .nameplate-name {
   color: var(--pal-ember-6);
 }
 
+/* The player's own effects on the unit, over its name: small icons of the
+   aura rows (auras.css) with their seconds, centred. Above, so they never
+   meet the health bar or the cast bar under it. The pointer goes through
+   them to the arena. */
+.nameplate-auras {
+  --aura-size: 22px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--plate-top) + 1px);
+  display: flex;
+  gap: 3px;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.nameplate-auras .aura-icon {
+  gap: 1px;
+  pointer-events: none;
+}
+.nameplate-auras .aura-face {
+  border-width: 1px;
+}
+.nameplate-auras .aura-count {
+  min-width: 1em;
+  padding: 0 1px;
+}
+
 /* A smaller spark for the small bars. */
 .nameplate .bar-spark {
   width: 16px;
@@ -209,10 +235,13 @@ button.nameplate.disconnected .nameplate-name {
 }
 
 /* The cast bar art's frame (unit-frames.css), a little wider than the
-   plate so its fill (inside the trough's rim) lines up with the health bar. */
+   plate so its fill (inside the trough's rim) lines up with the health bar.
+   The spell's picture stands outside the plate, so names keep their room. */
 button.nameplate .nameplate-cast {
   --cast-h: 19px;
+  --cast-icon: 24px;
   position: absolute;
+  margin-left: 0;
   /* Its fill's ends line up with the plate's. */
   left: calc(-1 * var(--cast-s) * (var(--cast-art-left) + var(--cast-trough-left)));
   right: calc(-1 * var(--cast-s) * (var(--cast-art-right) + var(--cast-trough-right)));

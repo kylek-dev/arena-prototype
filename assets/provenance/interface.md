@@ -124,6 +124,35 @@ gives its slices.
   with lossless alpha. Colours as generated, not remapped to the palette.
 - **Status:** in use for review; not yet accepted in the browser.
 
+## Cast shield (2027-01-01)
+
+`assets/ui/cast-guard.webp`: the shield round the spell's picture on a cast
+bar no interrupt can stop.
+
+- **Made** from code: modeled, textured with noise and rendered in Blender by
+  `scripts/blender/cast_guard.py`, in the cast bar art's black stone and gold.
+  No AI picture and no third-party art.
+- **Prepared:** cropped to the shield, Lanczos downscale to 128 px wide, WebP
+  quality 92.
+- **Status:** the look in the game is pending.
+
+## Loading screen art (2027-01-01)
+
+`assets/ui/loading-bar-*.webp`, the frame of every loading bar, and
+`assets/ui/loading-hub-*.webp`, the picture behind the hub's loading screen.
+
+- **Supplied** by the user on 2027-01-01; the tool that made them is not
+  recorded. AI assistance does not establish exclusive rights.
+- **Masters** (in the gitignored `assets/ui/source/`), SHA-256:
+  - `loading-bar.png` (4096 × 1024, its own transparency)
+    `265ae5aa9e6f70bf81a5791d0134bd7d59711088af99c6046af0353b6f1ee209`
+  - `loading-hub.jpg` (2688 × 1512)
+    `3d98c4802b71c8b4d48ee9469bac34bad7f78619df0afac8e63d56fb3dbc55d8`
+- **Prepared** by `scripts/prepare_ui_art.py loading_bar loading_hub`: the
+  frame cropped and its opening measured; the cross on the picture's gable
+  painted over with sky; both in two sizes, WebP.
+- **Status:** the look in the game is pending.
+
 ## Combat mark (2026-12-26)
 
 `assets/ui/combat-mark.webp`: the crossed swords on a unit frame whose unit

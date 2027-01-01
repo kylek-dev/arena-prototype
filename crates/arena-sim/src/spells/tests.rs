@@ -19,7 +19,8 @@ fn arena_spell_ids_round_trip_and_define_valid_kit() {
         );
         // A passive ability is held by a threshold, never cast
         // (ADR 0108).
-        // So is one holding a class's procs (ADR 0114).
+        // So is one holding a class's procs (ADR 0114) or a counter (ADR
+        // 0231).
         let passive = def.class.is_some_and(|class| {
             class_kit(class)
                 .thresholds
@@ -29,7 +30,27 @@ fn arena_spell_ids_round_trip_and_define_valid_kit() {
                     .procs
                     .iter()
                     .any(|&(spell, _)| spell == spell_id)
+                || class_kit(class).levels.contains(&spell_id)
         });
+        // And what a stance shows while it is off, or a buff other abilities
+        // give (`ApplyAura`, ADR 0231).
+        let given = SpellId::all().iter().any(|&other| {
+            let other = other.spell();
+            let procs = other.leaves().into_iter().cloned();
+            other
+                .renew
+                .iter()
+                .flat_map(|renew| renew.effects.clone())
+                .chain(procs)
+                .any(|effect| match effect {
+                    SpellEffect::ApplyAura { spell, .. } => spell == spell_id,
+                    SpellEffect::Stance { rest } => rest == Some(spell_id),
+                    _ => false,
+                })
+        });
+        if def.spell_type == SpellType::Passive && given {
+            continue;
+        }
         assert_eq!(
             def.spell_type,
             if passive {

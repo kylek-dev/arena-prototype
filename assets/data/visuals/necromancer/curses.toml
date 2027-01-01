@@ -495,18 +495,20 @@ size_jitter = 0.3
 at = "chest"
 offset = [0, 0, 0.2]
 
-# Unleash the Starved: the pack is told whose flesh it is. Four long dry
-# rakes open down the breast and stay for as long as the target takes more
-# from the claws.
+# Unleash the Starved: a Ghoul is set on the target (`brings`). It climbs
+# out of the floor beside it and claws at it with each bite of the damage;
+# four long dry rakes open down the breast as the first lands and stay for
+# as long as it tears.
 [fx.unleash-the-starved]
 role = "damage"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
 clip = "cast"
+brings = "test_ghoul"
 cast = { flash = ["ns-order", "ns-order-dust"], flash_ms = 240 }
-impact = { emit = ["ns-rake", "ns-dust", "ns-knock", "ns-lit"], duration_ms = 760, shake = 0.12, hit_pause_ms = 50 }
-aura = { emit = ["ns-claw-a", "ns-claw-b", "ns-crumb"] }
+impact = { emit = ["ns-rake", "ns-dust", "ns-knock", "ns-lit"], duration_ms = 760, periodic = 0.7, shake = 0.12, hit_pause_ms = 50 }
+aura = { emit = ["ns-crumb"] }
 aura_end = { emit = ["ns-off"], duration_ms = 500 }
-skin = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "obsidian-9", deep = "obsidian-1", edge = "sand-6", gloss = 0.15, glow = 0.0, opacity = 1.0, spread_ms = 260, fade_ms = 400, wound = { length = 0.8, width = 0.045, tilt = 78.0, count = 4, apart = 0.1, runs = 0.16 } }
+skin = { regions = ["chest", "abdomen", "trunks", "armor"], pattern = "wound", color = "obsidian-9", deep = "obsidian-1", edge = "sand-6", gloss = 0.15, glow = 0.0, opacity = 1.0, spread_ms = 5000, fade_ms = 400, wound = { length = 0.8, width = 0.045, tilt = 78.0, count = 4, apart = 0.1, runs = 0.16 } }
 
 # The hand rakes the air; soil jumps at the feet.
 [emitters.ns-order]
@@ -623,47 +625,11 @@ cone = 26.0
 kind = "light"
 size = [2.8]
 color = ["sand-6"]
-brightness = [0.45, 0.15, 0]
+brightness = [0.14, 0.05, 0]
 life = [0.25, 0.25]
-offset = [0, 0.2, -0.9]
+offset = [0, 0.5, -0.5]
 
 # They weep dry crumbs.
-[emitters.ns-claw-a]
-kind = "mesh"
-mesh = "sliver"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "chest"
-offset = [-0.09, 0.12, 0.2]
-tilt = 14.0
-size = [0.34]
-scale = [1.3, 1.0, 1.3]
-life = [5, 5]
-
-[emitters.ns-claw-b]
-kind = "mesh"
-mesh = "sliver"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "chest"
-offset = [0.07, 0.02, 0.21]
-tilt = -9.0
-size = [0.4]
-scale = [1.3, 1.0, 1.3]
-life = [5, 5]
-
 [emitters.ns-crumb]
 kind = "particles"
 sprite = "stones"

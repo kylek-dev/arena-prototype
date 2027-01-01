@@ -79,6 +79,12 @@ pub(super) fn validate_condition(
                 None => {}
             }
         }
+        ConditionData::CasterResource {
+            at_least, at_most, ..
+        } => match at_most {
+            Some(most) => check_range(*most, *at_least, MAX_AMOUNT, at, "at_most", errors),
+            None => check_range(*at_least, 1, MAX_AMOUNT, at, "at_least", errors),
+        },
         ConditionData::SummonWithin { within_mm, .. } => {
             check_range(*within_mm, 1, MAX_RANGE_MM, at, "within_mm", errors)
         }
@@ -89,6 +95,9 @@ pub(super) fn validate_condition(
         )),
         ConditionData::IsCastTarget => errors.push(format!(
             "{at}: `IsCastTarget` is only in an area's `filters`"
+        )),
+        ConditionData::CastTargetHasAura { .. } => errors.push(format!(
+            "{at}: `CastTargetHasAura` is only a `Conditional`'s own condition"
         )),
         ConditionData::TargetHasAura { .. }
         | ConditionData::TargetLacksAura { .. }
@@ -136,6 +145,7 @@ pub(super) fn reads_target(condition: &ConditionData) -> bool {
             conditions.iter().any(reads_target)
         }
         ConditionData::CasterHasAura { .. }
+        | ConditionData::CasterResource { .. }
         | ConditionData::CasterSummons { .. }
         | ConditionData::CasterStealthed
         | ConditionData::Empowered => false,
@@ -148,7 +158,21 @@ pub(super) fn reads_target(condition: &ConditionData) -> bool {
         | ConditionData::TargetStunned
         | ConditionData::TargetLostControl
         | ConditionData::TargetSlowedOrRooted
+        | ConditionData::CastTargetHasAura { .. }
         | ConditionData::IsCastTarget => true,
+    }
+}
+
+/// Every resource a condition names.
+pub(super) fn condition_resources<'a>(condition: &'a ConditionData, out: &mut Vec<&'a String>) {
+    match condition {
+        ConditionData::CasterResource { resource, .. } => out.push(resource),
+        ConditionData::Any { conditions } | ConditionData::All { conditions } => {
+            for inner in conditions {
+                condition_resources(inner, out);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -157,6 +181,7 @@ pub(super) fn condition_abilities<'a>(condition: &'a ConditionData, out: &mut Ve
     match condition {
         ConditionData::TargetHasAura { ability, .. }
         | ConditionData::TargetLacksAura { ability, .. }
+        | ConditionData::CastTargetHasAura { ability }
         | ConditionData::CasterHasAura { ability } => out.push(ability),
         ConditionData::Any { conditions } | ConditionData::All { conditions } => {
             for inner in conditions {

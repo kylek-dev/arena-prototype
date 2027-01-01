@@ -511,7 +511,10 @@ fn out_of_reach(
 ) -> bool {
     use arena_sim::arena::Rejection;
     let checked = match point {
-        Some(point) => practice.arena.can_cast_at(0, spell, point),
+        Some(point) => {
+            let turn = practice.aim.turn(spell);
+            practice.arena.can_cast_turned(0, spell, point, turn)
+        }
         None => practice.arena.can_cast(0, spell, target),
     };
     matches!(

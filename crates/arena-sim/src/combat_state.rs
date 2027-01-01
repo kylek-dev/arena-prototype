@@ -94,6 +94,8 @@ pub struct CombatState {
     gcd_multiplier_percentage: u32,
     // Faster casts from the caster's build (ADR 0168).
     cast_speed_permille: u32,
+    // And from its counters' levels (ADR 0231).
+    level_cast_speed_permille: u32,
 }
 
 impl Default for CombatState {
@@ -111,6 +113,7 @@ impl CombatState {
             haste_percentage: 0,
             gcd_multiplier_percentage: 100,
             cast_speed_permille: 0,
+            level_cast_speed_permille: 0,
         }
     }
 
@@ -151,13 +154,24 @@ impl CombatState {
         self.cast_speed_permille = permille;
     }
 
+    /// What a class's counters add to that (ADR 0231). Spells that apply
+    /// crowd control go without it: they keep their warning.
+    pub fn set_level_cast_speed_permille(&mut self, permille: u32) {
+        self.level_cast_speed_permille = permille;
+    }
+
     /// How long a cast of `spell` started now takes: a channel keeps its
     /// length and its pulses, an instant spell stays instant (ADR 0168).
     pub fn cast_ticks_for(&self, spell: &Spell) -> u32 {
         if spell.channel.is_some() {
             spell.cast_ticks
         } else {
-            crate::formulas::hastened_ticks(spell.cast_ticks, self.cast_speed_permille)
+            let levels = if spell.applies_crowd_control() {
+                0
+            } else {
+                self.level_cast_speed_permille
+            };
+            crate::formulas::hastened_ticks(spell.cast_ticks, self.cast_speed_permille + levels)
         }
     }
 

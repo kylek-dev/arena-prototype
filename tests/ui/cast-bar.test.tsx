@@ -121,3 +121,22 @@ it("animates nameplate cast bars on the same loop", () => {
   step(100);
   expect(parseFloat(fill.style.width)).toBeGreaterThan(start);
 });
+
+it("marks a cast no interrupt can stop, for as long as that lasts", () => {
+  const guarded = (on: boolean): Entity => {
+    const unit = caster(40);
+    return { ...unit, cast: { ...unit.cast!, ...(on ? { guarded: true } : {}) } };
+  };
+  const { rerender } = render(<UnitFrame role="target" unit={guarded(true)} />);
+  const bar = screen.getByRole("progressbar", {
+    name: "target casting Rift Bolt, cannot be interrupted",
+  });
+  expect(bar.classList.contains("guarded")).toBe(true);
+  expect(bar.querySelector(".cast-guard")).toBeTruthy();
+  rerender(<UnitFrame role="target" unit={guarded(false)} />);
+  const plain = screen.getByRole("progressbar", { name: "target casting Rift Bolt" });
+  expect(plain.classList.contains("guarded")).toBe(false);
+  expect(plain.querySelector(".cast-guard")).toBeNull();
+  // The spell's picture stands at the bar either way.
+  expect(plain.querySelector(".cast-icon .spell-icon")).toBeTruthy();
+});

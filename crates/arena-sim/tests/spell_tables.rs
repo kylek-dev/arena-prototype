@@ -243,6 +243,7 @@ fn passive_rows(data: &CombatData, file: &data::ClassData) -> String {
                         resource,
                         at_least,
                         ability,
+                        ..
                     } => Some(format!(
                         ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
                         quote(resource),
@@ -333,6 +334,7 @@ fn the_table_lists_every_class_and_its_kit() {
                         resource,
                         at_least,
                         ability,
+                        ..
                     } => Some(format!(
                         ", threshold: {{ resource: {}, atLeast: {at_least}, ability: {} }}",
                         quote(resource),
@@ -410,8 +412,8 @@ fn the_table_carries_every_class_guide() {
 }
 
 /// A passive's hidden ability with no icon of its own shows its passive's:
-/// Sun Tithe's procs and White Heat's aura show Sun Tithe and White Heat;
-/// an ability that names one keeps it.
+/// a threshold's burn, a counter, a proc and the buff that proc gives (ADR
+/// 0231); an ability that names one keeps it.
 #[test]
 fn hidden_abilities_show_their_passives_icon() {
     let data = CombatData::embedded();
@@ -419,17 +421,23 @@ fn hidden_abilities_show_their_passives_icon() {
         let spell = data.spell_id(id).unwrap();
         icon_of(data.owner(spell), data.ability(spell)).map(str::to_owned)
     };
-    assert_eq!(icon("sun_tithe").as_deref(), Some("sun-tithe"));
+    assert_eq!(icon("overheat").as_deref(), Some("ember-mend"));
+    assert_eq!(icon("tempering").as_deref(), Some("tempered-hide"));
+    assert_eq!(icon("white_heat_flare").as_deref(), Some("white-heat"));
     assert_eq!(icon("white_heat").as_deref(), Some("white-heat"));
+    assert_eq!(icon("sun_tithe").as_deref(), Some("sun-tithe"));
     assert_eq!(icon("searbrand").as_deref(), Some("searbrand"));
+    // A counter's, a proc's and the buff that proc gives (ADR 0231).
+    assert_eq!(icon("dirge").as_deref(), Some("funeral-march"));
+    assert_eq!(icon("restless_souls").as_deref(), Some("the-hollow-host"));
+    assert_eq!(icon("restless_soul").as_deref(), Some("the-hollow-host"));
     let js = std::fs::read_to_string(
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/src/generated/spells.js"),
     )
     .unwrap();
-    assert!(js.contains("id: \"sun_tithe\",\n    index:"));
-    let row = &js[js.find("id: \"sun_tithe\"").unwrap()..];
+    let row = &js[js.find("id: \"white_heat\",\n    index:").unwrap()..];
     assert!(
-        row[..200].contains("icon: \"sun-tithe\""),
+        row[..200].contains("icon: \"white-heat\""),
         "{}",
         &row[..200]
     );

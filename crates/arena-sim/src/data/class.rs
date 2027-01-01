@@ -157,6 +157,9 @@ pub enum PassiveEffectData {
     /// `passive` ability of the class whose procs have no `duration_ms`
     /// (ADR 0114, M55: Sun Tithe, Hollow Brand's refresh, Harry's bite).
     Proc { ability: String },
+    /// The fighter keeps the counter of `ability`, a `passive` ability of
+    /// the class with a `Levels` effect (ADR 0231).
+    Levels { ability: String },
     /// `resource` (of the class) is granted by a gain rule (ADR 0108):
     /// Spectacle, Restless Space, Call and Response.
     ResourceGain { resource: String, gain: GainData },
@@ -167,6 +170,27 @@ pub enum PassiveEffectData {
         resource: String,
         at_least: u32,
         ability: String,
+        /// Not while the fighter bears its own aura of this ability
+        /// (ADR 0231).
+        #[serde(default)]
+        unless_aura: Option<String>,
+    },
+    /// For every whole `every` of `resource` (of the class) the fighter
+    /// holds, its damage dealt changes by `damage_done` percent and its
+    /// damage taken from others by `damage_taken` (ADR 0231), only while it
+    /// bears its own aura of `while_aura`, or not of `unless_aura` (a
+    /// stance).
+    ResourcePower {
+        resource: String,
+        every: u32,
+        #[serde(default)]
+        damage_done: i32,
+        #[serde(default)]
+        damage_taken: i32,
+        #[serde(default)]
+        while_aura: Option<String>,
+        #[serde(default)]
+        unless_aura: Option<String>,
     },
     /// The fighter always has one `unit`, a companion (ADR 0111, M44):
     /// raised at round start, regrowing after it is killed. One per
@@ -329,7 +353,8 @@ pub struct Rate {
 /// (on the ticks that are multiples of it), at all times (`when =
 /// "Always"`, the default) or only once its fighter has gone without
 /// something for a while: `after_ms` without a gain of it (`NoGain`),
-/// without dealing damage to an enemy (`NoDamageDealt`) or without
+/// without dealing damage to an enemy (`NoDamageDealt`), without striking
+/// one (`NoBlowDealt`: damage over time does not count) or without
 /// completing a spell (`NoSpellCompleted`), or out of combat
 /// (`OutOfCombat`: `combat.toml`'s `resources.out_of_combat_ms` without
 /// dealing or taking damage).
@@ -340,7 +365,8 @@ pub struct DecayData {
     pub every_ms: u32,
     #[serde(default)]
     pub when: DecayWhen,
-    /// The pause, for `NoGain`, `NoDamageDealt` and `NoSpellCompleted`.
+    /// The pause, for `NoGain`, `NoDamageDealt`, `NoBlowDealt` and
+    /// `NoSpellCompleted`.
     #[serde(default)]
     pub after_ms: Option<u32>,
 }
@@ -355,6 +381,9 @@ pub enum DecayWhen {
     NoGain,
     /// `after_ms` after the fighter last dealt damage to an enemy.
     NoDamageDealt,
+    /// `after_ms` after a swing or spell of the fighter last struck an
+    /// enemy; a pulse of damage over time is no blow (ADR 0231: Heat).
+    NoBlowDealt,
     /// `after_ms` after the fighter last completed a spell.
     NoSpellCompleted,
     /// While the fighter is out of combat (`resources.out_of_combat_ms`).
@@ -389,6 +418,10 @@ pub struct GainData {
     /// `OnHealTick`). Default every pulse.
     #[serde(default)]
     pub every_pulse: Option<u32>,
+    /// How long an enemy bears the fighter's aura for each gain
+    /// (`OnBearing`).
+    #[serde(default)]
+    pub every_ms: Option<u32>,
     /// How long a beat lasts (`OnBeat`).
     #[serde(default)]
     pub window_ms: Option<u32>,
@@ -406,7 +439,7 @@ pub struct GainData {
     #[serde(default)]
     pub caps: Vec<GainCapData>,
     /// The most this rule grants in one second of the match clock, after
-    /// rate modifiers (ADR 0114: the Sunwarden's 5 Zeal a second). At most
+    /// rate modifiers (ADR 0114: the Sunwarden's old 5 Zeal a second). At most
     /// one capped rule per resource. Default no cap.
     #[serde(default)]
     pub per_second: Option<u32>,
@@ -451,6 +484,10 @@ pub enum GainTrigger {
     OnAllyDamagedNearby,
     /// Each pulse of the fighter's damage over time on an enemy.
     OnDotTick,
+    /// Every `every_ms` that an enemy bears the fighter's aura of one of
+    /// `abilities`, each enemy by its own clock, which stops while it
+    /// bears none (ADR 0231: Soulwither's Souls).
+    OnBearing,
     /// Each pulse of the fighter's healing over time that restores health.
     OnHealTick,
     /// Each unit one tick of the fighter's ground zone strikes.

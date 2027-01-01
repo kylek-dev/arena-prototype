@@ -45,6 +45,7 @@ fn the_cast_buffer_setting_becomes_capped_ticks_and_holds_a_practice_cast() {
             spell: SpellId::named("rift_bolt"),
             target: Some(1),
             point: None,
+            turn: 0,
         }),
     );
     assert_eq!(json, r#"null"rift_bolt""#);
@@ -78,6 +79,7 @@ fn the_cast_buffer_setting_becomes_capped_ticks_and_holds_a_practice_cast() {
             spell: SpellId::named("mend"),
             target: Some(0),
             point: None,
+            turn: 0,
         })
     );
 }

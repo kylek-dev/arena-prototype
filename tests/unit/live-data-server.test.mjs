@@ -149,3 +149,12 @@ test('the shipped engine is built without it', async () => {
   const workspace = await readFile(path.join(repository, 'Cargo.toml'), 'utf8');
   assert.match(workspace, /^exclude = \["crates\/arena-live-code"\]$/m);
 });
+
+test('every shader the engine has built in is named as in need of a build', async () => {
+  // Sent to the engine instead, it raises an error on every page load.
+  const reload = await readFile(path.join(repository, 'crates/arena-client/src/infusion_lab/reload.rs'), 'utf8');
+  const list = reload.match(/const BUILT_IN: \[&str; \d+\] = \[([^\]]+)\]/)[1];
+  const names = [...list.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+  assert.ok(names.length > 3);
+  for (const name of names) assert.equal(changed(`crates/arena-client/src/${name}`).build, 'the engine', name);
+});

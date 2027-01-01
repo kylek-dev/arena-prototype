@@ -50,6 +50,7 @@ fn shields_and_modifiers_load_into_the_rules() {
                     SpellEffect::MovementSpeed {
                         percentage: 30,
                         duration_ticks: 90,
+                        fleeing: None,
                     },
                     SpellEffect::Heal {
                         amount: 4,
@@ -264,11 +265,14 @@ fn bad_shields_and_modifiers_are_rejected() {
             "{ type = \"RefreshAura\", ability = \"pulse\" }",
             &["ability `breaker`", "names `pulse`, which leaves no aura"],
         ),
-        // A shield cannot be conditional.
+        // A shield that gives something as it goes cannot be conditional.
         (
             "effects = [\n  { type = \"HealingTaken\"",
-            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000 }] },\n  { type = \"HealingTaken\"",
-            &["ability `hide`", "a `Shield` cannot be conditional"],
+            "effects = [\n  { type = \"Conditional\", condition = { type = \"TargetStunned\" }, then = [{ type = \"Shield\", amount = 5, duration_ms = 1_000, on_depleted = { to = \"Bearer\", effects = [{ type = \"Heal\", amount = 5 }] } }] },\n  { type = \"HealingTaken\"",
+            &[
+                "ability `hide`",
+                "a `Shield` with `on_depleted` or `on_removed` cannot be conditional",
+            ],
         ),
     ];
     for &(from, to, parts) in cases {
@@ -536,8 +540,8 @@ fn dispels_read_and_are_checked() {
             .expect_err("an unknown type"),
         &["unknown variant `Disease`"],
     );
-    // A transfer may move healing reduction (Shoulder the Wound); a plain
-    // cleanse may not, any type or not.
+    // A transfer may name healing reductions (Shoulder the Wound); a plain
+    // cleanse takes them by type and may not.
     let shoulder = r#"[{ type = "Cleanse", types = ["Magic"], include_control = false, max = 2, transfer_percent = 50, include_healing_reduction = true }]"#;
     let data = with_ability(&area_ability("FriendlyNotSelf", 0, shoulder, "")).unwrap();
     let kit = ArenaKit::from_data(Box::leak(Box::new(data)));
@@ -548,7 +552,7 @@ fn dispels_read_and_are_checked() {
     let cases: [(&str, &str); 14] = [
         (
             r#"[{ type = "Cleanse", types = ["Magic", "Poison", "Curse", "Bleed"], include_healing_reduction = true }]"#,
-            "`include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled",
+            "`include_healing_reduction` is only for a transfer (`transfer_percent`): a cleanse takes a healing reduction by its type",
         ),
         (
             r#"[{ type = "Cleanse" }]"#,
@@ -639,7 +643,7 @@ fn dispels_read_and_are_checked() {
         assert_error(&errors, &["area_probe", error]);
     }
     // Physical and martial effects are `None` or `Bleed`; a healing
-    // reduction is `None`, on the effect when the ability says otherwise.
+    // reduction takes its ability's type or its own, like any effect.
     let blow = r#"[{ type = "Damage", amount = 100, categories = ["Physical"] }, { type = "MovementSpeed", percent = -30, duration_ms = 2_000 }]"#;
     let martial = "a physical or martial ability's effects are never dispellable: `dispel` is `None` or `Bleed`, not `Magic`";
     assert_error(
@@ -670,13 +674,16 @@ fn dispels_read_and_are_checked() {
         &["`area_probe` leaf 2", "not `Poison`"],
     );
     let cut = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000 }]"#;
-    assert_error(
-        &with_ability(&area_ability("Enemy", 0, cut, "")).expect_err("a Magic healing reduction"),
-        &[
-            "`area_probe` leaf 1",
-            "a healing reduction is never dispellable",
-        ],
-    );
+    let typed = |effects: &str, ability: &str| {
+        let text = area_ability("Enemy", 0, effects, "").replace("\"Magic\"", ability);
+        let data: &'static CombatData = Box::leak(Box::new(with_ability(&text).unwrap()));
+        ArenaKit::from_data(data)
+            .spells
+            .last()
+            .unwrap()
+            .dispel_of(0)
+    };
+    assert_eq!(typed(cut, "\"Magic\""), Some(DispelType::Magic));
     let marked = r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "None" }, { type = "DamageOverTime", amount = 300, duration_ms = 4_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]"#;
     let data: &'static CombatData = Box::leak(Box::new(
         with_ability(&area_ability("Enemy", 0, marked, "")).unwrap(),
@@ -688,11 +695,7 @@ fn dispels_read_and_are_checked() {
     );
     let own_cut =
         r#"[{ type = "HealingTaken", percent = -30, duration_ms = 2_000, dispel = "Curse" }]"#;
-    assert_error(
-        &with_ability(&area_ability("Enemy", 0, own_cut, "").replace("\"Magic\"", "\"None\""))
-            .expect_err("a Curse healing reduction"),
-        &["`area_probe` leaf 1", "not `Curse`"],
-    );
+    assert_eq!(typed(own_cut, "\"None\""), Some(DispelType::Curse));
     // Not in a zone's rules.
     let zone = r#"{ shape = { type = "AtPoint", radius_mm = 5_000 }, affects = "Allies", max_targets = 3, zone = { duration_ms = 2_000, interval_ms = 1_000, rules = [{ when = "Tick", effects = [{ type = "Cleanse", types = ["Magic"] }] }] } }"#;
     let errors =
@@ -1525,7 +1528,7 @@ fn spreading_and_consumes_read_and_are_checked() {
             &format!(r#"[{{ type = "Damage", amount = 10, categories = ["Poison"] }}, {consume}]"#),
             "",
         ),
-        &["`ConsumeAura` names `immunity_probe`, which deals no damage over time"],
+        &["`ConsumeAura` names `immunity_probe`, which leaves no debuff"],
     );
     // A modifier's spread change names a spreading ability.
     let toll = |change: &str, names: &str| {
@@ -1716,7 +1719,7 @@ fn control_behaviours_and_borrowed_auras_load_and_bad_ones_are_rejected() {
         &[
             "`immunity_probe`",
             "ApplyAura",
-            "own effects or a ground zone's rule",
+            "own effects, a ground zone's rule or a proc",
         ],
     );
     let on_self = r#"[{ type = "ApplyAura", ability = "blight", effect = 0 }]"#;
@@ -1751,4 +1754,73 @@ fn flask_area(effect: &str) -> String {
     format!(
         r#"{{ shape = {{ type = "AtPoint", radius_mm = 6_000 }}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 6_000, interval_ms = 1_000, rules = [{{ when = "Tick", effects = [{effect}] }}] }} }}"#
     )
+}
+
+/// A raised wall (ADR 0232): one, of an instant ground ability, that fits
+/// its own limits and is gone before the next.
+#[test]
+fn raised_walls_are_checked() {
+    const WALL: &str = r#"
+[[abilities]]
+id = "rampart"
+name = "Rampart"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "RaiseWall", width_mm = 8_000, min_width_mm = 3_000, thickness_mm = 600, height_mm = 3_000, rise_ms = 500, duration_ms = 5_000, crumble_ms = 200, health = 6_000 }]
+area = { shape = { type = "AtPoint", radius_mm = 1_000 }, affects = "Allies", max_targets = 1 }
+"#;
+    let data = with_ability(WALL).expect("a wall loads");
+    drop(data);
+    // A hedge: sight only, nothing breaks it.
+    let hedge = WALL.replace("crumble_ms = 200, health = 6_000", "blocks_walking = false");
+    with_ability(&hedge).expect("a hedge loads");
+    let (open, rest) = WALL.split_once("effects = [").unwrap();
+    let wall = rest.split_once("}]").unwrap().0.to_owned() + "}";
+    let twice = format!("{open}effects = [{wall}, {rest}");
+    for (bad, words) in [
+        (
+            WALL.replace("cast_time_ms = 0", "cast_time_ms = 1_000"),
+            "instant",
+        ),
+        (
+            WALL.replace("cooldown_ms = 45_000", "cooldown_ms = 5_500"),
+            "cooldown_ms",
+        ),
+        (
+            WALL.replace("min_width_mm = 3_000", "min_width_mm = 9_000"),
+            "min_width_mm",
+        ),
+        (
+            WALL.replace("width_mm = 8_000", "width_mm = 80_000"),
+            "width_mm",
+        ),
+        (
+            WALL.replace("height_mm = 3_000", "height_mm = 1_000"),
+            "height_mm",
+        ),
+        (WALL.replace("rise_ms = 500", "rise_ms = 510"), "rise_ms"),
+        (WALL.replace("crumble_ms = 200, ", ""), "crumble_ms"),
+        (
+            hedge.replace(
+                "blocks_walking = false",
+                "blocks_walking = false, blocks_sight = false",
+            ),
+            "blocks walking, sight or both",
+        ),
+        (twice, "once"),
+    ] {
+        assert_ne!(bad, WALL);
+        let errors = with_ability(&bad).expect_err(words).join("\n");
+        assert!(
+            errors.contains("rampart") && errors.contains(words),
+            "{words}: {errors}"
+        );
+    }
 }

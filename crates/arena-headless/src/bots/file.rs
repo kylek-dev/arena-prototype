@@ -126,6 +126,9 @@ pub enum ConditionData {
         #[serde(default = "own_by_default")]
         own: bool,
     },
+    /// The target bears the bot's own aura of `ability` and the longest of
+    /// them has at most `within_ms` left: time to renew it (ADR 0231).
+    TargetAuraEnding { ability: String, within_ms: u32 },
     /// The target is under `control` (`Stun`, `Incapacitate`, `Fear`,
     /// `Silence`, `Root` or `Disarm`).
     TargetControlled { control: Control },

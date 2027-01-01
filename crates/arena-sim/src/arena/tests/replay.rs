@@ -232,6 +232,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
                 engaged: None,
                 areas: Vec::new(),
                 anchors: Vec::new(),
+                wall: None,
                 motion: None,
                 tempo: Tempo::IDLE,
                 unit: None,
@@ -268,6 +269,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
                     spell: SpellId::named("pulse"),
                     target: Some(0),
                     point: None,
+                    turn: 0,
                 }),
                 facing: HALF_TURN,
                 auras: Auras::from_list(&[Aura {
@@ -293,6 +295,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
                 engaged: None,
                 areas: Vec::new(),
                 anchors: Vec::new(),
+                wall: None,
                 // A knockback in flight (ADR 0106).
                 motion: Some(ForcedMotion {
                     kind: Displacement::Knockback,
@@ -318,7 +321,7 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
     assert_eq!(arena.state_hash(), GOLDEN_STATE_HASH);
     assert_eq!(arena.clone().state_hash(), arena.state_hash());
     let mut seen = vec![arena.state_hash()];
-    let mutations: [fn(&mut Arena); 55] = [
+    let mutations: [fn(&mut Arena); 57] = [
         |a| a.fighters[0].class = Class::PlagueDoctor,
         // What the rules remember (ADR 0114): an entry, and a capped
         // gain's second.
@@ -431,6 +434,8 @@ fn state_hash_is_stable_and_covers_authoritative_state() {
         |a| a.fighters[1].active_cast.as_mut().unwrap().point = Some(Position { x: 5, z: 7 }),
         |a| a.fighters[1].active_cast = None,
         |a| a.fighters[1].buffered_cast.as_mut().unwrap().point = Some(Position { x: 5, z: 6 }),
+        |a| a.fighters[1].buffered_cast.as_mut().unwrap().turn = 1,
+        |a| a.fighters[1].buffered_cast.as_mut().unwrap().turn = 2,
         |a| a.fighters[1].buffered_cast.as_mut().unwrap().target = None,
         |a| a.fighters[1].buffered_cast = None,
         |a| a.fighters[1].swing_remaining += 1,
@@ -645,6 +650,7 @@ fn restore_rejects_corrupted_combat_and_cast_invariants() {
                 spell: SpellId::named("blight"),
                 target: Some(1),
                 point: None,
+                turn: 0,
             });
         },
     ];
@@ -867,4 +873,12 @@ fn simultaneous_combat_boundaries_stay_order_independent_and_respect_movement() 
 // Rules 61: the Bloodbinder's Arterial Surge proc (2026-12-21; the
 // byte layout unchanged) added a hidden ability to its file, moving
 // the spell indices after it once more.
-const GOLDEN_STATE_HASH: u64 = 17_826_154_611_072_404_010;
+// ADR 0232: the wall fixture lengthened the test class's kit and moved
+// the shared abilities' indices. Without that ability the digest is the
+// one before: a fighter with no wall is hashed as it was.
+// The class redesign's rule fixtures (ADR 0231; the byte layout
+// unchanged) lengthened the test class's kit and moved the shared
+// abilities' indices.
+// The Necromancer's redesigned kit (data only; the byte layout unchanged)
+// has fewer abilities, which moved the spell indices after it.
+const GOLDEN_STATE_HASH: u64 = 4_252_332_171_601_221_038;

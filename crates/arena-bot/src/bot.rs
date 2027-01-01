@@ -703,9 +703,10 @@ pub fn decide(actor: usize, snapshot: &Snapshot, rng: &mut Rng, memory: &mut Mem
             spell: spell.into(),
             target: target.and_then(|t| u8::try_from(t).ok()),
         },
-        Some(CastAction::CastAt { spell, point }) => WireAction::CastAt {
+        Some(CastAction::CastAt { spell, point, turn }) => WireAction::CastAt {
             spell: spell.into(),
             point: point.into(),
+            turn,
         },
         Some(CastAction::Attack { target }) => {
             u8::try_from(target).map_or(WireAction::None, |target| WireAction::Attack { target })

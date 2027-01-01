@@ -240,6 +240,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
             Some(arena_sim::arena::CastAction::CastAt {
                 spell: SpellId::named("test_ground_blast"),
                 point,
+                turn: 2_730,
             }),
             None,
             0.025,
@@ -248,7 +249,7 @@ fn inputs_carry_this_seats_intent_with_targets_in_server_numbering() {
     assert!(matches!(
         ClientMessage::decode(&ground),
         Ok(ClientMessage::Input(InputFrame {
-            action: arena_protocol::WireAction::CastAt { spell, point: sent },
+            action: arena_protocol::WireAction::CastAt { spell, point: sent, turn: 2_730 },
             cast_buffer: 12,
             ..
         })) if spell == arena_protocol::WireSpell::named("test_ground_blast")
@@ -441,6 +442,51 @@ fn a_stealth_landing_shows_as_a_veil_and_other_auras_as_applied() {
                 refreshed: false,
             },
         ]
+    );
+}
+
+#[test]
+fn a_stance_cast_off_shows_for_its_emblem() {
+    // ADR 0231: it was drawn in practice only, so nobody online saw it.
+    use arena_protocol::{WireAuraRemoval, WireSpell};
+    let mut server = Arena::practice(layout(), 1).unwrap();
+    let mut session = joined(1, 1);
+    let mut frames = Vec::new();
+    for tick in 0..10u64 {
+        server.step(&[]);
+        let removed = |reason| TickEvent {
+            tick,
+            event: WireEvent::AuraRemoved {
+                actor: 0,
+                target: 0,
+                spell: WireSpell::named("coldstare"),
+                effect: 0,
+                reason,
+            },
+        };
+        let events = if tick == 8 {
+            vec![
+                removed(WireAuraRemoval::Consumed),
+                removed(WireAuraRemoval::Expired),
+            ]
+        } else {
+            vec![]
+        };
+        frames.push(snapshot(&server, 0, events, &[true, true]));
+    }
+    session.receive(&feed(1, frames), 0.0, &layout());
+    let mut shown = Vec::new();
+    for frame in 0..=6 {
+        let now = f64::from(frame) / 30.0;
+        shown.extend(session.view(1.0 / 30.0, now).unwrap().shown);
+    }
+    assert_eq!(
+        shown,
+        vec![Shown::Consumed {
+            actor: 1,
+            target: 1,
+            spell: SpellId::named("coldstare"),
+        }]
     );
 }
 
@@ -850,6 +896,7 @@ fn cast_and_interrupt_events_and_active_cast_targets_translate_to_local_numberin
         spell: SpellId::named("pulse"),
         target: Some(1),
         point: None,
+        turn: 0,
     });
     server = Arena::restore(layout(), 1, fighters, None).unwrap();
     // Join as seat 1: server actor 1 -> local 0, server actor 0 -> local 1.

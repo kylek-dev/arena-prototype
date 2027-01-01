@@ -2,6 +2,7 @@ import type { Snapshot } from "../../bridge/snapshot";
 import { arenaProgress } from "../../domain/loading";
 import { engine, engineDownload, error } from "../../state/session";
 import { useStore } from "../../state/store";
+import { useEnteringHub } from "../hub/HubCover";
 import { ProgressBar } from "../../ui/ProgressBar";
 
 /** Whether the arena has started and settled. The client keeps rendering
@@ -16,6 +17,7 @@ export function arenaReady(state: Snapshot | null): boolean {
 }
 
 export function Loading() {
+  const toHub = useEnteringHub();
   const state = useStore(engine, (s) => s);
   const download = useStore(engineDownload, (d) => d);
   const failure = useStore(error, (s) => s);
@@ -29,6 +31,9 @@ export function Loading() {
       </p>
     ) : null;
   }
+
+  // On the way to the hub its own screen shows this progress (HubCover.tsx).
+  if (toHub && !failure) return null;
 
   return (
     <section id="loading" className="loading" aria-label="Arena startup" data-keyboard-owner="true">

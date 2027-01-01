@@ -263,7 +263,10 @@ fn spell(practice: &Practice, panel: &Panel, cursor: Option<arena_sim::arena::Po
         return Value::Null;
     };
     let checked = match point {
-        Some(point) => practice.arena.can_cast_at(0, spell, point),
+        Some(point) => {
+            let turn = practice.aim.turn(spell);
+            practice.arena.can_cast_turned(0, spell, point, turn)
+        }
         None => practice.arena.can_cast(0, spell, target),
     };
     json!({
@@ -338,6 +341,9 @@ fn effect_name(effect: AuraEffect) -> String {
         AuraEffect::Link(_) => "Link".into(),
         AuraEffect::Proc => "Proc".into(),
         AuraEffect::Modify => "Changes abilities".into(),
+        AuraEffect::Stance => "Stance".into(),
+        AuraEffect::Levels => "Levels".into(),
+        AuraEffect::Mark { .. } => "Mark".into(),
         AuraEffect::Guarded => "Guarded".into(),
     }
 }

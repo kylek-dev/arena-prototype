@@ -10,6 +10,9 @@ pub struct BufferedCast {
     pub target: Option<usize>,
     /// The point of a ground spell (ADR 0101), `None` for every other.
     pub point: Option<Position>,
+    /// How far the wall it raises is turned (ADR 0232), 0 for a cast at no
+    /// point.
+    pub turn: u16,
 }
 
 /// Authoritative in-progress timed cast on a [`Combatant`].
@@ -155,6 +158,9 @@ pub struct Combatant {
     /// [`crate::anchors::MAX_FIGHTER_ANCHORS`], oldest first. Everyone sees
     /// them.
     pub anchors: Vec<crate::anchors::Anchor>,
+    /// The wall it raised (ADR 0232), rising or standing. Everyone sees it;
+    /// it outlives a fallen caster.
+    pub wall: Option<crate::walls::Wall>,
     /// A timed move in progress (ADR 0106): a knockback or pull on it, or
     /// its own charge, leap or dash. Its own walking and jumping wait.
     pub motion: Option<ForcedMotion>,
@@ -201,6 +207,7 @@ impl Combatant {
             engaged: None,
             areas: Vec::new(),
             anchors: Vec::new(),
+            wall: None,
             motion: None,
             tempo: Tempo::start(class),
             unit: None,
@@ -241,7 +248,28 @@ impl Combatant {
     /// Its walking speed in percent: its auras', times a summon's own
     /// speed (ADR 0110).
     pub fn speed_percent(&self) -> i32 {
-        let auras = self.auras.speed_percent();
+        self.speed_percent_of(self.auras.speed_percent())
+    }
+
+    /// [`Self::speed_percent`] for a step along `axes` while the fighters
+    /// stand at `places`: a slow may hold only steps away from its caster
+    /// (ADR 0231).
+    pub(super) fn speed_percent_along(&self, axes: Axes, places: &[Position]) -> i32 {
+        let along = Position {
+            x: axes.x.into(),
+            z: axes.z.into(),
+        };
+        let origin = Position { x: 0, z: 0 };
+        self.speed_percent_of(self.auras.speed_percent_when(|caster, half_angle| {
+            along != origin
+                && places
+                    .get(caster)
+                    .and_then(|&from| super::movement::flee(from, self.position))
+                    .is_some_and(|(_, away)| crate::area::in_arc(origin, away, along, half_angle))
+        }))
+    }
+
+    fn speed_percent_of(&self, auras: i32) -> i32 {
         let speed = match self.unit {
             Some(unit) => auras * unit.kind.unit().speed_percent / 100,
             None => auras,
@@ -257,6 +285,16 @@ impl Combatant {
     /// `facing`: slower backwards (ADR 0174). A summon's own mind picks its
     /// steps, at one pace.
     pub fn pace_percent(&self, axes: Axes, facing: u16) -> i32 {
+        self.paced_at(self.speed_percent(), axes, facing)
+    }
+
+    /// [`Self::pace_percent`] while the fighters stand at `places`
+    /// ([`Self::speed_percent_along`]).
+    pub(super) fn pace_percent_along(&self, axes: Axes, facing: u16, places: &[Position]) -> i32 {
+        self.paced_at(self.speed_percent_along(axes, places), axes, facing)
+    }
+
+    fn paced_at(&self, speed: i32, axes: Axes, facing: u16) -> i32 {
         let rules = crate::data::CombatData::embedded().rules();
         let still = axes.x == 0 && axes.z == 0;
         let backwards = !still
@@ -270,7 +308,6 @@ impl Combatant {
                 },
                 crate::area::half_angle_from_degrees(rules.backward_arc_degrees),
             );
-        let speed = self.speed_percent();
         if backwards {
             speed * rules.backward_percent as i32 / 100
         } else {
@@ -353,6 +390,10 @@ impl Combatant {
     /// charge is back; it waits only while none is left.
     pub fn cooldown_remaining(&self, spell: SpellId) -> u32 {
         let debt = self.cooldowns[spell.index()];
+        // A buff that lets it go without its cooldown leaves it ready.
+        if debt == 0 || crate::procs::skips_cooldown(&self.auras, spell, 0) {
+            return 0;
+        }
         let def = spell.spell();
         match def.charges {
             0 => debt,
@@ -449,14 +490,16 @@ impl Combatant {
     }
 
     /// Its casting timers with nothing running, at the speed of its build
-    /// (ADR 0168) and its class's passives (ADR 0098): the one place both
-    /// join the rules.
+    /// (ADR 0168), its class's passives (ADR 0098) and its counters (ADR
+    /// 0231): the one place they join the rules.
     pub(super) fn casting_speed(&self) -> CombatState {
         let rules = crate::data::CombatData::embedded().rules();
         let mut combat = CombatState::new();
-        combat.set_haste_percentage(self.stats.haste_percentage(rules));
+        let levels = crate::levels::cast_speed_percent(&self.auras);
+        combat.set_haste_percentage(self.stats.haste_percentage(rules) + levels);
         combat.set_gcd_multiplier_percentage(self.class_kit().passives.gcd_percent());
         combat.set_cast_speed_permille(self.stats.cast_speed_permille(rules));
+        combat.set_level_cast_speed_permille(levels * 10);
         combat
     }
 
@@ -502,13 +545,21 @@ impl Combatant {
             .collect()
     }
 
-    /// Writes back what `casting` left in a map from [`Self::resource_map`].
-    pub(super) fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) {
+    /// Writes back what `casting` left in a map from [`Self::resource_map`];
+    /// returns the resources that went down.
+    pub(super) fn store_resource_map(&mut self, map: &BTreeMap<Resource, u32>) -> Vec<Resource> {
+        let mut took = Vec::new();
         for (slot, kit) in self.class_kit().resources.iter().enumerate() {
             if let Some(value) = self.resources.as_mut_slice().get_mut(slot) {
-                *value = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
+                let left = map.get(&kit.resource).copied().unwrap_or(0).min(kit.max);
+                let left = self.auras.kept(kit.resource, *value, left);
+                if left < *value {
+                    took.push(kit.resource);
+                }
+                *value = left;
             }
         }
+        took
     }
 
     pub const fn is_casting(&self) -> bool {
@@ -588,6 +639,7 @@ impl Combatant {
             && self.buffered_cast.is_none()
             && self.areas.is_empty()
             && self.anchors.is_empty()
+            && self.wall.is_none()
             && self.swing_remaining <= def.swing_ticks
             && self
                 .engaged
@@ -668,7 +720,7 @@ impl Combatant {
             if self.health == 0
                 || !self.knows(cast.spell)
                 || def.cast_ticks == 0
-                || !valid_cast_total(&def, cast.total_ticks)
+                || !valid_cast_total(self.class_kit(), &def, cast.total_ticks)
                 || cast.remaining_ticks == 0
                 || cast.remaining_ticks > cast.total_ticks
                 || cast.target.is_some_and(|t| t >= roster_len)
@@ -700,6 +752,10 @@ impl Combatant {
         crate::zones::valid_areas(&self.areas, roster_len, |spell| self.knows(spell))
             // Its anchors (ADR 0117), flaring only for spells it knows.
             && crate::anchors::valid_anchors(&self.anchors, |spell| self.knows(spell))
+            // Its wall (ADR 0232), of a spell it knows.
+            && self
+                .wall
+                .is_none_or(|wall| wall.is_valid(|spell| self.knows(spell)))
     }
 }
 

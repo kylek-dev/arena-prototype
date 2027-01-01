@@ -364,3 +364,46 @@ fn is_cast_target_is_only_an_area_filter_at_a_unit() {
         &["`IsCastTarget` is only in an area's `filters`"],
     );
 }
+
+/// `CastTargetHasAura` (ADR 0231) is a `Conditional`'s own condition on an
+/// ability cast at a unit, and is refused anywhere else.
+#[test]
+fn cast_target_has_aura_is_only_a_conditionals_own_condition() {
+    let condition = r#"{ type = "CastTargetHasAura", ability = "blight" }"#;
+    let branch = |condition: &str| {
+        format!(
+            r#"[{{ type = "Conditional", condition = {condition}, then = [{{ type = "Damage", amount = 20, categories = ["Shadow"] }}], else = [{{ type = "Damage", amount = 10, categories = ["Shadow"] }}] }}]"#
+        )
+    };
+    let at_enemy = |effects: &str, more: &str| {
+        self_ability(effects, more)
+            .replace("target_type = \"Self\"", "target_type = \"Enemy\"")
+            .replace("range_mm = 0", "range_mm = 4_000")
+    };
+    with_ability(&at_enemy(&branch(condition), "")).expect("at an enemy");
+    let refused = |ability: String, parts: &[&str]| {
+        let errors = with_ability(&ability).expect_err("refused");
+        assert_error(&errors, parts);
+    };
+    refused(
+        self_ability(&branch(condition), ""),
+        &["`CastTargetHasAura` needs an ability cast at a unit"],
+    );
+    let only = "`CastTargetHasAura` is only a `Conditional`'s own condition";
+    refused(
+        at_enemy(
+            &branch(&format!("{{ type = \"Any\", conditions = [{condition}] }}")),
+            "",
+        ),
+        &[only],
+    );
+    refused(
+        at_enemy(&branch(condition), &format!("conditions = [{condition}]\n")),
+        &[only],
+    );
+    // An ability it names must exist and leave an aura.
+    refused(
+        at_enemy(&branch(&condition.replace("blight", "nothing")), ""),
+        &["nothing"],
+    );
+}

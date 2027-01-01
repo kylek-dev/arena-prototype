@@ -9,7 +9,7 @@
 
 use super::{
     ArenaEvent, AuraRemoval, Before, Combatant, Outcome, Source, area_presence, area_units,
-    on_side, queue_effects_on, refuses_aura, untargetable_enemy,
+    on_side, queue_effects_on, refuses_aura, untargetable_enemy, wall_step,
 };
 use crate::area::{Placement, facing_direction};
 use crate::auras::Aura;
@@ -156,6 +156,14 @@ fn resolve(owner: usize, area: &mut GroundArea, before: Before, out: &mut Outcom
     if let (Some(anchor), Some(true)) = (area.anchor, super::around_summon(spell)) {
         out.queued.consumed.push(anchor);
     }
+    wall_step::strike_area(
+        owner,
+        (spell, shape),
+        (&def.effects, 0),
+        &[placement(owner, area)],
+        before,
+        out,
+    );
     for target in area_units(
         owner,
         shape,
@@ -332,6 +340,20 @@ fn update_zone(
         keep_inside_auras(fighters, owner, def, (zone, true), anchor, before, out);
     }
     if zone.interval_ticks > 0 && area.remaining_ticks.is_multiple_of(zone.interval_ticks) {
+        for rule in zone
+            .rules
+            .iter()
+            .filter(|rule| rule.when == Trigger::Tick && rule.affects != crate::area::Side::Allies)
+        {
+            wall_step::strike_area(
+                owner,
+                (spell, shape),
+                (&rule.effects, rule.first_leaf),
+                &[placement(owner, area)],
+                before,
+                out,
+            );
+        }
         for &unit in holders.iter().filter(|&&unit| reached(unit)) {
             fire(owner, spell, zone, Trigger::Tick, unit, before, out);
         }

@@ -110,6 +110,11 @@ impl Arena {
                         Some(target) => hash.write(&[1, target as u8]),
                     }
                     hash_point(&mut hash, buffered.point);
+                    // Only when turned, so every other state hashes as before.
+                    if buffered.turn != 0 {
+                        hash.write(&[0x7C]);
+                        hash.write(&buffered.turn.to_le_bytes());
+                    }
                 }
             }
             hash.write(&[fighter.auras.len() as u8]);
@@ -153,6 +158,18 @@ impl Arena {
                         }
                     }
                 }
+            }
+            // Its wall (ADR 0232), likewise.
+            if let Some(wall) = fighter.wall {
+                hash.write(&[0x3A]);
+                hash.write_spell(wall.spell);
+                hash.write(&wall.centre.x.to_le_bytes());
+                hash.write(&wall.centre.z.to_le_bytes());
+                hash.write(&wall.aim.to_le_bytes());
+                hash.write(&wall.half_length.to_le_bytes());
+                hash.write(&wall.solid_at.to_le_bytes());
+                hash.write(&wall.ends_at.to_le_bytes());
+                hash.write(&wall.health.to_le_bytes());
             }
             // Stat points (ADR 0168), only when there are some, likewise.
             if fighter.stats != crate::stats::StatPoints::NONE {

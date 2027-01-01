@@ -271,7 +271,7 @@ fn chain(
 /// is inside, within the rounding of the fixed-point direction (about
 /// 1/16384 of a distance across a diagonal) and of the cone's half angle
 /// (about 0.005°). Never true for a chain, which has no fixed shape.
-fn contains(shape: &Shape, at: &Placement, point: Position) -> bool {
+pub(crate) fn contains(shape: &Shape, at: &Placement, point: Position) -> bool {
     match *shape {
         Shape::Circle { radius, .. } => {
             distance_squared(at.centre, point) <= i128::from(radius).pow(2)

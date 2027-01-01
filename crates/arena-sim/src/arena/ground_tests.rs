@@ -416,6 +416,7 @@ fn a_buffered_ground_cast_keeps_its_point() {
         action: Some(CastAction::CastAt {
             spell: blast,
             point: at(10_000, 0),
+            turn: 0,
         }),
         cast_buffer_ticks: 10,
         ..ActorInput::default()
@@ -428,6 +429,7 @@ fn a_buffered_ground_cast_keeps_its_point() {
             spell: blast,
             target: None,
             point: Some(at(10_000, 0)),
+            turn: 0,
         })
     );
     let mut log = Vec::new();
@@ -483,6 +485,7 @@ fn a_cast_holds_a_point_only_for_a_ground_spell() {
             spell,
             target,
             point,
+            turn: 0,
         })
     };
     assert!(valid(None, held(blast, None, Some(at(-5, 5)))));

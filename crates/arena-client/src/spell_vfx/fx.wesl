@@ -262,6 +262,35 @@ fn nacre(in: VertexOutput, dx: vec2<f32>, dy: vec2<f32>, span: vec2<f32>) -> vec
     return vec4<f32>(colour * coverage, coverage);
 }
 
+// The second byte of `sheet` that asks for `picture`: `fx/write.rs` too.
+const PICTURE: u32 = 5u;
+
+// A painted picture on a solid (`paint = "picture"`): its layer (the third
+// byte of `sheet`) holds its colours as the eye sees them, and in alpha how
+// much of it shines by itself, in `hot`. The way out comes as for `water`.
+// The picture has its own painted light, so what falls on it here is soft and
+// only turns with the thing: brighter above, a wet gleam where it bends.
+@if(!WARP)
+fn picture(in: VertexOutput, dx: vec2<f32>, dy: vec2<f32>) -> vec4<f32> {
+    let seen = textureSampleGrad(layers, layers_sampler, in.uv, i32(in.sheet.z), dx, dy);
+    // A little lifted and fuller: the arena's tones would crush its painted
+    // shadows and pale its colours.
+    let lifted = pow(seen.rgb, vec3<f32>(1.75));
+    let own = max(mix(vec3<f32>(dot(lifted, vec3<f32>(0.3, 0.6, 0.1))), lifted, 1.22), vec3<f32>(0.0));
+    let seen_at = (in.clip.xy - view.viewport.xy) / view.viewport.zw * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
+    let near = view.world_from_clip * vec4<f32>(seen_at, 0.5, 1.0);
+    let eye = normalize(view.world_position - near.xyz / near.w);
+    let n = normalize(vec3<f32>(in.params.x, in.hot.a + 1e-4, in.params.z));
+    // From over the eye's own shoulder, so neither side of it is ever dark.
+    let lamp = normalize(eye + vec3<f32>(0.0, 0.9, 0.0));
+    let light = 0.60 + 0.45 * max(dot(n, lamp), 0.0);
+    let gleam = pow(max(dot(n, normalize(lamp + eye)), 0.0), 26.0) * 0.2;
+    let shines = seen.a;
+    let colour = own * in.body.rgb * mix(light + gleam, 1.0, shines) + (own + 0.04) * in.hot.rgb * 1.9 * shines;
+    let coverage = clamp(in.body.a, 0.0, 1.0);
+    return vec4<f32>(colour * coverage, coverage);
+}
+
 // The farthest a warp bends, as a share of the view's height.
 @if(WARP) const BEND_LIMIT: f32 = 0.12;
 
@@ -404,6 +433,10 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
     let dy = dpdy(uv);
     let span = fwidth(in.uv);
     @if(!WARP)
+    let flat_x = dpdx(in.uv);
+    @if(!WARP)
+    let flat_y = dpdy(in.uv);
+    @if(!WARP)
     let along = dpdx(in.noise_uv);
     @if(!WARP)
     let down = dpdy(in.noise_uv);
@@ -418,6 +451,9 @@ fn fragment(in: VertexOutput) -> @location(0) vec4<f32> {
         }
         if in.sheet.x == 0u && in.sheet.y == NACRE {
             return nacre(in, along, down, span);
+        }
+        if in.sheet.x == 0u && in.sheet.y == PICTURE {
+            return picture(in, flat_x, flat_y);
         }
     }
     var sprite: vec4<f32>;

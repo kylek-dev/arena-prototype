@@ -70,6 +70,12 @@ Frames and conventions
     crown       three dead hands standing round a head, without forearms
     mire        a field of broken ground, 1 m out to its torn edge: tilted slabs over
                 dark soil, the `rubble` layer's stones and its gaps
+    emblem_eye, emblem_shield
+                the stance emblems of make_emblems.py, 1 across: a rounded relief on both
+                sides, its own `emblem-` layer laid flat on it, the right way round from +Z
+    candle      a tallow candle on its foot, 1 tall and 1 across
+    candle_wax  the wax set round that candle's foot
+    flame       a candle's flame, 1 tall: one point of its layer all over
     cut         three crossed sheets along X, 1 m long: U along it, V across each
     broken_dome seven ragged panes of a dome: a tile a metre, laid flat on each
 - Counts: "rings" and "segments along" count spans, not vertex rows (beam 8 spans =
@@ -102,6 +108,7 @@ from mathutils.geometry import delaunay_2d_cdt
 SEED = 1729
 TAU = 2.0 * math.pi
 MAX_TRIS = 960  # `grasp`, five hands; all others stay under 700
+MAX_RELIEF = 3600  # an emblem, close over the head and alone
 
 
 # ---------------------------------------------------------------- helpers
@@ -709,8 +716,8 @@ def broken_dome():
     return Facets(faces, (0.0, 0.0, 0.0))
 
 
-def shipped(name):
-    """The faces of `name` as assets/vfx/shapes.glb has them now."""
+def shipped_arrays(name):
+    """`name` as assets/vfx/shapes.glb has it now: points, normals, UVs, indices."""
     with open("assets/vfx/shapes.glb", "rb") as file:
         data = file.read()
     size = struct.unpack_from("<I", data, 12)[0]
@@ -726,10 +733,20 @@ def shipped(name):
         flat = struct.unpack_from(f"<{acc['count'] * wide}{kind}", blob, at)
         return flat if wide == 1 else [flat[i:i + wide] for i in range(0, len(flat), wide)]
 
-    points, uvs = read(part["attributes"]["POSITION"]), read(part["attributes"]["TEXCOORD_0"])
-    order = read(part["indices"])
+    return [read(part["attributes"][key]) for key in ("POSITION", "NORMAL", "TEXCOORD_0")] + [read(part["indices"])]
+
+
+def shipped(name):
+    """The faces of `name` as the shipped file has them, flat."""
+    points, _, uvs, order = shipped_arrays(name)
     return Facets([[(points[k], (uvs[k][0], 1.0 - uvs[k][1])) for k in order[i:i + 3]]
                    for i in range(0, len(order), 3)])
+
+
+def shipped_relief(name):
+    """`name` as the shipped file has it, its own normals kept."""
+    points, normals, uvs, order = shipped_arrays(name)
+    return Relief(points, normals, uvs, [order[i:i + 3] for i in range(0, len(order), 3)])
 
 
 def rock(name):
@@ -1366,6 +1383,107 @@ def mire():
     return Facets(faces, under)
 
 
+# ---------------------------------------------------------------- emblems and grave candles
+
+def solid(rows, uv, loop=False):
+    """A closed thing between rings of points, one way round and all as long: its
+    ends shut, or with `loop` its last ring joined to its first. `uv` maps a point."""
+    rows = [[tuple(p) for p in row] for row in rows]
+    faces, n = [], len(rows[0])
+    for a, b in zip(rows, rows[1:] + rows[:1] if loop else rows[1:]):
+        for i in range(n):
+            k = (i + 1) % n
+            faces += [[a[i], a[k], b[k]], [a[i], b[k], b[i]]]
+    if not loop:
+        for row, way in ((rows[0], -1), (rows[-1], 1)):
+            mid = tuple(sum(p[k] for p in row) / n for k in range(3))
+            faces += [[mid, row[i], row[(i + 1) % n]][::way] for i in range(n)]
+    faces = [f for f in faces if (Vector(f[1]) - Vector(f[0])).cross(Vector(f[2]) - Vector(f[0])).length > 1e-9]
+    # Wound one way throughout: outward when it holds a positive volume.
+    if sum(Vector(a).dot(Vector(b).cross(Vector(c))) for a, b, c in faces) < 0:
+        faces = [f[::-1] for f in faces]
+    return [[(p, uv(p)) for p in f] for f in faces]
+
+
+class Relief:
+    """Points with their own ways out and places in a picture, and faces of them."""
+
+    def __init__(self, points, normals, uvs, faces):
+        self.points, self.normals, self.uvs, self.faces = points, normals, uvs, faces
+
+
+def build_relief(name, made):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([to_blender(p) for p in made.points], [], made.faces)
+    uv_layer = me.uv_layers.new(name="UVMap")
+    for loop in me.loops:
+        u, v = made.uvs[loop.vertex_index]
+        uv_layer.data[loop.index].uv = (u, 1.0 - v)
+    me.polygons.foreach_set("use_smooth", [True] * len(me.polygons))
+    me.normals_split_custom_set_from_vertices([to_blender(n) for n in made.normals])
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.scene.collection.objects.link(ob)
+    return ob
+
+
+def emblem(name):
+    """A picture turned into a thing by make_emblems.py, 1 across; where its cache
+    is gone, as the shipped file has it."""
+    cache = f"target/vfx-cache/told/{name}.json"
+    if not os.path.exists(cache):
+        return shipped_relief(name.replace("-", "_"))
+    with open(cache, encoding="utf-8") as file:
+        made = json.load(file)
+    return Relief(made["points"], made["normals"], made["uvs"], made["faces"])
+
+
+def candle():
+    """A tallow candle, 1 tall on its foot and 1 across: wax has run down it in
+    ropes, and its top is a sunken, uneven lip."""
+    rng = random.Random(SEED + 60)
+    around = 9
+    rope = [rng.choice((0.0, 0.05, 0.13)) for _ in range(around)]
+    lip = [rng.uniform(-0.05, 0.02) for _ in range(around)]
+    ends = [rng.uniform(0.25, 0.7) for _ in range(around)]
+
+    def ring(y, r, ropes=True, drop=0.0):
+        row = []
+        for k in range(around):
+            a = TAU * k / around
+            far = r + (rope[k] * (1.0 if y > ends[k] else 0.25) if ropes else 0.0)
+            row.append((far * math.cos(a), y + drop * lip[k], far * math.sin(a)))
+        return row
+
+    rows = [ring(-0.06, 0.47), ring(0.30, 0.45), ring(0.62, 0.43), ring(0.90, 0.42, drop=0.6), ring(0.99, 0.38, drop=1.0), ring(0.96, 0.22, False, 0.5), ring(0.925, 0.10, False)]
+    return Facets(solid(rows, lambda p: (0.48 + 0.14 * p[0], 0.28 + 0.36 * p[1] + 0.05 * p[2])))
+
+
+def candle_wax():
+    """What has run off it and set: a foot round its base, for a candle 1 across,
+    with fingers running outward and down over what it stands on."""
+    rng = random.Random(SEED + 61)
+    around = 14
+    reach = [rng.uniform(0.72, 0.86) if k % 2 else rng.uniform(0.95, 1.5) for k in range(around)]
+    fall = [0.10 + 0.55 * max(r - 0.8, 0.0) for r in reach]
+
+    def ring(share, y, drop):
+        row = []
+        for k in range(around):
+            a = TAU * k / around
+            far = 0.44 + (reach[k] - 0.44) * share
+            row.append((far * math.cos(a), y - drop * fall[k], far * math.sin(a)))
+        return row
+
+    rows = [ring(0.0, 0.42, 0.0), ring(0.28, 0.20, 0.0), ring(0.75, 0.10, 0.5), ring(1.0, -0.05, 1.0), ring(0.9, -0.22, 1.1), ring(0.2, -0.35, 0.3)]
+    return Facets(solid(rows, lambda p: (0.48 + 0.08 * p[0], 0.45 + 0.1 * p[2] + 0.1 * p[1])))
+
+
+def flame():
+    """A candle's flame, 1 tall from its wick: a drop that leans at its tip."""
+    path = [(0.0, 0.0, 0.0), (0.0, 0.10, 0.0), (0.006, 0.26, 0.0), (0.0, 0.48, 0.008), (-0.018, 0.74, 0.0), (0.02, 1.0, -0.01)]
+    return limb(path, [0.05, 0.135, 0.175, 0.13, 0.055, 0.003], 8, (0.5, 0.5, 0.0, 0.0))
+
+
 SHAPES = {
     "crescent": crescent,
     "swirl": swirl,
@@ -1411,6 +1529,11 @@ SHAPES = {
     "casket": casket,
     "crown": crown,
     "mire": mire,
+    "emblem_eye": lambda: emblem("emblem-eye"),
+    "emblem_shield": lambda: emblem("emblem-shield"),
+    "candle": candle,
+    "candle_wax": candle_wax,
+    "flame": flame,
 }
 
 
@@ -1469,8 +1592,9 @@ def read_back(path):
             pa = acc[prim["attributes"]["POSITION"]]
             lo = [min(a, b) for a, b in zip(lo, pa["min"])]
             hi = [max(a, b) for a, b in zip(hi, pa["max"])]
-        if tris > MAX_TRIS:
-            problems.append(f"{m['name']}: {tris} triangles > {MAX_TRIS}")
+        most = MAX_RELIEF if m["name"].startswith("emblem_") else MAX_TRIS
+        if tris > most:
+            problems.append(f"{m['name']}: {tris} triangles > {most}")
         print(f"  {m['name']:11s} tris={tris:4d}  min=({lo[0]:+.3f}, {lo[1]:+.3f}, {lo[2]:+.3f})"
               f"  max=({hi[0]:+.3f}, {hi[1]:+.3f}, {hi[2]:+.3f})")
     if sorted(names) != sorted(SHAPES):
@@ -1508,7 +1632,8 @@ def main():
 
     for name, make in SHAPES.items():
         made = make()
-        ob = (build_facets if isinstance(made, Facets) else build_mesh)(name, made)
+        build = build_relief if isinstance(made, Relief) else build_facets if isinstance(made, Facets) else build_mesh
+        ob = build(name, made)
         print(f"built {name}: {len(ob.data.vertices)} verts, {len(ob.data.polygons)} tris")
 
     os.makedirs(os.path.dirname(out), exist_ok=True)

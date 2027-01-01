@@ -12,7 +12,10 @@
 //! A spell whose look asks for `decal = "outline"` (assets/data/visuals/) draws no
 //! fill in any phase, and its zone's ring as a thin, soft line, so the
 //! look's own pool fills the circle; its telegraph and warning rings stay
-//! as every area's, so the danger still reads.
+//! as every area's, so the danger still reads. One that asks for
+//! `decal = "tint"` has no ring at all: an enemy's area reddens the floor a
+//! little, fading out at its edge, and an ally's draws nothing (the user,
+//! 2027-01-01; each class gets it as it is reworked).
 //! Presentation only: the areas and casts are the server's state. Cone
 //! telegraphs and a line's lasting area are not drawn yet (no data uses
 //! them).
@@ -32,7 +35,9 @@ use crate::{
     Practice,
     arena_scene::ground::{self, Ground},
     ground_reticle::annulus,
-    palette, world,
+    palette,
+    spell_vfx::fx_data::DecalStyle,
+    world,
 };
 
 /// Ring widths (m): a telegraph's thin, a zone's wider.
@@ -48,6 +53,9 @@ const GLOW: f32 = 1.4;
 /// An outline zone's ring (`decal = "outline"`): a line this wide (m),
 /// brightest along its middle and fading to nothing at both edges.
 const OUTLINE_BAND: f32 = 0.14;
+/// How far out from its middle an enemy's red tint keeps its strength, as a
+/// share of the radius; from there it fades to nothing at the edge.
+const TINT_FULL: f32 = 0.72;
 
 /// One decal to draw: where, its outline, whose and in which phase.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,8 +64,8 @@ pub(crate) struct Decal {
     pub(crate) footprint: Footprint,
     pub(crate) hostile: bool,
     pub(crate) phase: Phase,
-    /// Its spell's look asks for the outline alone (`decal = "outline"`).
-    pub(crate) outline: bool,
+    /// How its spell's look asks for it (`decal`).
+    pub(crate) style: DecalStyle,
 }
 
 impl Decal {
@@ -105,12 +113,16 @@ pub(crate) fn radius_of(spell: arena_sim::spells::SpellId) -> Option<u32> {
     }
 }
 
-/// Whether `spell`'s look draws its decals as an outline alone.
-fn outline(spell: arena_sim::spells::SpellId) -> bool {
+/// How `spell`'s look draws its decals.
+fn style(spell: arena_sim::spells::SpellId) -> DecalStyle {
     crate::spell_vfx::registry::Registry::embedded()
         .look(spell)
         .decal
-        == crate::spell_vfx::fx_data::DecalStyle::Outline
+}
+
+/// Whether anything of a decal is drawn: an ally's tint is not.
+fn drawn(decal: &Decal) -> bool {
+    decal.hostile || decal.style != DecalStyle::Tint
 }
 
 /// Every circle area in `arena`, owner by owner, hostile when its owner is
@@ -131,7 +143,7 @@ pub(crate) fn decals(arena: &Arena) -> Vec<Decal> {
                     },
                     hostile,
                     phase: area.phase(),
-                    outline: outline(area.spell),
+                    style: style(area.spell),
                 })
             })
         })
@@ -157,7 +169,7 @@ pub(crate) fn flaring(arena: &Arena) -> Vec<Decal> {
                     },
                     hostile,
                     phase: Phase::Warning,
-                    outline: outline(spell),
+                    style: style(spell),
                 })
             })
         })
@@ -224,7 +236,7 @@ fn telegraph(arena: &Arena, caster: usize, shows: impl Fn(usize) -> bool) -> Opt
         footprint,
         hostile,
         phase: Phase::Telegraph,
-        outline: outline(cast.spell),
+        style: style(cast.spell),
     })
 }
 
@@ -253,10 +265,14 @@ pub(crate) struct DecalAssets {
     ring: [[Handle<StandardMaterial>; 3]; 2],
     fill: [[Handle<StandardMaterial>; 3]; 2],
     soft: [Handle<StandardMaterial>; 2],
+    /// An enemy's tint, by phase.
+    tints: [Handle<StandardMaterial>; 3],
     rings: HashMap<(u32, bool), Handle<Mesh>>,
     lines: HashMap<u32, Handle<Mesh>>,
     frames: HashMap<(u32, u32), Handle<Mesh>>,
     disc: Handle<Mesh>,
+    /// The unit disc fading out at its edge, for a tint.
+    faded: Handle<Mesh>,
     strip: Handle<Mesh>,
     /// Decals spawned so far (each a ring and a fill).
     spawned: usize,
@@ -290,6 +306,16 @@ fn outline_look(hostile: bool) -> (palette::Swatch, f32) {
         (palette::EMBER_3, 0.7)
     } else {
         (palette::TEAL_4, 0.6)
+    }
+}
+
+/// An enemy's red tint on the floor (`decal = "tint"`): slight while the area
+/// lasts, a little stronger just before it strikes.
+const fn tint_look(phase: Phase) -> (palette::Swatch, f32) {
+    match phase {
+        Phase::Telegraph => (palette::EMBER_3, 0.09),
+        Phase::Warning => (palette::EMBER_3, 0.13),
+        Phase::Zone => (palette::EMBER_3, 0.11),
     }
 }
 
@@ -333,14 +359,20 @@ pub(crate) fn spawn(
         let (swatch, alpha) = outline_look(hostile);
         material(swatch, alpha)
     });
+    let tints = phases.map(|phase| {
+        let (swatch, alpha) = tint_look(phase);
+        material(swatch, alpha)
+    });
     DecalAssets {
         ring,
         fill,
         soft,
+        tints,
         rings: HashMap::new(),
         lines: HashMap::new(),
         frames: HashMap::new(),
         disc: meshes.add(annulus(0.0, 1.0)),
+        faded: meshes.add(bands(&[(0.0, 1.0), (TINT_FULL, 1.0), (1.0, 0.0)])),
         strip: meshes.add(frame(1.0, 1.0, 0.5)),
         spawned: 0,
     }
@@ -370,19 +402,26 @@ pub(crate) fn place(
     let mut decals = decals(&practice.arena);
     decals.extend(flaring(&practice.arena));
     decals.extend(casting(&practice.arena, |actor| practice.shows(actor)));
+    decals.retain(drawn);
     for (part, mut transform, mut visibility, mut mesh, mut material) in &mut parts {
         let Some(decal) = decals.get(part.index) else {
             *visibility = Visibility::Hidden;
             continue;
         };
-        // An outline draws no fill, in any phase.
-        if decal.outline && !part.ring {
+        // An outline draws no fill, in any phase, and a tint no ring.
+        let tinted = decal.style == DecalStyle::Tint;
+        let left_out = match decal.style {
+            DecalStyle::Full => false,
+            DecalStyle::Outline => !part.ring,
+            DecalStyle::Tint => part.ring,
+        };
+        if left_out {
             *visibility = Visibility::Hidden;
             continue;
         }
         let zone = decal.phase == Phase::Zone;
         // An outline zone's ring is the soft line.
-        let soft = zone && decal.outline;
+        let soft = zone && decal.style == DecalStyle::Outline;
         let band = match (zone, soft) {
             (_, true) => OUTLINE_BAND,
             (true, false) => ZONE_BAND,
@@ -394,7 +433,9 @@ pub(crate) fn place(
         let side = usize::from(decal.hostile);
         let phase = phase_index(decal.phase);
         let (wanted_material, rotation) = (
-            if soft {
+            if tinted {
+                assets.tints[phase].clone()
+            } else if soft {
                 assets.soft[side].clone()
             } else if part.ring {
                 assets.ring[side][phase].clone()
@@ -428,6 +469,10 @@ pub(crate) fn place(
                     .or_insert_with(|| meshes.add(annulus(inner, metres)))
                     .clone();
                 (ring, Vec3::ONE)
+            }
+            (Footprint::Circle { radius_mm }, false) if tinted => {
+                let metres = radius_mm as f32 / 1000.0;
+                (assets.faded.clone(), Vec3::new(metres, 1.0, metres))
             }
             (Footprint::Circle { radius_mm }, false) => {
                 let inner = (radius_mm as f32 / 1000.0 - band).max(0.0);
@@ -503,31 +548,37 @@ pub(crate) fn place(
 /// opaque along its middle, fading to nothing at both edges (vertex
 /// alpha, which the material multiplies).
 fn soft_line(radius: f32, band: f32) -> Mesh {
+    let band = band.min(radius);
+    bands(&[
+        (radius - band, 0.0),
+        (radius - band * 0.5, 1.0),
+        (radius, 0.0),
+    ])
+}
+
+/// A flat shape of circles round the origin, each a radius (m) and its vertex
+/// alpha, which the material multiplies, blended from one to the next.
+fn bands(loops: &[(f32, f32)]) -> Mesh {
     use bevy::{
         asset::RenderAssetUsages,
         mesh::{Indices, PrimitiveTopology},
     };
     const SEGMENTS: u32 = 128;
-    let band = band.min(radius);
-    let loops = [
-        (radius - band, 0.0),
-        (radius - band * 0.5, 1.0),
-        (radius, 0.0),
-    ];
+    let lanes = loops.len() as u32;
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut colors: Vec<[f32; 4]> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
     for step in 0..SEGMENTS {
         let angle = step as f32 / SEGMENTS as f32 * std::f32::consts::TAU;
         let (sin, cos) = angle.sin_cos();
-        for (r, alpha) in loops {
+        for &(r, alpha) in loops {
             positions.push([cos * r, 0.0, sin * r]);
             colors.push([1.0, 1.0, 1.0, alpha]);
         }
         let next = (step + 1) % SEGMENTS;
-        for lane in 0..2 {
-            let (a, b) = (step * 3 + lane, step * 3 + lane + 1);
-            let (c, d) = (next * 3 + lane, next * 3 + lane + 1);
+        for lane in 0..lanes.saturating_sub(1) {
+            let (a, b) = (step * lanes + lane, step * lanes + lane + 1);
+            let (c, d) = (next * lanes + lane, next * lanes + lane + 1);
             indices.extend([a, c, b, b, c, d]);
         }
     }
@@ -645,14 +696,14 @@ mod tests {
                     footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: false,
                     phase: Phase::Telegraph,
-                    outline: false,
+                    style: DecalStyle::Full,
                 },
                 Decal {
                     at: Vec3::new(-1.0, 0.0, 4.0),
                     footprint: Footprint::Circle { radius_mm: 5_000 },
                     hostile: true,
                     phase: Phase::Zone,
-                    outline: false,
+                    style: DecalStyle::Full,
                 },
             ]
         );
@@ -798,7 +849,10 @@ mod tests {
         )];
         let arena = Arena::restore(seated.layout().clone(), 0, fighters, None).unwrap();
         let drawn = decals(&arena);
-        assert!(drawn.iter().all(|decal| decal.outline), "{drawn:?}");
+        assert!(
+            drawn.iter().all(|decal| decal.style == DecalStyle::Outline),
+            "{drawn:?}"
+        );
         assert_eq!(drawn[1].phase, Phase::Warning);
         let mut app = App::new();
         app.init_resource::<Assets<Mesh>>()
@@ -862,5 +916,57 @@ mod tests {
             assert!(outline_look(hostile).1 <= look(hostile, Phase::Zone)[0].1);
         }
         const { assert!(OUTLINE_BAND / 2.0 < ZONE_BAND) };
+    }
+
+    /// Gravemire (`decal = "tint"`): no circle for either side, the floor
+    /// under an enemy's a little red and fading out at the edge, nothing
+    /// under an ally's.
+    #[test]
+    fn a_tint_reddens_the_floor_under_an_enemys_area_alone() {
+        let seated = Arena::seated(
+            arena_map::colosseum().layout,
+            &[Class::Necromancer, Class::Necromancer],
+        )
+        .unwrap();
+        let mut fighters = seated.fighters().to_vec();
+        for (owner, x) in [(0, 2_000), (1, -2_000)] {
+            fighters[owner].areas = vec![area("gravemire", Stage::Zone, 60, Position { x, z: 0 })];
+        }
+        let arena = Arena::restore(seated.layout().clone(), 0, fighters, None).unwrap();
+        let mut app = App::new();
+        app.init_resource::<Assets<Mesh>>()
+            .init_resource::<Assets<StandardMaterial>>()
+            .insert_resource(Practice { arena, ..default() })
+            .add_systems(Update, place);
+        let world = app.world_mut();
+        let assets = world.resource_scope(|world, mut meshes: Mut<Assets<Mesh>>| {
+            world.resource_scope(|_, mut materials: Mut<Assets<StandardMaterial>>| {
+                spawn(&mut meshes, &mut materials)
+            })
+        });
+        let (tints, faded) = (assets.tints.clone(), assets.faded.clone());
+        app.world_mut().insert_resource(assets);
+        app.update();
+        app.update();
+        let world = app.world_mut();
+        let shown: Vec<_> = world
+            .query::<(
+                &DecalPart,
+                &Transform,
+                &Visibility,
+                &Mesh3d,
+                &MeshMaterial3d<StandardMaterial>,
+            )>()
+            .iter(world)
+            .filter(|(_, _, visibility, ..)| **visibility == Visibility::Inherited)
+            .map(|(part, at, _, mesh, m)| (part.ring, *at, mesh.0.clone(), m.0.clone()))
+            .collect();
+        let [(ring, at, mesh, material)] = &shown[..] else {
+            panic!("one decal, the enemy's: {shown:?}");
+        };
+        assert!(!ring);
+        assert_eq!(at.translation.x, -2.0);
+        assert_eq!(at.scale, Vec3::new(7.0, 1.0, 7.0));
+        assert_eq!((mesh, material), (&faded, &tints[2]));
     }
 }

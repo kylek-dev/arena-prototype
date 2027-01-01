@@ -87,6 +87,8 @@ pub(crate) struct Lab {
 
 /// Seconds after a loop's seating that its cast is sent.
 pub(crate) const CAST_AT: f32 = 0.5;
+/// Seconds into a stance's loop that it is cast again: its cooldown is over.
+const SWAP_AT: f32 = 3.7;
 /// Seconds each loop runs after the cast is released: at least three after
 /// the slowest projectile lands, for a long aftermath.
 const AFTER: f32 = 4.0;
@@ -96,6 +98,9 @@ const AFTER_END: f32 = 1.5;
 /// Seconds `spell`'s loop runs after its release: [`AFTER`], or for a look
 /// with an ending (ADR 0132) long enough to see it.
 fn after(spell: SpellId) -> f32 {
+    if crate::spell_vfx::swaps(spell) {
+        return SWAP_AT + AFTER_END;
+    }
     let look = Registry::embedded().look(spell);
     let ends = |burst: &fx_data::Burst| !burst.emit.is_empty();
     if !look
@@ -116,7 +121,15 @@ fn after(spell: SpellId) -> f32 {
         .as_ref()
         .and_then(|area| area.zone.as_ref())
         .map(|zone| zone.duration_ticks);
+    // A stance lasts until it is swapped: seen for a while, not to its end.
+    let stance = 4 * arena_sim::TICKS_PER_SECOND;
+    let longest = 120 * arena_sim::TICKS_PER_SECOND;
     let lasts = auras.chain(zone).max().unwrap_or(0);
+    let lasts = if u64::from(lasts) > longest {
+        stance as u32
+    } else {
+        lasts
+    };
     AFTER.max(lasts as f32 / arena_sim::TICKS_PER_SECOND as f32 + AFTER_END)
 }
 
@@ -440,6 +453,15 @@ fn drive(
     }
     if !lab.cast_sent && lab.clock >= CAST_AT && !staging.silent() {
         lab.cast_sent = true;
+        let entry = lab.current().clone();
+        cast(&mut practice, &entry, *staging);
+    }
+    // A stance is swapped back, to see the other one taken too.
+    if before < SWAP_AT
+        && lab.clock >= SWAP_AT
+        && !staging.silent()
+        && crate::spell_vfx::swaps(lab.current().spell)
+    {
         let entry = lab.current().clone();
         cast(&mut practice, &entry, *staging);
     }

@@ -9,7 +9,7 @@ second-generation spell visuals
 downloaded or third-party assets.
 
 - **Shapes** (`shapes.glb`, SHA-256
-  `263510c2c309c88be857acd7c91cb7a30141b9bce3aa3bff6743f5641e40742c`):
+  `da9952f7d28d79c50ff481fa5665371fd84c2d117f55c7843479e334e614e7c4`):
   built from formulas by `scripts/vfx/build_vfx_shapes.py` in Blender 5.3
   (bmesh, no add-ons, a fixed seed for the seam's zigzag): crescent, swirl,
   ring, cone, beam, seam, shell, pane and dome, 124 to 528 triangles each,
@@ -39,9 +39,10 @@ downloaded or third-party assets.
   Blender 5.3 (Cycles on the processor, fixed seed); packed by
   `scripts/vfx/make_flipbooks.py`. A simulation run again on another graphics
   card may differ in the last digits, not in the look.
-- **Layers** (`effects.png`, forty-five 512 px layers stacked, linear data: red
-  heat, green erosion, alpha coverage; SHA-256
-  `dd25918c2ffd545866bd105a8830219e6678db339181e1f3c54078d420235dc4`): made by
+- **Layers** (`effects.png`, forty-seven 512 px layers stacked, linear data: red
+  heat, green erosion, alpha coverage, but for the last two, which are
+  pictures in color, see the Necromancer's emblems below; SHA-256
+  `8c95c50c69b402dc6b91188863a9321647df6aaafbff88cc95a280f738cdbfd2`): made by
   `scripts/vfx/make_effect_textures.py`, from seeded noise or from the same
   fluid simulation (`scripts/vfx/layer_fluids.py` and the flipbooks), except
   `wisp` and `crack`, painted from masters. `smoke` and `burst` were painted
@@ -113,3 +114,9 @@ downloaded or third-party assets.
 ## The Necromancer's shapes (2026-12-30)
 
 `hand`, `grasp`, `bone`, `ribs`, `nail`, `shroud`, `wrap`, `mantle`, `clutch`, `casket`, `crown` and `mire` in `assets/vfx/shapes.glb`: made from code by this project (`scripts/vfx/build_vfx_shapes.py`, Blender 5.3, seeded), with Anthropic Claude Opus 5.6 assistance. No model, picture, scan or generation service was used. They wear the existing `verdict` layer, and `mire` the `rubble` layer. Repository MIT license.
+
+## The Necromancer's emblems and candles (2027-01-01)
+
+`candle`, `candle_wax` and `flame` in `assets/vfx/shapes.glb`: made from code by this project (`scripts/vfx/build_vfx_shapes.py`, Blender 5.3, seeded), with Anthropic Claude Opus 5.6 assistance. No model, scan or generation service was used. The user showed a picture of another game's effect for the style (a solid emblem over a raised hand, in a glow with smoke); nothing was traced or copied from it, and it is not in the repository. They wear the existing `verdict` and `glow` layers. Repository MIT license.
+
+`emblem_eye` and `emblem_shield` in `assets/vfx/shapes.glb`, and the layers `emblem-eye` and `emblem-shield` of `assets/vfx/effects.png`: made from two pictures the project owner made with Google's Nano Banana on 2027-01-01 for this use, from prompts written by Claude. `scripts/vfx/make_emblems.py` cuts each out of its ground inside its drawn outline, works a height map out of its light and dark, and raises a relief with the picture on both sides; the layers are the pictures at 512 px, with what glows in alpha. Written with Anthropic Claude Opus 5.6 assistance; no 3D generation service was used. They replace the first emblems of the same day (`headstone`, `headstone_iron`, `glower`, `glower_slit`, made from code), which the user refused and which are gone. The masters are kept out of Git, in `assets/vfx/source/` (SHA-256: `emblem-eye.jpg` `90816bd8b8ddae3668f610024e9594dc1ba7d9ccf721e44f2ab0027a09771557`, `emblem-shield.jpg` `4df981ea0f9c2bb405da6d5a8be2137b942d2a95bc7ea3a93b5dbfb8f65a7725`). Rebuild: `make_emblems.py`, then `make_effect_textures.py --only emblem-eye emblem-shield`, then `build_vfx_shapes.py`.

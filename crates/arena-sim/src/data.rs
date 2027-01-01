@@ -157,13 +157,19 @@ pub const MAX_KIT_ABILITIES: usize = 33;
 /// and aura rule fixtures (ADR 0118), to 128 by the shield-break
 /// fixtures (ADR 0105, 2026-12-13), and to 131 by the Nightblade's
 /// aura-giving, main-target and shadow-ward fixtures (ADR 0118, 0115 and
-/// 0111, amended).
-pub const MAX_FIXTURE_KIT_ABILITIES: usize = 131;
+/// 0111, amended); raised to 173 by the class redesign's rule fixtures
+/// (ADR 0231).
+pub const MAX_FIXTURE_KIT_ABILITIES: usize = 173;
 
 /// A default of `true` (a voluntary move is refused while rooted, ADR
 /// 0106).
 const fn yes() -> bool {
     true
+}
+
+/// A default of 100 percent (a `Proc` always fires).
+const fn always() -> u32 {
+    100
 }
 
 /// A default of 1 (a `Summon` raises one unit).

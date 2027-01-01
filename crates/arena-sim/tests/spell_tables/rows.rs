@@ -4,7 +4,8 @@ use super::*;
 
 /// The icon an ability shows: its own `icon_id`, or for a passive's hidden
 /// ability (`passive = true`) that names none, the icon of the passive that
-/// bears it (its `Proc` or `Threshold` ability): Sun Tithe's procs show
+/// bears it (its `Proc`, `Threshold` or `Levels` ability, or what its
+/// proc gives): Sun Tithe's procs show
 /// Sun Tithe.
 pub(super) fn icon_of<'a>(
     owner: Option<&'a data::ClassData>,
@@ -14,13 +15,31 @@ pub(super) fn icon_of<'a>(
         if !ability.passive {
             return None;
         }
-        owner?
+        let owner = owner?;
+        // The buff a passive's proc gives is the passive's too (Restless
+        // Soul, ADR 0231).
+        let proc_gives = |id: &String| {
+            owner
+                .abilities
+                .iter()
+                .filter(|bearer| bearer.id == *id)
+                .flat_map(|bearer| &bearer.effects)
+                .any(|effect| {
+                    matches!(effect, data::EffectData::Proc { effects, .. } if effects.iter().any(
+                        |given| matches!(given, data::EffectData::ApplyAura { ability: of, .. } if *of == ability.id),
+                    ))
+                })
+        };
+        owner
             .passives
             .iter()
             .find(|passive| {
                 passive.effects.iter().any(|effect| match effect {
-                    data::PassiveEffectData::Proc { ability: id }
-                    | data::PassiveEffectData::Threshold { ability: id, .. } => *id == ability.id,
+                    data::PassiveEffectData::Proc { ability: id } => {
+                        *id == ability.id || proc_gives(id)
+                    }
+                    data::PassiveEffectData::Threshold { ability: id, .. }
+                    | data::PassiveEffectData::Levels { ability: id } => *id == ability.id,
                     _ => false,
                 })
             })
@@ -170,6 +189,34 @@ pub(super) fn row(
             resources,
             "    spread: {{ everyMs: {}, radiusMm: {}, maxHosts: {}{copy} }},",
             spread.every_ms, spread.radius_mm, spread.max_hosts
+        );
+    }
+    // A renewal: how near its end, and what it gives the caster.
+    if let Some(renew) = &ability.renew {
+        let gives: Vec<_> = renew.effects.iter().map(effect).collect();
+        let _ = writeln!(
+            resources,
+            "    renew: {{ withinMs: {}, effects: [{}] }},",
+            renew.within_ms,
+            gives.join(", ")
+        );
+    }
+    // Further hits (ADR 0231).
+    if let Some(rule) = &ability.on_spent {
+        let _ = writeln!(
+            resources,
+            "    onSpent: {{ resource: {}, damage: {} }},",
+            quote(&rule.resource),
+            rule.damage
+        );
+    }
+    if let Some(share) = &ability.zone_share {
+        let _ = writeln!(
+            resources,
+            "    zoneShare: {{ zone: {}, percent: {}, maxTargets: {} }},",
+            quote(&share.zone),
+            share.percent,
+            share.max_targets
         );
     }
     // The caster's ground anchors it uses (ADR 0117).
@@ -360,14 +407,17 @@ pub(super) fn resource_row(indent: &str, resource: &data::ResourceData) -> Strin
     } else {
         format!(", auraGains: [{}]", aura_gains.join(", "))
     };
-    // Gains as a named ability is cast (`OnSpellCompleted`, for
+    // Gains as a named ability is cast or strikes (`OnSpellCompleted`,
+    // `OnHit`, for
     // `{cast_gain}`, ADR 0121): Score the Air's 10 Flux.
     let cast_gains: Vec<String> = resource
         .gains
         .iter()
         .filter(|gain| {
-            gain.trigger == data::GainTrigger::OnSpellCompleted
-                && gain.while_aura.is_none()
+            matches!(
+                gain.trigger,
+                data::GainTrigger::OnSpellCompleted | data::GainTrigger::OnHit
+            ) && gain.while_aura.is_none()
                 && gain.unless_aura.is_none()
         })
         .flat_map(|gain| {

@@ -195,13 +195,13 @@ function pressStep(state: Snapshot, step: RiteStep): boolean {
       readyButForTarget(state, spell) &&
       targetEnemyFor(state);
     if (!retargeted && !canActivate(state, spell)) {
-      rejectCast(availability(state, spell));
+      rejectCast(availability(state, spell), spell);
       return false;
     }
   } else {
     const ready = readyAtUnit(state, spell, actor);
     if (ready !== "Ready") {
-      rejectCast(ready);
+      rejectCast(ready, spell);
       return false;
     }
   }

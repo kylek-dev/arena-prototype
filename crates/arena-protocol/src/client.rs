@@ -183,6 +183,10 @@ pub enum WireAction {
     CastAt {
         spell: WireSpell,
         point: WirePoint,
+        /// How far the wall the spell raises is turned, a binary angle
+        /// (protocol 61, ADR 0232): any value is in range, 0 for every other
+        /// spell. The rules judge the turned wall.
+        turn: u16,
     },
     /// The attack input at a target (protocol 42, ADR 0125): the server
     /// resolves the sender's class's `attack` (its weapon engages the
@@ -270,10 +274,11 @@ impl InputFrame {
                 });
                 slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
             }
-            WireAction::CastAt { spell, point } => {
+            WireAction::CastAt { spell, point, turn } => {
                 slot.action = Some(CastAction::CastAt {
                     spell: spell.into(),
                     point: point.into(),
+                    turn,
                 });
                 slot.cast_buffer_ticks = self.cast_buffer.min(max_cast_buffer_ticks());
             }

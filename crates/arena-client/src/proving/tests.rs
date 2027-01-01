@@ -25,6 +25,7 @@ fn open_floor() -> Layout {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     }
 }
 
@@ -111,7 +112,11 @@ fn a_unit_just_inside_a_drawn_shape_is_hit_and_one_just_outside_is_not() {
             let aims = !spell.targets_ground() && def.target == SpellTarget::Enemy;
             let point = spell.targets_ground().then_some(ahead);
             let action = |target| match point {
-                Some(point) => CastAction::CastAt { spell, point },
+                Some(point) => CastAction::CastAt {
+                    spell,
+                    point,
+                    turn: 0,
+                },
                 None => CastAction::Cast { spell, target },
             };
             // Somebody at `stands`, and whether the preview names them and
@@ -524,7 +529,7 @@ fn a_unit_turns_to_and_from_the_player_even_frozen() {
     let index = zone
         .units
         .iter()
-        .position(|unit| unit.name == "8 m")
+        .position(|unit| unit.name == "20 m")
         .unwrap();
     let (actor, facing) = (zone.units[index].actor, zone.units[index].facing);
     let held = Cheats {

@@ -107,6 +107,7 @@ fn rules_aim_at_their_targets() {
         Some(CastAction::CastAt {
             spell: SpellId::named("vaulting_strike"),
             point: Position { x: 0, z: -10_000 },
+            turn: 0,
         })
     );
     // Without a target, the target rules pass and only self ones may
@@ -187,17 +188,17 @@ fn rules_pass_by_a_target_out_of_sight() {
         cast("toxic_dart", 3),
         "the one in sight"
     );
-    // Carrion Bloom bursts from the Ghoul beside the target, which is
+    // Test Bloom bursts from the Ghoul beside the target, which is
     // the Ghoul's to reach: the pillar between the bot and the target
-    // does not stop it, as it stops Pallid Bolt.
-    let ghoul = SummonId::named("ghoul").unwrap();
+    // does not stop it, as it stops Pulse.
+    let ghoul = SummonId::named("test_ghoul").unwrap();
     let fighters = [
-        Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0),
+        Combatant::of_class(Class::TestMelee, Position { x: 0, z: 0 }, 0),
         Combatant::of_class(Class::Gladiator, Position { x: 0, z: -20_000 }, 0),
         Combatant::summoned(
             ghoul,
             0,
-            Class::Necromancer,
+            Class::TestMelee,
             (Position { x: 0, z: -18_500 }, 0),
             0,
         ),
@@ -206,15 +207,22 @@ fn rules_pass_by_a_target_out_of_sight() {
         sight: Some(&layout),
         ..view(&fighters, Some(1))
     };
-    let rules = necromancer_list(
-        "[[rules]]\nability = \"carrion_bloom\"\n[[rules]]\nability = \"pallid_bolt\"\n",
+    let rule = |key: &str| Rule {
+        ability: Some(SpellId::named(key)),
+        on: On::Target,
+        when: Vec::new(),
+        chance_percent: 100,
+        close_in: false,
+    };
+    assert_eq!(
+        choose(&[rule("test_bloom"), rule("pulse")], &v, &mut Rng::new(1)),
+        cast("test_bloom", 1)
     );
     assert_eq!(
-        choose(&rules, &v, &mut Rng::new(1)),
-        cast("carrion_bloom", 1)
+        choose(&[rule("pulse")], &v, &mut Rng::new(1)),
+        None,
+        "hidden"
     );
-    let rules = necromancer_list("[[rules]]\nability = \"pallid_bolt\"\n");
-    assert_eq!(choose(&rules, &v, &mut Rng::new(1)), None, "hidden");
 }
 
 /// The Riftcaller's Tear conditions (Phase 3 step c): how many idle
@@ -355,6 +363,7 @@ fn ally_rules_aim_at_the_most_hurt_ally() {
         Some(CastAction::CastAt {
             spell: SpellId::named("pall_of_night"),
             point: Position { x: 3_000, z: 0 },
+            turn: 0,
         })
     );
     // Alone and hurt: at its own feet.
@@ -364,6 +373,7 @@ fn ally_rules_aim_at_the_most_hurt_ally() {
         Some(CastAction::CastAt {
             spell: SpellId::named("pall_of_night"),
             point: Position { x: 2_000, z: 0 },
+            turn: 0,
         })
     );
 }

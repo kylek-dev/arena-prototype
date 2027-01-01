@@ -8,8 +8,8 @@ use crate::fighters::{FighterVisual, STARTING_VISUALS, material, world};
 use crate::practice::Practice;
 use crate::{
     animation, appearance, arena_scene, bond_tether, character, graphics, ground_areas,
-    ground_reticle, haze, hub, humanoid, lighting, lightning, palette, platform, relay_thread,
-    spell_vfx, target_marker, textures,
+    ground_reticle, haze, hub, humanoid, lighting, lightning, palette, platform, raised_walls,
+    relay_thread, spell_vfx, target_marker, textures,
 };
 
 #[allow(clippy::too_many_arguments)]
@@ -95,6 +95,7 @@ pub(crate) fn setup(
     spell_vfx::spawn(&mut commands, &mut meshes, &mut materials);
     target_marker::spawn(&mut commands, &mut meshes, &mut materials);
     ground_reticle::spawn(&mut commands, &mut meshes, &mut materials);
+    raised_walls::spawn(&mut commands, &mut meshes, &mut materials);
     commands.insert_resource(ground_areas::spawn(&mut meshes, &mut materials));
     commands.insert_resource(relay_thread::spawn(&mut meshes, &mut materials));
     commands.insert_resource(bond_tether::spawn(&mut meshes, &mut materials));

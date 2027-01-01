@@ -173,6 +173,7 @@ fn action(spell: SpellId, target: SpellTarget, candidate: usize, view: &View<'_>
                 x: view.fighters[candidate].position.x,
                 z: view.fighters[candidate].position.z,
             },
+            turn: 0,
         },
         _ => CastAction::Cast {
             spell,

@@ -10,11 +10,11 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Range: 3 m",
       "School: Weapon",
     ],
-    "text": "Deals 1,500 Physical damage. Builds 20 Zeal.",
+    "text": "Deals 1,000 Physical damage, or 2,200 to an enemy with your brand, which ends. Builds 6 Heat.",
   },
   "Anvilfall": {
     "facts": [
-      "Cost: None",
+      "Cost: All Heat (at least 50)",
       "Cast: Instant",
       "Cooldown: 45 s",
       "Range: 3 m",
@@ -22,7 +22,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Dispel: Cannot be dispelled",
       "Diminishing returns: Stun",
     ],
-    "text": "Deals 900 Physical damage and stuns for 3 seconds.",
+    "text": "Stuns for 6 seconds. Spends all your Heat, at least 50.",
   },
   "Break Free": {
     "facts": [
@@ -42,29 +42,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Range: 20 m",
       "School: Radiant",
     ],
-    "text": "Removes one Poison, Blood, Shadow or Nature damage over time or one bleed from you or an ally, chosen at random.",
-  },
-  "Chain Haul": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 30 s",
-      "Range: 20 m",
-      "School: Weapon",
-      "Dispel: Cannot be dispelled",
-      "Diminishing returns: Displacement, Root",
-    ],
-    "text": "Pulls an enemy to you and roots it for 1 second; after the first 0.5 s, damage worth 15% of maximum health breaks it (8% from damage over time alone).",
-  },
-  "Chainbite": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant, off the global cooldown",
-      "Cooldown: 15 s",
-      "Range: 8 m",
-      "School: Weapon",
-    ],
-    "text": "Interrupts a cast and locks its school for 3 seconds.",
+    "text": "Removes one damage over time effect from you or an ally, chosen at random.",
   },
   "Chainsweep": {
     "facts": [
@@ -73,85 +51,31 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Cooldown: 8 s",
       "Range: 5 m",
       "School: Weapon",
+      "Area: Up to 3 enemies in a 180° cone 5 m long in front of you",
     ],
-    "text": "Deals 1,500 Physical damage. Builds 15 Zeal, or 25 Zeal if the target is slowed or rooted.",
-  },
-  "Chainvault": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 20 s",
-      "Range: 20 m",
-      "School: Weapon",
-    ],
-    "text": "Pulls you to an enemy or an ally. Builds 10 Zeal. Walls and pillars stop it. Cannot be used while rooted.",
+    "text": "Deals 1,900 Physical damage to up to 3 enemies in a 180° cone 5 m long in front of you, or 3,400 to each if your target has your brand, which ends. Builds 10 Heat.",
   },
   "Crucible Blow": {
     "facts": [
       "Cost: None",
       "Cast: Instant",
-      "Cooldown: 40 s",
+      "Cooldown: 20 s",
       "Range: 3 m",
       "School: Weapon",
       "Dispel: Magic",
     ],
-    "text": "Deals 2,400 Physical and 2,400 Radiant damage. The target takes 10% more damage from everyone for 6 seconds. Builds 30 Zeal.",
+    "text": "Deals 3,000 Physical damage, or 4,500 to an enemy with your brand, which ends. The target takes 10% more damage from everyone for 5 seconds. Builds 15 Heat.",
   },
-  "Ember Mend": {
+  "Long Shadow": {
     "facts": [
-      "Cost: 25 Zeal",
-      "Cast: 1.5 s",
+      "Cost: None",
+      "Cast: Instant",
       "Cooldown: 15 s",
-      "Range: 20 m",
-      "School: Radiant",
-    ],
-    "text": "Heals you or an ally for 4,200.",
-  },
-  "Hearthring": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 2 min",
-      "Range: 20 m",
-      "School: Radiant",
-      "Area: Up to 3 allies within 6 m of the point",
-    ],
-    "text": "For 8 seconds, up to 3 allies within 6 m of the point take 20% less damage while inside and briefly after leaving.",
-  },
-  "Hobbling Chain": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: None",
       "Range: 10 m",
-      "School: Weapon",
-      "Dispel: Cannot be dispelled",
-    ],
-    "text": "Deals 600 Physical damage and slows by 50% for 6 seconds. Builds 5 Zeal.",
-  },
-  "Kiln Flash": {
-    "facts": [
-      "Cost: None",
-      "Cast: 0.4 s",
-      "Cooldown: 1 min",
-      "Range: Self",
-      "School: Radiant",
-      "Area: Up to 3 enemies within 6 m of you",
-      "Dispel: Magic",
-      "Diminishing returns: Incapacitate",
-    ],
-    "text": "Incapacitates up to 3 enemies within 6 m of you for 2.5 seconds; any direct hit breaks it, and so does damage over time worth 5% of maximum health. Your own burns count.",
-  },
-  "Kindled Stride": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant, off the global cooldown",
-      "Cooldown: 45 s",
-      "Range: Self",
       "School: Radiant",
       "Dispel: Magic",
     ],
-    "text": "Removes roots and slows. For 4 seconds you are immune to them and move 40% faster.",
+    "text": "Slows by 40% for 12 seconds, but only while the enemy runs away from you.",
   },
   "Molten Vigil": {
     "facts": [
@@ -162,105 +86,104 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "School: Radiant",
       "Dispel: Magic",
     ],
-    "text": "For 15 seconds, you deal 20% more Radiant damage, build 50% more Zeal, Sun Tithe absorbs more, and Searbrand also deals 50% of its damage to up to 2 more enemies within 3 m of its target.",
+    "text": "For 12 seconds, your Heat cannot fall below 80 and you do not burn.",
   },
-  "Rescue Chain": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 1 min",
-      "Range: 20 m",
-      "School: Weapon",
-      "Dispel: Cannot be dispelled",
-      "Diminishing returns: Displacement",
-    ],
-    "text": "Pulls an ally to you. It takes 20% less damage for 4 seconds. A rooted ally does not move.",
-  },
-  "Scour": {
-    "facts": [
-      "Cost: 10 Zeal",
-      "Cast: Instant",
-      "Cooldown: 12 s",
-      "Range: 8 m",
-      "School: Radiant",
-    ],
-    "text": "Removes 1 Magic shield, heal over time or buff, in that order, at random, then deals 900 Radiant damage.",
-  },
-  "Searbrand": {
-    "facts": [
-      "Cost: 35 Zeal",
-      "Cast: Instant",
-      "Cooldown: None",
-      "Range: 3 m",
-      "School: Radiant",
-    ],
-    "text": "Deals 2,925 Radiant damage. During Molten Vigil it also hits enemies near your target.",
-  },
-  "Shackle Wrap": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant",
-      "Cooldown: 40 s",
-      "Range: 8 m",
-      "School: Weapon",
-      "Dispel: Cannot be dispelled",
-      "Diminishing returns: Disarm",
-    ],
-    "text": "Disarms an enemy for 2.5 seconds.",
-  },
-  "Slagburn": {
-    "facts": [
-      "Cost: 15 Zeal",
-      "Cast: Instant",
-      "Cooldown: None",
-      "Range: 3 m",
-      "School: Radiant",
-      "Dispel: Magic (damage over time), Cannot be dispelled (healing reduction)",
-    ],
-    "text": "Deals 300 Radiant damage every 2 seconds for 12 seconds, 1,800 in all, and reduces healing received by 30%.",
-  },
-  "Slagskin": {
-    "facts": [
-      "Cost: None",
-      "Cast: Instant, off the global cooldown",
-      "Cooldown: 3 min",
-      "Range: Self",
-      "School: Radiant",
-      "Dispel: Magic",
-    ],
-    "text": "For 8 seconds, you take 25% less damage, and each enemy hit on you builds 3 Zeal.",
-  },
-  "Sun Tithe": {
+  "Overheat": {
     "facts": [
       "Cost: None",
       "Cast: Passive",
       "Cooldown: None",
       "Range: Self",
       "School: Radiant",
-      "Dispel: Magic",
+      "Dispel: Cannot be dispelled",
     ],
-    "text": "Your Radiant damage gives the most hurt ally within 12 m an absorb shield worth 20% of it, or 30% during Molten Vigil. It never shields you. Shields stack up to 20% of the bearer's maximum health and last 8 seconds.",
+    "text": "Above 80 Heat you burn for 1% of your health every 2 seconds. The burn cannot kill you.",
   },
-  "Sundown": {
+  "Searbrand": {
     "facts": [
-      "Cost: 30 Zeal",
+      "Cost: None",
       "Cast: Instant",
-      "Cooldown: 15 s",
+      "Cooldown: 8 s",
       "Range: 3 m",
       "School: Radiant",
+      "Dispel: Magic",
     ],
-    "text": "Deals 5,400 Radiant damage to a target below 30% health.",
+    "text": "Deals 2,800 Radiant damage and brands the enemy for 6 seconds. Your next blow sets the brand off. Needs more than 60 Heat but spends none.",
   },
-  "Tempered Hide": {
+  "Slagburn": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: None",
+      "Range: 3 m",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Deals 300 Radiant damage each second for 12 seconds, 3,600 in all, and reduces healing received by 30%. Each pulse builds 1 Heat. Renewed in its last 3 seconds, it keeps the time left and gives you White Heat.",
+  },
+  "Slagskin": {
     "facts": [
       "Cost: None",
       "Cast: Instant, off the global cooldown",
-      "Cooldown: 1 min",
+      "Cooldown: 2 min",
       "Range: Self",
       "School: Radiant",
       "Dispel: Magic",
     ],
-    "text": "Absorbs 4,500 damage for 8 seconds.",
+    "text": "You take 25% less damage for 8 seconds, and each enemy hit on you builds 3 Heat.",
+  },
+  "Sun Tithe": {
+    "facts": [
+      "Cost: 40 Heat",
+      "Cast: Instant",
+      "Cooldown: 10 s",
+      "Range: 20 m",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Absorbs 4,500 damage on you or an ally for 8 seconds, or 6,750 if you were above 80 Heat.",
+  },
+  "Sundown": {
+    "facts": [
+      "Cost: 30 Heat",
+      "Cast: Instant",
+      "Cooldown: 8 s",
+      "Range: 3 m",
+      "School: Radiant",
+    ],
+    "text": "Deals 2,400 Radiant damage, or 5,400 to an enemy below 30% health.",
+  },
+  "Tempering": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Radiant",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Each level: you deal 5% more damage and your shields absorb 5% more. At 100 Heat you lose 2 levels.",
+  },
+  "Thrown Hammer": {
+    "facts": [
+      "Cost: None",
+      "Cast: Instant",
+      "Cooldown: 6 s",
+      "Range: 20 m",
+      "School: Weapon",
+    ],
+    "text": "Deals 1,200 Physical damage, or 3,600 to an enemy with your brand, which ends. Builds 6 Heat.",
+  },
+  "Unshackle": {
+    "facts": [
+      "Cost: 30 Heat",
+      "Cast: Instant, off the global cooldown",
+      "Cooldown: 20 s",
+      "Range: 20 m",
+      "School: Radiant",
+      "Dispel: Magic",
+    ],
+    "text": "Removes roots and slows from you or an ally and makes them immune to new ones for 5 seconds. Above 80 Heat, they also move 30% faster.",
   },
   "White Heat": {
     "facts": [
@@ -271,7 +194,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "School: Radiant",
       "Dispel: Cannot be dispelled",
     ],
-    "text": "At 60 Zeal or more, you deal 10% more Radiant damage.",
+    "text": "Your next Searbrand needs no Heat and no cooldown, or your next Sun Tithe or Unshackle costs no Heat. The first of them you use ends this.",
   },
 }
 `;

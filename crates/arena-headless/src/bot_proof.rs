@@ -31,10 +31,9 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// it and the default class; from the Sunwarden on, one fixed opponent
 /// (the user's decision 2026-12-13: no sweep against every class; balance
 /// across classes is Phase 4.2's). The Sunwarden's is the Nightblade, a
-/// melee diver with casts to interrupt and a cleansable wound, so every
-/// answer in its kit has something to answer. The Necromancer's is the
-/// Sunwarden: melee to peel, slow and fear, Ember Mend to interrupt,
-/// Hobbling Chain's slow to march out of and Magic shields and buffs for
+/// melee diver with slows and a cleansable wound, so every answer in its
+/// kit has something to answer. The Necromancer's is the
+/// Sunwarden: melee to peel, slow and fear, and Magic shields and buffs for
 /// Rend the Ward to take (the Gladiator has none it may purge). The
 /// PlagueDoctor's is the Necromancer: casts for Throat Needle and Choke
 /// Spores, Magic shields and buffs (Ossuary Mantle, Gravetide, Funeral
@@ -42,8 +41,7 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// Quicksilver Tonic, damage over time for Mithridate, and Ghouls to root
 /// with Resin Bloom, slow in the censer's smoke and carry the strains. The
 /// Riftcaller's is the Sunwarden too: a melee that closes in (to throw
-/// back onto a Tear, peel and slow), stuns to break, Ember Mend to
-/// interrupt and Magic shields for Pare Away; with the default class
+/// back onto a Tear, peel and slow), stuns to break and Magic shields for Pare Away; with the default class
 /// beside it, because Fold Shut (an execute below 30% health) never fires
 /// against the Sunwarden alone: no Riftcaller bot run brings one that low,
 /// before or after the caster policy of 2026-12-14. The Bloodbinder's is
@@ -58,6 +56,9 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// (decided 2026-12-14, proposed): a caster with casts to bark at, Ghouls
 /// that close in to throw back and howl at, Magic buffs and shields for
 /// Gnaw Away, roots and slows to draw out, and stuns and fears to break.
+/// Since the Necromancer's redesign (ADR 0231) it has no Ghouls to close in
+/// and no roots, so three more classes meet a second or third opponent that
+/// does: the Gladiator, the Wildkeeper or the Riftcaller.
 pub const PROOFS: [(Class, &[Class]); 9] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
@@ -65,11 +66,18 @@ pub const PROOFS: [(Class, &[Class]); 9] = [
         &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
-    (Class::Necromancer, &[Class::Sunwarden]),
-    (Class::PlagueDoctor, &[Class::Necromancer]),
+    // The Gladiator stuns it alone too: a Sunwarden rarely keeps the Heat.
+    (Class::Necromancer, &[Class::Sunwarden, Class::Gladiator]),
+    (
+        Class::PlagueDoctor,
+        &[Class::Necromancer, Class::Wildkeeper],
+    ),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
-    (Class::Wildkeeper, &[Class::Necromancer]),
-    (Class::Bloodbinder, &[Class::Necromancer]),
+    (
+        Class::Wildkeeper,
+        &[Class::Necromancer, Class::Gladiator, Class::Riftcaller],
+    ),
+    (Class::Bloodbinder, &[Class::Necromancer, Class::Gladiator]),
     (Class::Tidesinger, &[Class::Necromancer, Class::Nightblade]),
 ];
 

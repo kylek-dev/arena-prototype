@@ -21,7 +21,7 @@ pub(super) const SIDES: usize = 6;
 /// `normal` where `water` reads it: the sprite's layer, the noise's bend and
 /// the glow of an eroding edge mean nothing to it.
 pub(super) fn turned(normal: Vec3, paint: Paint, params: &mut [f32; 4], hot: &mut [f32; 4]) {
-    if matches!(paint, Paint::Water | Paint::Nacre) {
+    if matches!(paint, Paint::Water | Paint::Nacre | Paint::Picture) {
         (params[0], hot[3], params[2]) = (normal.x, normal.y, normal.z);
     }
 }

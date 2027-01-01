@@ -34,7 +34,10 @@ pub(super) fn validate_effect(
     };
     // A finisher's effect may get its whole amount from `per_spent`
     // (ADR 0108); `validate_resource_rules` checks that one of them gives.
-    let least = u32::from(effect.per_spent() == 0);
+    // So may a pulse that is a share of health.
+    let shares =
+        matches!(effect, EffectData::DamageOverTime { health_percent, .. } if *health_percent > 0);
+    let least = u32::from(effect.per_spent() == 0 && !shares);
     let over_time = |amount: u32, duration_ms: u32, tick_ms: u32, errors: &mut Vec<String>| {
         check_range(amount, least, MAX_AMOUNT, at, "amount", errors);
         check_time(duration_ms, true, at, "duration_ms", errors);
@@ -78,6 +81,85 @@ pub(super) fn validate_effect(
         EffectData::Summon { .. } | EffectData::CommandSummons { .. } => {}
         // Checked with the anchor registry (`validate_anchors`, ADR 0117).
         EffectData::OpenAnchor { .. } => {}
+        EffectData::RaiseWall {
+            width_mm,
+            min_width_mm,
+            thickness_mm,
+            height_mm,
+            rise_ms,
+            duration_ms,
+            crumble_ms,
+            health,
+            blocks_walking,
+            blocks_sight,
+        } => {
+            use crate::walls;
+            let own = ability
+                .effects
+                .iter()
+                .filter(|own| matches!(own, EffectData::RaiseWall { .. }));
+            if own.clone().count() != 1 || !own.into_iter().any(|own| std::ptr::eq(own, effect)) {
+                errors.push(format!(
+                    "{at}: `RaiseWall` goes once, among the ability's own `effects`"
+                ));
+            }
+            if ability.target_type != TargetType::Ground
+                || ability.cast_time_ms != 0
+                || ability.channel.is_some()
+            {
+                errors.push(format!(
+                    "{at}: `RaiseWall` is for an instant `Ground` ability (its place is judged once)"
+                ));
+            }
+            check_range(
+                width_mm,
+                1_000,
+                walls::MAX_WALL_WIDTH_MM,
+                at,
+                "width_mm",
+                errors,
+            );
+            check_range(
+                min_width_mm,
+                1_000,
+                width_mm.max(1_000),
+                at,
+                "min_width_mm",
+                errors,
+            );
+            check_range(
+                thickness_mm,
+                100,
+                walls::MAX_WALL_THICKNESS_MM,
+                at,
+                "thickness_mm",
+                errors,
+            );
+            check_range(
+                height_mm,
+                walls::MIN_WALL_HEIGHT_MM,
+                walls::MAX_WALL_HEIGHT_MM,
+                at,
+                "height_mm",
+                errors,
+            );
+            check_time(rise_ms, true, at, "rise_ms", errors);
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_time(crumble_ms, health > 0, at, "crumble_ms", errors);
+            check_range(health, 0, MAX_AMOUNT, at, "health", errors);
+            if !blocks_walking && !blocks_sight {
+                errors.push(format!("{at}: a `RaiseWall` blocks walking, sight or both"));
+            }
+            // One at a time a caster: the next is never ready before the
+            // last is gone.
+            let life = rise_ms.saturating_add(duration_ms);
+            if ability.cooldown_ms <= life {
+                errors.push(format!(
+                    "{at}: `cooldown_ms` {} must be longer than the wall's {life} ms",
+                    ability.cooldown_ms
+                ));
+            }
+        }
         // Checked with every ability (`validate_references`, ADR 0118).
         EffectData::ApplyAura { .. } => {}
         EffectData::Damage {
@@ -108,8 +190,15 @@ pub(super) fn validate_effect(
             duration_ms,
             tick_interval_ms,
             non_lethal,
+            health_percent,
             ..
         } => {
+            check_range(health_percent, 0, 100, at, "health_percent", errors);
+            if health_percent > 0 && (!ability.passive || amount > 0) {
+                errors.push(format!(
+                    "{at}: `health_percent` is for a `passive` ability's `DamageOverTime`, with `amount = 0`"
+                ));
+            }
             // A passive ability's damage over time is its own fighter's
             // (Brimming, ADR 0108), and never kills it.
             if ability.passive {
@@ -197,8 +286,15 @@ pub(super) fn validate_effect(
         EffectData::MovementSpeed {
             percent: value,
             duration_ms,
+            fleeing_degrees,
             ..
         } => {
+            if let Some(degrees) = fleeing_degrees {
+                check_range(degrees, 1, 359, at, "fleeing_degrees", errors);
+                if value >= 0 {
+                    errors.push(format!("{at}: `fleeing_degrees` is for a slow"));
+                }
+            }
             // In an area a slow, like the debuffs below, is harmful: it
             // reaches enemies only (ADR 0100). A single-target one keeps
             // its target type.
@@ -320,10 +416,10 @@ pub(super) fn validate_effect(
             ..
         } => {
             helpful(errors, "Cleanse");
-            // Healing reduction is never dispelled: only a transfer moves it.
+            // A plain cleanse takes a healing reduction by its type.
             if include_healing_reduction && transfer_percent.is_none() {
                 errors.push(format!(
-                    "{at}: `include_healing_reduction` is only for a transfer (`transfer_percent`): a healing reduction is never dispelled"
+                    "{at}: `include_healing_reduction` is only for a transfer (`transfer_percent`): a cleanse takes a healing reduction by its type"
                 ));
             }
             if let Some(max) = max {
@@ -411,6 +507,113 @@ pub(super) fn validate_effect(
             harmful(errors, "ConsumeAura");
             check_range(percent, 1, MAX_CONSUME_PERCENT, at, "percent", errors);
         }
+        // Its ability is checked by `validate_references`.
+        EffectData::TickAura { .. } => harmful(errors, "TickAura"),
+        EffectData::Stance { .. } => {
+            if ability.target_type != TargetType::SelfTarget || ability.area.is_some() {
+                errors.push(format!(
+                    "{at}: a `Stance` needs a `Self` ability without an area"
+                ));
+            }
+            if ability.channel.is_some() {
+                errors.push(format!("{at}: a `Stance` is put on at once"));
+            }
+        }
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ref gain,
+            ref lose,
+        } => {
+            if !ability.passive || ability.effects.len() != 1 {
+                errors.push(format!(
+                    "{at}: a `Levels` is the only effect of a `passive` ability"
+                ));
+            }
+            if let Some(ms) = duration_ms {
+                check_time(ms, true, at, "duration_ms", errors);
+            }
+            check_range(max, 1, MAX_LEVELS, at, "max", errors);
+            check_range(per_level, 1, MAX_LEVEL_USES, at, "per_level", errors);
+            for (field, percents) in [
+                ("cast_speed_percent", cast_speed_percent),
+                ("damage_done_percent", damage_done_percent),
+                ("shield_percent", shield_percent),
+            ] {
+                if !percents.is_empty() && percents.len() as u32 != max {
+                    errors.push(format!(
+                        "{at}: `{field}` has {} numbers, must have one for each of {max} levels",
+                        percents.len()
+                    ));
+                }
+                for &percent in percents {
+                    check_range(percent, 0, 100, at, field, errors);
+                }
+            }
+            if top.is_empty()
+                && [cast_speed_percent, damage_done_percent, shield_percent]
+                    .iter()
+                    .all(|percents| percents.iter().all(|&percent| percent == 0))
+            {
+                errors.push(format!(
+                    "{at}: changes nothing: give `cast_speed_percent`, `damage_done_percent`, `shield_percent` or `top`"
+                ));
+            }
+            validate_changes(top, rules, at, errors);
+            if gain.is_empty() {
+                errors.push(format!("{at}: `gain` is empty"));
+            }
+            for gain in gain {
+                let abilities = match gain {
+                    LevelGainData::Kept {
+                        abilities,
+                        every_ms,
+                    } => {
+                        check_time(*every_ms, true, at, "every_ms", errors);
+                        abilities
+                    }
+                    LevelGainData::Vented { abilities, .. } | LevelGainData::Used { abilities } => {
+                        abilities
+                    }
+                };
+                if abilities.is_empty() {
+                    errors.push(format!("{at}: a `gain` names its `abilities`"));
+                }
+            }
+            for loss in lose {
+                let (LevelLossData::RanOut { levels, .. }
+                | LevelLossData::Interrupted { levels }
+                | LevelLossData::Reached { levels, .. }) = loss;
+                check_range(*levels, 1, max, at, "levels", errors);
+                if matches!(loss, LevelLossData::RanOut { abilities, .. } if abilities.is_empty()) {
+                    errors.push(format!("{at}: a `RanOut` names its `abilities`"));
+                }
+            }
+        }
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            ref categories,
+            ref on_dispel,
+            dispel: _,
+        } => {
+            harmful(errors, "Mark");
+            check_time(duration_ms, true, at, "duration_ms", errors);
+            check_range(amount, 0, MAX_AMOUNT, at, "amount", errors);
+            check_range(percent, 0, 100, at, "percent", errors);
+            if (amount > 0 || percent > 0) != categories.is_some() {
+                errors.push(format!(
+                    "{at}: a `Mark` that deals damage as it ends names its `categories`, and only then"
+                ));
+            }
+            check_rewards(on_dispel, at, "on_dispel", errors);
+        }
         // ADR 0114: its nested effects and its fit with the ability are
         // checked by `validate_proc`.
         EffectData::Proc {
@@ -438,18 +641,27 @@ pub(super) fn validate_effect(
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
             consume,
+            ref each,
             ..
         } => {
             helpful(errors, "ModifyAbilities");
+            if !each.is_empty() {
+                if !abilities.is_empty() || !tags.is_empty() || modifies_directly(effect) {
+                    errors.push(format!(
+                        "{at}: `each` names every ability and change itself: no `abilities`, `tags` or change beside it"
+                    ));
+                }
+                validate_changes(each, rules, at, errors);
+            }
             // A buff spent by any cast at all would vanish with the next
             // ability its bearer used.
-            if consume && abilities.is_empty() && tags.is_empty() {
+            if consume && abilities.is_empty() && tags.is_empty() && each.is_empty() {
                 errors.push(format!(
-                    "{at}: a `consume` modifier names its `abilities` or `tags`"
+                    "{at}: a `consume` modifier names its `abilities` or `tags` (or `each`)"
                 ));
             }
             // ADR 0116: a faster or wider spread.
@@ -487,23 +699,7 @@ pub(super) fn validate_effect(
                 check_time(ms, false, at, "cooldown_ms", errors);
             }
             if let Some(splash) = splash {
-                check_range(
-                    splash.radius_mm,
-                    1,
-                    MAX_RANGE_MM,
-                    at,
-                    "splash.radius_mm",
-                    errors,
-                );
-                check_range(
-                    splash.max_targets,
-                    1,
-                    MAX_UNIT_CAP,
-                    at,
-                    "splash.max_targets",
-                    errors,
-                );
-                check_range(splash.percent, 1, 100, at, "splash.percent", errors);
+                validate_splash(splash, at, errors);
             }
             if let Some(pay) = pay_health_in {
                 if Resource::from_name(&pay.resource).is_none() {
@@ -526,6 +722,7 @@ pub(super) fn validate_effect(
             if !modifies_directly(effect)
                 && !ability_empowers(ability)
                 && abilities.is_empty()
+                && each.is_empty()
                 && tags.is_empty()
             {
                 errors.push(format!(
@@ -559,9 +756,11 @@ pub(super) fn validate_effect(
             gain_percent,
             regen_percent,
             pause_decay,
+            min_held,
             ..
         } => {
             helpful(errors, "ResourceRates");
+            check_range(min_held, 0, MAX_AMOUNT, at, "min_held", errors);
             check_time(duration_ms, true, at, "duration_ms", errors);
             if Resource::from_name(resource).is_none() {
                 errors.push(format!("{at}: `resource` `{resource}` is not a resource"));
@@ -582,9 +781,9 @@ pub(super) fn validate_effect(
                     ));
                 }
             }
-            if gain_percent == 0 && regen_percent == 0 && !pause_decay {
+            if gain_percent == 0 && regen_percent == 0 && !pause_decay && min_held == 0 {
                 errors.push(format!(
-                    "{at}: a `ResourceRates` changes nothing: give `gain_percent`, `regen_percent` or `pause_decay`"
+                    "{at}: a `ResourceRates` changes nothing: give `gain_percent`, `regen_percent`, `pause_decay` or `min_held`"
                 ));
             }
         }
@@ -1173,8 +1372,7 @@ pub fn is_martial_effect(
 
 /// Checks the dispel types of an ability's auras (ADR 0105): every debuff
 /// has one (its effect's `dispel`, else the ability's); a physical or
-/// martial ability's auras are `None` or `Bleed`; a healing reduction is
-/// `None`.
+/// martial ability's auras are `None` or `Bleed`.
 pub(super) fn validate_dispel_types(
     ability: &AbilityData,
     rules: Option<&CombatRules>,
@@ -1209,12 +1407,6 @@ pub(super) fn validate_dispel_types(
         }
         match effect.own_dispel().or(ability.dispel) {
             None => missing = true,
-            Some(kind) if effect.reduces_healing() && kind != DispelType::Undispellable => {
-                errors.push(format!(
-                    "{at}: a healing reduction is never dispellable: its `dispel` is `None`, not `{}` (name `dispel = \"None\"` on the effect when the ability's type is another)",
-                    kind.name()
-                ));
-            }
             Some(kind)
                 if !effect.leaves_debuff()
                     && !matches!(kind, DispelType::Magic | DispelType::Undispellable) =>
@@ -1271,6 +1463,68 @@ pub(super) fn validate_each(
     }
 }
 
+/// Most levels a counter has, and most uses a level takes (ADR 0231).
+/// What an aura icon's corner shows (`MAX_AURA_LEVEL` in
+/// `web/src/domain/units/auras.ts`).
+const MAX_LEVELS: u32 = 9;
+const MAX_LEVEL_USES: u32 = 20;
+
+/// Checks a splash's reach, count and share.
+fn validate_splash(splash: &SplashData, at: &str, errors: &mut Vec<String>) {
+    check_range(
+        splash.radius_mm,
+        1,
+        MAX_RANGE_MM,
+        at,
+        "splash.radius_mm",
+        errors,
+    );
+    check_range(
+        splash.max_targets,
+        1,
+        MAX_UNIT_CAP,
+        at,
+        "splash.max_targets",
+        errors,
+    );
+    check_range(splash.percent, 1, 100, at, "splash.percent", errors);
+}
+
+/// Checks a choice's entries: each ability once, each changed, within the
+/// limits of a plain modifier (the abilities themselves are checked in
+/// [`validate_references`]).
+pub(super) fn validate_changes(
+    each: &[AbilityChangeData],
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    for (index, change) in each.iter().enumerate() {
+        let at = format!("{at} change of `{}`", change.ability);
+        if each[..index]
+            .iter()
+            .any(|other| other.ability == change.ability)
+        {
+            errors.push(format!("{at}: named twice"));
+        }
+        if !change.changes() {
+            errors.push(format!(
+                "{at}: changes nothing: give `instant`, `amount_percent`, `cost_percent`, `no_cooldown`, `no_conditions` or `splash`"
+            ));
+        }
+        let most = rules.map_or(1_000, |rules| rules.modifier_limits.max_damage_percent);
+        if !(-100..=most).contains(&change.amount_percent) {
+            errors.push(format!("{at}: `amount_percent` must be -100 to {most}"));
+        }
+        if !(-100..=100).contains(&change.cost_percent) {
+            errors.push(format!("{at}: `cost_percent` must be -100 to 100"));
+        }
+        if let Some(splash) = &change.splash {
+            validate_splash(splash, &at, errors);
+        }
+    }
+}
+
 /// Whether a `ModifyAbilities` changes its abilities by itself (ADR 0114),
 /// beyond turning on their `Empowered` branches.
 pub(super) fn modifies_directly(effect: &EffectData) -> bool {
@@ -1323,6 +1577,7 @@ pub(super) fn validate_proc(
         on,
         to,
         range_mm,
+        below_percent,
         ref abilities,
         category,
         ref units,
@@ -1331,6 +1586,7 @@ pub(super) fn validate_proc(
         ref while_aura,
         ref unless_aura,
         cooldown_ms: proc_cooldown,
+        chance_percent,
         once_per_unit,
         ref effects,
         ..
@@ -1346,6 +1602,12 @@ pub(super) fn validate_proc(
     }
     if effects.is_empty() {
         errors.push(format!("{at}: `effects` is empty"));
+    }
+    check_range(chance_percent, 1, 100, at, "chance_percent", errors);
+    if on == T::OnExpire && chance_percent < 100 {
+        errors.push(format!(
+            "{at}: `OnExpire` always fires (no `chance_percent`)"
+        ));
     }
     // How far the lowest-health ally may be, or (Sink to the Roots) how
     // far the companion an aura's end teleports beside.
@@ -1363,13 +1625,21 @@ pub(super) fn validate_proc(
         to,
         ProcRecipient::LowestHealthAlly | ProcRecipient::LowestHealthAllyNotSelf
     );
-    if (lowest || companion_teleport) != range_mm.is_some() {
+    if (lowest || companion_teleport || on == T::OnAllyLow) != range_mm.is_some() {
         errors.push(format!(
-            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or `\"LowestHealthAllyNotSelf\"` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
+            "{at}: `range_mm` goes with `to = \"LowestHealthAlly\"` or `\"LowestHealthAllyNotSelf\"`, `OnAllyLow` or an `OnExpire` teleport to the companion (how far it may be), and each needs it"
         ));
     }
     if range_mm == Some(0) {
         errors.push(format!("{at}: `range_mm` must be above 0"));
+    }
+    if (on == T::OnAllyLow) != below_percent.is_some() {
+        errors.push(format!(
+            "{at}: `below_percent` goes with `OnAllyLow`, which needs it"
+        ));
+    }
+    if let Some(percent) = below_percent {
+        check_range(percent, 1, 100, at, "below_percent", errors);
     }
     if on == T::OnExpire {
         if duration_ms.is_none() {
@@ -1403,7 +1673,7 @@ pub(super) fn validate_proc(
             "{at}: `category` and `direct` are for `OnHitTaken`, `OnDamageDealt` and `OnPetHit`"
         ));
     }
-    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire | T::OnBeat) {
+    if !abilities.is_empty() && matches!(on, T::OnPetHit | T::OnExpire | T::OnBeat | T::OnAllyLow) {
         errors.push(format!("{at}: `abilities` does not filter `{on:?}`"));
     }
     if while_aura.is_some() && while_aura == unless_aura {
@@ -1414,7 +1684,7 @@ pub(super) fn validate_proc(
     // Who the effects reach: the bearer is a friend (a proc is a buff),
     // the other unit an enemy (for `OnExpire` the bearer).
     let side = match to {
-        ProcRecipient::Other if on != T::OnExpire => Side::Enemies,
+        ProcRecipient::Other if !matches!(on, T::OnExpire | T::OnAllyLow) => Side::Enemies,
         _ => Side::Allies,
     };
     for (index, effect) in effects.iter().enumerate() {
@@ -1432,6 +1702,9 @@ pub(super) fn validate_proc(
             | EffectData::ReduceCooldown { .. } => true,
             // No damage, direct or over time.
             EffectData::DamageOverTime { .. } => false,
+            // Another ability's aura (checked in `validate_references`);
+            // an aura's end lands its own effects only.
+            EffectData::ApplyAura { .. } => on != T::OnExpire,
             // An aura's end lands at once, without the shield step.
             EffectData::Shield { .. } if on == T::OnExpire => false,
             EffectData::Shield { scale, .. } => {

@@ -67,6 +67,20 @@ export function hubProgress(scene: Scene): Progress {
   };
 }
 
+/** The share of the bar the game's own startup fills on the way to the hub. */
+const STARTUP = 0.6;
+
+/** From the launcher page straight to the hub: the game starts, then the
+ * town loads, on one bar. */
+export function arrivalProgress(download: Download | null, scene: Scene): Progress {
+  if (!scene?.startup?.ready) {
+    const start = arenaProgress(download, scene);
+    return { ...start, value: STARTUP * start.value };
+  }
+  const town = hubProgress(scene);
+  return { ...town, value: STARTUP + (1 - STARTUP) * town.value };
+}
+
 /** The share of an arena map's bar its files fill; the sweep fills the rest. */
 const MAP_FILES = 0.7;
 

@@ -16,7 +16,7 @@ use crate::spell_vfx::effects::{Cue, Of};
 use crate::spell_vfx::frame_build::{build, hash};
 use crate::spell_vfx::geometry::Geometry;
 use crate::spell_vfx::registry::{Body, Look, Registry};
-use crate::spell_vfx::{GLYPH_LIFT, fx, palms};
+use crate::spell_vfx::{GLYPH_LIFT, candles, fx, palms};
 use crate::{FighterVisual, Practice};
 
 /// The one mesh every spell visual is drawn into.
@@ -73,13 +73,15 @@ pub(crate) fn spawn(
 /// Where each unit is drawn this frame, by actor, whether its model has
 /// the spell performances (ADR 0134), its height over the visuals file's
 /// `stature` (`Statures::factor`; 1 when not given), and its left and
-/// right palm (world) when its model has hand bones ([`palms::Palms`]).
+/// right palm (world) when its model has hand bones ([`palms::Palms`]), and
+/// the candles on its shoulders ([`candles::Candles`]).
 #[derive(Default)]
 pub(crate) struct Drawn(
     pub(super) Vec<Option<GlobalTransform>>,
     pub(super) Vec<bool>,
     pub(super) Vec<f32>,
     pub(super) Vec<Option<[Vec3; 2]>>,
+    pub(super) Vec<Vec<candles::Candle>>,
 );
 
 /// Whose hands an effect is at: a caster's while its charge is held, or as
@@ -134,6 +136,11 @@ impl Drawn {
         let local = unit.rotation().inverse() * (world - unit.translation());
         // Models face their local −Z.
         Some([local.x, local.y, -local.z])
+    }
+
+    /// The candles on `actor`'s shoulders now.
+    pub(super) fn candles(&self, actor: usize) -> &[candles::Candle] {
+        self.4.get(actor).map_or(&[], Vec::as_slice)
     }
 
     /// The palm of `actor` casting a spell whose look is `look`, its body
@@ -197,10 +204,11 @@ impl View {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
-    (startup, statures, palms): (
+    (startup, statures, palms, lit): (
         Res<crate::startup::State>,
         Res<crate::stature::Statures>,
         Res<palms::Palms>,
+        Res<candles::Candles>,
     ),
     (time, real, ground): (Res<Time>, Res<Time<Real>>, Option<Res<Ground>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
@@ -250,6 +258,11 @@ pub(crate) fn draw(
     }
     drawn.3.clear();
     drawn.3.extend_from_slice(&palms.0);
+    drawn.4.resize(lit.actors(), Vec::new());
+    for (actor, candles) in drawn.4.iter_mut().enumerate() {
+        candles.clear();
+        candles.extend_from_slice(lit.of(actor));
+    }
     geometry.clear();
     // The tab was away: a flight started meanwhile is past, and would land
     // late on a later frame, with its sound and shake.
@@ -493,6 +506,7 @@ pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) 
             .iter()
             .map(|&at| Some(GlobalTransform::from_translation(at)))
             .collect(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
         Vec::new(),

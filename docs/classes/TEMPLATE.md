@@ -116,11 +116,15 @@ an enemy's buffs. The rules:
   is Magic only when the effect is magical, and physical or martial crowd
   control is never dispellable. A cleanse may still exclude crowd control
   in its own text, and kits written before this rule keep their wording.
-- **Healing reduction can never be dispelled**, whatever its source: its
-  dispel type is always None.
-  It can still be **moved**: a transfer that names healing reduction
+- **Healing reduction has a dispel type like any other effect** (the
+  user's decision, 2026-12-31; before, it was always None). Kits written
+  before this rule keep None until they are redesigned.
+  It can also be **moved**: a transfer that names healing reduction
   (Bloodbinder's Shoulder the Wound) takes it onto the caster (the user's
   decision, 2026-12-12).
+- **One spell leaves one buff or debuff, and a dispel removes all of it**
+  (the user's decision, 2026-12-31): every part of the same dispel type
+  goes together, as one removal.
 - **Each type has a colour, and the game always shows it.** A harmful
   effect's icon has a full stone edge lined in its type's colour (all four
   sides, never one edge), and its tooltip names the type in that colour:
@@ -150,8 +154,7 @@ an enemy's buffs. The rules:
   purged".
 - A kit gives each harmful ability's dispel type in its entry (a
   **Dispel:** line); the loader refuses a physical or martial effect with
-  a type other than None or Bleed, and a healing reduction with any type
-  other than None.
+  a type other than None or Bleed.
 
 ### Area effects (limited, decided 2026-12-12)
 

@@ -1147,8 +1147,9 @@ fn a_swing_is_heard_as_it_connects() {
     assert!(round.lasts(0.03).0.is_empty(), "nobody is shown there");
 }
 
-/// Every class has an interrupt, and all are known by one sound as they are
-/// cast, whether or not they stop anything.
+/// Every class has an interrupt but the Sunwarden and the Necromancer, whose
+/// redesigned kits have none (ADR 0231), and all are known by one sound as
+/// they are cast, whether or not they stop anything.
 #[test]
 fn every_interrupt_shares_a_sound_at_its_caster() {
     let interrupts: Vec<SpellId> = SpellId::all()
@@ -1158,7 +1159,9 @@ fn every_interrupt_shares_a_sound_at_its_caster() {
         .collect();
     for class in Class::ALL.into_iter().filter(|class| class.on_roster()) {
         let of_class = |spell: &&SpellId| spell.spell().class == Some(class);
-        assert_eq!(interrupts.iter().filter(of_class).count(), 1, "{class:?}");
+        let expected = usize::from(!["sunwarden", "necromancer"].contains(&class.id()));
+        let found = interrupts.iter().filter(of_class).count();
+        assert_eq!(found, expected, "{class:?}");
     }
     let shared = sound_of("interrupts.release");
     let cast = |spell: SpellId, hidden: bool| {

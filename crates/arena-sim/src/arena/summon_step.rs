@@ -315,7 +315,10 @@ impl Arena {
             }
         };
         if let Some((Some(slot), amount)) = slot {
-            self.fighters[owner].resources.as_mut_slice()[slot] -= amount;
+            let owner = &mut self.fighters[owner];
+            let resource = owner.class_kit().resources[slot].resource;
+            let value = &mut owner.resources.as_mut_slice()[slot];
+            *value = owner.auras.kept(resource, *value, *value - amount);
         }
         let at = summon_place(&self.layout, summon.place, summon.facing, place);
         self.clear_place(place, at, events);

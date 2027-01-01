@@ -54,6 +54,7 @@ impl Arena {
             caster_id: actor,
             target_id: target,
             point,
+            turn: 0,
             spent: 0,
             consumed: 0,
         };

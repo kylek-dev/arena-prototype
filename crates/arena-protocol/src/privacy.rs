@@ -38,7 +38,8 @@ pub(super) fn is_concealed(cooldowns: &[u32], buffered: bool) -> bool {
 /// its stealth's detection radius is sent. It keeps its class, health,
 /// resources, diminishing returns, resource timing, summon state, its
 /// own areas (placed where everyone saw them), its ground anchors
-/// (everyone sees them, ADR 0117) and its stat points (ADR 0168); where it is, where it
+/// (everyone sees them, ADR 0117), its wall (it stops everyone, ADR 0232)
+/// and its stat points (ADR 0168); where it is, where it
 /// faces, how it moves, what it casts, its timers, its auras and its
 /// weapon's aim are gone. Idempotent.
 pub fn hide(fighter: &mut Combatant) {

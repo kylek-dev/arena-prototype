@@ -47,8 +47,7 @@ fn enemies_within_reads_an_ability_s_reach() {
 }
 
 /// `Afflicted` reads the rule's own cleanse, from its data: Burn Clean
-/// takes a Poison or Shadow damage over time, not a Radiant one (Magic,
-/// another cleanse's) nor a Magic root; a rule whose ability does not
+/// takes a Poison, Shadow or Radiant damage over time, not a Magic root; a rule whose ability does not
 /// cleanse is refused.
 #[test]
 fn afflicted_reads_the_rules_own_cleanse() {
@@ -72,7 +71,7 @@ fn afflicted_reads_the_rules_own_cleanse() {
     for (key, taken) in [
         ("blight", true),
         ("hollow_rend", true),
-        ("slagburn", false),
+        ("slagburn", true),
         ("thornbind", false),
     ] {
         let me = bearing(key);
@@ -200,16 +199,16 @@ fn conditions_read_health_auras_controls_and_casts() {
     assert!(check(Condition::LostControlFor { ticks: 20 }, &v));
 }
 
-/// The Necromancer's army conditions (Phase 3 step c): how many living
-/// Ghouls the bot has, and whether one stands beside the rule's target;
+/// The summon conditions, on the melee fixture's Test Ghoul: how many living
+/// ones the bot has, and whether one stands beside the rule's target;
 /// another owner's and a dead one do not count.
 #[test]
 fn summon_conditions_count_the_bots_own_living_units() {
-    let ghoul = SummonId::named("ghoul").unwrap();
+    let ghoul = SummonId::named("test_ghoul").unwrap();
     let rising = |owner: usize, x: i32, z: i32| {
-        Combatant::summoned(ghoul, owner, Class::Necromancer, (Position { x, z }, 0), 0)
+        Combatant::summoned(ghoul, owner, Class::TestMelee, (Position { x, z }, 0), 0)
     };
-    let me = Combatant::of_class(Class::Necromancer, Position { x: 0, z: 0 }, 0);
+    let me = Combatant::of_class(Class::TestMelee, Position { x: 0, z: 0 }, 0);
     let enemy = gladiator(0, -10_000);
     let mut dead = rising(0, 0, -10_500);
     dead.health = 0;
@@ -243,14 +242,27 @@ fn summon_conditions_count_the_bots_own_living_units() {
     // Without a target, nothing is beside it.
     assert!(!holds(&near(9_000), &v, None, None));
     // The file form resolves.
-    let rules = necromancer_list(
-        "[[rules]]\nability = \"clutching_dead\"\nwhen = [{ type = \"SummonNearTarget\", unit = \"ghoul\", within_mm = 3_000 }, { type = \"SummonsAtLeast\", unit = \"ghoul\", count = 2 }]\n",
+    let shade = SummonId::named("umbral_shade").unwrap();
+    let rules = nightblade_list(
+        "[[rules]]\nability = \"twinfang_cut\"\nwhen = [{ type = \"SummonNearTarget\", unit = \"umbral_shade\", within_mm = 3_000 }, { type = \"SummonsAtLeast\", unit = \"umbral_shade\", count = 1 }]\n",
     );
-    assert_eq!(rules[0].when, vec![near(3_000), at_least(2)]);
+    assert_eq!(
+        rules[0].when,
+        vec![
+            Condition::SummonNearTarget {
+                kind: shade,
+                within_mm: 3_000
+            },
+            Condition::SummonsAtLeast {
+                kind: shade,
+                count: 1
+            }
+        ]
+    );
 }
 
 /// Rend the Ward's rule reads its own purge: the target must bear a
-/// buff it takes (a Magic one here, Gravetide); an undispellable buff
+/// buff it takes (a Magic one here, Wall of Flesh); an undispellable buff
 /// (Sealed Phylactery) or none does not count. A rule whose ability
 /// does not purge is refused.
 #[test]
@@ -277,7 +289,7 @@ fn target_purgeable_reads_the_rules_own_purge() {
     assert!(!check(&[me.clone(), enemy.clone()]), "nothing to take");
     enemy.auras = Auras::from_list(&[aura("sealed_phylactery")]).unwrap();
     assert!(!check(&[me.clone(), enemy.clone()]), "undispellable");
-    enemy.auras = Auras::from_list(&[aura("gravetide")]).unwrap();
+    enemy.auras = Auras::from_list(&[aura("wall_of_flesh")]).unwrap();
     assert!(check(&[me.clone(), enemy.clone()]));
     // Resolved from the file form; refused on an ability that purges
     // nothing.
@@ -335,14 +347,14 @@ fn target_not_immune_reads_the_rules_own_ability() {
         "Nature"
     );
     // Moves: an immunity to knockbacks and pulls refuses Broadside's
-    // knockback and Chain Haul's pull; one to roots and slows still
+    // knockback and Test Haul's pull; one to roots and slows still
     // lets Broadside's knockback through.
     enemy.auras = Auras::from_list(&[immune("test_hollow")]).unwrap();
     assert!(
         !check(&[me.clone(), enemy.clone()], "broadside"),
         "knockback"
     );
-    assert!(!check(&[me.clone(), enemy.clone()], "chain_haul"), "pull");
+    assert!(!check(&[me.clone(), enemy.clone()], "test_haul"), "pull");
     assert!(check(&[me.clone(), enemy.clone()], "numbroot_dart"));
     enemy.auras = Auras::from_list(&[immune("quicksilver_tonic")]).unwrap();
     assert!(check(&[me.clone(), enemy.clone()], "broadside"));
@@ -735,4 +747,37 @@ fn no_free_enemy_within_ignores_controlled_and_far_enemies() {
         wildkeeper(1_000, 0),
     ];
     assert!(check(&far));
+}
+
+/// `TargetAuraEnding` (ADR 0231) holds only in the last moments of the
+/// bot's own aura: the longest of them, and never without one.
+#[test]
+fn an_aura_ending_is_the_bots_own_and_the_longest() {
+    let slagburn = SpellId::named("slagburn");
+    let aura = |effect: u8, caster: usize, remaining_ticks: u32| Aura {
+        spell: slagburn,
+        effect,
+        caster,
+        remaining_ticks,
+        amount: 0,
+    };
+    let check = |auras: &[Aura]| {
+        let me = Combatant::of_class(Class::Sunwarden, Position { x: 0, z: 0 }, 0);
+        let mut enemy = Combatant::of_class(Class::Sunwarden, Position { x: 0, z: -2_000 }, 0);
+        enemy.auras = Auras::from_list(auras).unwrap();
+        holds(
+            &Condition::TargetAuraEnding {
+                spell: slagburn,
+                ticks: 90,
+            },
+            &view(&[me, enemy], Some(1)),
+            Some(slagburn),
+            Some(1),
+        )
+    };
+    assert!(!check(&[]), "none at all");
+    assert!(check(&[aura(0, 0, 90)]));
+    assert!(!check(&[aura(0, 0, 91)]));
+    assert!(!check(&[aura(0, 0, 60), aura(1, 0, 200)]), "the longest");
+    assert!(!check(&[aura(0, 1, 60)]), "another's");
 }

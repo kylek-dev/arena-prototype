@@ -48,7 +48,18 @@ export type Aura = {
   dispel?: DispelType | null;
   /** It lasts until broken (a bond, ADR 0113): no clock is shown. */
   untimed?: true;
+  /** The stage it stands at, from 1: each can have its own icon
+   * (`SpellMeta.levelIcons`). Absent for an aura without stages. */
+  level?: number;
+  /** What it has gathered (cuts toward its next stage, charges held).
+   * Absent for an aura that counts nothing. */
+  count?: number;
 };
+
+/** The highest stage and count an aura may carry: what its icon's corner
+ * can show. */
+export const MAX_AURA_LEVEL = 9;
+export const MAX_AURA_COUNT = 99;
 
 /** Most auras one unit carries (the rules' `MAX_AURAS`). */
 export const MAX_AURAS = 16;
@@ -165,6 +176,14 @@ export function losesControl(control: Control): boolean {
   return control === "stun" || control === "incapacitate" || control === "fear";
 }
 
+/** Absent, or a whole number within `min..=max`. */
+function optionalCount(value: unknown, min: number, max: number): boolean {
+  return (
+    value === undefined ||
+    (Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max)
+  );
+}
+
 function isControl(value: unknown): value is Control {
   return typeof value === "string" && (CONTROL_PRIORITY as readonly string[]).includes(value);
 }
@@ -189,7 +208,10 @@ export function isValidAura(value: unknown): value is Aura {
       : a.amount === undefined || a.amount === 0) &&
     (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32)) &&
     (a.dispel === undefined || a.dispel === null || DISPEL_TYPES.has(a.dispel)) &&
-    (a.untimed === undefined || (a.untimed === true && a.kind === "link")) &&
+    optionalCount(a.level, 1, MAX_AURA_LEVEL) &&
+    optionalCount(a.count, 0, MAX_AURA_COUNT) &&
+    (a.untimed === undefined ||
+      (a.untimed === true && (a.kind === "link" || a.kind === "modifier"))) &&
     // A buff is Magic or None (ADR 0105).
     (a.debuff || !a.dispel || a.dispel === "Magic" || a.dispel === "None")
   );
@@ -275,6 +297,96 @@ export function auraGroups(auras: readonly Aura[]): AuraGroup[] {
   return [...groups.values()];
 }
 
+/** The stage and count a spell's icon shows: its leading part's, else the
+ * first of its other parts that has them. */
+export function auraStage(
+  aura: Aura,
+  also: readonly Aura[] = [],
+): { level?: number; count?: number } {
+  const parts = [aura, ...also];
+  return {
+    level: parts.find((part) => part.level !== undefined)?.level,
+    count: parts.find((part) => part.count !== undefined)?.count,
+  };
+}
+
+/** The number in an icon's corner: what it has gathered, else its stage;
+ * none for an empty count. */
+export function stageNumber({ level, count }: { level?: number; count?: number }): number | null {
+  if (count !== undefined) return count > 0 ? count : null;
+  return level ?? null;
+}
+
+/** How near its end casting a spell again renews its auras, seconds: the
+ * spells whose data gives `renew` (ADR 0231). */
+const RENEW_SECONDS: ReadonlyMap<string, number> = new Map(
+  SPELL_ROWS.flatMap((row) => (row.renew ? [[row.id, row.renew.withinMs / 1000] as const] : [])),
+);
+/** What a renewal extends; never the crowd control of the same spell. */
+const RENEWED_KINDS: ReadonlySet<Aura["kind"]> = new Set([
+  "damageOverTime",
+  "healOverTime",
+  "movement",
+  "modifier",
+]);
+
+/** Whether casting an aura's spell again now would renew it. */
+export function inRenewWindow(
+  aura: Pick<Aura, "spell" | "kind" | "remainingTicks" | "untimed">,
+  tickRate = 30,
+): boolean {
+  const within = RENEW_SECONDS.get(aura.spell);
+  return (
+    within !== undefined &&
+    !aura.untimed &&
+    RENEWED_KINDS.has(aura.kind) &&
+    auraSeconds(aura, tickRate) <= within
+  );
+}
+
+/** Most icons over a nameplate. */
+export const MAX_PLATE_AURAS = 4;
+
+/** The spells that leave less healing received on their target. */
+const HEALING_REDUCTIONS: ReadonlySet<string> = new Set(
+  SPELL_ROWS.filter((row) =>
+    leaves(row.effects).some((effect) => effect.type === "HealingTaken" && effect.percent < 0),
+  ).map((row) => row.id),
+);
+
+/** How early an own effect stands over a nameplate: crowd control, then
+ * damage over time and less healing received (an ally's healing over time),
+ * then the rest. */
+function plateRank({ aura, also }: AuraGroup): number {
+  const parts = [aura, ...also];
+  if (aura.control) return severity(aura);
+  const kept = parts.some(
+    (part) =>
+      part.kind === "damageOverTime" ||
+      part.kind === "healOverTime" ||
+      (part.kind === "modifier" && part.debuff && HEALING_REDUCTIONS.has(part.spell)),
+  );
+  return CONTROL_PRIORITY.length + (kept ? 0 : 1);
+}
+
+const NO_GROUPS: readonly AuraGroup[] = [];
+
+/** What the player's own effects show over a unit's nameplate, one icon a
+ * spell: debuffs on an enemy, buffs on an ally, the most useful first and
+ * otherwise as they landed, so icons keep their places as time runs. */
+export function plateAuras(
+  auras: readonly Aura[] | undefined,
+  friendly: boolean,
+): readonly AuraGroup[] {
+  const own = auras?.filter((aura) => aura.caster === "Player" && aura.debuff !== friendly);
+  if (!own?.length) return NO_GROUPS;
+  return auraGroups(own)
+    .map((group, index) => ({ group, index, rank: plateRank(group) }))
+    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .slice(0, MAX_PLATE_AURAS)
+    .map(({ group }) => group);
+}
+
 /** The crowd control to highlight on a unit's portrait and in the alert:
  * the most severe, and of those the one with the longest left. */
 export function priorityControl(auras: readonly Aura[] | undefined): Aura | null {
@@ -328,8 +440,8 @@ export function auraKey(aura: Pick<Aura, "spell" | "caster" | "kind">): string {
 }
 
 /** Whether `b` holds other auras than `a`, one was refreshed (its time
- * went up) or a shield holds another amount (ADR 0103); time running down
- * alone is no difference. */
+ * went up), a shield holds another amount (ADR 0103) or one's stage or
+ * count changed; time running down alone is no difference. */
 export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] | undefined) {
   const left = a ?? [];
   const right = b ?? [];
@@ -339,7 +451,9 @@ export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] |
       (aura, index) =>
         auraKey(aura) !== auraKey(right[index]) ||
         right[index].remainingTicks > aura.remainingTicks ||
-        (right[index].amount ?? 0) !== (aura.amount ?? 0),
+        (right[index].amount ?? 0) !== (aura.amount ?? 0) ||
+        right[index].level !== aura.level ||
+        right[index].count !== aura.count,
     )
   );
 }

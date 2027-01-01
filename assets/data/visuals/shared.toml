@@ -75,7 +75,10 @@
 #               or "outline": no fill in any phase, the telegraph's and
 #               warning's ring as ever (the danger still reads), and the
 #               zone's ring a thin, soft line of the side's colour, so the
-#               look's own pool fills the circle.
+#               look's own pool fills the circle. Or "tint", for every
+#               class as it is reworked (the user, 2027-01-01): no ring at
+#               all, a slight red on the floor under an enemy's area and
+#               nothing under an ally's; the look must show the area's reach.
 #   tether      the line between a link's bearer and its caster (ADR
 #               0113): "line" (the default: the thin teal or ember
 #               placeholder), "hidden" (none: the look's aura shows the
@@ -89,6 +92,16 @@
 #   covers      the look of an aura the same cast lays beside its own and
 #               this one already tells (Hollow Rend: Gloomscar): that one
 #               is drawn neither landing with it nor while both last.
+#   brings      a body its aura brings along: the kind of one of `units`
+#               with a `model` ("test_ghoul"). It climbs out beside the
+#               aura's bearer with that unit's `rise`, keeps within reach,
+#               wears its `body` and strikes with each blow of the aura,
+#               which then draws this look's `impact` (`periodic` its size on
+#               a pulse). No unit: nothing of it can be picked or run into
+#               (unit_body/brought.rs).
+#   without     the look whoever could bear this aura wears while it does
+#               not: the other of two stances. Its `aura` and `skin` only.
+#               Both stances show on every one of the class, in the hub too.
 #
 # Never drawn for what the viewer must not see (ADR 0109, 0112): a unit
 # hidden in stealth has no cast glow, auras or trail, a projectile needs
@@ -205,7 +218,9 @@ layers = ["noise", "glow", "spark", "ember", "smoke", "wisp", "crack",
   # Stone, steel and torn matter (scripts/vfx/render_told.py).
   "rubble", "stones", "crater", "wound", "pour", "gobs", "cleft", "scar",
   "verdict", "word", "crossed", "reel", "drag",
-  "coal-ring"]
+  "coal-ring",
+  # Pictures in their own colors (scripts/vfx/make_emblems.py).
+  "emblem-eye", "emblem-shield"]
 shapes = "vfx/shapes.glb"
 # Flipbook sheets (ADR 0132): `grid` x `grid` cells of simulated fire,
 # smoke and broken glass (scripts/vfx/make_flipbooks.py).
@@ -449,6 +464,11 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               `paint = "nacre"` makes `valves` mother-of-pearl: `color`
 #               turning to a dull `hot` with the light, `dissolve` breaks
 #               it up.
+#               `paint = "picture"` draws a `solid` mesh in the colors of
+#               its sprite, a layer that is a picture (`emblem-eye`,
+#               `emblem-shield`; its alpha is what glows by itself):
+#               `color` tints it ("white": not at all), `hot` is the shine
+#               on what stands out.
 #               "light": a point light. `size` its range in metres,
 #               `brightness` 1 about two thirds of the sun at 4 m. Put it
 #               off the body (`offset`): from inside one it lights only the
@@ -493,6 +513,10 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               it is drawn before: a glow round a ball takes one below 0.
 #   sheer       a mesh of thin sheets fades where one is seen from its
 #               edge, so its smoke never ends in a hard line
+#   mesh        "emblem_eye" and "emblem_shield" (reliefs 1 m wide, with the
+#               front on both sides), "candle", "candle_wax" and "flame".
+#   at          "candle" and "wick", in `aura.emit` and `aura_end` of a look
+#               with `candles`: the foot and the burning end of each.
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`
@@ -500,6 +524,15 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               rim in `hot`. `bend` names the layer whose slope bends it
 #               ("glass"; the noise unless given), sized by `noise_scale`.
 #               A faint added sprite on WebGL2.
+#
+# A look may also have
+#   off         the look whose `impact` shows when casting the spell again
+#               takes its stance off (Coldstare: "boneplate"); not at a
+#               death or a round's start
+#   candles     `{ left, right, stub }`, standing on what the bearer wears
+#               on its shoulders while the aura lasts. Each is `[out,
+#               forward, tall, thick]` in meters from the shoulder. They
+#               burn down to `stub` (of 1) by the time the aura has left.
 #
 # and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
 # its `cast` a `shake`. An `impact` may draw `more` (ADR 0219): `{ when,

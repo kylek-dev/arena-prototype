@@ -19,7 +19,7 @@
 //! Presentation only.
 use bevy::{asset::AssetEventSystems, prelude::*, shader::Source};
 
-use crate::appearance::FighterBody;
+use crate::{appearance::FighterBody, unit_body::brought::Brought};
 
 /// The lighting pass of characters' materials; Bevy's own is 1.
 const PASS: u8 = 2;
@@ -112,13 +112,14 @@ fn teach(
 }
 
 /// Marks what fighters wear, once per material, and follows the page.
+#[allow(clippy::type_complexity)]
 fn wear(
     light: Res<CharacterLight>,
     mut materials: ResMut<Assets<StandardMaterial>>,
     worn: Query<(Entity, &MeshMaterial3d<StandardMaterial>)>,
     changed: Query<Entity, Changed<MeshMaterial3d<StandardMaterial>>>,
     parents: Query<&ChildOf>,
-    bodies: Query<(), With<FighterBody>>,
+    bodies: Query<(), Or<(With<FighterBody>, With<Brought>)>>,
 ) {
     let packed = light.packed();
     let mut mark = |entity: Entity| {

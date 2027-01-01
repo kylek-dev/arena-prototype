@@ -4,7 +4,7 @@ use arena_sim::spells::SpellId;
 use bevy::prelude::*;
 
 use crate::controls::Input;
-use crate::controls::ground_aim::update_aim;
+use crate::controls::ground_aim::{turn_wall, update_aim};
 use crate::network::receive::Net;
 use crate::practice::feedback::{INVALID_POINT_FEEDBACK, NO_POINT_FEEDBACK};
 use crate::practice::{Practice, simulate};
@@ -38,7 +38,7 @@ fn ground_aiming_takes_the_key_the_click_and_escape() {
         ..default()
     };
     update_aim(&mut practice, &mut click, floor, hover);
-    assert_eq!(practice.cast_at, Some((blast, point)));
+    assert_eq!(practice.cast_at, Some((blast, point, 0)));
     assert_eq!(practice.aim.spell(), None);
     assert_eq!(click.click, None, "the click is taken");
     // The same key twice casts at the cursor.
@@ -50,7 +50,7 @@ fn ground_aiming_takes_the_key_the_click_and_escape() {
         };
         update_aim(&mut practice, &mut input, floor, hover);
     }
-    assert_eq!(practice.cast_at, Some((blast, point)));
+    assert_eq!(practice.cast_at, Some((blast, point, 0)));
     assert_eq!(practice.aim.spell(), None);
     // A right click or Escape ends aiming and does nothing else.
     for cancel in [
@@ -141,7 +141,7 @@ fn an_escape_sent_while_the_page_saw_the_aim_spares_the_cast_just_confirmed() {
         let mut press = press;
         update_aim(&mut practice, &mut press, floor, Some(Vec2::ZERO));
     }
-    assert_eq!(practice.cast_at, Some((blast, point)));
+    assert_eq!(practice.cast_at, Some((blast, point, 0)));
     // The page's Escape, sent while it still saw the aim, arrives next
     // frame: swallowed. One more frame on, Escape stops casts again.
     for swallowed in [true, false] {
@@ -248,7 +248,7 @@ fn ground_aiming_needs_the_floor_and_colours_the_placement() {
         ..default()
     };
     update_aim(&mut practice, &mut quick, |_| Some(near), Some(Vec2::ZERO));
-    assert_eq!(practice.cast_at, Some((blast, near)));
+    assert_eq!(practice.cast_at, Some((blast, near, 0)));
     assert_eq!(practice.aim.spell(), None);
     // A class without the spell stops aiming it.
     let mut practice = ground_practice();
@@ -288,6 +288,7 @@ fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
             x: player.x,
             z: player.z + 100_000,
         },
+        0,
     ));
     app.world_mut().run_schedule(FixedUpdate);
     assert_eq!(app.world().resource::<Practice>().feedback, "Out of range");
@@ -304,7 +305,7 @@ fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
             .layout()
             .walkable(wall)
     );
-    app.world_mut().resource_mut::<Practice>().cast_at = Some((blast, wall));
+    app.world_mut().resource_mut::<Practice>().cast_at = Some((blast, wall, 0));
     let distance = player.distance_squared(wall);
     assert!(
         distance <= i64::from(blast.spell().range).pow(2),
@@ -322,6 +323,7 @@ fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
             x: player.x,
             z: player.z + 2_000,
         },
+        0,
     ));
     for _ in 0..40 {
         app.world_mut().run_schedule(FixedUpdate);
@@ -348,4 +350,61 @@ fn a_ground_cast_resolves_in_practice_and_its_refusals_are_named() {
         json,
         r#","aiming":{"spell":"test_ground_blast","placeable":true}"#
     );
+}
+
+/// The wheel turns an aimed wall and does not zoom (ADR 0232); for any other
+/// aim, and with none, it zooms as ever.
+#[test]
+fn the_wheel_turns_an_aimed_wall_and_otherwise_zooms() {
+    let wall = SpellId::named("test_wall");
+    let player = ground_practice().arena.fighters()[0].position;
+    let point = Position {
+        x: player.x,
+        z: player.z + 2_000,
+    };
+    let floor = |_: Vec2| Some(point);
+    let hover = Some(Vec2::new(10.0, 20.0));
+    let press = |spell, quick| Input {
+        cast: Some(spell),
+        ground_at_cursor: quick,
+        ..default()
+    };
+    let wheel = || Input {
+        zoom: -200.0,
+        wheel_notches: 2,
+        ..default()
+    };
+    for aimed in [None, Some(SpellId::named("test_ground_blast"))] {
+        let mut practice = ground_practice();
+        if let Some(spell) = aimed {
+            update_aim(&mut practice, &mut press(spell, false), floor, hover);
+        }
+        let mut input = wheel();
+        turn_wall(&mut practice, &mut input);
+        assert_eq!(input.zoom, -200.0, "{aimed:?}");
+    }
+    let mut practice = ground_practice();
+    update_aim(&mut practice, &mut press(wall, false), floor, hover);
+    let mut input = wheel();
+    turn_wall(&mut practice, &mut input);
+    assert_eq!(input.zoom, 0.0);
+    // The same key casts it as turned, two notches: 30 degrees.
+    update_aim(&mut practice, &mut press(wall, false), floor, hover);
+    let turn = 65_536 / 12;
+    assert_eq!(practice.cast_at, Some((wall, point, turn as u16)));
+    // The next wheel zooms again, and the next aim is not turned.
+    let mut input = wheel();
+    turn_wall(&mut practice, &mut input);
+    assert_eq!(input.zoom, -200.0);
+    update_aim(&mut practice, &mut press(wall, false), floor, hover);
+    let mut click = Input {
+        click: Some(Vec2::ZERO),
+        ..default()
+    };
+    update_aim(&mut practice, &mut click, floor, hover);
+    assert_eq!(practice.cast_at, Some((wall, point, 0)));
+    // Cast at the cursor at once: across the aim.
+    let mut practice = ground_practice();
+    update_aim(&mut practice, &mut press(wall, true), floor, hover);
+    assert_eq!(practice.cast_at, Some((wall, point, 0)));
 }

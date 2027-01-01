@@ -91,20 +91,6 @@ impl Pillar {
         ]
     }
 
-    fn edges(self) -> impl Iterator<Item = (Position, Position)> {
-        let corners = self.corners();
-        (0..6).map(move |i| (corners[i], corners[(i + 1) % 6]))
-    }
-
-    /// Inside the hexagon or on its outline.
-    fn inside(self, p: Position) -> bool {
-        self.edges().all(|(a, b)| {
-            let cross = i64::from(b.x - a.x) * i64::from(p.z - a.z)
-                - i64::from(b.z - a.z) * i64::from(p.x - a.x);
-            cross >= 0
-        })
-    }
-
     /// Whether `point` is within `padding` of the hexagon (or inside it).
     pub fn contains(self, point: Position, padding: i32) -> bool {
         if self.half_x >= 0 && self.half_z >= 0 {
@@ -115,62 +101,156 @@ impl Pillar {
                 return false;
             }
         }
-        if self.inside(point) {
-            return true;
-        }
-        let limit = i128::from(padding).pow(2);
-        self.edges().any(|(a, b)| {
-            // Exact squared distance to the segment, compared without division.
-            let (abx, abz) = (i128::from(b.x - a.x), i128::from(b.z - a.z));
-            let (apx, apz) = (i128::from(point.x - a.x), i128::from(point.z - a.z));
-            let along = apx * abx + apz * abz;
-            let length = abx * abx + abz * abz;
-            if along <= 0 || length == 0 {
-                apx * apx + apz * apz <= limit
-            } else if along >= length {
-                let (bpx, bpz) = (i128::from(point.x - b.x), i128::from(point.z - b.z));
-                bpx * bpx + bpz * bpz <= limit
-            } else {
-                let cross = abx * apz - abz * apx;
-                cross * cross <= limit * length
-            }
-        })
+        outline_near(&self.corners(), point, padding)
     }
 
-    /// Moves `point` straight out to just beyond `padding` from the nearest
-    /// part of the outline: off a face along its normal, around a corner
-    /// radially. A body pressed into a face therefore keeps the part of its
-    /// step that runs along the face, and rounds corners smoothly.
+    /// Moves `point` straight out to just beyond `padding` from it
+    /// ([`outline_push_out`]).
     pub(crate) fn push_out(self, point: Position, padding: i32) -> Position {
-        let Some((nearest, (a, b))) = self
-            .edges()
-            .map(|(a, b)| (closest_on_segment(point, a, b), (a, b)))
-            .min_by_key(|(c, _)| c.distance_squared(point))
-        else {
-            return point;
-        };
-        let away = if self.inside(point) || nearest == point {
-            // From inside, leave through the nearest face.
-            Position {
-                x: b.z - a.z,
-                z: a.x - b.x,
-            }
-        } else {
-            Position {
-                x: point.x - nearest.x,
-                z: point.z - nearest.z,
-            }
-        };
-        let length = (i64::from(away.x).pow(2) + i64::from(away.z).pow(2))
-            .isqrt()
-            .max(1);
-        // A few extra millimetres absorb rounding here and when `slide`
-        // trims the step back to its requested length, so the result is clear.
-        let reach = i64::from(padding) + 4;
-        Position {
-            x: nearest.x + (i64::from(away.x) * reach / length) as i32,
-            z: nearest.z + (i64::from(away.z) * reach / length) as i32,
+        outline_push_out(&self.corners(), point, padding)
+    }
+}
+
+/// A wall raised in a fight (ADR 0232) as the map's rules read it while it
+/// stands: a thin box at any angle. Bodies and sight meet it by the same
+/// code as a [`Pillar`]; what it stops is its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Barrier {
+    /// In the order of [`Pillar::corners`].
+    pub corners: [Position; 4],
+    /// The actor that raised it.
+    pub owner: usize,
+    pub blocks_walking: bool,
+    pub blocks_sight: bool,
+}
+impl Barrier {
+    /// The smallest and largest corner coordinates.
+    fn bounds(&self) -> Rect {
+        let [a, b, c, d] = self.corners;
+        Rect {
+            min: Position {
+                x: a.x.min(b.x).min(c.x).min(d.x),
+                z: a.z.min(b.z).min(c.z).min(d.z),
+            },
+            max: Position {
+                x: a.x.max(b.x).max(c.x).max(d.x),
+                z: a.z.max(b.z).max(c.z).max(d.z),
+            },
         }
+    }
+
+    /// Whether `point` is within `padding` of it, or inside it.
+    pub fn contains(&self, point: Position, padding: i32) -> bool {
+        self.bounds().shrunk(-padding).contains(point)
+            && outline_near(&self.corners, point, padding)
+    }
+
+    /// Whether it stops a body centred at `point`, at any height.
+    fn stops(&self, point: Position) -> bool {
+        self.blocks_walking && self.contains(point, BODY_RADIUS)
+    }
+
+    /// Whether it hides `end` from `start`. A point inside it (a pool's
+    /// middle, an anchor it rose over: never a body) sees out both ways.
+    pub fn hides(&self, start: Position, end: Position) -> bool {
+        self.blocks_sight
+            && self.crosses(start, end)
+            && !outline_inside(&self.corners, start)
+            && !outline_inside(&self.corners, end)
+    }
+
+    fn crosses(&self, start: Position, end: Position) -> bool {
+        let box_ = self.bounds();
+        start.x.min(end.x) <= box_.max.x
+            && start.x.max(end.x) >= box_.min.x
+            && start.z.min(end.z) <= box_.max.z
+            && start.z.max(end.z) >= box_.min.z
+            && outline_edges(&self.corners).any(|(a, b)| segments_intersect(start, end, a, b))
+    }
+
+    /// How far it is from `point`, squared; 0 inside it.
+    pub fn distance_squared(&self, point: Position) -> i64 {
+        if outline_inside(&self.corners, point) {
+            return 0;
+        }
+        outline_edges(&self.corners)
+            .map(|(a, b)| closest_on_segment(point, a, b).distance_squared(point))
+            .min()
+            .unwrap_or(0)
+    }
+}
+
+/// The edges of a convex outline given by its corners in the order of
+/// [`Pillar::corners`].
+fn outline_edges(corners: &[Position]) -> impl Iterator<Item = (Position, Position)> + '_ {
+    (0..corners.len()).map(move |i| (corners[i], corners[(i + 1) % corners.len()]))
+}
+
+/// Inside the outline or on it.
+fn outline_inside(corners: &[Position], p: Position) -> bool {
+    outline_edges(corners).all(|(a, b)| {
+        let cross = i64::from(b.x - a.x) * i64::from(p.z - a.z)
+            - i64::from(b.z - a.z) * i64::from(p.x - a.x);
+        cross >= 0
+    })
+}
+
+/// Whether `point` is within `padding` of the outline (or inside it).
+fn outline_near(corners: &[Position], point: Position, padding: i32) -> bool {
+    if outline_inside(corners, point) {
+        return true;
+    }
+    let limit = i128::from(padding).pow(2);
+    outline_edges(corners).any(|(a, b)| {
+        // Exact squared distance to the segment, compared without division.
+        let (abx, abz) = (i128::from(b.x - a.x), i128::from(b.z - a.z));
+        let (apx, apz) = (i128::from(point.x - a.x), i128::from(point.z - a.z));
+        let along = apx * abx + apz * abz;
+        let length = abx * abx + abz * abz;
+        if along <= 0 || length == 0 {
+            apx * apx + apz * apz <= limit
+        } else if along >= length {
+            let (bpx, bpz) = (i128::from(point.x - b.x), i128::from(point.z - b.z));
+            bpx * bpx + bpz * bpz <= limit
+        } else {
+            let cross = abx * apz - abz * apx;
+            cross * cross <= limit * length
+        }
+    })
+}
+
+/// Moves `point` straight out to just beyond `padding` from the nearest
+/// part of the outline: off a face along its normal, around a corner
+/// radially. A body pressed into a face therefore keeps the part of its
+/// step that runs along the face, and rounds corners smoothly.
+fn outline_push_out(corners: &[Position], point: Position, padding: i32) -> Position {
+    let Some((nearest, (a, b))) = outline_edges(corners)
+        .map(|(a, b)| (closest_on_segment(point, a, b), (a, b)))
+        .min_by_key(|(c, _)| c.distance_squared(point))
+    else {
+        return point;
+    };
+    let away = if outline_inside(corners, point) || nearest == point {
+        // From inside, leave through the nearest face.
+        Position {
+            x: b.z - a.z,
+            z: a.x - b.x,
+        }
+    } else {
+        Position {
+            x: point.x - nearest.x,
+            z: point.z - nearest.z,
+        }
+    };
+    let length = (i64::from(away.x).pow(2) + i64::from(away.z).pow(2))
+        .isqrt()
+        .max(1);
+    // A few extra millimetres absorb rounding here and when `slide`
+    // trims the step back to its requested length, so the result is clear.
+    let reach = i64::from(padding) + 4;
+    Position {
+        x: nearest.x + (i64::from(away.x) * reach / length) as i32,
+        z: nearest.z + (i64::from(away.z) * reach / length) as i32,
     }
 }
 
@@ -217,6 +297,9 @@ pub struct Layout {
     /// round, so bodies slide smoothly along their curve. Arena maps have
     /// none.
     pub rounds: Vec<Round>,
+    /// The walls standing now that a fight raised (ADR 0232): no part of a
+    /// map. The arena keeps them in step with its own ([`crate::walls`]).
+    pub risen: Vec<Barrier>,
 }
 
 /// A round obstacle and how high it stands: a disc, or a ring around a hole.
@@ -594,7 +677,119 @@ impl Layout {
         self.regions_iter().any(|region| region.contains(p)) && !self.blocked(p, feet)
     }
 
+    /// Whether `self` and `other` are the same map, whatever walls a fight
+    /// has raised on either.
+    pub fn same_map(&self, other: &Self) -> bool {
+        let Self {
+            half_x,
+            half_z,
+            pillars,
+            rooms,
+            areas,
+            blocks,
+            rounds,
+            risen: _,
+        } = self;
+        *half_x == other.half_x
+            && *half_z == other.half_z
+            && *pillars == other.pillars
+            && *rooms == other.rooms
+            && *areas == other.areas
+            && *blocks == other.blocks
+            && *rounds == other.rounds
+    }
+
+    /// [`Self::walkable_at`] by the map alone, whatever walls stand on it
+    /// (ADR 0232).
+    pub fn open_floor(&self, p: Position, feet: i32) -> bool {
+        self.regions_iter().any(|region| region.contains(p)) && !self.in_obstacle(p, feet)
+    }
+
+    /// The map as anything within `area` meets it, with `walls` standing on
+    /// it: whatever is too far off to matter to a body there is left out, so
+    /// many looks at one place do not each read a whole town.
+    pub(crate) fn near(&self, area: Rect, walls: &[Barrier]) -> Self {
+        let meets = |other: Rect, margin: i32| {
+            let other = other.shrunk(-margin);
+            area.min.x <= other.max.x
+                && area.max.x >= other.min.x
+                && area.min.z <= other.max.z
+                && area.max.z >= other.min.z
+        };
+        let around = |center: Position, half_x: i32, half_z: i32| Rect {
+            min: Position {
+                x: center.x - half_x,
+                z: center.z - half_z,
+            },
+            max: Position {
+                x: center.x + half_x,
+                z: center.z + half_z,
+            },
+        };
+        fn kept<T: Clone>(all: &[T], keep: impl Fn(&T) -> bool) -> Vec<T> {
+            all.iter().filter(|one| keep(one)).cloned().collect()
+        }
+        Self {
+            half_x: self.half_x,
+            half_z: self.half_z,
+            pillars: kept(&self.pillars, |pillar| {
+                meets(
+                    around(pillar.center, pillar.half_x, pillar.half_z),
+                    BODY_RADIUS,
+                )
+            }),
+            rooms: kept(&self.rooms, |room| {
+                meets(self.room_rect(room), ROOM_OVERLAP + BODY_RADIUS)
+            }),
+            areas: kept(&self.areas, |area| meets(*area, 0)),
+            blocks: kept(&self.blocks, |block| meets(block.rect, BODY_RADIUS)),
+            rounds: kept(&self.rounds, |round| {
+                meets(
+                    around(round.center, round.radius, round.radius),
+                    BODY_RADIUS,
+                )
+            }),
+            risen: kept(walls, |wall| meets(wall.bounds(), BODY_RADIUS)),
+        }
+    }
+
+    /// The smallest rectangle around every part of the floor.
+    pub fn floor_bounds(&self) -> Rect {
+        self.regions_iter().fold(
+            Rect {
+                min: Position { x: 0, z: 0 },
+                max: Position { x: 0, z: 0 },
+            },
+            |all, part| Rect {
+                min: Position {
+                    x: all.min.x.min(part.min.x),
+                    z: all.min.z.min(part.min.z),
+                },
+                max: Position {
+                    x: all.max.x.max(part.max.x),
+                    z: all.max.z.max(part.max.z),
+                },
+            },
+        )
+    }
+
+    /// Whether the point `p` lies on the map's floor and in none of its
+    /// obstacles: where a raised wall may run (ADR 0232). No body's width
+    /// is kept.
+    pub fn bare_floor(&self, p: Position) -> bool {
+        self.regions_iter()
+            .any(|region| region.shrunk(-BODY_RADIUS).contains(p))
+            && !self.pillars.iter().any(|pillar| pillar.contains(p, 0))
+            && !self.blocks.iter().any(|block| block.rect.contains(p))
+            && !self.rounds.iter().any(|round| round.near(p, 0))
+    }
+
     fn blocked(&self, p: Position, feet: i32) -> bool {
+        self.in_obstacle(p, feet) || self.risen.iter().any(|wall| wall.stops(p))
+    }
+
+    /// Whether one of the map's own obstacles is in a body's way at `p`.
+    fn in_obstacle(&self, p: Position, feet: i32) -> bool {
         self.pillars
             .iter()
             .any(|pillar| pillar.contains(p, BODY_RADIUS))
@@ -612,6 +807,7 @@ impl Layout {
                 .pillars
                 .iter()
                 .any(|pillar| pillar.contains(to, BODY_RADIUS))
+            && !self.risen.iter().any(|wall| wall.stops(to))
             && self.blocks.iter().all(|block| {
                 let gap = |at: Position| at.distance_squared(block.rect.nearest(at));
                 !block.stops(to, feet) || (block.stops(p, feet) && gap(to) >= gap(p))
@@ -694,6 +890,11 @@ impl Layout {
         for round in &self.rounds {
             if round.stops(target, feet) {
                 target = round.push_out(target, BODY_RADIUS);
+            }
+        }
+        for wall in &self.risen {
+            if wall.stops(target) {
+                target = outline_push_out(&wall.corners, target, BODY_RADIUS);
             }
         }
         target
@@ -905,8 +1106,29 @@ impl Layout {
         false
     }
 
-    /// Pillars and walls block sight; segments touching an edge are blocked too.
+    /// Pillars and walls block sight, the map's and those a fight raised
+    /// (ADR 0232); segments touching an edge are blocked too.
     pub fn line_of_sight(&self, start: Position, end: Position) -> bool {
+        self.line_of_sight_past(start, end, |_| false)
+    }
+
+    /// [`Self::line_of_sight`] as if the raised walls `gone` names were not
+    /// there.
+    pub fn line_of_sight_past(
+        &self,
+        start: Position,
+        end: Position,
+        gone: impl Fn(&Barrier) -> bool,
+    ) -> bool {
+        !self
+            .risen
+            .iter()
+            .any(|wall| wall.hides(start, end) && !gone(wall))
+            && self.map_sight(start, end)
+    }
+
+    /// Line of sight by the map alone.
+    fn map_sight(&self, start: Position, end: Position) -> bool {
         let (seg_min_x, seg_max_x) = (start.x.min(end.x), start.x.max(end.x));
         let (seg_min_z, seg_max_z) = (start.z.min(end.z), start.z.max(end.z));
         if self.hits_wall(start, end, seg_min_x, seg_max_x, seg_min_z, seg_max_z) {
@@ -925,9 +1147,7 @@ impl Layout {
             if pillar.contains(start, 0) || pillar.contains(end, 0) {
                 return true;
             }
-            pillar
-                .edges()
-                .any(|(a, b)| segments_intersect(start, end, a, b))
+            outline_edges(&pillar.corners()).any(|(a, b)| segments_intersect(start, end, a, b))
         })
     }
 
@@ -1204,6 +1424,7 @@ pub(crate) fn fixture() -> Layout {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     }
 }
 
@@ -1335,12 +1556,11 @@ mod tests {
                 return false;
             }
             !layout.pillars.iter().any(|pillar| {
-                if pillar.inside(start) || pillar.inside(end) {
+                let corners = pillar.corners();
+                if outline_inside(&corners, start) || outline_inside(&corners, end) {
                     return true;
                 }
-                pillar
-                    .edges()
-                    .any(|(a, b)| segments_intersect(start, end, a, b))
+                outline_edges(&corners).any(|(a, b)| segments_intersect(start, end, a, b))
             })
         };
         let mut two_on_south = fixture();

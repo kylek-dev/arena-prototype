@@ -45,6 +45,10 @@ pub enum Condition {
         spell: SpellId,
         own: bool,
     },
+    TargetAuraEnding {
+        spell: SpellId,
+        ticks: u32,
+    },
     TargetControlled(Control),
     TargetLostControl,
     TargetFree,
@@ -535,6 +539,10 @@ fn resolve_condition(
         ConditionData::TargetLacksAura { ability, own } => Condition::TargetLacksAura {
             spell: known(ability, at, "ability", errors)?,
             own: *own,
+        },
+        ConditionData::TargetAuraEnding { ability, within_ms } => Condition::TargetAuraEnding {
+            spell: known(ability, at, "ability", errors)?,
+            ticks: wait(*within_ms, errors),
         },
         ConditionData::TargetControlled { control } => Condition::TargetControlled(*control),
         ConditionData::TargetLostControl => Condition::TargetLostControl,

@@ -17,8 +17,8 @@ use crate::practice::Practice;
 use crate::publish::spells::{SpellsJson, attack_status};
 use crate::publish::units::{
     lockout_school_json, primary_resource, primary_resource_max, resource_kinds_json,
-    write_active_cast_json, write_auras_json, write_buffered_cast_json, write_cast_target_json,
-    write_dr_json, write_resources_json, write_summons_json,
+    write_active_cast_json, write_buffered_cast_json, write_cast_target_json, write_dr_json,
+    write_fighter_auras_json, write_resources_json, write_summons_json,
 };
 use crate::targeting::{unit_tag_str, unit_tags};
 use crate::{
@@ -206,12 +206,12 @@ pub(crate) fn publish(
         );
         write_resources_json(&mut json, fighter);
         json.push_str(r#","cast":"#);
-        write_active_cast_json(&mut json, fighter.active_cast);
+        write_active_cast_json(&mut json, fighter);
         write_cast_target_json(&mut json, fighter.active_cast);
         json.push_str(r#","dr":"#);
         write_dr_json(&mut json, &fighter.diminishing, rate);
         json.push_str(r#","auras":"#);
-        write_auras_json(&mut json, &fighter.auras, &tags);
+        write_fighter_auras_json(&mut json, fighter, actor, &tags);
         let _ = write!(
             json,
             r#","inCombat":{}"#,
@@ -267,9 +267,9 @@ pub(crate) fn publish(
     write_player_head_json(&mut json, &practice.arena, practice.frames);
     write_resources_json(&mut json, player);
     json.push_str(r#","cast":"#);
-    write_active_cast_json(&mut json, player.active_cast);
+    write_active_cast_json(&mut json, player);
     json.push_str(r#","auras":"#);
-    write_auras_json(&mut json, &player.auras, &tags);
+    write_fighter_auras_json(&mut json, player, 0, &tags);
     json.push_str(r#","buffered":"#);
     write_buffered_cast_json(&mut json, player.buffered_cast);
     let _ = write!(
@@ -287,9 +287,9 @@ pub(crate) fn publish(
     );
     write_resources_json(&mut json, target);
     json.push_str(r#","cast":"#);
-    write_active_cast_json(&mut json, target.active_cast);
+    write_active_cast_json(&mut json, target);
     json.push_str(r#","auras":"#);
-    write_auras_json(&mut json, &target.auras, &tags);
+    write_fighter_auras_json(&mut json, target, 1, &tags);
     let _ = write!(
         json,
         r#","screenX":{},"screenY":{}}},"selected":{},"selectedPlayer":{},"hoveredUnit":"#,

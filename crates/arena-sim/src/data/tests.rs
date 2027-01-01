@@ -17,6 +17,7 @@ mod load;
 mod necromancer;
 mod nightblade;
 mod plaguedoctor;
+mod redesign;
 mod riftcaller;
 mod rules;
 mod sunwarden;

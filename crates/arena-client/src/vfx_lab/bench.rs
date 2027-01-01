@@ -119,9 +119,8 @@ const SCENES: [Scene; 14] = [
     },
     Scene {
         worn: FIGHTERS,
-        skin: "rescue_chain",
-        effect: 1,
-        ..scene("six rescue chains", 0, 0)
+        skin: "long_shadow",
+        ..scene("six long shadows", 0, 0)
     },
     Scene {
         worn: FIGHTERS,
@@ -445,7 +444,7 @@ fn seat(practice: &mut Practice, orbit: &mut Orbit, map: &arena_map::MapFile, un
         fighter.motion = None;
     }
     // Their own lifetime outlasts the scene.
-    let raised = super::horde::raise(&fighters, Class::Necromancer, units);
+    let raised = super::horde::raise(&fighters, Class::TestMelee, units);
     fighters.extend(raised.into_iter().map(|mut one| {
         if let Some(unit) = one.unit.as_mut() {
             unit.expires = unit.born + u64::from(unit.kind.unit().lifetime_ticks);

@@ -1,5 +1,7 @@
 # UI review: Sunwarden
 
+2027-01-01: **built, pending the user's look:** the fourteen spells of the redesign ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). Not yet seen in a browser. To look at: the Heat bar's mark at 80, the words of the tooltips and the class guide, and the borrowed looks, sounds and icons: Thrown Hammer (Scour's flame, Kiln Flash's icon), Long Shadow (Hobbling Chain's), Unshackle (Kindled Stride's), Sun Tithe (its passive's), Heat (Ember Mend's icon) and Tempering (Tempered Hide's icon).
+
 2026-12-29: **Accepted 2026-12-29:** the user said of all four classes together on the local site "everything else is good", "merge it all"; what was not looked at one by one is listed below. The approved effects made again so that nothing turns with the camera ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)): what they tell, their timing, colors and sounds are the same. Seen by an agent in films of the game's native renderer with the camera going all the way round, not in a browser. To look at:
 
 - **Burnt into the body:** Anvil Blow leaves the hammer's face, Searbrand a sun with rays, Crucible Blow a soft place that sags in runs, Slagburn clots of slag all round under its lumps. Each is on the side the blow came from (Slagburn's all round), bends with the body and lies on armor too (seen on both human bodies, bare and in the Gladiator's and the Sunwarden's sets, and on her in the Nightblade's). From behind you do not see it. The sleeves get soot from Slagburn, no fire, as bare arms do.

@@ -304,6 +304,7 @@ fn cast_buffer_holds_a_press_until_the_gcd_ends() {
         spell: SpellId::named("rift_bolt"),
         target: Some(1),
         point: None,
+        turn: 0,
     });
     let mut arena = close_quarters(1, 5_000);
     arena.advance(&[press(SpellId::named("pulse"), 0)]);
@@ -362,6 +363,7 @@ fn cast_buffer_holds_a_press_until_the_gcd_ends() {
             spell: SpellId::named("mend"),
             target: Some(0),
             point: None,
+            turn: 0,
         })
     );
 

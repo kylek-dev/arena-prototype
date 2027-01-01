@@ -1,14 +1,20 @@
 import type { Snapshot } from "../bridge/snapshot";
 import type { AbilityId } from "../domain/action-bars/model";
 import { engineStatus, spellCooldown } from "../domain/abilities/catalog";
+import { missingResource } from "../domain/abilities/missing-resource";
 import { createStore } from "../state/store";
+
+const NO_RESOURCE = "Not enough resource";
 
 export const castError = createStore<{ message: string } | null>(null);
 let pending: { snapshot: Snapshot; ability: AbilityId } | null = null;
 
-export function rejectCast(message: string) {
+/** Shows why a cast was refused; with its `ability`, which resource it lacks. */
+export function rejectCast(message: string, ability?: AbilityId) {
   pending = null;
-  castError.set({ message });
+  castError.set({
+    message: message === NO_RESOURCE && ability ? missingResource(ability) : message,
+  });
 }
 
 export function beginCast(state: Snapshot, ability: AbilityId = "pulse") {
@@ -47,7 +53,7 @@ const REJECTED_FEEDBACK = [
   "On cooldown",
   "Global cooldown",
   "Already casting",
-  "Not enough resource",
+  NO_RESOURCE,
   "Stand still to cast",
   "Locked out",
   "Line of sight blocked",
@@ -95,8 +101,8 @@ export function observeCastResult(next: Snapshot) {
     return;
   const status = engineStatus(next, ability) ?? next.attackStatus;
   if (next.feedback !== previous.feedback && REJECTED_FEEDBACK.includes(next.feedback)) {
-    rejectCast(next.feedback);
+    rejectCast(next.feedback, ability);
   } else if (status !== "Ready") {
-    rejectCast(status);
+    rejectCast(status, ability);
   }
 }

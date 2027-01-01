@@ -126,7 +126,8 @@ impl WireSource {
     /// a direct hit damages (`heal` false) or heals (`heal` true, which a
     /// direct-hit spell with a leech also does, rules 48), a
     /// periodic pulse deals damage or healing over time, or comes from a
-    /// zone's `Tick` rule that damages or heals (ADR 0102). An auto attack
+    /// zone's `Tick` rule that damages or heals (ADR 0102), or is a delayed
+    /// curse's end; an aura's `on_spent` hits directly (ADR 0231). An auto attack
     /// only damages, and only from an actor whose class has a weapon
     /// (`armed`, ADR 0099).
     pub(super) fn is_valid(self, heal: bool, armed: bool) -> bool {
@@ -146,12 +147,13 @@ impl WireSource {
                     SpellEffect::Damage { .. } => !heal,
                     SpellEffect::Heal { .. } => heal,
                     _ => false,
-                }) || (heal
-                    && SpellId::from(spell)
-                        .spell()
-                        .leaf_rules
-                        .iter()
-                        .any(|leaf| leaf.leech_percent > 0))
+                }) || (!heal && SpellId::from(spell).spell().on_spent.is_some())
+                    || (heal
+                        && SpellId::from(spell)
+                            .spell()
+                            .leaf_rules
+                            .iter()
+                            .any(|leaf| leaf.leech_percent > 0))
             }
             // Damage or healing over time, or a zone's `Tick` rule hitting or
             // healing (ADR 0102).
@@ -159,6 +161,9 @@ impl WireSource {
                 does(spell, |effect, heal| match effect {
                     SpellEffect::DamageOverTime { .. } => !heal,
                     SpellEffect::HealOverTime { .. } => heal,
+                    SpellEffect::Mark {
+                        amount, percent, ..
+                    } => !heal && (*amount > 0 || *percent > 0),
                     _ => false,
                 }) || SpellId::from(spell)
                     .spell()
@@ -633,6 +638,21 @@ pub enum WireEvent {
         effect: u8,
         remaining_ticks: u32,
     },
+    /// What happened to the wall `actor`'s `spell` raised (ADR 0232).
+    Wall {
+        actor: u8,
+        spell: WireSpell,
+        change: WireWallChange,
+    },
+}
+
+/// What happened to a wall (ADR 0232).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum WireWallChange {
+    Raised,
+    Struck { by: u8, amount: u32 },
+    Broken { by: u8 },
+    Gone,
 }
 
 /// How a ground anchor opened or closed (ADR 0117).
@@ -974,6 +994,23 @@ impl WireEvent {
                 at: [at.x, at.z],
                 change: change.into(),
             }),
+            ArenaEvent::Wall {
+                actor: index,
+                spell,
+                change,
+            } => Some(Self::Wall {
+                actor: actor(index)?,
+                spell: spell.into(),
+                change: match change {
+                    WallChange::Raised => WireWallChange::Raised,
+                    WallChange::Struck { by, amount } => WireWallChange::Struck {
+                        by: actor(by)?,
+                        amount,
+                    },
+                    WallChange::Broken { by } => WireWallChange::Broken { by: actor(by)? },
+                    WallChange::Gone => WireWallChange::Gone,
+                },
+            }),
             ArenaEvent::Died {
                 actor: index,
                 killer,
@@ -1292,6 +1329,15 @@ impl WireEvent {
                                 SpellId::from(spell).spell().leaves().get(usize::from(effect)),
                                 Some(SpellEffect::ModifyAbilities { modify, .. }) if modify.consume
                             )
+                            // ... or a stance cast again comes off, or a
+                            // counter has lost its last level (ADR 0231).
+                            || aura_spec(spell.into(), effect).is_some_and(|spec| {
+                                matches!(
+                                    spec.effect,
+                                    arena_sim::auras::AuraEffect::Stance
+                                        | arena_sim::auras::AuraEffect::Levels
+                                )
+                            })
                         }
                         WireAuraRemoval::Expired | WireAuraRemoval::Replaced => true,
                     }
@@ -1531,6 +1577,24 @@ impl WireEvent {
                         | WireAnchorChange::Dropped => true,
                     }
             }
+            // Only a spell that raises a wall has one, and only one with
+            // health is struck (ADR 0232).
+            Self::Wall {
+                actor,
+                spell,
+                change,
+            } => {
+                valid_actor(actor)
+                    && arena_sim::walls::rule_of(spell.into()).is_some_and(|rule| match change {
+                        WireWallChange::Raised | WireWallChange::Gone => true,
+                        WireWallChange::Struck { by, amount } => {
+                            valid_actor(by) && by != actor && (1..=rule.health).contains(&amount)
+                        }
+                        WireWallChange::Broken { by } => {
+                            valid_actor(by) && by != actor && rule.health > 0
+                        }
+                    })
+            }
             // Only a telegraphed area acts after a delay.
             Self::AreaResolved { actor, spell } => {
                 valid_actor(actor)
@@ -1703,7 +1767,10 @@ impl WireEvent {
                         | WireAnchorChange::Dropped => false,
                     }
             }
+            // Everyone sees a wall and who strikes it, as they see a unit
+            // struck.
             Self::Finished(_)
+            | Self::Wall { .. }
             | Self::Rejected(_)
             | Self::Summoned { .. }
             | Self::Died { .. }

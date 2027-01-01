@@ -189,28 +189,15 @@ pause_ms = 120
 "molten-vigil/release-3" = { length_ms = 1649 }
 "crucible-blow/hit-iron" = { length_ms = 1149 }
 "sundown/hit-iron" = { length_ms = 2071 }
-"chainbite/release-2" = { length_ms = 569 }
 "anvilfall/hit-iron" = { length_ms = 1599 }
 "anvilfall/aura-end-2" = { length_ms = 735 }
-"kiln-flash/charge-1" = { length_ms = 400 }
-"kiln-flash/release-1" = { length_ms = 1268 }
-"shackle-wrap/hit-2" = { length_ms = 903 }
 "hobbling-chain/hit-3" = { length_ms = 796 }
-"chain-haul/release-3" = { length_ms = 1056 }
-"chain-haul/aura-end-3" = { length_ms = 778 }
 "slagskin/release-3" = { length_ms = 1735 }
 "slagskin/aura-end-3" = { length_ms = 1175 }
 "tempered-hide/release-3" = { length_ms = 1163 }
-"ember-mend/charge-2" = { length_ms = 1500 }
-"ember-mend/hit-2" = { length_ms = 1233 }
-"chainvault/release-1" = { length_ms = 1010 }
 "kindled-stride/release-1" = { length_ms = 1169 }
 "slagburn/hit-3" = { length_ms = 1174 }
-"scour/hit-1" = { length_ms = 987 }
 "burn-clean/hit-2" = { length_ms = 1019 }
-"rescue-chain/release-1" = { length_ms = 1067 }
-"hearthring/ground-open-3" = { length_ms = 1760 }
-"hearthring/ground-end-3" = { length_ms = 949 }
 "sunwarden-swing/hit-iron1" = { length_ms = 704 }
 "sunwarden-swing/hit-iron2" = { length_ms = 800 }
 "sunwarden-swing/hit-iron3" = { length_ms = 782 }
@@ -249,20 +236,14 @@ pause_ms = 120
 "hollow-of-the-wave/release-3" = { length_ms = 2040 }
 "hollow-of-the-wave/aura-end-3" = { length_ms = 1256 }
 "ashen-flight/release-layers" = { length_ms = 1300 }
-"carrion-bloom/release-layers" = { length_ms = 620 }
-"carrion-bloom/ground-end-layers" = { length_ms = 1800 }
 "choir-of-the-unburied/release-layers" = { length_ms = 1800 }
 "clutching-dead/hit-layers" = { length_ms = 1800 }
-"clutching-dead/aura-end-layers" = { length_ms = 1500 }
 "dread-visitation/charge-layers" = { length_ms = 1833 }
 "dread-visitation/hit-layers" = { length_ms = 1700 }
-"funeral-march/release-layers" = { length_ms = 1500 }
 "grave-wardens/hit-layers" = { length_ms = 1300 }
 "gravemire/release-layers" = { length_ms = 1050 }
 "gravemire/ground-open-layers" = { length_ms = 1700 }
-"gravetide/release-layers" = { length_ms = 1800 }
 "hollow-brand/hit-layers" = { length_ms = 1100 }
-"hush-of-the-grave/hit-layers" = { length_ms = 1000 }
 "ossuary-mantle/release-layers" = { length_ms = 1500 }
 "pallid-bolt/charge-layers" = { length_ms = 1533 }
 "pallid-bolt/release-layers-1" = { length_ms = 600 }
@@ -280,8 +261,6 @@ pause_ms = 120
 "sealed-phylactery/release-layers" = { length_ms = 1800 }
 "sealed-phylactery/aura-end-layers" = { length_ms = 1800 }
 "soulwither/hit-layers" = { length_ms = 1200 }
-"stitch-the-vessel/charge-layers" = { length_ms = 1533 }
-"stitch-the-vessel/hit-layers" = { length_ms = 900 }
 "unleash-the-starved/hit-layers" = { length_ms = 1300 }
 "weight-of-years/hit-layers" = { length_ms = 1400 }
 "requiem-spike/charge-layers" = { length_ms = 2033 }
@@ -1202,6 +1181,16 @@ layers = [
   { sounds = ["anvil-blow/hit-iron"], gain = 0.64, pitch = 0.04, volume_db = 0.5 },
 ]
 
+# thrown-hammer until it has its own: anvil-blow's iron, a little lighter.
+[spells.thrown_hammer.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["anvil-blow/hit-iron"], gain = 0.56, pitch = 0.04, volume_db = 0.5 },
+]
+
 # chainsweep, version 3 (chosen by measurement, approved by the user).
 [spells.chainsweep.release]
 near = 8
@@ -1261,16 +1250,6 @@ layers = [
   { sounds = ["sundown/hit-iron"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# chainbite, version 2 (chosen by measurement, approved by the user).
-[spells.chainbite.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["chainbite/release-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
-]
-
 # anvilfall, version 2 (chosen by measurement, approved by the user).
 [spells.anvilfall.hit]
 near = 12
@@ -1290,62 +1269,14 @@ layers = [
   { sounds = ["anvilfall/aura-end-2"], gain = 0.71, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# kiln-flash, version 1 (chosen by measurement, approved by the user).
-[spells.kiln_flash.charge]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["kiln-flash/charge-1"], gain = 0.29, volume_db = 0.5 },
-]
-
-[spells.kiln_flash.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["kiln-flash/release-1"], gain = 0.48, pitch = 0.03, volume_db = 0.5 },
-]
-
-# shackle-wrap, version 2 (chosen by measurement, approved by the user).
-[spells.shackle_wrap.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["shackle-wrap/hit-2"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
-]
-
-# hobbling-chain, version 3 (chosen by measurement, approved by the user).
-[spells.hobbling_chain.hit]
+# long-shadow until it has its own: hobbling-chain, version 3 (chosen by measurement, approved by the user).
+[spells.long_shadow.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
   { sounds = ["hobbling-chain/hit-3"], gain = 0.44, pitch = 0.05, volume_db = 0.5 },
-]
-
-# chain-haul, version 3 (chosen by measurement, approved by the user).
-[spells.chain_haul.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["chain-haul/release-3"], gain = 0.53, pitch = 0.03, volume_db = 0.5 },
-]
-
-[spells.chain_haul.aura_end]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["chain-haul/aura-end-3"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # slagskin, version 3 (chosen by measurement, approved by the user).
@@ -1367,8 +1298,8 @@ layers = [
   { sounds = ["slagskin/aura-end-3"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# tempered-hide, version 3 (chosen by measurement, approved by the user).
-[spells.tempered_hide.release]
+# sun-tithe until it has its own: tempered-hide, version 3 (chosen by measurement, approved by the user).
+[spells.sun_tithe.release]
 near = 10
 far = 55
 priority = 35
@@ -1377,37 +1308,8 @@ layers = [
   { sounds = ["tempered-hide/release-3"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# ember-mend, version 2 (chosen by measurement, approved by the user).
-[spells.ember_mend.charge]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["ember-mend/charge-2"], gain = 0.45, volume_db = 0.5 },
-]
-
-[spells.ember_mend.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["ember-mend/hit-2"], gain = 0.24, pitch = 0.05, volume_db = 0.5 },
-]
-
-# chainvault, version 1 (chosen by measurement, approved by the user).
-[spells.chainvault.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["chainvault/release-1"], gain = 0.69, pitch = 0.04, volume_db = 0.5 },
-]
-
-# kindled-stride, version 1 (chosen by measurement, approved by the user).
-[spells.kindled_stride.release]
+# unshackle until it has its own: kindled-stride, version 1 (chosen by measurement, approved by the user).
+[spells.unshackle.release]
 near = 8
 far = 40
 priority = 20
@@ -1426,16 +1328,6 @@ layers = [
   { sounds = ["slagburn/hit-3"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# scour, version 1 (chosen by measurement, approved by the user).
-[spells.scour.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["scour/hit-1"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
-]
-
 # burn-clean, version 2 (chosen by measurement, approved by the user).
 [spells.burn_clean.hit]
 near = 8
@@ -1444,35 +1336,6 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["burn-clean/hit-2"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
-]
-
-# rescue-chain, version 1 (chosen by measurement, approved by the user).
-[spells.rescue_chain.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["rescue-chain/release-1"], gain = 0.50, pitch = 0.04, volume_db = 0.5 },
-]
-
-# hearthring, version 3 (chosen by measurement, approved by the user).
-[spells.hearthring.ground_open]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["hearthring/ground-open-3"], gain = 0.39, pitch = 0.04, volume_db = 0.5 },
-]
-
-[spells.hearthring.ground_end]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["hearthring/ground-end-3"], gain = 0.17, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # sunwarden-swing, version 1 and 2 and 3 in turn (chosen by measurement, approved by the user).
@@ -1830,25 +1693,6 @@ layers = [
   { sounds = ["ashen-flight/release-layers"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# carrion-bloom, version in layers (not yet heard by the user).
-[spells.carrion_bloom.release]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["carrion-bloom/release-layers"], gain = 0.34, pitch = 0.05, volume_db = 0.5 },
-]
-
-[spells.carrion_bloom.ground_end]
-near = 14
-far = 80
-priority = 55
-voices = 3
-layers = [
-  { sounds = ["carrion-bloom/ground-end-layers"], gain = 0.58, pitch = 0.02, volume_db = 0.5 },
-]
-
 # choir-of-the-unburied, version in layers (not yet heard by the user).
 [spells.choir_of_the_unburied.release]
 near = 12
@@ -1859,8 +1703,9 @@ layers = [
   { sounds = ["choir-of-the-unburied/release-layers"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# clutching-dead, version in layers (approved by the user).
-[spells.clutching_dead.hit]
+# clutching-dead, version in layers (approved by the user), borrowed by
+# Ossuary until its own is made.
+[spells.ossuary.release]
 near = 10
 far = 55
 priority = 35
@@ -1869,17 +1714,9 @@ layers = [
   { sounds = ["clutching-dead/hit-layers"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
 ]
 
-[spells.clutching_dead.aura_end]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["clutching-dead/aura-end-layers"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
-]
-
-# dread-visitation, version in layers (not yet heard by the user).
-[spells.dread_visitation.charge]
+# dread-visitation, version in layers (not yet heard by the user), borrowed by
+# Inflict Dread until its own is made.
+[spells.inflict_dread.charge]
 near = 8
 far = 40
 priority = 20
@@ -1888,7 +1725,7 @@ layers = [
   { sounds = ["dread-visitation/charge-layers"], gain = 0.21, volume_db = 0.5 },
 ]
 
-[spells.dread_visitation.hit]
+[spells.inflict_dread.hit]
 near = 10
 far = 55
 priority = 35
@@ -1897,18 +1734,9 @@ layers = [
   { sounds = ["dread-visitation/hit-layers"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# funeral-march, version in layers (not yet heard by the user).
-[spells.funeral_march.release]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["funeral-march/release-layers"], gain = 0.40, pitch = 0.05, volume_db = 0.5 },
-]
-
-# grave-wardens, version in layers (not yet heard by the user).
-[spells.grave_wardens.hit]
+# grave-wardens, version in layers (not yet heard by the user), borrowed by
+# Coldstare until its own is made.
+[spells.coldstare.release]
 near = 8
 far = 40
 priority = 20
@@ -1936,18 +1764,9 @@ layers = [
   { sounds = ["gravemire/ground-open-layers"], gain = 0.56, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# gravetide, version in layers (not yet heard by the user).
-[spells.gravetide.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["gravetide/release-layers"], gain = 0.62, pitch = 0.03, volume_db = 0.5 },
-]
-
-# hollow-brand, version in layers (not yet heard by the user).
-[spells.hollow_brand.hit]
+# hollow-brand, version in layers (not yet heard by the user), borrowed by
+# Knell until its own is made.
+[spells.knell.hit]
 near = 8
 far = 40
 priority = 20
@@ -1956,18 +1775,9 @@ layers = [
   { sounds = ["hollow-brand/hit-layers"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# hush-of-the-grave, version in layers (not yet heard by the user).
-[spells.hush_of_the_grave.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["hush-of-the-grave/hit-layers"], gain = 0.41, pitch = 0.04, volume_db = 0.5 },
-]
-
-# ossuary-mantle, version in layers (not yet heard by the user).
-[spells.ossuary_mantle.release]
+# ossuary-mantle, version in layers (not yet heard by the user), borrowed by
+# Wall of Flesh until its own is made.
+[spells.wall_of_flesh.release]
 near = 10
 far = 55
 priority = 35
@@ -2000,6 +1810,20 @@ layers = [
   ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
 ]
 
+[spells.marrow_shard.release]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = [
+    "pallid-bolt/release-layers-1",
+    "pallid-bolt/release-layers-2",
+    "pallid-bolt/release-layers-3",
+    "pallid-bolt/release-layers-4",
+  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
+]
+
 [spells.pallid_bolt.hit]
 near = 8
 far = 40
@@ -2016,8 +1840,25 @@ layers = [
   ], gain = 0.28, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# reapers-crescent, version in layers (not yet heard by the user).
-[spells.reapers_crescent.release]
+[spells.marrow_shard.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = [
+    "pallid-bolt/hit-layers-1",
+    "pallid-bolt/hit-layers-2",
+    "pallid-bolt/hit-layers-3",
+    "pallid-bolt/hit-layers-4",
+    "pallid-bolt/hit-layers-5",
+    "pallid-bolt/hit-layers-6",
+  ], gain = 0.28, pitch = 0.05, volume_db = 0.5 },
+]
+
+# reapers-crescent, version in layers (not yet heard by the user), borrowed by
+# Reap until its own is made.
+[spells.reap.release]
 near = 10
 far = 55
 priority = 35
@@ -2065,25 +1906,6 @@ layers = [
   { sounds = ["soulwither/hit-layers"], gain = 0.22, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# stitch-the-vessel, version in layers (not yet heard by the user).
-[spells.stitch_the_vessel.charge]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["stitch-the-vessel/charge-layers"], gain = 0.17, volume_db = 0.5 },
-]
-
-[spells.stitch_the_vessel.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["stitch-the-vessel/hit-layers"], gain = 0.31, pitch = 0.05, volume_db = 0.5 },
-]
-
 # unleash-the-starved, version in layers (not yet heard by the user).
 [spells.unleash_the_starved.hit]
 near = 10
@@ -2094,8 +1916,9 @@ layers = [
   { sounds = ["unleash-the-starved/hit-layers"], gain = 0.47, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# weight-of-years, version in layers (not yet heard by the user).
-[spells.weight_of_years.hit]
+# weight-of-years, version in layers (not yet heard by the user), borrowed by
+# Burden until its own is made.
+[spells.burden.hit]
 near = 8
 far = 40
 priority = 20
@@ -2123,7 +1946,25 @@ layers = [
   { sounds = ["requiem-spike/release-layers"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
 ]
 
+[spells.soul_spike.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/release-layers"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
+]
+
 [spells.requiem_spike.hit]
+near = 14
+far = 80
+priority = 55
+voices = 3
+layers = [
+  { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
+]
+
+[spells.soul_spike.hit]
 near = 14
 far = 80
 priority = 55

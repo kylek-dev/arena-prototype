@@ -1,16 +1,19 @@
 import { type CSSProperties, memo, useMemo } from "react";
-import { SPELLS } from "../../domain/abilities/catalog";
+import { auraIconAt, SPELLS } from "../../domain/abilities/catalog";
 import { ownKit } from "../../domain/classes";
 import {
   type Aura,
   auraGroups,
   auraSeconds,
   auraSpent,
+  auraStage,
   controlLabel,
   type DispelView,
   dispelView,
   formatAuraTime,
+  inRenewWindow,
   purgeTypes,
+  stageNumber,
 } from "../../domain/units/auras";
 import { useConfigSelector } from "../../state/config";
 import { engine } from "../../state/session";
@@ -79,11 +82,18 @@ type AuraIconProps = {
   tooltip?: boolean;
   /** What it shows of its dispel type (`dispelView`). */
   dispel?: DispelView;
+  /** It lights up in its last seconds, when renewing it is rewarded
+   * (`inRenewWindow`): the player's own effects. */
+  renewable?: boolean;
   /** A right-click cancels it (the player's own buffs, ADR 0146). */
   onCancel?: (aura: Aura) => void;
 };
 
 const NO_PARTS: readonly Aura[] = [];
+
+/** Whether an icon is lit. */
+const isLit = ({ aura, also = NO_PARTS, tickRate, renewable }: AuraIconProps) =>
+  !!renewable && [aura, ...also].some((part) => inRenewWindow(part, tickRate));
 
 /** Whether an icon would look, read and act the same for both (ADR 0204):
  * a state arrives many times a second, and an aura with 15 s left shows
@@ -91,6 +101,8 @@ const NO_PARTS: readonly Aura[] = [];
 export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
   const { aura: was, dispel: before = {} } = a;
   const { aura: is, dispel: after = {} } = b;
+  const stage = auraStage(was, a.also);
+  const next = auraStage(is, b.also);
   return (
     was.spell === is.spell &&
     was.kind === is.kind &&
@@ -99,6 +111,9 @@ export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
     was.caster === is.caster &&
     was.amount === is.amount &&
     was.untimed === is.untimed &&
+    stage.level === next.level &&
+    stage.count === next.count &&
+    isLit(a) === isLit(b) &&
     auraEffects(was, a.also ?? NO_PARTS, a.tickRate) ===
       auraEffects(is, b.also ?? NO_PARTS, b.tickRate) &&
     auraSpent(was) === auraSpent(is) &&
@@ -119,6 +134,9 @@ export function sameIcon(a: AuraIconProps, b: AuraIconProps): boolean {
  * control, a shade sweeping down as its time runs out, and the time left
  * under it (never over the icon). With the dispel colours option (ADR
  * 0105) the line takes the dispel type's colour instead (`dispel.edge`).
+ * An aura with stages shows its stage's own picture, and its count (or
+ * stage) in the corner. An own effect lights up in its last seconds
+ * (`renewable`).
  * Hovering it shows the spell, what it does, its dispel type (`dispel.label`,
  * in the type's colour) and the time left; it never takes the keyboard from
  * the game.
@@ -130,14 +148,18 @@ export const AuraIcon = memo(function AuraIcon({
   showTime = true,
   tooltip = true,
   dispel = {},
+  renewable = false,
   onCancel,
 }: AuraIconProps) {
   const meta = SPELLS[aura.spell];
+  const stage = auraStage(aura, also);
+  const number = stageNumber(stage);
+  const look = { symbol: meta.symbol, icon: auraIconAt(meta, stage.level) };
   const seconds = auraSeconds(aura, tickRate);
   const effect = auraEffects(aura, also, tickRate);
   // A link lasting until broken (ADR 0113) shows no clock and no sweep.
   const untimed = aura.untimed === true;
-  const left = untimed ? "Until broken" : timeLeft(seconds);
+  const left = untimed ? (aura.kind === "link" ? "Until broken" : "Active") : timeLeft(seconds);
   const style = { "--aura-spent": `${auraSpent(aura)}%` } as CSSProperties;
   const icon = (
     <span
@@ -145,10 +167,13 @@ export const AuraIcon = memo(function AuraIcon({
       data-polarity={aura.debuff ? "debuff" : "buff"}
       data-control={aura.control ?? undefined}
       data-dispel={dispel.edge}
+      data-renew={isLit({ aura, also, tickRate, renewable }) ? "true" : undefined}
       style={style}
       role="img"
       aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${
         dispel.label ? `${dispel.label}, ` : ""
+      }${stage.level === undefined ? "" : `level ${stage.level}, `}${
+        stage.count === undefined ? "" : `count ${stage.count}, `
       }${untimed ? left.toLowerCase() : `${left} left`}`}
       data-cancellable={onCancel ? "true" : undefined}
       onContextMenu={
@@ -162,7 +187,8 @@ export const AuraIcon = memo(function AuraIcon({
       }
     >
       <span className="aura-face">
-        <SpellIcon spell={meta} />
+        <SpellIcon spell={look} />
+        {number !== null && <span className="aura-count">{number}</span>}
       </span>
       {showTime && !untimed && <span className="aura-time">{formatAuraTime(seconds)}</span>}
     </span>
@@ -174,7 +200,7 @@ export const AuraIcon = memo(function AuraIcon({
       text={
         <TooltipCard
           title={meta.name}
-          icon={<SpellIcon spell={meta} />}
+          icon={<SpellIcon spell={look} />}
           description={meta.description}
           facts={[
             { label: aura.debuff ? "Debuff" : "Buff", value: effect },
@@ -190,6 +216,8 @@ export const AuraIcon = memo(function AuraIcon({
                   },
                 ]
               : []),
+            ...(stage.level === undefined ? [] : [{ label: "Level", value: `${stage.level}` }]),
+            ...(stage.count === undefined ? [] : [{ label: "Count", value: `${stage.count}` }]),
             { label: "Time left", value: left },
           ]}
           footer={onCancel ? "Right-click to cancel" : undefined}
@@ -220,6 +248,7 @@ export function AuraRow({
   showTime,
   tooltips = true,
   hostile = false,
+  renewOwn = false,
   onCancel,
 }: {
   auras: readonly Aura[];
@@ -231,6 +260,8 @@ export function AuraRow({
   showTime?: boolean;
   tooltips?: boolean;
   hostile?: boolean;
+  /** The player's own effects light up in their last seconds. */
+  renewOwn?: boolean;
   /** A right-click on an icon cancels it (the player's own buffs, ADR
    * 0146); absent, a right-click does nothing. */
   onCancel?: (aura: Aura) => void;
@@ -255,6 +286,7 @@ export function AuraRow({
           showTime={showTime}
           tooltip={tooltips}
           dispel={dispelView(dispelPart(aura, also), { colours, hostile, purges })}
+          renewable={renewOwn && aura.caster === "Player"}
           onCancel={onCancel && !SPELLS[aura.spell]?.noCancel ? onCancel : undefined}
         />
       ))}

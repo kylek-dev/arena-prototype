@@ -51,8 +51,9 @@ pub(crate) struct Practice {
     /// selected enemy on the next tick (a caster's attack input is a
     /// `cast` of its basic spell).
     pub(crate) attack: bool,
-    /// A ground spell to cast at a point on the next tick (ADR 0101).
-    pub(crate) cast_at: Option<(SpellId, Position)>,
+    /// A ground spell to cast at a point on the next tick (ADR 0101), and
+    /// how far its wall is turned (ADR 0232).
+    pub(crate) cast_at: Option<(SpellId, Position, u16)>,
     /// The ground spell being aimed (ADR 0101).
     pub(crate) aim: aiming::Aim,
     /// Where the cursor meets the floor while aiming, and whether the aimed
@@ -309,8 +310,8 @@ pub(crate) fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
                 practice.feedback = "Select a target";
             }
         }
-        if let Some((spell, point)) = practice.cast_at.take() {
-            action = Some(CastAction::CastAt { spell, point });
+        if let Some((spell, point, turn)) = practice.cast_at.take() {
+            action = Some(CastAction::CastAt { spell, point, turn });
         }
         let movement = [
             (practice.movement.x * 1000.0) as i16,
@@ -363,8 +364,8 @@ pub(crate) fn simulate(mut practice: ResMut<Practice>, mut net: ResMut<Net>) {
             practice.feedback = "Select a target";
         }
     }
-    if let Some((spell, point)) = practice.cast_at.take() {
-        input.action = Some(CastAction::CastAt { spell, point });
+    if let Some((spell, point, turn)) = practice.cast_at.take() {
+        input.action = Some(CastAction::CastAt { spell, point, turn });
     }
     let mut inputs = vec![input];
     let Practice { arena, zone, .. } = &mut *practice;

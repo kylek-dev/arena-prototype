@@ -186,8 +186,9 @@ fail without one).
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
+| `TargetAuraEnding` | `ability`, `within_ms` | The target bears the bot's own aura of it and the longest has at most this left: time to renew it ([ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md)). |
 | `TargetNotImmune` | | None of what the rule's ability does to its target is refused by the target's immunities, read from that ability's data: its damage (all damage, or one of its categories), the debuffs it leaves (crowd control, roots and slows, every harmful effect) and its knockbacks, pulls and teleports. Keeps a slow-keeping rule (`TargetLacksAura` of its own slow) from firing into an immunity to slows every global cooldown. The rule's ability must deal damage, leave a debuff or move its target. |
-| `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (Clutching Dead's Ghoul beside the target). |
+| `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (a Ghoul beside the target). |
 | `AnchorsAtLeast` / `AnchorsBelow` | `anchor`, `count` (1 to the anchor's cap with every raise) | The bot holds at least / fewer than that many idle anchors of `anchor`, a kind of its own class's `[[anchors]]` (the Riftcaller's Tears); a flaring one (Seam Collapse's) is spent and does not count. |
 | `EnemyNearAnchor` | `anchor`, `within_mm`, `at_least` (1–3, default 1) | That many enemies stand within that distance of one of the bot's idle anchors, any of them (Seam Collapse's pull). |
 | `AnchorNearTarget` | `anchor`, `within_mm` | One of the bot's idle anchors stands within that distance of the rule's target (Misplace's Tear within 20 m of it). |
@@ -226,7 +227,8 @@ Phase 3 step c requires that a class's bots use its whole kit:
 its opponents (`PROOFS`): for the Gladiator and the Nightblade itself, the
 classes proved before it and the default class; from the Sunwarden on one
 fixed opponent (the user's decision 2026-12-13: no sweep against every
-class, balance across classes is Phase 4.2's; the Riftcaller adds the
+class, balance across classes is Phase 4.2's; the Necromancer adds the
+Gladiator, whose stuns it breaks, and the Riftcaller the
 default class, below), 1v1
 and 2v2, 4 matches per opponent, team size and seed, seeds 1 to 4 and 50,
 counting team 0's uses only. Each format counts on its own: its runs must
@@ -279,72 +281,50 @@ builder, and on an enemy summon in reach.
 
 ## The Sunwarden
 
-`assets/data/bots/sunwarden.toml`, from its gameplay loop and guide; its
-proof opponent is the Nightblade (a melee diver with casts to stop and a
-cleansable wound). Break Free; Chainbite on any cast past 467 ms. Slagskin
-below 60% in combat, or below 85% while the target bears its burst
-(Moonless Hour, Roar of the Stands or Molten Vigil) within 8 m; Tempered
-Hide below 85% in combat with an enemy within 8 m and no Slagskin; Kiln
-Flash with two enemies within 6 m, or one below 70%, or one below 85% with
-Slagskin spent; Ember Mend below 50%, below 85% behind its own Kiln Flash,
-or on an ally below 50%. Rescue Chain on an ally below 60% beyond 5 m, or a
-controlled one below 80% beyond 4 m; Hearthring at an ally below 60%, or at
-its own feet below 80% in combat; Burn Clean on itself or an ally bearing
-what Burn Clean takes; Chainvault to an ally below 50% beyond 8 m;
-Shackle Wrap on a target in hammer reach while below 80% in combat; Kindled
-Stride when snared with the target out of hammer reach; Chain Haul a
-target out of hammer reach while Chainvault cools; then a hold while its Kiln Flash
-holds the target (any damage breaks it). Chainvault onto a
-target out of hammer reach; Chain Haul one beyond hammer reach once
-the vault cools, or one just out of reach while Chainsweep is ready (the
-root sets up its larger Zeal); Hobbling Chain on an unslowed target while Chainsweep is ready, or out of reach; Scour
-from range with 20 Zeal. Sundown in its window; Molten Vigil once the target
-is below 70% within reach, Anvilfall inside it on a free target, on a cast
-while Chainbite cools, or with 35 Zeal while the Vigil cools; Crucible Blow
-into a control, in the Vigil, or below 40 Zeal; Scour on any shielded enemy;
-Slagburn on a target without it; Searbrand in the Vigil or from 95 Zeal
-(White Heat holds after the spend); Scour from 55; Chainsweep on a snared
-target, then whenever ready; Hobbling Chain out of reach; Anvil Blow as the
-builder. Melee reach became 5 m (the user's decision 2026-12-14): the rules that
-meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.
+`assets/data/bots/sunwarden.toml`, for the kit of
+[ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md); its proof opponent
+is the Nightblade (a melee diver with a cleansable wound). Break Free;
+Slagskin below 60% in combat. Unshackle a snared ally, or itself when snared
+and out of hammer reach; Sun Tithe an ally below 65% or itself below 50%; Burn
+Clean on itself or an ally bearing what it takes. Sundown in its window; Molten
+Vigil from 80 Heat on a target below 80% in reach; Anvilfall in the Vigil, on a
+cast while below 70%, or from above 80 Heat on a target below 50%, always at
+the stun's full length. Above 80 Heat it vents: Sun Tithe on an ally below 95%
+or itself, else Unshackle. Slagburn on a target without it, and again in its
+last 3 s. On a brand: Chainsweep with two enemies in reach, Crucible Blow while
+Thrown Hammer cools, else Thrown Hammer. Searbrand when it opens, Crucible
+Blow, Chainsweep; out of reach Long Shadow and Thrown Hammer; Anvil Blow.
 
 ## The Necromancer
 
-`assets/data/bots/necromancer.toml`, from its gameplay loop and guide; its
-proof opponent is the Sunwarden (melee to peel, slow and fear, Ember Mend
-to interrupt, Hobbling Chain's slow to march out of, and Magic shields and
-buffs for Rend the Ward; the Gladiator has nothing it may purge).
-Sealed Phylactery below 25% in combat (usable while stunned, so before
-Break Free), then a hold while sealed; Break Free; Hush of the Grave on any
-cast past 467 ms. The army first: Gravetide once Soulwither is on the
-target in combat; Unleash the Starved with two Ghouls or more; Clutching
-Dead on a free target with a Ghoul within 5 m of it (the longer stun);
-Reaper's Crescent with an enemy in its cone and two Souls; Requiem Spike
-into a control; Carrion Bloom with a Ghoul within 4 m of the target and
-another left. Defence: Ossuary Mantle below 60% in combat with two Ghouls
-to eat, or below 40% with none; Grave Wardens on an ally below 50%; Choir
-of the Unburied below 70% with an enemy in its wail on a free target, or
-with two enemies in it; Ashen Flight below 60% with an enemy within 5 m
-and the wail spent; Stitch the Vessel below 55% on a free target or below
-35%; Funeral March when snared. Rend the Ward on a target bearing a buff
-it takes;
-Requiem Spike on its own Soulwither once the Crescent cools; Dread
-Visitation on the other enemy while it is free without Soulwither (from 30
-Suffering), or on a melee target within 5 m below 65% with the wail
-spent; Gravemire on a free target within 12 m; Rend the Ward on any
-other enemy bearing one; Soulwither on the target, then the other enemy; Hollow
-Brand on a target without it; Weight of Years on a free target within 15 m
-without it; Requiem Spike from 70 Suffering; Pallid Bolt as the builder.
+`assets/data/bots/necromancer.toml`, from its gameplay loop (the class
+redesign, ADR 0231); its proof opponent is the Sunwarden. Break Free. The
+big moment: Sealed Phylactery below 40%, or with Knell on the target and the
+Ghoul ready; Unleash the Starved into Knell with two Souls; Inflict Dread on
+the other enemy while sealed, or on a near enemy it slowed below 65% with
+the Choir spent, never where less than half the fear would last. Defense:
+Choir of the Unburied below 70% with an enemy around it, or with two; Wall
+of Flesh below 65% or on an ally below 55%; Ashen Flight below 60% with an
+enemy within 5 m and the Choir spent; Ossuary at the feet of a target beyond
+8 m, below 55%. The stance: Boneplate below 35%, Coldstare above 70%, each
+with three Souls. Kept up: Soulwither on the target, then the other enemy,
+put on and renewed in its last 3 seconds (`TargetAuraEnding`); Rend the Ward
+on any enemy with a buff it takes; Burden below 70% on a free target within
+12 m. Then Knell on the cursed target; Requiem Spike with both curses up, or
+while Knell cools; Restless Soul on Reap or Burden when hurt, else on Pallid
+Bolt; a Marrow Shard with all three back; Gravemire; Soul Spike into Knell
+or the Ghoul's target, from 5 Souls, or to keep the wound on; Reap below
+75%; the other Marrow Shards into Knell; Pallid Bolt as the filler.
 
 ## The PlagueDoctor
 
 `assets/data/bots/plaguedoctor.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer (a caster with casts to needle, Ghouls
-that close to melee for Resin Bloom, Choke Spores and Censer Vault, curses
-and roots for Purging Salts and Quicksilver Tonic, Magic buffs and shields
-for Lye Wash, and summons that carry strains). Mithridate below 35% in
+proof opponents are the Necromancer (casts to needle, curses, a Magic
+shield for Lye Wash) and the Wildkeeper (a hound that closes in, roots and
+slows for Purging Salts and Quicksilver Tonic). Mithridate below 35% in
 combat; Break Free; Throat Needle on any cast past 467 ms, Choke Spores on
-one while the needle cools, or with two enemies in its cone. Defence: Waxed
+one while the needle cools, with two enemies in its cloud, or with one in it
+below 45%. Defence: Waxed
 Coat below 70% in combat; Purging Salts on itself, then an ally, when
 afflicted; Quicksilver Tonic when snared with an enemy within 8 m, or with
 the salts spent or under 25 Mana; Resin Bloom
@@ -408,10 +388,9 @@ every burst rule had cast nothing else at the policy's 24 m.
 ## The Wildkeeper
 
 `assets/data/bots/wildkeeper.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer alone (decided 2026-12-14, proposed): a
-caster with casts to bark at, Ghouls that close in to throw back and howl
-at, Magic shields and buffs for Gnaw Away, roots and slows to draw out,
-and stuns and fears to break. Every ability fires against it in 1v1 and
+proof opponents are the Necromancer (casts to bark at, a Magic shield for
+Gnaw Away, slows and fears), the Gladiator (a melee to throw back and howl
+at) and the Riftcaller (a caster that keeps its distance). Every ability fires against it in 1v1 and
 2v2 (Stand Over on the keeper itself in 1v1). A hold while sunk in the
 roots comes first (a per-ability breakdown found Stand Over pressed into
 the sink's refusal 119 times in 32 1v1 matches); Stand Over itself below
@@ -441,8 +420,8 @@ attack input, as the filler.
 ## The Bloodbinder
 
 `assets/data/bots/bloodbinder.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer (Ghouls to peel, casts to Curdle, a slow
-to clear and pressure on the partner for the saves). Every health-cost rule
+proof opponents are the Necromancer (casts to Curdle, a slow to clear,
+pressure on the partner for the saves) and the Gladiator (a melee to peel). Every health-cost rule
 is gated on its own health (`HealthAbove`), so it never pays itself into
 kill range, and none spends health with nobody to heal: Communion of Blood
 wants a bond, Crimson Font a hurt ally (in 1v1 neither fires; the proof

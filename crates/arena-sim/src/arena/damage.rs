@@ -313,8 +313,47 @@ fn done_percent(
                 .damage_bonus_percent(spell, categories)
                 .saturating_add(on_auras)
         })
-        .saturating_add(extra);
+        .saturating_add(extra)
+        .saturating_add(power_percents(from, dealer).0)
+        .saturating_add(crate::levels::damage_done_percent(&from.auras));
     from.auras.damage_done_percent_for(blow, passives)
+}
+
+/// What `from` (the fighter `dealer`) does to a wall (ADR 0232) with a blow
+/// of `amount` (of `spell` and its cast's ticks, if a spell's, and
+/// `categories`): its own damage
+/// bonuses count as on a unit with nothing on it. Never a critical hit.
+pub(super) fn blow_on_wall(
+    from: &Combatant,
+    dealer: usize,
+    spell: Option<(SpellId, u32)>,
+    categories: &[crate::spells::DamageCategory],
+    amount: u32,
+) -> u32 {
+    let (modified, passives) = spell.map_or((0, 0), |(spell, cast_ticks)| {
+        (
+            crate::procs::amount_percent(&from.auras, spell, cast_ticks),
+            from.class_kit()
+                .passives
+                .damage_bonus_percent(spell, categories),
+        )
+    });
+    let blow = crate::auras::Blow {
+        categories,
+        dealer,
+        // No unit: a bonus against a named one does not count.
+        taker: usize::MAX,
+        spell: spell.map(|(spell, _)| spell),
+    };
+    let passives = passives
+        .saturating_add(power_percents(from, dealer).0)
+        .saturating_add(crate::levels::damage_done_percent(&from.auras));
+    let done = from.auras.damage_done_percent_for(blow, passives);
+    let rules = crate::data::CombatData::embedded().rules();
+    crate::formulas::ruinous_damage(
+        modified_damage(crate::procs::scaled(amount, modified), done, 0),
+        from.stats.ruin_permille(rules),
+    )
 }
 
 /// The damage-taken percent of `unit` against a blow from `dealer` (of
@@ -342,7 +381,28 @@ fn taken_percent(
             _ => def.damage_taken_percent,
         }
     });
+    let own = if dealer == unit {
+        own
+    } else {
+        own.saturating_add(power_percents(taker, unit).1)
+    };
     taker.auras.damage_taken_percent_for_plus(blow, own)
+}
+
+/// What `unit`'s `ResourcePower` passives change of its damage done and
+/// taken by the resources it holds (ADR 0231).
+fn power_percents(fighter: &Combatant, unit: usize) -> (i32, i32) {
+    if fighter.unit.is_some() {
+        return (0, 0);
+    }
+    fighter
+        .class_kit()
+        .powers
+        .iter()
+        .map(|power| power.percents(unit, fighter.resources.as_slice(), &fighter.auras))
+        .fold((0, 0), |(done, taken), (more, less)| {
+            (done.saturating_add(more), taken.saturating_add(less))
+        })
 }
 
 /// What a direct blow's critical strike and resilience roll from (ADR
@@ -376,6 +436,11 @@ pub(super) struct Landing<'a> {
     pub(super) categories: &'a [crate::spells::DamageCategory],
     /// Before modifiers; with `modified`, after them.
     pub(super) amount: u32,
+    /// Damage dealt along with `amount` that already holds every modifier
+    /// (a delayed curse's share of damage dealt before, ADR 0231): no
+    /// damage-done, damage-taken, Ruin or defense changes it again, a
+    /// link's receiver's neither. Immunities and shields meet it as ever.
+    pub(super) settled: u32,
     pub(super) source: Source,
     /// A direct blow's crit and resilience; none for a pulse or a copy.
     pub(super) roll: Option<Roll>,
@@ -495,15 +560,18 @@ fn send_blow(
         critical,
     };
     if moves.is_empty() && share.is_none() {
-        let damage = spare(defended(pre_combat, dealer, taker, full));
+        let damage = defended(pre_combat, dealer, taker, full).saturating_add(blow.settled);
+        let damage = spare(damage);
         if damage > 0 || blow.zero_hits {
             events.push(hit(taker, damage));
         }
-        return (damage, full);
+        return (damage, full.saturating_add(blow.settled));
     }
-    // (receiver, part, link, kind, before reductions)
-    let mut parts: Vec<(usize, u32, Option<SpellId>, Transfer, bool)> = Vec::new();
+    // (receiver, part, settled part, link, kind, before reductions)
+    let mut parts: Vec<(usize, u32, u32, Option<SpellId>, Transfer, bool)> = Vec::new();
     let mut base = blow.amount;
+    // What is settled moves by the same shares, on its own.
+    let mut settled = blow.settled;
     // A copy already holds its modifiers: its redirects come off after.
     let before = |stage: RedirectStage| stage == RedirectStage::BeforeReductions && !blow.modified;
     for moving in moves.iter().filter(|moving| before(moving.stage)) {
@@ -511,32 +579,46 @@ fn send_blow(
             percent_of(blow.amount, moving.percent),
             moving.receivers.len() as u32,
         );
-        for &receiver in &moving.receivers {
-            parts.push((receiver, each, moving.link, Transfer::Redirected, true));
-            base = base.saturating_sub(each);
-        }
-    }
-    let (mut struck, _) = roll(modified_damage(base, done, taken));
-    let reference = struck;
-    for moving in moves.iter().filter(|moving| !before(moving.stage)) {
-        let (each, _) = split(
-            percent_of(reference, moving.percent),
+        let (apart, _) = split(
+            percent_of(blow.settled, moving.percent),
             moving.receivers.len() as u32,
         );
         for &receiver in &moving.receivers {
-            parts.push((receiver, each, moving.link, Transfer::Redirected, false));
+            let kind = Transfer::Redirected;
+            parts.push((receiver, each, apart, moving.link, kind, true));
+            base = base.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
+        }
+    }
+    let (mut struck, _) = roll(modified_damage(base, done, taken));
+    let reference = (struck, settled);
+    for moving in moves.iter().filter(|moving| !before(moving.stage)) {
+        let (each, _) = split(
+            percent_of(reference.0, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        let (apart, _) = split(
+            percent_of(reference.1, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        for &receiver in &moving.receivers {
+            let kind = Transfer::Redirected;
+            parts.push((receiver, each, apart, moving.link, kind, false));
             struck = struck.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
         }
     }
     if let Some((link, members)) = share {
         // The remainder stays with the struck unit.
         let (each, _) = split(struck, members.len() as u32 + 1);
+        let (apart, _) = split(settled, members.len() as u32 + 1);
         for receiver in members {
-            parts.push((receiver, each, Some(link), Transfer::Shared, false));
+            parts.push((receiver, each, apart, Some(link), Transfer::Shared, false));
             struck = struck.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
         }
     }
-    let struck = spare(defended(pre_combat, dealer, taker, struck));
+    let struck = spare(defended(pre_combat, dealer, taker, struck).saturating_add(settled));
     let mut total = struck;
     if struck > 0 || blow.zero_hits {
         events.push(hit(taker, struck));
@@ -544,15 +626,15 @@ fn send_blow(
     // A blow that may not fell its target (a non-lethal pulse) fells no
     // receiver of its parts either: each keeps at least 1 health.
     let mut spared: Vec<(usize, u32)> = Vec::new();
-    for (receiver, part, link, kind, before_reductions) in parts {
-        if part == 0 {
+    for (receiver, part, apart, link, kind, before_reductions) in parts {
+        if part == 0 && apart == 0 {
             continue;
         }
         events.push(ArenaEvent::Transferred {
             actor: dealer,
             from: taker,
             to: receiver,
-            amount: part,
+            amount: part.saturating_add(apart),
             kind,
             link,
         });
@@ -575,7 +657,7 @@ fn send_blow(
         } else {
             modified_damage(part, 0, own)
         };
-        damage = defended(pre_combat, dealer, receiver, damage);
+        damage = defended(pre_combat, dealer, receiver, damage).saturating_add(apart);
         if blow.spare.is_some() {
             let at = match spared.iter().position(|&(unit, _)| unit == receiver) {
                 Some(at) => at,
@@ -594,7 +676,7 @@ fn send_blow(
         total = total.saturating_add(damage);
         events.push(hit(receiver, damage));
     }
-    (total, full)
+    (total, full.saturating_add(blow.settled))
 }
 
 /// `amount` of healing from `healer` to `target` after the healer's
@@ -636,6 +718,31 @@ pub(super) fn shield_stacking(shield: Aura) -> (crate::data::ShieldStack, Option
         }) => (*stack, *max_percent),
         _ => (crate::data::ShieldStack::Replace, None),
     }
+}
+
+/// The leaves of `spell` that are shields in a `Conditional`'s branches: a
+/// caster's cast lays one of them, in place of the other (ADR 0231).
+pub(super) fn conditional_shields(spell: SpellId) -> Vec<u8> {
+    let def = spell.spell();
+    let mut shields = Vec::new();
+    let mut leaf = 0u8;
+    for effect in &def.effects {
+        let count = match effect {
+            SpellEffect::Conditional {
+                effects, otherwise, ..
+            } => {
+                for (index, inner) in effects.iter().chain(otherwise).enumerate() {
+                    if matches!(inner, SpellEffect::Shield { .. }) {
+                        shields.push(leaf + index as u8);
+                    }
+                }
+                effects.len() + otherwise.len()
+            }
+            other => other.with_triggers().len(),
+        };
+        leaf += count as u8;
+    }
+    shields
 }
 
 /// `percent` of `max_health`, rounded down.

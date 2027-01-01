@@ -7,6 +7,8 @@ const DRAW_SALT: u8 = 3;
 /// The salt and key of a weapon swing's critical strike (ADR 0168): no
 /// spell's roll uses the salt.
 const SWING_SALT: u8 = 4;
+/// The salt of a proc's chance.
+pub(super) const PROC_SALT: u8 = 5;
 const SWING_KEY: &[u8] = b"auto_attack";
 
 /// What critical strikes and resilience roll from (ADR 0098): the match

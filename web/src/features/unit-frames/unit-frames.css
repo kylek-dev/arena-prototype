@@ -548,17 +548,12 @@
   --bar-color: var(--pal-arcane-4);
   --spark: var(--pal-arcane-5);
 }
-/* Zeal (the Sunwarden) is forge gold: deeper and oranger than Energy. */
-:is(.resource-track, .second-resource-track)[data-resource="Zeal"] {
+/* Heat (the Sunwarden) is forge gold: deeper and oranger than Energy. */
+:is(.resource-track, .second-resource-track)[data-resource="Heat"] {
   --bar-color: var(--pal-gold-3);
   --spark: var(--pal-gold-6);
 }
-/* Suffering (the Necromancer) is a deep grave violet; its Souls beneath
-   are spectral teal, as its souls are drawn (ADR 0127). */
-:is(.resource-track, .second-resource-track)[data-resource="Suffering"] {
-  --bar-color: var(--pal-arcane-3);
-  --spark: var(--pal-arcane-5);
-}
+/* Souls (the Necromancer) are spectral teal, as they are drawn (ADR 0127). */
 :is(.resource-track, .second-resource-track)[data-resource="Souls"] {
   --bar-color: var(--pal-teal-4);
   --spark: var(--pal-teal-5);
@@ -852,6 +847,9 @@
 .nameplate-cast {
   --cast-h: 29px;
   --cast-s: calc(var(--cast-h) / var(--cast-art-height));
+  --cast-icon: calc(var(--cast-h) * 1.04);
+  --cast-gap: calc(var(--cast-h) * 0.12);
+  --cast-indent: calc(var(--cast-icon) * 1.16 + var(--cast-gap));
   /* The fill sits inside the trough's own dark rim, as the health and
      resource fills do in theirs, rather than against the stone (the
      user's notes of 2026-11-28 and 2026-11-29). The art's 9-slice edge is
@@ -870,6 +868,7 @@
     calc(var(--cast-s) * var(--cast-trough-left));
   height: var(--cast-h);
   margin-top: 2px;
+  margin-left: var(--cast-indent);
   background: none;
   border-style: solid;
   border-color: transparent;
@@ -929,6 +928,89 @@
 }
 .cast-track.channel .cast-fill {
   --spark: var(--pal-teal-5);
+}
+/* A cast no interrupt can stop: a color of its own, and a shield round
+   the spell's picture, so it is told by shape as well as by color. */
+:is(.cast-track, .nameplate-cast).guarded :is(.cast-fill, .nameplate-cast-fill) {
+  --spark: var(--pal-arcane-5);
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--pal-night-12) 24%, transparent) 0%,
+      transparent 42%,
+      color-mix(in srgb, var(--pal-night-1) 45%, transparent) 100%
+    ),
+    linear-gradient(
+      90deg,
+      var(--pal-arcane-2) 0%,
+      var(--pal-arcane-3) 55%,
+      var(--pal-arcane-4) 90%,
+      var(--pal-arcane-5) 100%
+    );
+}
+/* The picture of the spell being cast, left of every cast bar. It hangs off
+   the bar, which gives up that much of its length (`--cast-indent`), so a
+   cast's ending shakes and fades both as one. */
+.cast-icon {
+  position: absolute;
+  z-index: 4;
+  top: 50%;
+  right: calc(100% + var(--cast-s) * var(--cast-art-left) + var(--cast-gap));
+  width: var(--cast-icon);
+  height: var(--cast-icon);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+.cast-icon-face {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  overflow: hidden;
+  border: 1px solid var(--pal-night-1);
+  border-radius: 3px;
+  background: var(--pal-night-2);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--pal-night-1) 80%, transparent);
+}
+.cast-icon-face :is(.spell-icon, .spell-symbol) {
+  display: grid;
+  inset: 0;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+/* The shield's frame (assets/ui/cast-guard.webp) stands a little over the
+   bar's height, and the picture is cut to its opening. */
+.cast-icon.guarded {
+  width: calc(var(--cast-icon) * 1.16);
+  height: auto;
+  aspect-ratio: 1 / 1.16;
+  filter: drop-shadow(0 1px 2px var(--pal-night-1));
+}
+.guarded > .cast-icon-face {
+  inset: 9%;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  clip-path: polygon(
+    50% 0%,
+    66% 5%,
+    100% 7%,
+    99% 50%,
+    94% 64%,
+    80% 82%,
+    50% 100%,
+    20% 82%,
+    6% 64%,
+    1% 50%,
+    0% 7%,
+    34% 5%
+  );
+}
+.cast-guard {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 /* A completed channel flashes and bursts in teal, not the cast's gold. */
 .cast-ending.completed.channel .cast-tint {
@@ -1186,10 +1268,8 @@
 .unit-frame.mirrored > .part-castBar:not(.arena-cast) {
   left: calc(100% - var(--cast-x) - var(--cast-w));
 }
-.part-castBar > :is(.cast-track, .cast-ending) {
-  position: relative;
-  width: 100%;
-  margin: 0;
+.part-castBar > .cast-track {
+  margin-block: 0;
 }
 /* In the team and opponent lists every frame keeps room below for its
    cast bar, so a cast never pushes the frames under it or resizes the list. */

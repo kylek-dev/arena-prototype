@@ -11,9 +11,11 @@ Implemented in slice 1.1 ([ADR 0098](../decisions/0098-diminishing-returns-condi
 | `TargetHasAura` | `ability`, `own` (default `false`) | The target bears an aura of the ability; with `own = true`, one the caster cast |
 | `TargetLacksAura` | `ability`, `own` (default `false`) | It bears none |
 | `CasterHasAura` | `ability` | The caster bears an aura of the ability |
+| `CasterResource` | `resource` (of the class), `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster holds that much of it. As a cast gate it is a minimum the cast does not spend; in an effect it reads what was held before the cast paid |
 | `TargetStunned` | — | The target is stunned |
 | `TargetLostControl` | — | The target is stunned, incapacitated or feared |
-| `TargetSlowedOrRooted` | — | The target is rooted or slowed (a negative movement speed aura; a stealth's own slower walk is none). Chainsweep's larger Zeal |
+| `CastTargetHasAura` | `ability` | The unit the cast names bears the caster's own aura of `ability`, whichever unit of the area is struck: Chainsweep burns everyone in front when its target has the brand ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). Only a `Conditional`'s own condition, on an ability cast at a unit acting as it lands |
+| `TargetSlowedOrRooted` | — | The target is rooted or slowed (a negative movement speed aura; a stealth's own slower walk is none). No shipped kit asks it now |
 | `CasterStealthed` | — | The caster is stealthed (§4.9): a cast gate for an ability usable only from stealth (refused `InvalidTarget` on the wire otherwise), or a branch |
 | `CasterBehind` | — | The caster stands in the target's rear half (its facing's back 180°, the side line in front) as the tick began. Not a cast gate. Dusk Verdict's bonus |
 | `CasterSummons` | `unit`, `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster has `at_least` to `at_most` living units of that kind (§4.4); `at_most = 0` is "has none". Not a cast gate |
@@ -52,8 +54,7 @@ Proposed resource identifiers:
 | `Mana` | Spellcasting and healing |
 | `Energy` | Fast-paced abilities |
 | `Rage` | Warrior-style combat |
-| `Pain` | Necromancer abilities |
-| `Souls` | Secondary Necromancer resource |
+| `Souls` | Necromancer abilities |
 | `Momentum` | Gladiator abilities |
 | `Blood` | Bloodbinder abilities |
 | `LifeEssence` | Wildkeeper abilities |
@@ -126,6 +127,7 @@ Implemented in slice 1.1 ([ADR 0098](../decisions/0098-diminishing-returns-condi
 - Diminishing returns are tracked **per target and DR kind**: `Stun`, `Incapacitate`, `Fear`, `Silence`, `Root`, `Disarm` and `Displacement` (an enemy's knockbacks, pulls, teleports and swaps, applied since slice 1.7, §4.8). `diminishing_returns.kinds` in `combat.toml` maps each control to its kind (one kind each today); kinds are independent, and each unit an area effect hits keeps its own state.
 - The `n`th application of a kind within the window lasts `steps_percent[n]` of its full duration (`[100, 50, 0]`: full, half, then immune).
 - The window is `reset_window_ms` (20 s) from the **last application that landed**; then the kind starts over.
+- `diminishing_returns.displacement` (`steps_percent`, `reset_window_ms`) may give being moved steps and a window of its own ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). It is left out today, so `Displacement` follows the steps above.
 - A caster refreshing its own control at a diminished duration keeps the longer of what is left and the new duration; the refresh still counts.
 - An immune application applies nothing, does not count and does not extend the window; the rules send `ControlResisted` (reason `Diminished`).
 - Applications landing on the same tick count in the rules' order (completed timed casts, then new casts, each by actor index), never in command arrival order.

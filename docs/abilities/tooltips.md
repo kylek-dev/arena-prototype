@@ -43,7 +43,7 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{gain}` | a `GainResource`'s amount, or the one a `Proc` grants, with the resource's name | `15 Momentum` |
 | `{rate}` | a `ResourceRates`' `gain_percent` (not one changing only regeneration), without its sign | `100%` |
 | `{purge}` | a `Purge`'s count, types, what it takes (its `priority` tiers, in order) and its `order` | `1 Magic buff at random`, `2 Magic shields or buffs, in that order, newest first` |
-| `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name, else its `ApplyCC`'s time | `5,400`, `4,200`, `40 Dread`, `3 seconds` |
+| `{then}`, `{else}` | a `Conditional`'s amount when its condition holds, and otherwise: its branch's damage, else its healing, else its `GainResource` with the resource's name, else its `ApplyCC`'s time, else its `Shield` | `5,400`, `4,200`, `40 Dread`, `3 seconds` |
 | `{per_spent}` | a finisher's (`spend_all`) growth per point spent on a `Damage`, `Heal` or `DamageOverTime` (all its pulses), with the resource's name | `60 per Dread spent` |
 | `{refund}` | a finisher's refund (`spend_all.refund`) | `1 Energy per 4 Dread spent` |
 | `{steps}` | a finisher's `ApplyCC` `per_spent_steps`: each step's whole duration and the points it needs | `4 seconds at 70 Dread and 5 seconds at 100 Dread` |
@@ -59,7 +59,7 @@ A placeholder is `{name}` or `{name.N}`: `N` counts the ability's `effects` from
 | `{count}`, `{summon_cost}`, `{least}` | a `Summon`'s `count` (or a `CommandSummons`' `max`), its `cost` (singular for one) and its `min_total` | `2`, `1 Soul`, `2` |
 | `{swing}`, `{within}`, `{guard}` | a `CommandSummons`' `swing_percent`; its `within_mm` or a `SummonWithin` condition's; a `Guard` order's unit's `guard.percent` | `50%`, `5 m`, `40%` |
 | `{anchor_life}`, `{anchor_cap}`, `{anchor_within}` | the lifetime and cap of the anchor kind the ability opens (`OpenAnchor`) or uses (`anchor.kind`), the raised cap on an ability its `cap_raised_by` names, and its `anchor.within_mm` | `15 seconds`, `2`, `20 m` |
-| `{cast_gain}`, `{threshold}` | a class resource gain `OnSpellCompleted` naming the ability, and the resource at which a passive's `Threshold` turns the ability's auras on, with the resource's name | `10 Flux`, `80 Flux` |
+| `{cast_gain}`, `{threshold}` | a class resource gain `OnSpellCompleted` or `OnHit` naming the ability, and the resource at which a passive's `Threshold` turns the ability's auras on, with the resource's name | `10 Flux`, `80 Flux` |
 | `{zone_damage}`, `{zone_each}`, `{zone_slow}` | a lasting zone's first rule damage, how often its `Tick` rules act, its first rule slow without its sign | `1,200`, `each second`, `40%` |
 | `{bonus}`, `{cost_change}`, `{cooldown_to}` | a `ModifyAbilities`' `amount_percent` and `cost_percent` without their signs, and its `cooldown_ms` | `15%`, `50%`, `4 seconds` |
 | `{spread}`, `{copy}` | the ability's `spread`: its pulse, reach and host cap; its `copy_max_ms` | `every 3 seconds within 5 m, on at most 3 enemies at once`, `5 seconds` |

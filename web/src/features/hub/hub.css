@@ -30,3 +30,32 @@
   font-size: 15px;
   letter-spacing: 0.02em;
 }
+/* The hub's own loading screen: only its picture over the whole screen and
+   the bar low on it (the user's note of 2027-01-01: no box, no words). The
+   words stay for screen readers, in the heading and the bar's own text. */
+.hub-arrival {
+  place-items: end center;
+}
+.hub-arrival-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hub-arrival-bar {
+  position: relative;
+  width: min(900px, 90vw);
+  padding-bottom: clamp(16px, 4vh, 44px);
+  filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--pal-obsidian-1) 70%, transparent));
+}
+.hub-arrival h1 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.hub-arrival .progress-text {
+  display: none;
+}

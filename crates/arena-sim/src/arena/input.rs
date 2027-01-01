@@ -7,12 +7,16 @@ use super::*;
 /// build with the whole budget in cast speed gives (ADR 0168) to the time
 /// in the data, and a channel exactly its length. Not the caster's own
 /// build alone: a hub player may change it while the cast runs on.
-pub(super) fn valid_cast_total(def: &Spell, total: u32) -> bool {
+pub(super) fn valid_cast_total(kit: &crate::spells::ClassKit, def: &Spell, total: u32) -> bool {
     let stats = &crate::data::CombatData::embedded().rules().stats;
     let fastest = if def.channel.is_some() {
         def.cast_ticks
     } else {
-        crate::formulas::hastened_ticks(def.cast_ticks, stats.points * stats.cast_speed_permille)
+        crate::formulas::hastened_ticks(
+            def.cast_ticks,
+            stats.points * stats.cast_speed_permille
+                + crate::levels::most_cast_speed_percent(kit) * 10,
+        )
     };
     (fastest..=def.cast_ticks).contains(&total)
 }
@@ -62,6 +66,9 @@ pub enum CastAction {
     CastAt {
         spell: SpellId,
         point: Position,
+        /// How far the wall it raises is turned from standing across the
+        /// aim, a binary angle (ADR 0232); other spells ignore it.
+        turn: u16,
     },
     Cancel,
     /// The attack input at `target` (ADR 0125): its class's `attack`. A
@@ -162,7 +169,7 @@ pub enum ArenaCommand {
         spell: SpellId,
         target: Option<usize>,
     },
-    /// A ground spell cast at `point` (ADR 0101).
+    /// A ground spell cast at `point` (ADR 0101), its wall not turned.
     CastAt {
         actor: usize,
         spell: SpellId,
@@ -249,7 +256,11 @@ impl Arena {
                 }
                 ArenaCommand::CastAt { spell, point, .. } => {
                     slot.action.is_none() && {
-                        slot.action = Some(CastAction::CastAt { spell, point });
+                        slot.action = Some(CastAction::CastAt {
+                            spell,
+                            point,
+                            turn: 0,
+                        });
                         true
                     }
                 }

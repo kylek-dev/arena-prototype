@@ -910,8 +910,8 @@ fn shipped_classes_have_their_kits() {
             .collect()
     };
     assert_eq!(resources(Class::Nightblade), ["Energy", "Dread"]);
-    assert_eq!(resources(Class::Necromancer), ["Suffering", "Souls"]);
-    assert_eq!(resources(Class::Sunwarden), ["Zeal"]);
+    assert_eq!(resources(Class::Necromancer), ["Souls"]);
+    assert_eq!(resources(Class::Sunwarden), ["Heat"]);
     assert_eq!(resources(Class::Riftcaller), ["Flux"]);
     assert_eq!(resources(Class::Tidesinger), ["Cadence"]);
     assert_eq!(resources(Class::Test), resources(Class::PlagueDoctor));

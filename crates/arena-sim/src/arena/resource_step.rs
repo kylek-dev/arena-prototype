@@ -73,7 +73,9 @@ impl Arena {
                 per_second: None,
             })
         });
-        for gain in earned.into_iter().chain(spell_gains.collect::<Vec<_>>()) {
+        let spell_gains: Vec<_> = spell_gains.collect();
+        let bearing = bearing_gains(&mut self.fighters, &self.slots);
+        for gain in earned.into_iter().chain(bearing).chain(spell_gains) {
             let fighter = &mut self.fighters[gain.unit];
             if fighter.health == 0 {
                 continue;
@@ -103,15 +105,21 @@ impl Arena {
         }
         // Who dealt damage to an enemy, and who took damage from one.
         let mut dealt = [false; MAX_ROSTER];
+        // Who struck one: a swing or a spell, not a pulse (ADR 0231).
+        let mut struck = [false; MAX_ROSTER];
         let mut taken = [false; MAX_ROSTER];
         // Crowd control given or taken (ADR 0112); not resource decay's.
         let mut controlled = [false; MAX_ROSTER];
         for event in events {
             match *event {
-                ArenaEvent::Hit { actor, target, .. }
-                    if friendly(&self.slots, actor, target) == Some(false) =>
-                {
+                ArenaEvent::Hit {
+                    actor,
+                    target,
+                    source,
+                    ..
+                } if friendly(&self.slots, actor, target) == Some(false) => {
                     dealt[actor] = true;
+                    struck[actor] |= !matches!(source, Source::Periodic(_));
                     taken[target] = true;
                 }
                 ArenaEvent::ControlApplied { actor, target, .. }
@@ -163,6 +171,7 @@ impl Arena {
                     DecayWhen::Always => false,
                     DecayWhen::NoGain => gained[unit][slot],
                     DecayWhen::NoDamageDealt => dealt[unit],
+                    DecayWhen::NoBlowDealt => struck[unit],
                     DecayWhen::OutOfCombat => dealt[unit] || taken[unit],
                     DecayWhen::NoSpellCompleted => {
                         completed.iter().any(|&(actor, _)| actor == unit)
@@ -181,4 +190,98 @@ impl Arena {
             }
         }
     }
+}
+
+/// Most of a fighter's ledger its `OnBearing` clocks take: one more drops
+/// the clock of an enemy that bears nothing now, else waits.
+const MAX_BEARING: usize = crate::procs::MAX_ENTRIES / 2;
+
+/// What the `OnBearing` rules grant this tick (ADR 0231): each living
+/// enemy bearing the fighter's aura of a rule's `abilities`, after this
+/// tick's auras landed, moves that rule's clock for it on by a tick, and
+/// each full `every_ms` grants. A clock whose enemy bears none stands
+/// still; one whose enemy falls is gone.
+fn bearing_gains(fighters: &mut [Combatant], slots: &[Slot]) -> Vec<crate::resources::Earned> {
+    use crate::procs::{Entry, Mark};
+    let mut out = Vec::new();
+    for unit in 0..fighters.len() {
+        let gains = &fighters[unit].class_kit().gains;
+        if fighters[unit].health == 0
+            || !gains
+                .iter()
+                .any(|rule| rule.trigger == crate::data::GainTrigger::OnBearing)
+        {
+            continue;
+        }
+        let mut ledger = std::mem::take(&mut fighters[unit].ledger);
+        ledger.entries.retain(|entry| {
+            entry.mark != Mark::Bearing
+                || fighters
+                    .get(entry.other)
+                    .is_some_and(|other| other.health > 0)
+        });
+        for (index, rule) in gains.iter().enumerate() {
+            if rule.trigger != crate::data::GainTrigger::OnBearing
+                || !crate::resources::applies(rule, &fighters[unit])
+            {
+                continue;
+            }
+            let bears = |other: usize| {
+                rule.abilities.iter().any(|&spell| {
+                    crate::conditions::has_aura(&fighters[other].auras, spell, Some(unit))
+                })
+            };
+            for (other, fighter) in fighters.iter().enumerate() {
+                if fighter.health == 0
+                    || friendly(slots, unit, other) != Some(false)
+                    || !bears(other)
+                {
+                    continue;
+                }
+                let clock = ledger.entries.iter().position(|entry| {
+                    entry.mark == Mark::Bearing
+                        && usize::from(entry.leaf) == index
+                        && entry.other == other
+                });
+                if let Some(at) = clock {
+                    let left = &mut ledger.entries[at].ticks;
+                    *left -= 1;
+                    if *left == 0 {
+                        *left = rule.every_ticks;
+                        out.push(crate::resources::Earned {
+                            unit,
+                            slot: rule.slot,
+                            amount: rule.amount,
+                            per_second: rule.per_second,
+                        });
+                    }
+                    continue;
+                }
+                let held = ledger
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.mark == Mark::Bearing)
+                    .count();
+                if held >= MAX_BEARING {
+                    let idle = ledger
+                        .entries
+                        .iter()
+                        .position(|entry| entry.mark == Mark::Bearing && !bears(entry.other));
+                    let Some(idle) = idle else { continue };
+                    ledger.entries.remove(idle);
+                }
+                ledger.push(Entry {
+                    mark: Mark::Bearing,
+                    spell: rule.abilities[0],
+                    leaf: index as u8,
+                    caster: unit,
+                    other,
+                    ticks: rule.every_ticks,
+                    amount: 0,
+                });
+            }
+        }
+        fighters[unit].ledger = ledger;
+    }
+    out
 }

@@ -34,11 +34,11 @@ it("supports generic content on focus, describes the trigger and dismisses with 
   expect(document.activeElement).toBe(screen.getByRole("button"));
 });
 
-it("opens on hover, stays hoverable and closes when tooltips are suppressed", async () => {
+it("opens at once on hover and closes when tooltips are suppressed", async () => {
   const user = userEvent.setup();
   function Example({ disabled = false }) {
     return (
-      <TooltipProvider disabled={disabled} delayDuration={0}>
+      <TooltipProvider disabled={disabled}>
         <Hint text="Shared help">
           <button>Inspect</button>
         </Hint>
@@ -47,9 +47,7 @@ it("opens on hover, stays hoverable and closes when tooltips are suppressed", as
   }
   const { rerender } = render(<Example />);
   await user.hover(screen.getByRole("button"));
-  expect(await screen.findByRole("tooltip")).toBeTruthy();
-  // Hover the visible content, not Radix's hidden accessible description.
-  await user.hover(screen.getByRole("tooltip").parentElement!);
+  // At once: nothing is waited for (the user, 2027-01-01).
   expect(screen.getByRole("tooltip")).toBeTruthy();
   rerender(<Example disabled />);
   expect(screen.queryByRole("tooltip")).toBeNull();
@@ -57,6 +55,25 @@ it("opens on hover, stays hoverable and closes when tooltips are suppressed", as
   await user.hover(screen.getByRole("button"));
   expect(screen.queryByRole("tooltip")).toBeNull();
   rerender(<Example />);
+  expect(screen.queryByRole("tooltip")).toBeNull();
+});
+
+it("always tells what the mouse is over, never the one before", async () => {
+  const user = userEvent.setup();
+  render(
+    <TooltipProvider>
+      {["First", "Second", "Third"].map((name) => (
+        <Hint key={name} text={`About ${name}`}>
+          <button>{name}</button>
+        </Hint>
+      ))}
+    </TooltipProvider>,
+  );
+  for (const name of ["First", "Second", "Third", "First"]) {
+    await user.hover(screen.getByRole("button", { name }));
+    expect(screen.getAllByRole("tooltip").map((tip) => tip.textContent)).toEqual([`About ${name}`]);
+  }
+  await user.unhover(screen.getByRole("button", { name: "First" }));
   expect(screen.queryByRole("tooltip")).toBeNull();
 });
 

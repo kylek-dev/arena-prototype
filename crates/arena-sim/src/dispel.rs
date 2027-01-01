@@ -4,9 +4,15 @@
 //! Every harmful aura has a **dispel type** in data (`dispel`): `Magic`,
 //! `Poison`, `Curse`, `Bleed`, or `None`, which nothing dispels. The
 //! ability names it for all its auras, and an effect may name its own.
-//! Physical and martial effects are `None` or `Bleed`, and a healing
-//! reduction is always `None` (the loader checks both). A buff's ability
-//! names one too, `Magic` or `None`; a purge takes buffs of its types.
+//! Physical and martial effects are `None` or `Bleed` (the loader checks
+//! it). A buff's ability names one too, `Magic` or `None`; a purge takes
+//! buffs of its types.
+//!
+//! What one spell of one caster left on a unit is **one** buff or debuff
+//! (the user's decision, 2026-12-31): a cleanse or purge that takes one of
+//! its auras takes the others of the same dispel type with it, as a single
+//! removal (one of its `max`, one draw, one `Dispelled`). A transfer moves
+//! auras one by one.
 //!
 //! A [`CleanseRule`] takes harmful auras off a friend: those of its dispel
 //! types, damage over time of its damage categories, and with
@@ -97,15 +103,22 @@ impl PurgeTier {
 }
 
 /// The dispel type of `aura`, if its data names one: its effect's, else
-/// its ability's. A healing reduction is always `None` (ADR 0105).
+/// its ability's.
 pub fn dispel_type(aura: &Aura) -> Option<DispelType> {
-    if aura
-        .spec()
-        .is_some_and(|spec| matches!(spec.effect, AuraEffect::HealingTaken(change) if change < 0))
-    {
-        return Some(DispelType::Undispellable);
-    }
     aura.spell.spell().dispel_of(aura.effect)
+}
+
+/// Whether a dispel takes `a` and `b` as one: both left by the same spell
+/// of the same caster, both buffs or both debuffs, of one dispel type that
+/// is not `None`.
+fn taken_as_one(a: &Aura, b: &Aura) -> bool {
+    let polarity = |aura: &Aura| aura.spec().map(|spec| spec.polarity);
+    let kind = dispel_type(a);
+    a.spell == b.spell
+        && a.caster == b.caster
+        && polarity(a) == polarity(b)
+        && kind == dispel_type(b)
+        && kind.is_some_and(|kind| kind != DispelType::Undispellable)
 }
 
 /// What one cleanse effect takes off a friend (ADR 0105).
@@ -129,9 +142,9 @@ pub struct CleanseRule {
     /// left (Shoulder the Wound).
     pub transfer_percent: Option<u8>,
     /// A transfer that moves healing reductions too (data
-    /// `include_healing_reduction`, decided 2026-12-12): a healing
-    /// reduction stays undispellable, and only a transfer that says so
-    /// carries it off. Never on a plain cleanse (validation).
+    /// `include_healing_reduction`, decided 2026-12-12), whatever their
+    /// type; without it a transfer leaves them. Never on a plain cleanse,
+    /// which takes them by type (validation).
     pub include_healing_reduction: bool,
 }
 impl CleanseRule {
@@ -147,10 +160,12 @@ impl CleanseRule {
         if spec.polarity != Polarity::Debuff {
             return false;
         }
-        // A healing reduction is never dispelled; a transfer that names it
-        // moves it (Shoulder the Wound).
-        if matches!(spec.effect, AuraEffect::HealingTaken(change) if change < 0) {
-            return self.include_healing_reduction && self.transfer_percent.is_some();
+        // A transfer moves a healing reduction only when it names it, then
+        // whatever its type (Shoulder the Wound).
+        if self.transfer_percent.is_some()
+            && matches!(spec.effect, AuraEffect::HealingTaken(change) if change < 0)
+        {
+            return self.include_healing_reduction;
         }
         let Some(kind) = dispel_type(aura).filter(|&kind| kind != DispelType::Undispellable) else {
             return false;
@@ -176,7 +191,9 @@ impl CleanseRule {
     /// The auras of `auras` it takes, in its order and up to its `max`,
     /// leaving out those `refused` picks (a transfer's receiver would
     /// refuse them). `draw(n)` is the match's `n`th random draw for this
-    /// removal, used only when `max` leaves some behind.
+    /// removal, used only when `max` leaves some behind. Of auras it takes
+    /// as one (not in a transfer) only the first landed is listed; the
+    /// others are its [`companions`](Self::companions).
     pub fn pick(
         &self,
         auras: &Auras,
@@ -186,7 +203,26 @@ impl CleanseRule {
         let matched = auras
             .iter()
             .filter(|aura| self.takes(aura) && !refused(aura));
-        ordered(matched, self.order, self.max, draw)
+        let alone = self.transfer_percent.is_some();
+        ordered(matched, alone, self.order, self.max, draw)
+    }
+
+    /// The other auras of `auras` that go with `taken`: what the same spell
+    /// of the same caster left, of the same dispel type, even where the
+    /// rule would not pick them alone. Never crowd control the rule leaves,
+    /// and none in a transfer.
+    pub fn companions(&self, taken: &Aura, auras: &Auras) -> Vec<Aura> {
+        if self.transfer_percent.is_some() {
+            return Vec::new();
+        }
+        let leaves = |aura: &Aura| {
+            matches!(
+                aura.spec().map(|spec| spec.effect),
+                Some(AuraEffect::Control(_))
+            ) && !self.include_control
+                && !self.takes(aura)
+        };
+        companions(taken, auras, |aura| !leaves(aura))
     }
 }
 
@@ -206,7 +242,8 @@ impl PurgeRule {
     /// The buffs of `auras` it takes: each tier in turn, in its order,
     /// until `max` are taken; only buffs of its types (`None` never). A
     /// tier it cannot take in full is picked from with `draw` (see
-    /// [`CleanseRule::pick`]); draws run on across tiers.
+    /// [`CleanseRule::pick`]); draws run on across tiers. Of buffs it takes
+    /// as one only the first is listed.
     pub fn pick(&self, auras: &Auras, draw: impl Fn(u8) -> u64) -> Vec<Aura> {
         let limit = self.max.map_or(usize::MAX, usize::from);
         let mut taken: Vec<Aura> = Vec::new();
@@ -217,17 +254,40 @@ impl PurgeRule {
             let left = (limit - taken.len()).min(usize::from(u8::MAX)) as u8;
             let matched: Vec<Aura> = auras
                 .iter()
-                .filter(|aura| purgeable(aura, self.types) && !taken.contains(aura))
+                .filter(|aura| {
+                    purgeable(aura, self.types)
+                        && !taken.iter().any(|held| taken_as_one(held, aura))
+                })
                 .filter(|aura| aura.spec().is_some_and(|spec| tier.holds(spec.effect)))
                 .copied()
                 .collect();
             let first = taken.len() as u8;
-            taken.extend(ordered(matched.iter(), self.order, Some(left), |n| {
-                draw(first.saturating_add(n))
-            }));
+            taken.extend(ordered(
+                matched.iter(),
+                false,
+                self.order,
+                Some(left),
+                |n| draw(first.saturating_add(n)),
+            ));
         }
         taken
     }
+
+    /// The other buffs that go with `taken`: what the same spell of the
+    /// same caster left, of the same dispel type, whatever their tier.
+    pub fn companions(&self, taken: &Aura, auras: &Auras) -> Vec<Aura> {
+        companions(taken, auras, |_| true)
+    }
+}
+
+/// The auras of `auras` taken as one with `taken` that `goes` allows,
+/// without `taken` itself, in landing order.
+fn companions(taken: &Aura, auras: &Auras, goes: impl Fn(&Aura) -> bool) -> Vec<Aura> {
+    auras
+        .iter()
+        .filter(|aura| *aura != taken && taken_as_one(taken, aura) && goes(aura))
+        .copied()
+        .collect()
 }
 
 /// Whether a purge of `types` (bits) may take `aura`: a buff of one of
@@ -255,17 +315,24 @@ fn periodic_categories(aura: &Aura) -> u16 {
     }
 }
 
-/// `auras` (in the order they landed) in `order`, at most `max`. A random
+/// `auras` (in the order they landed) in `order`, at most `max`; unless
+/// `alone`, auras taken as one count as one, at the first's place. A random
 /// order with room for all of them takes them newest first; with less
 /// room it picks `max` of them by a partial Fisher-Yates shuffle over
 /// `draw(0)`, `draw(1)`…, in the order drawn.
 fn ordered<'a>(
     auras: impl Iterator<Item = &'a Aura>,
+    alone: bool,
     order: RemovalOrder,
     max: Option<u8>,
     draw: impl Fn(u8) -> u64,
 ) -> Vec<Aura> {
-    let mut list: Vec<Aura> = auras.copied().collect();
+    let mut list: Vec<Aura> = Vec::new();
+    for aura in auras {
+        if alone || !list.iter().any(|held| taken_as_one(held, aura)) {
+            list.push(*aura);
+        }
+    }
     let limit = max.map_or(usize::MAX, usize::from);
     match order {
         RemovalOrder::Oldest => {}
@@ -348,12 +415,16 @@ mod tests {
         assert_eq!(
             magic.pick(&auras, |_| false, no_draw),
             [
-                aura("test_pin", 1, 1),
                 aura("test_pin", 0, 1),
                 aura("slumber", 0, 1),
                 aura("hush", 0, 1),
                 aura("test_brand", 0, 1)
             ]
+        );
+        // The root's slow goes with it.
+        assert_eq!(
+            magic.companions(&aura("test_pin", 0, 1), &auras),
+            [aura("test_pin", 1, 1)]
         );
         // Unless the cleanse leaves crowd control: a slow is no control.
         let gentle = CleanseRule {
@@ -363,6 +434,12 @@ mod tests {
         assert_eq!(
             gentle.pick(&auras, |_| false, no_draw),
             [aura("test_pin", 1, 1), aura("test_brand", 0, 1)]
+        );
+        // The slow it takes does not drag the root along.
+        assert!(
+            gentle
+                .companions(&aura("test_pin", 1, 1), &auras)
+                .is_empty()
         );
         let one = CleanseRule {
             max: Some(1),
@@ -381,11 +458,7 @@ mod tests {
         };
         assert_eq!(
             free.pick(&auras, |_| false, no_draw),
-            [
-                aura("test_pin", 1, 1),
-                aura("test_pin", 0, 1),
-                aura("test_venom", 0, 1)
-            ]
+            [aura("test_pin", 0, 1), aura("test_venom", 0, 1)]
         );
         // By damage category: the Poison damage over time only.
         let poison = CleanseRule {
@@ -399,9 +472,74 @@ mod tests {
     }
 
     #[test]
-    fn physical_effects_healing_reduction_and_unnamed_bleeds_stay() {
+    fn what_one_spell_left_of_one_type_goes_as_one() {
+        // Slagburn: a Magic damage over time and a Magic healing reduction.
+        let burn = |caster| [aura("slagburn", 0, caster), aura("slagburn", 1, caster)];
+        let auras = Auras::from_list(&[burn(1), burn(3)].concat()).unwrap();
+        let one = CleanseRule {
+            max: Some(1),
+            ..cleanse(&[DispelType::Magic])
+        };
+        let taken = one.pick(&auras, |_| false, no_draw);
+        assert_eq!(taken, [aura("slagburn", 0, 3)], "one place of its `max`");
+        assert_eq!(
+            one.companions(&taken[0], &auras),
+            [aura("slagburn", 1, 3)],
+            "another caster's stays"
+        );
+        // A cleanse by damage category takes the whole debuff too.
+        let burning = CleanseRule {
+            categories: DamageCategory::Radiant.bit(),
+            ..cleanse(&[])
+        };
+        assert!(!burning.takes(&aura("slagburn", 1, 1)));
+        assert_eq!(
+            burning.companions(&aura("slagburn", 0, 1), &auras),
+            [aura("slagburn", 1, 1)]
+        );
+        // Another dispel type is another debuff: the bleed's `None`
+        // healing reduction stays.
+        let bleed = cleanse(&[DispelType::Bleed]);
+        assert!(
+            bleed
+                .companions(&aura("test_gash", 0, 1), &debuffs())
+                .is_empty()
+        );
+        // A transfer moves auras one by one, a healing reduction only when
+        // it names it.
+        let moves = CleanseRule {
+            include_control: false,
+            transfer_percent: Some(50),
+            ..cleanse(&[DispelType::Magic])
+        };
+        let landed = [aura("slagburn", 0, 3), aura("slagburn", 0, 1)];
+        assert_eq!(moves.pick(&auras, |_| false, no_draw), landed);
+        assert!(moves.companions(&landed[0], &auras).is_empty());
+        let names = CleanseRule {
+            include_healing_reduction: true,
+            ..moves
+        };
+        assert_eq!(names.pick(&auras, |_| false, no_draw).len(), 4);
+        // A purge takes one buff with both its parts.
+        let buffs = Auras::from_list(&[aura("unshackle", 1, 0), aura("unshackle", 2, 0)]).unwrap();
+        let purge = PurgeRule {
+            types: DispelType::Magic.bit(),
+            tiers: [Some(PurgeTier::Buffs), None, None],
+            max: None,
+            order: RemovalOrder::Random,
+        };
+        let taken = purge.pick(&buffs, no_draw);
+        assert_eq!(taken, [aura("unshackle", 1, 0)]);
+        assert_eq!(
+            purge.companions(&taken[0], &buffs),
+            [aura("unshackle", 2, 0)]
+        );
+    }
+
+    #[test]
+    fn physical_effects_none_reductions_and_unnamed_bleeds_stay() {
         let auras = debuffs();
-        // Every type but Bleed: never the physical stun, a healing
+        // Every type but Bleed: never the physical stun, a `None` healing
         // reduction or the bleed.
         let any = cleanse(&[DispelType::Magic, DispelType::Poison, DispelType::Curse]);
         for (spell, effect) in [
@@ -433,7 +571,7 @@ mod tests {
             bleed.pick(&auras, |_| false, no_draw),
             [aura("test_gash", 0, 1)]
         );
-        // A healing reduction is `None` whatever its ability says.
+        // The effect's own type goes before its ability's.
         assert_eq!(
             dispel_type(&aura("test_gash", 1, 1)),
             Some(DispelType::Undispellable)
@@ -548,17 +686,17 @@ mod tests {
             order: RemovalOrder::Random,
             ..cleanse(&[DispelType::Magic])
         };
-        // Matched in landed order: brand, hush, slumber, pin root, pin slow.
+        // Matched in landed order: brand, hush, slumber, pin (one debuff).
         let draws = |values: [u64; 2]| move |n: u8| values[usize::from(n)];
         assert_eq!(
             magic.pick(&auras, |_| false, draws([0, 0])),
             [aura("test_brand", 0, 1), aura("hush", 0, 1)]
         );
-        // The first draw swaps the fifth to the front; the second then
-        // swaps the fourth (the root) into second place.
+        // The first draw swaps the fourth to the front; the second then
+        // swaps the third into second place.
         assert_eq!(
-            magic.pick(&auras, |_| false, draws([4, 2])),
-            [aura("test_pin", 1, 1), aura("test_pin", 0, 1)]
+            magic.pick(&auras, |_| false, draws([3, 1])),
+            [aura("test_pin", 0, 1), aura("slumber", 0, 1)]
         );
         // Room for everything: no draw, newest first as before.
         let all = CleanseRule {

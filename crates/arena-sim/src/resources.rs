@@ -41,6 +41,8 @@ pub struct GainRule {
     /// `OnAllyDamagedNearby`'s reach, millimetres.
     pub range: Option<u32>,
     pub every_pulse: Option<u32>,
+    /// `OnBearing`'s time, ticks (0 for every other trigger).
+    pub every_ticks: u32,
     /// `OnBeat`'s window, ticks (0 for every other trigger).
     pub window: u32,
     /// Only while the fighter bears an aura of this spell.
@@ -62,9 +64,45 @@ pub struct GainRule {
 /// `at_least` or more, the fighter bears the auras of `spell`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Threshold {
+    /// Not while the fighter bears its own aura of this spell (ADR 0231).
+    pub unless_aura: Option<SpellId>,
     pub slot: usize,
     pub at_least: u32,
     pub spell: SpellId,
+}
+
+/// A `ResourcePower` passive (ADR 0231): for every whole `every` of the
+/// resource in `slot` the fighter holds as the tick begins, its damage
+/// dealt changes by `done` percent and its damage taken from others by
+/// `taken`, in the stance its gates name.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Power {
+    pub slot: usize,
+    pub every: u32,
+    pub done: i32,
+    pub taken: i32,
+    /// Only while the fighter bears its own aura of this spell.
+    pub while_aura: Option<SpellId>,
+    /// Only while it does not.
+    pub unless_aura: Option<SpellId>,
+}
+
+impl Power {
+    /// `(done, taken)` percent for a fighter `unit` of `held` resources and
+    /// `auras`.
+    pub fn percents(&self, unit: usize, held: &[u32], auras: &crate::auras::Auras) -> (i32, i32) {
+        let bears = |spell| crate::conditions::has_aura(auras, spell, Some(unit));
+        if self.while_aura.is_some_and(|spell| !bears(spell)) || self.unless_aura.is_some_and(bears)
+        {
+            return (0, 0);
+        }
+        let steps = held.get(self.slot).copied().unwrap_or(0) / self.every.max(1);
+        let steps = i32::try_from(steps).unwrap_or(i32::MAX);
+        (
+            self.done.saturating_mul(steps),
+            self.taken.saturating_mul(steps),
+        )
+    }
 }
 
 /// A `ResourceRates` aura's rules (ADR 0108).
@@ -74,6 +112,8 @@ pub struct Rates {
     pub gain_percent: i16,
     pub regen_percent: i16,
     pub pause_decay: bool,
+    /// What costs and decay leave of it at least (ADR 0231).
+    pub min_held: u32,
 }
 
 /// The school of a fighter's last on-GCD spell and the ticks left in which
@@ -529,6 +569,8 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
             }
             return rule.amount.saturating_mul(total);
         }
+        // By each enemy's own clock (`Arena::bearing_gains`).
+        T::OnBearing => {}
         T::OnDotTick | T::OnHealTick | T::OnZoneTick => {
             for event in events {
                 // A heal is sent only when it restored health.
@@ -719,7 +761,7 @@ fn owner_of(before: &[Combatant], actor: usize) -> Option<usize> {
 
 /// Whether `rule` applies to `fighter` as the tick began: it bears its
 /// `while_aura` and not its `unless_aura`.
-fn applies(rule: &GainRule, fighter: &Combatant) -> bool {
+pub fn applies(rule: &GainRule, fighter: &Combatant) -> bool {
     let bears = |spell: SpellId| crate::conditions::has_aura(&fighter.auras, spell, None);
     rule.while_aura.is_none_or(bears) && !rule.unless_aura.is_some_and(bears)
 }
@@ -777,9 +819,14 @@ fn pulse(bearer: &Combatant, caster: usize, spell: SpellId, heal: bool) -> Optio
             AuraEffect::HealOverTime { interval, .. } if heal => interval,
             _ => return None,
         };
-        // An aura extended past its duration has no pulse count.
-        (interval > 0 && aura.remaining_ticks <= spec.duration_ticks)
-            .then(|| (spec.duration_ticks - aura.remaining_ticks) / interval)
+        // A renewed aura finishes the count of the time it was renewed in
+        // first: past its duration it is that earlier aura's.
+        let left = match aura.remaining_ticks.checked_sub(spec.duration_ticks) {
+            Some(before) => before,
+            None => aura.remaining_ticks,
+        };
+        (interval > 0 && left <= spec.duration_ticks)
+            .then(|| (spec.duration_ticks - left) / interval)
     })
 }
 
@@ -811,6 +858,7 @@ mod tests {
 
     fn rule(trigger: GainTrigger, amount: u32) -> GainRule {
         GainRule {
+            every_ticks: 0,
             slot: 0,
             trigger,
             amount,

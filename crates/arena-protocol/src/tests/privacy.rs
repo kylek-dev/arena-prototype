@@ -15,6 +15,7 @@ fn cooling_arena() -> Arena {
             spell: SpellId::named("mend"),
             target: Some(index),
             point: None,
+            turn: 0,
         });
     }
     Arena::restore(arena.layout().clone(), 7, fighters, None).unwrap()

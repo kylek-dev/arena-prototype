@@ -94,6 +94,56 @@ fn a_cast_publishes_its_target() {
     assert_eq!(json, r#","castTarget":-1"#);
 }
 
+/// The cast bar shows a cast no interrupt stops as such, for as long as the
+/// immunity lasts.
+#[test]
+fn a_cast_no_interrupt_stops_is_published_as_guarded() {
+    use crate::publish::units::write_active_cast_json;
+    use arena_sim::auras::{Aura, Auras};
+    let mut fighter = arena_sim::arena::Arena::seated(
+        arena_map::colosseum().layout,
+        &[arena_sim::classes::Class::Necromancer; 2],
+    )
+    .unwrap()
+    .fighters()[0]
+        .clone();
+    let json = |fighter: &arena_sim::arena::Combatant| {
+        let mut json = String::new();
+        write_active_cast_json(&mut json, fighter);
+        json
+    };
+    let held = |aura: &Aura| Auras::from_list(&[*aura]).unwrap();
+    let sealed = SpellId::named("sealed_phylactery");
+    let immune = (0..sealed.spell().leaves().len())
+        .map(|effect| Aura {
+            spell: sealed,
+            effect: effect as u8,
+            caster: 0,
+            remaining_ticks: 40,
+            amount: 0,
+        })
+        .find(|aura| held(aura).immunity().refuses_interrupts())
+        .unwrap();
+    fighter.auras = held(&immune);
+    assert_eq!(json(&fighter), "null");
+    fighter.active_cast = Some(ActiveCastState {
+        spell: SpellId::named("rift_bolt"),
+        target: None,
+        point: None,
+        remaining_ticks: 10,
+        total_ticks: 30,
+    });
+    assert_eq!(
+        json(&fighter),
+        r#"{"spell":"rift_bolt","remainingTicks":10,"totalTicks":30,"guarded":true}"#
+    );
+    fighter.auras = Auras::default();
+    assert_eq!(
+        json(&fighter),
+        r#"{"spell":"rift_bolt","remainingTicks":10,"totalTicks":30}"#
+    );
+}
+
 #[test]
 fn auras_are_published_with_their_kind_polarity_timer_and_caster() {
     use arena_sim::auras::{Aura, Auras};
@@ -193,6 +243,11 @@ fn auras_publish_within_the_page_contract() {
         aura("hiltfall", 0, 150, 0),
         // A shield still says what it holds (ADR 0103).
         aura("test_ward", 1, 200, 4_500),
+        // Counters say their level and, where one takes more than one
+        // point, how many they have toward the next (ADR 0231).
+        aura("test_temper", 1, 0, 3),
+        aura("test_gloam", 1, 500, 7),
+        aura("test_gloam", 0, 500, 4),
     ])
     .unwrap();
     assert!(auras.is_valid(2), "auras the rules can hold");
@@ -204,4 +259,47 @@ fn auras_publish_within_the_page_contract() {
     ))
     .unwrap();
     assert_eq!(written, fixture, "{json}");
+}
+
+/// One of a Necromancer's two stances always shows (ADR 0231): Boneplate
+/// while it bears no Coldstare; other classes show neither.
+#[test]
+fn a_stance_always_shows() {
+    use arena_sim::arena::Arena;
+    use arena_sim::auras::{Aura, Auras};
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[Class::Necromancer, Class::Gladiator],
+    )
+    .unwrap();
+    let shown = |fighter: &arena_sim::arena::Combatant| {
+        let mut json = String::new();
+        super::write_fighter_auras_json(&mut json, fighter, 0, &["Player".into()]);
+        json
+    };
+    let mut necromancer = arena.fighters()[0].clone();
+    assert_eq!(
+        shown(&necromancer),
+        concat!(
+            r#"[{"spell":"boneplate","kind":"modifier","control":null,"debuff":false,"#,
+            r#""remainingTicks":1,"durationTicks":1,"amount":0,"caster":"Player","#,
+            r#""dispel":"None","untimed":true}]"#
+        )
+    );
+    necromancer.auras = Auras::from_list(&[Aura {
+        spell: SpellId::named("coldstare"),
+        effect: 0,
+        caster: 0,
+        remaining_ticks: arena_sim::links::UNTIL_BROKEN_TICKS,
+        amount: 0,
+    }])
+    .unwrap();
+    let json = shown(&necromancer);
+    assert!(
+        json.contains("coldstare") && !json.contains("boneplate"),
+        "{json}"
+    );
+    assert_eq!(shown(&arena.fighters()[1]), "[]");
 }

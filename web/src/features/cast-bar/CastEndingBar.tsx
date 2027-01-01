@@ -1,3 +1,4 @@
+import { CastIcon } from "./CastIcon";
 import type { CastOutcome } from "../../bridge/snapshot";
 import { channelOf, endingFill, spellLabel, type SpellKey } from "../../domain/casting";
 
@@ -45,6 +46,7 @@ export function CastEndingBar({
         </span>
         {outcome === "completed" && <span className="cast-burst" />}
         <span className="nameplate-cast-label">{text}</span>
+        <CastIcon spell={spell} />
       </span>
     );
   return (
@@ -57,6 +59,7 @@ export function CastEndingBar({
         <span>{text}</span>
         <span />
       </span>
+      <CastIcon spell={spell} />
     </div>
   );
 }

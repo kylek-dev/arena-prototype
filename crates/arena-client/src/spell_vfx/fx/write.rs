@@ -17,6 +17,9 @@ use crate::spell_vfx::fx_data::{Align, Blend, Emitter, Orient, Paint, ShapeName}
 const FAINT: f32 = 0.15;
 /// How long before it goes a face begins to glow, as a share of `dissolve`.
 const GOING: f32 = 0.14;
+/// What the second byte of a vertex's `sheet` says for `paint = "picture"`;
+/// the third is its layer. `fx.wesl` too.
+const PICTURE: u8 = 5;
 /// Pieces a crumbling mesh breaks into.
 const PIECES: u32 = 24;
 const SWEEP_TAIL: f32 = 0.35;
@@ -147,6 +150,7 @@ pub(super) fn look(e: &Emitter, body: Vec3, hot: Vec3, (age, t): (f32, f32), lig
             Paint::Torn => [0, torn::MODE, (e.lip * 255.0).round() as u8, 0],
             Paint::Water => [0, sea::MODE, (e.lip * 255.0).round() as u8, 0],
             Paint::Nacre => [0, nacre::MODE, 0, 0],
+            Paint::Picture => [0, PICTURE, e.layer as u8, 0],
         },
     }
 }
@@ -623,6 +627,10 @@ fn mesh_copy(
 ) {
     let mut scale = e.scale * size;
     let (origin, basis) = match e.orient {
+        Orient::Up if let Some((turn, stretch)) = d.stand => {
+            scale *= stretch;
+            (d.at, Mat3::from_quat(turn))
+        }
         Orient::Up => {
             let (right, up, forward) = frame(d.forward);
             (d.at, Mat3::from_cols(right, up, -forward))
@@ -649,7 +657,7 @@ fn mesh_copy(
     let tile = Vec2::from(e.uv_tile);
     let noise = noise_origin(d.seed) + (Vec2::from(e.scroll) * d.clock).fract_gl();
     let facing = scale.max(Vec3::splat(1e-3)).recip();
-    let shaded = matches!(e.paint, Paint::Water | Paint::Nacre);
+    let shaded = matches!(e.paint, Paint::Water | Paint::Nacre | Paint::Picture);
     if shaded && !(e.crumble || e.round || e.solid || e.far || e.sheer) {
         let turn = basis * Mat3::from_quat(spin);
         let place = turn * Mat3::from_diagonal(scale);
@@ -711,6 +719,7 @@ fn mesh_copy(
         out.sheets.push(sheet);
     };
     let gone = look.params[1];
+    let first = out.indices.len();
     if e.crumble && gone > 0.0 {
         // Broken, not eroded: the faces left are whole, each on its own.
         let mut next = base;
@@ -725,9 +734,16 @@ fn mesh_copy(
             for corner in corners {
                 vertex(out, corner, &look);
             }
-            out.indices.extend([next, next + 1, next + 2]);
+            // The far side of a picture would lie over its near one.
+            let [a, b, c] = [0, 1, 2].map(|k| Vec3::from(out.positions[(next + k) as usize]));
+            if e.paint != Paint::Picture || (b - a).cross(c - a).dot(view.eye - a) > 0.0 {
+                out.indices.extend([next, next + 1, next + 2]);
+            }
             next += 3;
         });
+        if e.paint == Paint::Picture {
+            far_first(out, first, view.eye);
+        }
         return;
     }
     for index in 0..shape.positions.len() {
@@ -754,10 +770,27 @@ fn mesh_copy(
                 out.indices.extend(face.iter().map(|index| base + index));
             }
         }
+        if e.paint == Paint::Picture {
+            far_first(out, first, view.eye);
+        }
         return;
     }
     out.indices
         .extend(shape.indices.iter().map(|index| base + index));
+}
+
+/// Orders the faces written since `first` from the farthest to the nearest:
+/// what stands out of a relief hides what lies behind it, from any side.
+fn far_first(out: &mut FxGeometry, first: usize, eye: Vec3) {
+    let positions = &out.positions;
+    let far = |face: &[u32; 3]| {
+        let middle: Vec3 = (face.iter())
+            .map(|index| Vec3::from(positions[*index as usize]))
+            .sum();
+        (middle / 3.0).distance_squared(eye)
+    };
+    let faces = out.indices[first..].as_chunks_mut::<3>().0;
+    faces.sort_unstable_by(|a, b| far(b).total_cmp(&far(a)));
 }
 
 /// How much of a point `out` from the middle of what stands round a body

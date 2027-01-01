@@ -183,6 +183,14 @@ The user: a spell must not leave five buffs or debuffs with the same icon; an ic
 - Another caster's same spell is another icon. The rules and the wire are unchanged: this is how the page shows them.
 - A new spell with effects that must be told apart gives each its own icon. None does today.
 
+## Amended 2026-12-31: own effects on nameplates, renewing, stages
+
+For the class redesign ([ADR 0231](0231-nine-classes-nine-ways-to-fight.md)): the player keeps effects up by reading the enemy's nameplate. Page only; **pending the user's review**.
+
+- **Over each nameplate's name stand the player's own effects** (`plateAuras`), one icon a spell, at most four: debuffs on an enemy (crowd control, then damage over time and less healing received, then the rest), buffs on an ally (healing over time first). Within a kind they keep the order they landed in, so icons do not trade places. The pointer goes through them. A spectator sees none. Settings → Nameplates → Show my effects turns them off.
+- **An own effect lights up when casting it again would renew it**, over nameplates and on the target and focus frames: gold edge and seconds, the picture out of its shade. It lights once and stays lit, with no pulse; with reduced motion it does not swell either. Which effects, and how near their end, is the spell's `renew` in the data, through the generated spell table; crowd control and every spell without `renew` never light.
+- **Stages.** An aura may carry `level` (1 to 9) and `count` (0 to 99); both may be absent, and anything else is refused. The corner shows the count, else the level; a count of 0 shows nothing. A spell row may name `levelIcons`, one icon for each level from the first, and a test asks that they are prepared and all different. The engine sends both for a counter (`Levels`): `count` only where a level takes more than one point, as the points toward the next. The spell table names no `levelIcons` yet.
+
 ## Not decided here
 
 - Diminishing returns on repeated crowd control (`formulas::calculate_cc_duration_ticks`

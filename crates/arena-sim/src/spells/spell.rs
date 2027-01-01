@@ -105,6 +105,38 @@ pub struct Spell {
     pub spread: Option<Spread>,
     /// What it does with its caster's anchors (ADR 0117), if anything.
     pub anchor: Option<crate::anchors::AnchorUse>,
+    /// What casting it again in its aura's last ticks gives.
+    pub renew: Option<Renew>,
+    /// The hit that spending on its aura's bearer adds.
+    pub on_spent: Option<OnSpent>,
+    /// The ground zone its damage is shared in.
+    pub zone_share: Option<ZoneShare>,
+    pub effects: Vec<SpellEffect>,
+}
+
+/// A hit for what its caster spends on a bearer of the spell's aura (data
+/// `on_spent`, ADR 0231): `effects` is its one `Damage`, for one point.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnSpent {
+    pub resource: Resource,
+    pub effects: Vec<SpellEffect>,
+}
+
+/// A share of a spell's damage for others in its caster's zone of `zone`
+/// (data `zone_share`, ADR 0231).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ZoneShare {
+    pub zone: SpellId,
+    pub percent: u32,
+    pub max_targets: u8,
+}
+
+/// A renewal, from data `renew`: a recast at an aura of it with at most
+/// `within_ticks` left adds its duration to them and gives the caster
+/// `effects`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Renew {
+    pub within_ticks: u32,
     pub effects: Vec<SpellEffect>,
 }
 
@@ -138,6 +170,9 @@ pub struct LeafRules {
     pub non_lethal: bool,
     /// The percent of its damage that heals the caster (ADR 0113).
     pub leech_percent: u32,
+    /// A pulse's damage as a percent of its bearer's maximum health, in
+    /// place of its amount (ADR 0231); 0 without.
+    pub health_percent: u32,
 }
 
 impl LeafRules {
@@ -252,6 +287,13 @@ impl Spell {
         )
     }
 
+    /// Whether some effect of the spell applies crowd control of any kind.
+    pub fn applies_crowd_control(&self) -> bool {
+        self.leaves()
+            .into_iter()
+            .any(|effect| matches!(effect, SpellEffect::CrowdControl { .. }))
+    }
+
     /// Whether any of its effects applies a control that takes control
     /// away and that damage can break (ADR 0118,
     /// [`crate::auras::AuraSpec::pauses_attacks`]).
@@ -327,6 +369,24 @@ impl Spell {
                 .is_some_and(|aura| harms(aura, self_only)),
             other => harms(other, self_only),
         })
+    }
+
+    /// Whether, cast at an enemy behind an enemy's wall, it strikes the wall
+    /// (ADR 0232): a blow at one unit that does instant damage whatever the
+    /// unit bears. Anything else needs its target in sight.
+    pub fn strikes_walls(&self) -> bool {
+        fn deals(effects: &[SpellEffect]) -> bool {
+            effects.iter().any(|effect| match effect {
+                SpellEffect::Damage { .. } => true,
+                SpellEffect::Conditional { otherwise, .. } => deals(otherwise),
+                _ => false,
+            })
+        }
+        (self.target == SpellTarget::Enemy || self.target.either_side())
+            && self.area.is_none()
+            && self.channel.is_none()
+            && self.caster_move().is_none()
+            && deals(&self.effects)
     }
 
     /// The effect that moves its caster (a charge, leap, dash, teleport or
@@ -479,6 +539,9 @@ impl Spell {
             channel: None,
             spread: None,
             anchor: None,
+            renew: None,
+            on_spent: None,
+            zone_share: None,
 
             can_cast_while_moving: false,
             school: None,

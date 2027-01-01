@@ -9,6 +9,7 @@
 
 use super::{
     AnchorChange, ArenaEvent, Before, Combatant, Outcome, Source, area_units, queue_effects_on,
+    wall_step,
 };
 use crate::anchors::{Anchor, AnchorKind, Flare, MAX_FIGHTER_ANCHORS};
 use crate::arena::Position;
@@ -226,15 +227,18 @@ pub(super) fn act_around(
     let Some(shape) = spell.spell().area.as_ref() else {
         return;
     };
+    let placed = |centre: Position| crate::area::Placement {
+        origin: centre,
+        centre,
+        direction: crate::area::facing_direction(0),
+        first: None,
+        excluded: None,
+    };
+    let places: Vec<_> = centres.iter().copied().map(placed).collect();
+    wall_step::strike_area(owner, (spell, shape), (effects, 0), &places, before, out);
     let mut picks: Vec<(i64, usize, usize)> = Vec::new();
     for (which, &centre) in centres.iter().enumerate() {
-        let placement = crate::area::Placement {
-            origin: centre,
-            centre,
-            direction: crate::area::facing_direction(0),
-            first: None,
-            excluded: None,
-        };
+        let placement = placed(centre);
         for unit in area_units(
             owner,
             shape,

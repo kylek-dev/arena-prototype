@@ -4,7 +4,7 @@ use crate::arena::Position;
 use crate::auras::Auras;
 use crate::classes::Resource;
 use crate::combat_state::{CastStart, CastStateError, CombatState};
-use crate::conditions::{self, UnitView};
+use crate::conditions::{self, ResourcesView, UnitView};
 use crate::spells::{Spell, SpellId, SpellTarget, SpellType};
 
 // Use your arena's stable unit ID type here.
@@ -81,6 +81,9 @@ pub struct PreparedCast {
     pub target_id: Option<UnitId>,
     /// The ground point of a `Ground` spell (ADR 0101).
     pub point: Option<Position>,
+    /// How far its caster turned the wall it raises (ADR 0232), set by the
+    /// arena as it resolves; 0 for any other spell.
+    pub turn: u16,
     /// What a finisher spent of its `spend_all` resource (ADR 0108), set
     /// when its costs are paid; 0 for any other spell.
     pub spent: u32,
@@ -179,6 +182,7 @@ impl CastingState {
             caster_id: caster.id,
             target_id,
             point: caster.ground.map(|ground| ground.point),
+            turn: 0,
             spent: 0,
             consumed: 0,
         };
@@ -248,14 +252,7 @@ impl CastingState {
 
         check_target_geometry(spell, caster, resolved.as_ref())?;
 
-        let conditions_met = spell
-            .conditions
-            .iter()
-            .all(|condition| condition_met(condition, caster, resolved.as_ref()));
-
-        if !conditions_met {
-            return Err(CastError::ConditionNotMet);
-        }
+        check_conditions(spell, caster, resolved.as_ref())?;
 
         let costs = check_costs(spell, caster)?;
 
@@ -627,6 +624,32 @@ fn check_target_geometry(
     Ok(())
 }
 
+/// Every condition of the spell holds; one on the caster's own resource is
+/// refused as too little of it, not as a wrong target.
+fn check_conditions(
+    spell: &Spell,
+    caster: &CasterContext<'_>,
+    target: Option<&TargetContext<'_>>,
+) -> Result<(), CastError> {
+    let unmet = spell
+        .conditions
+        .iter()
+        .find(|condition| !condition_met(condition, caster, target));
+    match unmet {
+        None => Ok(()),
+        Some(crate::spells::SpellCondition::CasterResource {
+            resource, at_least, ..
+        }) if caster
+            .resources
+            .get(resource)
+            .is_none_or(|held| held < at_least) =>
+        {
+            Err(CastError::NotEnoughResource(*resource))
+        }
+        Some(_) => Err(CastError::ConditionNotMet),
+    }
+}
+
 fn validate_cast(
     spell: &Spell,
     caster: &CasterContext<'_>,
@@ -641,14 +664,7 @@ fn validate_cast(
     let resolved = resolve_target(spell, caster, target)?;
     check_target_geometry(spell, caster, resolved.as_ref())?;
 
-    let conditions_met = spell
-        .conditions
-        .iter()
-        .all(|condition| condition_met(condition, caster, resolved.as_ref()));
-
-    if !conditions_met {
-        return Err(CastError::ConditionNotMet);
-    }
+    check_conditions(spell, caster, resolved.as_ref())?;
 
     Ok(resolved.map(|target| target.id))
 }
@@ -663,12 +679,14 @@ fn condition_met(
         health: *caster.health,
         max_health: caster.max_health,
         auras: caster.auras,
+        resources: ResourcesView::Map(caster.resources),
     };
     let target = target.map(|target| UnitView {
         id: target.id,
         health: target.health,
         max_health: target.max_health,
         auras: target.auras,
+        resources: ResourcesView::None,
     });
     conditions::holds(condition, caster, target)
 }

@@ -18,7 +18,7 @@
 }
 .loading-panel {
   position: relative;
-  width: min(440px, 100%);
+  width: min(640px, 100%);
   box-sizing: border-box;
   display: grid;
   gap: 14px;

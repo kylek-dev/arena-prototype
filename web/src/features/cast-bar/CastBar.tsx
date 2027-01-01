@@ -11,6 +11,7 @@ import {
 import { castBarAnimator } from "../../runtime/cast-bar-animation";
 import { engine } from "../../state/session";
 import { useStore } from "../../state/store";
+import { CastIcon } from "./CastIcon";
 import { SparkLight } from "../unit-frames/health-effects";
 
 /**
@@ -19,7 +20,9 @@ import { SparkLight } from "../unit-frames/health-effects";
  * when a cast starts and unmounts when it ends or is interrupted, so both
  * snap immediately. `frame` is the unit-frame bar; `nameplate` the compact
  * world bar. A channel (ADR 0115) drains from full in its own colour, the
- * frame bar marked between its pulses.
+ * frame bar marked between its pulses. The spell's picture stands left of it.
+ * A cast no interrupt can stop is violet and its picture is set in a shield,
+ * for as long as that lasts.
  */
 export function CastBar(
   props:
@@ -46,6 +49,8 @@ export function CastBar(
   const spellRef = useRef(spell);
   spellRef.current = spell;
   const channel = channelOf(spell) !== null;
+  const guarded = cast.guarded === true;
+  const kind = `${channel ? " channel" : ""}${guarded ? " guarded" : ""}`;
   useLayoutEffect(() => {
     timeline.current!.observe(
       { cast: { spell, remainingTicks, totalTicks }, tickRate },
@@ -58,19 +63,20 @@ export function CastBar(
 
   if (props.variant === "nameplate") {
     return (
-      <span className={`nameplate-cast${channel ? " channel" : ""}`} aria-hidden="true">
+      <span className={`nameplate-cast${kind}`} aria-hidden="true">
         <span ref={fill} className="nameplate-cast-fill">
           <SparkLight />
         </span>
         <span className="nameplate-cast-label">{spellLabel(spell)}</span>
+        <CastIcon spell={spell} guarded={guarded} />
       </span>
     );
   }
   return (
     <div
-      className={`cast-track${channel ? " channel" : ""}`}
+      className={`cast-track${kind}`}
       role="progressbar"
-      aria-label={props.label}
+      aria-label={guarded ? `${props.label}, cannot be interrupted` : props.label}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(castFill(spell, castProgress(cast)) * 100)}
@@ -89,6 +95,7 @@ export function CastBar(
         <span>{spellLabel(spell)}</span>
         <span ref={time} />
       </span>
+      <CastIcon spell={spell} guarded={guarded} />
     </div>
   );
 }

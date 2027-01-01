@@ -155,7 +155,11 @@ pub(crate) fn seat(
                         resource: of,
                         at_least,
                         ability,
-                    } if *of == resource.id && ability != entry.spell.key() => Some(*at_least),
+                        // A stance held from 0 up is no look to keep away.
+                        ..
+                    } if *of == resource.id && *at_least > 0 && ability != entry.spell.key() => {
+                        Some(*at_least)
+                    }
                     _ => None,
                 })
                 .min();
@@ -513,7 +517,7 @@ pub(super) fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
             } else {
                 0
             };
-            practice.cast_at = Some((entry.spell, beside(enemy, aside)));
+            practice.cast_at = Some((entry.spell, beside(enemy, aside), 0));
         }
         SpellTarget::FriendlyNotSelf => {
             practice.selected = Some(2);
@@ -547,6 +551,7 @@ fn foe_casts(practice: &mut Practice, spell: SpellId, staging: Staging) {
         SpellTarget::Ground => CastAction::CastAt {
             spell,
             point: practice.arena.fighters()[struck].position,
+            turn: 0,
         },
         SpellTarget::FriendlyNotSelf => cast(3),
         SpellTarget::Friendly | SpellTarget::SelfTarget | SpellTarget::NoTarget => cast(caster),

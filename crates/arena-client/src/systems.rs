@@ -19,9 +19,9 @@ use crate::scene_setup::setup;
 use crate::{
     anchor_markers, animation, appearance, arena_scene, bond_tether, character,
     character_animation, face, fire, graphics, ground_areas, ground_reticle, held_weapon, hub,
-    humanoid, leap, lighting, lightning, map_package, occlusion, proving, relay_thread, shoulders,
-    sky, spell_vfx, staff_carry, startup, stature, target_marker, textures, unit_body, venue,
-    vfx_lab, waist, weapon_glow, weapon_hold, worn_gear,
+    humanoid, leap, lighting, lightning, map_package, occlusion, proving, raised_walls,
+    relay_thread, shoulders, sky, spell_vfx, staff_carry, startup, stature, target_marker,
+    textures, unit_body, venue, vfx_lab, waist, weapon_glow, weapon_hold, worn_gear,
 };
 
 type Systems = ScheduleConfigs<ScheduleSystem>;
@@ -47,6 +47,7 @@ pub(crate) fn add(app: &mut App) {
                     character_animation::animate,
                     held_weapon::place,
                     unit_body::animate,
+                    (unit_body::brought::follow, unit_body::brought::warm).chain(),
                 )
                     .chain(),
                 lightning::tag_hands,
@@ -198,6 +199,7 @@ fn markers() -> Systems {
         ground_reticle::place,
         ground_areas::place,
         anchor_markers::place,
+        raised_walls::place,
         relay_thread::place,
         bond_tether::place,
     )
@@ -235,6 +237,7 @@ fn effects() -> Systems {
         spell_vfx::blades::follow,
         weapon_glow::follow,
         spell_vfx::palms::track,
+        spell_vfx::candles::stand,
         spell_vfx::flames::track,
         spell_vfx::flames::follow,
         spell_vfx::draw,

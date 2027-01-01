@@ -330,8 +330,8 @@ test('the Rust bridge input array keeps its positional contract and drains delta
   move(input, 2, 10, 5);
   // The attack input is field 2 alone: the engine resolves it by class
   // (ADR 0125), so no cast code rides with it.
-  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
-  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 1, 1, 0, 0, 10, 5, 120, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, -1]);
+  assert.deepEqual(input.readInput(), [0, -1, 0, 0, 0, 0, 0, 0, 0, -1, -1, 1, 0, 0, 0, -1, -1, -1, 0, 0, -2, 0, 0, 0, 0, 0, -1, -1, -1, -1, -1, 0]);
 });
 
 test('requestCancelAura sends the buff\'s cast code in field 25 once, and cancel clears it (ADR 0146)', () => {
@@ -427,7 +427,7 @@ test('sends the chosen class for practice in field 24 on every frame (ADR 0128)'
 
 test('sends the stat points for practice in fields 27 to 30 on every frame (ADR 0168)', () => {
   const input = new InputState();
-  const sent = () => input.readInput().slice(27);
+  const sent = () => input.readInput().slice(27, 31);
   assert.deepEqual(sent(), [-1, -1, -1, -1], 'none until chosen');
   input.setPracticeStats({ castSpeed: 0, crit: 12, defense: 13, ruin: 5 });
   assert.deepEqual(sent(), [0, 12, 13, 5]);
@@ -454,4 +454,28 @@ test('cast codes are spell indices from the generated table, as the engine reads
     input.requestCast(spell.id);
     assert.equal(input.readInput()[19], index + 1, spell.id);
   }
+});
+
+test('wheel notches are ABI field 31: one a mouse notch, few for a touchpad, drained once', () => {
+  const input = new InputState();
+  const notches = () => input.readInput()[31];
+  // Mouse: every notch counts, however fast; up is positive.
+  input.wheel(-100, 0, 1000);
+  input.wheel(-100, 0, 1020);
+  assert.equal(notches(), 2);
+  assert.equal(notches(), 0);
+  input.wheel(100, 0, 2000);
+  assert.equal(notches(), -1);
+  // Turned sideways by Shift: a notch, and no zoom.
+  input.wheel(0, -100, 3000);
+  const sideways = input.readInput();
+  assert.deepEqual([sideways[8], sideways[31]], [0, 1]);
+  input.wheel(0, 0, 3500);
+  assert.equal(notches(), 0);
+  // A touchpad's swipe of 250 ms, its fast middle too: three.
+  for (let at = 4000; at <= 4250; at += 10) input.wheel(at > 4100 ? 80 : 6, 0, at);
+  assert.equal(notches(), -3);
+  input.wheel(100, 0, 5000);
+  input.cancel();
+  assert.equal(notches(), 0);
 });

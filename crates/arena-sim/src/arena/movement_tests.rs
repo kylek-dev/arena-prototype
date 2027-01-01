@@ -189,10 +189,11 @@ fn stop(spell: &str) -> i32 {
 
 /// The Displacement step `n` (0-based) as a share of `full`, rounded up.
 fn diminished(full: i32, n: usize) -> i32 {
-    let steps = &CombatData::embedded()
+    let steps = CombatData::embedded()
         .rules()
         .diminishing_returns
-        .steps_percent;
+        .of(DrKind::Displacement)
+        .0;
     let step = steps[n.min(steps.len() - 1)] as i64;
     (i64::from(full) * step).div_euclid(100) as i32 + i32::from((i64::from(full) * step) % 100 != 0)
 }
@@ -315,7 +316,8 @@ fn displacement_diminishes_by_half_then_refuses_and_its_window_resets() {
         CombatData::embedded()
             .rules()
             .diminishing_returns
-            .reset_window_ms,
+            .of(DrKind::Displacement)
+            .1,
     );
     idle(&mut arena, window);
     arena.fighters[1].position = Position { x: 2_000, z: 0 };

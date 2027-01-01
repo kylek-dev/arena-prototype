@@ -46,6 +46,7 @@ use bevy::{
     shader::ShaderRef,
 };
 
+use super::candles::Candle;
 use super::fx_data::{Align, At, Blend, Direction, Emitter, Kind, Over, Paint, Space, Spawn};
 use super::registry::{Body, ClipName, Registry};
 pub(crate) use layers::{Layers, build_layers, fetch};
@@ -154,6 +155,8 @@ pub(crate) struct Ctx {
     /// Its caster's real palm now (`at = "palm"`); its `hand` where the
     /// model has no hand bones, or the moment is on no caster.
     pub palm: Palm,
+    /// The candle it runs for ([`Fx::light`]).
+    pub candle: Option<Candle>,
     /// Its unit's height over the visuals file's `stature` (`Body::scale`):
     /// what the file's body points and an emitter's `offset` up from one
     /// are multiplied by. 1 on no unit.
@@ -262,6 +265,7 @@ impl Ctx {
             origin_at: At::Origin,
             hand: [0.0; 3],
             palm: Palm::default(),
+            candle: None,
             stature: 1.0,
             pin: None,
             flight: None,
@@ -345,6 +349,11 @@ impl Ctx {
     /// The point `at` names, `body` the visuals file's own points (scaled
     /// to its unit's height here).
     fn point(&self, at: At, body: &Body) -> Vec3 {
+        match (at, self.candle) {
+            (At::Candle, Some(candle)) => return candle.foot,
+            (At::Wick, Some(candle)) => return candle.wick(),
+            _ => {}
+        }
         let body = Body {
             hand: self.hand,
             ..body.scaled(self.stature)
@@ -379,6 +388,8 @@ fn point(
         At::Origin => origin,
         At::Hand => on(body.hand),
         At::Palm => on(palm),
+        // Never asked: these run for a candle (`Ctx::point`).
+        At::Candle | At::Wick => origin,
         At::Chest => feet + Vec3::Y * body.chest,
         At::Head => feet + Vec3::Y * body.head,
         At::Feet => feet,
@@ -507,6 +518,8 @@ struct Draw {
     light: f32,
     colors: [Vec3; 3],
     seed: u32,
+    /// At a candle: how its mesh stands, and is stretched.
+    stand: Option<(Quat, Vec3)>,
 }
 
 /// Lights a frame may have at once. Every lit pixel within a light's range
@@ -749,6 +762,10 @@ impl Fx {
             let Some(e) = registry.emitters().get(usize::from(index)) else {
                 continue;
             };
+            let at_candle = matches!(e.at, At::Candle | At::Wick);
+            if at_candle != ctx.candle.is_some() {
+                continue;
+            }
             // The end of a line that is not there: a cast whose target is
             // not shown to this player, or that has none.
             if e.at == At::To && ctx.path.0 == ctx.path.1 {
@@ -774,6 +791,31 @@ impl Fx {
                     self.queue(registry, index, e, ctx, t1, run)
                 }
             }
+        }
+    }
+
+    /// Runs those of `list` that sit at a candle, once for each of
+    /// `candles`, none in step with the next.
+    pub(crate) fn light(
+        &mut self,
+        registry: &Registry,
+        list: &[u16],
+        ctx: &Ctx,
+        candles: &[Candle],
+        (t0, t1): (f32, f32),
+        run: Run,
+    ) {
+        for (n, &candle) in candles.iter().enumerate() {
+            let ctx = Ctx {
+                candle: Some(candle),
+                seed: hash(ctx.seed, 0xca9d ^ n as u32),
+                ..*ctx
+            };
+            let ahead = match run {
+                Run::Lasting => n as f32 * 0.37,
+                Run::Once => 0.0,
+            };
+            self.run(registry, list, &ctx, (t0 + ahead, t1 + ahead), run);
         }
     }
 
@@ -1039,6 +1081,14 @@ impl Fx {
             light: ctx.intensity,
             colors: ctx.colors,
             seed: hash(ctx.seed, u32::from(index)),
+            stand: ctx.candle.map(|candle| {
+                let tall = if e.fit { candle.tall } else { candle.thick };
+                let turn = match e.at {
+                    At::Wick => candle.flame,
+                    _ => candle.turn,
+                };
+                (turn, Vec3::new(candle.thick, tall, candle.thick))
+            }),
         };
         if e.kind == Kind::Light {
             let color = e.color_at(&draw.colors, t);

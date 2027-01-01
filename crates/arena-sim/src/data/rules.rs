@@ -414,6 +414,29 @@ pub struct DiminishingReturns {
     pub reset_window_ms: u32,
     /// The DR kind each crowd control counts towards (ADR 0098).
     pub kinds: ControlKinds,
+    /// Steps and a window of its own for being moved by enemies (ADR
+    /// 0231); left out, it follows those above.
+    #[serde(default)]
+    pub displacement: Option<KindReturns>,
+}
+
+/// One DR kind's own steps and window ([`DiminishingReturns`]).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindReturns {
+    pub steps_percent: Vec<u32>,
+    pub reset_window_ms: u32,
+}
+
+impl DiminishingReturns {
+    /// The steps `kind` takes, and how long after its last application its
+    /// window resets, milliseconds.
+    pub fn of(&self, kind: DrKind) -> (&[u32], u32) {
+        match (&self.displacement, kind) {
+            (Some(own), DrKind::Displacement) => (&own.steps_percent, own.reset_window_ms),
+            _ => (&self.steps_percent, self.reset_window_ms),
+        }
+    }
 }
 
 /// The DR kind of each crowd control: controls given the same kind share
@@ -487,14 +510,19 @@ impl ControlDefaults {
             breaks,
             ref immune,
             cure_own_periodic,
+            pause_own_periodic,
             ..
         } = *effect
         else {
             return self.default_rules(Control::Stun);
         };
-        self.of(category)
-            .rules(motion, breaks, immune.as_ref(), cure_own_periodic)
-            .with_flee(flee_from)
+        crate::spells::ControlRules {
+            pause_own_periodic,
+            ..self
+                .of(category)
+                .rules(motion, breaks, immune.as_ref(), cure_own_periodic)
+                .with_flee(flee_from)
+        }
     }
 }
 
@@ -537,6 +565,7 @@ impl ControlBehaviourData {
                 .or(self.immune.as_ref())
                 .map_or_else(crate::auras::Immunity::default, HeldImmunityData::immunity),
             cure_own_periodic,
+            pause_own_periodic: false,
         }
     }
 }
@@ -580,7 +609,8 @@ impl BreaksData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HeldImmunityData {
-    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`, `Displacement`.
+    /// `Damage`, `Harmful`, `Control`, `RootsAndSlows`,
+    /// `InterruptsAndSilences`, `Displacement`.
     #[serde(default)]
     pub to: Vec<ImmuneTo>,
     /// Immune to damage of this one category (not with `Damage`).
@@ -603,6 +633,7 @@ impl HeldImmunityData {
             harmful: self.to.contains(&ImmuneTo::Harmful),
             control: self.to.contains(&ImmuneTo::Control),
             roots_and_slows: self.to.contains(&ImmuneTo::RootsAndSlows),
+            interrupts_and_silences: self.to.contains(&ImmuneTo::InterruptsAndSilences),
             displacement: self.to.contains(&ImmuneTo::Displacement),
             untargetable: self.untargetable,
             pause_periodic: self.pause_periodic,

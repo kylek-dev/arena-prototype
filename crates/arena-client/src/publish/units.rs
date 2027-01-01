@@ -5,7 +5,7 @@
 mod tests;
 
 use arena_sim::TICKS_PER_SECOND;
-use arena_sim::arena::{ActiveCastState, Arena, BufferedCast};
+use arena_sim::arena::{ActiveCastState, Arena, BufferedCast, Combatant};
 use bevy::prelude::*;
 
 use crate::combat_log;
@@ -64,18 +64,24 @@ pub(crate) fn resource_kinds_json(class: arena_sim::classes::Class) -> &'static 
     })
 }
 
-pub(crate) fn write_active_cast_json(json: &mut String, cast: Option<ActiveCastState>) {
+/// A unit's cast under way, or `null`. `"guarded":true` while an immunity on
+/// the caster refuses interrupts (Sealed Phylactery), for its cast bar.
+pub(crate) fn write_active_cast_json(json: &mut String, fighter: &arena_sim::arena::Combatant) {
     use std::fmt::Write;
-    match cast {
+    match fighter.active_cast {
         None => json.push_str("null"),
         Some(cast) => {
             let _ = write!(
                 json,
-                r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}}}"#,
+                r#"{{"spell":"{}","remainingTicks":{},"totalTicks":{}"#,
                 cast.spell.key(),
                 cast.remaining_ticks,
                 cast.total_ticks,
             );
+            if fighter.auras.immunity().refuses_interrupts() {
+                json.push_str(r#","guarded":true"#);
+            }
+            json.push('}');
         }
     }
 }
@@ -139,8 +145,7 @@ pub(crate) fn write_dr_json(
         };
         // The whole window, for the frame's sweep: every landing restarts it.
         let window = if rate > 0.0 {
-            (f64::from(arena_sim::data::ticks(rules.reset_window_ms)) * 1000.0 / rate).round()
-                as u64
+            (f64::from(arena_sim::data::ticks(rules.of(kind).1)) * 1000.0 / rate).round() as u64
         } else {
             0
         };
@@ -225,13 +230,76 @@ pub(crate) fn write_auras_json(
             }
             None => json.push_str("null"),
         }
-        // A link lasting until broken (ADR 0113) has no clock worth showing.
-        if kind == "link" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
+        // A link lasting until broken (ADR 0113) or a stance (ADR 0231) has
+        // no clock worth showing.
+        if kind != "stealth" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
             json.push_str(r#","untimed":true"#);
+        }
+        // A counter's level, from 1, and what it has toward the next where
+        // a level takes more than one point (ADR 0231).
+        if let Some((rules, points)) = arena_sim::levels::of(aura) {
+            let level = rules.level(points);
+            if level > 0 {
+                let _ = write!(json, r#","level":{level}"#);
+            }
+            if rules.per_level > 1 {
+                let _ = write!(json, r#","count":{}"#, points % rules.per_level);
+            }
         }
         json.push('}');
     }
     json.push(']');
+}
+
+/// A fighter's auras, and the stance it is in while the one it can take is
+/// off (`Stance { rest }`, ADR 0231): one of the two always shows.
+pub(crate) fn write_fighter_auras_json(
+    json: &mut String,
+    fighter: &Combatant,
+    actor: usize,
+    tags: &[String],
+) {
+    use std::fmt::Write;
+    write_auras_json(json, &fighter.auras, tags);
+    let Some(rest) = resting_stance(fighter) else {
+        return;
+    };
+    json.pop();
+    if !json.ends_with('[') {
+        json.push(',');
+    }
+    let _ = write!(
+        json,
+        r#"{{"spell":"{}","kind":"modifier","control":null,"debuff":false,"remainingTicks":1,"durationTicks":1,"amount":0,"caster":"#,
+        rest.key()
+    );
+    match tags.get(actor).filter(|tag| !tag.is_empty()) {
+        Some(tag) => {
+            let _ = write!(json, r#""{tag}""#);
+        }
+        None => json.push_str("null"),
+    }
+    json.push_str(r#","dispel":"None","untimed":true}]"#);
+}
+
+/// The ability that names the stance `fighter` rests in, unless it is in
+/// the other one, down, or bears as many auras as the page takes.
+fn resting_stance(fighter: &Combatant) -> Option<arena_sim::spells::SpellId> {
+    use arena_sim::spells::SpellEffect;
+    if fighter.health == 0 || fighter.auras.iter().count() >= arena_sim::auras::MAX_AURAS {
+        return None;
+    }
+    fighter.class_kit().spells.iter().find_map(|&spell| {
+        let rest = spell.spell().leaves().into_iter().find_map(|effect| {
+            if let SpellEffect::Stance { rest } = effect {
+                *rest
+            } else {
+                None
+            }
+        })?;
+        let taken = fighter.auras.iter().any(|aura| aura.spell == spell);
+        (!taken).then_some(rest)
+    })
 }
 
 pub(crate) fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {

@@ -66,6 +66,7 @@ mod props;
 mod proving;
 mod publish;
 mod quick_shading;
+mod raised_walls;
 mod relay_thread;
 mod render_counts;
 mod scene_setup;
@@ -199,6 +200,7 @@ fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroupBuilder) {
         .init_resource::<stature::Statures>()
         .init_resource::<unit_body::UnitModels>()
         .init_resource::<spell_vfx::palms::Palms>()
+        .init_resource::<spell_vfx::candles::Candles>()
         .init_resource::<spell_vfx::flames::Limbs>()
         .init_resource::<held_weapon::Sheathed>()
         .init_resource::<staff_carry::Turned>()

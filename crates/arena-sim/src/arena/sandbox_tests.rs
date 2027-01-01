@@ -17,6 +17,7 @@ fn floor() -> Layout {
         areas: Vec::new(),
         blocks: Vec::new(),
         rounds: Vec::new(),
+        risen: Vec::new(),
     }
 }
 
@@ -340,7 +341,11 @@ fn a_preview_names_exactly_who_the_cast_reaches() {
             });
             let preview = arena.preview(0, spell, target, point).unwrap();
             let action = match point {
-                Some(point) => CastAction::CastAt { spell, point },
+                Some(point) => CastAction::CastAt {
+                    spell,
+                    point,
+                    turn: 0,
+                },
                 None => CastAction::Cast { spell, target },
             };
             let mut events = arena.advance(&[ActorInput {

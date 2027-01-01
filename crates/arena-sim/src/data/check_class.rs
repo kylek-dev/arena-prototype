@@ -58,6 +58,20 @@ pub(super) fn validate_gain(
     if let Some(every) = gain.every_pulse {
         check_range(every, 2, MAX_GAIN_PERCENT, &at, "every_pulse", errors);
     }
+    let bearing = gain.trigger == T::OnBearing;
+    field(
+        gain.every_ms.is_some(),
+        bearing,
+        bearing,
+        "every_ms",
+        errors,
+    );
+    if let Some(ms) = gain.every_ms {
+        check_time(ms, true, &at, "every_ms", errors);
+    }
+    if bearing && gain.abilities.is_empty() {
+        errors.push(format!("{at}: `OnBearing` needs `abilities`"));
+    }
     let beat = gain.trigger == T::OnBeat;
     field(gain.window_ms.is_some(), beat, beat, "window_ms", errors);
     if let Some(ms) = gain.window_ms {
@@ -267,7 +281,10 @@ pub(super) fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<Str
         if let Some(decay) = resource.decay {
             let waits = matches!(
                 decay.when,
-                DecayWhen::NoGain | DecayWhen::NoDamageDealt | DecayWhen::NoSpellCompleted
+                DecayWhen::NoGain
+                    | DecayWhen::NoDamageDealt
+                    | DecayWhen::NoBlowDealt
+                    | DecayWhen::NoSpellCompleted
             );
             match decay.after_ms {
                 Some(ms) if waits => check_wait(ms, &at, "decay.after_ms", errors),
@@ -276,7 +293,7 @@ pub(super) fn validate_class(class: &ClassData, path: &str, errors: &mut Vec<Str
                     decay.when
                 )),
                 Some(_) => errors.push(format!(
-                    "{at}: `decay.after_ms` is only for `when` `NoGain`, `NoDamageDealt` or `NoSpellCompleted` (`OutOfCombat` waits `resources.out_of_combat_ms`)"
+                    "{at}: `decay.after_ms` is only for `when` `NoGain`, `NoDamageDealt`, `NoBlowDealt` or `NoSpellCompleted` (`OutOfCombat` waits `resources.out_of_combat_ms`)"
                 )),
                 None => {}
             }

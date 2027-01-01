@@ -690,7 +690,7 @@ fn carrion_bloom_measures_its_range_to_the_ghoul_not_the_target() {
     place(&mut arena, 1, 45_000, 15_000);
     assert!(
         arena
-            .check_cast(0, SpellId::named("test_bloom"), Some(1), None)
+            .check_cast(0, SpellId::named("test_bloom"), Some(1), None, 0)
             .is_ok()
     );
     cast(&mut arena, 0, "test_bloom", 1);
@@ -867,7 +867,7 @@ fn the_shade_is_untargetable_by_its_own_side_and_its_areas_too() {
 
 /// [`sees_for`], what bots read before they aim: a Fallback relay sees
 /// from the companion when the caster's sight is blocked, a plain spell
-/// from the caster, and an area around a summon (Carrion Bloom) always.
+/// from the caster, and an area around a summon (Test Bloom) always.
 #[test]
 fn sight_for_a_spell_is_read_as_the_server_reads_it() {
     let mut arena = fixture_match(2);
@@ -889,10 +889,7 @@ fn sight_for_a_spell_is_read_as_the_server_reads_it() {
         "through the hound"
     );
     assert!(!sees(&arena, &layout, "mend"), "the caster's own sight");
-    assert!(
-        sees(&arena, &layout, "carrion_bloom"),
-        "the summon's to reach"
-    );
+    assert!(sees(&arena, &layout, "test_bloom"), "the summon's to reach");
     // The hound behind the pillar too: nothing sees the ally.
     place(&mut arena, hound, 45_000, -12_000);
     assert!(!sees(&arena, &layout, "test_relay_mend"));

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, it } from "vitest";
 import type { Snapshot } from "../../web/src/bridge/snapshot";
 import { HubCover } from "../../web/src/features/hub/HubCover";
+import { Loading } from "../../web/src/features/loading/Loading";
 import { HubWindow } from "../../web/src/features/hub/HubWindow";
 import { PlayWindow } from "../../web/src/features/launcher/PlayWindow";
 import { createAccount } from "../../web/src/runtime/account";
@@ -295,13 +296,20 @@ it("keeps the Play window and the game menu open to the hub (not a match)", asyn
 });
 
 it("covers the scene while entering the hub, and not once out of it", () => {
-  render(<HubCover />);
+  render(
+    <>
+      <HubCover />
+      <Loading />
+    </>,
+  );
   expect(screen.queryByText("Entering the hub…")).toBeNull();
   act(() => {
     fake.queue.joinHub();
   });
   fake.open();
   expect(screen.getByRole("heading", { name: "Entering the hub" })).toBeTruthy();
+  // The game's own loading screen never covers it.
+  expect(screen.queryByText("Loading the arena")).toBeNull();
   // Refused: practice shows again, with the hub's notice elsewhere.
   fake.say({ type: "refused", code: "hub_full" });
   expect(screen.queryByText("Entering the hub…")).toBeNull();

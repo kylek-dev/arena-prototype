@@ -39,11 +39,32 @@ export function iconImage(
   }
   return found.get(icon);
 }
+/** The pictures of an aura's stages, first stage first, from the names the
+ * data gives (`levelIcons`, not in the generated table yet). A stage whose
+ * picture is not prepared has none, and shows the spell's own icon. */
+export function stageIcons(
+  row: object,
+  files: Record<string, string> = ICON_FILES,
+): (SpellIconImage | undefined)[] | undefined {
+  const names = (row as { levelIcons?: readonly string[] }).levelIcons;
+  return names?.length ? names.map((name) => iconImage(name, files)) : undefined;
+}
+
+/** The icon an aura of `spell` shows at `level`. */
+export function auraIconAt(
+  spell: Pick<SpellMeta, "icon" | "levelIcons">,
+  level?: number,
+): SpellIconImage | undefined {
+  return (level !== undefined && spell.levelIcons?.[level - 1]) || spell.icon;
+}
+
 export type SpellMeta = {
   id: AbilityId;
   name: string;
   symbol: string;
   icon?: SpellIconImage;
+  /** Its aura's own icon at each stage, where the data names them. */
+  levelIcons?: (SpellIconImage | undefined)[];
   description: string;
   friendly?: boolean;
   /** Its bearer may never cancel its buffs (ADR 0146). */
@@ -105,6 +126,8 @@ export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
     };
     const icon = iconImage(spell.icon);
     if (icon) meta.icon = icon;
+    const stages = stageIcons(spell);
+    if (stages) meta.levelIcons = stages;
     if (spell.target !== "Enemy") meta.friendly = true;
     if ("noCancel" in spell && spell.noCancel) meta.noCancel = true;
     if ("toggle" in spell && spell.toggle) {
@@ -116,6 +139,15 @@ export const SPELLS: Record<AbilityId, SpellMeta> = Object.fromEntries(
 ) as Record<AbilityId, SpellMeta>;
 
 export const PULSE = SPELLS.pulse;
+
+const WALL_SPELLS: ReadonlySet<AbilityId> = new Set(
+  GENERATED_SPELLS.filter((spell) =>
+    spell.effects.some((effect) => effect.type === "RaiseWall"),
+  ).map((spell) => spell.id),
+);
+/** Whether `ability` raises a wall (ADR 0232): the wheel turns it while it
+ * is aimed. */
+export const raisesWall = (ability: AbilityId) => WALL_SPELLS.has(ability);
 
 export function isEngineReady(state: Snapshot | null): state is Snapshot {
   return (

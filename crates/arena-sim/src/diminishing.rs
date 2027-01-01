@@ -15,6 +15,8 @@
 //! counter. Knockbacks, pulls and enemy teleports share the
 //! [`DrKind::Displacement`] kind (slice 1.7 applies it). Each unit hit by an
 //! area effect tracks its own state, like any other target.
+//! `diminishing_returns.displacement` may give that kind steps and a window
+//! of its own (ADR 0231).
 //!
 //! Timing matches auras: an application in the combat phase of tick `t`
 //! sets the window to `W` ticks; the end of every tick takes one off, and the
@@ -127,7 +129,7 @@ impl Diminishing {
 
     /// What the next application of `kind` would do, without recording it.
     pub fn outcome(&self, kind: DrKind, rules: &DiminishingReturns) -> DrOutcome {
-        let steps = &rules.steps_percent;
+        let (steps, _) = rules.of(kind);
         let applications = usize::from(self.entry(kind).applications);
         match steps[applications.min(steps.len() - 1)] {
             0 => DrOutcome::Immune,
@@ -141,11 +143,11 @@ impl Diminishing {
     /// the target is immune (nothing recorded).
     pub fn apply(&mut self, kind: DrKind, full: u32, rules: &CombatRules) -> Option<u32> {
         let dr = &rules.diminishing_returns;
-        let DrOutcome::Lands(_) = self.outcome(kind, dr) else {
+        let DrOutcome::Lands(percent) = self.outcome(kind, dr) else {
             return None;
         };
         let applications = self.entry(kind).applications;
-        let amount = crate::formulas::cc_duration_ticks(rules, full, applications);
+        let amount = crate::formulas::diminished(full, percent);
         if amount == 0 {
             // A full amount so small the step rounds it to nothing: it does
             // not land, and so does not count.
@@ -153,7 +155,7 @@ impl Diminishing {
         }
         self.entries[kind as usize] = DrEntry {
             applications: applications + 1,
-            ticks_left: crate::data::ticks(dr.reset_window_ms),
+            ticks_left: crate::data::ticks(dr.of(kind).1),
         };
         Some(amount)
     }
@@ -175,13 +177,17 @@ impl Diminishing {
     /// the number of landing steps, a window runs exactly while the count is
     /// above 0, and no window is longer than the reset window.
     pub fn is_valid(&self, rules: &DiminishingReturns) -> bool {
-        let landing = rules.steps_percent.iter().filter(|&&step| step > 0).count();
-        let window = crate::data::ticks(rules.reset_window_ms);
-        self.entries.iter().all(|entry| {
-            usize::from(entry.applications) <= landing
-                && (entry.applications == 0) == (entry.ticks_left == 0)
-                && entry.ticks_left <= window
-        })
+        DrKind::ALL
+            .into_iter()
+            .zip(&self.entries)
+            .all(|(kind, entry)| {
+                let (steps, window_ms) = rules.of(kind);
+                let landing = steps.iter().filter(|&&step| step > 0).count();
+                let window = crate::data::ticks(window_ms);
+                usize::from(entry.applications) <= landing
+                    && (entry.applications == 0) == (entry.ticks_left == 0)
+                    && entry.ticks_left <= window
+            })
     }
 }
 
@@ -235,6 +241,40 @@ mod tests {
         dr.decay();
         assert!(dr.is_empty(), "reset {window} ticks after the last one");
         assert_eq!(dr.apply(DrKind::Fear, 30, &rules), Some(30));
+    }
+
+    /// Moved once, then not again for 15 s (ADR 0231), while controls keep
+    /// their own steps.
+    #[test]
+    fn displacement_may_have_steps_and_a_window_of_its_own() {
+        let mut rules = rules();
+        rules.diminishing_returns.displacement = Some(crate::data::KindReturns {
+            steps_percent: vec![100, 0],
+            reset_window_ms: 15_000,
+        });
+        let dr_rules = &rules.diminishing_returns;
+        let mut dr = Diminishing::EMPTY;
+        assert_eq!(dr.apply(DrKind::Displacement, 8_000, &rules), Some(8_000));
+        assert_eq!(dr.apply(DrKind::Displacement, 8_000, &rules), None);
+        assert_eq!(dr.apply(DrKind::Stun, 60, &rules), Some(60));
+        assert_eq!(dr.apply(DrKind::Stun, 60, &rules), Some(30));
+        assert!(dr.is_valid(dr_rules));
+        let window = crate::data::ticks(15_000);
+        for _ in 0..window - 1 {
+            dr.decay();
+        }
+        // A refused move in between has not put it off.
+        assert_eq!(dr.apply(DrKind::Displacement, 8_000, &rules), None);
+        dr.decay();
+        assert_eq!(dr.apply(DrKind::Displacement, 8_000, &rules), Some(8_000));
+        dr.set(
+            DrKind::Displacement,
+            DrEntry {
+                applications: 2,
+                ticks_left: 1,
+            },
+        );
+        assert!(!dr.is_valid(dr_rules), "a second one never lands");
     }
 
     #[test]

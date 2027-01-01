@@ -31,7 +31,7 @@ impl Arena {
         spell: SpellId,
         target: Option<usize>,
     ) -> Result<(), Rejection> {
-        self.check_cast(actor, spell, target, None)
+        self.check_cast(actor, spell, target, None, 0)
     }
 
     /// Read-only validation of `actor` casting the ground spell `spell` at
@@ -42,7 +42,19 @@ impl Arena {
         spell: SpellId,
         point: Position,
     ) -> Result<(), Rejection> {
-        self.check_cast(actor, spell, None, Some(point))
+        self.can_cast_turned(actor, spell, point, 0)
+    }
+
+    /// [`Self::can_cast_at`] with the wall the spell raises turned by `turn`
+    /// (ADR 0232).
+    pub fn can_cast_turned(
+        &self,
+        actor: usize,
+        spell: SpellId,
+        point: Position,
+        turn: u16,
+    ) -> Result<(), Rejection> {
+        self.check_cast(actor, spell, None, Some(point), turn)
     }
 
     /// The read-only check behind [`Self::can_cast`], with `moving` this
@@ -54,6 +66,7 @@ impl Arena {
         spell: SpellId,
         target: Option<usize>,
         point: Option<Position>,
+        turn: u16,
     ) -> Result<(), Rejection> {
         if self.result.is_some() {
             return Err(Rejection::MatchOver);
@@ -135,7 +148,17 @@ impl Arena {
             disarm_blocks_spell: disarm_blocks(fighter, spell),
             is_moving: fighter.height > self.layout.ground(fighter.position, fighter.height)
                 || fighter.motion.is_some(),
-            ground: point.map(|point| ground_context(&self.layout, fighter.position, point)),
+            ground: point.map(|point| {
+                wall_step::checked(
+                    ground_context(&self.layout, fighter.position, point),
+                    &self.fighters,
+                    (&self.slots, &self.layout),
+                    &[],
+                    (actor, spell, turn),
+                    self.tick,
+                    &mut crate::walls::Looks::default(),
+                )
+            }),
         };
         let target_ctx = target.and_then(|t| {
             if around_summon(spell).is_some() {
@@ -144,11 +167,43 @@ impl Arena {
                 relayed_context(&self.fighters, (&self.slots, &self.layout), actor, t, spell)
             }
         });
+        // A blow at an enemy behind an enemy's wall strikes it (ADR 0232).
+        let target_ctx = target_ctx.map(|seen| TargetContext {
+            has_line_of_sight: seen.has_line_of_sight
+                || self
+                    .wall_struck(&self.fighters, actor, spell, &seen)
+                    .is_some(),
+            ..seen
+        });
         casting
             .can_cast(&combat, &caster, &def, target_ctx.as_ref())
             .map(|_| ())
             .map_err(rejection_from)
     }
+
+    /// Whose wall `actor`'s `spell` at the unit `seen` strikes (ADR 0232):
+    /// one that hides an enemy from where the spell is seen from, for a
+    /// spell that strikes walls. `None` for a target in sight.
+    pub(super) fn wall_struck(
+        &self,
+        fighters: &[Combatant],
+        actor: usize,
+        spell: SpellId,
+        seen: &TargetContext<'_>,
+    ) -> Option<usize> {
+        if seen.has_line_of_sight || seen.is_friendly || !spell.spell().strikes_walls() {
+            return None;
+        }
+        let via = relay_via(fighters, &self.layout, actor, seen.id, spell).unwrap_or(actor);
+        wall_step::between(
+            fighters,
+            (&self.slots, &self.layout),
+            actor,
+            fighters[via].position,
+            fighters[seen.id].position,
+        )
+    }
+
     /// Whether `actor` may cast `spell` at `target` or `point` in the
     /// preparation phase (ADR 0119): a friendly spell
     /// ([`Spell::friendly_only`]), not at an enemy (a spell that takes
@@ -317,13 +372,13 @@ pub(super) fn free_cast(
 }
 
 /// What a completed cast of `def` leaves on its caster (ADR 0114): its
-/// cooldown at `fresh` ticks (a free cast's stays as it was, and the
-/// aura it used is marked), its shared cooldowns, and a refund waiting on
+/// cooldown at `fresh` ticks (`None`: a buff let it go without one; a free
+/// cast's stays as it was, and the aura it used is marked), its shared cooldowns, and a refund waiting on
 /// the death of `enemy`, the enemy it was cast at.
 pub(super) fn after_cast(
     fighter: &mut Combatant,
     def: &Spell,
-    fresh: u32,
+    fresh: Option<u32>,
     enemy: Option<usize>,
     free: Option<(usize, u32)>,
 ) {
@@ -342,11 +397,15 @@ pub(super) fn after_cast(
                 ticks: remaining.min(crate::data::ticks(crate::data::MAX_TIME_MS)),
                 amount: 0,
             });
-            if !marked {
+            if !marked && let Some(fresh) = fresh {
                 fighter.store_cooldown(spell, fresh);
             }
         }
-        None => fighter.store_cooldown(spell, fresh),
+        None => {
+            if let Some(fresh) = fresh {
+                fighter.store_cooldown(spell, fresh);
+            }
+        }
     }
     let (shared, ticks) = &def.shared_cooldown;
     for &other in shared {
@@ -405,6 +464,7 @@ pub(super) fn hydrate_casting(fighter: &Combatant, actor: usize) -> (CombatState
                     caster_id: actor,
                     target_id: cast.target,
                     point: cast.point,
+                    turn: 0,
                     spent: 0,
                     consumed: 0,
                 }),

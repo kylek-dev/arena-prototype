@@ -18,6 +18,8 @@ impl Arena {
             self.release_gone_pets(&mut events);
             self.raise_hub_companions(&mut events);
         }
+        // A player who left a hub world, or a wall set up by hand.
+        self.stand_walls(&mut events);
         // Who is in a toggle's own stealth as the tick starts (ADR 0146
         // amended): however it ends this tick (pressed again, cancelled,
         // broken, run out), the toggle then waits its toggle cooldown in
@@ -55,6 +57,7 @@ impl Arena {
                 }
             }
             self.tick = self.tick.saturating_add(1);
+            self.stand_walls(&mut events);
             return events;
         }
         // In a hub world only players act: inputs for training enemies and
@@ -245,7 +248,11 @@ impl Arena {
                     .unwrap_or(self.fighters[actor].facing);
                 let speed = self.paced(
                     actor,
-                    self.fighters[actor].pace_percent(Axes { x, z }, facing),
+                    self.fighters[actor].pace_percent_along(
+                        Axes { x, z },
+                        facing,
+                        &carried[..count],
+                    ),
                 );
                 if !alive {
                     reject(&mut events, actor, Rejection::InvalidActor);
@@ -290,7 +297,7 @@ impl Arena {
                     .unwrap_or(at);
                 if let Some((axes, facing)) = flee(away, at) {
                     // Driven, not chosen: it runs, whichever way it looked.
-                    let speed = self.fighters[actor].speed_percent();
+                    let speed = self.fighters[actor].speed_percent_along(axes, &carried[..count]);
                     if self.walk(actor, axes, speed, gates[actor]) {
                         *moved = true;
                     }
@@ -363,6 +370,8 @@ impl Arena {
         let pre_combat = &pre_combat[..count];
 
         let mut queued = Queued::default();
+        // What looking for room for this tick's walls may cost (ADR 0232).
+        let mut wall_looks = crate::walls::Looks::default();
         // Every heal of this tick's casts (an area heal one per ally it
         // reaches, ADR 0100) and every healing-over-time pulse, in order.
         let mut heals: Vec<QueuedHeal> = Vec::new();
@@ -374,6 +383,8 @@ impl Arena {
         // spell completed this tick (the beat, `NoSpellCompleted` decay and
         // `OnSpellCompleted`), in order.
         let mut paid: Vec<(usize, SpellId, u32)> = Vec::new();
+        // Each cast that took some of a resource from its caster (ADR 0231).
+        let mut vented: Vec<(usize, SpellId, Resource)> = Vec::new();
         // (actor, spell, ticks the cast took: 0 for an instant one).
         let mut completed: Vec<(usize, SpellId, u32)> = Vec::new();
 
@@ -381,6 +392,8 @@ impl Arena {
         // Collect completed casts first so `still_casting_after_4a` is finalized
         // across every actor before any completion effects are queued.
         let mut completed_casts: Vec<(usize, PreparedCast, u32)> = Vec::new();
+        // Whose wall stands between each of them and its target (ADR 0232).
+        let mut at_walls = [None::<usize>; MAX_ROSTER];
         // Channels acting this tick (ADR 0115): `(actor, cast, pulse,
         // complete)`, queued after the completed casts.
         let mut channel_acts: Vec<(usize, PreparedCast, bool, bool)> = Vec::new();
@@ -460,6 +473,7 @@ impl Arena {
                     caster_id: actor,
                     target_id: active.target,
                     point: active.point,
+                    turn: 0,
                     spent: 0,
                     consumed: 0,
                 };
@@ -526,6 +540,14 @@ impl Arena {
                     )
                 }
             });
+            // An enemy's wall risen in the way takes its blow (ADR 0232).
+            let wall = target_ctx
+                .as_ref()
+                .and_then(|seen| self.wall_struck(pre_combat, actor, active.spell, seen));
+            let target_ctx = target_ctx.map(|seen| TargetContext {
+                has_line_of_sight: seen.has_line_of_sight || wall.is_some(),
+                ..seen
+            });
             // A veil put on its enemy target since the cast began dropped
             // the caster's aim (ADR 0112): it fails as it would complete.
             let target_ctx = target_ctx.map(|mut ctx| {
@@ -558,7 +580,8 @@ impl Arena {
                     }
                     completed.push((actor, active.spell, active.total_ticks));
                     self.fighters[actor].health = health;
-                    self.fighters[actor].store_resource_map(&resources);
+                    let took = self.fighters[actor].store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, active.spell, of)));
                     self.fighters[actor].active_cast = None;
                     let at_enemy = prepared
                         .target_id
@@ -566,7 +589,12 @@ impl Arena {
                     after_cast(
                         &mut self.fighters[actor],
                         &prepared.spell,
-                        combat.cooldown_remaining(active.spell),
+                        (!crate::procs::skips_cooldown(
+                            &caster_auras,
+                            active.spell,
+                            active.total_ticks,
+                        ))
+                        .then(|| combat.cooldown_remaining(active.spell)),
                         at_enemy,
                         None,
                     );
@@ -575,6 +603,7 @@ impl Arena {
                         spell: active.spell,
                         target: prepared.target_id,
                     });
+                    at_walls[actor] = wall;
                     completed_casts.push((actor, prepared, active.total_ticks));
                 }
                 Ok(None) => {
@@ -644,7 +673,10 @@ impl Arena {
                 applications: &mut applications,
                 events: &mut events,
             };
-            queue_spell_effects(*actor, prepared, before, &mut out, &mut placed);
+            match at_walls[*actor] {
+                Some(wall) => wall_step::strike_cast(*actor, prepared, wall, before, &mut out),
+                None => queue_spell_effects(*actor, prepared, before, &mut out, &mut placed),
+            }
         }
         for (actor, prepared, pulse, complete) in &channel_acts {
             let before = Before {
@@ -736,25 +768,32 @@ impl Arena {
                         chosen: true,
                     });
             }
-            let (spell, target, point, rewind_ticks, buffer_ticks) = match action {
+            let (spell, target, point, turn, rewind_ticks, buffer_ticks) = match action {
                 Some(CastAction::Cast { spell, target }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
-                    (spell, target, None, input.rewind_ticks, buffer)
+                    (spell, target, None, 0, input.rewind_ticks, buffer)
                 }
                 // A ground cast (ADR 0101): a point, never a unit; the point
                 // stands still, so no rewind applies to it.
-                Some(CastAction::CastAt { spell, point }) => {
+                Some(CastAction::CastAt { spell, point, turn }) => {
                     self.fighters[actor].buffered_cast = None;
                     let buffer = input.cast_buffer_ticks.min(max_cast_buffer_ticks());
-                    (spell, None, Some(point), 0, buffer)
+                    (spell, None, Some(point), turn, 0, buffer)
                 }
                 _ => match self.fighters[actor].buffered_cast {
                     Some(buffered)
                         if self.fighters[actor].ticks_until_free(buffered.spell) == 0 =>
                     {
                         self.fighters[actor].buffered_cast = None;
-                        (buffered.spell, buffered.target, buffered.point, 0, 0)
+                        (
+                            buffered.spell,
+                            buffered.target,
+                            buffered.point,
+                            buffered.turn,
+                            0,
+                            0,
+                        )
                     }
                     _ => continue,
                 },
@@ -851,6 +890,7 @@ impl Arena {
                     spell,
                     target,
                     point,
+                    turn,
                 });
                 // A press at the selected enemy turns the auto attack on at
                 // once (ADR 0099): the spell may fire on a tick with no
@@ -912,8 +952,18 @@ impl Arena {
                 silence_blocks_spell: silence_blocks(&self.fighters[actor], spell),
                 disarm_blocks_spell: disarm_blocks(&self.fighters[actor], spell),
                 is_moving: actor_moving,
+                // A wall must fit there, with those raised this tick (ADR
+                // 0232).
                 ground: point.map(|point| {
-                    ground_context(&self.layout, self.fighters[actor].position, point)
+                    wall_step::checked(
+                        ground_context(&self.layout, self.fighters[actor].position, point),
+                        pre_combat,
+                        (&self.slots, &self.layout),
+                        &queued.walls,
+                        (actor, spell, turn),
+                        self.tick,
+                        &mut wall_looks,
+                    )
                 }),
             };
             // A relayed spell sees from its companion where it actually
@@ -937,6 +987,15 @@ impl Arena {
                         rewind_ticks,
                     )
                 }
+            });
+            // A blow at an enemy behind an enemy's wall strikes the wall
+            // (ADR 0232).
+            let wall = target_ctx
+                .as_ref()
+                .and_then(|seen| self.wall_struck(pre_combat, actor, spell, seen));
+            let target_ctx = target_ctx.map(|seen| TargetContext {
+                has_line_of_sight: seen.has_line_of_sight || wall.is_some(),
+                ..seen
             });
             // A spell cast at an enemy turns the auto attack on at it (ADR
             // 0099), if it is the one the player has selected: a buffered
@@ -1011,6 +1070,10 @@ impl Arena {
                     by: None,
                 });
             }
+            // What its cooldown came out at, unless a buff lets it go
+            // without one.
+            let fresh = (!crate::procs::skips_cooldown(&caster_auras, spell, 0))
+                .then(|| combat.cooldown_remaining(spell));
             match tried {
                 Err(error) => {
                     reject(&mut events, actor, rejection_from(error));
@@ -1045,7 +1108,7 @@ impl Arena {
                         after_cast(
                             fighter,
                             &def,
-                            combat.cooldown_remaining(spell),
+                            fresh,
                             pending_target.filter(|_| at_enemy),
                             None,
                         );
@@ -1071,6 +1134,7 @@ impl Arena {
                     });
                 }
                 Ok(Some(mut prepared)) => {
+                    prepared.turn = turn;
                     // It spends the caster's summons as it is cast (ADR
                     // 0110: such a spell is instant), the nearest first;
                     // they go in 4c and their count scales its effects.
@@ -1129,12 +1193,13 @@ impl Arena {
                     }
                     completed.push((actor, spell, 0));
                     fighter.health = health;
-                    fighter.store_resource_map(&resources);
+                    let took = fighter.store_resource_map(&resources);
+                    vented.extend(took.into_iter().map(|of| (actor, spell, of)));
                     fighter.gcd_remaining = combat.gcd_remaining();
                     after_cast(
                         fighter,
                         &def,
-                        combat.cooldown_remaining(spell),
+                        fresh,
                         prepared.target_id.filter(|_| at_enemy),
                         free,
                     );
@@ -1166,7 +1231,14 @@ impl Arena {
                         applications: &mut applications,
                         events: &mut events,
                     };
-                    queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
+                    match wall {
+                        Some(wall) => {
+                            wall_step::strike_cast(actor, &prepared, wall, before, &mut out);
+                        }
+                        None => {
+                            queue_spell_effects(actor, &prepared, before, &mut out, &mut placed);
+                        }
+                    }
                 }
             }
         }
@@ -1195,25 +1267,32 @@ impl Arena {
             let immunity = bearer.auras.immunity();
             for aura in bearer.auras.iter() {
                 match aura.spec().map(|spec| spec.effect) {
-                    Some(AuraEffect::DamageOverTime {
-                        per_pulse,
-                        interval,
-                    }) if aura.remaining_ticks.is_multiple_of(interval)
-                        && !immunity.pause_periodic =>
+                    Some(AuraEffect::DamageOverTime { interval, .. })
+                        if aura.remaining_ticks.is_multiple_of(interval)
+                            && !bearer.auras.pauses(aura) =>
                     {
-                        // The caster's damage-done auras and passives
-                        // (ADR 0098) and the bearer's damage-taken auras
-                        // that count the pulse (ADR 0103) scale it.
-                        let categories = aura
-                            .spell
-                            .spell()
-                            .leaves()
-                            .get(usize::from(aura.effect))
-                            .map_or(&[][..], |effect| match effect {
-                                SpellEffect::DamageOverTime { categories, .. } => categories,
-                                _ => &[],
-                            });
-                        // An immune bearer takes nothing (ADR 0104).
+                        aura_step::pulse_damage(
+                            pre_combat,
+                            self.tick,
+                            target,
+                            aura,
+                            &mut events,
+                            &mut queued.hit_categories,
+                        );
+                    }
+                    // A mark's end (ADR 0231), on its last tick: its own
+                    // damage and its share of what its caster dealt, which
+                    // already held the modifiers of its time.
+                    Some(AuraEffect::Mark { amount, percent })
+                        if aura.remaining_ticks == 0
+                            && (amount > 0 || percent > 0)
+                            && !bearer.auras.pauses(aura) =>
+                    {
+                        let leaves = aura.spell.spell().leaves();
+                        let categories = match leaves.get(usize::from(aura.effect)).copied() {
+                            Some(SpellEffect::Mark { categories, .. }) => &categories[..],
+                            _ => &[],
+                        };
                         if immunity.refuses_damage(categories) {
                             events.push(ArenaEvent::Immune {
                                 actor: aura.caster,
@@ -1222,18 +1301,7 @@ impl Arena {
                             });
                             continue;
                         }
-                        // A finisher's damage over time holds its own
-                        // pulse (ADR 0108).
-                        let per_pulse = if aura.amount > 0 {
-                            aura.amount
-                        } else {
-                            per_pulse
-                        };
-                        // A non-lethal pulse spares the last health
-                        // (ADR 0108, Brimming); links move part of it
-                        // (ADR 0113).
-                        let non_lethal =
-                            aura.spell.spell().leaf(usize::from(aura.effect)).non_lethal;
+                        let share = u64::from(aura.amount) * u64::from(percent) / 100;
                         land_blow(
                             pre_combat,
                             self.tick,
@@ -1243,10 +1311,11 @@ impl Arena {
                                 spell: Some(aura.spell),
                                 extra: 0,
                                 categories,
-                                amount: per_pulse,
+                                amount,
+                                settled: share.min(u64::from(crate::data::MAX_AMOUNT)) as u32,
                                 source: Source::Periodic(aura.spell),
                                 roll: None,
-                                spare: non_lethal.then(|| bearer.health.saturating_sub(1)),
+                                spare: None,
                                 modified: false,
                                 zero_hits: false,
                             },
@@ -1408,6 +1477,15 @@ impl Arena {
                     continue;
                 }
                 let aim = self.fighters[actor].engaged.map(|engaged| engaged.actor);
+                let walled = |target: usize| {
+                    wall_step::between(
+                        pre_combat,
+                        (&self.slots, &self.layout),
+                        actor,
+                        before.position,
+                        pre_combat[target].position,
+                    )
+                };
                 let in_reach = |target: usize| {
                     let seen = target_context(pre_combat, &self.slots, &self.layout, actor, target)
                         .filter(|_| target != actor)
@@ -1419,7 +1497,9 @@ impl Arena {
                         friendly: seen.is_friendly,
                         alive: seen.health > 0,
                         distance_squared: seen.distance_squared,
-                        in_sight: seen.has_line_of_sight,
+                        // An enemy's wall in the way takes the blow (ADR
+                        // 0232).
+                        in_sight: seen.has_line_of_sight || walled(target).is_some(),
                         // A summon leaves alone what its owner holds under a
                         // fear or an incapacitate (ADR 0110).
                         breakable: seen.auras.under_breakable_control()
@@ -1449,12 +1529,19 @@ impl Arena {
                 // (ADR 0103) without passives (a summon's, of its kind's
                 // categories, ADR 0110).
                 let swing = categories;
-                match blow_outcome(state, (actor, target), swing, true).event(
-                    actor,
-                    target,
-                    Source::AutoAttack,
-                ) {
+                let wall = walled(target);
+                match blow_outcome(state, (actor, target), swing, true)
+                    .event(actor, target, Source::AutoAttack)
+                    .filter(|_| wall.is_none())
+                {
                     Some(event) => events.push(event),
+                    None if let Some(owner) = wall => {
+                        queued.wall_blows.push(wall_step::WallBlow {
+                            by: actor,
+                            owner,
+                            amount: blow_on_wall(before, actor, None, swing, damage),
+                        });
+                    }
                     // Links move part of it (ADR 0113).
                     None => {
                         land_blow(
@@ -1467,6 +1554,7 @@ impl Arena {
                                 extra: 0,
                                 categories: swing,
                                 amount: damage,
+                                settled: 0,
                                 source: Source::AutoAttack,
                                 roll: Some(Roll::Swing(rolls)),
                                 spare: None,
@@ -1492,6 +1580,16 @@ impl Arena {
                 }));
             }
         }
+
+        // 4w. What the tick did to walls (ADR 0232): blows on those
+        // standing, then the new ones begin to rise.
+        wall_step::apply(
+            &mut self.fighters,
+            std::mem::take(&mut queued.wall_blows),
+            std::mem::take(&mut queued.walls),
+            self.tick,
+            &mut events,
+        );
 
         // Record this tick's authoritative post-movement positions so subsequent
         // ticks can perform bounded server-side targeting lag compensation.
@@ -1569,19 +1667,27 @@ impl Arena {
             let taken = rule.pick(&fighter.auras, |index| {
                 rolls.draw(actor, target, spell, leaf, index)
             });
-            fighter.auras.remove_where(|aura| taken.contains(aura));
             for aura in taken {
                 purged.push((actor, spell, leaf, target));
-                strips.push((
-                    target,
-                    ArenaEvent::AuraRemoved {
-                        actor: aura.caster,
+                // What its spell left beside it goes as the same removal.
+                let mut whole = vec![aura];
+                whole.extend(rule.companions(&aura, &fighter.auras));
+                fighter.auras.remove_where(|aura| whole.contains(aura));
+                for aura in whole {
+                    strips.push((
                         target,
-                        spell: aura.spell,
-                        effect: aura.effect,
-                        reason: AuraRemoval::Dispelled,
-                    },
-                ));
+                        ArenaEvent::AuraRemoved {
+                            actor: aura.caster,
+                            target,
+                            spell: aura.spell,
+                            effect: aura.effect,
+                            reason: AuraRemoval::Dispelled,
+                        },
+                    ));
+                    if aura.is_shield() {
+                        fired.push((aura, target, Fired::Removed));
+                    }
+                }
                 strips.push((
                     target,
                     ArenaEvent::Dispelled {
@@ -1592,9 +1698,6 @@ impl Arena {
                         aura: aura.spell,
                     },
                 ));
-                if aura.is_shield() {
-                    fired.push((aura, target, Fired::Removed));
-                }
             }
         }
         let order = crate::data::CombatData::embedded()
@@ -1654,6 +1757,7 @@ impl Arena {
                 struck_by_enemy[target] = true;
             }
             let auras = &mut self.fighters[target].auras;
+            auras.count_dealt(actor, damage);
             let mut left = damage;
             for slot in auras.shields_in_order(order) {
                 if left == 0 {
@@ -1978,6 +2082,8 @@ impl Arena {
             cast_ticks: 0,
         };
         let mut entered: Vec<usize> = Vec::new();
+        // `(caster, spell)` of each cast that renewed an aura this tick.
+        let mut renewed: Vec<(usize, SpellId)> = Vec::new();
         for &(target, mut aura) in &applications {
             if self.fighters[target].health == 0 {
                 continue;
@@ -2052,10 +2158,14 @@ impl Arena {
                 // end of the list, so it drains as the newest.
                 let fighter = &mut self.fighters[target];
                 let max_health = fighter.max_health();
+                // Of the branches of a `Conditional` one shield at most: the
+                // later takes the earlier's place (ADR 0231).
+                let branches = conditional_shields(aura.spell);
                 let same = |held: &Aura| {
                     held.spell == aura.spell
-                        && held.effect == aura.effect
                         && held.caster == aura.caster
+                        && (held.effect == aura.effect
+                            || (branches.contains(&held.effect) && branches.contains(&aura.effect)))
                 };
                 let held = fighter.auras.iter().find(|held| same(held)).copied();
                 let (stack, max_percent) = shield_stacking(aura);
@@ -2079,10 +2189,22 @@ impl Arena {
                 if aura.amount == 0 {
                     continue;
                 }
-                if held.is_some() {
+                if let Some(held) = held {
                     fighter.auras.remove_where(same);
+                    let landed = if held.effect == aura.effect {
+                        Landed::Refreshed
+                    } else {
+                        events.push(ArenaEvent::AuraRemoved {
+                            actor: held.caster,
+                            target,
+                            spell: held.spell,
+                            effect: held.effect,
+                            reason: AuraRemoval::Cancelled,
+                        });
+                        Landed::Added
+                    };
                     fighter.auras.apply(aura);
-                    push_landed(&mut events, target, aura, Landed::Refreshed);
+                    push_landed(&mut events, target, aura, landed);
                     continue;
                 }
             }
@@ -2117,6 +2239,29 @@ impl Arena {
                             &mut events,
                         );
                     }
+                }
+            }
+            // A recast in the aura's last ticks renews it: its full duration
+            // on top of what it had left. Only the cast itself does, never
+            // another ability putting the aura on.
+            if let Some(renew) = &aura.spell.spell().renew
+                && aura
+                    .spell
+                    .spell()
+                    .leaves()
+                    .get(usize::from(aura.effect))
+                    .is_some_and(|effect| effect.renews())
+                && completed
+                    .iter()
+                    .any(|&(actor, spell, _)| (actor, spell) == (aura.caster, aura.spell))
+                && let Some(left) = self.fighters[target]
+                    .auras
+                    .held_ticks(&aura)
+                    .filter(|&left| left <= renew.within_ticks)
+            {
+                aura.remaining_ticks = aura.remaining_ticks.saturating_add(left);
+                if !renewed.contains(&(aura.caster, aura.spell)) {
+                    renewed.push((aura.caster, aura.spell));
                 }
             }
             let landed = self.fighters[target].auras.apply(aura);
@@ -2167,6 +2312,17 @@ impl Arena {
                 entered.push(target);
             }
         }
+        for &(caster, spell) in &renewed {
+            if let Some(renew) = &spell.spell().renew {
+                grant(
+                    &mut self.fighters,
+                    (caster, caster),
+                    &renew.effects,
+                    &mut queued.gains,
+                    &mut events,
+                );
+            }
+        }
         // Stealth put on (ADR 0112) drops every enemy's aim at its bearer:
         // their weapons' engagements and their summons' focus and orders.
         // Casts at it fail as they go on (unseen beyond its radius).
@@ -2197,7 +2353,8 @@ impl Arena {
         // what its receiver, the caster, would take: nothing for a fallen
         // caster, nothing its immunity refuses (by the state as the tick
         // began). What it takes moves to the caster with part of its time;
-        // `on_each` fires once per aura taken.
+        // `on_each` fires once per removal: what one spell left of one
+        // dispel type goes as one.
         let mut later_gains = Vec::new();
         for &(actor, spell, target, removal) in &queued.cleanses {
             if self.fighters[target].health == 0 {
@@ -2225,17 +2382,23 @@ impl Arena {
                     .copied()
                     .collect(),
             };
-            self.fighters[target]
-                .auras
-                .remove_where(|aura| taken.contains(aura));
+            // Every aura that goes: each one taken, then its companions.
+            let mut gone: Vec<Aura> = Vec::with_capacity(taken.len());
             for aura in &taken {
-                events.push(ArenaEvent::AuraRemoved {
-                    actor: aura.caster,
-                    target,
-                    spell: aura.spell,
-                    effect: aura.effect,
-                    reason: AuraRemoval::Dispelled,
-                });
+                let first = gone.len();
+                gone.push(*aura);
+                if let Removal::Dispel { rule, .. } = removal {
+                    gone.extend(rule.companions(aura, &self.fighters[target].auras));
+                }
+                for aura in &gone[first..] {
+                    events.push(ArenaEvent::AuraRemoved {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        reason: AuraRemoval::Dispelled,
+                    });
+                }
                 events.push(ArenaEvent::Dispelled {
                     actor,
                     target,
@@ -2244,9 +2407,30 @@ impl Arena {
                     aura: aura.spell,
                 });
             }
+            self.fighters[target]
+                .auras
+                .remove_where(|aura| gone.contains(aura));
             let Removal::Dispel { rule, leaf } = removal else {
                 continue;
             };
+            // A mark dispelled gives its caster its reward (ADR 0231).
+            for aura in &gone {
+                if let Some(SpellEffect::Mark { on_dispel, .. }) = aura
+                    .spell
+                    .spell()
+                    .leaves()
+                    .get(usize::from(aura.effect))
+                    .copied()
+                {
+                    aura_step::grant(
+                        &mut self.fighters,
+                        (aura.caster, aura.caster),
+                        on_dispel,
+                        &mut later_gains,
+                        &mut events,
+                    );
+                }
+            }
             if let Some(percent) = rule.transfer_percent {
                 for &aura in &taken {
                     // Its caster stays its caster, so damage over time keeps
@@ -2258,7 +2442,13 @@ impl Arena {
                         ),
                         ..aura
                     };
-                    if moved.remaining_ticks == 0 {
+                    // A mark dispelled is over: it has paid its caster.
+                    if moved.remaining_ticks == 0
+                        || matches!(
+                            moved.spec().map(|spec| spec.effect),
+                            Some(AuraEffect::Mark { .. })
+                        )
+                    {
                         continue;
                     }
                     let auras = &mut self.fighters[actor].auras;
@@ -2518,9 +2708,14 @@ impl Arena {
             self.finish_round_if_over(&mut events);
             if self.result.is_some() {
                 self.tick = self.tick.saturating_add(1);
+                self.stand_walls(&mut events);
                 return events;
             }
         }
+
+        // 4w. Whoever stands where a wall rises is moved out of it (ADR
+        // 0232), wherever this tick's walking and moves left them.
+        self.ease_out_of_walls();
 
         // 5. Vertical motion: landing on the floor or on a block whose top
         // the feet were above (ADR 0141).
@@ -2641,16 +2836,8 @@ impl Arena {
             fighter.diminishing.decay();
             // Damage over time an immunity paused (ADR 0104) keeps its time,
             // by the bearer's auras as this tick began.
-            let paused = pre_combat
-                .get(target)
-                .is_some_and(|bearer| bearer.auras.immunity().pause_periodic);
-            let frozen = |aura: &Aura| {
-                paused
-                    && matches!(
-                        aura.spec().map(|spec| spec.effect),
-                        Some(AuraEffect::DamageOverTime { .. })
-                    )
-            };
+            let bearer = pre_combat.get(target);
+            let frozen = |aura: &Aura| bearer.is_some_and(|bearer| bearer.auras.pauses(aura));
             for aura in fighter.auras.decay_except(frozen).iter() {
                 if matches!(aura.spec().map(|spec| spec.effect), Some(AuraEffect::Proc)) {
                     expired.push((target, *aura));
@@ -2701,13 +2888,18 @@ impl Arena {
                     let waits =
                         fighter.tempo.holds[slot] > 0 || fighter.auras.decay_paused(kit.resource);
                     if !waits {
-                        *value = value.saturating_sub(due(kit.decay));
+                        let left = value.saturating_sub(due(kit.decay));
+                        *value = fighter.auras.kept(kit.resource, *value, left);
                     }
                 }
             }
             fighter.tempo.count_down();
         }
         self.fire_expiries(&expired, pre_combat, &mut events);
+        // Counters (ADR 0231), by all the tick did; the server's alone.
+        if !self.replaying {
+            self.count_levels(pre_combat, (&completed_spells, &vented), &mut events);
+        }
         // An expiring proc's teleport (to the companion) is held too.
         self.hold_behind_gates(&gates, &mut events);
         // The gates open with the next tick (ADR 0119): the round starts.
@@ -2732,6 +2924,7 @@ impl Arena {
             }
         }
         self.tick = next_tick;
+        self.stand_walls(&mut events);
         events
     }
 }

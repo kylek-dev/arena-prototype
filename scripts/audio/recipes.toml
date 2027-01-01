@@ -20,6 +20,9 @@
 #            sound skill (.claude/skills/pvp-spell-sfx) as
 #            compositions/NAME.recipe.json says.
 #
+# A `[retired.NAME]` recipe is of a sound the game no longer plays (ADR 0231):
+# its file is kept, nothing reads the recipe. Name it `sounds` to use it again.
+#
 # Every sound is scaled to a peak of 1 (before any swell or level), as in the mixes
 # the user approved; its level in the game is `gain` in assets/data/sounds.toml.
 
@@ -592,7 +595,7 @@ blend = [
 ]
 
 # chainbite: version 2, chosen by measurement, approved by the user.
-[sounds."chainbite/release-2"]
+[retired."chainbite/release-2"]
 take = "chainbite/release-2.mp3"
 onset = true
 
@@ -608,18 +611,18 @@ take = "anvilfall/aura-end-2.mp3"
 onset = true
 
 # kiln-flash: version 1, chosen by measurement, approved by the user.
-[sounds."kiln-flash/charge-1"]
+[retired."kiln-flash/charge-1"]
 take = "kiln-flash/charge-1.mp3"
 keep_ms = 430
 skip_ms = 30
 swell = [0.25, 1.0]
 
-[sounds."kiln-flash/release-1"]
+[retired."kiln-flash/release-1"]
 take = "kiln-flash/release-1.mp3"
 onset = true
 
 # shackle-wrap: version 2, chosen by measurement, approved by the user.
-[sounds."shackle-wrap/hit-2"]
+[retired."shackle-wrap/hit-2"]
 take = "shackle-wrap/hit-2.mp3"
 onset = true
 
@@ -629,11 +632,11 @@ take = "hobbling-chain/hit-3.mp3"
 onset = true
 
 # chain-haul: version 3, chosen by measurement, approved by the user.
-[sounds."chain-haul/release-3"]
+[retired."chain-haul/release-3"]
 take = "chain-haul/release-3.mp3"
 onset = true
 
-[sounds."chain-haul/aura-end-3"]
+[retired."chain-haul/aura-end-3"]
 take = "chain-haul/aura-end-3.mp3"
 onset = true
 
@@ -652,17 +655,17 @@ take = "tempered-hide/release-3.mp3"
 onset = true
 
 # ember-mend: version 2, chosen by measurement, approved by the user.
-[sounds."ember-mend/charge-2"]
+[retired."ember-mend/charge-2"]
 take = "ember-mend/charge-2.mp3"
 keep_ms = 1500
 swell = [0.25, 1.0]
 
-[sounds."ember-mend/hit-2"]
+[retired."ember-mend/hit-2"]
 take = "ember-mend/hit-2.mp3"
 onset = true
 
 # chainvault: version 1, chosen by measurement, approved by the user.
-[sounds."chainvault/release-1"]
+[retired."chainvault/release-1"]
 take = "chainvault/release-1.mp3"
 onset = true
 
@@ -677,7 +680,7 @@ take = "slagburn/hit-3.mp3"
 onset = true
 
 # scour: version 1, chosen by measurement, approved by the user.
-[sounds."scour/hit-1"]
+[retired."scour/hit-1"]
 take = "scour/hit-1.mp3"
 onset = true
 
@@ -687,15 +690,15 @@ take = "burn-clean/hit-2.mp3"
 onset = true
 
 # rescue-chain: version 1, chosen by measurement, approved by the user.
-[sounds."rescue-chain/release-1"]
+[retired."rescue-chain/release-1"]
 take = "rescue-chain/release-1.mp3"
 onset = true
 
 # hearthring: version 3, chosen by measurement, approved by the user.
-[sounds."hearthring/ground-open-3"]
+[retired."hearthring/ground-open-3"]
 take = "hearthring/ground-open-3.mp3"
 
-[sounds."hearthring/ground-end-3"]
+[retired."hearthring/ground-end-3"]
 take = "hearthring/ground-end-3.mp3"
 onset = true
 
@@ -890,13 +893,6 @@ onset = true
 [sounds."ashen-flight/release-layers"]
 composition = "necromancer/ashen_flight.release"
 
-# carrion-bloom: version in layers, accepted by the user 2026-12-31.
-[sounds."carrion-bloom/release-layers"]
-composition = "necromancer/carrion_bloom.release"
-
-[sounds."carrion-bloom/ground-end-layers"]
-composition = "necromancer/carrion_bloom.ground_end"
-
 # choir-of-the-unburied: version in layers, accepted by the user 2026-12-31.
 [sounds."choir-of-the-unburied/release-layers"]
 composition = "necromancer/choir_of_the_unburied.release"
@@ -905,19 +901,12 @@ composition = "necromancer/choir_of_the_unburied.release"
 [sounds."clutching-dead/hit-layers"]
 composition = "necromancer/clutching_dead.hit"
 
-[sounds."clutching-dead/aura-end-layers"]
-composition = "necromancer/clutching_dead.aura_end"
-
 # dread-visitation: version in layers, accepted by the user 2026-12-31.
 [sounds."dread-visitation/charge-layers"]
 composition = "necromancer/dread_visitation.charge"
 
 [sounds."dread-visitation/hit-layers"]
 composition = "necromancer/dread_visitation.hit"
-
-# funeral-march: version in layers, accepted by the user 2026-12-31.
-[sounds."funeral-march/release-layers"]
-composition = "necromancer/funeral_march.release"
 
 # grave-wardens: version in layers, accepted by the user 2026-12-31.
 [sounds."grave-wardens/hit-layers"]
@@ -930,17 +919,9 @@ composition = "necromancer/gravemire.release"
 [sounds."gravemire/ground-open-layers"]
 composition = "necromancer/gravemire.ground_open"
 
-# gravetide: version in layers, accepted by the user 2026-12-31.
-[sounds."gravetide/release-layers"]
-composition = "necromancer/gravetide.release"
-
 # hollow-brand: version in layers, accepted by the user 2026-12-31.
 [sounds."hollow-brand/hit-layers"]
 composition = "necromancer/hollow_brand.hit"
-
-# hush-of-the-grave: version in layers, accepted by the user 2026-12-31.
-[sounds."hush-of-the-grave/hit-layers"]
-composition = "necromancer/hush_of_the_grave.hit"
 
 # ossuary-mantle: version in layers, accepted by the user 2026-12-31.
 [sounds."ossuary-mantle/release-layers"]
@@ -1009,13 +990,6 @@ composition = "necromancer/sealed_phylactery.aura_end"
 [sounds."soulwither/hit-layers"]
 composition = "necromancer/soulwither.hit"
 
-# stitch-the-vessel: version in layers, accepted by the user 2026-12-31.
-[sounds."stitch-the-vessel/charge-layers"]
-composition = "necromancer/stitch_the_vessel.charge"
-
-[sounds."stitch-the-vessel/hit-layers"]
-composition = "necromancer/stitch_the_vessel.hit"
-
 # unleash-the-starved: version in layers, accepted by the user 2026-12-31.
 [sounds."unleash-the-starved/hit-layers"]
 composition = "necromancer/unleash_the_starved.hit"
@@ -1033,3 +1007,28 @@ composition = "necromancer/requiem_spike.release"
 
 [sounds."requiem-spike/hit-layers"]
 composition = "necromancer/requiem_spike.hit"
+
+# The Necromancer's removed spells, in layers, accepted by the user 2026-12-31.
+[retired."carrion-bloom/release-layers"]
+composition = "necromancer/carrion_bloom.release"
+
+[retired."carrion-bloom/ground-end-layers"]
+composition = "necromancer/carrion_bloom.ground_end"
+
+[retired."clutching-dead/aura-end-layers"]
+composition = "necromancer/clutching_dead.aura_end"
+
+[retired."funeral-march/release-layers"]
+composition = "necromancer/funeral_march.release"
+
+[retired."gravetide/release-layers"]
+composition = "necromancer/gravetide.release"
+
+[retired."hush-of-the-grave/hit-layers"]
+composition = "necromancer/hush_of_the_grave.hit"
+
+[retired."stitch-the-vessel/charge-layers"]
+composition = "necromancer/stitch_the_vessel.charge"
+
+[retired."stitch-the-vessel/hit-layers"]
+composition = "necromancer/stitch_the_vessel.hit"

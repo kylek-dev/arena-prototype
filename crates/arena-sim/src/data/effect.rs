@@ -58,6 +58,11 @@ pub enum EffectData {
         /// Brimming). Default `false`.
         #[serde(default)]
         non_lethal: bool,
+        /// Each pulse is this percent of its bearer's maximum health
+        /// (ADR 0231; `amount` 0). Only for a `passive` ability, which
+        /// hurts its own fighter. Default 0.
+        #[serde(default)]
+        health_percent: u32,
     },
     /// `amount` every `tick_interval_ms` for `duration_ms`.
     HealOverTime {
@@ -104,6 +109,12 @@ pub enum EffectData {
         /// do not break the control (M63: Slumber Phial). Default `false`.
         #[serde(default)]
         cure_own_periodic: bool,
+        /// While it holds the unit, its caster's own damage over time (and
+        /// delayed curses) there neither pulses nor counts down, so it
+        /// cannot break the control (ADR 0231: Inflict Dread). Default
+        /// `false`.
+        #[serde(default)]
+        pause_own_periodic: bool,
     },
     /// Lands the aura that `ability`'s effect number `effect` (counted
     /// from 0 among its effects, a `Conditional`'s branches in its place)
@@ -119,6 +130,10 @@ pub enum EffectData {
     MovementSpeed {
         percent: i32,
         duration_ms: u32,
+        /// A slow that holds only steps away from its caster (ADR 0231):
+        /// those within an arc this wide around straight away.
+        #[serde(default)]
+        fleeing_degrees: Option<u32>,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
@@ -218,11 +233,11 @@ pub enum EffectData {
     /// type; `include_control = false` leaves it (roots excepted with
     /// `roots_and_slows`). At most `max` (all without); one that cannot
     /// take every match picks at random (seeded, deterministic) unless
-    /// `order = "Newest"` or `"Oldest"`. `on_each` fires once per aura taken;
+    /// `order = "Newest"` or `"Oldest"`. `on_each` fires once per removal;
     /// `transfer_percent` moves what it takes onto the caster with that
     /// percent of its time left (Shoulder the Wound), and with
-    /// `include_healing_reduction` healing reductions too (only on a
-    /// transfer: a healing reduction is never dispelled).
+    /// `include_healing_reduction` healing reductions too, whatever their
+    /// type (only on a transfer: a cleanse takes them by type).
     Cleanse {
         #[serde(default)]
         max: Option<u32>,
@@ -292,6 +307,10 @@ pub enum EffectData {
         regen_percent: i32,
         #[serde(default)]
         pause_decay: bool,
+        /// Costs and decay never take the resource below this (one that
+        /// holds less loses nothing; ADR 0231). Default 0.
+        #[serde(default)]
+        min_held: u32,
         /// This effect's own dispel type, over the ability's (ADR 0105).
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
@@ -306,8 +325,9 @@ pub enum EffectData {
         duration_ms: u32,
         /// `Damage` (every blow), `Harmful` (every new harmful effect from
         /// an enemy: debuffs, crowd control included, interrupts and
-        /// shield strips), `Control` (crowd control) and `RootsAndSlows`
-        /// (roots and slows). Default none.
+        /// shield strips), `Control` (crowd control), `RootsAndSlows`
+        /// (roots and slows), `Displacement` and `InterruptsAndSilences`.
+        /// Default none.
         #[serde(default)]
         to: Vec<ImmuneTo>,
         /// Immune to damage of this one category (not with `Damage`).
@@ -551,6 +571,27 @@ pub enum EffectData {
         #[serde(default)]
         at: crate::anchors::AnchorAt,
     },
+    /// Raises a wall across the caster's aim at the cast's point (ADR
+    /// 0232), once per cast: `width_mm` long where there is room for it, at
+    /// least `min_width_mm`. Solid after `rise_ms`, it stands `duration_ms`
+    /// and falls `crumble_ms` after `health` damage broke it (0: nothing
+    /// breaks it).
+    RaiseWall {
+        width_mm: u32,
+        min_width_mm: u32,
+        thickness_mm: u32,
+        height_mm: u32,
+        rise_ms: u32,
+        duration_ms: u32,
+        #[serde(default)]
+        crumble_ms: u32,
+        #[serde(default)]
+        health: u32,
+        #[serde(default = "yes")]
+        blocks_walking: bool,
+        #[serde(default = "yes")]
+        blocks_sight: bool,
+    },
     /// The caster and its target swap places at once (ADR 0106); an
     /// enemy's swap counts as its displacement.
     Swap {
@@ -633,6 +674,10 @@ pub enum EffectData {
         /// bearer.
         #[serde(default)]
         range_mm: Option<u32>,
+        /// `OnAllyLow` only: the share of health the ally falls below
+        /// (`range_mm` is then how near it stands).
+        #[serde(default)]
+        below_percent: Option<u32>,
         #[serde(default)]
         abilities: Vec<String>,
         #[serde(default)]
@@ -649,6 +694,10 @@ pub enum EffectData {
         unless_aura: Option<String>,
         #[serde(default)]
         cooldown_ms: Option<u32>,
+        /// How often an event it answers fires it, in percent, rolled from
+        /// the match's seed. Default 100.
+        #[serde(default = "always")]
+        chance_percent: u32,
         #[serde(default)]
         once_per_unit: bool,
         #[serde(default)]
@@ -695,6 +744,11 @@ pub enum EffectData {
         /// Spreads its abilities' strains faster or farther (ADR 0116).
         #[serde(default)]
         spread: Option<SpreadModifyData>,
+        /// A choice: each entry changes one ability its own way. Named in
+        /// place of `abilities`, `tags` and the changes above; with
+        /// `consume`, using any one of them spends the buff.
+        #[serde(default)]
+        each: Vec<AbilityChangeData>,
         #[serde(default)]
         dispel: Option<crate::dispel::DispelType>,
     },
@@ -703,7 +757,68 @@ pub enum EffectData {
     /// (ADR 0116, M61: Caustic Rupture's 150). Nothing without them.
     ConsumeAura {
         ability: String,
+        #[serde(default = "always")]
         percent: u32,
+    },
+    /// One pulse of the caster's damage over time of `ability` on the
+    /// target, at once, its time untouched (ADR 0231): a pulse like any
+    /// other for what counts pulses. Nothing without it.
+    TickAura {
+        ability: String,
+    },
+    /// A stance (ADR 0231): a buff without a time that its ability puts on
+    /// and, cast again, takes off. What it changes, other rules say
+    /// (`while_aura`, `unless_aura`, `CasterHasAura`). `rest` names the
+    /// passive ability whose icon a fighter shows while the stance is off.
+    Stance {
+        #[serde(default)]
+        rest: Option<String>,
+    },
+    /// A counter that grows with play (ADR 0231): the only effect of a
+    /// `passive` ability that the class passive `Levels` names. Its level
+    /// rises by `gain` and falls by `lose`, up to `max`; its buff shows
+    /// while it has any.
+    Levels {
+        /// Gone this long after its last gain; left out, never.
+        #[serde(default)]
+        duration_ms: Option<u32>,
+        max: u32,
+        /// Uses (`Used`) a level takes.
+        #[serde(default = "one")]
+        per_level: u32,
+        /// What each level gives its bearer, one number a level: cast
+        /// speed, damage dealt, and what its shields hold.
+        #[serde(default)]
+        cast_speed_percent: Vec<u32>,
+        #[serde(default)]
+        damage_done_percent: Vec<u32>,
+        #[serde(default)]
+        shield_percent: Vec<u32>,
+        /// What abilities get besides at `max`.
+        #[serde(default)]
+        top: Vec<AbilityChangeData>,
+        gain: Vec<LevelGainData>,
+        #[serde(default)]
+        lose: Vec<LevelLossData>,
+    },
+    /// A debuff that does nothing while it lasts (ADR 0231): a mark other
+    /// effects look for (`TargetHasAura`) and use up (`ConsumeAura`), or,
+    /// with an `amount` or a `percent`, a delayed curse: as its time runs
+    /// out it deals `amount` plus `percent` of the damage its caster dealt
+    /// its bearer while it lasted. Dispelled it deals nothing and gives
+    /// its caster `on_dispel` (`GainResource`, `ApplyAura`).
+    Mark {
+        duration_ms: u32,
+        #[serde(default)]
+        amount: u32,
+        #[serde(default)]
+        percent: u32,
+        #[serde(default)]
+        categories: Option<DamageCategories>,
+        #[serde(default)]
+        on_dispel: Vec<EffectData>,
+        #[serde(default)]
+        dispel: Option<crate::dispel::DispelType>,
     },
     /// Shortens the cooldowns of `abilities` of the unit it reaches by
     /// `by_ms`, or with `reset` ends them (every charge back) (ADR 0114,
@@ -755,6 +870,10 @@ pub enum ProcTrigger {
     /// the match's or hub world's ticks, whatever the bearer did; the
     /// other unit is the bearer.
     OnBeat,
+    /// An ally (a player's fighter, not the bearer) within `range_mm`
+    /// falling below `below_percent` of its health by this tick's damage
+    /// and living (ADR 0231); the other unit is that ally.
+    OnAllyLow,
 }
 
 /// Who a `Proc`'s effects reach (ADR 0114).
@@ -784,12 +903,96 @@ pub enum PetOrder {
 }
 
 /// A splash an ability modifier adds (ADR 0114: Molten Vigil's Searbrand).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SplashData {
     pub radius_mm: u32,
     pub max_targets: u32,
     pub percent: u32,
+    /// Only enemies bearing the caster's own aura of this ability (ADR
+    /// 0231).
+    #[serde(default)]
+    pub bearing: Option<String>,
+}
+
+/// What raises a counter (`Levels`, ADR 0231).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "on", deny_unknown_fields)]
+pub enum LevelGainData {
+    /// A level for every `every_ms` in which some enemy always bore one of
+    /// the fighter's auras of `abilities`; a gap starts the time over.
+    Kept {
+        abilities: Vec<String>,
+        every_ms: u32,
+    },
+    /// A level for spending `resource` on one of `abilities` from
+    /// `at_least` of it or more.
+    Vented {
+        resource: String,
+        at_least: u32,
+        abilities: Vec<String>,
+    },
+    /// One of the `per_level` uses for each completed cast of one of
+    /// `abilities`.
+    Used { abilities: Vec<String> },
+}
+
+/// What lowers a counter by `levels` (`Levels`, ADR 0231), at most once a
+/// tick each.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(tag = "on", deny_unknown_fields)]
+pub enum LevelLossData {
+    /// The fighter's aura of one of `abilities` ran out on an enemy (not
+    /// dispelled, and its bearer alive); with `last`, only if no enemy
+    /// bears one any more.
+    RanOut {
+        abilities: Vec<String>,
+        #[serde(default)]
+        last: bool,
+        levels: u32,
+    },
+    /// An enemy interrupted the fighter's cast.
+    Interrupted { levels: u32 },
+    /// `resource` rose to `at_least`.
+    Reached {
+        resource: String,
+        at_least: u32,
+        levels: u32,
+    },
+}
+
+/// How a choice's buff changes one of its abilities (`each` of a
+/// `ModifyAbilities`).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AbilityChangeData {
+    pub ability: String,
+    #[serde(default)]
+    pub instant: bool,
+    #[serde(default)]
+    pub amount_percent: i32,
+    #[serde(default)]
+    pub cost_percent: i32,
+    /// It neither waits for its cooldown nor starts it.
+    #[serde(default)]
+    pub no_cooldown: bool,
+    /// Its cast gates (`conditions`) need not hold.
+    #[serde(default)]
+    pub no_conditions: bool,
+    #[serde(default)]
+    pub splash: Option<SplashData>,
+}
+
+impl AbilityChangeData {
+    /// Whether it changes anything.
+    pub const fn changes(&self) -> bool {
+        self.instant
+            || self.amount_percent != 0
+            || self.cost_percent != 0
+            || self.no_cooldown
+            || self.no_conditions
+            || self.splash.is_some()
+    }
 }
 
 /// Health costs paid in a resource instead (ADR 0114: Ichor Carapace).
@@ -855,7 +1058,7 @@ impl EffectData {
     /// [`crate::spells::SpellEffect::polarity`] decides).
     pub const fn leaves_debuff(&self) -> bool {
         match *self {
-            Self::DamageOverTime { .. } | Self::ApplyCC { .. } => true,
+            Self::DamageOverTime { .. } | Self::ApplyCC { .. } | Self::Mark { .. } => true,
             Self::MovementSpeed { percent, .. }
             | Self::DamageDone { percent, .. }
             | Self::HealingDone { percent, .. }
@@ -884,15 +1087,10 @@ impl EffectData {
             | Self::HealingTaken { dispel, .. }
             | Self::ResourceRates { dispel, .. }
             | Self::Proc { dispel, .. }
-            | Self::ModifyAbilities { dispel, .. } => dispel,
+            | Self::ModifyAbilities { dispel, .. }
+            | Self::Mark { dispel, .. } => dispel,
             _ => None,
         }
-    }
-
-    /// Whether this effect is a healing reduction (a negative
-    /// `HealingTaken`), which is never dispellable (ADR 0105).
-    pub const fn reduces_healing(&self) -> bool {
-        matches!(*self, Self::HealingTaken { percent, .. } if percent < 0)
     }
 
     /// Whether this effect moves its caster (a charge, leap, dash,
@@ -936,12 +1134,30 @@ impl EffectData {
                 | Self::Link { .. }
                 | Self::ResourceRates { .. }
                 | Self::ModifyAbilities { .. }
+                | Self::Mark { .. }
+                | Self::Stance { .. }
+                | Self::Levels { .. }
                 | Self::Proc {
                     duration_ms: Some(_),
                     ..
                 }
                 | Self::CommandSummons { mark: true, .. }
         )
+    }
+
+    /// The duration a renewal adds to this effect's aura, for one a renewal
+    /// may extend (`SpellEffect::renews` is the same list).
+    pub const fn renewed_ms(&self) -> Option<u32> {
+        match *self {
+            Self::DamageOverTime { duration_ms, .. }
+            | Self::HealOverTime { duration_ms, .. }
+            | Self::MovementSpeed { duration_ms, .. }
+            | Self::DamageDone { duration_ms, .. }
+            | Self::DamageTaken { duration_ms, .. }
+            | Self::HealingDone { duration_ms, .. }
+            | Self::HealingTaken { duration_ms, .. } => Some(duration_ms),
+            _ => None,
+        }
     }
 
     /// The percent of its damage that heals the caster (ADR 0113); 0 for

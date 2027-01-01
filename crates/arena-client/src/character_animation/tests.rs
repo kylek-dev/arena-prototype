@@ -1312,7 +1312,7 @@ fn a_shade_stands_in_its_owners_stance_and_other_summons_do_not() {
     let nightblade = Class::from_id("nightblade").unwrap();
     for (unit, clip) in [
         ("umbral_shade", Clip::DaggerOut),
-        ("ghoul", Clip::Idle),
+        ("test_ghoul", Clip::Idle),
         ("rootbound_hound", Clip::Idle),
     ] {
         let mut practice = crate::Practice::new(&arena_map::colosseum(), 1);
