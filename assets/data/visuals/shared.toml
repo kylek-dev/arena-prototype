@@ -538,7 +538,18 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 # its `cast` a `shake`. An `impact` may draw `more` (ADR 0219): `{ when,
 # emit, shake }`, beside its own when the blow found the one struck
 # "stunned", broke a shield on it ("shield_broken") or stopped its cast
-# ("interrupted"); that `shake` is then used instead.
+# ("interrupted"), when it is a mark's own blow as its time is up ("tolled",
+# Knell), or when the spell hit again for what it found ("echoed", Marrow
+# Shard on Soulwither); that `shake` is then used instead.
+#
+# A `skin` with `charge` (damage) starts small and grows over the bearer with
+# what its caster deals to it, full at that much.
+#
+# The look of a spell that raises a wall (ADR 0232) may have `wall_rise`,
+# `wall_hurt` and `wall_fall` (`{ emit, duration_ms }`), played along the
+# wall's line: as it comes up, at each of its two steps of damage, and as it
+# falls. `shape = "line"` spreads particles over its length. A look with a
+# `wall_rise` has the wall drawn as the wall of bone (bone_wall.rs).
 
 # Per ability (ADR 0127): the look of the auras its proc lays on the unit
 # that set it off (`to = "Other"`), drawn on that unit instead of the

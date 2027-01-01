@@ -642,7 +642,9 @@ mod tests {
                 let view = &json["bufferViews"][number(&of["bufferView"])];
                 let from = number(&view["byteOffset"]) + number(&of["byteOffset"]);
                 let corners = binary[from..from + 12 * number(&of["count"])]
-                    .chunks_exact(12)
+                    .as_chunks::<12>()
+                    .0
+                    .iter()
                     .map(|corner| {
                         let axis =
                             |at: usize| f32::from_le_bytes(corner[at..at + 4].try_into().unwrap());

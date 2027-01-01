@@ -34,8 +34,9 @@ numbers and wording change only with them.
   the body, only an emblem over the head at the swap; how they
   show and Sealed Phylactery's candles are accepted (the user, 2027-01-01).
   The emblems themselves were made again the same day from two pictures the
-  user made, and wait for the user's look. The other new spells
-  borrow the nearest older one of the class until theirs are made.
+  user made, and wait for the user's look. Knell, Marrow
+  Shard and Ossuary got theirs the same day and wait for it too. Reap, Burden
+  and Inflict Dread borrow an older one of the class until theirs are made.
 - **Icons:** all their own (2027-01-01, waiting for the user's look) but for
   Reap, Burden and Inflict Dread, which keep older ones of the class.
 - **Sounds:** all their own (the newest 2027-01-01, chosen by measurement and
@@ -66,10 +67,9 @@ hold. A curse sits on the body where it acts, faint enough to live with for
 its length. Nothing turns with the camera
 ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)).
 
-Since the redesign the new spells borrow a look each, until their own are
-made: Knell has Hollow Brand's, Marrow Shard Pallid Bolt's, Reap Reaper's
-Crescent's, Burden Weight of Years' and Inflict Dread Dread Visitation's.
-Ossuary draws as a plain wall of bone. The table keeps the rows of spells
+Since the redesign three spells borrow a look, until their own are made: Reap
+has Reaper's Crescent's, Burden Weight of Years' and Inflict Dread Dread
+Visitation's. The table keeps the rows of spells
 that are gone, as the record of looks to reuse.
 
 | Ability | Reads as | Matter | Size | Beats |
@@ -88,6 +88,9 @@ that are gone, as the record of looks to reuse.
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
 | Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
 | Soul Spike | a thin black spike | soul matter, soot, a pale thread | long as an arm | thrown at once; goes in and is gone; soot leaves the back |
+| Knell | a dead crust growing over the body | slag and ash, tallow light in its cracks | from the breast to half the body | laid as a small dark patch; each blow of the caster's makes it grow and flare; after 8 s it bursts off in crust and soot, with one flash |
+| Marrow Shard | a splinter thrown like a knife | bone | long as an arm | over in an arc, turning; stands in the breast, crumbles; on Soulwither only, it bursts in the wound and dust goes out of the back |
+| Ossuary | a wall of packed bones | ribs, long bones, soil, old iron bands | the rules' box, 3 m high, at any length and turn | the floor cracks; it is driven up in 0.5 s; bones drop and the soil shows at two thirds and at one third of its health; it comes down in pieces and is gone in 1.2 s |
 | Coldstare taken | an open eye over the head | bronze with violet and blue enamel, frost, an ice-blue slit iris that glows; cold blue light, smoke | about 70 cm, over the head | the arm goes up; it snaps in, hangs, rises a little, breaks to ash: 1.3 s; nothing stays on the body |
 | Boneplate taken | a round shield of bones over the head | bone, bronze bands, red leather, a glowing ember crack; amber light, smoke | about 70 cm, over the head | the same |
 | Wall of Flesh | dead flesh grown over the body | pallid flesh, rags | all but the head | scraps slap on; it grows out from the chest; drops off in lumps |

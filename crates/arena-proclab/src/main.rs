@@ -50,7 +50,10 @@
 //! `--horde N` N of its summoned units rising, attacking and going (ADR 0230);
 //! `--go left` (or ahead, back, right, ahead-left, back-right) moves the
 //! caster that way through the cast, facing its enemy, and `--jump` has it
-//! jump just before (ADR 0163); `--hits` has the enemy strike it a few
+//! jump just before (ADR 0163); for a spell that raises a wall,
+//! `--wall-turn DEGREES` and `--wall-length METERS` place it, `--walls`
+//! gives the enemy one too, `--plain` leaves it unhurt and `--camera
+//! wall|wall-end|wall-behind` looks at it; `--hits` has the enemy strike it a few
 //! times while its spell lasts;
 //! `--infusions` every weapon infusion in turn, held and then swung (ADR
 //! 0180), and `--ground pale|dark` lays pale or dark stone under it. The assets

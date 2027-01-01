@@ -2,6 +2,12 @@
 
 2027-01-01: **accepted by the user in the game:** the two stance emblems made from their pictures, 3 s between swaps, the candles of Sealed Phylactery, turning Ossuary with the mouse wheel, and the slight red on an enemy's Gravemire in place of the circles. The looks still borrowed below are being made.
 
+2027-01-01: **pending human review.** Own looks for Ossuary, Knell and Marrow Shard. Seen by an agent in films of the native renderer (OpenGL; the standing wall also once in Vulkan, in software), in no browser.
+
+- **Ossuary:** a wall of packed bones in place of the dark slab, exactly where the rules stop you, from 3 to 8 m. One wall, or do you still see the pieces it is made of? At two thirds and one third of its health bones fall off and the soil shows: do you see that in a fight? Broken, it bursts; its time over, it slumps. An enemy's has a slight red about its foot and a friend's nothing: enough to tell them apart?
+- **Knell:** a dark crust on the enemy that grows with what you deal. Can you tell a full one from an empty one, and do you see it land?
+- **Marrow Shard:** one thrown splinter. Told apart from Pallid Bolt? The second hit shows only on an enemy with Soulwither.
+
 2027-01-01: **pending human review.** Seven new icons for the redesigned kit ([where they come from](../../assets/provenance/icons-necromancer.md)): Knell, Marrow Shard, Soul Spike, Coldstare, Boneplate, Wall of Flesh, Ossuary. Seen by an agent as pictures at 128 and 40 px, not in a browser.
 
 - **Coldstare and Boneplate:** both are painted from the user's own pictures, the emblems shown at the swap. The same objects? The button always shows the eye; the buff row shows the stance you are in, the eye on red or the shield on slate. Is that clear?
@@ -29,7 +35,7 @@
 
 2027-01-01: **pending human review.** The redesigned kit ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md), scenario 170), not yet seen in a browser by anyone.
 
-- **Borrowed looks, sounds and icons:** Knell, Marrow Shard, Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; the sounds and icons of Reap, Burden and Inflict Dread are borrowed too. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike.
+- **Borrowed looks, sounds and icons:** Reap, Burden and Inflict Dread wear the looks of older Necromancer spells until their own are made; their sounds and icons are borrowed too. Is any of them misleading meanwhile?
 - **Souls as the only bar:** six Souls on the main resource bar. Easy to count?
 - **Turning Ossuary:** the mouse wheel turns it 15 degrees a notch while it is aimed. The right step, the right way round, and easy on a touchpad?
 - **Tooltips and guide:** every text is new.
