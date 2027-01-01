@@ -120,6 +120,58 @@
     0 0 4px var(--pal-obsidian-1);
 }
 
+/* A stage's or a count's number, in the corner on a chip of black stone. */
+.aura-count {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  min-width: 1.2em;
+  padding: 1px 2px;
+  border-top-left-radius: 2px;
+  background: var(--pal-obsidian-1);
+  color: var(--pal-night-12);
+  font-size: max(9px, calc(var(--aura-size) * 0.34));
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  text-align: center;
+}
+/* The last seconds of an own effect, when renewing it is rewarded: the
+   picture comes out of its shade inside a gold edge, and the seconds turn
+   gold. It lights once and stays lit; nothing pulses. */
+.aura-icon[data-renew] .aura-face {
+  border-color: var(--pal-gold-5);
+  box-shadow:
+    0 0 0 1px var(--pal-obsidian-1),
+    0 0 7px 2px color-mix(in srgb, var(--pal-gold-4) 75%, transparent);
+}
+.aura-icon[data-renew] .aura-face::before {
+  background: color-mix(in srgb, var(--pal-night-1) 15%, transparent);
+}
+.aura-icon[data-renew] .aura-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 1px solid var(--pal-gold-5);
+  pointer-events: none;
+}
+.aura-icon[data-renew] .aura-time {
+  color: var(--pal-gold-5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .aura-icon[data-renew] .aura-face {
+    animation: aura-renew-in 260ms ease-out;
+  }
+}
+@keyframes aura-renew-in {
+  from {
+    filter: brightness(1.9);
+    transform: scale(1.18);
+  }
+}
+
 /* Buff and debuff rows by a unit frame, out of its box: a frame's measured
    size (which places it) never changes as auras come and go, as with the
    cast bar. Target and focus: under the cast bar's 33 px of room. Party

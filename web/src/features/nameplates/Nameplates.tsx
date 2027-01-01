@@ -2,10 +2,11 @@ import { useRef, type CSSProperties, type RefObject } from "react";
 import { PLATE_COLORS, stackPlates, TARGET_PLATE_SCALE } from "../../domain/units/nameplate-style";
 import { spellLabel } from "../../domain/casting";
 import { formatAmount } from "../../domain/numbers";
+import { AuraIcon } from "../auras/AuraIcons";
 import { UnitCast } from "../cast-bar/UnitCast";
 import { HealthTrails, Spark, useHealthChanges } from "../unit-frames/health-effects";
 import { isLowHealth } from "../../domain/units/alerts";
-import { absorbSegment, absorbTotal } from "../../domain/units/auras";
+import { absorbSegment, absorbTotal, type AuraGroup, plateAuras } from "../../domain/units/auras";
 import { castEndings } from "../../runtime/cast-endings";
 import {
   depthOrder,
@@ -46,11 +47,14 @@ export function Nameplates() {
     const pressed = spectating
       ? actor !== null && scene.spectatorFollow === actor
       : plate.unit.id === selectedId;
-    return { ...plate, actor, pressed };
+    // The player's own effects on the unit; a spectator has none.
+    const own =
+      style.ownAuras && !spectating ? plateAuras(plate.unit.auras, plate.friendly) : NO_AURAS;
+    return { ...plate, actor, pressed, own };
   });
   // Stacking works in screen pixels: each plate's box at its drawn size
-  // (the bar and the name above it, and a cast bar or lockout hanging under
-  // it), the target's larger when enlarged.
+  // (the bar, the name above it and the player's effects above that, and a
+  // cast bar or lockout hanging under it), the target's larger when enlarged.
   let offsets: Map<string, number> | null = null;
   if (style.stacking === "stack") {
     const endings = castEndings.get();
@@ -59,9 +63,7 @@ export function Nameplates() {
         const size =
           uiScale * style.scale * (style.enlargeTarget && p.pressed ? TARGET_PLATE_SCALE : 1);
         const above =
-          names.others && !p.summon
-            ? PLATE_BAR + HEAD_NAME_FONT * names.size * HEAD_NAME_LINE
-            : PLATE_ABOVE;
+          plateTop(names.others && !p.summon, names.size) + (p.own.length ? PLATE_AURAS : 0);
         const hanging =
           !!p.unit.cast || endings.has(p.unit.id) || (p.unit.lockoutRemaining ?? 0) > 0;
         return {
@@ -112,7 +114,7 @@ export function Nameplates() {
       }
       aria-label="World health bars"
     >
-      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed }) => {
+      {plates.map(({ tag, unit, x, y, friendly, summon, actor, pressed, own }) => {
         return (
           <Nameplate
             key={tag}
@@ -130,6 +132,8 @@ export function Nameplates() {
             press={press}
             named={names.others && !summon}
             nameSize={names.size}
+            own={own}
+            tickRate={scene.tickRate ?? 30}
           />
         );
       })}
@@ -179,6 +183,15 @@ const PLATE_ABOVE = 30;
 const PLATE_BAR = 15;
 const HEAD_NAME_LINE = 1.15;
 const PLATE_BELOW = 22;
+/** The room the player's effects take above the name (nameplates.css): the
+ * gap, the icon and its seconds. */
+const PLATE_AURAS = 38;
+const NO_AURAS: readonly AuraGroup[] = [];
+
+/** How far a plate's bar and name reach above its foot (px, unscaled). */
+function plateTop(named: boolean, nameSize: number): number {
+  return named ? PLATE_BAR + HEAD_NAME_FONT * nameSize * HEAD_NAME_LINE : PLATE_ABOVE;
+}
 
 /** One unit's world health bar: health with its spark, heal wave and hit
  * trail, a low-health pulse, the selection's orbiting light, and the cast
@@ -198,6 +211,8 @@ function Nameplate({
   press,
   named,
   nameSize,
+  own,
+  tickRate,
 }: {
   tag: UnitTag;
   /** A summon's or companion's smaller plate (ADR 0111). */
@@ -220,6 +235,9 @@ function Nameplate({
   /** The name size setting. Plate and name keep one size on screen at any
    * zoom (the user, 2026-12-24); only names standing alone follow it. */
   nameSize: number;
+  /** The player's own effects on the unit, over its name. */
+  own: readonly AuraGroup[];
+  tickRate: number;
 }) {
   const activeCast = unit.cast ?? null;
   const ending = useStore(castEndings, (m) => m.has(unit.id));
@@ -289,6 +307,24 @@ function Nameplate({
         {named ? headNameText(unit) : shortName(unit)}
         {unit.disconnected ? " · Disconnected" : ""}
       </span>
+      {own.length > 0 && (
+        <span
+          className="nameplate-auras"
+          aria-hidden="true"
+          style={{ "--plate-top": `${plateTop(named, nameSize)}px` } as CSSProperties}
+        >
+          {own.map(({ key, aura, also }) => (
+            <AuraIcon
+              key={key}
+              aura={aura}
+              also={also}
+              tickRate={tickRate}
+              tooltip={false}
+              renewable
+            />
+          ))}
+        </span>
+      )}
       <UnitCast unitId={unit.id} cast={activeCast} who={unit.name} variant="nameplate" />
       {lockedOut && (
         <span className="nameplate-lockout" aria-hidden="true">

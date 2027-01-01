@@ -151,3 +151,8 @@ To look at:
 2026-12-25: **pending the user's look.** The HUD draws only what changed ([ADR 0204](../decisions/0204-hud-updates.md), BROWSER.md scenario 146). Nothing should look different. To look at:
 - the sparks' flicker, now ten steps a second;
 - nameplates while the camera turns slowly: on whole pixels, steady rather than swimming.
+
+2026-12-31: **pending the user's look.** Own effects on nameplates, lit in their last 3 seconds there and on the target frame, and icons with stages ([ADR 0064](../decisions/0064-effects-buffs-and-debuffs.md) amended, scenario 169). The agent looked at them in headless Chrome from the HUD lab (`/dev/hud.html?show=plates`) at 1920×1080 and 1280×720; no game session was run. To look at:
+- whether 22 px icons are large enough to know a spell by in a fight;
+- whether the gold edge is seen at once without drawing the eye all the time;
+- whether the focus frame should light too.

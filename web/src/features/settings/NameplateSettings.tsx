@@ -40,6 +40,12 @@ export function NameplateSettings() {
           checked={preferences.friendly}
           onChange={(checked) => setNameplates("friendly", checked)}
         />
+        <Check
+          label="Show my effects"
+          hint="Your debuffs on enemies and your buffs on allies, with their time"
+          checked={style.ownAuras}
+          onChange={(ownAuras) => set({ ownAuras })}
+        />
       </Group>
       <Group title="Names">
         <Check label="Show my own name" checked={names.own} onChange={(own) => setNames({ own })} />
