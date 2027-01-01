@@ -17,7 +17,7 @@
 //!
 //! [`place`] decides where one fits. Integers only, no clocks.
 
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
 use crate::area::{QUARTER_TURN, UNIT, facing_direction};
 use crate::arena::{BODY_RADIUS, Combatant, Position, binary_atan2, ground_point_in_bounds};
@@ -253,6 +253,69 @@ pub fn place(
         .then_some(wall)
 }
 
+/// What [`cuts_off`] knows of a cell.
+#[derive(Clone, Copy)]
+enum Cell {
+    Unknown,
+    /// Nobody can stand there.
+    Closed,
+    /// Open until the new wall takes it.
+    Taken,
+    /// Open, and reached by this patch.
+    Patch(usize),
+}
+
+/// The cells of a map's floor. Made zeroed, so only what is looked at costs
+/// anything.
+struct Grid {
+    least: (i32, i32),
+    wide: usize,
+    deep: usize,
+    cells: Vec<u32>,
+}
+
+impl Grid {
+    fn over(layout: &Layout) -> Self {
+        let floor = layout.floor_bounds();
+        let cell = |mm: i32| mm.div_euclid(CELL_MM);
+        let least = (cell(floor.min.x), cell(floor.min.z));
+        let wide = (cell(floor.max.x) - least.0 + 2) as usize;
+        let deep = (cell(floor.max.z) - least.1 + 2) as usize;
+        Self {
+            least,
+            wide,
+            deep,
+            cells: vec![0; wide * deep],
+        }
+    }
+
+    fn index(&self, (x, z): (i32, i32)) -> Option<usize> {
+        let x = usize::try_from(x - self.least.0).ok()?;
+        let z = usize::try_from(z - self.least.1).ok()?;
+        (x < self.wide && z < self.deep).then_some(z * self.wide + x)
+    }
+
+    fn at(&self, cell: (i32, i32)) -> Cell {
+        match self.index(cell).map(|index| self.cells[index]) {
+            None | Some(1) => Cell::Closed,
+            Some(0) => Cell::Unknown,
+            Some(2) => Cell::Taken,
+            Some(patch) => Cell::Patch(patch as usize - 3),
+        }
+    }
+
+    fn set(&mut self, cell: (i32, i32), to: Cell) {
+        if let Some(index) = self.index(cell) {
+            self.cells[index] = match to {
+                Cell::Unknown => 0,
+                Cell::Closed => 1,
+                Cell::Taken => 2,
+                Cell::Patch(patch) => patch as u32 + 3,
+            };
+        }
+    }
+}
+
 /// Whether `new` beside `walls` would leave some floor beside it that
 /// nobody could walk to any more.
 ///
@@ -265,7 +328,7 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
         x: x * CELL_MM,
         z: z * CELL_MM,
     };
-    let before = |cell| {
+    let open = |cell| {
         let p = centre(cell);
         layout.open_floor(p, 0) && !walls.iter().any(|wall| wall.contains(p, BODY_RADIUS))
     };
@@ -282,7 +345,8 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
     let mut parents: Vec<usize> = Vec::new();
     let mut waiting: Vec<usize> = Vec::new();
     let mut beside: Vec<bool> = Vec::new();
-    let mut patch_of: HashMap<(i32, i32), usize> = HashMap::new();
+    let mut grid = Grid::over(layout);
+    let mut seen = 0usize;
     let mut queue: VecDeque<(i32, i32)> = VecDeque::new();
 
     let reach = BODY_RADIUS + 2 * CELL_MM;
@@ -297,8 +361,9 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
     for x in span(xs) {
         for z in span(zs) {
             let cell = (x, z);
-            if new.contains(centre(cell), reach) && !taken(cell) && before(cell) {
-                patch_of.insert(cell, parents.len());
+            if new.contains(centre(cell), reach) && !taken(cell) && open(cell) {
+                grid.set(cell, Cell::Patch(parents.len()));
+                seen += 1;
                 parents.push(parents.len());
                 waiting.push(1);
                 beside.push(false);
@@ -311,23 +376,32 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
         let Some(cell) = queue.pop_front() else {
             return false;
         };
-        let mut mine = root(&parents, patch_of[&cell]);
+        let mine = match grid.at(cell) {
+            Cell::Patch(patch) => root(&parents, patch),
+            _ => continue,
+        };
         for (dx, dz) in [(1, 0), (-1, 0), (0, 1), (0, -1)] {
             let next = (cell.0 + dx, cell.1 + dz);
-            if let Some(&other) = patch_of.get(&next) {
-                let other = root(&parents, other);
-                if other != mine {
-                    parents[other] = mine;
-                    waiting[mine] += waiting[other];
-                    beside[mine] |= beside[other];
-                    patches -= 1;
+            match grid.at(next) {
+                Cell::Patch(other) => {
+                    let other = root(&parents, other);
+                    if other != mine {
+                        parents[other] = mine;
+                        waiting[mine] += waiting[other];
+                        beside[mine] |= beside[other];
+                        patches -= 1;
+                    }
                 }
-                mine = root(&parents, mine);
-            } else if before(next) {
-                if taken(next) {
+                Cell::Closed => {}
+                Cell::Taken => beside[mine] = true,
+                Cell::Unknown if !open(next) => grid.set(next, Cell::Closed),
+                Cell::Unknown if taken(next) => {
+                    grid.set(next, Cell::Taken);
                     beside[mine] = true;
-                } else {
-                    patch_of.insert(next, mine);
+                }
+                Cell::Unknown => {
+                    grid.set(next, Cell::Patch(mine));
+                    seen += 1;
                     waiting[mine] += 1;
                     queue.push_back(next);
                 }
@@ -342,7 +416,7 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
             }
             patches -= 1;
         }
-        if patch_of.len() > MAX_CELLS {
+        if seen > MAX_CELLS {
             return true;
         }
     }

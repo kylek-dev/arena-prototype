@@ -705,6 +705,26 @@ impl Layout {
         self.regions_iter().any(|region| region.contains(p)) && !self.in_obstacle(p, feet)
     }
 
+    /// The smallest rectangle around every part of the floor.
+    pub fn floor_bounds(&self) -> Rect {
+        self.regions_iter().fold(
+            Rect {
+                min: Position { x: 0, z: 0 },
+                max: Position { x: 0, z: 0 },
+            },
+            |all, part| Rect {
+                min: Position {
+                    x: all.min.x.min(part.min.x),
+                    z: all.min.z.min(part.min.z),
+                },
+                max: Position {
+                    x: all.max.x.max(part.max.x),
+                    z: all.max.z.max(part.max.z),
+                },
+            },
+        )
+    }
+
     /// Whether the point `p` lies on the map's floor and in none of its
     /// obstacles: where a raised wall may run (ADR 0232). No body's width
     /// is kept.

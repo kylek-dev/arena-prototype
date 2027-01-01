@@ -70,7 +70,13 @@ pub(super) fn checked(
     (actor, spell): (usize, SpellId),
     tick: u64,
 ) -> GroundContext {
-    let raises = walls::rule_of(spell).is_some()
+    // A cast its cooldown refuses anyway is not worth the look: pressing it
+    // over and over costs the server nothing.
+    let ready = fighters
+        .get(actor)
+        .is_some_and(|caster| caster.cooldowns[spell.index()] == 0 && caster.gcd_remaining == 0);
+    let raises = ready
+        && walls::rule_of(spell).is_some()
         && seen.on_floor
         && seen.has_line_of_sight
         && seen.distance_squared <= u64::from(spell.spell().range).pow(2);
