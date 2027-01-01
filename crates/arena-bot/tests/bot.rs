@@ -311,7 +311,10 @@ async fn bots_measure_targeting_fairness_bandwidth_deltas_and_server_profile() {
     running.shut_down(Duration::ZERO).await.unwrap();
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+/// On a paused clock: server, link and bots share tokio's, which moves only
+/// once all of them wait. On the real one a busy computer's late ticks were
+/// jitter to the estimator, which rightly raised the delay past the bound.
+#[tokio::test(start_paused = true)]
 async fn bots_use_adaptive_interp_and_bounded_lag_comp_cleanly() {
     let (running, mut scenario) = scenario(40, 5).await;
     scenario.matches = 2;

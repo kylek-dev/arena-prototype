@@ -229,6 +229,17 @@ pub(crate) fn write_auras_json(
         if kind != "stealth" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
             json.push_str(r#","untimed":true"#);
         }
+        // A counter's level, from 1, and what it has toward the next where
+        // a level takes more than one point (ADR 0231).
+        if let Some((rules, points)) = arena_sim::levels::of(aura) {
+            let level = rules.level(points);
+            if level > 0 {
+                let _ = write!(json, r#","level":{level}"#);
+            }
+            if rules.per_level > 1 {
+                let _ = write!(json, r#","count":{}"#, points % rules.per_level);
+            }
+        }
         json.push('}');
     }
     json.push(']');

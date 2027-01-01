@@ -13,8 +13,6 @@ import {
   MAX_AURA_LEVEL,
   MAX_PLATE_AURAS,
   plateAuras,
-  RENEW_MIN_DURATION_SECONDS,
-  RENEW_WINDOW_SECONDS,
   stageNumber,
 } from "../../web/src/domain/units/auras";
 import { SPELLS } from "../../web/src/generated/spells.js";
@@ -71,22 +69,25 @@ describe("own effects over a nameplate", () => {
 
 describe("the last seconds of an effect", () => {
   const rate = 30;
-  const last = RENEW_WINDOW_SECONDS * rate - 1;
-  it("opens at exactly three seconds left", () => {
-    expect(inRenewWindow(aura({ remainingTicks: last + 1 }), rate)).toBe(false);
-    expect(inRenewWindow(aura({ remainingTicks: last }), rate)).toBe(true);
-    expect(inRenewWindow(aura({ remainingTicks: 0 }), rate)).toBe(true);
-    expect(inRenewWindow(aura({ remainingTicks: last, durationTicks: 720 }), 60)).toBe(true);
+  const renewed = SPELLS.find((spell) => spell.id === "test_wither");
+  const within = (renewed?.renew?.withinMs ?? 0) / 1000;
+  const wither = (over: Partial<Aura> = {}) => aura({ spell: "test_wither", ...over });
+  it("opens as near the end as the spell's data says", () => {
+    expect(within).toBeGreaterThan(0);
+    const last = within * rate - 1;
+    expect(inRenewWindow(wither({ remainingTicks: last + 1 }), rate)).toBe(false);
+    expect(inRenewWindow(wither({ remainingTicks: last }), rate)).toBe(true);
+    expect(inRenewWindow(wither({ remainingTicks: 0 }), rate)).toBe(true);
+    expect(inRenewWindow(wither({ remainingTicks: last }), 60)).toBe(true);
   });
 
-  it("is only for effects of six seconds or more that run out", () => {
-    const shortest = RENEW_MIN_DURATION_SECONDS * rate;
-    expect(inRenewWindow(aura({ remainingTicks: 10, durationTicks: shortest }), rate)).toBe(true);
-    expect(inRenewWindow(aura({ remainingTicks: 10, durationTicks: shortest - 1 }), rate)).toBe(
-      false,
-    );
-    const bond = aura({ kind: "link", untimed: true, remainingTicks: 10 });
-    expect(inRenewWindow(bond, rate)).toBe(false);
+  it("is only for spells whose data rewards a renewal, and what it renews", () => {
+    // Long enough, but nothing is gained by casting them again.
+    expect(inRenewWindow(aura({ remainingTicks: 10 }), rate)).toBe(false);
+    expect(inRenewWindow({ ...root, remainingTicks: 10 }, rate)).toBe(false);
+    const held = wither({ kind: "control", control: "fear", remainingTicks: 10 });
+    expect(inRenewWindow(held, rate)).toBe(false);
+    expect(inRenewWindow(wither({ untimed: true, remainingTicks: 10 }), rate)).toBe(false);
   });
 });
 

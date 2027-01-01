@@ -193,6 +193,11 @@ fn auras_publish_within_the_page_contract() {
         aura("hiltfall", 0, 150, 0),
         // A shield still says what it holds (ADR 0103).
         aura("test_ward", 1, 200, 4_500),
+        // Counters say their level and, where one takes more than one
+        // point, how many they have toward the next (ADR 0231).
+        aura("test_temper", 1, 0, 3),
+        aura("test_gloam", 1, 500, 7),
+        aura("test_gloam", 0, 500, 4),
     ])
     .unwrap();
     assert!(auras.is_valid(2), "auras the rules can hold");

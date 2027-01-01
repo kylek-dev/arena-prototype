@@ -436,6 +436,11 @@ pub(super) struct Landing<'a> {
     pub(super) categories: &'a [crate::spells::DamageCategory],
     /// Before modifiers; with `modified`, after them.
     pub(super) amount: u32,
+    /// Damage dealt along with `amount` that already holds every modifier
+    /// (a delayed curse's share of damage dealt before, ADR 0231): no
+    /// damage-done, damage-taken, Ruin or defense changes it again, a
+    /// link's receiver's neither. Immunities and shields meet it as ever.
+    pub(super) settled: u32,
     pub(super) source: Source,
     /// A direct blow's crit and resilience; none for a pulse or a copy.
     pub(super) roll: Option<Roll>,
@@ -555,15 +560,18 @@ fn send_blow(
         critical,
     };
     if moves.is_empty() && share.is_none() {
-        let damage = spare(defended(pre_combat, dealer, taker, full));
+        let damage = defended(pre_combat, dealer, taker, full).saturating_add(blow.settled);
+        let damage = spare(damage);
         if damage > 0 || blow.zero_hits {
             events.push(hit(taker, damage));
         }
-        return (damage, full);
+        return (damage, full.saturating_add(blow.settled));
     }
-    // (receiver, part, link, kind, before reductions)
-    let mut parts: Vec<(usize, u32, Option<SpellId>, Transfer, bool)> = Vec::new();
+    // (receiver, part, settled part, link, kind, before reductions)
+    let mut parts: Vec<(usize, u32, u32, Option<SpellId>, Transfer, bool)> = Vec::new();
     let mut base = blow.amount;
+    // What is settled moves by the same shares, on its own.
+    let mut settled = blow.settled;
     // A copy already holds its modifiers: its redirects come off after.
     let before = |stage: RedirectStage| stage == RedirectStage::BeforeReductions && !blow.modified;
     for moving in moves.iter().filter(|moving| before(moving.stage)) {
@@ -571,32 +579,46 @@ fn send_blow(
             percent_of(blow.amount, moving.percent),
             moving.receivers.len() as u32,
         );
-        for &receiver in &moving.receivers {
-            parts.push((receiver, each, moving.link, Transfer::Redirected, true));
-            base = base.saturating_sub(each);
-        }
-    }
-    let (mut struck, _) = roll(modified_damage(base, done, taken));
-    let reference = struck;
-    for moving in moves.iter().filter(|moving| !before(moving.stage)) {
-        let (each, _) = split(
-            percent_of(reference, moving.percent),
+        let (apart, _) = split(
+            percent_of(blow.settled, moving.percent),
             moving.receivers.len() as u32,
         );
         for &receiver in &moving.receivers {
-            parts.push((receiver, each, moving.link, Transfer::Redirected, false));
+            let kind = Transfer::Redirected;
+            parts.push((receiver, each, apart, moving.link, kind, true));
+            base = base.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
+        }
+    }
+    let (mut struck, _) = roll(modified_damage(base, done, taken));
+    let reference = (struck, settled);
+    for moving in moves.iter().filter(|moving| !before(moving.stage)) {
+        let (each, _) = split(
+            percent_of(reference.0, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        let (apart, _) = split(
+            percent_of(reference.1, moving.percent),
+            moving.receivers.len() as u32,
+        );
+        for &receiver in &moving.receivers {
+            let kind = Transfer::Redirected;
+            parts.push((receiver, each, apart, moving.link, kind, false));
             struck = struck.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
         }
     }
     if let Some((link, members)) = share {
         // The remainder stays with the struck unit.
         let (each, _) = split(struck, members.len() as u32 + 1);
+        let (apart, _) = split(settled, members.len() as u32 + 1);
         for receiver in members {
-            parts.push((receiver, each, Some(link), Transfer::Shared, false));
+            parts.push((receiver, each, apart, Some(link), Transfer::Shared, false));
             struck = struck.saturating_sub(each);
+            settled = settled.saturating_sub(apart);
         }
     }
-    let struck = spare(defended(pre_combat, dealer, taker, struck));
+    let struck = spare(defended(pre_combat, dealer, taker, struck).saturating_add(settled));
     let mut total = struck;
     if struck > 0 || blow.zero_hits {
         events.push(hit(taker, struck));
@@ -604,15 +626,15 @@ fn send_blow(
     // A blow that may not fell its target (a non-lethal pulse) fells no
     // receiver of its parts either: each keeps at least 1 health.
     let mut spared: Vec<(usize, u32)> = Vec::new();
-    for (receiver, part, link, kind, before_reductions) in parts {
-        if part == 0 {
+    for (receiver, part, apart, link, kind, before_reductions) in parts {
+        if part == 0 && apart == 0 {
             continue;
         }
         events.push(ArenaEvent::Transferred {
             actor: dealer,
             from: taker,
             to: receiver,
-            amount: part,
+            amount: part.saturating_add(apart),
             kind,
             link,
         });
@@ -635,7 +657,7 @@ fn send_blow(
         } else {
             modified_damage(part, 0, own)
         };
-        damage = defended(pre_combat, dealer, receiver, damage);
+        damage = defended(pre_combat, dealer, receiver, damage).saturating_add(apart);
         if blow.spare.is_some() {
             let at = match spared.iter().position(|&(unit, _)| unit == receiver) {
                 Some(at) => at,
@@ -654,7 +676,7 @@ fn send_blow(
         total = total.saturating_add(damage);
         events.push(hit(receiver, damage));
     }
-    (total, full)
+    (total, full.saturating_add(blow.settled))
 }
 
 /// `amount` of healing from `healer` to `target` after the healer's

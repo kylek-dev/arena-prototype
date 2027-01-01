@@ -92,8 +92,8 @@ type AuraIconProps = {
 const NO_PARTS: readonly Aura[] = [];
 
 /** Whether an icon is lit. */
-const isLit = ({ aura, tickRate, renewable }: AuraIconProps) =>
-  !!renewable && inRenewWindow(aura, tickRate);
+const isLit = ({ aura, also = NO_PARTS, tickRate, renewable }: AuraIconProps) =>
+  !!renewable && [aura, ...also].some((part) => inRenewWindow(part, tickRate));
 
 /** Whether an icon would look, read and act the same for both (ADR 0204):
  * a state arrives many times a second, and an aura with 15 s left shows
@@ -167,7 +167,7 @@ export const AuraIcon = memo(function AuraIcon({
       data-polarity={aura.debuff ? "debuff" : "buff"}
       data-control={aura.control ?? undefined}
       data-dispel={dispel.edge}
-      data-renew={isLit({ aura, tickRate, renewable }) ? "true" : undefined}
+      data-renew={isLit({ aura, also, tickRate, renewable }) ? "true" : undefined}
       style={style}
       role="img"
       aria-label={`${meta.name}, ${aura.debuff ? "debuff" : "buff"}: ${effect}, ${
