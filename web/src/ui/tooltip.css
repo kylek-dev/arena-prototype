@@ -266,7 +266,7 @@
 .tooltip-facts dd[data-resource="Dread"] {
   --tone: var(--pal-arcane-5);
 }
-.tooltip-facts dd[data-resource="Zeal"] {
+.tooltip-facts dd[data-resource="Heat"] {
   --tone: var(--pal-gold-4);
 }
 .tooltip-facts dd[data-resource="Suffering"] {

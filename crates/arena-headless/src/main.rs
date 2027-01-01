@@ -1147,7 +1147,7 @@ fn run_wildkeeper() -> Result<(), String> {
 
 fn run_sunwarden() -> Result<(), String> {
     use arena_headless::sunwarden;
-    println!("Sunwarden scenario (Phase 3 step b)");
+    println!("Sunwarden scenario (ADR 0231)");
     let layout = arena_map::colosseum().layout;
     let report = sunwarden::run(&layout)?;
     for (tick, step) in &report.steps {
@@ -1155,31 +1155,16 @@ fn run_sunwarden() -> Result<(), String> {
     }
     sunwarden::check(&report)?;
     println!(
-        "Chainvault {} Zeal, engaged {} at {} mm, {} swing(s); Anvilfall {} ticks; Crucible in the Vigil {} Zeal, opened {}; Searbrand in the Vigil {}; purged {}; interrupted {}; Pulse in Slagskin {}; Tempered Hide {}; unrooted {}; Chainsweep {:?}; disarmed {}; Chain Haul {:?} rooted {}; flashed {}; Ember Mend {:?}; cleansed {}; Rescue Chain {:?}; Hearthring {:?}; Sun Tithe {} to the ally, {} to itself; White Heat {}; Sundown {:?}; died {:?}; hash {:016x}",
-        report.vault_zeal,
-        report.engaged,
-        report.engaged_gap,
+        "{} swing(s); brand at {} Heat set off for {}; cleansed {}; Sun Tithe {} and tempered {}; freed {}; Anvilfall in the Vigil left {} Heat, {} ticks; White Heat {}; Sundown {:?}; died {:?}; hash {:016x}",
         report.swings,
-        report.stun,
-        report.vigil_zeal,
-        report.opened,
-        report.vigil_brand,
-        report.purged,
-        report.interrupted,
-        report.skin_pulse,
-        report.hide,
-        report.unrooted,
-        report.sweep,
-        report.disarmed,
-        report.haul,
-        report.haul_rooted,
-        report.flashed,
-        report.mend,
+        report.brand_heat,
+        report.branded_blow,
         report.cleansed,
-        report.rescue,
-        report.ring_covers,
-        report.tithes_to_ally,
-        report.tithes_to_me,
+        report.shield,
+        report.tempered,
+        report.freed,
+        report.vigil_heat,
+        report.stun,
         report.white_heat,
         report.sundown,
         report.died,

@@ -28,7 +28,7 @@ fn sunwardens(per_side: usize) -> Practice {
 }
 
 #[test]
-fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_without_brown() {
+fn every_sunwarden_spell_and_white_heat_has_its_own_look_in_palette_colours_without_brown() {
     let data = CombatData::embedded();
     let class = data.class("sunwarden").unwrap();
     let file: registry::File = toml::from_str(EMBEDDED).unwrap();
@@ -43,6 +43,12 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
     for ability in &class.abilities {
         let id = ability.id.as_str();
         let look = registry().look(spell(id));
+        // The burn, the counter and what flares White Heat show nothing of
+        // their own (ADR 0231).
+        if ["overheat", "tempering", "white_heat_flare"].contains(&id) {
+            assert!(ability.passive && ability.vfx_id.is_none(), "{id}");
+            continue;
+        }
         assert!(!look.fallback, "{id} names its look");
         assert!(!SHARED.contains(&look.id.as_str()), "{id}: {}", look.id);
         assert!(!others.contains(&look.id.as_str()), "{id}: {}", look.id);
@@ -54,11 +60,11 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
         });
         assert!(not_brown(&tint.core) && not_brown(&tint.glow), "{id}");
         // Hammer and chain at an enemy play the strike; Radiant self arts and heals gesture;
-        // the passives and the sprint play none.
+        // the passive and the freeing stride play none.
         let parts = &look.parts;
         let at_enemy = ability.target_type == arena_sim::data::TargetType::Enemy;
         match id {
-            "kindled_stride" | "sun_tithe" | "white_heat" => {
+            "unshackle" | "white_heat" => {
                 assert_eq!(parts.clip, None, "{id}");
             }
             _ if ability.weapon => {
@@ -78,7 +84,7 @@ fn every_sunwarden_ability_and_passive_has_its_own_look_in_palette_colours_witho
             assert!(parts.cast.is_none() && parts.swing.is_none(), "{id}");
         }
     }
-    assert_eq!(seen.len(), class.abilities.len());
+    assert_eq!(seen.len(), 15);
     // Its weapon swings drag a wake of their own and play the strike.
     let hammer = registry()
         .swing(SUNWARDEN)
@@ -92,17 +98,13 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
     let look = |id: &str| registry().look(spell(id)).clone();
     let tint = |id: &str| look(id).parts.tint.map(|t| (t.core, t.glow)).unwrap();
     // Radiant arts are white heat and gold, molten ones ember.
-    for id in ["kiln_flash", "scour", "burn_clean", "white_heat"] {
+    for id in ["thrown_hammer", "burn_clean", "white_heat"] {
         assert_eq!(tint(id).0, "sand-8", "{id}");
     }
     assert!(tint("molten_vigil").0.starts_with("ember-"));
     // Molten Vigil: the molten glow about the hammer and arms, its tell.
     let vigil = look("molten_vigil").parts.aura.unwrap();
     assert!(vigil.motes >= 8 && (1.0..=1.4).contains(&vigil.height));
-    // Kiln Flash swells through its cast and dazzles the eyes.
-    let flash = look("kiln_flash").parts;
-    assert!(flash.cast.unwrap().pulse_hz > 0.0);
-    assert!(flash.aura.unwrap().height >= 1.6);
     // Slagskin burns the whole body to slag from the feet, black over fire,
     // with flames off it, and nothing else of the class does; it has an end
     // of its own.
@@ -120,9 +122,8 @@ fn the_sunwardens_signature_looks_have_the_parts_its_kit_file_describes() {
         "covered by {}",
         skin.spread
     );
-    // Kindled Stride's footprints and Hearthring's ring on the ground.
-    assert!(look("kindled_stride").parts.aura.unwrap().height <= 0.1);
-    assert!(look("hearthring").parts.ground.is_some());
+    // Unshackle's footprints (Kindled Stride's look).
+    assert!(look("unshackle").parts.aura.unwrap().height <= 0.1);
     // Sun Tithe: a faint thin thread to the ally and motes on the bearer;
     // White Heat: the hammer head glowing white.
     let tithe = look("sun_tithe").parts;
@@ -148,38 +149,14 @@ fn the_sunwardens_hammer_and_chain_show_what_they_do_where_they_do_it() {
         found
     };
     // The chain is links, and the thrown ones run between the two bodies.
-    for id in [
-        "chain_haul",
-        "chainvault",
-        "rescue_chain",
-        "chainbite",
-        "shackle_wrap",
-        "hobbling_chain",
-    ] {
-        let look = fx(id);
-        assert!(look.tows && chains(&look.trail).len() == 1, "{id}");
-        assert!(
-            look.projectile.is_empty(),
-            "{id}: one chain, not a shard too"
-        );
-    }
-    // Three that move nobody are told apart by where they take hold: the
-    // throat, and nothing stays; the weapon hand, and it is wound there; the
-    // ankle, and the rest drags. What stays goes with an end of its own.
-    for (id, to, stays) in [
-        ("chainbite", At::Head, None),
-        ("shackle_wrap", At::Palm, Some(At::Palm)),
-        ("hobbling_chain", At::Feet, Some(At::Feet)),
-    ] {
-        let look = fx(id);
-        assert_eq!(look.tows_to, to, "{id}");
-        assert_eq!(look.aura.is_empty(), stays.is_none(), "{id}");
-        assert_eq!(look.aura_end.emit.is_empty(), stays.is_none(), "{id}");
-        assert!(
-            named(&look.aura).iter().all(|e| Some(e.at) == stays),
-            "{id}"
-        );
-    }
+    // Long Shadow has Hobbling Chain's look until it has its own: it takes
+    // hold of the ankle and the rest drags, with an end of its own.
+    let shadow = fx("long_shadow");
+    assert!(shadow.tows && chains(&shadow.trail).len() == 1);
+    assert!(shadow.projectile.is_empty(), "one chain, not a shard too");
+    assert_eq!(shadow.tows_to, At::Feet);
+    assert!(!shadow.aura.is_empty() && !shadow.aura_end.emit.is_empty());
+    assert!(named(&shadow.aura).iter().all(|e| e.at == At::Feet));
     // Chainsweep whips along the floor and catches the ankles.
     let sweep = registry()
         .look(spell("chainsweep"))
@@ -193,20 +170,14 @@ fn the_sunwardens_hammer_and_chain_show_what_they_do_where_they_do_it() {
             .iter()
             .any(|e| e.at == At::Feet && e.arc != 0.0)
     );
-    // The root and the stun hold the feet, for as long as they last, and
-    // let go with an end of their own; the stun holds the whole body still.
-    for id in ["chain_haul", "anvilfall"] {
-        let look = fx(id);
-        assert!(!look.aura.is_empty(), "{id}");
-        assert!(
-            named(&look.aura).iter().all(|e| e.at == At::Feet),
-            "{id} holds the feet"
-        );
-        assert!(!look.aura_end.emit.is_empty(), "{id}");
-        assert_eq!(look.still, id == "anvilfall", "{id}");
-    }
-    // The armour's soft place, the slag and the guard lie on the body.
-    for id in ["crucible_blow", "slagburn", "rescue_chain"] {
+    // The stun holds the feet for as long as it lasts, and the whole body
+    // still, and lets go with an end of its own.
+    let stun = fx("anvilfall");
+    assert!(!stun.aura.is_empty() && stun.still);
+    assert!(named(&stun.aura).iter().all(|e| e.at == At::Feet));
+    assert!(!stun.aura_end.emit.is_empty());
+    // The armor's soft place and the slag lie on the body.
+    for id in ["crucible_blow", "slagburn"] {
         let look = fx(id);
         assert!(
             named(&look.aura).iter().all(|e| e.at == At::Chest),
@@ -214,11 +185,6 @@ fn the_sunwardens_hammer_and_chain_show_what_they_do_where_they_do_it() {
         );
         assert!(!look.aura_end.emit.is_empty(), "{id}");
     }
-    assert_eq!(
-        chains(&fx("rescue_chain").aura).len(),
-        3,
-        "crossed, and round"
-    );
     // Slagburn flares at each pulse of the burn.
     let pulse = registry().look(spell("slagburn")).parts.impact.unwrap();
     assert!(pulse.periodic > 0.0);
@@ -257,15 +223,8 @@ fn a_chain_runs_between_two_seen_bodies_once_and_never_from_a_hidden_one() {
             }],
         );
     };
-    // Two units are drawn, so the rescued one stands second here too.
-    for (id, to) in [
-        ("chain_haul", 1),
-        ("chainvault", 1),
-        ("rescue_chain", 1),
-        ("chainbite", 1),
-        ("shackle_wrap", 1),
-        ("hobbling_chain", 1),
-    ] {
+    {
+        let (id, to) = ("long_shadow", 1);
         let mut practice = sunwardens(2);
         thrown(&mut practice, id, 0, to);
         assert_eq!(practice.vfx.tows.len(), 1, "{id}");
@@ -304,14 +263,13 @@ fn a_sunwarden_swing_and_hammer_blow_land_on_the_body_and_ask_the_strike_clip() 
     assert!(practice.vfx.swings.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
-    // Anvilfall: one landing and one clip for its blow and its stun, and no
+    // Anvilfall deals nothing: one landing and one clip for its stun, and no
     // arc in the air.
     let mut practice = sunwardens(1);
     let anvilfall = spell("anvilfall");
     apply(
         &mut practice,
         vec![
-            hit(0, 1, Source::Spell(anvilfall)),
             ArenaEvent::ControlApplied {
                 actor: 0,
                 target: 1,
@@ -327,10 +285,7 @@ fn a_sunwarden_swing_and_hammer_blow_land_on_the_body_and_ask_the_strike_clip() 
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
     // A chain throw is no shard in the air: it takes hold at once.
     let mut practice = sunwardens(1);
-    apply(
-        &mut practice,
-        vec![hit(0, 1, Source::Spell(spell("hobbling_chain")))],
-    );
+    apply(&mut practice, vec![applied(0, 1, spell("long_shadow"))]);
     assert!(practice.vfx.projectiles.is_empty());
     assert_eq!(practice.vfx.impacts.len(), 1);
     assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Attack);
@@ -339,17 +294,16 @@ fn a_sunwarden_swing_and_hammer_blow_land_on_the_body_and_ask_the_strike_clip() 
 #[test]
 fn sun_tithe_threads_to_the_shielded_ally_and_white_heat_glows_only_where_seen() {
     let tithe = spell("sun_tithe");
-    // A tithe on an ally: a thread flies from the Sunwarden, with no flash
-    // and no clip (a passive is never cast).
+    // A tithe on an ally: a thread flies from the Sunwarden, who gestures.
     let mut practice = sunwardens(2);
     apply(&mut practice, vec![applied(0, 2, tithe)]);
     assert_eq!(practice.vfx.projectiles.len(), 1);
-    assert!(practice.vfx.flashes.is_empty() && practice.vfx.swings.is_empty());
-    assert!(practice.vfx.gesture(0).is_none());
-    // On the Sunwarden itself (no ally near): no flight and no flash.
+    assert!(practice.vfx.swings.is_empty());
+    assert_eq!(practice.vfx.gesture(0).unwrap().clip, ClipName::Cast);
+    // On the Sunwarden itself: no flight.
     let mut practice = sunwardens(2);
     apply(&mut practice, vec![applied(0, 0, tithe)]);
-    assert!(practice.vfx.is_empty());
+    assert!(practice.vfx.projectiles.is_empty());
     // A hidden Sunwarden: no thread; a hidden ally: nothing.
     let mut practice = sunwardens(2);
     practice.hidden = vec![true, false, false, false];
@@ -360,10 +314,9 @@ fn sun_tithe_threads_to_the_shielded_ally_and_white_heat_glows_only_where_seen()
     apply(&mut practice, vec![applied(0, 2, tithe)]);
     assert!(practice.vfx.is_empty());
     // Their auras draw motes: the tithe's shield and White Heat's glow
-    // (passives naming a look), never on a hidden Sunwarden.
+    // (a passive naming a look), never on a hidden Sunwarden.
     for id in ["sun_tithe", "white_heat"] {
         let motes = registry().look(spell(id)).parts.aura.unwrap().motes;
-        // The aura the passive lays (the tithe's is its proc's shield).
         // Only a shield holds an amount.
         let mut aura = (0..16)
             .map(|effect| Aura {

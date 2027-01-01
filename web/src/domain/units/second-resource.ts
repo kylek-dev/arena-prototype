@@ -122,8 +122,10 @@ function computeMark(
 
 /** Where a bar marks `resource` (0–100 % of `max`) for a threshold
  * passive of the class (ADR 0108): the least of it that turns the
- * passive's auras on (Brimming at 80 Flux, White Heat at 60 Zeal), so the
- * bar shows when the class's state changes. `null` when no passive of the
+ * passive's auras on (Brimming at 80 Flux), so the bar shows when the
+ * class's state changes. One that reads "above 80" in the class's words is
+ * `atLeast` 81 in the data: its mark stands on the 80 the player reads,
+ * and the bar lights at 81 (the Sunwarden's burn). `null` when no passive of the
  * class keys on it, or the threshold is 0 or above the whole pool. */
 export function thresholdMark(
   classId: string | undefined,
@@ -137,7 +139,8 @@ export function thresholdMark(
   for (const passive of row.passives)
     if (passive.threshold?.resource === resource) min = Math.min(min, passive.threshold.atLeast);
   if (!Number.isFinite(min) || min <= 0 || min > max) return null;
-  return { min, percent: (min / max) * 100 };
+  const mark = min > 10 && min % 10 === 1 ? min - 1 : min;
+  return { min, percent: (mark / max) * 100 };
 }
 
 /** The shipped tables' cost marks, by class, resource and maximum. */

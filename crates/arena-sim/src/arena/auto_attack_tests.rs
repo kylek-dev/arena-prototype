@@ -140,7 +140,7 @@ fn swings_build_the_per_swing_resource() {
     for (class, resource) in [
         (Class::Gladiator, Resource::Momentum),
         (Class::Nightblade, Resource::Energy),
-        (Class::Sunwarden, Resource::Zeal),
+        (Class::Sunwarden, Resource::Heat),
     ] {
         let file = CombatData::embedded().class_of(class).unwrap();
         let gains: u32 = file

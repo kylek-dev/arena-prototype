@@ -189,28 +189,15 @@ pause_ms = 120
 "molten-vigil/release-3" = { length_ms = 1649 }
 "crucible-blow/hit-iron" = { length_ms = 1149 }
 "sundown/hit-iron" = { length_ms = 2071 }
-"chainbite/release-2" = { length_ms = 569 }
 "anvilfall/hit-iron" = { length_ms = 1599 }
 "anvilfall/aura-end-2" = { length_ms = 735 }
-"kiln-flash/charge-1" = { length_ms = 400 }
-"kiln-flash/release-1" = { length_ms = 1268 }
-"shackle-wrap/hit-2" = { length_ms = 903 }
 "hobbling-chain/hit-3" = { length_ms = 796 }
-"chain-haul/release-3" = { length_ms = 1056 }
-"chain-haul/aura-end-3" = { length_ms = 778 }
 "slagskin/release-3" = { length_ms = 1735 }
 "slagskin/aura-end-3" = { length_ms = 1175 }
 "tempered-hide/release-3" = { length_ms = 1163 }
-"ember-mend/charge-2" = { length_ms = 1500 }
-"ember-mend/hit-2" = { length_ms = 1233 }
-"chainvault/release-1" = { length_ms = 1010 }
 "kindled-stride/release-1" = { length_ms = 1169 }
 "slagburn/hit-3" = { length_ms = 1174 }
-"scour/hit-1" = { length_ms = 987 }
 "burn-clean/hit-2" = { length_ms = 1019 }
-"rescue-chain/release-1" = { length_ms = 1067 }
-"hearthring/ground-open-3" = { length_ms = 1760 }
-"hearthring/ground-end-3" = { length_ms = 949 }
 "sunwarden-swing/hit-iron1" = { length_ms = 704 }
 "sunwarden-swing/hit-iron2" = { length_ms = 800 }
 "sunwarden-swing/hit-iron3" = { length_ms = 782 }
@@ -1202,6 +1189,16 @@ layers = [
   { sounds = ["anvil-blow/hit-iron"], gain = 0.64, pitch = 0.04, volume_db = 0.5 },
 ]
 
+# thrown-hammer until it has its own: anvil-blow's iron, a little lighter.
+[spells.thrown_hammer.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["anvil-blow/hit-iron"], gain = 0.56, pitch = 0.04, volume_db = 0.5 },
+]
+
 # chainsweep, version 3 (chosen by measurement, approved by the user).
 [spells.chainsweep.release]
 near = 8
@@ -1261,16 +1258,6 @@ layers = [
   { sounds = ["sundown/hit-iron"], gain = 0.67, pitch = 0.02, volume_db = 0.5 },
 ]
 
-# chainbite, version 2 (chosen by measurement, approved by the user).
-[spells.chainbite.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["chainbite/release-2"], gain = 1.15, pitch = 0.04, volume_db = 0.5 },
-]
-
 # anvilfall, version 2 (chosen by measurement, approved by the user).
 [spells.anvilfall.hit]
 near = 12
@@ -1290,62 +1277,14 @@ layers = [
   { sounds = ["anvilfall/aura-end-2"], gain = 0.71, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# kiln-flash, version 1 (chosen by measurement, approved by the user).
-[spells.kiln_flash.charge]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["kiln-flash/charge-1"], gain = 0.29, volume_db = 0.5 },
-]
-
-[spells.kiln_flash.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["kiln-flash/release-1"], gain = 0.48, pitch = 0.03, volume_db = 0.5 },
-]
-
-# shackle-wrap, version 2 (chosen by measurement, approved by the user).
-[spells.shackle_wrap.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["shackle-wrap/hit-2"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
-]
-
-# hobbling-chain, version 3 (chosen by measurement, approved by the user).
-[spells.hobbling_chain.hit]
+# long-shadow until it has its own: hobbling-chain, version 3 (chosen by measurement, approved by the user).
+[spells.long_shadow.hit]
 near = 8
 far = 40
 priority = 20
 voices = 3
 layers = [
   { sounds = ["hobbling-chain/hit-3"], gain = 0.44, pitch = 0.05, volume_db = 0.5 },
-]
-
-# chain-haul, version 3 (chosen by measurement, approved by the user).
-[spells.chain_haul.release]
-near = 12
-far = 65
-priority = 50
-voices = 3
-layers = [
-  { sounds = ["chain-haul/release-3"], gain = 0.53, pitch = 0.03, volume_db = 0.5 },
-]
-
-[spells.chain_haul.aura_end]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["chain-haul/aura-end-3"], gain = 0.44, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # slagskin, version 3 (chosen by measurement, approved by the user).
@@ -1367,8 +1306,8 @@ layers = [
   { sounds = ["slagskin/aura-end-3"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
 ]
 
-# tempered-hide, version 3 (chosen by measurement, approved by the user).
-[spells.tempered_hide.release]
+# sun-tithe until it has its own: tempered-hide, version 3 (chosen by measurement, approved by the user).
+[spells.sun_tithe.release]
 near = 10
 far = 55
 priority = 35
@@ -1377,37 +1316,8 @@ layers = [
   { sounds = ["tempered-hide/release-3"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# ember-mend, version 2 (chosen by measurement, approved by the user).
-[spells.ember_mend.charge]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["ember-mend/charge-2"], gain = 0.45, volume_db = 0.5 },
-]
-
-[spells.ember_mend.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["ember-mend/hit-2"], gain = 0.24, pitch = 0.05, volume_db = 0.5 },
-]
-
-# chainvault, version 1 (chosen by measurement, approved by the user).
-[spells.chainvault.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["chainvault/release-1"], gain = 0.69, pitch = 0.04, volume_db = 0.5 },
-]
-
-# kindled-stride, version 1 (chosen by measurement, approved by the user).
-[spells.kindled_stride.release]
+# unshackle until it has its own: kindled-stride, version 1 (chosen by measurement, approved by the user).
+[spells.unshackle.release]
 near = 8
 far = 40
 priority = 20
@@ -1426,16 +1336,6 @@ layers = [
   { sounds = ["slagburn/hit-3"], gain = 0.49, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# scour, version 1 (chosen by measurement, approved by the user).
-[spells.scour.hit]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["scour/hit-1"], gain = 0.59, pitch = 0.04, volume_db = 0.5 },
-]
-
 # burn-clean, version 2 (chosen by measurement, approved by the user).
 [spells.burn_clean.hit]
 near = 8
@@ -1444,35 +1344,6 @@ priority = 20
 voices = 3
 layers = [
   { sounds = ["burn-clean/hit-2"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
-]
-
-# rescue-chain, version 1 (chosen by measurement, approved by the user).
-[spells.rescue_chain.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["rescue-chain/release-1"], gain = 0.50, pitch = 0.04, volume_db = 0.5 },
-]
-
-# hearthring, version 3 (chosen by measurement, approved by the user).
-[spells.hearthring.ground_open]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["hearthring/ground-open-3"], gain = 0.39, pitch = 0.04, volume_db = 0.5 },
-]
-
-[spells.hearthring.ground_end]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = ["hearthring/ground-end-3"], gain = 0.17, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # sunwarden-swing, version 1 and 2 and 3 in turn (chosen by measurement, approved by the user).

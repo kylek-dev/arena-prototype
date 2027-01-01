@@ -319,6 +319,14 @@ pub fn holds(
         Condition::TargetLacksAura { spell, own } => {
             target(&|them| !own_aura(them, *spell, own.then_some(view.actor)))
         }
+        Condition::TargetAuraEnding { spell, ticks } => target(&|them| {
+            them.auras
+                .iter()
+                .filter(|aura| aura.spell == *spell && aura.caster == view.actor)
+                .map(|aura| aura.remaining_ticks)
+                .max()
+                .is_some_and(|left| left <= *ticks)
+        }),
         Condition::TargetControlled(control) => target(&|them| them.auras.controls().has(*control)),
         Condition::TargetLostControl => target(&|them| them.auras.controls().lost_control()),
         Condition::TargetFree => target(&|them| !them.auras.controls().lost_control()),

@@ -254,30 +254,30 @@ it("the Riftcaller's Flux bar marks where Brimming turns on, from its passive", 
   );
 });
 
-it("the Sunwarden's Zeal bar marks where White Heat turns on, from its passive", () => {
+it("the Sunwarden's Heat bar marks 80, above which it burns", () => {
   const sunwarden = classRow("sunwarden");
-  const [zeal] = sunwarden.resources;
-  expect(zeal.id).toBe("Zeal");
-  const whiteHeat = sunwarden.passives.find((p) => p.threshold)?.threshold;
-  expect(whiteHeat).toEqual({ resource: "Zeal", atLeast: 60, ability: "white_heat" });
-  expect(thresholdMark("sunwarden", "Zeal", zeal.max)).toEqual({ min: 60, percent: 60 });
+  const [heat] = sunwarden.resources;
+  expect(heat.id).toBe("Heat");
+  const burn = sunwarden.passives.find((p) => p.threshold)?.threshold;
+  expect(burn).toEqual({ resource: "Heat", atLeast: 81, ability: "overheat" });
+  expect(thresholdMark("sunwarden", "Heat", heat.max)).toEqual({ min: 81, percent: 80 });
   const unit = (value: number) => ({
     id: "sw",
     name: "Sunwarden",
     health: 20_000,
     maxHealth: sunwarden.healthPool,
     resource: value,
-    maxResource: zeal.max,
-    resources: [{ id: zeal.id, value, max: zeal.max }],
+    maxResource: heat.max,
+    resources: [{ id: heat.id, value, max: heat.max }],
     classId: "sunwarden",
   });
-  render(<UnitFrame role="target" unit={unit(59)} />);
+  render(<UnitFrame role="target" unit={unit(80)} />);
   const primary = screen.getByRole("meter", { name: "target resource" });
-  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe("60%");
+  expect((primary.querySelector(".resource-mark") as HTMLElement).style.left).toBe("80%");
   expect(primary.classList.contains("ready")).toBe(false);
   cleanup();
-  // White Heat: lit once Zeal reaches 60.
-  render(<UnitFrame role="player" unit={unit(60)} />);
+  // Lit once it burns: above 80.
+  render(<UnitFrame role="player" unit={unit(81)} />);
   expect(screen.getByRole("meter", { name: "player resource" }).classList.contains("ready")).toBe(
     true,
   );

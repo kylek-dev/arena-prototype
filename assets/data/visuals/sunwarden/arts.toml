@@ -3,15 +3,17 @@
 # Radiant arts are white heat and gold (sand-8, the gold ramp's light end),
 # molten ones ember into gold, slag a dim grey with red cracks. Radiant self
 # arts and heals play the cast gesture; Kindled Stride plays none (the run
-# plays from the movement). Its two passives name looks of their own (ADR
-# 0127): Sun Tithe's thread to the shielded ally and White Heat's white glow
-# are the kit file's visible tells.
+# plays from the movement). White Heat's white glow is a passive's (ADR 0127).
+# Since the redesign (ADR 0231) Unshackle has Kindled Stride's look, Thrown
+# Hammer Scour's, Long Shadow Hobbling Chain's (chain.toml) and the spell Sun
+# Tithe its passive's. No spell uses Kiln Flash, Tempered Hide, Ember Mend or
+# Hearthring now; they are kept for later spells.
 # Nothing here changes who sees what: a unit hidden from a viewer draws
 # no flash, arc, flight, motes or trail (spell_vfx.rs, ADR 0109, 0112).
 # Proposed, pending the user's review (docs/UI-REVIEW.md).
 
 # Molten Vigil: the burst tell, a molten glow covering the hammer and the
-# arms for the 15 s (motes close about the hands and chest).
+# arms while it lasts (motes close about the hands and chest).
 [vfx.molten-vigil]
 tint = { core = "ember-4", glow = "gold-3" }
 clip = "cast"
@@ -442,18 +444,18 @@ cast = { size = 0.24, pulse_hz = 0.0, flash_ms = 260, brightness = 2.0 }
 ground = { points = 8, size = 0.9, width = 0.06, spin = 0.03, phases = [0.6, 1.0, 0.8], brightness = 1.4 }
 aura = { motes = 3, radius = 0.5, height = 0.35, size = 0.06, spin = 0.15, bob = 0.08, brightness = 1.1 }
 
-# Sun Tithe (passive): a faint gold thread (a thin fast mote) from the
-# Sunwarden to the shielded ally on each tithe, and slow gold motes about
-# the bearer while the shield holds. No flash and no clip.
+# Sun Tithe: a faint gold thread (a thin fast mote) from the Sunwarden to the
+# shielded ally, and slow gold motes about the bearer while the shield holds.
 [vfx.sun-tithe]
 tint = { core = "gold-5", glow = "gold-3" }
+clip = "cast"
 projectile = { shape = "orb", size = 0.06, speed = 36.0, max_flight_ms = 320, arc = 0.3, tail = 1.8, brightness = 1.3 }
 impact = { shards = 3, size = 0.25, duration_ms = 200, brightness = 1.2 }
 aura = { motes = 3, radius = 0.55, height = 1.2, size = 0.06, spin = 0.2, bob = 0.06, brightness = 1.0 }
 
-# White Heat (passive): the hammer head glows white while Zeal is 60 or
-# more, two white motes close about the hand (opponents' tell that the
-# next Searbrand is dangerous). No flash and no clip.
+# White Heat (passive): the hammer head glows white while a free Searbrand,
+# Sun Tithe or Unshackle waits, two white motes close about the hand. No flash
+# and no clip.
 [vfx.white-heat]
 tint = { core = "sand-8", glow = "gold-6" }
 aura = { motes = 2, radius = 0.25, height = 1.3, size = 0.08, spin = 1.0, bob = 0.02, brightness = 2.0 }

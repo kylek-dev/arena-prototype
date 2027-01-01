@@ -40,7 +40,7 @@ export function isLowHealth(unit: Unit | null, alert: Alert = DEFAULT_ALERTS.low
 
 /** Whether a unit's first resource is a pool it spends down: one its
  * class starts full (Mana, Energy). A resource it builds up from empty or
- * part-full (Momentum, Zeal, Flux, Blood...) sits low at rest, so running
+ * part-full (Momentum, Heat, Flux, Blood...) sits low at rest, so running
  * low is no warning (the user's report of 2026-12-15: the Gladiator's
  * empty Momentum pulsed). True for a unit whose class or resource the
  * tables do not know. */

@@ -119,9 +119,8 @@ const SCENES: [Scene; 14] = [
     },
     Scene {
         worn: FIGHTERS,
-        skin: "rescue_chain",
-        effect: 1,
-        ..scene("six rescue chains", 0, 0)
+        skin: "long_shadow",
+        ..scene("six long shadows", 0, 0)
     },
     Scene {
         worn: FIGHTERS,

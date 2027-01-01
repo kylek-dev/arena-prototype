@@ -31,10 +31,9 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// it and the default class; from the Sunwarden on, one fixed opponent
 /// (the user's decision 2026-12-13: no sweep against every class; balance
 /// across classes is Phase 4.2's). The Sunwarden's is the Nightblade, a
-/// melee diver with casts to interrupt and a cleansable wound, so every
-/// answer in its kit has something to answer. The Necromancer's is the
-/// Sunwarden: melee to peel, slow and fear, Ember Mend to interrupt,
-/// Hobbling Chain's slow to march out of and Magic shields and buffs for
+/// melee diver with slows and a cleansable wound, so every answer in its
+/// kit has something to answer. The Necromancer's is the
+/// Sunwarden: melee to peel, slow and fear, and Magic shields and buffs for
 /// Rend the Ward to take (the Gladiator has none it may purge). The
 /// PlagueDoctor's is the Necromancer: casts for Throat Needle and Choke
 /// Spores, Magic shields and buffs (Ossuary Mantle, Gravetide, Funeral
@@ -42,8 +41,7 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// Quicksilver Tonic, damage over time for Mithridate, and Ghouls to root
 /// with Resin Bloom, slow in the censer's smoke and carry the strains. The
 /// Riftcaller's is the Sunwarden too: a melee that closes in (to throw
-/// back onto a Tear, peel and slow), stuns to break, Ember Mend to
-/// interrupt and Magic shields for Pare Away; with the default class
+/// back onto a Tear, peel and slow), stuns to break and Magic shields for Pare Away; with the default class
 /// beside it, because Fold Shut (an execute below 30% health) never fires
 /// against the Sunwarden alone: no Riftcaller bot run brings one that low,
 /// before or after the caster policy of 2026-12-14. The Bloodbinder's is
