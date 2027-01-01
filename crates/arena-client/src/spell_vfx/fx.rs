@@ -154,6 +154,9 @@ pub(crate) struct Ctx {
     /// Its caster's real palm now (`at = "palm"`); its `hand` where the
     /// model has no hand bones, or the moment is on no caster.
     pub palm: Palm,
+    /// Between its bearer's eyes now (`at = "eyes"`, world), when its model
+    /// has a head bone.
+    pub eyes: Option<Vec3>,
     /// Its unit's height over the visuals file's `stature` (`Body::scale`):
     /// what the file's body points and an emitter's `offset` up from one
     /// are multiplied by. 1 on no unit.
@@ -262,6 +265,7 @@ impl Ctx {
             origin_at: At::Origin,
             hand: [0.0; 3],
             palm: Palm::default(),
+            eyes: None,
             stature: 1.0,
             pin: None,
             flight: None,
@@ -320,7 +324,7 @@ impl Ctx {
             ..Palm::default()
         };
         let origin = match origin_at {
-            At::Hand | At::Palm | At::Chest | At::Head | At::Feet => point(
+            At::Hand | At::Palm | At::Eyes | At::Chest | At::Head | At::Feet => point(
                 origin_at,
                 feet,
                 rotation,
@@ -345,6 +349,9 @@ impl Ctx {
     /// The point `at` names, `body` the visuals file's own points (scaled
     /// to its unit's height here).
     fn point(&self, at: At, body: &Body) -> Vec3 {
+        if let (At::Eyes, Some(eyes)) = (at, self.eyes) {
+            return eyes;
+        }
         let body = Body {
             hand: self.hand,
             ..body.scaled(self.stature)
@@ -379,6 +386,7 @@ fn point(
         At::Origin => origin,
         At::Hand => on(body.hand),
         At::Palm => on(palm),
+        At::Eyes => on([0.0, body.head, 0.1]),
         At::Chest => feet + Vec3::Y * body.chest,
         At::Head => feet + Vec3::Y * body.head,
         At::Feet => feet,
@@ -903,7 +911,7 @@ impl Fx {
             && ctx.unit.is_some()
             && matches!(
                 on_body,
-                At::Hand | At::Palm | At::Chest | At::Head | At::Feet
+                At::Hand | At::Palm | At::Eyes | At::Chest | At::Head | At::Feet
             );
         let anchor = ctx.point(e.at, &registry.body);
         let mut body = [Vec3::ZERO; 4];

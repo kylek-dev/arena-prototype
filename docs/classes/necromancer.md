@@ -2,7 +2,7 @@
 
 **Role:** Caster · **Status:** Redesigned and playable, 2027-01-01 (the
 class redesign, [ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)); the
-new spells borrow looks, sounds and icons (see [Status](#status))
+new spells borrow sounds and icons, some of them looks (see [Status](#status))
 **Resource:** Souls, 0–6, 3 as a round starts. Enemies with your Soulwither
 lose them to you. Held, they make you tougher or stronger by your stance;
 spent, they hit. They never fade.
@@ -26,8 +26,11 @@ numbers and wording change only with them.
   ([Balance](#balance)). A scripted scenario
   (`crates/arena-headless/src/necromancer.rs`) uses every spell.
 - **Bots:** [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml).
-- **Looks, sounds and icons:** the kept spells have their own. The new ones
+- **Looks:** Coldstare and Boneplate, Wall of Flesh, Soul Spike and Sealed
+  Phylactery have new ones without bone, and Unleash the Starved has its
+  Ghoul again (2027-01-01, pending the user's review). The other new spells
   borrow the nearest older one of the class until theirs are made.
+- **Sounds and icons:** the kept spells have their own; the new ones borrow.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
   Clutching Dead, Hollow Brand, Hush of the Grave, Funeral March, Stitch the
   Vessel and The Hollow Host. Their art and sounds are kept.
@@ -38,7 +41,8 @@ Grave matter, and nothing borrowed from another class (no ink: that is the
 Nightblade's; no fumes: the Plague Doctor's; no blood: the Bloodbinder's; no
 teal light: the Tidesinger's):
 
-- **Bone**: old, grey, broken. Solid things with a place and a direction.
+- **Bone**: old, grey, broken, and never large on or around a body (the user,
+  2027-01-01): a nail, splinters, the wall of Ossuary.
 - **Soil and clay**: near black, wet, thrown as clods; the floor breaks open.
 - **Cloth and linen**: rotten and heavy, torn at the hem. Never a face in it.
 - **Breath, ash and dust**: many small clouds that sink. Nothing glows green.
@@ -51,20 +55,19 @@ its length. Nothing turns with the camera
 ([ADR 0221](../decisions/0221-effects-stand-in-the-world.md)).
 
 Since the redesign the new spells borrow a look each, until their own are
-made: Knell has Hollow Brand's, Soul Spike Requiem Spike's, Marrow Shard
-Pallid Bolt's, Reap Reaper's Crescent's, Burden Weight of Years', Inflict
-Dread Dread Visitation's, Wall of Flesh Ossuary Mantle's and the swap of
-stance Grave Wardens'. Ossuary draws as a plain wall of bone. The table
-keeps the rows of spells that are gone, as the record of looks to reuse.
+made: Knell has Hollow Brand's, Marrow Shard Pallid Bolt's, Reap Reaper's
+Crescent's, Burden Weight of Years' and Inflict Dread Dread Visitation's.
+Ossuary draws as a plain wall of bone. The table keeps the rows of spells
+that are gone, as the record of looks to reuse.
 
 | Ability | Reads as | Matter | Size | Beats |
 |---|---|---|---|---|
 | Pallid Bolt | one thin splinter | bone, breath | small | hangs at the hand; flies; snaps to chips |
 | Soulwither | a body dried grey | skin, breath | the whole body, faint | spreads from the chest; a breath leaves at each tick |
-| Requiem Spike | a giant coffin nail | iron, bone, soot | long as a body | grows out of dust; flies; goes in, soot leaves the back |
+| Requiem Spike | a coffin nail | iron, bone, soot | 1.7 m, slim | grows out of dust; flies; goes in, soot leaves the back |
 | Reaper's Crescent | a torn furrow ahead | soil | the 90° cone | the floor rips open; hands and Ghouls come up |
 | Gravetide | a crown of three hands | soil, bone, ash | over the head | the ground heaves; the crown stands for 15 s |
-| Unleash the Starved | four rakes down | open skin, bone | the chest | raked in one stroke; crumbs fall while it lasts |
+| Unleash the Starved | a Ghoul on its victim | the Ghoul, soil; open skin | beside the target | it climbs out; claws at each bite, and for each Soul spent; four rakes open on the chest; it falls and sinks at the end |
 | Carrion Bloom | a servant bursting | rot, bone, soil | its 5 m circle | it swells; the floor cracks; it goes off |
 | Hush of the Grave | a hand on the mouth | dead hand, dust | the face | slaps shut; a stopped cast is snuffed in the hands |
 | Clutching Dead | arms round a body | dead arms, soil | floor to chest | the floor breaks; they hold; they sink back |
@@ -72,7 +75,11 @@ keeps the rows of spells that are gone, as the record of looks to reuse.
 | Choir of the Unburied | hands holding a skull | breath, dead hands | all round, then the head | one breath outward; hands close on each head |
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
 | Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
-| Sealed Phylactery | a cage of bone staves | bone, wax, light | the whole body | slams shut; a light burns between the staves; breaks from inside |
+| Soul Spike | a thin black spike | soul matter, soot, a pale thread | long as an arm | thrown at once; goes in and is gone; soot leaves the back |
+| Coldstare | cold eyes and breath | pale light, cold air | the eyes, mouth and shoulders | grey dust is shaken off; stays on, faint |
+| Boneplate | grave dust on everything worn | grey dust | the whole body, faint | settles when Coldstare ends; stays on |
+| Wall of Flesh | dead flesh grown over the body | pallid flesh, rags | all but the head | scraps slap on; it grows out from the chest; drops off in lumps |
+| Sealed Phylactery | a body sealed in black wax | wax, tallow light, smoke | all but the head and legs | runs out from the breast; light burns in its cracks; cracks and falls off |
 | Ossuary Mantle | bone armor standing off the body | bone | trunk and shoulders | servants fall to soot; bones fly in; they drop off |
 | Stitch the Vessel | strips winding on | linen, thread | the trunk | six strips, one after another, crossing; pulled shut; a seam fades |
 | Ashen Flight | a body of ash | ash | the 14 m way | falls to a heap; ash tears off head, breast and legs along the way; is a body again |
@@ -84,7 +91,9 @@ keeps the rows of spells that are gone, as the record of looks to reuse.
 The Ghoul is a starved corpse in a torn black cloth ([ADR 0230](../decisions/0230-summoned-units-have-bodies.md)).
 It climbs out of a hole hands first, runs head down with its arms low, claws
 with the right hand and the left in turn (a scratch and a puff of dust), and
-falls on its face and sinks when it is over.
+falls on its face and sinks when it is over. The Ghoul of Unleash the Starved
+is a picture, not a unit: it has no name plate, nobody can pick it or run
+into it, and whoever does not see its victim does not see it.
 
 Sounds are of the same matter, each in layers: dry bone, packed earth, wet
 clay, old cloth and dust, and nothing like a wind instrument

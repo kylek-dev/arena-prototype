@@ -1,6 +1,6 @@
 # >>> Necromancer heroes
 
-# Requiem Spike: a coffin nail as long as an arm. It draws itself out of
+# Requiem Spike: a coffin nail as long as a forearm. It draws itself out of
 # grave dust between the hands, flies wrapped in torn winding sheet and is
 # driven through the chest; soil and bone leave the back.
 [fx.requiem-spike]
@@ -26,8 +26,8 @@ alpha = [1]
 at = "hand"
 over = "progress"
 offset = [0, 0.5, 0.2]
-size = [0.5, 1.0, 1.9, 2.3]
-scale = [1.25, 1.25, 1.0]
+size = [0.4, 0.8, 1.45, 1.7]
+scale = [0.75, 0.75, 1.0]
 dissolve = [0.85, 0.5, 0.2, 0]
 edge = 5.0
 spin = [0.0, 0.0]
@@ -126,8 +126,8 @@ color = ["obsidian-1"]
 hot = "obsidian-9"
 brightness = [0.8]
 alpha = [1]
-size = [2.3]
-scale = [1.25, 1.25, 1.0]
+size = [1.7]
+scale = [0.75, 0.75, 1.0]
 life = [1, 1]
 
 [emitters.nq-sheet]
@@ -183,8 +183,8 @@ brightness = [0.8]
 alpha = [1]
 offset = [0, 0.05, -0.2]
 life = [0.75, 0.75]
-size = [1.7]
-scale = [1.25, 1.25, 1.0]
+size = [1.2]
+scale = [0.75, 0.75, 1.0]
 dissolve = [0, 0, 0.25, 1]
 
 [emitters.nq-knock]
@@ -893,7 +893,7 @@ alpha = [1]
 at = "chest"
 offset = [0, 0.02, 0.03]
 life = [5, 5]
-size = [1.0]
+size = [1.2]
 
 [emitters.no-sift]
 kind = "particles"

@@ -73,13 +73,15 @@ pub(crate) fn spawn(
 /// Where each unit is drawn this frame, by actor, whether its model has
 /// the spell performances (ADR 0134), its height over the visuals file's
 /// `stature` (`Statures::factor`; 1 when not given), and its left and
-/// right palm (world) when its model has hand bones ([`palms::Palms`]).
+/// right palm (world) when its model has hand bones ([`palms::Palms`]), and
+/// between its eyes (world) when it has a head bone ([`palms::Eyes`]).
 #[derive(Default)]
 pub(crate) struct Drawn(
     pub(super) Vec<Option<GlobalTransform>>,
     pub(super) Vec<bool>,
     pub(super) Vec<f32>,
     pub(super) Vec<Option<[Vec3; 2]>>,
+    pub(super) Vec<Option<Vec3>>,
 );
 
 /// Whose hands an effect is at: a caster's while its charge is held, or as
@@ -134,6 +136,11 @@ impl Drawn {
         let local = unit.rotation().inverse() * (world - unit.translation());
         // Models face their local −Z.
         Some([local.x, local.y, -local.z])
+    }
+
+    /// Between `actor`'s eyes now (world), if its model has a head bone.
+    pub(super) fn eyes(&self, actor: usize) -> Option<Vec3> {
+        self.4.get(actor).copied().flatten()
     }
 
     /// The palm of `actor` casting a spell whose look is `look`, its body
@@ -197,10 +204,11 @@ impl View {
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(crate) fn draw(
     mut practice: ResMut<Practice>,
-    (startup, statures, palms): (
+    (startup, statures, palms, eyes): (
         Res<crate::startup::State>,
         Res<crate::stature::Statures>,
         Res<palms::Palms>,
+        Res<palms::Eyes>,
     ),
     (time, real, ground): (Res<Time>, Res<Time<Real>>, Option<Res<Ground>>),
     mut batches: Query<(&Batch, &mut Visibility), Without<fx::FxBatch>>,
@@ -250,6 +258,8 @@ pub(crate) fn draw(
     }
     drawn.3.clear();
     drawn.3.extend_from_slice(&palms.0);
+    drawn.4.clear();
+    drawn.4.extend_from_slice(&eyes.0);
     geometry.clear();
     // The tab was away: a flight started meanwhile is past, and would land
     // late on a later frame, with its sound and shake.
@@ -493,6 +503,7 @@ pub(crate) fn step_for_tests(practice: &mut Practice, places: &[Vec3], dt: f32) 
             .iter()
             .map(|&at| Some(GlobalTransform::from_translation(at)))
             .collect(),
+        Vec::new(),
         Vec::new(),
         Vec::new(),
         Vec::new(),

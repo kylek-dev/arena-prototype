@@ -69,7 +69,7 @@ pub(crate) mod weapon_tint;
 pub(crate) use drawing::step_for_tests;
 pub(crate) use drawing::{Drawn, View, draw, spawn};
 use effects::push_capped;
-pub(crate) use effects::{Effects, Gesture};
+pub(crate) use effects::{Effects, Gesture, Guest, Of, Spot};
 use events::aura_look;
 pub(crate) use events::{
     on_applied, on_blow, on_broken, on_completed, on_despawned, on_dispelled, on_displaced,

@@ -116,7 +116,15 @@ fn after(spell: SpellId) -> f32 {
         .as_ref()
         .and_then(|area| area.zone.as_ref())
         .map(|zone| zone.duration_ticks);
+    // A stance lasts until it is swapped: seen for a while, not to its end.
+    let stance = 4 * arena_sim::TICKS_PER_SECOND;
+    let longest = 120 * arena_sim::TICKS_PER_SECOND;
     let lasts = auras.chain(zone).max().unwrap_or(0);
+    let lasts = if u64::from(lasts) > longest {
+        stance as u32
+    } else {
+        lasts
+    };
     AFTER.max(lasts as f32 / arena_sim::TICKS_PER_SECOND as f32 + AFTER_END)
 }
 

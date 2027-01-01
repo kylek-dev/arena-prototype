@@ -87,7 +87,8 @@ pub(crate) fn build(
                 false => palm.at,
             };
             let body = drawn.body(registry, unit);
-            fx::body_point((at, hand, palm), transform, &body)
+            let eyes = drawn.eyes(unit).filter(|_| at == fx_data::At::Eyes);
+            eyes.unwrap_or_else(|| fx::body_point((at, hand, palm), transform, &body))
         })
     });
     let vfx = &mut practice.vfx;
@@ -143,6 +144,13 @@ pub(crate) fn build(
     practice.vfx.fx = fx;
 }
 
+/// The body points of a body of `kind` that is no unit's.
+fn guest_body(registry: &Registry, kind: arena_sim::spells::SummonId) -> Body {
+    let height = registry.unit_model(kind).map(|model| model.height);
+    let stature = registry.body.stature;
+    registry.body.scaled(height.unwrap_or(stature) / stature)
+}
+
 /// A look in the new form's moment between two ages: the colours and seed
 /// it draws with, on `unit` standing at `transform` with its point at
 /// `origin_at`.
@@ -179,7 +187,7 @@ fn fx_aura(
     fx_aura_in(
         fx,
         registry,
-        (look, colors, None, false),
+        (look, colors, (None, None), false),
         unit,
         at,
         clock,
@@ -188,12 +196,19 @@ fn fx_aura(
 }
 
 /// [`fx_aura`] in `colors` (core, glow, accent) rather than the look's own,
-/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), and what shows only
+/// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), its `eyes`
+/// ([`Drawn::eyes`]), and what shows only
 /// while it holds its bearer when `holds`.
+#[allow(clippy::type_complexity)]
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
-    (look, colors, palm, holds): (&Look, Option<[Vec3; 3]>, Option<[f32; 3]>, bool),
+    (look, colors, (palm, eyes), holds): (
+        &Look,
+        Option<[Vec3; 3]>,
+        (Option<[f32; 3]>, Option<Vec3>),
+        bool,
+    ),
     unit: Option<(usize, &GlobalTransform, f32)>,
     at: Vec3,
     (dt, now): (f32, f32),
@@ -214,6 +229,7 @@ fn fx_aura_in(
         ),
         None => Ctx::at(at, colors, seed),
     };
+    ctx.eyes = eyes;
     if let Some(at) = palm {
         ctx.palm = fx::Palm {
             side: fx::Side::Right,
@@ -542,12 +558,19 @@ fn build_rest(
             matches!(effect, Some(arena_sim::auras::AuraEffect::Control(_)))
         };
         let linked = |aura: &&arena_sim::auras::Aura| arena_sim::links::link_of(aura).is_some();
+        let stance = |aura: &&arena_sim::auras::Aura| {
+            let effect = aura.spec().map(|spec| spec.effect);
+            matches!(effect, Some(arena_sim::auras::AuraEffect::Stance))
+        };
         let links = fighter.auras.iter().filter(linked);
         let others = fighter
             .auras
             .iter()
-            .filter(|aura| !held(aura) && !linked(aura));
-        for aura in fighter.auras.iter().filter(held).chain(links).chain(others) {
+            .filter(|aura| !held(aura) && !linked(aura) && !stance(aura));
+        // A stance is always on: it gives way to everything that passes.
+        let stances = fighter.auras.iter().filter(stance);
+        let held_first = fighter.auras.iter().filter(held).chain(links);
+        for aura in held_first.chain(others).chain(stances) {
             if slot >= limits.auras_per_unit.min(seen.len()) || auras >= limits.auras {
                 break;
             }
@@ -595,7 +618,7 @@ fn build_rest(
                 (
                     look,
                     colors,
-                    drawn.palm(actor, fx::Side::Right, unit),
+                    (drawn.palm(actor, fx::Side::Right, unit), drawn.eyes(actor)),
                     held(&aura),
                 ),
                 Some((actor, unit, drawn.stature(actor))),
@@ -613,6 +636,16 @@ fn build_rest(
                     now,
                 );
             }
+            slot += 1;
+            auras += 1;
+        }
+        if slot < limits.auras_per_unit.min(seen.len())
+            && auras < limits.auras
+            && let Some(look) = registry.off_stance(fighter)
+        {
+            let on = Some((actor, unit, drawn.stature(actor)));
+            let salt = actor as u32 ^ 0x0ff5;
+            fx_aura(fx, registry, look, on, unit.translation(), (dt, now), salt);
             slot += 1;
             auras += 1;
         }
@@ -665,6 +698,46 @@ fn build_rest(
         }
         auras += 1;
     }
+    // What drops off the bodies auras brought along, and where they came up.
+    for (i, guest) in practice.vfx.guests.iter().enumerate() {
+        let (_, unit, _) = guest.who;
+        let Some(look) = registry.unit(guest.kind).and_then(|of| of.body.as_ref()) else {
+            continue;
+        };
+        if let Some(moments) = &look.fx
+            && shows(unit)
+        {
+            let body = guest_body(registry, guest.kind);
+            let seed = aura_seed(look, i as u32 ^ 0x6e57);
+            let ctx = on(&body, unit, &guest.at, At::Feet, moments.colors, seed);
+            let clock = (now - dt, now);
+            fx.run(registry, &moments.aura, &ctx, clock, Run::Lasting);
+        }
+    }
+    practice.vfx.spots.retain_mut(|spot| {
+        let look = registry.look_of(spot.of);
+        let Some((look, part)) = look.and_then(|look| Some((look, look.parts.impact?))) else {
+            return false;
+        };
+        let before = spot.age;
+        spot.age += dt;
+        let (Some(moments), true) = (&look.fx, drawn.at(spot.unit).is_some()) else {
+            return false;
+        };
+        if spot.age >= part.duration_ms as f32 / 1000.0 {
+            return false;
+        }
+        let body = match spot.of {
+            Of::Rise(kind) => guest_body(registry, kind),
+            _ => registry.body,
+        };
+        let seed = place_seed(spot.at.translation());
+        let mut ctx = on(&body, spot.unit, &spot.at, At::Chest, moments.colors, seed);
+        ctx.pin = Some(ctx.place());
+        let clock = (before, spot.age);
+        fx.run(registry, &moments.impact, &ctx, clock, Run::Once);
+        true
+    });
     // Every companion's order as a sign above it, for everyone (ADR 0111:
     // anyone may read it), at its own height whatever its auras.
     for actor in 0..fighters.len() {
@@ -1309,7 +1382,7 @@ fn build_rest(
     // Impacts: a flash and shards flying out from the struck unit's chest.
     let (holds, shakes) = (&mut effects.holds, &mut effects.shakes);
     let (blades, glowing, own) = (&effects.blades, &effects.glow_wakes, effects.own);
-    let skins = &mut effects.skins;
+    let (skins, guests) = (&mut effects.skins, &effects.guests);
     for hold in holds.iter_mut() {
         if hold.wait > 0.0 {
             hold.wait = (hold.wait - dt).max(0.0);
@@ -1355,6 +1428,14 @@ fn build_rest(
                     let caster = drawn.at(actor)?;
                     let body = drawn.casting(registry, actor, look, Pose::Strike);
                     Some((hand(&body, caster), chest(&struck, unit)))
+                });
+                // Struck by what its aura brought along: from where that stands.
+                let line = line.or_else(|| {
+                    let guest = guests.iter().find(|guest| {
+                        guest.who.1 == impact.unit && Of::Spell(guest.who.2) == impact.of
+                    })?;
+                    let claw = guest.at.translation() + Vec3::Y * struck.chest;
+                    Some((claw, chest(&struck, unit)))
                 });
                 if let Some((from, to)) = line {
                     ctx.strike_from(from, to);

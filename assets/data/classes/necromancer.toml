@@ -24,8 +24,9 @@
 # and Necromancy (bone, the Ghoul, Reap, the defenses, the flight), so one
 # interrupt never stops everything. All are spells.
 #
-# Looks (ADR 0122) and icons of new spells are borrowed from the
-# Necromancer's older ones until their own are made.
+# Icons of new spells, and the looks (ADR 0122) of Knell, Marrow Shard, Reap,
+# Burden, Inflict Dread and Ossuary, are borrowed from the Necromancer's
+# older ones until their own are made.
 
 id = "necromancer"
 name = "Necromancer"
@@ -223,7 +224,7 @@ effects = [
 id = "soul_spike"
 name = "Soul Spike"
 icon_id = "hush-of-the-grave"
-vfx_id = "requiem-spike"
+vfx_id = "soul-spike"
 tooltip = "Deals {else} {category} damage, or {then} to a target with one of your curses, and reduces healing received by {percent} for {duration}. If the target stands in your Gravemire, everyone else in it takes 50% of the damage."
 target_type = "Enemy"
 resource = "Souls"
@@ -407,7 +408,7 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOve
 id = "coldstare"
 name = "Coldstare"
 icon_id = "gravetide"
-vfx_id = "grave-wardens"
+vfx_id = "coldstare"
 tooltip = "Swaps between Boneplate and Coldstare. In Boneplate, each Soul you hold means 3% less damage taken. In Coldstare, each Soul you hold means 3% more damage dealt."
 target_type = "Self"
 resource = "Souls"
@@ -426,7 +427,7 @@ effects = [{ type = "Stance", rest = "boneplate" }]
 id = "wall_of_flesh"
 name = "Wall of Flesh"
 icon_id = "stitch-the-vessel"
-vfx_id = "ossuary-mantle"
+vfx_id = "wall-of-flesh"
 tooltip = "Absorbs {absorb} damage on you or an ally for {duration}."
 target_type = "Friendly"
 resource = "None"
