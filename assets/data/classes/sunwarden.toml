@@ -44,9 +44,9 @@ summary = "The Sunwarden is a zealot of the kiln: someone who believes the sun i
 # when a retune leaves one of its typed numbers stale.
 [guide]
 role = "Melee protector. Your hammer builds Heat and hits harder the hotter it runs. Vent that Heat to shield and free your team, or to stun and finish an enemy."
-resource = "Heat 0–100: swings +4, Anvil Blow and Thrown Hammer +8, Chainsweep +10, Crucible Blow +15, Slagburn +1 a second. Every 10 Heat is 2% more damage. Above 80 you burn. It drops when you stop hitting."
+resource = "Heat 0–100: swings +4, Anvil Blow and Thrown Hammer +6, Chainsweep +10, Crucible Blow +15, Slagburn +1 a second. Every 10 Heat is 2% more damage. Above 80 you burn. It drops when you stop hitting."
 opener = "Slagburn first, then Crucible Blow, Chainsweep and Anvil Blow until you are above 60 Heat. Searbrand leaves a brand. Your next blow sets it off, so pick the one that fits."
-burst = "Molten Vigil keeps you at 80 Heat for 12 seconds without burning: brand, set it off with Crucible Blow, and vent freely. Sundown below 30% health."
+burst = "Molten Vigil keeps you at 80 Heat for 12 seconds without burning: brand, set it off with Crucible Blow, and vent freely. Sundown hits hardest below 30% health."
 defensive = "Sun Tithe shields and Unshackle frees you or an ally, and both do more above 80 Heat. Slagskin when they turn on you. Anvilfall stuns for 50 Heat or more."
 reset = "Renew Slagburn in its last 3 seconds for White Heat. Kited: Long Shadow, a branded Thrown Hammer, and Unshackle against slows."
 strengths = [
@@ -79,7 +79,7 @@ start = 0
 decay = { amount = 10, every_ms = 1_000, when = "NoBlowDealt", after_ms = 5_000 }
 gains = [
   { trigger = "OnSwing", amount = 4 },
-  { trigger = "OnHit", amount = 8, abilities = ["anvil_blow", "thrown_hammer"] },
+  { trigger = "OnHit", amount = 6, abilities = ["anvil_blow", "thrown_hammer"] },
   { trigger = "OnHit", amount = 10, abilities = ["chainsweep"], max_per_cast = 10 },
   { trigger = "OnHit", amount = 15, abilities = ["crucible_blow"] },
   { trigger = "OnDotTick", amount = 1, abilities = ["slagburn"] },
@@ -93,7 +93,7 @@ gains = [
 id = "heat_passive"
 name = "Heat"
 icon_id = "ember-mend"
-text = "Every 10 Heat gives you 2% more damage. Above 80 Heat you burn for 1% of your health each second. The burn cannot kill you."
+text = "Every 10 Heat gives you 2% more damage. Above 80 Heat you burn for 1% of your health every 2 seconds. The burn cannot kill you."
 effects = [
   { type = "ResourcePower", resource = "Heat", every = 10, damage_done = 2 },
   { type = "Threshold", resource = "Heat", at_least = 81, ability = "overheat", unless_aura = "molten_vigil" },
@@ -104,7 +104,7 @@ effects = [
 id = "tempering_passive"
 name = "Tempering"
 icon_id = "tempered-hide"
-text = "Go above 80 Heat, then vent Heat within 5 seconds: you deal 5% more damage and your shields absorb 5% more for the rest of the match, up to 5 times. At 100 Heat you lose 2 of them."
+text = "Each time you spend Heat while above 80, you deal 5% more damage and your shields absorb 5% more for the rest of the match, up to 5 times. Sundown, Sun Tithe, Unshackle and Anvilfall spend Heat. At 100 Heat you lose 2 of them."
 effects = [{ type = "Levels", ability = "tempering" }]
 
 # White Heat: what gives it (`white_heat_flare` below).
@@ -261,23 +261,26 @@ effects = [
   { type = "Conditional", condition = { type = "TargetHasAura", ability = "searbrand", own = true }, then = [{ type = "Damage", amount = 3_600, categories = ["Physical"] }, { type = "ConsumeAura", ability = "searbrand" }], else = [{ type = "Damage", amount = 1_200, categories = ["Physical"] }] },
 ]
 
+# The way to spend Heat on damage at any time; below 30% health it finishes
+# (the user, 2027-01-01: Heat was very hard to spend).
 [[abilities]]
 id = "sundown"
 name = "Sundown"
 icon_id = "sundown"
 vfx_id = "sundown"
-tooltip = "Deals {damage} {category} damage to an enemy below {below} health."
+tooltip = "Deals {else} {category} damage, or {then} to an enemy below 30% health."
 target_type = "Enemy"
 resource = "Heat"
 resource_cost = 30
 cast_time_ms = 0
-cooldown_ms = 15_000
+cooldown_ms = 8_000
 gcd = "Normal"
 range_mm = "melee"
 cast_while_moving = true
 school = "Radiant"
-conditions = [{ type = "TargetHealthBelow", percent = 30 }]
-effects = [{ type = "Damage", amount = 5_400, categories = ["Radiant"] }]
+effects = [
+  { type = "Conditional", condition = { type = "TargetHealthBelow", percent = 30 }, then = [{ type = "Damage", amount = 5_400, categories = ["Radiant"] }], else = [{ type = "Damage", amount = 2_400, categories = ["Radiant"] }] },
+]
 
 # ---- Control and the team ------------------------------------------------
 
@@ -425,7 +428,7 @@ effects = [{ type = "ResourceRates", resource = "Heat", duration_ms = 12_000, mi
 [[abilities]]
 id = "overheat"
 name = "Overheat"
-tooltip = "Above 80 Heat you burn for {percent} of your health each second. The burn cannot kill you."
+tooltip = "Above 80 Heat you burn for {percent} of your health every 2 seconds. The burn cannot kill you."
 target_type = "Self"
 resource = "None"
 resource_cost = 0
@@ -437,10 +440,11 @@ cast_while_moving = true
 school = "Radiant"
 passive = true
 dispel = "None"
-effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Radiant"], non_lethal = true }]
+effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_ms = 2_000, tick_interval_ms = 2_000, categories = ["Radiant"], non_lethal = true }]
 
-# One level for each time Heat rises above 80 and is then vented in time. A
-# spell White Heat makes free takes no Heat, so it vents nothing.
+# One level each time Heat is spent from above 80 (the user, 2027-01-01: the
+# old window of 5 s was hard to see). A spell White Heat makes free takes no
+# Heat, so it vents nothing.
 [[abilities]]
 id = "tempering"
 name = "Tempering"
@@ -457,7 +461,7 @@ school = "Radiant"
 passive = true
 dispel = "None"
 effects = [
-  { type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Heat", at_least = 81, within_ms = 5_000, abilities = ["sundown", "sun_tithe", "unshackle", "anvilfall"] }], lose = [{ on = "Reached", resource = "Heat", at_least = 100, levels = 2 }] },
+  { type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Heat", at_least = 81, abilities = ["sundown", "sun_tithe", "unshackle", "anvilfall"] }], lose = [{ on = "Reached", resource = "Heat", at_least = 100, levels = 2 }] },
 ]
 
 [[abilities]]

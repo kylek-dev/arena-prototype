@@ -78,7 +78,10 @@ pub enum SpellEffect {
     },
 
     /// A stance (ADR 0231): on until its ability is cast again.
-    Stance,
+    Stance {
+        /// Whose icon is shown while it is off.
+        rest: Option<SpellId>,
+    },
 
     /// A counter that grows with play (ADR 0231): a passive's, held by the
     /// arena's level step.
@@ -417,7 +420,7 @@ impl SpellEffect {
                 mark: true,
                 ..
             } => Some(*duration_ticks),
-            Self::Stance => Some(crate::links::UNTIL_BROKEN_TICKS),
+            Self::Stance { .. } => Some(crate::links::UNTIL_BROKEN_TICKS),
             // A passive ability's proc leaves no aura (ADR 0114).
             Self::Proc { duration_ticks, .. } if *duration_ticks > 0 => Some(*duration_ticks),
             _ => None,
@@ -491,7 +494,7 @@ impl SpellEffect {
             | Self::ResourceRates { .. }
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
-            | Self::Stance
+            | Self::Stance { .. }
             | Self::Levels { .. }
             | Self::CommandSummons { mark: true, .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
@@ -535,7 +538,7 @@ impl SpellEffect {
             | Self::Link { .. }
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
-            | Self::Stance
+            | Self::Stance { .. }
             | Self::Levels { .. }
             | Self::Mark { .. } => EffectKind::Modifier,
             _ => return None,

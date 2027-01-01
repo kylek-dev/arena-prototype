@@ -53,7 +53,7 @@ effects = [{ type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, c
 
 ### Values that follow a resource
 
-- **Stance**: `effects = [{ type = "Stance" }]` on a `Self` ability puts a buff without a time on its caster; cast again (for the same cost) it comes off. Give it `no_cancel = true` when leaving it must cost what casting it does. Other rules ask for it: `while_aura`, `unless_aura`, `CasterHasAura`.
+- **Stance**: `effects = [{ type = "Stance", rest = "boneplate" }]` on a `Self` ability puts a buff without a time on its caster; cast again (for the same cost) it comes off. Give it `no_cancel = true` when leaving it must cost what casting it does. Other rules ask for it: `while_aura`, `unless_aura`, `CasterHasAura`. `rest` (optional) names a passive ability with the same effect: units show its icon while the stance is off, so one of the two always shows.
 - **Damage by what is held**: the class passive `ResourcePower { resource, every, damage_done, damage_taken, while_aura, unless_aura }` changes the fighter's damage dealt (spells, pulses and swings) and damage taken from others by that percent for every whole `every` it holds as the tick begins. It adds to the other modifiers before their limits.
 - **A burn above a threshold**: `health_percent` on a passive ability's `DamageOverTime` (`amount = 0`, `non_lethal = true`) makes each pulse that percent of the fighter's maximum health; a `Threshold` passive holds it on, and its `unless_aura` switches it off.
 - **A floor**: `ResourceRates` takes `min_held`: costs, decay and a finisher's spending leave at least that much (one holding less loses nothing). The cost must still be held, and a finisher still counts all it held.
@@ -92,7 +92,7 @@ effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own
 `Levels` is the only effect of a `passive` ability, put in force by the class passive `Levels { ability }`. Its buff shows while it has any level; nobody can cancel or dispel it, and it ends with its bearer. The tick counts it last: losses, then gains.
 
 - **What a level gives**: `cast_speed_percent`, `damage_done_percent` and `shield_percent` are lists with one number for each level (the whole at that level, not a step). Cast speed shortens casts and the global cooldown as the build's does, but a spell that applies crowd control keeps its cast time. At `max`, `top` changes abilities as `each` does.
-- **What raises it** (`gain`): `Kept { abilities, every_ms }`, a level for every `every_ms` in which some enemy always bore one of those auras (a gap starts the time over); `Vented { resource, at_least, within_ms, abilities }`, a level for using one of them (a cast that took some of the resource: one made free does not count) within that time of the resource rising to `at_least`, once for each rise; `Used { abilities }`, one of the `per_level` uses a level takes.
+- **What raises it** (`gain`): `Kept { abilities, every_ms }`, a level for every `every_ms` in which some enemy always bore one of those auras (a gap starts the time over); `Vented { resource, at_least, abilities }`, a level for each cast of one of them that takes some of the resource (one made free does not count) from `at_least` or more; `Used { abilities }`, one of the `per_level` uses a level takes.
 - **What lowers it** (`lose`, each by `levels`): `RanOut { abilities, last }`, such an aura ran out of time on an enemy (`last`: and no other enemy bears one; a dispel or a death costs nothing); `Interrupted`; `Reached { resource, at_least }`, the resource rose to it.
 - **`duration_ms`**: all levels go that long after the last gain. Left out, they stay.
 - A `splash` may say `bearing = "ability"`: it reaches only enemies with the caster's own aura of it.
@@ -101,7 +101,7 @@ effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own
 # The Dirge.
 effects = [{ type = "Levels", max = 5, cast_speed_percent = [4, 8, 12, 16, 20], top = [{ ability = "pallid_bolt", splash = { radius_mm = 30_000, max_targets = 1, percent = 100, bearing = "soulwither" } }], gain = [{ on = "Kept", abilities = ["soulwither"], every_ms = 12_000 }], lose = [{ on = "RanOut", abilities = ["soulwither"], levels = 1 }, { on = "Interrupted", levels = 1 }] }]
 # Tempering.
-effects = [{ type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Heat", at_least = 81, within_ms = 5_000, abilities = ["slagwave"] }], lose = [{ on = "Reached", resource = "Heat", at_least = 100, levels = 2 }] }]
+effects = [{ type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Heat", at_least = 81, abilities = ["slagwave"] }], lose = [{ on = "Reached", resource = "Heat", at_least = 100, levels = 2 }] }]
 # Stolen Shadow: five cuts a stage, all gone after 20 s without one.
 effects = [{ type = "Levels", duration_ms = 20_000, max = 3, per_level = 5, damage_done_percent = [10, 20, 50], gain = [{ on = "Used", abilities = ["twinfang_cut"] }] }]
 ```

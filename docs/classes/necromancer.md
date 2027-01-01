@@ -330,7 +330,7 @@ here. Amounts are against the 30,000 reference pool.
 - **Area:** single target
 - **Effects:** swaps the stance. Boneplate, in which you start: each Soul you
   hold means 3% less damage taken. Coldstare: each Soul you hold means 3% more
-  damage dealt. The aura icon is Coldstare's; without it you are in Boneplate.
+  damage dealt. The icon of the stance you are in always shows, on enemies too.
   School: Necromancy.
 - **Dispel:** None; it cannot be canceled for free.
 - **Use:** Coldstare while you are free to cast, Boneplate when they are on

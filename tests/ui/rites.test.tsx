@@ -145,7 +145,7 @@ describe("pressing a rite", () => {
     engine.set(match({ spells: { rift_bolt: { status: "Out of range", cost: 500 } } }));
     activateSlot(slot);
     expect(frame().cast).toBe(0);
-    expect(castError.get()?.message).toBe("Not enough resource");
+    expect(castError.get()?.message).toBe("Not enough Mana");
   });
 
   it("fails when the unit it names is not there", () => {

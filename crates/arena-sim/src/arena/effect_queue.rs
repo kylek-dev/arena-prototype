@@ -680,7 +680,7 @@ pub(super) fn queue_effects_on(
             continue;
         }
         // A stance cast again comes off (ADR 0231).
-        if matches!(effect, SpellEffect::Stance)
+        if matches!(effect, SpellEffect::Stance { .. })
             && conditions::has_aura(&bearer.auras, spell, Some(actor))
         {
             out.queued

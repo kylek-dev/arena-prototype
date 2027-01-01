@@ -66,7 +66,8 @@ pub const PROOFS: [(Class, &[Class]); 9] = [
         &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
-    (Class::Necromancer, &[Class::Sunwarden]),
+    // The Gladiator stuns it alone too: a Sunwarden rarely keeps the Heat.
+    (Class::Necromancer, &[Class::Sunwarden, Class::Gladiator]),
     (
         Class::PlagueDoctor,
         &[Class::Necromancer, Class::Wildkeeper],

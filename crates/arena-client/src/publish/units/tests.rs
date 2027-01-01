@@ -210,3 +210,46 @@ fn auras_publish_within_the_page_contract() {
     .unwrap();
     assert_eq!(written, fixture, "{json}");
 }
+
+/// One of a Necromancer's two stances always shows (ADR 0231): Boneplate
+/// while it bears no Coldstare; other classes show neither.
+#[test]
+fn a_stance_always_shows() {
+    use arena_sim::arena::Arena;
+    use arena_sim::auras::{Aura, Auras};
+    use arena_sim::classes::Class;
+    use arena_sim::spells::SpellId;
+    let arena = Arena::seated(
+        arena_map::colosseum().layout,
+        &[Class::Necromancer, Class::Gladiator],
+    )
+    .unwrap();
+    let shown = |fighter: &arena_sim::arena::Combatant| {
+        let mut json = String::new();
+        super::write_fighter_auras_json(&mut json, fighter, 0, &["Player".into()]);
+        json
+    };
+    let mut necromancer = arena.fighters()[0].clone();
+    assert_eq!(
+        shown(&necromancer),
+        concat!(
+            r#"[{"spell":"boneplate","kind":"modifier","control":null,"debuff":false,"#,
+            r#""remainingTicks":1,"durationTicks":1,"amount":0,"caster":"Player","#,
+            r#""dispel":"None","untimed":true}]"#
+        )
+    );
+    necromancer.auras = Auras::from_list(&[Aura {
+        spell: SpellId::named("coldstare"),
+        effect: 0,
+        caster: 0,
+        remaining_ticks: arena_sim::links::UNTIL_BROKEN_TICKS,
+        amount: 0,
+    }])
+    .unwrap();
+    let json = shown(&necromancer);
+    assert!(
+        json.contains("coldstare") && !json.contains("boneplate"),
+        "{json}"
+    );
+    assert_eq!(shown(&arena.fighters()[1]), "[]");
+}

@@ -162,6 +162,10 @@ fn marks_load_and_bad_ones_are_rejected() {
 fn stances_health_shares_and_floors_are_checked() {
     with_ability(&self_ability(r#"[{ type = "Stance" }]"#, "")).expect("a stance loads");
     refused(
+        &self_ability(r#"[{ type = "Stance", rest = "test_vent" }]"#, ""),
+        "`Stance` rests in `test_vent`, which is no passive ability",
+    );
+    refused(
         &enemy_ability(r#"[{ type = "Stance" }]"#, ""),
         "a `Stance` needs a `Self` ability",
     );
@@ -299,8 +303,8 @@ fn counters_load_and_bad_ones_are_rejected() {
         "`levels`",
     );
     let errors = melee_with(
-        r#"resource = "Energy", at_least = 81, within_ms"#,
-        r#"resource = "Souls", at_least = 81, within_ms"#,
+        r#"resource = "Energy", at_least = 81, abilities = ["test_vent""#,
+        r#"resource = "Souls", at_least = 81, abilities = ["test_vent""#,
     );
     assert_error(&errors, &["`Souls` is not a resource of class"]);
 }

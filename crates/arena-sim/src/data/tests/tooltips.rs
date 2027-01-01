@@ -1221,23 +1221,25 @@ fn passive_texts_match_the_data() {
     else {
         panic!("Heat gives damage, then burns");
     };
-    let burn = of("overheat")
+    let (burn, pause) = of("overheat")
         .effects
         .iter()
         .find_map(|effect| match effect {
             EffectData::DamageOverTime {
                 health_percent,
+                tick_interval_ms,
                 non_lethal: true,
                 ..
-            } => Some(*health_percent),
+            } => Some((*health_percent, *tick_interval_ms / 1_000)),
             _ => None,
         })
         .unwrap();
     expect(
         "heat_passive",
         format!(
-            "Every {every} Heat gives you {damage_done}% more damage. Above {} Heat you burn for {burn}% of your health each second. The burn cannot kill you.",
-            at_least - 1
+            "Every {every} Heat gives you {damage_done}% more damage. Above {} Heat you burn for {burn}% of your health every {} seconds. The burn cannot kill you.",
+            at_least - 1,
+            pause,
         ),
     );
     let [
@@ -1258,7 +1260,7 @@ fn passive_texts_match_the_data() {
         [
             LevelGainData::Vented {
                 at_least,
-                within_ms,
+                abilities,
                 ..
             },
         ],
@@ -1274,9 +1276,9 @@ fn passive_texts_match_the_data() {
         panic!("vented and cracked: {gain:?} {lose:?}");
     };
     let text = format!(
-        "Go above {} Heat, then vent Heat within {} seconds: you deal {step}% more damage and your shields absorb {step}% more for the rest of the match, up to {max} times. At {cracks} Heat you lose {levels} of them.",
+        "Each time you spend Heat while above {}, you deal {step}% more damage and your shields absorb {step}% more for the rest of the match, up to {max} times. {} spend Heat. At {cracks} Heat you lose {levels} of them.",
         at_least - 1,
-        within_ms / 1_000,
+        listed(abilities.iter().map(|id| name(id)).collect()),
         step = damage_done_percent[0],
     );
     expect("tempering_passive", text);

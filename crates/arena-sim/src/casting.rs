@@ -248,14 +248,7 @@ impl CastingState {
 
         check_target_geometry(spell, caster, resolved.as_ref())?;
 
-        let conditions_met = spell
-            .conditions
-            .iter()
-            .all(|condition| condition_met(condition, caster, resolved.as_ref()));
-
-        if !conditions_met {
-            return Err(CastError::ConditionNotMet);
-        }
+        check_conditions(spell, caster, resolved.as_ref())?;
 
         let costs = check_costs(spell, caster)?;
 
@@ -627,6 +620,32 @@ fn check_target_geometry(
     Ok(())
 }
 
+/// Every condition of the spell holds; one on the caster's own resource is
+/// refused as too little of it, not as a wrong target.
+fn check_conditions(
+    spell: &Spell,
+    caster: &CasterContext<'_>,
+    target: Option<&TargetContext<'_>>,
+) -> Result<(), CastError> {
+    let unmet = spell
+        .conditions
+        .iter()
+        .find(|condition| !condition_met(condition, caster, target));
+    match unmet {
+        None => Ok(()),
+        Some(crate::spells::SpellCondition::CasterResource {
+            resource, at_least, ..
+        }) if caster
+            .resources
+            .get(resource)
+            .is_none_or(|held| held < at_least) =>
+        {
+            Err(CastError::NotEnoughResource(*resource))
+        }
+        Some(_) => Err(CastError::ConditionNotMet),
+    }
+}
+
 fn validate_cast(
     spell: &Spell,
     caster: &CasterContext<'_>,
@@ -641,14 +660,7 @@ fn validate_cast(
     let resolved = resolve_target(spell, caster, target)?;
     check_target_geometry(spell, caster, resolved.as_ref())?;
 
-    let conditions_met = spell
-        .conditions
-        .iter()
-        .all(|condition| condition_met(condition, caster, resolved.as_ref()));
-
-    if !conditions_met {
-        return Err(CastError::ConditionNotMet);
-    }
+    check_conditions(spell, caster, resolved.as_ref())?;
 
     Ok(resolved.map(|target| target.id))
 }

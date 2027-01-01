@@ -365,9 +365,6 @@ pub enum Mark {
     /// gap, before gain `leaf` of its counter `spell` raises it (ADR 0231):
     /// counted down by the level step.
     Kept,
-    /// Gain `leaf` of the fighter's counter `spell` waits for a spell
-    /// `ticks` more (ADR 0231).
-    Vent,
 }
 
 /// One thing the rules remember about a fighter (ADR 0114).

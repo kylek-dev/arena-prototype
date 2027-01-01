@@ -151,10 +151,13 @@ fn melee_reach() -> i64 {
 fn sundown_below() -> u32 {
     spell("sundown")
         .spell()
-        .conditions
+        .effects
         .iter()
-        .find_map(|condition| match condition {
-            SpellCondition::TargetHealthBelow(percent) => Some(u32::from(*percent)),
+        .find_map(|effect| match effect {
+            SpellEffect::Conditional {
+                condition: SpellCondition::TargetHealthBelow(percent),
+                ..
+            } => Some(u32::from(*percent)),
             _ => None,
         })
         .unwrap_or(0)
@@ -168,6 +171,10 @@ fn due(arena: &Arena, key: &str) -> bool {
         "unshackle" => holds(me, "thornbind") && heat(me) >= HOT,
         "sun_tithe" | "molten_vigil" => heat(me) >= HOT,
         "anvil_blow" => holds(&arena.fighters()[FOE], "searbrand"),
+        "sundown" => {
+            let foe = &arena.fighters()[FOE];
+            foe.health < foe.max_health() * sundown_below() / 100
+        }
         _ => true,
     }
 }

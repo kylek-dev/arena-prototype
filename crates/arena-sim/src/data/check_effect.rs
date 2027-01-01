@@ -509,14 +509,14 @@ pub(super) fn validate_effect(
         }
         // Its ability is checked by `validate_references`.
         EffectData::TickAura { .. } => harmful(errors, "TickAura"),
-        EffectData::Stance => {
+        EffectData::Stance { .. } => {
             if ability.target_type != TargetType::SelfTarget || ability.area.is_some() {
                 errors.push(format!(
                     "{at}: a `Stance` needs a `Self` ability without an area"
                 ));
             }
-            if ability.passive || ability.channel.is_some() {
-                errors.push(format!("{at}: a `Stance` is put on by a cast"));
+            if ability.channel.is_some() {
+                errors.push(format!("{at}: a `Stance` is put on at once"));
             }
         }
         EffectData::Levels {
@@ -577,15 +577,9 @@ pub(super) fn validate_effect(
                         check_time(*every_ms, true, at, "every_ms", errors);
                         abilities
                     }
-                    LevelGainData::Vented {
-                        within_ms,
-                        abilities,
-                        ..
-                    } => {
-                        check_time(*within_ms, true, at, "within_ms", errors);
+                    LevelGainData::Vented { abilities, .. } | LevelGainData::Used { abilities } => {
                         abilities
                     }
-                    LevelGainData::Used { abilities } => abilities,
                 };
                 if abilities.is_empty() {
                     errors.push(format!("{at}: a `gain` names its `abilities`"));

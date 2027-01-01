@@ -61,10 +61,13 @@ fn the_sunwarden_guide_matches_its_data() {
         })
         .unwrap();
     let below = ability("sundown")
-        .conditions
+        .effects
         .iter()
-        .find_map(|condition| match condition {
-            ConditionData::TargetHealthBelow { percent } => Some(*percent),
+        .find_map(|effect| match effect {
+            EffectData::Conditional {
+                condition: ConditionData::TargetHealthBelow { percent },
+                ..
+            } => Some(*percent),
             _ => None,
         })
         .unwrap();
@@ -101,7 +104,7 @@ fn the_sunwarden_guide_matches_its_data() {
             &guide.burst,
             vec![
                 format!("at {held} Heat for {lasts} seconds"),
-                format!("Sundown below {below}% health"),
+                format!("Sundown hits hardest below {below}% health"),
             ],
         ),
         (

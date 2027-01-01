@@ -213,10 +213,10 @@ fn brand(arena: &mut Arena, target: usize) {
 
 /// Each blow: its plain damage, its damage on a brand, and its Heat.
 const BLOWS: [(&str, u32, u32, u32); 4] = [
-    ("anvil_blow", 1_000, 2_200, 8),
+    ("anvil_blow", 1_000, 2_200, 6),
     ("chainsweep", 1_900, 3_400, 10),
     ("crucible_blow", 3_000, 4_500, 15),
-    ("thrown_hammer", 1_200, 3_600, 8),
+    ("thrown_hammer", 1_200, 3_600, 6),
 ];
 
 #[test]
@@ -348,35 +348,25 @@ fn crucible_blow_opens_its_target_to_the_team() {
     assert_eq!(after, plain);
 }
 
-/// Sundown: only below 30% health, for 30 Heat.
+/// Sundown: 30 Heat for damage at any time, more than twice as much below
+/// 30% health. Without the Heat it says so.
 #[test]
-fn sundown_finishes_an_enemy_below_30_percent() {
-    let mut arena = duel(1);
-    let pool = arena.fighters[1].max_health();
-    set_heat(&mut arena, 40);
-    arena.fighters[1].health = pool * 30 / 100;
-    assert!(rejected(&press(&mut arena, 0, "sundown", 1)).is_some());
-    arena.fighters[1].health -= 1;
-    let events = cast(&mut arena, 0, "sundown", 1);
-    assert_eq!(hits(&events, "sundown"), [(0, 1, raised(5_400, 8))]);
-    assert_eq!(heat(&arena), 10);
-    arena.fighters[1].health = 1_000;
-    set_heat(&mut arena, 29);
-    arena.fighters[0].cooldowns[spell("sundown").index()] = 0;
-    assert!(rejected(&press(&mut arena, 0, "sundown", 1)).is_some());
-}
-
-// ---- Heat ----------------------------------------------------------------
-
-#[test]
-fn every_10_heat_is_2_percent_more_damage() {
-    for (held, percent) in [(0, 0), (9, 0), (10, 2), (59, 10), (80, 16), (100, 20)] {
+fn sundown_spends_heat_and_finishes_below_30_percent() {
+    for (below, damage) in [(0, 2_400), (1, 5_400)] {
         let mut arena = duel(1);
-        let events = cast_at_heat(&mut arena, held, "anvil_blow", 1);
+        set_heat(&mut arena, 40);
+        arena.fighters[1].health = arena.fighters[1].max_health() * 30 / 100 - below;
+        let events = cast(&mut arena, 0, "sundown", 1);
+        assert_eq!(hits(&events, "sundown"), [(0, 1, raised(damage, 8))]);
+        assert_eq!(heat(&arena), 10);
+    }
+    for (key, held) in [("sundown", 29), ("searbrand", 60), ("anvilfall", 49)] {
+        let mut arena = duel(1);
+        set_heat(&mut arena, held);
         assert_eq!(
-            hits(&events, "anvil_blow"),
-            [(0, 1, raised(1_000, percent))],
-            "at {held}"
+            rejected(&press(&mut arena, 0, key, 1)),
+            Some(Rejection::NotEnoughResource),
+            "{key}"
         );
     }
 }
@@ -387,11 +377,11 @@ fn every_10_heat_is_2_percent_more_damage() {
 fn heat_falls_when_the_sunwarden_stops_hitting() {
     let mut arena = duel(1);
     cast_at_heat(&mut arena, 70, "anvil_blow", 1);
-    assert_eq!(heat(&arena), 78);
+    assert_eq!(heat(&arena), 76);
     idle(&mut arena, ticks(5_000) - 2);
-    assert_eq!(heat(&arena), 78);
+    assert_eq!(heat(&arena), 76);
     idle(&mut arena, ticks(3_000));
-    assert!((48..=58).contains(&heat(&arena)), "{}", heat(&arena));
+    assert!((46..=56).contains(&heat(&arena)), "{}", heat(&arena));
     // With only Slagburn left burning it falls too: 10 a second, 1 back.
     let mut arena = duel(1);
     cast_at_heat(&mut arena, 70, "slagburn", 1);
@@ -423,8 +413,8 @@ fn heat_falls_when_the_sunwarden_stops_hitting() {
     assert!(heat(&arena) >= 40 + 4 * (swings - 1));
 }
 
-/// Above 80 the Sunwarden burns for 1% of its health a second, whatever its
-/// damage bonuses, and never to death. At 80 it does not burn.
+/// Above 80 the Sunwarden burns for 1% of its health every 2 seconds,
+/// whatever its damage bonuses, and never to death. At 80 it does not burn.
 #[test]
 fn above_80_heat_it_burns_but_never_dies_of_it() {
     let mut arena = duel(1);
@@ -432,11 +422,11 @@ fn above_80_heat_it_burns_but_never_dies_of_it() {
     set_heat(&mut arena, 80);
     assert!(pulses(&idle(&mut arena, ticks(3_000)), "overheat").is_empty());
     set_heat(&mut arena, 95);
-    let burns = pulses(&idle(&mut arena, ticks(4_000)), "overheat");
-    assert!((3..=4).contains(&burns.len()), "{burns:?}");
+    let burns = pulses(&idle(&mut arena, ticks(4_500)), "overheat");
+    assert!((2..=3).contains(&burns.len()), "{burns:?}");
     assert!(burns.iter().all(|&burn| burn == (0, 0, pool / 100)));
     arena.fighters[0].health = 100;
-    for _ in 0..ticks(1_500) {
+    for _ in 0..ticks(4_500) {
         set_heat(&mut arena, 95);
         idle(&mut arena, 1);
         assert!(arena.fighters[0].health >= 1);
@@ -680,16 +670,16 @@ fn white_heat_is_spent_on_one_of_three() {
 
 // ---- Tempering -------------------------------------------------------------
 
-/// Above 80 and a vent within 5 s: one level, 5% more damage and larger
-/// shields, for good, up to five. Each overheating tempers once.
+/// Heat spent from above 80: one level, 5% more damage and larger shields,
+/// for good, up to five. Spent from below, none.
 #[test]
-fn each_overheating_vented_in_time_tempers_once() {
+fn each_vent_from_above_80_tempers_once() {
     let mut arena = duel(1);
     for level in 1..=6u32 {
         set_heat(&mut arena, 78);
         idle(&mut arena, 1);
         cast(&mut arena, 0, "anvil_blow", 1);
-        assert_eq!(heat(&arena), 86);
+        assert_eq!(heat(&arena), 84);
         cast(&mut arena, 0, "unshackle", 0);
         assert_eq!(tempered(&arena), level.min(5));
         // A second vent of the same overheating adds nothing.
@@ -711,14 +701,14 @@ fn each_overheating_vented_in_time_tempers_once() {
     }
 }
 
-/// Too late, never above 80, or for free: no level. Every vent counts.
+/// Never above 80, or for free: no level. Every way to spend Heat counts.
 #[test]
-fn only_a_real_vent_within_5_seconds_tempers() {
+fn only_heat_spent_from_above_80_tempers() {
     let heated = |arena: &mut Arena| {
         set_heat(arena, 78);
         idle(arena, 1);
         cast(arena, 0, "anvil_blow", 1);
-        assert_eq!(heat(arena), 86);
+        assert_eq!(heat(arena), 84);
     };
     for key in ["sundown", "sun_tithe", "unshackle", "anvilfall"] {
         let mut arena = duel(1);
@@ -730,9 +720,10 @@ fn only_a_real_vent_within_5_seconds_tempers() {
     }
     let mut arena = duel(1);
     heated(&mut arena);
-    idle(&mut arena, ticks(5_000));
+    set_heat(&mut arena, 95);
+    idle(&mut arena, ticks(4_900));
     cast(&mut arena, 0, "unshackle", 0);
-    assert_eq!(tempered(&arena), 0, "too late");
+    assert_eq!(tempered(&arena), 1, "however long it stayed up there");
     let mut arena = duel(1);
     set_heat(&mut arena, 80);
     idle(&mut arena, 2);
@@ -746,7 +737,7 @@ fn only_a_real_vent_within_5_seconds_tempers() {
     assert!(holds(&arena, 0, "white_heat"));
     heated(&mut arena);
     press(&mut arena, 0, "unshackle", 0);
-    assert_eq!(heat(&arena), 86);
+    assert_eq!(heat(&arena), 84);
     assert_eq!(tempered(&arena), 0, "free");
     cast(&mut arena, 0, "unshackle", 0);
     assert_eq!(tempered(&arena), 1, "paid");
@@ -785,10 +776,11 @@ fn sun_tithe_shields_more_from_above_80_and_never_twice() {
         cast_at_heat(&mut arena, 81, "sun_tithe", target);
         assert_eq!(heat(&arena), 41);
         assert_eq!(shield_of(&arena, target, "sun_tithe"), 6_750);
+        // Tempered by that one: 5% more.
         cast_at_heat(&mut arena, 50, "sun_tithe", target);
-        assert_eq!(shield_of(&arena, target, "sun_tithe"), 4_500);
+        assert_eq!(shield_of(&arena, target, "sun_tithe"), 4_725);
         cast(&mut arena, 1, "test_cut", target);
-        assert_eq!(shield_of(&arena, target, "sun_tithe"), 3_500);
+        assert_eq!(shield_of(&arena, target, "sun_tithe"), 3_725);
         idle(&mut arena, ticks(8_000));
         assert!(!holds(&arena, target, "sun_tithe"));
     }

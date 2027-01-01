@@ -12,6 +12,17 @@ exports[`the Necromancer's tooltips > fill every ability of its kit from the dat
     ],
     "text": "Removes roots and carries you 14 m the way you are moving. Nobody can target you on the way. Usable while rooted.",
   },
+  "Boneplate": {
+    "facts": [
+      "Cost: None",
+      "Cast: Passive",
+      "Cooldown: None",
+      "Range: Self",
+      "School: Necromancy",
+      "Dispel: Cannot be dispelled",
+    ],
+    "text": "Each Soul you hold means 3% less damage taken. Coldstare swaps it for more damage dealt.",
+  },
   "Break Free": {
     "facts": [
       "Cost: None",

@@ -5,7 +5,7 @@
 mod tests;
 
 use arena_sim::TICKS_PER_SECOND;
-use arena_sim::arena::{ActiveCastState, Arena, BufferedCast};
+use arena_sim::arena::{ActiveCastState, Arena, BufferedCast, Combatant};
 use bevy::prelude::*;
 
 use crate::combat_log;
@@ -243,6 +243,57 @@ pub(crate) fn write_auras_json(
         json.push('}');
     }
     json.push(']');
+}
+
+/// A fighter's auras, and the stance it is in while the one it can take is
+/// off (`Stance { rest }`, ADR 0231): one of the two always shows.
+pub(crate) fn write_fighter_auras_json(
+    json: &mut String,
+    fighter: &Combatant,
+    actor: usize,
+    tags: &[String],
+) {
+    use std::fmt::Write;
+    write_auras_json(json, &fighter.auras, tags);
+    let Some(rest) = resting_stance(fighter) else {
+        return;
+    };
+    json.pop();
+    if !json.ends_with('[') {
+        json.push(',');
+    }
+    let _ = write!(
+        json,
+        r#"{{"spell":"{}","kind":"modifier","control":null,"debuff":false,"remainingTicks":1,"durationTicks":1,"amount":0,"caster":"#,
+        rest.key()
+    );
+    match tags.get(actor).filter(|tag| !tag.is_empty()) {
+        Some(tag) => {
+            let _ = write!(json, r#""{tag}""#);
+        }
+        None => json.push_str("null"),
+    }
+    json.push_str(r#","dispel":"None","untimed":true}]"#);
+}
+
+/// The ability that names the stance `fighter` rests in, unless it is in
+/// the other one, down, or bears as many auras as the page takes.
+fn resting_stance(fighter: &Combatant) -> Option<arena_sim::spells::SpellId> {
+    use arena_sim::spells::SpellEffect;
+    if fighter.health == 0 || fighter.auras.iter().count() >= arena_sim::auras::MAX_AURAS {
+        return None;
+    }
+    fighter.class_kit().spells.iter().find_map(|&spell| {
+        let rest = spell.spell().leaves().into_iter().find_map(|effect| {
+            if let SpellEffect::Stance { rest } = effect {
+                *rest
+            } else {
+                None
+            }
+        })?;
+        let taken = fighter.auras.iter().any(|aura| aura.spell == spell);
+        (!taken).then_some(rest)
+    })
 }
 
 pub(crate) fn write_buffered_cast_json(json: &mut String, buffered: Option<BufferedCast>) {

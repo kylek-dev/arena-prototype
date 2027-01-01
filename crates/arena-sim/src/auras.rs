@@ -496,7 +496,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Mark {
             amount, percent, ..
         } => AuraEffect::Mark { amount, percent },
-        SpellEffect::Stance => AuraEffect::Stance,
+        SpellEffect::Stance { .. } => AuraEffect::Stance,
         SpellEffect::Levels { .. } => AuraEffect::Levels,
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,

@@ -108,6 +108,16 @@ pub(super) fn validate_references(
                     ));
                 }
             }
+            // What a stance shows while it is off is never cast (ADR 0231).
+            for effect in ability.leaves() {
+                if let EffectData::Stance { rest: Some(id) } = effect
+                    && ability_of(id).is_none_or(|other| !other.passive)
+                {
+                    errors.push(format!(
+                        "{at}: `Stance` rests in `{id}`, which is no passive ability of its class"
+                    ));
+                }
+            }
             // What a consume takes deals damage over time (ADR 0116).
             for effect in ability.leaves() {
                 if let EffectData::ConsumeAura { ability: id, .. } = effect {

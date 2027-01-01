@@ -771,12 +771,10 @@ fn levels_from_data(
                 G::Vented {
                     resource: id,
                     at_least,
-                    within_ms,
                     abilities,
                 } => Gain::Vented {
                     resource: resource(id),
                     at_least: *at_least,
-                    within_ticks: ticks(*within_ms),
                     abilities: spells(abilities),
                 },
                 G::Used { abilities } => Gain::Used {
@@ -1068,7 +1066,9 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::TickAura { ref ability } => SpellEffect::TickAura {
             spell: data.spell_id(ability).expect("validated ability id"),
         },
-        EffectData::Stance => SpellEffect::Stance,
+        EffectData::Stance { ref rest } => SpellEffect::Stance {
+            rest: rest.as_deref().map(SpellId::named),
+        },
         EffectData::Levels {
             duration_ms,
             max,

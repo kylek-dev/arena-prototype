@@ -49,8 +49,8 @@ fn the_necromancer_data_holds_its_kit_file() {
     assert_eq!(names, passives);
     assert_eq!(
         named(true),
-        ["The Dirge", "Restless Soul", "Restless Soul"],
-        "the counter, the proc and its buff"
+        ["Boneplate", "The Dirge", "Restless Soul", "Restless Soul"],
+        "the resting stance, the counter, the proc and its buff"
     );
     assert!(file.units.is_empty(), "no pets");
     assert_eq!(file.auto_attack.weapon, Weapon::None);
@@ -67,7 +67,8 @@ fn the_necromancer_data_holds_its_kit_file() {
     for ability in &file.abilities {
         assert_eq!(
             ability.icon_id.is_some(),
-            !ability.passive,
+            // The resting stance stands among a unit's buffs.
+            !ability.passive || ability.id == "boneplate",
             "{}",
             ability.id
         );

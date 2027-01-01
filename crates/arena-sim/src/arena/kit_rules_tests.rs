@@ -839,27 +839,21 @@ fn at_the_top_a_spell_also_hits_a_second_enemy_that_bears_the_curse() {
 }
 
 #[test]
-fn venting_in_time_tempers_once_for_each_rise() {
+fn each_vent_from_above_the_mark_tempers() {
     let mut arena = arena_of(1);
     let energy = |arena: &mut Arena, value| set(arena, 0, Resource::Energy, value);
-    // No rise, no level: it was never at 81.
+    // Below 81: no level.
     energy(&mut arena, 70);
     cast(&mut arena, 0, "test_vent", 1);
     assert_eq!(points(&arena, 0, "test_temper"), 0);
-    // 75 to 85, then vented in time; venting on gives no more.
+    // From 85 a level, however long it was held; from 60 none.
     energy(&mut arena, 75);
     cast(&mut arena, 0, "test_stoke", 0);
-    idle(&mut arena, 30);
+    idle(&mut arena, ticks(6_000));
     replays(&arena, 200);
     cast(&mut arena, 0, "test_vent", 1);
     assert_eq!(points(&arena, 0, "test_temper"), 1);
     energy(&mut arena, 60);
-    cast(&mut arena, 0, "test_vent", 1);
-    assert_eq!(points(&arena, 0, "test_temper"), 1);
-    // Too late.
-    energy(&mut arena, 75);
-    cast(&mut arena, 0, "test_stoke", 0);
-    idle(&mut arena, ticks(5_000));
     cast(&mut arena, 0, "test_vent", 1);
     assert_eq!(points(&arena, 0, "test_temper"), 1);
     // Blows and shields are 5% stronger a level.

@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "89a009b6e82dc6a7";
+export const DATA_VERSION = "206e337d1a98ee20";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -51,7 +51,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 373],
+    kit: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 374],
     attack: { weapon: true, icon: "two-handed-arc" },
     hands: ["main"],
     passives: [{ id: "spectacle", name: "Spectacle", icon: "spectacle", text: "Interrupting with Pommel Crack, landing Skull Ringer or Fistful of Sand, or moving enemies with Broadside builds 10 Momentum." }],
@@ -86,7 +86,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 373],
+    kit: [19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 374],
     attack: { weapon: true, icon: "paired-blades" },
     hands: ["main", "off"],
     passives: [{ id: "from_the_dark", name: "From the Dark", icon: "from-the-dark", text: "Attacks from the Veil deal 50% more damage and cannot be parried, and Twinfang Cut, Crescent Toss and Dusk Verdict build 40 more Dread. From behind, those three, Quiet Severance, Hollow Rend and Hiltfall build 10 more." }],
@@ -116,19 +116,19 @@ export const CLASSES = [
     customOnly: false,
     healthPool: 30000,
     resources: [
-      { id: "Heat", max: 100, start: 0, auraGains: [{ ability: "slagskin", amount: 3 }], castGains: [{ ability: "anvil_blow", amount: 8 }, { ability: "thrown_hammer", amount: 8 }, { ability: "chainsweep", amount: 10 }, { ability: "crucible_blow", amount: 15 }] },
+      { id: "Heat", max: 100, start: 0, auraGains: [{ ability: "slagskin", amount: 3 }], castGains: [{ ability: "anvil_blow", amount: 6 }, { ability: "thrown_hammer", amount: 6 }, { ability: "chainsweep", amount: 10 }, { ability: "crucible_blow", amount: 15 }] },
     ],
     includes: [],
     includeTags: [],
-    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 373],
+    kit: [41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 374],
     attack: { weapon: true, icon: "forge-hammer" },
     hands: ["main"],
-    passives: [{ id: "heat_passive", name: "Heat", icon: "ember-mend", text: "Every 10 Heat gives you 2% more damage. Above 80 Heat you burn for 1% of your health each second. The burn cannot kill you.", threshold: { resource: "Heat", atLeast: 81, ability: "overheat" } }, { id: "tempering_passive", name: "Tempering", icon: "tempered-hide", text: "Go above 80 Heat, then vent Heat within 5 seconds: you deal 5% more damage and your shields absorb 5% more for the rest of the match, up to 5 times. At 100 Heat you lose 2 of them." }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", text: "Each time Slagburn deals damage, there is a 10% chance you gain White Heat for 8 seconds. You also gain it when an ally within 20 m drops below 35% health, at most once every 20 seconds." }],
+    passives: [{ id: "heat_passive", name: "Heat", icon: "ember-mend", text: "Every 10 Heat gives you 2% more damage. Above 80 Heat you burn for 1% of your health every 2 seconds. The burn cannot kill you.", threshold: { resource: "Heat", atLeast: 81, ability: "overheat" } }, { id: "tempering_passive", name: "Tempering", icon: "tempered-hide", text: "Each time you spend Heat while above 80, you deal 5% more damage and your shields absorb 5% more for the rest of the match, up to 5 times. Sundown, Sun Tithe, Unshackle and Anvilfall spend Heat. At 100 Heat you lose 2 of them." }, { id: "white_heat_passive", name: "White Heat", icon: "white-heat", text: "Each time Slagburn deals damage, there is a 10% chance you gain White Heat for 8 seconds. You also gain it when an ally within 20 m drops below 35% health, at most once every 20 seconds." }],
     guide: {
       role: "Melee protector. Your hammer builds Heat and hits harder the hotter it runs. Vent that Heat to shield and free your team, or to stun and finish an enemy.",
-      resource: "Heat 0–100: swings +4, Anvil Blow and Thrown Hammer +8, Chainsweep +10, Crucible Blow +15, Slagburn +1 a second. Every 10 Heat is 2% more damage. Above 80 you burn. It drops when you stop hitting.",
+      resource: "Heat 0–100: swings +4, Anvil Blow and Thrown Hammer +6, Chainsweep +10, Crucible Blow +15, Slagburn +1 a second. Every 10 Heat is 2% more damage. Above 80 you burn. It drops when you stop hitting.",
       opener: "Slagburn first, then Crucible Blow, Chainsweep and Anvil Blow until you are above 60 Heat. Searbrand leaves a brand. Your next blow sets it off, so pick the one that fits.",
-      burst: "Molten Vigil keeps you at 80 Heat for 12 seconds without burning: brand, set it off with Crucible Blow, and vent freely. Sundown below 30% health.",
+      burst: "Molten Vigil keeps you at 80 Heat for 12 seconds without burning: brand, set it off with Crucible Blow, and vent freely. Sundown hits hardest below 30% health.",
       defensive: "Sun Tithe shields and Unshackle frees you or an ally, and both do more above 80 Heat. Slagskin when they turn on you. Anvilfall stuns for 50 Heat or more.",
       reset: "Renew Slagburn in its last 3 seconds for White Heat. Kited: Long Shadow, a branded Thrown Hammer, and Unshackle against slows.",
       strengths: ["Shields and frees teammates without leaving the fight", "Steady damage and reduced healing on one enemy", "Grows stronger by venting in time"],
@@ -154,7 +154,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 373],
+    kit: [59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 374],
     attack: { spell: "pallid_bolt" },
     hands: ["main"],
     passives: [{ id: "ledger_of_souls", name: "Ledger of Souls", icon: "ledger-of-souls", text: "Each enemy with your Soulwither loses a Soul to you every 8 seconds. Each Soul you hold means 3% less damage taken in Boneplate, or 3% more damage dealt in Coldstare." }, { id: "the_dirge", name: "The Dirge", icon: "funeral-march", text: "Every 12 seconds that your Soulwither stays on someone without a gap, a ghostly voice joins in, up to 5. Each one makes your casts 4% faster. With 5, Pallid Bolt also hits your second cursed enemy. Fears keep their cast time. You lose one when Soulwither runs out or you are interrupted." }, { id: "restless_soul_passive", name: "Restless Soul", icon: "the-hollow-host", text: "Each time Soulwither deals damage, there is a 15% chance that a Soul breaks loose. For 8 seconds, your next Pallid Bolt is instant and deals double damage, or your next Reap or Burden is free. Using one of the three ends it." }],
@@ -189,7 +189,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 373],
+    kit: [81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 374],
     attack: { spell: "bile_needle" },
     hands: ["main"],
     passives: [{ id: "catching_fever", name: "Catching Fever", icon: "catching-fever", text: "Your strains jump to nearby enemies. Each jump builds 5 Toxicity." }, { id: "virulent_load", name: "Virulent Load", icon: "virulent-load", text: "Enemies with both of your strains take 10% more Poison damage from you." }],
@@ -223,7 +223,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 373],
+    kit: [102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 374],
     attack: { spell: "riftcaller_rift_bolt" },
     hands: ["main"],
     passives: [{ id: "restless_space", name: "Restless Space", icon: "restless-space", text: "Each enemy moved by Repulse Seam, Seam Collapse or Misplace builds 8 Flux." }, { id: "brimming_passive", name: "Brimming", icon: "brimming", ability: "brimming", threshold: { resource: "Flux", atLeast: 80, ability: "brimming" } }],
@@ -257,7 +257,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [124, 125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 373],
+    kit: [125, 126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 374],
     attack: { spell: "briarcut" },
     hands: ["main"],
     passives: [{ id: "rootbound_hound", name: "The Rootbound Hound", icon: "the-rootbound-hound", text: "Your hound fights beside you and regrows 25 seconds after it is killed. While it is down, you heal for 10% more." }, { id: "through_the_hound", name: "Through the Hound", icon: "through-the-hound", text: "Seedbloom, Heartwood Mend, Lichen Mantle and Draw Out the Venom also reach allies your hound sees within 15 m of it." }],
@@ -291,7 +291,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 373],
+    kit: [147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162, 163, 164, 165, 166, 167, 168, 169, 170, 374],
     attack: { spell: "vein_hook" },
     hands: ["main"],
     passives: [{ id: "lifeprice", name: "Lifeprice", icon: "lifeprice", text: "You build 1 Blood per 1% of health you pay and 1 per 2% you lose to damage. Exchanged Hearts builds at most 30." }, { id: "bled_thin", name: "Bled Thin", icon: "bled-thin", text: "You heal for 1% more per 4% of health you are missing, up to 20%." }, { id: "arterial_surge_passive", name: "Arterial Surge", icon: "arterial-surge", ability: "arterial_surge" }],
@@ -325,7 +325,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [170, 171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 373],
+    kit: [171, 172, 173, 174, 175, 176, 177, 178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192, 374],
     attack: { spell: "saltlash" },
     hands: ["main"],
     passives: [{ id: "call_and_response", name: "Call and Response", icon: "call-and-response", text: "A spell completed within 3 seconds of one from your other school builds 8 Cadence. Spells off the global cooldown do not count.", beat: { resource: "Cadence", amount: 8, windowMs: 3000 } }],
@@ -360,7 +360,7 @@ export const CLASSES = [
     ],
     includes: [],
     includeTags: [],
-    kit: [192, 193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 373],
+    kit: [193, 194, 195, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207, 208, 209, 210, 211, 212, 213, 374],
     attack: { spell: "pulse" },
     hands: [],
     passives: [{ id: "test_keen_verdict", name: "Keen Verdict", icon: null }],
@@ -397,7 +397,7 @@ export const CLASSES = [
     ],
     includes: ["test"],
     includeTags: ["shared_kit"],
-    kit: [192, 193, 194, 195, 213, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373],
+    kit: [193, 194, 195, 196, 214, 215, 216, 217, 218, 219, 220, 221, 222, 223, 224, 225, 226, 227, 228, 229, 230, 231, 232, 233, 234, 235, 236, 237, 238, 239, 240, 241, 242, 243, 244, 245, 246, 247, 248, 249, 250, 251, 252, 253, 254, 255, 256, 257, 258, 259, 260, 261, 262, 263, 264, 265, 266, 267, 268, 269, 270, 271, 272, 273, 274, 275, 276, 277, 278, 279, 280, 281, 282, 283, 284, 285, 286, 287, 288, 289, 290, 291, 292, 293, 294, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313, 314, 315, 316, 317, 318, 319, 320, 321, 322, 323, 324, 325, 326, 327, 328, 329, 330, 331, 332, 333, 334, 335, 336, 337, 338, 339, 340, 341, 342, 343, 344, 345, 346, 347, 348, 349, 350, 351, 352, 353, 354, 355, 356, 357, 358, 359, 360, 361, 362, 363, 364, 365, 366, 367, 368, 369, 370, 371, 372, 373, 374],
     attack: { weapon: true },
     hands: [],
     passives: [{ id: "test_brimming_passive", name: "Test Brimming", icon: null, threshold: { resource: "Blood", atLeast: 80, ability: "test_brimming" } }, { id: "test_from_the_dark", name: "Test From the Dark", icon: null }, { id: "test_reflexes_passive", name: "Test Reflexes", icon: null }, { id: "test_hoard", name: "Test Hoard", icon: null, threshold: { resource: "Energy", atLeast: 81, ability: "test_scorch" } }, { id: "test_counters", name: "Test Counters", icon: null }],
@@ -1766,9 +1766,9 @@ export const SPELLS = [
     target: "Enemy",
     resource: "Heat",
     cost: 30,
-    tooltip: "Deals {damage} {category} damage to an enemy below {below} health.",
+    tooltip: "Deals {else} {category} damage, or {then} to an enemy below 30% health.",
     castMs: 0,
-    cooldownMs: 15000,
+    cooldownMs: 8000,
     gcd: "Normal",
     gcdMs: null,
     rangeMm: 3000,
@@ -1779,9 +1779,9 @@ export const SPELLS = [
     weapon: false,
     dispel: null,
     usableWhile: [],
-    conditions: [{ type: "TargetHealthBelow", percent: 30 }],
+    conditions: [],
     effects: [
-      { type: "Damage", amount: 5400, categories: ["Radiant"] },
+      { type: "Conditional", condition: { type: "TargetHealthBelow", percent: 30 }, then: [{ type: "Damage", amount: 5400, categories: ["Radiant"] }], else: [{ type: "Damage", amount: 2400, categories: ["Radiant"] }] },
     ],
   },
   {
@@ -1986,7 +1986,7 @@ export const SPELLS = [
     resource: "None",
     cost: 0,
     passive: true,
-    tooltip: "Above 80 Heat you burn for {percent} of your health each second. The burn cannot kill you.",
+    tooltip: "Above 80 Heat you burn for {percent} of your health every 2 seconds. The burn cannot kill you.",
     castMs: 0,
     cooldownMs: 0,
     gcd: "Off",
@@ -2001,7 +2001,7 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "DamageOverTime", amount: 0, durationMs: 1000, tickIntervalMs: 1000, categories: ["Radiant"], nonLethal: true, healthPercent: 1 },
+      { type: "DamageOverTime", amount: 0, durationMs: 2000, tickIntervalMs: 2000, categories: ["Radiant"], nonLethal: true, healthPercent: 1 },
     ],
   },
   {
@@ -2452,7 +2452,7 @@ export const SPELLS = [
     id: "coldstare",
     index: 72,
     name: "Coldstare",
-    icon: "grave-wardens",
+    icon: "gravetide",
     class: "necromancer",
     target: "Self",
     resource: "Souls",
@@ -2473,14 +2473,14 @@ export const SPELLS = [
     usableWhile: [],
     conditions: [],
     effects: [
-      { type: "Stance" },
+      { type: "Stance", rest: "boneplate" },
     ],
   },
   {
     id: "wall_of_flesh",
     index: 73,
     name: "Wall of Flesh",
-    icon: "ossuary-mantle",
+    icon: "stitch-the-vessel",
     class: "necromancer",
     target: "Friendly",
     resource: "None",
@@ -2588,8 +2588,37 @@ export const SPELLS = [
     ],
   },
   {
-    id: "dirge",
+    id: "boneplate",
     index: 77,
+    name: "Boneplate",
+    icon: "ossuary-mantle",
+    class: "necromancer",
+    target: "Self",
+    resource: "None",
+    cost: 0,
+    passive: true,
+    noCancel: true,
+    tooltip: "Each Soul you hold means 3% less damage taken. Coldstare swaps it for more damage dealt.",
+    castMs: 0,
+    cooldownMs: 0,
+    gcd: "Off",
+    gcdMs: null,
+    rangeMm: 0,
+    minRangeMm: 0,
+    groundRadiusMm: null,
+    castWhileMoving: true,
+    school: "Necromancy",
+    weapon: false,
+    dispel: "None",
+    usableWhile: [],
+    conditions: [],
+    effects: [
+      { type: "Stance" },
+    ],
+  },
+  {
+    id: "dirge",
+    index: 78,
     name: "The Dirge",
     icon: "funeral-march",
     class: "necromancer",
@@ -2617,7 +2646,7 @@ export const SPELLS = [
   },
   {
     id: "restless_souls",
-    index: 78,
+    index: 79,
     name: "Restless Soul",
     icon: "the-hollow-host",
     class: "necromancer",
@@ -2645,7 +2674,7 @@ export const SPELLS = [
   },
   {
     id: "restless_soul",
-    index: 79,
+    index: 80,
     name: "Restless Soul",
     icon: "the-hollow-host",
     class: "necromancer",
@@ -2673,7 +2702,7 @@ export const SPELLS = [
   },
   {
     id: "bile_needle",
-    index: 80,
+    index: 81,
     name: "Bile Needle",
     icon: "bile-needle",
     class: "plaguedoctor",
@@ -2701,7 +2730,7 @@ export const SPELLS = [
   },
   {
     id: "toxic_dart",
-    index: 81,
+    index: 82,
     name: "Toxic Dart",
     icon: "toxic-dart",
     class: "plaguedoctor",
@@ -2731,7 +2760,7 @@ export const SPELLS = [
   },
   {
     id: "caustic_rupture",
-    index: 82,
+    index: 83,
     name: "Caustic Rupture",
     icon: "caustic-rupture",
     class: "plaguedoctor",
@@ -2759,7 +2788,7 @@ export const SPELLS = [
   },
   {
     id: "plague_bell",
-    index: 83,
+    index: 84,
     name: "Plague Bell",
     icon: "plague-bell",
     class: "plaguedoctor",
@@ -2789,7 +2818,7 @@ export const SPELLS = [
   },
   {
     id: "fume_flask",
-    index: 84,
+    index: 85,
     name: "Fume Flask",
     icon: "fume-flask",
     class: "plaguedoctor",
@@ -2817,7 +2846,7 @@ export const SPELLS = [
   },
   {
     id: "mercy_dose",
-    index: 85,
+    index: 86,
     name: "Mercy Dose",
     icon: "mercy-dose",
     class: "plaguedoctor",
@@ -2844,7 +2873,7 @@ export const SPELLS = [
   },
   {
     id: "throat_needle",
-    index: 86,
+    index: 87,
     name: "Throat Needle",
     icon: "throat-needle",
     class: "plaguedoctor",
@@ -2871,7 +2900,7 @@ export const SPELLS = [
   },
   {
     id: "rigor_dart",
-    index: 87,
+    index: 88,
     name: "Rigor Dart",
     icon: "rigor-dart",
     class: "plaguedoctor",
@@ -2898,7 +2927,7 @@ export const SPELLS = [
   },
   {
     id: "slumber_phial",
-    index: 88,
+    index: 89,
     name: "Slumber Phial",
     icon: "slumber-phial",
     class: "plaguedoctor",
@@ -2925,7 +2954,7 @@ export const SPELLS = [
   },
   {
     id: "choke_spores",
-    index: 89,
+    index: 90,
     name: "Choke Spores",
     icon: "choke-spores",
     class: "plaguedoctor",
@@ -2953,7 +2982,7 @@ export const SPELLS = [
   },
   {
     id: "numbroot_dart",
-    index: 90,
+    index: 91,
     name: "Numbroot Dart",
     icon: "numbroot-dart",
     class: "plaguedoctor",
@@ -2981,7 +3010,7 @@ export const SPELLS = [
   },
   {
     id: "resin_bloom",
-    index: 91,
+    index: 92,
     name: "Resin Bloom",
     icon: "resin-bloom",
     class: "plaguedoctor",
@@ -3009,7 +3038,7 @@ export const SPELLS = [
   },
   {
     id: "mithridate",
-    index: 92,
+    index: 93,
     name: "Mithridate",
     icon: "mithridate",
     class: "plaguedoctor",
@@ -3038,7 +3067,7 @@ export const SPELLS = [
   },
   {
     id: "waxed_coat",
-    index: 93,
+    index: 94,
     name: "Waxed Coat",
     icon: "waxed-coat",
     class: "plaguedoctor",
@@ -3065,7 +3094,7 @@ export const SPELLS = [
   },
   {
     id: "theriac",
-    index: 94,
+    index: 95,
     name: "Theriac",
     icon: "theriac",
     class: "plaguedoctor",
@@ -3092,7 +3121,7 @@ export const SPELLS = [
   },
   {
     id: "censer_vault",
-    index: 95,
+    index: 96,
     name: "Censer Vault",
     icon: "censer-vault",
     class: "plaguedoctor",
@@ -3120,7 +3149,7 @@ export const SPELLS = [
   },
   {
     id: "quicksilver_tonic",
-    index: 96,
+    index: 97,
     name: "Quicksilver Tonic",
     icon: "quicksilver-tonic",
     class: "plaguedoctor",
@@ -3149,7 +3178,7 @@ export const SPELLS = [
   },
   {
     id: "wasting_ague",
-    index: 97,
+    index: 98,
     name: "Wasting Ague",
     icon: "wasting-ague",
     class: "plaguedoctor",
@@ -3178,7 +3207,7 @@ export const SPELLS = [
   },
   {
     id: "lye_wash",
-    index: 98,
+    index: 99,
     name: "Lye Wash",
     icon: "lye-wash",
     class: "plaguedoctor",
@@ -3206,7 +3235,7 @@ export const SPELLS = [
   },
   {
     id: "purging_salts",
-    index: 99,
+    index: 100,
     name: "Purging Salts",
     icon: "purging-salts",
     class: "plaguedoctor",
@@ -3234,7 +3263,7 @@ export const SPELLS = [
   },
   {
     id: "quarantine_shroud",
-    index: 100,
+    index: 101,
     name: "Quarantine Shroud",
     icon: "quarantine-shroud",
     class: "plaguedoctor",
@@ -3261,7 +3290,7 @@ export const SPELLS = [
   },
   {
     id: "riftcaller_rift_bolt",
-    index: 101,
+    index: 102,
     name: "Rift Bolt",
     icon: "riftcaller-rift-bolt",
     class: "riftcaller",
@@ -3289,7 +3318,7 @@ export const SPELLS = [
   },
   {
     id: "score_the_air",
-    index: 102,
+    index: 103,
     name: "Score the Air",
     icon: "score-the-air",
     class: "riftcaller",
@@ -3317,7 +3346,7 @@ export const SPELLS = [
   },
   {
     id: "sundering_lance",
-    index: 103,
+    index: 104,
     name: "Sundering Lance",
     icon: "sundering-lance",
     class: "riftcaller",
@@ -3345,7 +3374,7 @@ export const SPELLS = [
   },
   {
     id: "seam_collapse",
-    index: 104,
+    index: 105,
     name: "Seam Collapse",
     icon: "seam-collapse",
     class: "riftcaller",
@@ -3375,7 +3404,7 @@ export const SPELLS = [
   },
   {
     id: "seamrend",
-    index: 105,
+    index: 106,
     name: "Seamrend",
     icon: "seamrend",
     class: "riftcaller",
@@ -3404,7 +3433,7 @@ export const SPELLS = [
   },
   {
     id: "ashfall_breach",
-    index: 106,
+    index: 107,
     name: "Ashfall Breach",
     icon: "ashfall-breach",
     class: "riftcaller",
@@ -3432,7 +3461,7 @@ export const SPELLS = [
   },
   {
     id: "fold_shut",
-    index: 107,
+    index: 108,
     name: "Fold Shut",
     icon: "fold-shut",
     class: "riftcaller",
@@ -3460,7 +3489,7 @@ export const SPELLS = [
   },
   {
     id: "unthread",
-    index: 108,
+    index: 109,
     name: "Unthread",
     icon: "unthread",
     class: "riftcaller",
@@ -3487,7 +3516,7 @@ export const SPELLS = [
   },
   {
     id: "pocket_fold",
-    index: 109,
+    index: 110,
     name: "Pocket Fold",
     icon: "pocket-fold",
     class: "riftcaller",
@@ -3514,7 +3543,7 @@ export const SPELLS = [
   },
   {
     id: "elsewhere",
-    index: 110,
+    index: 111,
     name: "Elsewhere",
     icon: "elsewhere",
     class: "riftcaller",
@@ -3541,7 +3570,7 @@ export const SPELLS = [
   },
   {
     id: "soundless_rift",
-    index: 111,
+    index: 112,
     name: "Soundless Rift",
     icon: "soundless-rift",
     class: "riftcaller",
@@ -3568,7 +3597,7 @@ export const SPELLS = [
   },
   {
     id: "stretched_mile",
-    index: 112,
+    index: 113,
     name: "Stretched Mile",
     icon: "stretched-mile",
     class: "riftcaller",
@@ -3595,7 +3624,7 @@ export const SPELLS = [
   },
   {
     id: "repulse_seam",
-    index: 113,
+    index: 114,
     name: "Repulse Seam",
     icon: "repulse-seam",
     class: "riftcaller",
@@ -3624,7 +3653,7 @@ export const SPELLS = [
   },
   {
     id: "misplace",
-    index: 114,
+    index: 115,
     name: "Misplace",
     icon: "misplace",
     class: "riftcaller",
@@ -3653,7 +3682,7 @@ export const SPELLS = [
   },
   {
     id: "interstice",
-    index: 115,
+    index: 116,
     name: "Interstice",
     icon: "interstice",
     class: "riftcaller",
@@ -3681,7 +3710,7 @@ export const SPELLS = [
   },
   {
     id: "warp_mantle",
-    index: 116,
+    index: 117,
     name: "Warp Mantle",
     icon: "warp-mantle",
     class: "riftcaller",
@@ -3708,7 +3737,7 @@ export const SPELLS = [
   },
   {
     id: "reknit",
-    index: 117,
+    index: 118,
     name: "Reknit",
     icon: "reknit",
     class: "riftcaller",
@@ -3736,7 +3765,7 @@ export const SPELLS = [
   },
   {
     id: "stepthrough",
-    index: 118,
+    index: 119,
     name: "Stepthrough",
     icon: "stepthrough",
     class: "riftcaller",
@@ -3765,7 +3794,7 @@ export const SPELLS = [
   },
   {
     id: "frictionless",
-    index: 119,
+    index: 120,
     name: "Frictionless",
     icon: "frictionless",
     class: "riftcaller",
@@ -3794,7 +3823,7 @@ export const SPELLS = [
   },
   {
     id: "pare_away",
-    index: 120,
+    index: 121,
     name: "Pare Away",
     icon: "pare-away",
     class: "riftcaller",
@@ -3821,7 +3850,7 @@ export const SPELLS = [
   },
   {
     id: "crossing_seam",
-    index: 121,
+    index: 122,
     name: "Crossing Seam",
     icon: "crossing-seam",
     class: "riftcaller",
@@ -3849,7 +3878,7 @@ export const SPELLS = [
   },
   {
     id: "bent_haven",
-    index: 122,
+    index: 123,
     name: "Bent Haven",
     icon: "bent-haven",
     class: "riftcaller",
@@ -3877,7 +3906,7 @@ export const SPELLS = [
   },
   {
     id: "brimming",
-    index: 123,
+    index: 124,
     name: "Brimming",
     icon: "brimming",
     class: "riftcaller",
@@ -3906,7 +3935,7 @@ export const SPELLS = [
   },
   {
     id: "seedbloom",
-    index: 124,
+    index: 125,
     name: "Seedbloom",
     icon: "seedbloom",
     class: "wildkeeper",
@@ -3934,7 +3963,7 @@ export const SPELLS = [
   },
   {
     id: "heartwood_mend",
-    index: 125,
+    index: 126,
     name: "Heartwood Mend",
     icon: "heartwood-mend",
     class: "wildkeeper",
@@ -3963,7 +3992,7 @@ export const SPELLS = [
   },
   {
     id: "pack_oath",
-    index: 126,
+    index: 127,
     name: "Pack Oath",
     icon: "pack-oath",
     class: "wildkeeper",
@@ -3992,7 +4021,7 @@ export const SPELLS = [
   },
   {
     id: "lichen_mantle",
-    index: 127,
+    index: 128,
     name: "Lichen Mantle",
     icon: "lichen-mantle",
     class: "wildkeeper",
@@ -4020,7 +4049,7 @@ export const SPELLS = [
   },
   {
     id: "stand_over",
-    index: 128,
+    index: 129,
     name: "Stand Over",
     icon: "stand-over",
     class: "wildkeeper",
@@ -4050,7 +4079,7 @@ export const SPELLS = [
   },
   {
     id: "briarcut",
-    index: 129,
+    index: 130,
     name: "Briarcut",
     icon: "briarcut",
     class: "wildkeeper",
@@ -4078,7 +4107,7 @@ export const SPELLS = [
   },
   {
     id: "gnawing_brambles",
-    index: 130,
+    index: 131,
     name: "Gnawing Brambles",
     icon: "gnawing-brambles",
     class: "wildkeeper",
@@ -4105,7 +4134,7 @@ export const SPELLS = [
   },
   {
     id: "sharp_bark",
-    index: 131,
+    index: 132,
     name: "Sharp Bark",
     icon: "sharp-bark",
     class: "wildkeeper",
@@ -4133,7 +4162,7 @@ export const SPELLS = [
   },
   {
     id: "bowl_over",
-    index: 132,
+    index: 133,
     name: "Bowl Over",
     icon: "bowl-over",
     class: "wildkeeper",
@@ -4163,7 +4192,7 @@ export const SPELLS = [
   },
   {
     id: "drowsing_pollen",
-    index: 133,
+    index: 134,
     name: "Drowsing Pollen",
     icon: "drowsing-pollen",
     class: "wildkeeper",
@@ -4190,7 +4219,7 @@ export const SPELLS = [
   },
   {
     id: "bristling_howl",
-    index: 134,
+    index: 135,
     name: "Bristling Howl",
     icon: "bristling-howl",
     class: "wildkeeper",
@@ -4219,7 +4248,7 @@ export const SPELLS = [
   },
   {
     id: "send_the_hound",
-    index: 135,
+    index: 136,
     name: "Send the Hound",
     icon: "send-the-hound",
     class: "wildkeeper",
@@ -4246,7 +4275,7 @@ export const SPELLS = [
   },
   {
     id: "heaving_roots",
-    index: 136,
+    index: 137,
     name: "Heaving Roots",
     icon: "heaving-roots",
     class: "wildkeeper",
@@ -4275,7 +4304,7 @@ export const SPELLS = [
   },
   {
     id: "sink_to_the_roots",
-    index: 137,
+    index: 138,
     name: "Sink to the Roots",
     icon: "sink-to-the-roots",
     class: "wildkeeper",
@@ -4305,7 +4334,7 @@ export const SPELLS = [
   },
   {
     id: "mossguard",
-    index: 138,
+    index: 139,
     name: "Mossguard",
     icon: "mossguard",
     class: "wildkeeper",
@@ -4332,7 +4361,7 @@ export const SPELLS = [
   },
   {
     id: "sap_draught",
-    index: 139,
+    index: 140,
     name: "Sap Draught",
     icon: "sap-draught",
     class: "wildkeeper",
@@ -4359,7 +4388,7 @@ export const SPELLS = [
   },
   {
     id: "trade_ground",
-    index: 140,
+    index: 141,
     name: "Trade Ground",
     icon: "trade-ground",
     class: "wildkeeper",
@@ -4387,7 +4416,7 @@ export const SPELLS = [
   },
   {
     id: "loping_stride",
-    index: 141,
+    index: 142,
     name: "Loping Stride",
     icon: "loping-stride",
     class: "wildkeeper",
@@ -4417,7 +4446,7 @@ export const SPELLS = [
   },
   {
     id: "gnaw_away",
-    index: 142,
+    index: 143,
     name: "Gnaw Away",
     icon: "gnaw-away",
     class: "wildkeeper",
@@ -4445,7 +4474,7 @@ export const SPELLS = [
   },
   {
     id: "draw_out_the_venom",
-    index: 143,
+    index: 144,
     name: "Draw Out the Venom",
     icon: "draw-out-the-venom",
     class: "wildkeeper",
@@ -4473,7 +4502,7 @@ export const SPELLS = [
   },
   {
     id: "sheltering_canopy",
-    index: 144,
+    index: 145,
     name: "Sheltering Canopy",
     icon: "sheltering-canopy",
     class: "wildkeeper",
@@ -4501,7 +4530,7 @@ export const SPELLS = [
   },
   {
     id: "harry_bite",
-    index: 145,
+    index: 146,
     name: "Harry",
     icon: "the-rootbound-hound",
     class: "wildkeeper",
@@ -4529,7 +4558,7 @@ export const SPELLS = [
   },
   {
     id: "vital_offering",
-    index: 146,
+    index: 147,
     name: "Vital Offering",
     icon: "vital-offering",
     class: "bloodbinder",
@@ -4557,7 +4586,7 @@ export const SPELLS = [
   },
   {
     id: "crimson_font",
-    index: 147,
+    index: 148,
     name: "Crimson Font",
     icon: "crimson-font",
     class: "bloodbinder",
@@ -4586,7 +4615,7 @@ export const SPELLS = [
   },
   {
     id: "red_wellspring",
-    index: 148,
+    index: 149,
     name: "Red Wellspring",
     icon: "red-wellspring",
     class: "bloodbinder",
@@ -4613,7 +4642,7 @@ export const SPELLS = [
   },
   {
     id: "communion_of_blood",
-    index: 149,
+    index: 150,
     name: "Communion of Blood",
     icon: "communion-of-blood",
     class: "bloodbinder",
@@ -4643,7 +4672,7 @@ export const SPELLS = [
   },
   {
     id: "clotting_ward",
-    index: 150,
+    index: 151,
     name: "Clotting Ward",
     icon: "clotting-ward",
     class: "bloodbinder",
@@ -4671,7 +4700,7 @@ export const SPELLS = [
   },
   {
     id: "opened_artery",
-    index: 151,
+    index: 152,
     name: "Opened Artery",
     icon: "opened-artery",
     class: "bloodbinder",
@@ -4700,7 +4729,7 @@ export const SPELLS = [
   },
   {
     id: "vein_hook",
-    index: 152,
+    index: 153,
     name: "Vein Hook",
     icon: "vein-hook",
     class: "bloodbinder",
@@ -4728,7 +4757,7 @@ export const SPELLS = [
   },
   {
     id: "arterial_surge",
-    index: 153,
+    index: 154,
     name: "Arterial Surge",
     icon: "arterial-surge",
     class: "bloodbinder",
@@ -4756,7 +4785,7 @@ export const SPELLS = [
   },
   {
     id: "bursting_vessels",
-    index: 154,
+    index: 155,
     name: "Bursting Vessels",
     icon: "bursting-vessels",
     class: "bloodbinder",
@@ -4784,7 +4813,7 @@ export const SPELLS = [
   },
   {
     id: "curdle",
-    index: 155,
+    index: 156,
     name: "Curdle",
     icon: "curdle",
     class: "bloodbinder",
@@ -4811,7 +4840,7 @@ export const SPELLS = [
   },
   {
     id: "heartseize",
-    index: 156,
+    index: 157,
     name: "Heartseize",
     icon: "heartseize",
     class: "bloodbinder",
@@ -4838,7 +4867,7 @@ export const SPELLS = [
   },
   {
     id: "bloodless_swoon",
-    index: 157,
+    index: 158,
     name: "Bloodless Swoon",
     icon: "bloodless-swoon",
     class: "bloodbinder",
@@ -4865,7 +4894,7 @@ export const SPELLS = [
   },
   {
     id: "vertigo_bloom",
-    index: 158,
+    index: 159,
     name: "Vertigo Bloom",
     icon: "vertigo-bloom",
     class: "bloodbinder",
@@ -4893,7 +4922,7 @@ export const SPELLS = [
   },
   {
     id: "leaden_veins",
-    index: 159,
+    index: 160,
     name: "Leaden Veins",
     icon: "leaden-veins",
     class: "bloodbinder",
@@ -4920,7 +4949,7 @@ export const SPELLS = [
   },
   {
     id: "congealing_pool",
-    index: 160,
+    index: 161,
     name: "Congealing Pool",
     icon: "congealing-pool",
     class: "bloodbinder",
@@ -4948,7 +4977,7 @@ export const SPELLS = [
   },
   {
     id: "ichor_carapace",
-    index: 161,
+    index: 162,
     name: "Blood Tithe",
     icon: "ichor-carapace",
     class: "bloodbinder",
@@ -4975,7 +5004,7 @@ export const SPELLS = [
   },
   {
     id: "coagulant_skin",
-    index: 162,
+    index: 163,
     name: "Coagulant Skin",
     icon: "coagulant-skin",
     class: "bloodbinder",
@@ -5003,7 +5032,7 @@ export const SPELLS = [
   },
   {
     id: "reclaim_the_spilled",
-    index: 163,
+    index: 164,
     name: "Reclaim the Spilled",
     icon: "reclaim-the-spilled",
     class: "bloodbinder",
@@ -5030,7 +5059,7 @@ export const SPELLS = [
   },
   {
     id: "threadwalk",
-    index: 164,
+    index: 165,
     name: "Threadwalk",
     icon: "threadwalk",
     class: "bloodbinder",
@@ -5058,7 +5087,7 @@ export const SPELLS = [
   },
   {
     id: "quickened_pulse",
-    index: 165,
+    index: 166,
     name: "Quickened Pulse",
     icon: "quickened-pulse",
     class: "bloodbinder",
@@ -5088,7 +5117,7 @@ export const SPELLS = [
   },
   {
     id: "thinned_blood",
-    index: 166,
+    index: 167,
     name: "Thinned Blood",
     icon: "thinned-blood",
     class: "bloodbinder",
@@ -5116,7 +5145,7 @@ export const SPELLS = [
   },
   {
     id: "shoulder_the_wound",
-    index: 167,
+    index: 168,
     name: "Shoulder the Wound",
     icon: "shoulder-the-wound",
     class: "bloodbinder",
@@ -5144,7 +5173,7 @@ export const SPELLS = [
   },
   {
     id: "kinbond",
-    index: 168,
+    index: 169,
     name: "Kinbond",
     icon: "kinbond",
     class: "bloodbinder",
@@ -5171,7 +5200,7 @@ export const SPELLS = [
   },
   {
     id: "exchanged_hearts",
-    index: 169,
+    index: 170,
     name: "Exchanged Hearts",
     icon: "exchanged-hearts",
     class: "bloodbinder",
@@ -5199,7 +5228,7 @@ export const SPELLS = [
   },
   {
     id: "lilting_rill",
-    index: 170,
+    index: 171,
     name: "Lilting Rill",
     icon: "lilting-rill",
     class: "tidesinger",
@@ -5227,7 +5256,7 @@ export const SPELLS = [
   },
   {
     id: "mounting_swell",
-    index: 171,
+    index: 172,
     name: "Mounting Swell",
     icon: "mounting-swell",
     class: "tidesinger",
@@ -5254,7 +5283,7 @@ export const SPELLS = [
   },
   {
     id: "brimwater",
-    index: 172,
+    index: 173,
     name: "Brimwater",
     icon: "brimwater",
     class: "tidesinger",
@@ -5282,7 +5311,7 @@ export const SPELLS = [
   },
   {
     id: "floodtide_canticle",
-    index: 173,
+    index: 174,
     name: "Floodtide Canticle",
     icon: "floodtide-canticle",
     class: "tidesinger",
@@ -5311,7 +5340,7 @@ export const SPELLS = [
   },
   {
     id: "breakwater_veil",
-    index: 174,
+    index: 175,
     name: "Breakwater Veil",
     icon: "breakwater-veil",
     class: "tidesinger",
@@ -5338,7 +5367,7 @@ export const SPELLS = [
   },
   {
     id: "drawn_ashore",
-    index: 175,
+    index: 176,
     name: "Drawn Ashore",
     icon: "drawn-ashore",
     class: "tidesinger",
@@ -5366,7 +5395,7 @@ export const SPELLS = [
   },
   {
     id: "saltlash",
-    index: 176,
+    index: 177,
     name: "Saltlash",
     icon: "saltlash",
     class: "tidesinger",
@@ -5394,7 +5423,7 @@ export const SPELLS = [
   },
   {
     id: "drowned_note",
-    index: 177,
+    index: 178,
     name: "Drowned Note",
     icon: "drowned-note",
     class: "tidesinger",
@@ -5421,7 +5450,7 @@ export const SPELLS = [
   },
   {
     id: "sunken_bell",
-    index: 178,
+    index: 179,
     name: "Sunken Bell",
     icon: "sunken-bell",
     class: "tidesinger",
@@ -5448,7 +5477,7 @@ export const SPELLS = [
   },
   {
     id: "shoalsleep_air",
-    index: 179,
+    index: 180,
     name: "Shoalsleep Air",
     icon: "shoalsleep-air",
     class: "tidesinger",
@@ -5476,7 +5505,7 @@ export const SPELLS = [
   },
   {
     id: "saltmouth",
-    index: 180,
+    index: 181,
     name: "Saltmouth",
     icon: "saltmouth",
     class: "tidesinger",
@@ -5503,7 +5532,7 @@ export const SPELLS = [
   },
   {
     id: "dragging_eddy",
-    index: 181,
+    index: 182,
     name: "Dragging Eddy",
     icon: "dragging-eddy",
     class: "tidesinger",
@@ -5531,7 +5560,7 @@ export const SPELLS = [
   },
   {
     id: "spindrift_ring",
-    index: 182,
+    index: 183,
     name: "Spindrift Ring",
     icon: "spindrift-ring",
     class: "tidesinger",
@@ -5559,7 +5588,7 @@ export const SPELLS = [
   },
   {
     id: "rolling_breaker",
-    index: 183,
+    index: 184,
     name: "Rolling Breaker",
     icon: "rolling-breaker",
     class: "tidesinger",
@@ -5588,7 +5617,7 @@ export const SPELLS = [
   },
   {
     id: "sink_beneath",
-    index: 184,
+    index: 185,
     name: "Sink Beneath",
     icon: "sink-beneath",
     class: "tidesinger",
@@ -5617,7 +5646,7 @@ export const SPELLS = [
   },
   {
     id: "nacre_mantle",
-    index: 185,
+    index: 186,
     name: "Nacre Mantle",
     icon: "nacre-mantle",
     class: "tidesinger",
@@ -5644,7 +5673,7 @@ export const SPELLS = [
   },
   {
     id: "freshet",
-    index: 186,
+    index: 187,
     name: "Freshet",
     icon: "freshet",
     class: "tidesinger",
@@ -5671,7 +5700,7 @@ export const SPELLS = [
   },
   {
     id: "wavecrest_glide",
-    index: 187,
+    index: 188,
     name: "Wavecrest Glide",
     icon: "wavecrest-glide",
     class: "tidesinger",
@@ -5698,7 +5727,7 @@ export const SPELLS = [
   },
   {
     id: "flowing_stride",
-    index: 188,
+    index: 189,
     name: "Flowing Stride",
     icon: "flowing-stride",
     class: "tidesinger",
@@ -5727,7 +5756,7 @@ export const SPELLS = [
   },
   {
     id: "clearwater_rinse",
-    index: 189,
+    index: 190,
     name: "Clearwater Rinse",
     icon: "clearwater-rinse",
     class: "tidesinger",
@@ -5754,7 +5783,7 @@ export const SPELLS = [
   },
   {
     id: "clearing_refrain",
-    index: 190,
+    index: 191,
     name: "Clearing Refrain",
     icon: "clearing-refrain",
     class: "tidesinger",
@@ -5782,7 +5811,7 @@ export const SPELLS = [
   },
   {
     id: "hollow_of_the_wave",
-    index: 191,
+    index: 192,
     name: "Hollow of the Wave",
     icon: "hollow-of-the-wave",
     class: "tidesinger",
@@ -5810,7 +5839,7 @@ export const SPELLS = [
   },
   {
     id: "pulse",
-    index: 192,
+    index: 193,
     name: "Pulse",
     icon: "pulse",
     class: "test",
@@ -5838,7 +5867,7 @@ export const SPELLS = [
   },
   {
     id: "rift_bolt",
-    index: 193,
+    index: 194,
     name: "Rift Bolt",
     icon: "rift-bolt",
     class: "test",
@@ -5866,7 +5895,7 @@ export const SPELLS = [
   },
   {
     id: "quell",
-    index: 194,
+    index: 195,
     name: "Quell",
     icon: "quell",
     class: "test",
@@ -5894,7 +5923,7 @@ export const SPELLS = [
   },
   {
     id: "mend",
-    index: 195,
+    index: 196,
     name: "Mend",
     icon: "mend",
     class: "test",
@@ -5922,7 +5951,7 @@ export const SPELLS = [
   },
   {
     id: "haft_strike",
-    index: 196,
+    index: 197,
     name: "Haft Strike",
     icon: null,
     class: "test",
@@ -5949,7 +5978,7 @@ export const SPELLS = [
   },
   {
     id: "blight",
-    index: 197,
+    index: 198,
     name: "Blight",
     icon: "blight",
     class: "test",
@@ -5976,7 +6005,7 @@ export const SPELLS = [
   },
   {
     id: "wellspring",
-    index: 198,
+    index: 199,
     name: "Wellspring",
     icon: null,
     class: "test",
@@ -6003,7 +6032,7 @@ export const SPELLS = [
   },
   {
     id: "clout",
-    index: 199,
+    index: 200,
     name: "Clout",
     icon: "clout",
     class: "test",
@@ -6030,7 +6059,7 @@ export const SPELLS = [
   },
   {
     id: "slumber",
-    index: 200,
+    index: 201,
     name: "Slumber",
     icon: null,
     class: "test",
@@ -6057,7 +6086,7 @@ export const SPELLS = [
   },
   {
     id: "dread",
-    index: 201,
+    index: 202,
     name: "Dread",
     icon: null,
     class: "test",
@@ -6084,7 +6113,7 @@ export const SPELLS = [
   },
   {
     id: "hush",
-    index: 202,
+    index: 203,
     name: "Hush",
     icon: null,
     class: "test",
@@ -6111,7 +6140,7 @@ export const SPELLS = [
   },
   {
     id: "thornbind",
-    index: 203,
+    index: 204,
     name: "Thornbind",
     icon: null,
     class: "test",
@@ -6138,7 +6167,7 @@ export const SPELLS = [
   },
   {
     id: "wrench",
-    index: 204,
+    index: 205,
     name: "Wrench",
     icon: null,
     class: "test",
@@ -6165,7 +6194,7 @@ export const SPELLS = [
   },
   {
     id: "hobble",
-    index: 205,
+    index: 206,
     name: "Hobble",
     icon: null,
     class: "test",
@@ -6192,7 +6221,7 @@ export const SPELLS = [
   },
   {
     id: "quicken",
-    index: 206,
+    index: 207,
     name: "Quicken",
     icon: null,
     class: "test",
@@ -6219,7 +6248,7 @@ export const SPELLS = [
   },
   {
     id: "fervor",
-    index: 207,
+    index: 208,
     name: "Fervor",
     icon: null,
     class: "test",
@@ -6246,7 +6275,7 @@ export const SPELLS = [
   },
   {
     id: "mark_of_ruin",
-    index: 208,
+    index: 209,
     name: "Mark of Ruin",
     icon: null,
     class: "test",
@@ -6273,7 +6302,7 @@ export const SPELLS = [
   },
   {
     id: "bulwark",
-    index: 209,
+    index: 210,
     name: "Bulwark",
     icon: null,
     class: "test",
@@ -6300,7 +6329,7 @@ export const SPELLS = [
   },
   {
     id: "test_verdict",
-    index: 210,
+    index: 211,
     name: "Test Verdict",
     icon: null,
     class: "test",
@@ -6326,7 +6355,7 @@ export const SPELLS = [
   },
   {
     id: "test_mercy",
-    index: 211,
+    index: 212,
     name: "Test Mercy",
     icon: null,
     class: "test",
@@ -6352,7 +6381,7 @@ export const SPELLS = [
   },
   {
     id: "test_tend",
-    index: 212,
+    index: 213,
     name: "Test Tend",
     icon: null,
     class: "test",
@@ -6378,7 +6407,7 @@ export const SPELLS = [
   },
   {
     id: "test_melee_sap",
-    index: 213,
+    index: 214,
     name: "Test Sap",
     icon: null,
     class: "test_melee",
@@ -6404,7 +6433,7 @@ export const SPELLS = [
   },
   {
     id: "test_nova",
-    index: 214,
+    index: 215,
     name: "Test Nova",
     icon: null,
     class: "test_melee",
@@ -6431,7 +6460,7 @@ export const SPELLS = [
   },
   {
     id: "test_burst",
-    index: 215,
+    index: 216,
     name: "Test Burst",
     icon: null,
     class: "test_melee",
@@ -6458,7 +6487,7 @@ export const SPELLS = [
   },
   {
     id: "test_cone",
-    index: 216,
+    index: 217,
     name: "Test Cone",
     icon: null,
     class: "test_melee",
@@ -6485,7 +6514,7 @@ export const SPELLS = [
   },
   {
     id: "test_sweep",
-    index: 217,
+    index: 218,
     name: "Test Sweep",
     icon: null,
     class: "test_melee",
@@ -6512,7 +6541,7 @@ export const SPELLS = [
   },
   {
     id: "test_line",
-    index: 218,
+    index: 219,
     name: "Test Line",
     icon: null,
     class: "test_melee",
@@ -6539,7 +6568,7 @@ export const SPELLS = [
   },
   {
     id: "test_lance",
-    index: 219,
+    index: 220,
     name: "Test Lance",
     icon: null,
     class: "test_melee",
@@ -6566,7 +6595,7 @@ export const SPELLS = [
   },
   {
     id: "test_chain",
-    index: 220,
+    index: 221,
     name: "Test Chain",
     icon: null,
     class: "test_melee",
@@ -6593,7 +6622,7 @@ export const SPELLS = [
   },
   {
     id: "test_brand",
-    index: 221,
+    index: 222,
     name: "Test Brand",
     icon: null,
     class: "test_melee",
@@ -6619,7 +6648,7 @@ export const SPELLS = [
   },
   {
     id: "test_reap",
-    index: 222,
+    index: 223,
     name: "Test Reap",
     icon: null,
     class: "test_melee",
@@ -6646,7 +6675,7 @@ export const SPELLS = [
   },
   {
     id: "test_mend_ring",
-    index: 223,
+    index: 224,
     name: "Test Mend Ring",
     icon: null,
     class: "test_melee",
@@ -6673,7 +6702,7 @@ export const SPELLS = [
   },
   {
     id: "test_tithe",
-    index: 224,
+    index: 225,
     name: "Test Tithe",
     icon: null,
     class: "test_melee",
@@ -6700,7 +6729,7 @@ export const SPELLS = [
   },
   {
     id: "test_succor",
-    index: 225,
+    index: 226,
     name: "Test Succor",
     icon: null,
     class: "test_melee",
@@ -6726,7 +6755,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_blast",
-    index: 226,
+    index: 227,
     name: "Test Ground Blast",
     icon: null,
     class: "test_melee",
@@ -6754,7 +6783,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_mend",
-    index: 227,
+    index: 228,
     name: "Test Ground Mend",
     icon: null,
     class: "test_melee",
@@ -6782,7 +6811,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_snare",
-    index: 228,
+    index: 229,
     name: "Test Ground Snare",
     icon: null,
     class: "test_melee",
@@ -6810,7 +6839,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_flare",
-    index: 229,
+    index: 230,
     name: "Test Ground Flare",
     icon: null,
     class: "test_melee",
@@ -6837,7 +6866,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_mire",
-    index: 230,
+    index: 231,
     name: "Test Ground Mire",
     icon: null,
     class: "test_melee",
@@ -6864,7 +6893,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_font",
-    index: 231,
+    index: 232,
     name: "Test Ground Font",
     icon: null,
     class: "test_melee",
@@ -6891,7 +6920,7 @@ export const SPELLS = [
   },
   {
     id: "test_ground_eddy",
-    index: 232,
+    index: 233,
     name: "Test Ground Eddy",
     icon: null,
     class: "test_melee",
@@ -6918,7 +6947,7 @@ export const SPELLS = [
   },
   {
     id: "test_ward",
-    index: 233,
+    index: 234,
     name: "Test Ward",
     icon: null,
     class: "test_melee",
@@ -6944,7 +6973,7 @@ export const SPELLS = [
   },
   {
     id: "test_clot_ward",
-    index: 234,
+    index: 235,
     name: "Test Clot Ward",
     icon: null,
     class: "test_melee",
@@ -6970,7 +6999,7 @@ export const SPELLS = [
   },
   {
     id: "test_hide",
-    index: 235,
+    index: 236,
     name: "Test Hide",
     icon: null,
     class: "test_melee",
@@ -6997,7 +7026,7 @@ export const SPELLS = [
   },
   {
     id: "test_sear",
-    index: 236,
+    index: 237,
     name: "Test Sear",
     icon: null,
     class: "test_melee",
@@ -7023,7 +7052,7 @@ export const SPELLS = [
   },
   {
     id: "test_reopen",
-    index: 237,
+    index: 238,
     name: "Test Reopen",
     icon: null,
     class: "test_melee",
@@ -7050,7 +7079,7 @@ export const SPELLS = [
   },
   {
     id: "test_bled_thin",
-    index: 238,
+    index: 239,
     name: "Test Bled Thin",
     icon: null,
     class: "test_melee",
@@ -7076,7 +7105,7 @@ export const SPELLS = [
   },
   {
     id: "test_challenge",
-    index: 239,
+    index: 240,
     name: "Test Challenge",
     icon: null,
     class: "test_melee",
@@ -7103,7 +7132,7 @@ export const SPELLS = [
   },
   {
     id: "test_guardbreak",
-    index: 240,
+    index: 241,
     name: "Test Guardbreak",
     icon: null,
     class: "test_melee",
@@ -7131,7 +7160,7 @@ export const SPELLS = [
   },
   {
     id: "test_tithe_ward",
-    index: 241,
+    index: 242,
     name: "Test Tithe Ward",
     icon: null,
     class: "test_melee",
@@ -7157,7 +7186,7 @@ export const SPELLS = [
   },
   {
     id: "test_venom",
-    index: 242,
+    index: 243,
     name: "Test Venom",
     icon: null,
     class: "test_melee",
@@ -7183,7 +7212,7 @@ export const SPELLS = [
   },
   {
     id: "test_cleave",
-    index: 243,
+    index: 244,
     name: "Test Cleave",
     icon: null,
     class: "test_melee",
@@ -7209,7 +7238,7 @@ export const SPELLS = [
   },
   {
     id: "test_bash",
-    index: 244,
+    index: 245,
     name: "Test Bash",
     icon: null,
     class: "test_melee",
@@ -7235,7 +7264,7 @@ export const SPELLS = [
   },
   {
     id: "test_pin",
-    index: 245,
+    index: 246,
     name: "Test Pin",
     icon: null,
     class: "test_melee",
@@ -7262,7 +7291,7 @@ export const SPELLS = [
   },
   {
     id: "test_vanish",
-    index: 246,
+    index: 247,
     name: "Test Vanish",
     icon: null,
     class: "test_melee",
@@ -7289,7 +7318,7 @@ export const SPELLS = [
   },
   {
     id: "test_seal",
-    index: 247,
+    index: 248,
     name: "Test Seal",
     icon: null,
     class: "test_melee",
@@ -7315,7 +7344,7 @@ export const SPELLS = [
   },
   {
     id: "test_interstice",
-    index: 248,
+    index: 249,
     name: "Test Interstice",
     icon: null,
     class: "test_melee",
@@ -7342,7 +7371,7 @@ export const SPELLS = [
   },
   {
     id: "test_antidote",
-    index: 249,
+    index: 250,
     name: "Test Antidote",
     icon: null,
     class: "test_melee",
@@ -7370,7 +7399,7 @@ export const SPELLS = [
   },
   {
     id: "test_unchain",
-    index: 250,
+    index: 251,
     name: "Test Unchain",
     icon: null,
     class: "test_melee",
@@ -7399,7 +7428,7 @@ export const SPELLS = [
   },
   {
     id: "test_guard",
-    index: 251,
+    index: 252,
     name: "Test Guard",
     icon: null,
     class: "test_melee",
@@ -7426,7 +7455,7 @@ export const SPELLS = [
   },
   {
     id: "test_hex",
-    index: 252,
+    index: 253,
     name: "Test Hex",
     icon: null,
     class: "test_melee",
@@ -7452,7 +7481,7 @@ export const SPELLS = [
   },
   {
     id: "test_gash",
-    index: 253,
+    index: 254,
     name: "Test Gash",
     icon: null,
     class: "test_melee",
@@ -7479,7 +7508,7 @@ export const SPELLS = [
   },
   {
     id: "test_renew",
-    index: 254,
+    index: 255,
     name: "Test Renew",
     icon: null,
     class: "test_melee",
@@ -7505,7 +7534,7 @@ export const SPELLS = [
   },
   {
     id: "test_rinse",
-    index: 255,
+    index: 256,
     name: "Test Rinse",
     icon: null,
     class: "test_melee",
@@ -7531,7 +7560,7 @@ export const SPELLS = [
   },
   {
     id: "test_salts",
-    index: 256,
+    index: 257,
     name: "Test Salts",
     icon: null,
     class: "test_melee",
@@ -7558,7 +7587,7 @@ export const SPELLS = [
   },
   {
     id: "test_lye",
-    index: 257,
+    index: 258,
     name: "Test Lye",
     icon: null,
     class: "test_melee",
@@ -7584,7 +7613,7 @@ export const SPELLS = [
   },
   {
     id: "test_pare",
-    index: 258,
+    index: 259,
     name: "Test Pare",
     icon: null,
     class: "test_melee",
@@ -7610,7 +7639,7 @@ export const SPELLS = [
   },
   {
     id: "test_shoulder",
-    index: 259,
+    index: 260,
     name: "Test Shoulder",
     icon: null,
     class: "test_melee",
@@ -7636,7 +7665,7 @@ export const SPELLS = [
   },
   {
     id: "test_shove",
-    index: 260,
+    index: 261,
     name: "Test Shove",
     icon: null,
     class: "test_melee",
@@ -7663,7 +7692,7 @@ export const SPELLS = [
   },
   {
     id: "test_haul",
-    index: 261,
+    index: 262,
     name: "Test Haul",
     icon: null,
     class: "test_melee",
@@ -7690,7 +7719,7 @@ export const SPELLS = [
   },
   {
     id: "test_rescue",
-    index: 262,
+    index: 263,
     name: "Test Rescue",
     icon: null,
     class: "test_melee",
@@ -7716,7 +7745,7 @@ export const SPELLS = [
   },
   {
     id: "test_vortex",
-    index: 263,
+    index: 264,
     name: "Test Vortex",
     icon: null,
     class: "test_melee",
@@ -7743,7 +7772,7 @@ export const SPELLS = [
   },
   {
     id: "test_rush",
-    index: 264,
+    index: 265,
     name: "Test Rush",
     icon: null,
     class: "test_melee",
@@ -7769,7 +7798,7 @@ export const SPELLS = [
   },
   {
     id: "test_vault",
-    index: 265,
+    index: 266,
     name: "Test Vault",
     icon: null,
     class: "test_melee",
@@ -7796,7 +7825,7 @@ export const SPELLS = [
   },
   {
     id: "test_ashen",
-    index: 266,
+    index: 267,
     name: "Test Ashen",
     icon: null,
     class: "test_melee",
@@ -7823,7 +7852,7 @@ export const SPELLS = [
   },
   {
     id: "test_blink",
-    index: 267,
+    index: 268,
     name: "Test Blink",
     icon: null,
     class: "test_melee",
@@ -7850,7 +7879,7 @@ export const SPELLS = [
   },
   {
     id: "test_step",
-    index: 268,
+    index: 269,
     name: "Test Step",
     icon: null,
     class: "test_melee",
@@ -7878,7 +7907,7 @@ export const SPELLS = [
   },
   {
     id: "test_shadestep",
-    index: 269,
+    index: 270,
     name: "Test Shadestep",
     icon: null,
     class: "test_melee",
@@ -7904,7 +7933,7 @@ export const SPELLS = [
   },
   {
     id: "test_misplace",
-    index: 270,
+    index: 271,
     name: "Test Misplace",
     icon: null,
     class: "test_melee",
@@ -7930,7 +7959,7 @@ export const SPELLS = [
   },
   {
     id: "test_crossing",
-    index: 271,
+    index: 272,
     name: "Test Crossing",
     icon: null,
     class: "test_melee",
@@ -7956,7 +7985,7 @@ export const SPELLS = [
   },
   {
     id: "test_hollow",
-    index: 272,
+    index: 273,
     name: "Test Hollow",
     icon: null,
     class: "test_melee",
@@ -7983,7 +8012,7 @@ export const SPELLS = [
   },
   {
     id: "test_chainvault",
-    index: 273,
+    index: 274,
     name: "Test Chainvault",
     icon: null,
     class: "test_melee",
@@ -8009,7 +8038,7 @@ export const SPELLS = [
   },
   {
     id: "test_kick",
-    index: 274,
+    index: 275,
     name: "Test Kick",
     icon: null,
     class: "test_melee",
@@ -8036,7 +8065,7 @@ export const SPELLS = [
   },
   {
     id: "test_command",
-    index: 275,
+    index: 276,
     name: "Test Command",
     icon: null,
     class: "test_melee",
@@ -8062,7 +8091,7 @@ export const SPELLS = [
   },
   {
     id: "test_sever",
-    index: 276,
+    index: 277,
     name: "Test Sever",
     icon: null,
     class: "test_melee",
@@ -8091,7 +8120,7 @@ export const SPELLS = [
   },
   {
     id: "test_feast",
-    index: 277,
+    index: 278,
     name: "Test Feast",
     icon: null,
     class: "test_melee",
@@ -8119,7 +8148,7 @@ export const SPELLS = [
   },
   {
     id: "test_offering",
-    index: 278,
+    index: 279,
     name: "Test Offering",
     icon: null,
     class: "test_melee",
@@ -8148,7 +8177,7 @@ export const SPELLS = [
   },
   {
     id: "test_sink",
-    index: 279,
+    index: 280,
     name: "Test Sink",
     icon: null,
     class: "test_melee",
@@ -8175,7 +8204,7 @@ export const SPELLS = [
   },
   {
     id: "test_brimming",
-    index: 280,
+    index: 281,
     name: "Test Brimming",
     icon: null,
     class: "test_melee",
@@ -8203,7 +8232,7 @@ export const SPELLS = [
   },
   {
     id: "test_crucible",
-    index: 281,
+    index: 282,
     name: "Test Crucible",
     icon: null,
     class: "test_melee",
@@ -8230,7 +8259,7 @@ export const SPELLS = [
   },
   {
     id: "test_raise",
-    index: 282,
+    index: 283,
     name: "Test Raise",
     icon: null,
     class: "test_melee",
@@ -8256,7 +8285,7 @@ export const SPELLS = [
   },
   {
     id: "test_hands",
-    index: 283,
+    index: 284,
     name: "Test Hands",
     icon: null,
     class: "test_melee",
@@ -8283,7 +8312,7 @@ export const SPELLS = [
   },
   {
     id: "test_unleash",
-    index: 284,
+    index: 285,
     name: "Test Unleash",
     icon: null,
     class: "test_melee",
@@ -8310,7 +8339,7 @@ export const SPELLS = [
   },
   {
     id: "test_wardens",
-    index: 285,
+    index: 286,
     name: "Test Wardens",
     icon: null,
     class: "test_melee",
@@ -8337,7 +8366,7 @@ export const SPELLS = [
   },
   {
     id: "test_ossuary",
-    index: 286,
+    index: 287,
     name: "Test Ossuary",
     icon: null,
     class: "test_melee",
@@ -8364,7 +8393,7 @@ export const SPELLS = [
   },
   {
     id: "test_clutch",
-    index: 287,
+    index: 288,
     name: "Test Clutch",
     icon: null,
     class: "test_melee",
@@ -8390,7 +8419,7 @@ export const SPELLS = [
   },
   {
     id: "test_call_hound",
-    index: 288,
+    index: 289,
     name: "Test Call Hound",
     icon: null,
     class: "test_melee",
@@ -8416,7 +8445,7 @@ export const SPELLS = [
   },
   {
     id: "test_send",
-    index: 289,
+    index: 290,
     name: "Test Send",
     icon: null,
     class: "test_melee",
@@ -8442,7 +8471,7 @@ export const SPELLS = [
   },
   {
     id: "test_relay_mend",
-    index: 290,
+    index: 291,
     name: "Test Relay Mend",
     icon: null,
     class: "test_melee",
@@ -8469,7 +8498,7 @@ export const SPELLS = [
   },
   {
     id: "test_bowl",
-    index: 291,
+    index: 292,
     name: "Test Bowl",
     icon: null,
     class: "test_melee",
@@ -8498,7 +8527,7 @@ export const SPELLS = [
   },
   {
     id: "test_oath",
-    index: 292,
+    index: 293,
     name: "Test Oath",
     icon: null,
     class: "test_melee",
@@ -8526,7 +8555,7 @@ export const SPELLS = [
   },
   {
     id: "test_trade",
-    index: 293,
+    index: 294,
     name: "Test Trade",
     icon: null,
     class: "test_melee",
@@ -8553,7 +8582,7 @@ export const SPELLS = [
   },
   {
     id: "test_rise",
-    index: 294,
+    index: 295,
     name: "Test Rise",
     icon: null,
     class: "test_melee",
@@ -8580,7 +8609,7 @@ export const SPELLS = [
   },
   {
     id: "test_gnaw",
-    index: 295,
+    index: 296,
     name: "Test Gnaw",
     icon: null,
     class: "test_melee",
@@ -8607,7 +8636,7 @@ export const SPELLS = [
   },
   {
     id: "test_umbral",
-    index: 296,
+    index: 297,
     name: "Test Umbral",
     icon: null,
     class: "test_melee",
@@ -8633,7 +8662,7 @@ export const SPELLS = [
   },
   {
     id: "test_bloom",
-    index: 297,
+    index: 298,
     name: "Test Bloom",
     icon: null,
     class: "test_melee",
@@ -8660,7 +8689,7 @@ export const SPELLS = [
   },
   {
     id: "test_veil",
-    index: 298,
+    index: 299,
     name: "Test Veil",
     icon: null,
     class: "test_melee",
@@ -8687,7 +8716,7 @@ export const SPELLS = [
   },
   {
     id: "test_shroud",
-    index: 299,
+    index: 300,
     name: "Test Shroud",
     icon: null,
     class: "test_melee",
@@ -8715,7 +8744,7 @@ export const SPELLS = [
   },
   {
     id: "test_ambush",
-    index: 300,
+    index: 301,
     name: "Test Ambush",
     icon: null,
     class: "test_melee",
@@ -8741,7 +8770,7 @@ export const SPELLS = [
   },
   {
     id: "test_dusk",
-    index: 301,
+    index: 302,
     name: "Test Dusk",
     icon: null,
     class: "test_melee",
@@ -8767,7 +8796,7 @@ export const SPELLS = [
   },
   {
     id: "test_kinbond",
-    index: 302,
+    index: 303,
     name: "Test Kinbond",
     icon: null,
     class: "test_melee",
@@ -8793,7 +8822,7 @@ export const SPELLS = [
   },
   {
     id: "test_communion",
-    index: 303,
+    index: 304,
     name: "Test Communion",
     icon: null,
     class: "test_melee",
@@ -8820,7 +8849,7 @@ export const SPELLS = [
   },
   {
     id: "test_shade_pact",
-    index: 304,
+    index: 305,
     name: "Test Shade Pact",
     icon: null,
     class: "test_melee",
@@ -8846,7 +8875,7 @@ export const SPELLS = [
   },
   {
     id: "test_stand_over",
-    index: 305,
+    index: 306,
     name: "Test Stand Over",
     icon: null,
     class: "test_melee",
@@ -8872,7 +8901,7 @@ export const SPELLS = [
   },
   {
     id: "test_hearts",
-    index: 306,
+    index: 307,
     name: "Test Hearts",
     icon: null,
     class: "test_melee",
@@ -8898,7 +8927,7 @@ export const SPELLS = [
   },
   {
     id: "test_vein_hook",
-    index: 307,
+    index: 308,
     name: "Test Vein Hook",
     icon: null,
     class: "test_melee",
@@ -8924,7 +8953,7 @@ export const SPELLS = [
   },
   {
     id: "test_threadwalk",
-    index: 308,
+    index: 309,
     name: "Test Threadwalk",
     icon: null,
     class: "test_melee",
@@ -8950,7 +8979,7 @@ export const SPELLS = [
   },
   {
     id: "test_retort",
-    index: 309,
+    index: 310,
     name: "Test Retort",
     icon: null,
     class: "test_melee",
@@ -8978,7 +9007,7 @@ export const SPELLS = [
   },
   {
     id: "test_drill",
-    index: 310,
+    index: 311,
     name: "Test Drill",
     icon: null,
     class: "test_melee",
@@ -9005,7 +9034,7 @@ export const SPELLS = [
   },
   {
     id: "test_quarantine",
-    index: 311,
+    index: 312,
     name: "Test Quarantine",
     icon: null,
     class: "test_melee",
@@ -9031,7 +9060,7 @@ export const SPELLS = [
   },
   {
     id: "test_rally",
-    index: 312,
+    index: 313,
     name: "Test Rally",
     icon: null,
     class: "test_melee",
@@ -9059,7 +9088,7 @@ export const SPELLS = [
   },
   {
     id: "test_bell",
-    index: 313,
+    index: 314,
     name: "Test Bell",
     icon: null,
     class: "test_melee",
@@ -9085,7 +9114,7 @@ export const SPELLS = [
   },
   {
     id: "test_quickdraw",
-    index: 314,
+    index: 315,
     name: "Test Quickdraw",
     icon: null,
     class: "test_melee",
@@ -9113,7 +9142,7 @@ export const SPELLS = [
   },
   {
     id: "test_lunge",
-    index: 315,
+    index: 316,
     name: "Test Lunge",
     icon: null,
     class: "test_melee",
@@ -9143,7 +9172,7 @@ export const SPELLS = [
   },
   {
     id: "test_reflexes",
-    index: 316,
+    index: 317,
     name: "Test Reflexes",
     icon: null,
     class: "test_melee",
@@ -9173,7 +9202,7 @@ export const SPELLS = [
   },
   {
     id: "test_millwheel",
-    index: 317,
+    index: 318,
     name: "Test Millwheel",
     icon: null,
     class: "test_melee",
@@ -9201,7 +9230,7 @@ export const SPELLS = [
   },
   {
     id: "test_floodtide",
-    index: 318,
+    index: 319,
     name: "Test Floodtide",
     icon: null,
     class: "test_melee",
@@ -9229,7 +9258,7 @@ export const SPELLS = [
   },
   {
     id: "test_wake",
-    index: 319,
+    index: 320,
     name: "Test Wake",
     icon: null,
     class: "test_melee",
@@ -9257,7 +9286,7 @@ export const SPELLS = [
   },
   {
     id: "test_draught",
-    index: 320,
+    index: 321,
     name: "Test Draught",
     icon: null,
     class: "test_melee",
@@ -9283,7 +9312,7 @@ export const SPELLS = [
   },
   {
     id: "test_fever",
-    index: 321,
+    index: 322,
     name: "Test Fever",
     icon: null,
     class: "test_melee",
@@ -9311,7 +9340,7 @@ export const SPELLS = [
   },
   {
     id: "test_rupture",
-    index: 322,
+    index: 323,
     name: "Test Rupture",
     icon: null,
     class: "test_melee",
@@ -9338,7 +9367,7 @@ export const SPELLS = [
   },
   {
     id: "test_toll",
-    index: 323,
+    index: 324,
     name: "Test Toll",
     icon: null,
     class: "test_melee",
@@ -9364,7 +9393,7 @@ export const SPELLS = [
   },
   {
     id: "test_score",
-    index: 324,
+    index: 325,
     name: "Test Score",
     icon: null,
     class: "test_melee",
@@ -9391,7 +9420,7 @@ export const SPELLS = [
   },
   {
     id: "test_collapse",
-    index: 325,
+    index: 326,
     name: "Test Collapse",
     icon: null,
     class: "test_melee",
@@ -9420,7 +9449,7 @@ export const SPELLS = [
   },
   {
     id: "test_rift",
-    index: 326,
+    index: 327,
     name: "Test Rift",
     icon: null,
     class: "test_melee",
@@ -9448,7 +9477,7 @@ export const SPELLS = [
   },
   {
     id: "test_rend",
-    index: 327,
+    index: 328,
     name: "Test Rend",
     icon: null,
     class: "test_melee",
@@ -9474,7 +9503,7 @@ export const SPELLS = [
   },
   {
     id: "test_hold",
-    index: 328,
+    index: 329,
     name: "Test Hold",
     icon: null,
     class: "test_melee",
@@ -9500,7 +9529,7 @@ export const SPELLS = [
   },
   {
     id: "test_startle",
-    index: 329,
+    index: 330,
     name: "Test Startle",
     icon: null,
     class: "test_melee",
@@ -9526,7 +9555,7 @@ export const SPELLS = [
   },
   {
     id: "test_swoon",
-    index: 330,
+    index: 331,
     name: "Test Swoon",
     icon: null,
     class: "test_melee",
@@ -9552,7 +9581,7 @@ export const SPELLS = [
   },
   {
     id: "test_howl",
-    index: 331,
+    index: 332,
     name: "Test Howl",
     icon: null,
     class: "test_melee",
@@ -9580,7 +9609,7 @@ export const SPELLS = [
   },
   {
     id: "test_flask",
-    index: 332,
+    index: 333,
     name: "Test Flask",
     icon: null,
     class: "test_melee",
@@ -9607,7 +9636,7 @@ export const SPELLS = [
   },
   {
     id: "test_iron_ward",
-    index: 333,
+    index: 334,
     name: "Test Iron Ward",
     icon: null,
     class: "test_melee",
@@ -9633,7 +9662,7 @@ export const SPELLS = [
   },
   {
     id: "test_shatter",
-    index: 334,
+    index: 335,
     name: "Test Shatter",
     icon: null,
     class: "test_melee",
@@ -9661,7 +9690,7 @@ export const SPELLS = [
   },
   {
     id: "test_wound",
-    index: 335,
+    index: 336,
     name: "Test Wound",
     icon: null,
     class: "test_melee",
@@ -9688,7 +9717,7 @@ export const SPELLS = [
   },
   {
     id: "test_reel",
-    index: 336,
+    index: 337,
     name: "Test Reel",
     icon: null,
     class: "test_melee",
@@ -9715,7 +9744,7 @@ export const SPELLS = [
   },
   {
     id: "test_shadow_ward",
-    index: 337,
+    index: 338,
     name: "Test Shadow Ward",
     icon: null,
     class: "test_melee",
@@ -9741,7 +9770,7 @@ export const SPELLS = [
   },
   {
     id: "test_strike",
-    index: 338,
+    index: 339,
     name: "Test Strike",
     icon: null,
     class: "test_melee",
@@ -9767,7 +9796,7 @@ export const SPELLS = [
   },
   {
     id: "test_wither",
-    index: 339,
+    index: 340,
     name: "Test Wither",
     icon: null,
     class: "test_melee",
@@ -9794,7 +9823,7 @@ export const SPELLS = [
   },
   {
     id: "test_kindled",
-    index: 340,
+    index: 341,
     name: "Test Kindled",
     icon: null,
     class: "test_melee",
@@ -9821,7 +9850,7 @@ export const SPELLS = [
   },
   {
     id: "test_omens",
-    index: 341,
+    index: 342,
     name: "Test Omens",
     icon: null,
     class: "test_melee",
@@ -9847,7 +9876,7 @@ export const SPELLS = [
   },
   {
     id: "test_omen_gift",
-    index: 342,
+    index: 343,
     name: "Test Omen Gift",
     icon: null,
     class: "test_melee",
@@ -9873,7 +9902,7 @@ export const SPELLS = [
   },
   {
     id: "test_omen",
-    index: 343,
+    index: 344,
     name: "Test Omen",
     icon: null,
     class: "test_melee",
@@ -9900,7 +9929,7 @@ export const SPELLS = [
   },
   {
     id: "test_omen_bolt",
-    index: 344,
+    index: 345,
     name: "Test Omen Bolt",
     icon: null,
     class: "test_melee",
@@ -9926,7 +9955,7 @@ export const SPELLS = [
   },
   {
     id: "test_omen_brand",
-    index: 345,
+    index: 346,
     name: "Test Omen Brand",
     icon: null,
     class: "test_melee",
@@ -9952,7 +9981,7 @@ export const SPELLS = [
   },
   {
     id: "test_omen_tithe",
-    index: 346,
+    index: 347,
     name: "Test Omen Tithe",
     icon: null,
     class: "test_melee",
@@ -9978,7 +10007,7 @@ export const SPELLS = [
   },
   {
     id: "test_scald",
-    index: 347,
+    index: 348,
     name: "Test Scald",
     icon: null,
     class: "test_melee",
@@ -10005,7 +10034,7 @@ export const SPELLS = [
   },
   {
     id: "test_scald_blow",
-    index: 348,
+    index: 349,
     name: "Test Scald Blow",
     icon: null,
     class: "test_melee",
@@ -10031,7 +10060,7 @@ export const SPELLS = [
   },
   {
     id: "test_scald_sweep",
-    index: 349,
+    index: 350,
     name: "Test Scald Sweep",
     icon: null,
     class: "test_melee",
@@ -10058,7 +10087,7 @@ export const SPELLS = [
   },
   {
     id: "test_knell",
-    index: 350,
+    index: 351,
     name: "Test Knell",
     icon: null,
     class: "test_melee",
@@ -10084,7 +10113,7 @@ export const SPELLS = [
   },
   {
     id: "test_coldeye",
-    index: 351,
+    index: 352,
     name: "Test Coldeye",
     icon: null,
     class: "test_melee",
@@ -10111,7 +10140,7 @@ export const SPELLS = [
   },
   {
     id: "test_boneward",
-    index: 352,
+    index: 353,
     name: "Test Boneward",
     icon: null,
     class: "test_melee",
@@ -10138,7 +10167,7 @@ export const SPELLS = [
   },
   {
     id: "test_scorch",
-    index: 353,
+    index: 354,
     name: "Test Scorch",
     icon: null,
     class: "test_melee",
@@ -10165,7 +10194,7 @@ export const SPELLS = [
   },
   {
     id: "test_vigil",
-    index: 354,
+    index: 355,
     name: "Test Vigil",
     icon: null,
     class: "test_melee",
@@ -10191,7 +10220,7 @@ export const SPELLS = [
   },
   {
     id: "test_vent",
-    index: 355,
+    index: 356,
     name: "Test Vent",
     icon: null,
     class: "test_melee",
@@ -10217,7 +10246,7 @@ export const SPELLS = [
   },
   {
     id: "test_rot",
-    index: 356,
+    index: 357,
     name: "Test Rot",
     icon: null,
     class: "test_melee",
@@ -10243,7 +10272,7 @@ export const SPELLS = [
   },
   {
     id: "test_spike",
-    index: 357,
+    index: 358,
     name: "Test Spike",
     icon: null,
     class: "test_melee",
@@ -10269,7 +10298,7 @@ export const SPELLS = [
   },
   {
     id: "test_shard",
-    index: 358,
+    index: 359,
     name: "Test Shard",
     icon: null,
     class: "test_melee",
@@ -10296,7 +10325,7 @@ export const SPELLS = [
   },
   {
     id: "test_dread",
-    index: 359,
+    index: 360,
     name: "Test Dread",
     icon: null,
     class: "test_melee",
@@ -10322,7 +10351,7 @@ export const SPELLS = [
   },
   {
     id: "test_dirge",
-    index: 360,
+    index: 361,
     name: "Test Dirge",
     icon: null,
     class: "test_melee",
@@ -10349,7 +10378,7 @@ export const SPELLS = [
   },
   {
     id: "test_temper",
-    index: 361,
+    index: 362,
     name: "Test Temper",
     icon: null,
     class: "test_melee",
@@ -10376,7 +10405,7 @@ export const SPELLS = [
   },
   {
     id: "test_gloam",
-    index: 362,
+    index: 363,
     name: "Test Gloam",
     icon: null,
     class: "test_melee",
@@ -10403,7 +10432,7 @@ export const SPELLS = [
   },
   {
     id: "test_pallor",
-    index: 363,
+    index: 364,
     name: "Test Pallor",
     icon: null,
     class: "test_melee",
@@ -10429,7 +10458,7 @@ export const SPELLS = [
   },
   {
     id: "test_cut",
-    index: 364,
+    index: 365,
     name: "Test Cut",
     icon: null,
     class: "test_melee",
@@ -10455,7 +10484,7 @@ export const SPELLS = [
   },
   {
     id: "test_stoke",
-    index: 365,
+    index: 366,
     name: "Test Stoke",
     icon: null,
     class: "test_melee",
@@ -10481,7 +10510,7 @@ export const SPELLS = [
   },
   {
     id: "test_scute",
-    index: 366,
+    index: 367,
     name: "Test Scute",
     icon: null,
     class: "test_melee",
@@ -10507,7 +10536,7 @@ export const SPELLS = [
   },
   {
     id: "test_lookout",
-    index: 367,
+    index: 368,
     name: "Test Lookout",
     icon: null,
     class: "test_melee",
@@ -10534,7 +10563,7 @@ export const SPELLS = [
   },
   {
     id: "test_tether",
-    index: 368,
+    index: 369,
     name: "Test Tether",
     icon: null,
     class: "test_melee",
@@ -10560,7 +10589,7 @@ export const SPELLS = [
   },
   {
     id: "test_maw",
-    index: 369,
+    index: 370,
     name: "Test Maw",
     icon: null,
     class: "test_melee",
@@ -10587,7 +10616,7 @@ export const SPELLS = [
   },
   {
     id: "test_pike",
-    index: 370,
+    index: 371,
     name: "Test Pike",
     icon: null,
     class: "test_melee",
@@ -10615,7 +10644,7 @@ export const SPELLS = [
   },
   {
     id: "test_mire",
-    index: 371,
+    index: 372,
     name: "Test Mire",
     icon: null,
     class: "test_melee",
@@ -10642,7 +10671,7 @@ export const SPELLS = [
   },
   {
     id: "test_wall",
-    index: 372,
+    index: 373,
     name: "Test Wall",
     icon: null,
     class: "test_melee",
@@ -10669,7 +10698,7 @@ export const SPELLS = [
   },
   {
     id: "break_free",
-    index: 373,
+    index: 374,
     name: "Break Free",
     icon: "break-free",
     class: null,

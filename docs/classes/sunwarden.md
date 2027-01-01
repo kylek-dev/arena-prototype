@@ -6,7 +6,7 @@ approved ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)):
 are borrowed for now (see [Status](#status)).
 **Resource:** Heat, 0–100, starts each round at 0. Every blow that lands adds
 some, and it drops when the Sunwarden stops hitting. Every 10 Heat is 2% more
-damage. Above 80 the Sunwarden burns for 1% of its health a second.
+damage. Above 80 the Sunwarden burns for 1% of its health every 2 seconds.
 **Auto attacks:** two-handed forge hammer: every 3 s for 900 Physical damage
 and 4 Heat.
 **Range:** melee reach with the hammer (3 m, combat.toml's
@@ -117,7 +117,7 @@ tune there, not here.
 ### Anvil Blow
 - **Category:** Filler / Builder
 - **Cast:** instant · **Cooldown:** none · **GCD:** normal
-- **Cost:** adds 8 Heat
+- **Cost:** adds 6 Heat
 - **Range / target:** melee reach, Enemy
 - **Effects:** 1,000 Physical damage, or 2,200 on the brand.
 - **Dispel:** None (a weapon blow).
@@ -167,7 +167,7 @@ tune there, not here.
 ### Thrown Hammer
 - **Category:** Ranged Builder
 - **Cast:** instant · **Cooldown:** 6 s · **GCD:** normal
-- **Cost:** adds 8 Heat
+- **Cost:** adds 6 Heat
 - **Range / target:** 20 m, Enemy
 - **Effects:** 1,200 Physical damage, or 3,600 on the brand.
 - **Dispel:** None (a weapon blow).
@@ -175,13 +175,14 @@ tune there, not here.
 - **Icon brief:** (wanted) a spinning forge hammer trailing embers; Kiln Flash's until then.
 
 ### Sundown
-- **Category:** Execute / Finisher
-- **Cast:** instant · **Cooldown:** 15 s · **GCD:** normal
+- **Category:** Vent / Finisher
+- **Cast:** instant · **Cooldown:** 8 s · **GCD:** normal
 - **Cost:** vents 30 Heat
-- **Range / target:** melee reach, Enemy below 30% health
-- **Effects:** 5,400 Radiant damage.
+- **Range / target:** melee reach, Enemy
+- **Effects:** 2,400 Radiant damage, or 5,400 below 30% health.
 - **Dispel:** None (nothing lasts).
-- **Use:** finish, or keep the Heat for Sun Tithe: rarely both.
+- **Use:** the everyday way to spend Heat above 80, and the finish; or keep
+  the Heat for Sun Tithe.
 - **Icon brief:** a hammer silhouette against a sun half sunk below a dark horizon.
 
 ### Long Shadow
@@ -263,13 +264,14 @@ tune there, not here.
 ### Heat
 - **Category:** passive (resource)
 - **Effects:** every 10 Heat is 2% more damage. Above 80 the Sunwarden burns
-  for 1% of its health a second. The burn never takes the last point of
+  for 1% of its health every 2 seconds. The burn never takes the last point of
   health, and no bonus of its own raises it.
 
 ### Tempering
 - **Category:** passive (counter for the match)
-- **Effects:** go above 80 Heat and vent within 5 s: blows and shields 5%
-  stronger, up to five times. Each time above 80 tempers once. A spell that
+- **Effects:** each time Heat is spent from above 80 (Sundown, Sun Tithe,
+  Unshackle, Anvilfall), blows and shields grow 5% stronger, up to five
+  times. A spell that
   White Heat makes free vents nothing. Reaching 100 Heat takes two levels.
 
 ### White Heat

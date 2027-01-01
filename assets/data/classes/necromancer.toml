@@ -401,11 +401,12 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOve
 
 # Boneplate is the stance without this buff, Coldstare the one with it; the
 # numbers are Ledger of Souls'. A swap costs a Soul either way, so the buff
-# cannot be canceled for free.
+# cannot be canceled for free. `boneplate` (below) is only what is shown
+# while Coldstare is off: one of the two icons is always there.
 [[abilities]]
 id = "coldstare"
 name = "Coldstare"
-icon_id = "grave-wardens"
+icon_id = "gravetide"
 vfx_id = "grave-wardens"
 tooltip = "Swaps between Boneplate and Coldstare. In Boneplate, each Soul you hold means 3% less damage taken. In Coldstare, each Soul you hold means 3% more damage dealt."
 target_type = "Self"
@@ -419,12 +420,12 @@ cast_while_moving = true
 school = "Necromancy"
 dispel = "None"
 no_cancel = true
-effects = [{ type = "Stance" }]
+effects = [{ type = "Stance", rest = "boneplate" }]
 
 [[abilities]]
 id = "wall_of_flesh"
 name = "Wall of Flesh"
-icon_id = "ossuary-mantle"
+icon_id = "stitch-the-vessel"
 vfx_id = "ossuary-mantle"
 tooltip = "Absorbs {absorb} damage on you or an ally for {duration}."
 target_type = "Friendly"
@@ -520,6 +521,26 @@ effects = [
 ]
 
 # ---- Passive abilities --------------------------------------------------
+
+# What shows while Coldstare is off; it does nothing itself.
+[[abilities]]
+id = "boneplate"
+name = "Boneplate"
+icon_id = "ossuary-mantle"
+tooltip = "Each Soul you hold means 3% less damage taken. Coldstare swaps it for more damage dealt."
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Necromancy"
+passive = true
+dispel = "None"
+no_cancel = true
+effects = [{ type = "Stance" }]
 
 # The Dirge's counter: a voice for every 12 s some enemy always bears
 # Soulwither.

@@ -38,12 +38,10 @@ pub enum Gain {
         every_ticks: u32,
     },
     /// A level for completing one of `abilities`, which must take some of
-    /// `resource`, within `within_ticks` of it rising to `at_least`, once
-    /// for each rise.
+    /// `resource` while the fighter holds `at_least` of it or more.
     Vented {
         resource: Resource,
         at_least: u32,
-        within_ticks: u32,
         abilities: Vec<SpellId>,
     },
     /// A point for each completed cast of one of `abilities`.

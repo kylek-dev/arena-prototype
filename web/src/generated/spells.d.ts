@@ -79,6 +79,7 @@ export type SpellKey =
   | "ossuary"
   | "sealed_phylactery"
   | "ashen_flight"
+  | "boneplate"
   | "dirge"
   | "restless_souls"
   | "restless_soul"
@@ -703,7 +704,7 @@ export type SpellEffectData = (
   /* One pulse of the caster's damage over time at once (ADR 0231). */
   | { readonly type: "TickAura"; readonly ability: SpellKey }
   /* A stance: on until cast again (ADR 0231). */
-  | { readonly type: "Stance" }
+  | { readonly type: "Stance"; readonly rest?: SpellKey }
   | {
       /** A counter with levels (ADR 0231): each list holds one percent a
        * level; the aura's amount is its points, `perLevel` a level. */

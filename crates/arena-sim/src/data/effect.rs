@@ -768,8 +768,12 @@ pub enum EffectData {
     },
     /// A stance (ADR 0231): a buff without a time that its ability puts on
     /// and, cast again, takes off. What it changes, other rules say
-    /// (`while_aura`, `unless_aura`, `CasterHasAura`).
-    Stance,
+    /// (`while_aura`, `unless_aura`, `CasterHasAura`). `rest` names the
+    /// passive ability whose icon a fighter shows while the stance is off.
+    Stance {
+        #[serde(default)]
+        rest: Option<String>,
+    },
     /// A counter that grows with play (ADR 0231): the only effect of a
     /// `passive` ability that the class passive `Levels` names. Its level
     /// rises by `gain` and falls by `lose`, up to `max`; its buff shows
@@ -921,12 +925,11 @@ pub enum LevelGainData {
         abilities: Vec<String>,
         every_ms: u32,
     },
-    /// A level for using one of `abilities` within `within_ms` of
-    /// `resource` rising to `at_least`, once for each rise.
+    /// A level for spending `resource` on one of `abilities` from
+    /// `at_least` of it or more.
     Vented {
         resource: String,
         at_least: u32,
-        within_ms: u32,
         abilities: Vec<String>,
     },
     /// One of the `per_level` uses for each completed cast of one of
@@ -1132,7 +1135,7 @@ impl EffectData {
                 | Self::ResourceRates { .. }
                 | Self::ModifyAbilities { .. }
                 | Self::Mark { .. }
-                | Self::Stance
+                | Self::Stance { .. }
                 | Self::Levels { .. }
                 | Self::Proc {
                     duration_ms: Some(_),

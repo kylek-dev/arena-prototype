@@ -560,7 +560,10 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::TickAura { ref ability } => {
             format!("{{ type: \"TickAura\", ability: {} }}", quote(ability))
         }
-        EffectData::Stance => "{ type: \"Stance\" }".to_owned(),
+        EffectData::Stance { ref rest } => match rest {
+            Some(rest) => format!("{{ type: \"Stance\", rest: {} }}", quote(rest)),
+            None => "{ type: \"Stance\" }".to_owned(),
+        },
         EffectData::Levels {
             duration_ms,
             max,

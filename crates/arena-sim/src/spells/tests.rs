@@ -32,7 +32,8 @@ fn arena_spell_ids_round_trip_and_define_valid_kit() {
                     .any(|&(spell, _)| spell == spell_id)
                 || class_kit(class).levels.contains(&spell_id)
         });
-        // And a buff other abilities give (`ApplyAura`, ADR 0231).
+        // And what a stance shows while it is off, or a buff other abilities
+        // give (`ApplyAura`, ADR 0231).
         let given = SpellId::all().iter().any(|&other| {
             let other = other.spell();
             let procs = other.leaves().into_iter().cloned();
@@ -41,7 +42,11 @@ fn arena_spell_ids_round_trip_and_define_valid_kit() {
                 .iter()
                 .flat_map(|renew| renew.effects.clone())
                 .chain(procs)
-                .any(|effect| matches!(effect, SpellEffect::ApplyAura { spell, .. } if spell == spell_id))
+                .any(|effect| match effect {
+                    SpellEffect::ApplyAura { spell, .. } => spell == spell_id,
+                    SpellEffect::Stance { rest } => rest == Some(spell_id),
+                    _ => false,
+                })
         });
         if def.spell_type == SpellType::Passive && given {
             continue;

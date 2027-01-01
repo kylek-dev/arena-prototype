@@ -200,7 +200,7 @@ export function activateSlot(id: string) {
     !canActivate(state, slot.ability) &&
     !canBuffer(state, slot.ability, castBufferMs)
   ) {
-    rejectCast(availability(state, slot.ability));
+    rejectCast(availability(state, slot.ability), slot.ability);
     return;
   }
   drawWeapon(); // fighting draws the sword from the back

@@ -111,9 +111,7 @@ impl Arena {
         let mut gained = false;
         for (index, gain) in rules.gain.iter().enumerate() {
             let clock = ledger.entries.iter().position(|entry| {
-                matches!(entry.mark, Mark::Kept | Mark::Vent)
-                    && entry.spell == spell
-                    && usize::from(entry.leaf) == index
+                entry.mark == Mark::Kept && entry.spell == spell && usize::from(entry.leaf) == index
             });
             let start = |mark, ticks| Entry {
                 mark,
@@ -150,22 +148,18 @@ impl Arena {
                 Gain::Vented {
                     resource,
                     at_least,
-                    within_ticks,
                     abilities,
                 } => {
-                    if let Some(at) = clock
+                    let held = pre_combat
+                        .get(unit)
+                        .map_or(0, |fighter| fighter.resource(*resource));
+                    if held >= *at_least
                         && vented.iter().any(|&(actor, of, took)| {
                             actor == unit && took == *resource && abilities.contains(&of)
                         })
                     {
-                        ledger.entries.remove(at);
                         points = points.saturating_add(rules.per_level);
                         gained = true;
-                    } else if rose(*resource, *at_least) {
-                        if let Some(at) = clock {
-                            ledger.entries.remove(at);
-                        }
-                        ledger.push(start(Mark::Vent, *within_ticks));
                     }
                 }
                 Gain::Used { abilities } => {

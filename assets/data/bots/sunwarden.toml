@@ -71,9 +71,10 @@ when = [{ type = "TargetAfflicted" }]
 
 # ---- The edge at 80 ------------------------------------------------------
 
-# Finish first: Sundown opens only below its threshold.
+# Finish first: Sundown hits hardest below its threshold.
 [[rules]]
 ability = "sundown"
+when = [{ type = "TargetHealthBelow", percent = 30 }]
 
 # The big moment: hot, in reach, the target already hurt.
 [[rules]]
@@ -111,8 +112,15 @@ when = [
   { type = "TargetDrAllows", at_least_percent = 100 },
 ]
 
-# Above 80, vent: the larger shield where it can absorb something, else
-# Unshackle. Each time tempers the hammer.
+# Above 80, vent: Sundown (its Heat is kept while the stun is ready), the larger shield where it can absorb something,
+# else Unshackle. Each time tempers the hammer.
+[[rules]]
+ability = "sundown"
+when = [
+  { type = "ResourceAtLeast", resource = "Heat", amount = 81 },
+  { type = "Cooling", ability = "anvilfall" },
+]
+
 [[rules]]
 ability = "sun_tithe"
 on = "Ally"
