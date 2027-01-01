@@ -1,5 +1,7 @@
 # UI review: Necromancer
 
+2027-01-01: **accepted by the user in the game:** the two stance emblems made from their pictures, 3 s between swaps, the candles of Sealed Phylactery, turning Ossuary with the mouse wheel, and the slight red on an enemy's Gravemire in place of the circles. Ossuary's own look, and the looks, icons and sounds still borrowed below, are being made.
+
 2027-01-01: **pending human review.** The Ghoul of Unleash the Starved is back, and the big bones are gone, both asked for by the user after playing the redesigned kit. Seen by agents in films of the native renderer on the male body in the starting outfit, not in a browser.
 
 - **The Ghoul:** it climbs out beside the target, keeps up with it and claws at each bite. Can you see it from where you play? Does it get in the way of seeing its victim?
