@@ -122,7 +122,47 @@ impl Memory {
             .unwrap_or(way)
     }
 
-    /// Whether a pillar of its map hides `to` from `from` (never without
+    /// Puts the walls standing on `tick` (ADR 0232) on its map: it sees past
+    /// none and walks round them as round pillars.
+    fn see_walls(&mut self, tick: u64, fighters: &[Combatant]) {
+        if let Some(layout) = &mut self.sight
+            && (!layout.risen.is_empty() || fighters.iter().any(|fighter| fighter.wall.is_some()))
+        {
+            arena_sim::walls::set_standing(std::sync::Arc::make_mut(layout), fighters, tick);
+        }
+    }
+
+    /// Whether the step `way` takes the target of `action` out of sight
+    /// while a wall stands (ADR 0232): a wall is thin and a bot hangs about
+    /// its end, where each strafe back would waste the spell pressed.
+    fn steps_behind_a_wall(
+        &self,
+        fighters: &[Combatant],
+        me: &Combatant,
+        way: Axes,
+        action: Option<CastAction>,
+    ) -> bool {
+        let Some(CastAction::Cast {
+            target: Some(target),
+            ..
+        }) = action
+        else {
+            return false;
+        };
+        let (Some(layout), Some(target)) = (&self.sight, fighters.get(target)) else {
+            return false;
+        };
+        let step = |axis: i16| i32::from(axis) * MOVE_PER_TICK / 1000;
+        let next = Position {
+            x: me.position.x + step(way.x),
+            z: me.position.z + step(way.z),
+        };
+        !layout.risen.is_empty()
+            && !self.blocked(me.position, target.position)
+            && self.blocked(next, target.position)
+    }
+
+    /// Whether a pillar of its map, or a wall standing on it, hides `to` from `from` (never without
     /// the map).
     fn blocked(&self, from: Position, to: Position) -> bool {
         self.sight
@@ -162,9 +202,12 @@ pub fn decide(
     memory
         .first_side
         .get_or_insert_with(|| rng.clone().next_u64() & 0x400 != 0);
+    memory.see_walls(tick, fighters);
     let mut input = intend(actor, tick, fighters, rng, memory);
     if let (Some(me), Some(way)) = (fighters.get(actor), input.movement) {
-        input.movement = Some(memory.past_obstacles(tick, me, way));
+        let way = memory.past_obstacles(tick, me, way);
+        let hides = memory.steps_behind_a_wall(fighters, me, way, input.action);
+        input.movement = Some(if hides { Axes { x: 0, z: 0 } } else { way });
     }
     input
 }
@@ -1330,6 +1373,74 @@ mod tests {
             })
         );
         assert!(layout.line_of_sight(fighters[0].position, fighters[1].position));
+    }
+
+    /// A wall raised between a bot and its enemy (ADR 0232), on open ground
+    /// and beside a pillar, is walked round while it stands: a fighter with
+    /// a weapon reaches its enemy, a caster lands a spell on it.
+    #[test]
+    fn bots_walk_round_a_raised_wall() {
+        use arena_sim::arena::{Arena, ArenaCommand, ArenaEvent};
+        use arena_sim::classes::Class;
+        let layout = arena_map::colosseum().layout;
+        let spell = SpellId::named("test_wall");
+        for class in [Class::Gladiator, Class::Nightblade, Class::PlagueDoctor] {
+            for (x, seed) in [(0, 1), (0, 2), (14_000, 3), (-14_000, 4)] {
+                let mut arena = Arena::seated(layout.clone(), &[class, Class::TestMelee]).unwrap();
+                arena.set_auto_attacks(false);
+                let mut fighters = arena.fighters().to_vec();
+                (fighters[0].position, fighters[1].position) =
+                    (Position { x, z: 9_000 }, Position { x, z: -9_000 });
+                fighters[1].facing = 0x8000;
+                assert!(arena.restore_in_place(0, &fighters, None));
+                let events = arena.step(&[ArenaCommand::CastAt {
+                    actor: 1,
+                    spell,
+                    point: Position { x, z: 2_000 },
+                }]);
+                assert!(
+                    !events
+                        .iter()
+                        .any(|event| matches!(event, ArenaEvent::Rejected { .. })),
+                    "{events:?}"
+                );
+                let wall = arena.fighters()[1].wall.unwrap();
+                while arena.tick() < wall.solid_at {
+                    arena.step(&[]);
+                }
+                let (mut memory, mut rng) = (Memory::on(&layout), Rng::new(seed));
+                let (mut done, mut refused) = (false, 0);
+                while arena.tick() < wall.ends_at && !done {
+                    let input = decide(0, arena.tick(), arena.fighters(), &mut rng, &mut memory);
+                    let events = arena.advance(&[input]);
+                    // A step past its end on the very tick of a cast may
+                    // cost one, as at a pillar; never one after another.
+                    refused += u32::from(events.iter().any(|event| {
+                        matches!(
+                            event,
+                            ArenaEvent::Rejected {
+                                reason: arena_sim::arena::Rejection::LineOfSight,
+                                ..
+                            }
+                        )
+                    }));
+                    let [me, enemy] = [0, 1].map(|actor| arena.fighters()[actor].position);
+                    done = if class == Class::PlagueDoctor {
+                        events.iter().any(|event| {
+                            matches!(event, ArenaEvent::CastCompleted { actor: 0, .. })
+                        }) && arena.layout().line_of_sight(me, enemy)
+                    } else {
+                        me.distance_squared(enemy) < 4_000 * 4_000
+                    };
+                }
+                assert!(
+                    done,
+                    "{class:?} at {x}: stuck at {:?}",
+                    arena.fighters()[0].position
+                );
+                assert!(refused <= 2, "{class:?} at {x}: aimed through the wall");
+            }
+        }
     }
 
     /// A `close_in` rule (the Bloodbinder's Heartseize on a target below

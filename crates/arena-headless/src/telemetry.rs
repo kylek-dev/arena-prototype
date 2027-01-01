@@ -327,6 +327,7 @@ impl CombatMetrics {
             | ArenaEvent::Transferred { .. }
             | ArenaEvent::Spread { .. }
             | ArenaEvent::Anchor { .. }
+            | ArenaEvent::Wall { .. }
             | ArenaEvent::AreaResolved { .. }
             | ArenaEvent::Immune { .. }
             | ArenaEvent::Parried { .. }

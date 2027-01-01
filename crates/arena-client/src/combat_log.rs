@@ -141,6 +141,7 @@ pub(crate) fn shows(event: &ArenaEvent) -> bool {
         | ArenaEvent::Regrown { .. }
         | ArenaEvent::AreaResolved { .. }
         | ArenaEvent::Anchor { .. }
+        | ArenaEvent::Wall { .. }
         | ArenaEvent::Finished(_)
         | ArenaEvent::Rejected { .. } => false,
     }
