@@ -445,7 +445,12 @@ impl Edges {
                 }
             };
             ctx.pin = Some(*burst.began.get_or_insert_with(|| ctx.place()));
-            fx.run(registry, &moment.emit, &ctx, (before, burst.age), Run::Once);
+            let clock = (before, burst.age);
+            fx.run(registry, &moment.emit, &ctx, clock, Run::Once);
+            if let Edge::AuraEnd { unit, .. } = burst.edge {
+                let candles = drawn.candles(unit);
+                fx.light(registry, &moment.emit, &ctx, candles, clock, Run::Once);
+            }
             true
         });
     }

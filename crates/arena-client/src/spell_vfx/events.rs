@@ -184,7 +184,57 @@ pub(crate) fn on_applied(
         }
     } else if actor != target {
         strike(practice, actor, target, spell);
+    } else if stance(spell) {
+        taken(practice, actor, spell, Of::Spell(spell));
     }
+}
+
+/// Whether `spell` is a stance: cast again, it comes off (ADR 0231).
+pub(crate) fn stance(spell: SpellId) -> bool {
+    let stance = |e: &&arena_sim::spells::SpellEffect| {
+        matches!(e, arena_sim::spells::SpellEffect::Stance { .. })
+    };
+    spell.spell().leaves().iter().any(stance)
+}
+
+/// The same `spell` took its stance off `actor` again (`AuraRemoved`, as
+/// `Consumed`): what its look shows for the one taken instead (`off`). A
+/// death, a round's start and a joining player send no such event.
+pub(crate) fn on_swapped(practice: &mut Practice, actor: usize, target: usize, spell: SpellId) {
+    if actor == target && stance(spell) {
+        taken(practice, actor, spell, Of::Off(spell));
+    }
+}
+
+/// The emblem of the stance `actor` has just taken, when the viewer sees
+/// it.
+fn taken(practice: &mut Practice, actor: usize, spell: SpellId, of: Of) {
+    let look = Registry::embedded().look_of(of);
+    if look.is_none_or(|look| look.parts.impact.is_none()) || !practice.shows(actor) {
+        return;
+    }
+    let tick = practice.arena.tick();
+    if practice.vfx.first((tick, actor, actor, spell)) {
+        let seed = seed(tick, actor, actor, spell);
+        practice.vfx.impact(actor, of, 1.0, seed);
+    }
+}
+
+/// Ticks a caster's body keeps to the gesture of its last cast, for a swap
+/// of stance: about as long as its hands are up.
+const HANDS_FULL: u64 = arena_sim::TICKS_PER_SECOND / 2;
+
+/// Whether `actor`'s body is at another cast, which a swap of stance (off
+/// the global cooldown, at any moment) must not break: it casts one now, or
+/// asked for a gesture just before.
+fn hands_full(practice: &Practice, actor: usize, spell: SpellId) -> bool {
+    let casts = (practice.arena.fighters().get(actor))
+        .and_then(|fighter| fighter.active_cast)
+        .is_some_and(|cast| cast.spell != spell);
+    let tick = practice.arena.tick();
+    casts
+        || (practice.vfx.gesture(actor))
+            .is_some_and(|gesture| tick.saturating_sub(gesture.tick) < HANDS_FULL)
 }
 
 /// Whether `spell` purges: its `Dispelled` then draws it as an aura laid
@@ -910,7 +960,9 @@ pub(super) fn flash(practice: &mut Practice, actor: usize, spell: SpellId) {
     if parts.swing.is_some() {
         practice.vfx.swing(actor, Of::Spell(spell));
     }
-    if let Some(clip) = parts.clip {
+    if let Some(clip) = parts.clip
+        && !(stance(spell) && hands_full(practice, actor, spell))
+    {
         practice.vfx.ask(actor, tick, clip);
     }
 }

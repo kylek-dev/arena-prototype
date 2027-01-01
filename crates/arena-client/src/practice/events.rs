@@ -115,6 +115,14 @@ pub(crate) fn apply_practice_events(practice: &mut Practice, events: Vec<ArenaEv
                 reason: AuraRemoval::Broken,
                 ..
             } => spell_vfx::on_broken(practice, target, spell, effect),
+            // A stance cast off is the other one taken (ADR 0231).
+            ArenaEvent::AuraRemoved {
+                actor,
+                target,
+                spell,
+                reason: AuraRemoval::Consumed,
+                ..
+            } => spell_vfx::on_swapped(practice, actor, target, spell),
             // A strain's jump draws its thread (ADR 0127: Catching Fever).
             ArenaEvent::Spread {
                 actor,

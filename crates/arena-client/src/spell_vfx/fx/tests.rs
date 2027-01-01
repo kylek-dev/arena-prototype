@@ -207,6 +207,7 @@ fn still() -> Draw {
         light: 1.0,
         colors: [Vec3::ONE; 3],
         seed: 3,
+        stand: None,
     }
 }
 

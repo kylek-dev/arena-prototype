@@ -237,7 +237,7 @@ fn effects() -> Systems {
         spell_vfx::blades::follow,
         weapon_glow::follow,
         spell_vfx::palms::track,
-        spell_vfx::palms::look,
+        spell_vfx::candles::stand,
         spell_vfx::flames::track,
         spell_vfx::flames::follow,
         spell_vfx::draw,

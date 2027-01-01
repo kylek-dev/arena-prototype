@@ -503,8 +503,11 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               it is drawn before: a glow round a ball takes one below 0.
 #   sheer       a mesh of thin sheets fades where one is seen from its
 #               edge, so its smoke never ends in a hard line
-#   at          "eyes", in an aura: between the bearer's eyes, following its
-#               head bone.
+#   mesh        "headstone" and "headstone_iron" (a cracked slab and its
+#               iron), "glower" and "glower_slit" (a narrowed eye in iron
+#               and the light in it), "candle", "candle_wax" and "flame".
+#   at          "candle" and "wick", in `aura.emit` and `aura_end` of a look
+#               with `candles`: the foot and the burning end of each.
 #   at          "to" while a cast fills: the chest of its target (nothing
 #               when that is not shown to this player).
 #   blend       "warp": bends the scene behind by `distort`; `brightness`
@@ -512,6 +515,15 @@ cast = { size = 0.14, pulse_hz = 1.0, flash_ms = 220, brightness = 1.2 }
 #               rim in `hot`. `bend` names the layer whose slope bends it
 #               ("glass"; the noise unless given), sized by `noise_scale`.
 #               A faint added sprite on WebGL2.
+#
+# A look may also have
+#   off         the look whose `impact` shows when casting the spell again
+#               takes its stance off (Coldstare: "boneplate"); not at a
+#               death or a round's start
+#   candles     `{ left, right, stub }`, standing on what the bearer wears
+#               on its shoulders while the aura lasts. Each is `[out,
+#               forward, tall, thick]` in meters from the shoulder. They
+#               burn down to `stub` (of 1) by the time the aura has left.
 #
 # and a look's `impact` a `shake` (0 to 1) and `hit_pause_ms` (up to 120),
 # its `cast` a `shake`. An `impact` may draw `more` (ADR 0219): `{ when,

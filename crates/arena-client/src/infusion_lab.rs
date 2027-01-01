@@ -191,7 +191,7 @@ pub(crate) fn build(app: &mut App, assets: &str, plugins: bevy::app::PluginGroup
     .init_resource::<appearance::Desired>()
     .init_resource::<stature::Statures>()
     .init_resource::<spell_vfx::palms::Palms>()
-    .init_resource::<spell_vfx::palms::Eyes>()
+    .init_resource::<spell_vfx::candles::Candles>()
     .init_resource::<startup::State>()
     .init_resource::<Sky>()
     .init_resource::<Wish>()
