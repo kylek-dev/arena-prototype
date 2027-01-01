@@ -54,7 +54,7 @@ pub use framing::View;
 use framing::{frame_view, run};
 pub use infusions::Ground;
 pub(crate) use seat::seat;
-use seat::{FOLLOW_AT, cast, mirrored, strikes};
+use seat::{FOLLOW_AT, cast, charges, mirrored, strikes};
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -450,6 +450,16 @@ fn drive(
     }
     if staging.hits {
         strikes(&mut practice, (before, lab.clock));
+    }
+    if lab.cast_sent
+        && !staging.plain
+        && let Some(blow) = charges(lab.current().spell, (before, lab.clock))
+    {
+        let entry = Entry {
+            spell: blow,
+            ..lab.current().clone()
+        };
+        cast(&mut practice, &entry, *staging);
     }
     if !lab.cast_sent && lab.clock >= CAST_AT && !staging.silent() {
         lab.cast_sent = true;

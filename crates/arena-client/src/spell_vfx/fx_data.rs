@@ -332,6 +332,12 @@ pub(crate) enum When {
     ShieldBroken,
     /// The blow stopped its cast (Pommel Crack).
     Interrupted,
+    /// Its aura came to its end and struck (Knell's toll): not the blow
+    /// that laid it.
+    Tolled,
+    /// The blow made an aura of its caster's there hurt once more right
+    /// away (Marrow Shard on Soulwither).
+    Echoed,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -628,6 +634,7 @@ pub(crate) enum ShapeName {
     Bone,
     Ribs,
     Nail,
+    Splinter,
     Shroud,
     Wrap,
     Mantle,
@@ -663,7 +670,7 @@ pub(crate) enum ShapeName {
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 59] = [
+    pub(crate) const ALL: [Self; 60] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -701,6 +708,7 @@ impl ShapeName {
         Self::Bone,
         Self::Ribs,
         Self::Nail,
+        Self::Splinter,
         Self::Shroud,
         Self::Wrap,
         Self::Mantle,
@@ -765,6 +773,7 @@ impl ShapeName {
             Self::Bone => "bone",
             Self::Ribs => "ribs",
             Self::Nail => "nail",
+            Self::Splinter => "splinter",
             Self::Shroud => "shroud",
             Self::Wrap => "wrap",
             Self::Mantle => "mantle",
@@ -2703,6 +2712,11 @@ pub(crate) struct SkinFile {
     /// Where and how large the `wound` pattern's cut is.
     #[serde(default)]
     pub wound: Option<WoundFile>,
+    /// Of a mark's `slag` (Knell): what its caster must have dealt the
+    /// bearer for it to cover the whole body. It begins as a patch where it
+    /// starts `from` and comes on with every blow.
+    #[serde(default)]
+    pub charge: Option<u32>,
 }
 
 /// `wound`, as written: a cut in the body, in the kits' rest pose. It opens
@@ -2850,6 +2864,8 @@ pub(crate) struct Skin {
     pub flames: Option<Flames>,
     /// Its cut, for the `wound` and `burn` patterns.
     pub wound: Option<WoundFile>,
+    /// What its caster must have dealt for it to cover the body.
+    pub charge: Option<u32>,
 }
 
 impl SkinFile {
@@ -2880,6 +2896,7 @@ impl SkinFile {
             fade: self.fade_ms as f32 / 1000.0,
             flames: None,
             wound: self.wound,
+            charge: self.charge,
         }
     }
 }
@@ -2979,6 +2996,13 @@ fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
     {
         errors.push(format!(
             "{PATH}: `{at}.regions` names `hair`, which only `slag` and a `burn` that sinks are drawn on"
+        ));
+    }
+    if skin.charge.is_some_and(|all| all == 0)
+        || skin.charge.is_some() && skin.pattern != SkinPattern::Slag
+    {
+        errors.push(format!(
+            "{PATH}: `{at}.charge` is damage above 0, and only `slag` comes on with it"
         ));
     }
     for (field, key) in [

@@ -38,7 +38,7 @@ struct Skin {
     // its pattern.
     shape: vec4<f32>,
     // The heartbeat's depth and beats a second; z: 1 on hair; w: the pale
-    // dust in its cracks and on it.
+    // dust in its cracks and on it (slag: 1 if it waits on its way).
     moves: vec4<f32>,
     // Where it crawls out from (rest pose, m); w: the farthest it reaches.
     origin: vec4<f32>,
@@ -393,7 +393,9 @@ fn slag(in: SkinOut, pixel: f32, out_by: f32) -> vec4<f32> {
     let struck = in.blow.w * (0.25 + 1.1 * exp(-away * away / 0.09));
     // `come` counts on for as long again once the front has passed.
     let running = come * 2.5 - out_by;
-    let fresh = exp(-max(running, 0.0) / 0.16) * (1.0 - step(0.999, come));
+    // A front that waits for the next blow (`skin.moves.w`) has burnt low.
+    let waits = 1.0 - 0.85 * skin.moves.w;
+    let fresh = exp(-max(running, 0.0) / 0.16) * (1.0 - step(0.999, come)) * waits;
     // It cools from the feet up over the first half of its end.
     let height = clamp(p.y / 1.85, 0.0, 1.0);
     let cold = smoothstep(-0.12, 0.06, gone * 2.3 - height - 0.12 + (drift - 0.5) * 0.3);
@@ -458,7 +460,7 @@ fn slag(in: SkinOut, pixel: f32, out_by: f32) -> vec4<f32> {
         + e * hairs * 0.6 + e * coal * 0.45 + e * graze * 0.35 * (1.0 - cold);
     glow *= grown * left * mix(1.0, 0.55, face);
     let still = step(0.001, come) * (1.0 - smoothstep(0.0, 0.1, gone));
-    glow += (h * 1.8 * line + e * 0.22 * ahead) * still;
+    glow += (h * 1.8 * line + e * 0.22 * ahead) * still * waits;
     // The skin just ahead of it is singed dark, not lit pale.
     let a = clamp(max(skin.color.w * grown * left * hides, ahead * 0.7 * still), 0.0, 1.0);
     return vec4<f32>(rock * a + glow, a);

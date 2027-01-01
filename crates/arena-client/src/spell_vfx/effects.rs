@@ -95,6 +95,8 @@ pub(crate) struct Projectile {
     /// Where it left its caster's palm (`from = "palm"`), right, up and
     /// forward of the caster's feet: taken on its first frame.
     pub(super) palm: Option<[f32; 3]>,
+    /// What its blow found, for the impact it arrives with.
+    pub(super) found: Found,
 }
 
 impl Projectile {
@@ -155,6 +157,8 @@ pub(crate) struct Found {
     pub(super) stunned: bool,
     pub(super) shield_broken: bool,
     pub(super) interrupted: bool,
+    pub(super) tolled: bool,
+    pub(super) echoed: bool,
 }
 
 impl Found {
@@ -163,6 +167,8 @@ impl Found {
             When::Stunned => self.stunned,
             When::ShieldBroken => self.shield_broken,
             When::Interrupted => self.interrupted,
+            When::Tolled => self.tolled,
+            When::Echoed => self.echoed,
         }
     }
 }
@@ -527,6 +533,31 @@ impl Effects {
         if let Some(impact) = last {
             did(&mut impact.found);
         }
+    }
+
+    /// Whether the blow of `actor`'s that fell on `unit` this tick with a
+    /// spell `of` such made an aura there hurt once more: notes it on that
+    /// blow, still on its way or landing, once.
+    pub(super) fn echo(
+        &mut self,
+        (actor, unit): (usize, usize),
+        of: impl Fn(SpellId) -> bool,
+    ) -> bool {
+        let found = self
+            .projectiles
+            .iter_mut()
+            .filter(|shot| shot.age == 0.0 && (shot.actor, shot.target) == (actor, unit))
+            .filter(|shot| !shot.back && of(shot.spell))
+            .map(|shot| &mut shot.found)
+            .chain(
+                self.impacts
+                    .iter_mut()
+                    .filter(|impact| impact.age == 0.0 && impact.direct && impact.unit == unit)
+                    .filter(|impact| matches!(impact.of, Of::Spell(spell) if of(spell)))
+                    .map(|impact| &mut impact.found),
+            )
+            .find(|found| !found.echoed);
+        found.map(|found| found.echoed = true).is_some()
     }
 
     /// Whether a summon of `owner` struck `target` on `tick`.
