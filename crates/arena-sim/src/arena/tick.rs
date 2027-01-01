@@ -1204,67 +1204,15 @@ impl Arena {
             let immunity = bearer.auras.immunity();
             for aura in bearer.auras.iter() {
                 match aura.spec().map(|spec| spec.effect) {
-                    Some(AuraEffect::DamageOverTime {
-                        per_pulse,
-                        interval,
-                    }) if aura.remaining_ticks.is_multiple_of(interval)
-                        && !immunity.pause_periodic =>
+                    Some(AuraEffect::DamageOverTime { interval, .. })
+                        if aura.remaining_ticks.is_multiple_of(interval)
+                            && !bearer.auras.pauses(aura) =>
                     {
-                        // The caster's damage-done auras and passives
-                        // (ADR 0098) and the bearer's damage-taken auras
-                        // that count the pulse (ADR 0103) scale it.
-                        let categories = aura
-                            .spell
-                            .spell()
-                            .leaves()
-                            .get(usize::from(aura.effect))
-                            .map_or(&[][..], |effect| match effect {
-                                SpellEffect::DamageOverTime { categories, .. } => categories,
-                                _ => &[],
-                            });
-                        // An immune bearer takes nothing (ADR 0104).
-                        if immunity.refuses_damage(categories) {
-                            events.push(ArenaEvent::Immune {
-                                actor: aura.caster,
-                                target,
-                                source: Source::Periodic(aura.spell),
-                            });
-                            continue;
-                        }
-                        // A finisher's damage over time holds its own
-                        // pulse (ADR 0108).
-                        let per_pulse = if aura.amount > 0 {
-                            aura.amount
-                        } else {
-                            per_pulse
-                        };
-                        // A non-lethal pulse spares the last health
-                        // (ADR 0108, Brimming); links move part of it
-                        // (ADR 0113).
-                        let leaf = aura.spell.spell().leaf(usize::from(aura.effect));
-                        let non_lethal = leaf.non_lethal;
-                        // A share of its bearer's health (ADR 0231).
-                        let per_pulse = if leaf.health_percent > 0 {
-                            percent_of_health(bearer.max_health(), leaf.health_percent)
-                        } else {
-                            per_pulse
-                        };
-                        land_blow(
+                        aura_step::pulse_damage(
                             pre_combat,
                             self.tick,
-                            Landing {
-                                dealer: aura.caster,
-                                taker: target,
-                                spell: Some(aura.spell),
-                                extra: 0,
-                                categories,
-                                amount: per_pulse,
-                                source: Source::Periodic(aura.spell),
-                                roll: None,
-                                spare: non_lethal.then(|| bearer.health.saturating_sub(1)),
-                                modified: false,
-                                zero_hits: false,
-                            },
+                            target,
+                            aura,
                             &mut events,
                             &mut queued.hit_categories,
                         );
@@ -1272,7 +1220,9 @@ impl Arena {
                     // A mark's end (ADR 0231), on its last tick: its own
                     // damage and its share of what its caster dealt.
                     Some(AuraEffect::Mark { amount, percent })
-                        if aura.remaining_ticks == 0 && (amount > 0 || percent > 0) =>
+                        if aura.remaining_ticks == 0
+                            && (amount > 0 || percent > 0)
+                            && !bearer.auras.pauses(aura) =>
                     {
                         let leaves = aura.spell.spell().leaves();
                         let categories = match leaves.get(usize::from(aura.effect)).copied() {
@@ -2758,16 +2708,8 @@ impl Arena {
             fighter.diminishing.decay();
             // Damage over time an immunity paused (ADR 0104) keeps its time,
             // by the bearer's auras as this tick began.
-            let paused = pre_combat
-                .get(target)
-                .is_some_and(|bearer| bearer.auras.immunity().pause_periodic);
-            let frozen = |aura: &Aura| {
-                paused
-                    && matches!(
-                        aura.spec().map(|spec| spec.effect),
-                        Some(AuraEffect::DamageOverTime { .. })
-                    )
-            };
+            let bearer = pre_combat.get(target);
+            let frozen = |aura: &Aura| bearer.is_some_and(|bearer| bearer.auras.pauses(aura));
             for aura in fighter.auras.decay_except(frozen).iter() {
                 if matches!(aura.spec().map(|spec| spec.effect), Some(AuraEffect::Proc)) {
                     expired.push((target, *aura));

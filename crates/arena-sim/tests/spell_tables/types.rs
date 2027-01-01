@@ -328,6 +328,8 @@ export type SpellEffectData = (
       /** Costs and decay leave at least this much (ADR 0231). */
       readonly minHeld?: number;
     }}
+  /* One pulse of the caster's damage over time at once (ADR 0231). */
+  | {{ readonly type: \"TickAura\"; readonly ability: SpellKey }}
   /* A stance: on until cast again (ADR 0231). */
   | {{ readonly type: \"Stance\" }}
   | {{ readonly type: \"Interrupt\"; readonly lockoutMs: number }}

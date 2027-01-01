@@ -41,6 +41,8 @@ pub struct GainRule {
     /// `OnAllyDamagedNearby`'s reach, millimetres.
     pub range: Option<u32>,
     pub every_pulse: Option<u32>,
+    /// `OnBearing`'s time, ticks (0 for every other trigger).
+    pub every_ticks: u32,
     /// `OnBeat`'s window, ticks (0 for every other trigger).
     pub window: u32,
     /// Only while the fighter bears an aura of this spell.
@@ -567,6 +569,8 @@ fn rule_amount(rule: &GainRule, unit: usize, events: &[ArenaEvent], facts: &Tick
             }
             return rule.amount.saturating_mul(total);
         }
+        // By each enemy's own clock (`Arena::bearing_gains`).
+        T::OnBearing => {}
         T::OnDotTick | T::OnHealTick | T::OnZoneTick => {
             for event in events {
                 // A heal is sent only when it restored health.
@@ -757,7 +761,7 @@ fn owner_of(before: &[Combatant], actor: usize) -> Option<usize> {
 
 /// Whether `rule` applies to `fighter` as the tick began: it bears its
 /// `while_aura` and not its `unless_aura`.
-fn applies(rule: &GainRule, fighter: &Combatant) -> bool {
+pub fn applies(rule: &GainRule, fighter: &Combatant) -> bool {
     let bears = |spell: SpellId| crate::conditions::has_aura(&fighter.auras, spell, None);
     rule.while_aura.is_none_or(bears) && !rule.unless_aura.is_some_and(bears)
 }
@@ -854,6 +858,7 @@ mod tests {
 
     fn rule(trigger: GainTrigger, amount: u32) -> GainRule {
         GainRule {
+            every_ticks: 0,
             slot: 0,
             trigger,
             amount,

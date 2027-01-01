@@ -410,6 +410,10 @@ pub struct GainData {
     /// `OnHealTick`). Default every pulse.
     #[serde(default)]
     pub every_pulse: Option<u32>,
+    /// How long an enemy bears the fighter's aura for each gain
+    /// (`OnBearing`).
+    #[serde(default)]
+    pub every_ms: Option<u32>,
     /// How long a beat lasts (`OnBeat`).
     #[serde(default)]
     pub window_ms: Option<u32>,
@@ -472,6 +476,10 @@ pub enum GainTrigger {
     OnAllyDamagedNearby,
     /// Each pulse of the fighter's damage over time on an enemy.
     OnDotTick,
+    /// Every `every_ms` that an enemy bears the fighter's aura of one of
+    /// `abilities`, each enemy by its own clock, which stops while it
+    /// bears none (ADR 0231: Soulwither's Souls).
+    OnBearing,
     /// Each pulse of the fighter's healing over time that restores health.
     OnHealTick,
     /// Each unit one tick of the fighter's ground zone strikes.

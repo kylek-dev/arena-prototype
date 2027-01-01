@@ -291,6 +291,9 @@ pub struct ControlRules {
     /// over time of the caster's there, with the rest of its spell's
     /// auras), so they do not break the control (Slumber Phial).
     pub cure_own_periodic: bool,
+    /// Its caster's own damage over time on the held unit waits while it
+    /// lasts (ADR 0231).
+    pub pause_own_periodic: bool,
 }
 
 impl ControlRules {

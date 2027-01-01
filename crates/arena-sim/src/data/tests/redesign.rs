@@ -217,3 +217,41 @@ fn resource_powers_are_checked() {
         assert_error(&melee_with(power, &power.replace(from, to)), &[words]);
     }
 }
+
+#[test]
+fn percent_scales_extra_pulses_and_bearing_gains_are_checked() {
+    let scaled = |scale: &str| {
+        enemy_ability(
+            &format!(
+                r#"[{{ type = "Damage", amount = 1_000, categories = ["Shadow"], scale = {{ {scale} }} }}]"#
+            ),
+            "",
+        )
+    };
+    with_ability(&scaled(r#"percent = 25, auras = ["blight"]"#)).expect("a percent loads");
+    refused(
+        &scaled(r#"percent = 25, per_aura = 1, auras = ["blight"]"#),
+        "`per_aura` or `percent`, not both",
+    );
+    refused(&scaled(r#"auras = ["blight"]"#), "`per_aura` is 0");
+    with_ability(&enemy_ability(
+        r#"[{ type = "TickAura", ability = "blight" }]"#,
+        "",
+    ))
+    .expect("an extra pulse loads");
+    refused(
+        &enemy_ability(r#"[{ type = "TickAura", ability = "hobble" }]"#, ""),
+        "deals no damage over time",
+    );
+    let gain = r#"trigger = "OnBearing", amount = 3, every_ms = 8_000, abilities = ["test_rot"]"#;
+    for (from, to, words) in [
+        (", every_ms = 8_000", "", "needs `every_ms`"),
+        (
+            r#", abilities = ["test_rot"]"#,
+            "",
+            "`OnBearing` needs `abilities`",
+        ),
+    ] {
+        assert_error(&melee_with(gain, &gain.replace(from, to)), &[words]);
+    }
+}

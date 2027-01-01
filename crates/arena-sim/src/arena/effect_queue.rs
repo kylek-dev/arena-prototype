@@ -808,6 +808,25 @@ pub(super) fn queue_effects_on(
                     },
                 ));
             }
+            // A pulse at once (ADR 0231), as 4p's.
+            SpellEffect::TickAura { spell: of } => {
+                for aura in bearer
+                    .auras
+                    .iter()
+                    .filter(|aura| aura.caster == actor && aura.spell == *of)
+                {
+                    if !bearer.auras.pauses(aura) {
+                        aura_step::pulse_damage(
+                            pre_combat,
+                            before.rolls.tick,
+                            target,
+                            aura,
+                            out.events,
+                            &mut out.queued.hit_categories,
+                        );
+                    }
+                }
+            }
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
             }

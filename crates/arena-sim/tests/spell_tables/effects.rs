@@ -52,14 +52,15 @@ fn each(on_each: &[data::ShieldTriggerData]) -> String {
 }
 
 /// A count scaling as the file writes it (ADR 0098), or nothing.
-fn scale(scale: &Option<ScaleData>) -> String {
+fn scale(scale: &Option<ScaleData>, amount: u32) -> String {
     scale.as_ref().map_or_else(String::new, |scale| {
+        let (per_aura, max) = scale.resolve(amount);
         let auras: Vec<_> = scale.auras.iter().map(|id| quote(id)).collect();
         format!(
             ", scale: {{ perAura: {}, auras: [{}], max: {} }}",
-            scale.per_aura,
+            per_aura,
             auras.join(", "),
-            scale.max
+            max
         )
     })
 }
@@ -306,14 +307,17 @@ fn effect_fields(effect: &EffectData) -> String {
             format!(
                 "{{ type: \"Damage\", amount: {amount}, categories: {}{}{leech} }}",
                 categories(c.to_vec()),
-                scale(scaled)
+                scale(scaled, amount)
             )
         }
         EffectData::Heal {
             amount,
             scale: ref scaled,
             ..
-        } => format!("{{ type: \"Heal\", amount: {amount}{} }}", scale(scaled)),
+        } => format!(
+            "{{ type: \"Heal\", amount: {amount}{} }}",
+            scale(scaled, amount)
+        ),
         EffectData::DamageOverTime {
             amount,
             duration_ms,
@@ -537,6 +541,9 @@ fn effect_fields(effect: &EffectData) -> String {
             "{{ type: \"ConsumeAura\", ability: {}, percent: {percent} }}",
             quote(ability)
         ),
+        EffectData::TickAura { ref ability } => {
+            format!("{{ type: \"TickAura\", ability: {} }}", quote(ability))
+        }
         EffectData::Stance => "{ type: \"Stance\" }".to_owned(),
         EffectData::Mark {
             duration_ms,

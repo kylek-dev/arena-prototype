@@ -656,10 +656,30 @@ pub struct ShieldTriggerData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScaleData {
+    #[serde(default)]
     pub per_aura: u32,
+    /// In place of `per_aura`, this percent of the amount (ADR 0231).
+    #[serde(default)]
+    pub percent: u32,
     /// Ability ids, each leaving an aura; each counts once.
     pub auras: Vec<String>,
-    pub max: u32,
+    /// Default every aura's.
+    #[serde(default)]
+    pub max: Option<u32>,
+}
+
+impl ScaleData {
+    /// What `amount` gains for each aura, and the most it reaches.
+    pub fn resolve(&self, amount: u32) -> (u32, u32) {
+        let share = u64::from(amount) * u64::from(self.percent) / 100;
+        let per = u64::from(self.per_aura) + share;
+        let all = u64::from(amount) + per * self.auras.len() as u64;
+        let most = all.min(u64::from(MAX_AMOUNT)) as u32;
+        (
+            per.min(u64::from(MAX_AMOUNT)) as u32,
+            self.max.unwrap_or(most),
+        )
+    }
 }
 
 /// A cleanse takes crowd control of its types unless its data says

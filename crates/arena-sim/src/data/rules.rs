@@ -487,14 +487,19 @@ impl ControlDefaults {
             breaks,
             ref immune,
             cure_own_periodic,
+            pause_own_periodic,
             ..
         } = *effect
         else {
             return self.default_rules(Control::Stun);
         };
-        self.of(category)
-            .rules(motion, breaks, immune.as_ref(), cure_own_periodic)
-            .with_flee(flee_from)
+        crate::spells::ControlRules {
+            pause_own_periodic,
+            ..self
+                .of(category)
+                .rules(motion, breaks, immune.as_ref(), cure_own_periodic)
+                .with_flee(flee_from)
+        }
     }
 }
 
@@ -537,6 +542,7 @@ impl ControlBehaviourData {
                 .or(self.immune.as_ref())
                 .map_or_else(crate::auras::Immunity::default, HeldImmunityData::immunity),
             cure_own_periodic,
+            pause_own_periodic: false,
         }
     }
 }

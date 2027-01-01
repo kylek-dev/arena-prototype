@@ -72,3 +72,17 @@ effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_m
 # Molten Vigil:
 effects = [{ type = "ResourceRates", resource = "Heat", duration_ms = 12_000, min_held = 80 }]
 ```
+
+### More from the caster's own auras
+
+- **Damage by percent for each**: `scale` takes `percent` in place of `per_aura`: that percent of `amount` for each listed ability whose aura the caster has on the target. `max` is optional.
+- **An extra pulse**: `TickAura { ability }` lands one pulse of the caster's damage over time of that ability at once, its time untouched. It is a pulse for gain rules and procs.
+- **A gain for each bearer**: the gain trigger `OnBearing` (`every_ms`, `abilities`) grants for every `every_ms` an enemy bears the fighter's aura of one of them. Each enemy has its own clock: a recast does not reset it, a gap stops it, death forgets it.
+- **Curses that wait for the caster's fear**: `pause_own_periodic = true` on an `ApplyCC`: while it holds a unit, its caster's own damage over time and delayed curses there neither pulse nor count down. Other casters' go on and may break it.
+
+```toml
+effects = [{ type = "Damage", amount = 4_400, categories = ["Shadow"], scale = { percent = 25, auras = ["soulwither", "burden", "knell"] } }]
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }, { type = "TickAura", ability = "soulwither" }]
+gains = [{ trigger = "OnBearing", amount = 1, every_ms = 8_000, abilities = ["soulwither"] }]
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own_periodic = true }]
+```

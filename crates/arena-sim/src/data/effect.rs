@@ -109,6 +109,12 @@ pub enum EffectData {
         /// do not break the control (M63: Slumber Phial). Default `false`.
         #[serde(default)]
         cure_own_periodic: bool,
+        /// While it holds the unit, its caster's own damage over time (and
+        /// delayed curses) there neither pulses nor counts down, so it
+        /// cannot break the control (ADR 0231: Inflict Dread). Default
+        /// `false`.
+        #[serde(default)]
+        pause_own_periodic: bool,
     },
     /// Lands the aura that `ability`'s effect number `effect` (counted
     /// from 0 among its effects, a `Conditional`'s branches in its place)
@@ -723,6 +729,12 @@ pub enum EffectData {
         ability: String,
         #[serde(default = "always")]
         percent: u32,
+    },
+    /// One pulse of the caster's damage over time of `ability` on the
+    /// target, at once, its time untouched (ADR 0231): a pulse like any
+    /// other for what counts pulses. Nothing without it.
+    TickAura {
+        ability: String,
     },
     /// A stance (ADR 0231): a buff without a time that its ability puts on
     /// and, cast again, takes off. What it changes, other rules say

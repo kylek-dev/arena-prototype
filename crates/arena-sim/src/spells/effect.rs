@@ -68,6 +68,12 @@ pub enum SpellEffect {
         filter: DamageFilter,
     },
 
+    /// One pulse of the caster's damage over time of `spell` on the target,
+    /// at once (ADR 0231).
+    TickAura {
+        spell: SpellId,
+    },
+
     /// A stance (ADR 0231): on until its ability is cast again.
     Stance,
 
@@ -547,6 +553,7 @@ pub(super) const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
     match effect {
         SpellEffect::Damage { .. }
         | SpellEffect::DamageOverTime { .. }
+        | SpellEffect::TickAura { .. }
         | SpellEffect::CrowdControl { .. }
         | SpellEffect::Interrupt { .. }
         | SpellEffect::Purge { .. }

@@ -83,6 +83,21 @@ pub(super) fn validate_references(
                     ));
                 }
             }
+            for effect in ability.leaves() {
+                if let EffectData::TickAura { ability: id } = effect
+                    && ability_of(id).is_none_or(|other| {
+                        other.passive
+                            || !other
+                                .leaves()
+                                .iter()
+                                .any(|leaf| matches!(leaf, EffectData::DamageOverTime { .. }))
+                    })
+                {
+                    errors.push(format!(
+                        "{at}: `TickAura` names `{id}`, which deals no damage over time"
+                    ));
+                }
+            }
             // What a consume takes deals damage over time (ADR 0116).
             for effect in ability.leaves() {
                 if let EffectData::ConsumeAura { ability: id, .. } = effect {
@@ -356,8 +371,17 @@ pub(super) fn validate_references(
                     continue;
                 };
                 let at = format!("{at} `scale`");
-                check_range(scale.per_aura, 1, MAX_AMOUNT, &at, "per_aura", errors);
-                check_range(scale.max, *amount, MAX_AMOUNT, &at, "max", errors);
+                if scale.percent > 0 {
+                    check_range(scale.percent, 1, 1_000, &at, "percent", errors);
+                    if scale.per_aura > 0 {
+                        errors.push(format!("{at}: give `per_aura` or `percent`, not both"));
+                    }
+                } else {
+                    check_range(scale.per_aura, 1, MAX_AMOUNT, &at, "per_aura", errors);
+                }
+                if let Some(max) = scale.max {
+                    check_range(max, *amount, MAX_AMOUNT, &at, "max", errors);
+                }
                 if scale.auras.is_empty() {
                     errors.push(format!("{at}: `auras` is empty"));
                 }

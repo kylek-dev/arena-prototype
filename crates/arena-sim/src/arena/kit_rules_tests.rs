@@ -513,3 +513,157 @@ fn a_resource_held_up_by_an_aura_never_falls_below_it() {
     cast(&mut arena, 0, "test_vent", 1);
     assert_eq!(held(&arena, 0, Resource::Energy), 60);
 }
+
+// Damage raised by each of the caster's auras.
+
+#[test]
+fn each_of_the_casters_named_auras_raises_the_damage_by_a_percent() {
+    let mut arena = arena_of(2);
+    let spike = |arena: &mut Arena| {
+        let events = cast(arena, 0, "test_spike", 1);
+        dealt(&events, "test_spike", 1)[0]
+    };
+    assert_eq!(spike(&mut arena), 1_000);
+    cast(&mut arena, 2, "test_rot", 1);
+    assert_eq!(spike(&mut arena), 1_000, "a friend's curse");
+    cast(&mut arena, 0, "test_wither", 1);
+    assert_eq!(spike(&mut arena), 1_250);
+    cast(&mut arena, 0, "test_rot", 1);
+    cast(&mut arena, 0, "test_knell", 1);
+    assert_eq!(spike(&mut arena), 1_750);
+}
+
+// An extra pulse.
+
+#[test]
+fn an_extra_pulse_strikes_at_once_and_leaves_the_aura_its_time() {
+    let mut arena = arena_of(2);
+    let events = cast(&mut arena, 0, "test_shard", 1);
+    assert!(dealt(&events, "test_wither", 1).is_empty(), "no aura");
+    cast(&mut arena, 2, "test_wither", 1);
+    let events = cast(&mut arena, 0, "test_shard", 1);
+    assert!(dealt(&events, "test_wither", 1).is_empty(), "a friend's");
+    cast(&mut arena, 0, "test_wither", 1);
+    idle(&mut arena, 10);
+    let before = aura(&arena, 1, "test_wither", 0).unwrap().remaining_ticks;
+    let events = cast(&mut arena, 0, "test_shard", 1);
+    assert_eq!(dealt(&events, "test_shard", 1), [500]);
+    assert_eq!(dealt(&events, "test_wither", 1), [400]);
+    assert_eq!(
+        aura(&arena, 1, "test_wither", 0).unwrap().remaining_ticks,
+        before - 1
+    );
+    replays(&arena, 60);
+}
+
+// A gain from each enemy bearing an aura.
+
+#[test]
+fn each_enemy_bearing_the_aura_gives_on_its_own_clock_which_waits_without_it() {
+    let mut arena = arena_of(2);
+    let momentum = |arena: &Arena| held(arena, 0, Resource::Momentum);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(2_000) - 1);
+    cast(&mut arena, 0, "test_rot", 3);
+    idle(&mut arena, ticks(6_000) - 1);
+    assert_eq!(momentum(&arena), 0);
+    idle(&mut arena, 1);
+    assert_eq!(momentum(&arena), 3, "the first enemy's 8 s");
+    idle(&mut arena, ticks(2_000) - 1);
+    assert_eq!(momentum(&arena), 3);
+    idle(&mut arena, 1);
+    assert_eq!(momentum(&arena), 6, "the second's");
+    replays(&arena, ticks(10_000));
+
+    // Casting it again neither resets nor hurries a clock; a gap stops it.
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(5_000) - 1);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(1_000) - 1);
+    arena.fighters[1].auras.clear();
+    idle(&mut arena, ticks(4_000));
+    assert_eq!(held(&arena, 0, Resource::Momentum), 0);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, ticks(2_000) - 1);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 0);
+    idle(&mut arena, 1);
+    assert_eq!(held(&arena, 0, Resource::Momentum), 3, "6 s and 2 s");
+}
+
+#[test]
+fn a_fallen_enemys_clock_is_forgotten() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_rot", 1);
+    idle(&mut arena, 5);
+    assert!(!arena.fighters[0].ledger.is_empty());
+    arena.fighters[1].health = 1;
+    cast(&mut arena, 0, "test_strike", 1);
+    idle(&mut arena, 1);
+    assert!(arena.fighters[0].ledger.is_empty());
+}
+
+// A fear the caster's own curses cannot break.
+
+#[test]
+fn the_casters_own_curses_wait_while_its_own_fear_holds_the_unit() {
+    let mut arena = arena_of(2);
+    cast(&mut arena, 0, "test_wither", 1);
+    cast(&mut arena, 0, "test_knell", 1);
+    cast(&mut arena, 2, "test_wither", 1);
+    cast(&mut arena, 0, "test_dread", 1);
+    let left = |arena: &Arena, key: &str, caster: usize| {
+        aura(arena, 1, key, caster).unwrap().remaining_ticks
+    };
+    let mine = (
+        left(&arena, "test_wither", 0),
+        left(&arena, "test_knell", 0),
+    );
+    let friends = left(&arena, "test_wither", 2);
+    let fear = |arena: &Arena| aura(arena, 1, "test_dread", 0).is_some();
+    let mut held_for = 0;
+    let mut hits = Vec::new();
+    while fear(&arena) && held_for < 400 {
+        hits.extend(arena.step(&[]));
+        held_for += 1;
+        if fear(&arena) {
+            assert_eq!(
+                (
+                    left(&arena, "test_wither", 0),
+                    left(&arena, "test_knell", 0)
+                ),
+                mine
+            );
+        }
+    }
+    assert!(held_for > ticks(5_000), "the fear lasts: {held_for}");
+    assert!(
+        left(&arena, "test_wither", 2) < friends,
+        "a friend's goes on"
+    );
+    assert!(!hits.iter().any(|event| matches!(
+        event,
+        ArenaEvent::Hit {
+            actor: 0,
+            source: Source::Periodic(_),
+            ..
+        }
+    )));
+    replays(&arena, 30);
+    // Then they go on, no pulse lost.
+    let events = idle(&mut arena, ticks(12_000) + 2);
+    let pulses = events
+        .iter()
+        .filter(|event| matches!(event, ArenaEvent::Hit { actor: 0, source: Source::Periodic(of), .. } if *of == spell("test_wither")))
+        .count();
+    assert_eq!(pulses, 6);
+}
+
+#[test]
+fn a_waiting_curse_gives_no_extra_pulse() {
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_wither", 1);
+    cast(&mut arena, 0, "test_dread", 1);
+    let events = cast(&mut arena, 0, "test_shard", 1);
+    assert!(dealt(&events, "test_wither", 1).is_empty());
+}

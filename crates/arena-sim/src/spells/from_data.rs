@@ -28,6 +28,7 @@ pub(super) fn gains_from_data(
         every_percent: gain.every_percent,
         range: gain.range_mm,
         every_pulse: gain.every_pulse,
+        every_ticks: gain.every_ms.map_or(0, data::ticks),
         window: gain.window_ms.map_or(0, data::ticks),
         while_aura: gain
             .while_aura
@@ -702,15 +703,18 @@ fn changes_from_data(
 
 fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
     use crate::data::ticks;
-    let scale = |scale: &Option<ScaleData>| {
-        scale.as_ref().map(|scale| AmountScale {
-            per_aura: scale.per_aura,
-            auras: scale
-                .auras
-                .iter()
-                .map(|id| data.spell_id(id).expect("validated ability id"))
-                .collect(),
-            max: scale.max,
+    let scale = |scale: &Option<ScaleData>, amount: u32| {
+        scale.as_ref().map(|scale| {
+            let (per_aura, max) = scale.resolve(amount);
+            AmountScale {
+                per_aura,
+                auras: scale
+                    .auras
+                    .iter()
+                    .map(|id| data.spell_id(id).expect("validated ability id"))
+                    .collect(),
+                max,
+            }
         })
     };
     match *effect {
@@ -722,7 +726,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         } => SpellEffect::Damage {
             amount,
             categories: categories.to_vec(),
-            scale: scale(scaled),
+            scale: scale(scaled, amount),
         },
         EffectData::Heal {
             amount,
@@ -730,7 +734,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             ..
         } => SpellEffect::Heal {
             amount,
-            scale: scale(scaled),
+            scale: scale(scaled, amount),
         },
         EffectData::DamageOverTime {
             amount,
@@ -941,6 +945,9 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         } => SpellEffect::ConsumeAura {
             spell: data.spell_id(ability).expect("validated ability id"),
             percent,
+        },
+        EffectData::TickAura { ref ability } => SpellEffect::TickAura {
+            spell: data.spell_id(ability).expect("validated ability id"),
         },
         EffectData::Stance => SpellEffect::Stance,
         EffectData::Mark {

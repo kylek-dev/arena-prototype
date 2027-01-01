@@ -349,6 +349,10 @@ pub enum Mark {
     /// (ADR 0116), for as long as that aura could last: a direct cast at
     /// the host cap takes the strain off it.
     LastDirect,
+    /// `other` has to bear the fighter's aura of gain rule `leaf` for
+    /// `ticks` more before it grants again (ADR 0231, `OnBearing`): counted
+    /// down by the resource step only while it does.
+    Bearing,
 }
 
 /// One thing the rules remember about a fighter (ADR 0114).
@@ -396,7 +400,9 @@ impl Ledger {
     /// One tick of countdown: entries at 0 go.
     pub fn count_down(&mut self) {
         for entry in &mut self.entries {
-            entry.ticks = entry.ticks.saturating_sub(1);
+            if entry.mark != Mark::Bearing {
+                entry.ticks = entry.ticks.saturating_sub(1);
+            }
         }
         self.entries.retain(|entry| entry.ticks > 0);
     }

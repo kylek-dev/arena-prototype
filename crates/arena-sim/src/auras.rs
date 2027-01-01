@@ -742,6 +742,26 @@ impl Auras {
         expired
     }
 
+    /// Whether `aura`, one of these, neither pulses nor counts down now:
+    /// damage over time under an immunity that pauses it (ADR 0104), or
+    /// damage its caster's own control on this bearer waits for
+    /// (`pause_own_periodic`, ADR 0231), a mark's end included.
+    pub fn pauses(&self, aura: &Aura) -> bool {
+        let periodic = match spec_effect(aura) {
+            Some(AuraEffect::DamageOverTime { .. }) => true,
+            Some(AuraEffect::Mark { amount, percent }) if amount > 0 || percent > 0 => false,
+            _ => return false,
+        };
+        (periodic && self.immunity().pause_periodic)
+            || self.iter().any(|held| {
+                held.caster == aura.caster
+                    && held
+                        .spec()
+                        .and_then(|spec| spec.hold)
+                        .is_some_and(|rules| rules.pause_own_periodic)
+            })
+    }
+
     /// Every immunity these auras hold, together (ADR 0104); nothing
     /// without one.
     pub fn immunity(&self) -> Immunity {

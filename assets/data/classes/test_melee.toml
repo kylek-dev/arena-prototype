@@ -3196,6 +3196,8 @@ effects = [
   { type = "ResourcePower", resource = "Momentum", every = 10, damage_done = 3, while_aura = "test_coldeye" },
   { type = "ResourcePower", resource = "Momentum", every = 10, damage_taken = -3, while_aura = "test_boneward" },
   { type = "Threshold", resource = "Energy", at_least = 81, ability = "test_scorch", unless_aura = "test_vigil" },
+  # Soulwither's Souls: each enemy bearing Test Rot gives 3 every 8 s.
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnBearing", amount = 3, every_ms = 8_000, abilities = ["test_rot"] } },
 ]
 
 # Stances: on until cast again. Test Coldeye costs 10 Momentum to put on or
@@ -3278,3 +3280,69 @@ range_mm = 30_000
 cast_while_moving = true
 school = "Umbral"
 effects = [{ type = "Damage", amount = 100, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_rot"
+name = "Test Rot"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+effects = [{ type = "DamageOverTime", amount = 400, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+# Requiem Spike's shape: a quarter more for each of the caster's curses on
+# the target.
+[[abilities]]
+id = "test_spike"
+name = "Test Spike"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"], scale = { percent = 25, auras = ["test_wither", "test_rot", "test_knell"] } }]
+
+# Marrow Shard's: one more pulse of Test Wither at once.
+[[abilities]]
+id = "test_shard"
+name = "Test Shard"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Damage", amount = 500, categories = ["Shadow"] },
+  { type = "TickAura", ability = "test_wither" },
+]
+
+# Inflict Dread's: while it holds a unit, its caster's own curses there
+# wait.
+[[abilities]]
+id = "test_dread"
+name = "Test Dread"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own_periodic = true }]

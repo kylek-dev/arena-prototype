@@ -844,9 +844,10 @@ fn validate_lingering(
                 | EffectData::Teleport { .. }
                 | EffectData::TeleportTarget { .. }
                 | EffectData::Swap { .. }
+                | EffectData::TickAura { .. }
                 | EffectData::ConsumeAura { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `BreakShields`, `ConsumeAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `BreakShields`, `ConsumeAura`, `TickAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
                     ));
                     continue;
                 }

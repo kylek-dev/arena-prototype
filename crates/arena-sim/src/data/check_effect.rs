@@ -421,6 +421,8 @@ pub(super) fn validate_effect(
             harmful(errors, "ConsumeAura");
             check_range(percent, 1, MAX_CONSUME_PERCENT, at, "percent", errors);
         }
+        // Its ability is checked by `validate_references`.
+        EffectData::TickAura { .. } => harmful(errors, "TickAura"),
         EffectData::Stance => {
             if ability.target_type != TargetType::SelfTarget || ability.area.is_some() {
                 errors.push(format!(
