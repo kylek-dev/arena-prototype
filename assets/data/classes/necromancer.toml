@@ -201,7 +201,7 @@ effects = [{ type = "Damage", amount = 4_400, categories = ["Shadow"], scale = {
 id = "marrow_shard"
 name = "Marrow Shard"
 icon_id = "carrion-bloom"
-vfx_id = "pallid-bolt"
+vfx_id = "marrow-shard"
 tooltip = "Deals {damage} {category} damage. If the target has your Soulwither, it hurts them once more right away."
 target_type = "Enemy"
 resource = "None"

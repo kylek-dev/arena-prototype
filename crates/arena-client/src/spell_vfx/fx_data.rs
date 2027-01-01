@@ -634,6 +634,7 @@ pub(crate) enum ShapeName {
     Bone,
     Ribs,
     Nail,
+    Splinter,
     Shroud,
     Wrap,
     Mantle,
@@ -669,7 +670,7 @@ pub(crate) enum ShapeName {
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 59] = [
+    pub(crate) const ALL: [Self; 60] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -707,6 +708,7 @@ impl ShapeName {
         Self::Bone,
         Self::Ribs,
         Self::Nail,
+        Self::Splinter,
         Self::Shroud,
         Self::Wrap,
         Self::Mantle,
@@ -771,6 +773,7 @@ impl ShapeName {
             Self::Bone => "bone",
             Self::Ribs => "ribs",
             Self::Nail => "nail",
+            Self::Splinter => "splinter",
             Self::Shroud => "shroud",
             Self::Wrap => "wrap",
             Self::Mantle => "mantle",

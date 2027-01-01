@@ -92,13 +92,8 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
         assert!(!look.fallback, "{id} names its look");
         assert!(!SHARED.contains(&look.id.as_str()), "{id}: {}", look.id);
         assert!(!others.contains(&look.id.as_str()), "{id}: {}", look.id);
-        // A new spell borrows a kept spell's look until its own is made.
-        if id == "marrow_shard" {
-            assert!(seen.contains(&look.id), "{id}: its own look by now?");
-        } else {
-            assert!(!seen.contains(&look.id), "{id} shares {}", look.id);
-            seen.push(look.id.clone());
-        }
+        assert!(!seen.contains(&look.id), "{id} shares {}", look.id);
+        seen.push(look.id.clone());
         let tint = look.parts.tint.clone().unwrap_or(registry::Tint {
             core: file.schools[&ability.school].core.clone(),
             glow: file.schools[&ability.school].glow.clone(),
@@ -117,7 +112,7 @@ fn every_necromancer_ability_has_its_own_look_in_palette_colours_without_brown()
             _ => assert_eq!(clip, Some(ClipName::Cast), "{id}"),
         }
     }
-    assert_eq!(seen.len(), 17);
+    assert_eq!(seen.len(), 18);
     // Its counter, proc and buff name no look: they draw nothing.
     for id in ["dirge", "restless_souls", "restless_soul"] {
         assert!(registry().look(spell(id)).fallback, "{id}");
@@ -167,9 +162,6 @@ fn the_necromancers_signature_looks_have_the_parts_its_kit_file_describes() {
         }
         let (core, glow) = tint(id);
         let family = match ability.school.as_str() {
-            // It borrows Pallid Bolt's look, a Shadow art's, until its own
-            // is made.
-            _ if id == "marrow_shard" => "arcane-",
             "Shadow" => "arcane-",
             "Necromancy" => "teal-",
             school => panic!("{id}: {school}"),
@@ -496,6 +488,41 @@ fn a_swap_leaves_another_casts_gesture_alone() {
     assert!(before.is_some());
     apply(&mut after, vec![applied(0, 0, cold)]);
     assert_eq!(after.vfx.gesture(0), before);
+}
+
+/// Marrow Shard's second hit, Soulwither's own pulse, is seen as the splinter
+/// lands and bursts, and only when there was one: the pulse draws nothing of
+/// its own before that, and one due by itself the same tick still does.
+#[test]
+fn marrow_shard_shows_its_second_hit_only_when_soulwither_answers() {
+    let (shard, wither) = (spell("marrow_shard"), spell("soulwither"));
+    let more = registry().look(shard).fx.as_ref().unwrap().more_when;
+    assert_eq!(more, Some(fx_data::When::Echoed));
+    let blow = hit(0, 1, Source::Spell(shard));
+    let pulse = hit(0, 1, Source::Periodic(wither));
+    for (events, echoed, pulses) in [
+        (vec![blow], false, 0),
+        (vec![blow, pulse], true, 0),
+        (vec![blow, pulse, pulse], true, 1),
+        (vec![pulse, blow], false, 1),
+    ] {
+        let mut practice = necromancers();
+        apply(&mut practice, events);
+        assert_eq!(practice.vfx.projectiles.len(), 1);
+        let impacts = &practice.vfx.impacts;
+        assert_eq!(impacts.len(), pulses);
+        assert!(impacts.iter().all(|impact| impact.of == Of::Spell(wither)));
+        // It lands.
+        for _ in 0..12 {
+            frame(&mut practice, 0.05, 0.0);
+        }
+        let landed = practice
+            .vfx
+            .impacts
+            .iter()
+            .find(|i| i.of == Of::Spell(shard));
+        assert_eq!(landed.unwrap().found.has(fx_data::When::Echoed), echoed);
+    }
 }
 
 /// Knell tolls only as its time ends, not as it is laid, and its crust comes
