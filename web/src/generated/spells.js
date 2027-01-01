@@ -1,7 +1,7 @@
 // Generated from assets/data by crates/arena-sim/tests/spell_tables.rs (ARENA_WRITE_GENERATED=1 cargo test -p arena-sim --test spell_tables). Do not edit.
 
 /** The combat data version these spells come from (`CombatData::version`). */
-export const DATA_VERSION = "04f46d68e1e82243";
+export const DATA_VERSION = "bd46057474b826bd";
 
 /** The class the rules seat when a setup names none (`Class::DEFAULT`, ADR 0095): the test class; players start as `PLAYER_DEFAULT_CLASS`. */
 export const DEFAULT_CLASS = "test";
@@ -140,11 +140,11 @@ export const CLASSES = [
   {
     id: "necromancer",
     index: 3,
-    name: "Necromancer",
+    name: "Soultaker",
     role: "caster",
     colour: "arcane-6",
     emblem: "necromancer-emblem",
-    summary: "The Necromancer is a pale grave-scholar who keeps an account of every wound.",
+    summary: "The Soultaker is a pale grave-scholar who keeps an account of every wound.",
     playable: true,
     fixture: false,
     customOnly: false,

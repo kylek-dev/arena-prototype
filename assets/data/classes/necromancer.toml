@@ -29,7 +29,7 @@
 # older ones until their own are made.
 
 id = "necromancer"
-name = "Necromancer"
+name = "Soultaker"
 role = "caster"
 # Palette swatch id (docs/palette.json), from the roster in docs/classes/TEMPLATE.md.
 colour = "arcane-6"
@@ -39,7 +39,7 @@ health_pool = 30_000
 # The attack input (ADR 0125): a caster casts its basic spell.
 attack = { spell = "pallid_bolt" }
 # The first sentence of the Identity section of docs/classes/necromancer.md.
-summary = "The Necromancer is a pale grave-scholar who keeps an account of every wound."
+summary = "The Soultaker is a pale grave-scholar who keeps an account of every wound."
 
 # The in-game class guide (ADR 0124), shortened from
 # docs/classes/necromancer.md; `the_necromancer_guide_matches_its_data`

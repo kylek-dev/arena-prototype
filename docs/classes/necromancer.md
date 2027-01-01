@@ -1,4 +1,7 @@
-# Necromancer
+# Soultaker
+
+Players read **Soultaker** (the user, 2027-01-01: the class has no pets any
+more). Its id, its files and older documents keep `necromancer`.
 
 **Role:** Caster · **Status:** Redesigned and playable, 2027-01-01 (the
 class redesign, [ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)); the

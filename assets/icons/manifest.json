@@ -205,7 +205,7 @@
     { "icon": "ledger-of-souls", "class": "necromancer", "kind": "passive", "id": "ledger_of_souls", "name": "Ledger of Souls" },
     { "icon": "funeral-march", "class": "necromancer", "kind": "passive", "id": "the_dirge", "name": "The Dirge" },
     { "icon": "the-hollow-host", "class": "necromancer", "kind": "passive", "id": "restless_soul_passive", "name": "Restless Soul" },
-    { "icon": "necromancer-emblem", "class": "necromancer", "kind": "emblem", "id": "necromancer", "name": "Necromancer emblem" },
+    { "icon": "necromancer-emblem", "class": "necromancer", "kind": "emblem", "id": "necromancer", "name": "Soultaker emblem" },
     { "icon": "catching-fever", "class": "plaguedoctor", "kind": "passive", "id": "catching_fever", "name": "Catching Fever" },
     { "icon": "virulent-load", "class": "plaguedoctor", "kind": "passive", "id": "virulent_load", "name": "Virulent Load" },
     { "icon": "plaguedoctor-emblem", "class": "plaguedoctor", "kind": "emblem", "id": "plaguedoctor", "name": "Plague Doctor emblem" },
