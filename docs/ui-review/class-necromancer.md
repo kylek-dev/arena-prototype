@@ -2,13 +2,13 @@
 
 2027-01-01: **accepted by the user in the game:** the two stance emblems made from their pictures, 3 s between swaps, the candles of Sealed Phylactery, turning Ossuary with the mouse wheel, and the slight red on an enemy's Gravemire in place of the circles. The looks still borrowed below are being made.
 
-2027-01-01: **pending human review.** Own looks for Ossuary, Knell and Marrow Shard. Seen by an agent in films of the native renderer (OpenGL; the standing wall also once in Vulkan, in software), in no browser.
+2027-01-01: **accepted by the user in the game ("all good").** Own looks for Ossuary, Knell and Marrow Shard. Seen by an agent in films of the native renderer (OpenGL; the standing wall also once in Vulkan, in software), in no browser.
 
 - **Ossuary:** a wall of packed bones in place of the dark slab, exactly where the rules stop you, from 3 to 8 m. One wall, or do you still see the pieces it is made of? At two thirds and one third of its health bones fall off and the soil shows: do you see that in a fight? Broken, it bursts; its time over, it slumps. An enemy's has a slight red about its foot and a friend's nothing: enough to tell them apart?
 - **Knell:** a dark crust on the enemy that grows with what you deal. Can you tell a full one from an empty one, and do you see it land?
 - **Marrow Shard:** one thrown splinter. Told apart from Pallid Bolt? The second hit shows only on an enemy with Soulwither.
 
-2027-01-01: **pending human review.** Seven new icons for the redesigned kit ([where they come from](../../assets/provenance/icons-necromancer.md)): Knell, Marrow Shard, Soul Spike, Coldstare, Boneplate, Wall of Flesh, Ossuary. Seen by an agent as pictures at 128 and 40 px, not in a browser.
+2027-01-01: **accepted by the user in the game ("all good").** Seven new icons for the redesigned kit ([where they come from](../../assets/provenance/icons-necromancer.md)): Knell, Marrow Shard, Soul Spike, Coldstare, Boneplate, Wall of Flesh, Ossuary. Seen by an agent as pictures at 128 and 40 px, not in a browser.
 
 - **Coldstare and Boneplate:** both are painted from the user's own pictures, the emblems shown at the swap. The same objects? The button always shows the eye; the buff row shows the stance you are in, the eye on red or the shield on slate. Is that clear?
 - **Wall of Flesh:** raw flesh clamped with staples. Too raw, or still like stone at button size?
@@ -16,7 +16,7 @@
 - **Knell:** a cracked bell half sunk in grave soil. **Marrow Shard:** the one amber icon among the red ones, so it is not taken for Pallid Bolt.
 - **Ossuary:** one wall of thick bones. Told apart from Boneplate at once?
 
-2027-01-01: **pending human review.** New sounds for six Soultaker spells, 21 in all. They were chosen by measurement; nobody has heard them, not even an agent. Times follow the spells' rules; Knell's toll and Marrow Shard's burst follow their looks. Listen for one that is harsh, rings, is too loud or comes late, or has anything like a flute, whistle or wind in it.
+2027-01-01: **accepted by the user in the game ("all good").** New sounds for six Soultaker spells, 21 in all. They were chosen by measurement; nobody had heard them when they were made. Times follow the spells' rules; Knell's toll and Marrow Shard's burst follow their looks. Listen for one that is harsh, rings, is too loud or comes late, or has anything like a flute, whistle or wind in it.
 
 - **Soul Spike:** a bone snaps in the hand, then a heavy spike goes in; three hits in turn. Still fine when pressed every 3 seconds?
 - **Coldstare and Boneplate:** frost cracking and a heavy lid opening; bone plates locking shut. Told apart without looking?
