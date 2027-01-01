@@ -56,6 +56,9 @@ pub(crate) struct Renderer {
     frame: u64,
     pending: usize,
     pipelines: usize,
+    /// Pipelines are compiled beside the frames and counted in `pending`
+    /// until they are done, so a slow frame says nothing about them.
+    beside: bool,
     /// Uploads and new pipelines while a warmup watched (`?debug`).
     gpu: crate::loading::GpuLoad,
 }
@@ -393,13 +396,16 @@ impl State {
         // still counts toward the limits below, capped at 0.1 s so a tab
         // hidden and shown again adds only that. Otherwise a machine that
         // manages only a few frames a second would wait behind the overlay
-        // for ever.
+        // for ever. Where pipelines are compiled beside the frames a slow one
+        // is settled like any other: something else has the graphics card,
+        // and waiting for quick frames would wait for that to end.
+        let limit = if render.beside { 1.0 } else { 0.1 };
         let counted = if dt.is_finite() && dt > 0.0 {
-            dt.min(0.1)
+            dt.min(limit)
         } else {
             0.0
         };
-        let dt = if dt.is_finite() && (0.0..=0.1).contains(&dt) {
+        let dt = if dt.is_finite() && (0.0..=limit).contains(&dt) {
             dt
         } else {
             0.0
@@ -599,9 +605,15 @@ fn inspect_renderer(
     mut watched: Local<bool>,
 ) {
     if !main.get_resource::<State>().is_some_and(State::watching) {
-        *watched = false;
+        if std::mem::take(&mut *watched) {
+            crate::platform::pipelines_beside_frames(0);
+        }
         return;
     }
+    // Before this frame makes its first pipeline.
+    let compiling = crate::platform::pipelines_beside_frames(
+        crate::loading::Settings::get().pipelines_at_once(),
+    );
     let mut mesh_query = main.query::<&Mesh3d>();
     let required_meshes: HashSet<_> = mesh_query.iter(&main).map(|m| m.0.id()).collect();
     let mut required_images = HashSet::new();
@@ -630,6 +642,7 @@ fn inspect_renderer(
         .get_resource::<crate::pipeline_pacing::PipelineGate>()
         .map_or(0, |gate| gate.held());
     let pending = held
+        + compiling.unwrap_or(0)
         + pipelines.waiting_pipelines().count()
         + required_meshes
             .iter()
@@ -642,6 +655,7 @@ fn inspect_renderer(
     let mut report = main.resource_mut::<Renderer>();
     report.frame += 1;
     report.pending = pending;
+    report.beside = compiling.is_some();
     // The last render frame's: pipelines are created all at once in it. Not
     // after frames nobody watched (between the arena and the hub).
     let count = pipelines.pipelines().count();
@@ -697,6 +711,39 @@ mod tests {
         );
         state.note_company(Some((5, 5)), DT);
         assert!(state.map_loaded());
+    }
+
+    #[test]
+    fn slow_frames_settle_where_pipelines_are_counted() {
+        // Another program has the graphics card: four frames a second.
+        let sweep = |beside: bool| {
+            let mut state = State::default();
+            let mut render = Renderer {
+                pipelines: 3,
+                beside,
+                ..default()
+            };
+            let mut frames = 0;
+            while !state.ready() {
+                render.frame += 1;
+                state.advance(true, true, render, 0.25);
+                frames += 1;
+            }
+            (frames, state.timed_out)
+        };
+        assert_eq!(sweep(true), (WARM_FRAMES + 1, false));
+        let (frames, timed_out) = sweep(false);
+        assert!(timed_out && frames >= 150, "{frames}");
+        // One that is still compiled holds it up either way.
+        let mut state = State::default();
+        let mut render = Renderer {
+            pipelines: 3,
+            beside: true,
+            pending: 1,
+            ..default()
+        };
+        run(&mut state, &mut render, 2 * WARM_FRAMES);
+        assert!(!state.ready());
     }
 
     #[test]

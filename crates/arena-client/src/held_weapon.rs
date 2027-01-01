@@ -299,11 +299,19 @@ fn wanted(practice: &crate::Practice, actor: usize, side: Hand) -> Option<&'stat
     model(Registry::embedded(), class, side)
 }
 
+/// What [`attach`] last saw: each body, whether it is ready and what it wants
+/// to hold, and the weapons there are.
+#[derive(PartialEq)]
+pub(crate) struct Settled {
+    bodies: Vec<(Entity, bool, [Option<&'static str>; 2])>,
+    held: Vec<Entity>,
+}
+
 /// Give every ready kit instance its fighter's weapons, starting in the
 /// hands; a weapon whose fighter's class now holds another model is
 /// replaced.
 #[allow(clippy::too_many_arguments)]
-pub fn attach(
+pub(crate) fn attach(
     mut commands: Commands,
     server: Res<AssetServer>,
     practice: Res<crate::Practice>,
@@ -312,7 +320,24 @@ pub fn attach(
     names: Query<&Name>,
     held: Query<(Entity, &HeldWeapon)>,
     mut scenes: Local<HashMap<String, Handle<WorldAsset>>>,
+    mut settled: Local<Option<Settled>>,
 ) {
+    // Looking through every body's bones for its hands is dear in a crowd, and
+    // comes to nothing while the same bodies want and hold the same weapons.
+    let now = Settled {
+        bodies: instances
+            .iter()
+            .map(|(root, instance)| {
+                let wants = Hand::BOTH.map(|side| wanted(&practice, instance.actor, side));
+                (root, instance.ready, wants)
+            })
+            .collect(),
+        held: held.iter().map(|(entity, _)| entity).collect(),
+    };
+    if settled.as_ref() == Some(&now) {
+        return;
+    }
+    *settled = Some(now);
     let stale = to_replace(
         held.iter()
             .map(|(entity, weapon)| (entity, weapon.actor, weapon.side, weapon.model.as_str())),

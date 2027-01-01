@@ -298,6 +298,19 @@ extern "C" {
     fn arena_admin() -> Option<String>;
     fn arena_admin_state(json: &str);
 }
+#[wasm_bindgen(
+    inline_js = "export function arena_pipelines(at_once) { const pipelines = globalThis.arenaPipelines; if (!pipelines || at_once === 0) { pipelines?.ahead(0); return undefined; } pipelines.ahead(at_once); return pipelines.waiting(); }"
+)]
+extern "C" {
+    fn arena_pipelines(at_once: u32) -> Option<u32>;
+}
+/// Has the page compile up to `at_once` new render pipelines beside the
+/// frames (0: as they come, holding the frames up), and says how many it has
+/// not finished (`web/src/bridge/pipelines.ts`). `None` where it does not:
+/// then only slow frames tell.
+pub fn pipelines_beside_frames(at_once: u32) -> Option<usize> {
+    arena_pipelines(at_once).map(|waiting| waiting as usize)
+}
 /// What the admin panel asked since the last call, as a JSON list of
 /// commands (ADR 0194); almost always nothing.
 pub fn read_admin() -> Option<String> {

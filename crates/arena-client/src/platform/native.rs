@@ -179,3 +179,7 @@ pub fn map_status(json: &str) {
 /// worker threads, so these are process-wide rather than thread-local.
 pub static MAP: std::sync::Mutex<Option<(f64, String)>> = std::sync::Mutex::new(None);
 pub static STATUS: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+/// Natively Bevy compiles pipelines on its own threads.
+pub fn pipelines_beside_frames(_at_once: u32) -> Option<usize> {
+    None
+}

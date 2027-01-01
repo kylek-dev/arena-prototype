@@ -86,3 +86,14 @@ pipeline_variants_per_frame = 1
 # Frames after one that showed new variants before more may appear, so the
 # GPU process gets a breather between compiles. At most 60.
 pipeline_variant_rest_frames = 2
+
+# 2027-01-01: render pipelines the browser compiles beside the frames at once
+# while a loading screen is up (WebGPU only; web/src/bridge/pipelines.ts).
+# The same pipelines as before, in the same order, but the picture no longer
+# stands still for each, so the next one starts sooner: this changes when the
+# graphics driver works. If the audio crackles while the game loads, set 0: as
+# it was before, each holds up the frame that needs it, one after the other.
+# A first visit took 12.5 s with 0, 8.6 with 2, 7.1 with 4 and 5.7 with 8, the
+# picture standing still for 10.1 s with 0 and 2.0 with the others. 2 is the
+# gentlest. At most 16.
+pipelines_at_once = 2

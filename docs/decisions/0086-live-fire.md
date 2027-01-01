@@ -31,7 +31,7 @@ The market stalls' goods drew one jar colour in five from the fire material, so 
   - each candle: a candle flame.
 - **What stays modelled:** the glowing coals and embers (coals do glow), and the logs and fire-dogs. So do glows that are meant to glow: lamps behind glass, the guild's cupola lantern, the mage tower's crystal and the cauldron's brew.
 - **The client (`fire.rs`) draws them.**
-  - **Finding them.** It finds the nodes as a model spawns and gives each a mesh of soft additive blobs, rebuilt every frame the way the Pulse lightning is.
+  - **Finding them.** It finds the nodes as a model spawns and gives each a mesh of soft additive blobs, rebuilt every frame the way the Pulse lightning is. (Since [ADR 0233](0233-a-leaner-frame.md) the mesh stays and the graphics card moves it.)
   - **Flames.** Each fire has 26 flames that rise from points across the bed, sway, narrow to a tip and cool from yellow-white through orange to deep red. A dim glow fills the base.
   - **Sparks.** Up to nine drift up over a fire and twinkle out.
   - **Candles.** A candle burns as two nested teardrops that stretch and lean a little.
