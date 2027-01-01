@@ -66,3 +66,5 @@
 - WebGPU at High and WebGL2 beside each other: the first has the hub's own air before the mountains, thinner than it was.
 
 2026-12-31: **accepted by the user in the game** (frame rate "fine for now", may be looked at again; which renderer was not said). A quicker hub ([ADR 0229](../decisions/0229-a-quicker-hub.md), scenario 163). The agent compared still pictures only; what was to judge in motion: whether a wall or prop shows a hole, an edge flickers, or a light has changed.
+
+2027-01-01: **pending human review.** A leaner frame ([ADR 0233](../decisions/0233-a-leaner-frame.md), scenario 170): flames move on the graphics card, and scenery that stands still casts its shadow in groups. The agent compared still pictures only; what is left to judge is motion: how the flames move, and whether a shadow jumps or is missing.
