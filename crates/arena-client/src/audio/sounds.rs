@@ -7,6 +7,7 @@ use std::ops::RangeInclusive;
 use arena_sim::anchors::{AnchorKind, flare_ticks};
 use arena_sim::classes::Class;
 use arena_sim::spells::{SpellEffect, SpellId};
+use arena_sim::walls::rule_of;
 use serde::Deserialize;
 
 /// The registry the client ships, embedded at build time.
@@ -134,6 +135,12 @@ struct CuesFile {
     ground_end: Option<CueFile>,
     flare: Option<CueFile>,
     crush: Option<CueFile>,
+    stance_off: Option<CueFile>,
+    toll: Option<CueFile>,
+    echo: Option<CueFile>,
+    wall_rise: Option<CueFile>,
+    wall_break: Option<CueFile>,
+    wall_crumble: Option<CueFile>,
 }
 
 #[derive(Deserialize)]
@@ -198,6 +205,17 @@ pub(super) enum Kind {
     /// The anchors it uses flare, and are crushed as it acts.
     Flare,
     Crush,
+    /// Its stance is cast off, so the other one is taken.
+    StanceOff,
+    /// Its mark's time is up and its blow lands.
+    Toll,
+    /// Its blow made an aura on the one it struck hurt once more.
+    Echo,
+    /// Its wall comes out of the floor, is broken by blows, or falls as its
+    /// time is up.
+    WallRise,
+    WallBreak,
+    WallCrumble,
     /// An anchor opens, and shuts unflared: an anchor kind's own.
     Open,
     Close,
@@ -301,6 +319,12 @@ fn is_name(name: &str) -> bool {
     })
 }
 
+/// Whether `spell` leaves a mark that strikes as its time is up (ADR 0231).
+pub(super) fn marks(spell: SpellId) -> bool {
+    let mark = |effect: &&SpellEffect| matches!(effect, SpellEffect::Mark { .. });
+    spell.spell().leaves().iter().any(mark)
+}
+
 /// Why `spell` can never have a moment of `kind`, if it cannot.
 fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
     let def = spell.spell();
@@ -335,6 +359,15 @@ fn lacks(spell: SpellId, kind: Kind) -> Option<&'static str> {
             (zone.is_none(), "has no lasting area")
         }
         Kind::Flare | Kind::Crush => (flare_ticks(spell) == 0, "makes no anchor flare"),
+        Kind::StanceOff => (!crate::spell_vfx::swaps(spell), "is no stance"),
+        Kind::Toll => (!marks(spell), "leaves no mark"),
+        Kind::Echo => {
+            let calls = |effect: &&SpellEffect| matches!(effect, SpellEffect::TickAura { .. });
+            (!leaves.iter().any(calls), "makes no aura hurt once more")
+        }
+        Kind::WallRise | Kind::WallBreak | Kind::WallCrumble => {
+            (rule_of(spell).is_none(), "raises no wall")
+        }
         _ => (false, ""),
     };
     lacking.0.then_some(lacking.1)
@@ -535,6 +568,12 @@ impl Sounds {
                 (Kind::GroundEnd, "ground_end", written.ground_end),
                 (Kind::Flare, "flare", written.flare),
                 (Kind::Crush, "crush", written.crush),
+                (Kind::StanceOff, "stance_off", written.stance_off),
+                (Kind::Toll, "toll", written.toll),
+                (Kind::Echo, "echo", written.echo),
+                (Kind::WallRise, "wall_rise", written.wall_rise),
+                (Kind::WallBreak, "wall_break", written.wall_break),
+                (Kind::WallCrumble, "wall_crumble", written.wall_crumble),
             ];
             for (kind, name, _) in written.iter().filter(|(_, _, cue)| cue.is_some()) {
                 if let Some(lacks) = lacks(spell, *kind) {

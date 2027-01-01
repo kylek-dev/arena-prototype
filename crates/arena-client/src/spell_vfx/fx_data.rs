@@ -127,6 +127,15 @@ pub(crate) struct FxLook {
     pub ground_open: Option<BurstMoment>,
     #[serde(default)]
     pub ground_end: Option<BurstMoment>,
+    /// Of a wall its spell raises (ADR 0232), along its line: as it comes up,
+    /// each time it shows more damage, and as it falls. With a `wall_rise`
+    /// the wall is drawn as the wall of bone (`bone_wall`).
+    #[serde(default)]
+    pub wall_rise: Option<BurstMoment>,
+    #[serde(default)]
+    pub wall_hurt: Option<BurstMoment>,
+    #[serde(default)]
+    pub wall_fall: Option<BurstMoment>,
     #[serde(default)]
     pub trail: Option<TrailMoment>,
     #[serde(default)]
@@ -332,6 +341,12 @@ pub(crate) enum When {
     ShieldBroken,
     /// The blow stopped its cast (Pommel Crack).
     Interrupted,
+    /// Its aura came to its end and struck (Knell's toll): not the blow
+    /// that laid it.
+    Tolled,
+    /// The blow made an aura of its caster's there hurt once more right
+    /// away (Marrow Shard on Soulwither).
+    Echoed,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]
@@ -628,6 +643,7 @@ pub(crate) enum ShapeName {
     Bone,
     Ribs,
     Nail,
+    Splinter,
     Shroud,
     Wrap,
     Mantle,
@@ -663,7 +679,7 @@ pub(crate) enum ShapeName {
 }
 
 impl ShapeName {
-    pub(crate) const ALL: [Self; 59] = [
+    pub(crate) const ALL: [Self; 60] = [
         Self::Crescent,
         Self::Swirl,
         Self::Ring,
@@ -701,6 +717,7 @@ impl ShapeName {
         Self::Bone,
         Self::Ribs,
         Self::Nail,
+        Self::Splinter,
         Self::Shroud,
         Self::Wrap,
         Self::Mantle,
@@ -765,6 +782,7 @@ impl ShapeName {
             Self::Bone => "bone",
             Self::Ribs => "ribs",
             Self::Nail => "nail",
+            Self::Splinter => "splinter",
             Self::Shroud => "shroud",
             Self::Wrap => "wrap",
             Self::Mantle => "mantle",
@@ -1310,6 +1328,9 @@ pub(crate) struct Moments {
     pub ground: Vec<u16>,
     pub ground_open: Burst,
     pub ground_end: Burst,
+    pub wall_rise: Burst,
+    pub wall_hurt: Burst,
+    pub wall_fall: Burst,
     pub trail: Vec<u16>,
     /// Whether its trail is a chain between two units ([`super::tow`]).
     pub tows: bool,
@@ -1554,6 +1575,9 @@ pub(crate) fn moments(look: &FxLook, index: &BTreeMap<String, u16>, colors: [Vec
         aura_end: burst(&look.aura_end),
         ground_open: burst(&look.ground_open),
         ground_end: burst(&look.ground_end),
+        wall_rise: burst(&look.wall_rise),
+        wall_hurt: burst(&look.wall_hurt),
+        wall_fall: burst(&look.wall_fall),
         ground: look
             .ground
             .as_ref()
@@ -2202,6 +2226,9 @@ pub(crate) fn check_look(
             "ground",
             look.ground.is_some(),
         ),
+        ("wall_rise", &look.wall_rise, "wall", true),
+        ("wall_hurt", &look.wall_hurt, "wall", true),
+        ("wall_fall", &look.wall_fall, "wall", true),
     ] {
         let Some(burst) = burst else {
             continue;
@@ -2235,6 +2262,9 @@ pub(crate) fn check_look(
         let emit = match which {
             "aura_end" => "aura_end.emit",
             "ground_open" => "ground_open.emit",
+            "wall_rise" => "wall_rise.emit",
+            "wall_hurt" => "wall_hurt.emit",
+            "wall_fall" => "wall_fall.emit",
             _ => "ground_end.emit",
         };
         lists.push((emit, &burst.emit, Some(burst.duration_ms)));
@@ -2361,9 +2391,11 @@ pub(crate) fn check_look(
 fn check_line(at: &str, which: &str, name: &str, e: &EmitterFile, errors: &mut Vec<String>) {
     let lies =
         (matches!(e.kind, Kind::Ribbon | Kind::Chain) && e.arc == 0.0) || e.align == Align::Path;
-    if lies && !["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which) {
+    let has_one = ["projectile.emit", "impact.emit", "trail.emit", "wake.emit"].contains(&which)
+        || which.starts_with("wall_");
+    if lies && !has_one {
         errors.push(format!(
-            "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail` and `wake` have one"
+            "{PATH}: `{at}` `{name}` lies along its moment's line, and only `projectile`, `impact`, `trail`, `wake` and the `wall_` moments have one"
         ));
     }
 }
@@ -2399,7 +2431,7 @@ fn check_start(
     for (field, asked) in [("delay_ms", e.delay_ms > 0), ("pin", e.pin)] {
         if asked && lasts.is_none() {
             errors.push(format!(
-                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing`, `trail`, `aura_end`, `ground_open` and `ground_end` take it"
+                "{PATH}: `{at}` `{name}`: `{field}` goes by when a moment began, and this one lasts with no start; only `cast.flash`, `impact`, `swing`, `trail`, `aura_end`, `ground_open`, `ground_end` and the `wall_` ones take it"
             ));
         }
     }
@@ -2414,11 +2446,11 @@ fn check_start(
     }
 }
 
-/// A look's `decal` and `tether` change how the rules' own marks of its
-/// spells are drawn, so each needs every ability naming the look to lay
+/// A look's `decal`, `tether` and `wall_rise` change how the rules' own marks
+/// of its spells are drawn, so each needs every ability naming the look to lay
 /// such a mark, and at least one to: a ground decal (an area that stays on
 /// the floor, flares round anchors, or is shown while a timed cast fills)
-/// for `decal`, a link for `tether`.
+/// for `decal`, a link for `tether`, a raised wall for the `wall_` moments.
 pub(crate) fn check_marks(
     id: &str,
     look: &FxLook,
@@ -2432,7 +2464,14 @@ pub(crate) fn check_marks(
     // A key, whether the look sets it, what it needs, and whether a spell
     // (cast in so many ms) lays that.
     type Needs<'a> = (&'a str, bool, &'a str, fn(SpellId, u32) -> bool);
-    let checks: [Needs<'_>; 2] = [
+    let walls = [&look.wall_rise, &look.wall_hurt, &look.wall_fall];
+    let checks: [Needs<'_>; 3] = [
+        (
+            "wall_rise",
+            walls.iter().any(|burst| burst.is_some()),
+            "a wall (`type = \"RaiseWall\"`)",
+            |spell, _| arena_sim::walls::rule_of(spell).is_some(),
+        ),
         (
             "decal",
             look.decal != DecalStyle::Full,
@@ -2703,6 +2742,11 @@ pub(crate) struct SkinFile {
     /// Where and how large the `wound` pattern's cut is.
     #[serde(default)]
     pub wound: Option<WoundFile>,
+    /// Of a mark's `slag` (Knell): what its caster must have dealt the
+    /// bearer for it to cover the whole body. It begins as a patch where it
+    /// starts `from` and comes on with every blow.
+    #[serde(default)]
+    pub charge: Option<u32>,
 }
 
 /// `wound`, as written: a cut in the body, in the kits' rest pose. It opens
@@ -2850,6 +2894,8 @@ pub(crate) struct Skin {
     pub flames: Option<Flames>,
     /// Its cut, for the `wound` and `burn` patterns.
     pub wound: Option<WoundFile>,
+    /// What its caster must have dealt for it to cover the body.
+    pub charge: Option<u32>,
 }
 
 impl SkinFile {
@@ -2880,6 +2926,7 @@ impl SkinFile {
             fade: self.fade_ms as f32 / 1000.0,
             flames: None,
             wound: self.wound,
+            charge: self.charge,
         }
     }
 }
@@ -2979,6 +3026,13 @@ fn check_skin_parts(at: &str, skin: &SkinFile, errors: &mut Vec<String>) {
     {
         errors.push(format!(
             "{PATH}: `{at}.regions` names `hair`, which only `slag` and a `burn` that sinks are drawn on"
+        ));
+    }
+    if skin.charge.is_some_and(|all| all == 0)
+        || skin.charge.is_some() && skin.pattern != SkinPattern::Slag
+    {
+        errors.push(format!(
+            "{PATH}: `{at}.charge` is damage above 0, and only `slag` comes on with it"
         ));
     }
     for (field, key) in [

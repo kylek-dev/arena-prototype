@@ -57,6 +57,7 @@ Frames and conventions
     bone        a long bone, 1 m along Y about its middle
     ribs        a rib cage about its middle, open in front (-Z), its spine behind
     nail        a square coffin nail along -Z, 1 m, its point ahead
+    splinter    a splinter of a long bone along -Z, 1 m, its point ahead
     shroud      eight torn strips of cloth hanging from y 0 to -1 round a body, gathered
                 over its crown: U
                 across each, the `verdict` layer's torn top their hem
@@ -1141,6 +1142,16 @@ def nail():
                    limb(head, [(0.07, 0.055), (0.105, 0.09), (0.11, 0.095), (0.085, 0.07)], 6, GRAIN)])
 
 
+def splinter():
+    """Split off a long bone: one point drawn out thin, the other end torn in three."""
+    long = [(0.010, 0.010, 0.40), (0.0, 0.004, 0.27), (-0.006, 0.0, 0.08), (0.004, -0.008, -0.14), (0.014, 0.0, -0.34), (0.022, 0.008, -0.5)]
+    torn = [(0.050, 0.018, 0.5), (0.042, 0.010, 0.33), (0.022, 0.002, 0.10), (0.004, -0.004, -0.10)]
+    chip = [(-0.052, 0.014, 0.34), (-0.040, 0.006, 0.20), (-0.016, 0.0, -0.02)]
+    return Sheets([limb(long, [(0.016, 0.008), (0.050, 0.030), (0.058, 0.036), (0.044, 0.030), (0.022, 0.018), (0.002, 0.002)], 5, GRAIN),
+                   limb(torn, [(0.003, 0.003), (0.024, 0.016), (0.040, 0.026), (0.012, 0.012)], 4, GRAIN),
+                   limb(chip, [(0.003, 0.003), (0.020, 0.014), (0.014, 0.014)], 4, GRAIN)])
+
+
 def shroud():
     """Strips of a winding sheet, each folded along its fall, none as long as the next."""
     rng = random.Random(SEED + 42)
@@ -1522,6 +1533,7 @@ SHAPES = {
     "bone": bone,
     "ribs": ribs,
     "nail": nail,
+    "splinter": splinter,
     "shroud": shroud,
     "wrap": wrap,
     "mantle": mantle,

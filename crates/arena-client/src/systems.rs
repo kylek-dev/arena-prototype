@@ -17,7 +17,7 @@ use crate::practice::simulate;
 use crate::publish::publish;
 use crate::scene_setup::setup;
 use crate::{
-    anchor_markers, animation, appearance, arena_scene, bond_tether, character,
+    anchor_markers, animation, appearance, arena_scene, bond_tether, bone_wall, character,
     character_animation, face, fire, graphics, ground_areas, ground_reticle, held_weapon, hub,
     humanoid, leap, lighting, lightning, map_package, occlusion, proving, raised_walls,
     relay_thread, shoulders, sky, spell_vfx, staff_carry, startup, stature, target_marker,
@@ -201,6 +201,7 @@ fn markers() -> Systems {
         ground_areas::place,
         anchor_markers::place,
         raised_walls::place,
+        bone_wall::place,
         relay_thread::place,
         bond_tether::place,
     )

@@ -67,7 +67,8 @@ PY
 # and the effect shapes.
 rm -rf web/public/assets/vfx
 mkdir -p web/public/assets/vfx
-cp assets/vfx/effects.png assets/vfx/shapes.glb web/public/assets/vfx/
+# Ossuary's wall too.
+cp assets/vfx/effects.png assets/vfx/shapes.glb assets/vfx/bone-wall.glb web/public/assets/vfx/
 # The flipbook sheets, once there are any.
 if [[ -f assets/vfx/sheets.png ]]; then
   cp assets/vfx/sheets.png web/public/assets/vfx/

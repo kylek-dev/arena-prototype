@@ -13,7 +13,7 @@ use crate::orbit::{Orbit, SpectatorCamera};
 use crate::practice::events::{show_heal, show_hit};
 use crate::practice::feedback::{interrupt_feedback, rejection_feedback};
 use crate::practice::{Practice, restart};
-use crate::{cast_ends, combat_text, network, platform, spell_vfx};
+use crate::{audio, cast_ends, combat_text, network, platform, spell_vfx};
 
 /// The network match in progress, if the browser runtime has one.
 #[derive(Resource, Default)]
@@ -280,7 +280,10 @@ pub(crate) fn network_receive(
                     target,
                     amount,
                     source,
-                } => practice.combat_text.absorb(actor, target, amount, source),
+                } => {
+                    practice.combat_text.absorb(actor, target, amount, source);
+                    audio::toll(&mut practice, actor, target, source);
+                }
                 // A summon's rising and eating draw their looks (ADR 0127).
                 network::Shown::Summoned { unit } => spell_vfx::on_summoned(&mut practice, unit),
                 network::Shown::Opened { actor, spell } => {
@@ -388,7 +391,10 @@ pub(crate) fn network_receive(
                     actor,
                     target,
                     spell,
-                } => spell_vfx::on_swapped(&mut practice, actor, target, spell),
+                } => {
+                    spell_vfx::on_swapped(&mut practice, actor, target, spell);
+                    audio::swapped(&mut practice, actor, target, spell);
+                }
                 network::Shown::Transferred { from, to, link } => {
                     spell_vfx::on_transferred(&mut practice, (from, to), link);
                 }

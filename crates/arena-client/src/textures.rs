@@ -290,7 +290,11 @@ pub(crate) type HeldImages = std::collections::HashMap<AssetId<Image>, RenderAss
 /// Whether a model's texture gets mips, and for linear data too: `None`
 /// for images that are not a character's, the hub's or an infusion's.
 fn model_mips(path: &bevy::asset::AssetPath) -> Option<bool> {
-    if is_scenery_model(path) || path.path().starts_with("textures/infusions") {
+    let wall = |path: &str| path.starts_with("textures/scenery/bone-wall");
+    if is_scenery_model(path)
+        || path.path().starts_with("textures/infusions")
+        || path.path().to_str().is_some_and(wall)
+    {
         Some(true)
     } else if is_character_asset(path) {
         Some(false)

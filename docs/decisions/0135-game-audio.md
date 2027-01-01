@@ -105,3 +105,14 @@ Generated weapon hits never satisfied: "i don't like the auto attack sounds", in
 - **Recordings, layered, not generated.** The Nightblade's dagger hit is now six slices in turn, each a thick blade hiss that swells over 50 to 70 ms with a thick middle under it and, in some, a low thump or boom; no blood ("too wet", four times). The recipe was measured from three hits the user likes that this game may not use; they were analysed, never mixed in.
 - **The licence** allows commercial use and changes without credit, and forbids training AI with the sounds: their measurements never go into `taste.json`, and they are never given to a generator. Like generated takes, the recordings and what is made of them stay outside this repository.
 - Several rounds came before it: a crisp 2 ms click, splashes and padding were each turned down. A weapon's hit is a short swell of steel, not a tick and not a splash.
+
+## Amended 2027-01-01: stances, marks and raised walls are heard
+
+The Soultaker's new kit (ADRs 0231 and 0232) had moments no cue reached. `sounds.toml` takes six more, each read from what the client already shows:
+
+- **`stance_off`**: a stance thrown off for the one it swaps with; `aura_start` is the stance taken up.
+- **`toll`**: a mark coming due, whether it hurts or a shield takes it, once.
+- **`echo`**: a blow that made an aura of its caster's hurt once more (Marrow Shard on Soulwither), as it lands; the cue's `delay_ms` sets it on the burst. Without the aura there is none.
+- **`wall_rise`, `wall_break`, `wall_crumble`**: a raised wall coming up, beaten down, or out of time. They come from comparing one frame's walls with the last, as auras do, so practice and online need no event, and a new world or the loading screen starts silent.
+
+A cue on a spell without a stance, a mark or a wall is refused when the table is read.

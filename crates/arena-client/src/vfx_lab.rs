@@ -49,12 +49,13 @@ mod seat;
 mod stances;
 #[cfg(test)]
 mod tests;
+mod walls;
 
 pub use framing::View;
 use framing::{frame_view, run};
 pub use infusions::Ground;
 pub(crate) use seat::seat;
-use seat::{FOLLOW_AT, cast, mirrored, strikes};
+use seat::{FOLLOW_AT, cast, charges, mirrored, strikes};
 
 /// What the lab was asked to show: a class id or a look id.
 #[derive(Resource, Clone, Debug, PartialEq, Eq)]
@@ -95,11 +96,26 @@ const AFTER: f32 = 4.0;
 /// Seconds a loop runs on once a look with an ending has ended.
 const AFTER_END: f32 = 1.5;
 
+/// How the lab stages a raised wall ([`Staging::wall`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WallStaging {
+    /// Degrees it is turned from square to its caster's aim.
+    pub turn: f32,
+    /// Its length, as if trimmed to it.
+    pub length_mm: Option<u32>,
+    /// The enemy has one as well, 4 m behind.
+    pub two: bool,
+}
+
 /// Seconds `spell`'s loop runs after its release: [`AFTER`], or for a look
 /// with an ending (ADR 0132) long enough to see it.
 fn after(spell: SpellId) -> f32 {
     if crate::spell_vfx::swaps(spell) {
         return SWAP_AT + AFTER_END;
+    }
+    if let Some(rule) = arena_sim::walls::rule_of(spell) {
+        let ticks = rule.rise_ticks + rule.stand_ticks;
+        return ticks as f32 / arena_sim::TICKS_PER_SECOND as f32 + AFTER_END;
     }
     let look = Registry::embedded().look(spell);
     let ends = |burst: &fx_data::Burst| !burst.emit.is_empty();
@@ -186,6 +202,10 @@ pub struct Staging {
     /// no shield for Guardbreaker, no cast for Pommel Crack, no Roar of the
     /// Stands for Vaulting Strike.
     pub plain: bool,
+    /// For a spell that raises a wall: how it is turned, how long it is and
+    /// whether a second one stands behind it ([`walls`]). With `plain` it
+    /// stands unhurt until its time is over, else it is broken down.
+    pub wall: WallStaging,
     /// The enemy strikes the player a few times after the cast ([`strikes`]):
     /// what a defence shows as it is hit (Slagskin).
     pub hits: bool,
@@ -238,6 +258,7 @@ impl Default for Staging {
             ally: false,
             plain: false,
             hits: false,
+            wall: WallStaging::default(),
         }
     }
 }
@@ -448,8 +469,24 @@ fn drive(
         practice.selected = Some(staging.cast_by().1);
         practice.cast = Some(blow);
     }
+    walls::stage(
+        &mut practice,
+        lab.current().spell,
+        *staging,
+        (before, lab.clock),
+    );
     if staging.hits {
         strikes(&mut practice, (before, lab.clock));
+    }
+    if lab.cast_sent
+        && !staging.plain
+        && let Some(blow) = charges(lab.current().spell, (before, lab.clock))
+    {
+        let entry = Entry {
+            spell: blow,
+            ..lab.current().clone()
+        };
+        cast(&mut practice, &entry, *staging);
     }
     if !lab.cast_sent && lab.clock >= CAST_AT && !staging.silent() {
         lab.cast_sent = true;

@@ -1,0 +1,71 @@
+{
+ "spell": "soul_spike.release",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 600,
+ "fade_out_ms": 220,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "a bone spike snaps into the hand",
+   "path": "sonniss/stick.wav",
+   "offset_ms": 5,
+   "gain_db": -5,
+   "from_s": 5.04,
+   "to_s": 5.25,
+   "mark_s": 5.055,
+   "pitch_semitones": -5,
+   "hpf_hz": 200,
+   "lpf_hz": 4800,
+   "fade_in_ms": 4,
+   "fade_out_ms": 80,
+   "room_db": -10
+  },
+  {
+   "slot": "body",
+   "job": "something heavy leaves with it",
+   "path": "generated/necromancer-layers/cloak-pass-1.mp3",
+   "offset_ms": 70,
+   "gain_db": 0,
+   "from_s": 0.245,
+   "to_s": 0.77,
+   "mark_s": 0.26,
+   "pitch_semitones": -3,
+   "lpf_hz": 4200,
+   "fade_in_ms": 60,
+   "fade_out_ms": 250,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "tail",
+   "job": "soot off the fingers",
+   "path": "generated/necromancer-layers/dust-puff-1.mp3",
+   "offset_ms": 120,
+   "gain_db": -9,
+   "from_s": 0.265,
+   "to_s": 0.85,
+   "mark_s": 0.28,
+   "pitch_semitones": -6,
+   "lpf_hz": 3600,
+   "fade_in_ms": 30,
+   "fade_out_ms": 250,
+   "room_db": -9,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -30,
+ "weight": "faint"
+}

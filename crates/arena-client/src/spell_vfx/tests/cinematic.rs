@@ -1080,6 +1080,7 @@ fn a_performers_effects_are_at_its_hands_held_then_striking() {
             back: false,
             empty: false,
             palm: None,
+            found: default(),
         });
         step(&mut practice, &registry, &mut units(), 0.01);
         let at = practice.vfx.fx.queued(flash)[0].0;
@@ -1235,6 +1236,7 @@ fn a_burst_starts_on_the_frame_its_projectile_lands_however_long_that_was() {
             back: false,
             empty: false,
             palm: None,
+            found: default(),
         });
         step(&mut practice, &registry, &mut drawn(), dt);
         assert!(practice.vfx.projectiles.is_empty());
@@ -1323,6 +1325,7 @@ fn a_palm_follows_the_casting_hand_and_lets_go_where_it_was() {
         back: false,
         empty: false,
         palm: None,
+        found: default(),
     });
     let hip = Vec3::new(-0.25, 0.9, 0.0);
     step(&mut practice, &registry, &mut units(Some(hip)), 0.01);
