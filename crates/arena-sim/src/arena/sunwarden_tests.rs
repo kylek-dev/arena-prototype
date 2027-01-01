@@ -494,7 +494,7 @@ fn slagskin_lowers_damage_taken_and_every_hit_adds_heat() {
 // ---- Slagburn and White Heat -----------------------------------------------
 
 /// Slagburn: 300 a second for 12 s, 30% less healing received, 1 Heat a
-/// pulse; a dispel takes the burn, never the healing reduction.
+/// pulse; one dispel takes both parts (see below).
 #[test]
 fn slagburn_burns_lowers_healing_and_adds_heat() {
     let mut arena = duel(2);
@@ -524,8 +524,36 @@ fn slagburn_burns_lowers_healing_and_adds_heat() {
         healed(&cast_through(&mut arena, 1, "mend", 1)),
         full * 70 / 100
     );
-    cast(&mut arena, 3, "test_rinse", 1);
-    assert!(holds(&arena, 1, "slagburn"), "the reduction stays");
+}
+
+/// A dispel that takes one effect takes the burn and the healing reduction
+/// as one debuff: one `Dispelled`, one place of its `max`, one reward.
+#[test]
+fn one_dispel_takes_all_of_slagburn() {
+    // By type: the rinse takes two, so both parts and the brand go.
+    let mut arena = duel(2);
+    arena.fighters[1].health = 10_000;
+    cast(&mut arena, 0, "slagburn", 1);
+    cast(&mut arena, 2, "test_brand", 1);
+    assert_eq!(arena.fighters[1].auras.len(), 3);
+    let events = cast(&mut arena, 3, "test_rinse", 1);
+    assert_eq!(dispelled(&events).len(), 2, "{events:?}");
+    let rewards = events
+        .iter()
+        .filter(|event| matches!(event, ArenaEvent::Healed { target: 1, .. }))
+        .count();
+    assert_eq!(rewards, 2);
+    assert!(arena.fighters[1].auras.is_empty());
+    // By damage over time: Burn Clean takes one, off an ally burned by the
+    // other team's Sunwarden.
+    let mut arena = duel(2);
+    arena.fighters[1] = Combatant::of_class(SUNWARDEN, near(1_000, 3_000), HALF_TURN);
+    cast(&mut arena, 1, "slagburn", 2);
+    assert!(arena.fighters[2].auras.healing_taken_percent() < 0);
+    let events = cast(&mut arena, 0, "burn_clean", 2);
+    assert_eq!(dispelled(&events), [(2, spell("slagburn"))]);
+    assert!(!holds(&arena, 2, "slagburn"));
+    assert_eq!(arena.fighters[2].auras.healing_taken_percent(), 0);
     assert!(pulses(&idle(&mut arena, ticks(3_000)), "slagburn").is_empty());
 }
 
@@ -930,8 +958,7 @@ fn disarm_stops_every_weapon_ability_and_silence_every_radiant_one() {
     }
 }
 
-/// What a Radiant spell leaves is Magic, except Slagburn's healing
-/// reduction; what a blow leaves is never dispelled, except Crucible Blow's
+/// What a Radiant spell leaves is Magic; what a blow leaves is never dispelled, except Crucible Blow's
 /// Radiant debuff; what the passives give is never dispelled.
 #[test]
 fn radiant_effects_are_magic_and_weapon_effects_undispellable() {
@@ -941,12 +968,10 @@ fn radiant_effects_are_magic_and_weapon_effects_undispellable() {
         let def = id.spell();
         let passive = def.spell_type == crate::spells::SpellType::Passive;
         for leaf in 0..def.leaves().len() as u8 {
-            let Some(spec) = crate::auras::aura_spec(id, leaf) else {
+            if crate::auras::aura_spec(id, leaf).is_none() {
                 continue;
-            };
-            let magic = !passive
-                && (!def.weapon || id == spell("crucible_blow"))
-                && !matches!(spec.effect, crate::auras::AuraEffect::HealingTaken(_));
+            }
+            let magic = !passive && (!def.weapon || id == spell("crucible_blow"));
             let expected = if magic {
                 DispelType::Magic
             } else {

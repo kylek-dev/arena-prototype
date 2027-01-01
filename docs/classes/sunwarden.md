@@ -160,7 +160,7 @@ tune there, not here.
 - **Cost:** none; adds 1 Heat a pulse
 - **Range / target:** melee reach, Enemy
 - **Effects:** 300 Radiant damage a second for 12 s (3,600) and 30% less healing received. Renewed in its last 3 s it keeps the time left and gives White Heat.
-- **Dispel:** Magic for the burn; the healing reduction is None.
+- **Dispel:** Magic; one dispel takes the burn and the healing reduction together.
 - **Use:** always up, renewed late.
 - **Icon brief:** a smouldering black crust spreading over skin.
 

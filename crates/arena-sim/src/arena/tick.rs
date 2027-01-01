@@ -1657,19 +1657,27 @@ impl Arena {
             let taken = rule.pick(&fighter.auras, |index| {
                 rolls.draw(actor, target, spell, leaf, index)
             });
-            fighter.auras.remove_where(|aura| taken.contains(aura));
             for aura in taken {
                 purged.push((actor, spell, leaf, target));
-                strips.push((
-                    target,
-                    ArenaEvent::AuraRemoved {
-                        actor: aura.caster,
+                // What its spell left beside it goes as the same removal.
+                let mut whole = vec![aura];
+                whole.extend(rule.companions(&aura, &fighter.auras));
+                fighter.auras.remove_where(|aura| whole.contains(aura));
+                for aura in whole {
+                    strips.push((
                         target,
-                        spell: aura.spell,
-                        effect: aura.effect,
-                        reason: AuraRemoval::Dispelled,
-                    },
-                ));
+                        ArenaEvent::AuraRemoved {
+                            actor: aura.caster,
+                            target,
+                            spell: aura.spell,
+                            effect: aura.effect,
+                            reason: AuraRemoval::Dispelled,
+                        },
+                    ));
+                    if aura.is_shield() {
+                        fired.push((aura, target, Fired::Removed));
+                    }
+                }
                 strips.push((
                     target,
                     ArenaEvent::Dispelled {
@@ -1680,9 +1688,6 @@ impl Arena {
                         aura: aura.spell,
                     },
                 ));
-                if aura.is_shield() {
-                    fired.push((aura, target, Fired::Removed));
-                }
             }
         }
         let order = crate::data::CombatData::embedded()
@@ -2338,7 +2343,8 @@ impl Arena {
         // what its receiver, the caster, would take: nothing for a fallen
         // caster, nothing its immunity refuses (by the state as the tick
         // began). What it takes moves to the caster with part of its time;
-        // `on_each` fires once per aura taken.
+        // `on_each` fires once per removal: what one spell left of one
+        // dispel type goes as one.
         let mut later_gains = Vec::new();
         for &(actor, spell, target, removal) in &queued.cleanses {
             if self.fighters[target].health == 0 {
@@ -2366,17 +2372,23 @@ impl Arena {
                     .copied()
                     .collect(),
             };
-            self.fighters[target]
-                .auras
-                .remove_where(|aura| taken.contains(aura));
+            // Every aura that goes: each one taken, then its companions.
+            let mut gone: Vec<Aura> = Vec::with_capacity(taken.len());
             for aura in &taken {
-                events.push(ArenaEvent::AuraRemoved {
-                    actor: aura.caster,
-                    target,
-                    spell: aura.spell,
-                    effect: aura.effect,
-                    reason: AuraRemoval::Dispelled,
-                });
+                let first = gone.len();
+                gone.push(*aura);
+                if let Removal::Dispel { rule, .. } = removal {
+                    gone.extend(rule.companions(aura, &self.fighters[target].auras));
+                }
+                for aura in &gone[first..] {
+                    events.push(ArenaEvent::AuraRemoved {
+                        actor: aura.caster,
+                        target,
+                        spell: aura.spell,
+                        effect: aura.effect,
+                        reason: AuraRemoval::Dispelled,
+                    });
+                }
                 events.push(ArenaEvent::Dispelled {
                     actor,
                     target,
@@ -2385,11 +2397,14 @@ impl Arena {
                     aura: aura.spell,
                 });
             }
+            self.fighters[target]
+                .auras
+                .remove_where(|aura| gone.contains(aura));
             let Removal::Dispel { rule, leaf } = removal else {
                 continue;
             };
             // A mark dispelled gives its caster its reward (ADR 0231).
-            for aura in &taken {
+            for aura in &gone {
                 if let Some(SpellEffect::Mark { on_dispel, .. }) = aura
                     .spell
                     .spell()

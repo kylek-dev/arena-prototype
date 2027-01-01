@@ -303,7 +303,7 @@ plays.
 - **Area:** single target
 - **Effects:** 24% Arcane damage. Applies **Unravelled** for 8 s: the target
   receives 25% less healing. School: Arcane.
-- **Dispel:** None: Unravelled is a healing reduction (proposed, to confirm).
+- **Dispel:** None for Unravelled, until the class is redesigned (ADR 0105 lets a healing reduction have a type since 2026-12-31).
 - **Use:** the main hit that forces a defensive. Cast it into a stun or
   incapacitate on the healer so Unravelled lands.
 - **Icon brief:** a long lance of folded space, violet core and amber
@@ -884,7 +884,6 @@ change ([ui-review/class-riftcaller.md](../ui-review/class-riftcaller.md) lists 
   purge is in words ("a Magic shield from an enemy, or one random Magic
   buff if it has none", a page test keeps its data to that). A facts block
   whose auras differ in type says what each covers ("Magic (immunity), Cannot be
-  dispelled (slow)"; the Sunwarden's Slagburn now reads "Magic (damage over
-  time), Cannot be dispelled (healing reduction)").
+  dispelled (slow)").
 - *Guide.* "Every 2 minutes" is Seamrend's cooldown; "with 2 Tears out"
   and the burst order are the kit file's advice, not data.

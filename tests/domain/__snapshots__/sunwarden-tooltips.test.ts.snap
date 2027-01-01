@@ -117,7 +117,7 @@ exports[`the Sunwarden's tooltips > fill every ability of its kit from the data 
       "Cooldown: None",
       "Range: 3 m",
       "School: Radiant",
-      "Dispel: Magic (damage over time), Cannot be dispelled (healing reduction)",
+      "Dispel: Magic",
     ],
     "text": "Deals 300 Radiant damage each second for 12 seconds, 3,600 in all, and reduces healing received by 30%. Each pulse builds 1 Heat. Renewed in its last 3 seconds, it keeps the time left and gives you White Heat.",
   },

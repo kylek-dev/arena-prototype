@@ -12,4 +12,5 @@ Play the Sunwarden at a training dummy ([the kit](../classes/sunwarden.md)). Sce
 - Hit until you are above 60 Heat: Searbrand opens. Cast it, then one blow: its number is the larger one and the brand goes. Repeat with each of the four blows; Chainsweep burns everyone in front.
 - Slagburn's icon lights in its last 3 seconds. Renew it then: White Heat shows, and Searbrand is ready with any Heat. Sun Tithe or Unshackle spends it too.
 - Go above 80 and press Sun Tithe or Unshackle within 5 seconds: Tempering shows 1, up to 5. Reach 100 Heat: it loses 2.
+- Have a healer dispel Slagburn: the burn and the lower healing end together.
 - Molten Vigil at 80 or more: no burn, and a vent leaves 80. Long Shadow slows a player only while they run from you.

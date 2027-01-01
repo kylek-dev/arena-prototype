@@ -238,7 +238,7 @@ dispel = "Magic"
 renew = { within_ms = 3_000, effects = [{ type = "ApplyAura", ability = "white_heat", effect = 0 }] }
 effects = [
   { type = "DamageOverTime", amount = 300, duration_ms = 12_000, tick_interval_ms = 1_000, categories = ["Radiant"] },
-  { type = "HealingTaken", percent = -30, duration_ms = 12_000, dispel = "None" },
+  { type = "HealingTaken", percent = -30, duration_ms = 12_000 },
 ]
 
 [[abilities]]
