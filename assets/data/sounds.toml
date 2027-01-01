@@ -237,14 +237,10 @@ pause_ms = 120
 "hollow-of-the-wave/aura-end-3" = { length_ms = 1256 }
 "ashen-flight/release-layers" = { length_ms = 1300 }
 "choir-of-the-unburied/release-layers" = { length_ms = 1800 }
-"clutching-dead/hit-layers" = { length_ms = 1800 }
 "dread-visitation/charge-layers" = { length_ms = 1833 }
 "dread-visitation/hit-layers" = { length_ms = 1700 }
-"grave-wardens/hit-layers" = { length_ms = 1300 }
 "gravemire/release-layers" = { length_ms = 1050 }
 "gravemire/ground-open-layers" = { length_ms = 1700 }
-"hollow-brand/hit-layers" = { length_ms = 1100 }
-"ossuary-mantle/release-layers" = { length_ms = 1500 }
 "pallid-bolt/charge-layers" = { length_ms = 1533 }
 "pallid-bolt/release-layers-1" = { length_ms = 600 }
 "pallid-bolt/release-layers-2" = { length_ms = 600 }
@@ -266,6 +262,25 @@ pause_ms = 120
 "requiem-spike/charge-layers" = { length_ms = 2033 }
 "requiem-spike/release-layers" = { length_ms = 850 }
 "requiem-spike/hit-layers" = { length_ms = 1800 }
+"coldstare/aura-start-layers" = { length_ms = 800 }
+"coldstare/stance-off-layers" = { length_ms = 800 }
+"knell/hit-layers" = { length_ms = 800 }
+"knell/toll-layers" = { length_ms = 1700 }
+"marrow-shard/release-layers-1" = { length_ms = 450 }
+"marrow-shard/release-layers-2" = { length_ms = 450 }
+"marrow-shard/hit-layers-1" = { length_ms = 700 }
+"marrow-shard/hit-layers-2" = { length_ms = 700 }
+"marrow-shard/hit-layers-3" = { length_ms = 700 }
+"marrow-shard/hit-layers-4" = { length_ms = 700 }
+"ossuary/wall-rise-layers" = { length_ms = 1500 }
+"ossuary/wall-break-layers" = { length_ms = 1500 }
+"ossuary/wall-crumble-layers" = { length_ms = 1400 }
+"soul-spike/release-layers" = { length_ms = 600 }
+"soul-spike/hit-layers-1" = { length_ms = 1100 }
+"soul-spike/hit-layers-2" = { length_ms = 1100 }
+"soul-spike/hit-layers-3" = { length_ms = 1100 }
+"wall-of-flesh/release-layers" = { length_ms = 1200 }
+"wall-of-flesh/aura-end-layers" = { length_ms = 900 }
 
 # A spell's sounds, by ability id. Each cue is optional:
 #
@@ -1711,17 +1726,6 @@ layers = [
   { sounds = ["choir-of-the-unburied/release-layers"], gain = 0.43, pitch = 0.03, volume_db = 0.5 },
 ]
 
-# clutching-dead, version in layers (approved by the user), borrowed by
-# Ossuary until its own is made.
-[spells.ossuary.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["clutching-dead/hit-layers"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
-]
-
 # dread-visitation, version in layers (not yet heard by the user), borrowed by
 # Inflict Dread until its own is made.
 [spells.inflict_dread.charge]
@@ -1742,17 +1746,6 @@ layers = [
   { sounds = ["dread-visitation/hit-layers"], gain = 0.42, pitch = 0.04, volume_db = 0.5 },
 ]
 
-# grave-wardens, version in layers (not yet heard by the user), borrowed by
-# Coldstare until its own is made.
-[spells.coldstare.release]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["grave-wardens/hit-layers"], gain = 0.33, pitch = 0.05, volume_db = 0.5 },
-]
-
 # gravemire, version in layers (not yet heard by the user).
 [spells.gravemire.release]
 near = 8
@@ -1770,28 +1763,6 @@ priority = 50
 voices = 3
 layers = [
   { sounds = ["gravemire/ground-open-layers"], gain = 0.56, pitch = 0.03, volume_db = 0.5 },
-]
-
-# hollow-brand, version in layers (not yet heard by the user), borrowed by
-# Knell until its own is made.
-[spells.knell.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = ["hollow-brand/hit-layers"], gain = 0.23, pitch = 0.05, volume_db = 0.5 },
-]
-
-# ossuary-mantle, version in layers (not yet heard by the user), borrowed by
-# Wall of Flesh until its own is made.
-[spells.wall_of_flesh.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["ossuary-mantle/release-layers"], gain = 0.46, pitch = 0.04, volume_db = 0.5 },
 ]
 
 # pallid-bolt, version in layers (not yet heard by the user).
@@ -1818,37 +1789,7 @@ layers = [
   ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
 ]
 
-[spells.marrow_shard.release]
-near = 6
-far = 25
-priority = 10
-voices = 2
-layers = [
-  { sounds = [
-    "pallid-bolt/release-layers-1",
-    "pallid-bolt/release-layers-2",
-    "pallid-bolt/release-layers-3",
-    "pallid-bolt/release-layers-4",
-  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
-]
-
 [spells.pallid_bolt.hit]
-near = 8
-far = 40
-priority = 20
-voices = 3
-layers = [
-  { sounds = [
-    "pallid-bolt/hit-layers-1",
-    "pallid-bolt/hit-layers-2",
-    "pallid-bolt/hit-layers-3",
-    "pallid-bolt/hit-layers-4",
-    "pallid-bolt/hit-layers-5",
-    "pallid-bolt/hit-layers-6",
-  ], gain = 0.28, pitch = 0.05, volume_db = 0.5 },
-]
-
-[spells.marrow_shard.hit]
 near = 8
 far = 40
 priority = 20
@@ -1954,15 +1895,6 @@ layers = [
   { sounds = ["requiem-spike/release-layers"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
 ]
 
-[spells.soul_spike.release]
-near = 10
-far = 55
-priority = 35
-voices = 3
-layers = [
-  { sounds = ["requiem-spike/release-layers"], gain = 0.35, pitch = 0.04, volume_db = 0.5 },
-]
-
 [spells.requiem_spike.hit]
 near = 14
 far = 80
@@ -1972,11 +1904,137 @@ layers = [
   { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
 ]
 
-[spells.soul_spike.hit]
-near = 14
-far = 80
-priority = 55
+# coldstare, version in layers (not yet heard by the user).
+[spells.coldstare.aura_start]
+near = 8
+far = 40
+priority = 20
 voices = 3
 layers = [
-  { sounds = ["requiem-spike/hit-layers"], gain = 0.62, pitch = 0.02, volume_db = 0.5 },
+  { sounds = ["coldstare/aura-start-layers"], gain = 0.27, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.coldstare.stance_off]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["coldstare/stance-off-layers"], gain = 0.32, pitch = 0.05, volume_db = 0.5 },
+]
+
+# knell, version in layers (not yet heard by the user).
+[spells.knell.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["knell/hit-layers"], gain = 0.22, pitch = 0.05, volume_db = 0.5 },
+]
+
+[spells.knell.toll]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["knell/toll-layers"], gain = 0.34, pitch = 0.03, volume_db = 0.5 },
+]
+
+# marrow-shard, version in layers (not yet heard by the user).
+[spells.marrow_shard.release]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = [
+    "marrow-shard/release-layers-1",
+    "marrow-shard/release-layers-2",
+  ], gain = 0.20, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.marrow_shard.hit]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = [
+    "marrow-shard/hit-layers-1",
+    "marrow-shard/hit-layers-2",
+    "marrow-shard/hit-layers-3",
+    "marrow-shard/hit-layers-4",
+  ], gain = 0.46, pitch = 0.05, volume_db = 0.5 },
+]
+
+# ossuary, version in layers (not yet heard by the user).
+[spells.ossuary.wall_rise]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["ossuary/wall-rise-layers"], gain = 0.48, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.ossuary.wall_break]
+near = 12
+far = 65
+priority = 50
+voices = 3
+layers = [
+  { sounds = ["ossuary/wall-break-layers"], gain = 0.36, pitch = 0.03, volume_db = 0.5 },
+]
+
+[spells.ossuary.wall_crumble]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["ossuary/wall-crumble-layers"], gain = 0.26, pitch = 0.05, volume_db = 0.5 },
+]
+
+# soul-spike, version in layers (not yet heard by the user).
+[spells.soul_spike.release]
+near = 6
+far = 25
+priority = 10
+voices = 2
+layers = [
+  { sounds = ["soul-spike/release-layers"], gain = 0.15, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.soul_spike.hit]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = [
+    "soul-spike/hit-layers-1",
+    "soul-spike/hit-layers-2",
+    "soul-spike/hit-layers-3",
+  ], gain = 0.41, pitch = 0.04, volume_db = 0.5 },
+]
+
+# wall-of-flesh, version in layers (not yet heard by the user).
+[spells.wall_of_flesh.release]
+near = 10
+far = 55
+priority = 35
+voices = 3
+layers = [
+  { sounds = ["wall-of-flesh/release-layers"], gain = 0.48, pitch = 0.04, volume_db = 0.5 },
+]
+
+[spells.wall_of_flesh.aura_end]
+near = 8
+far = 40
+priority = 20
+voices = 3
+layers = [
+  { sounds = ["wall-of-flesh/aura-end-layers"], gain = 0.25, pitch = 0.05, volume_db = 0.5 },
 ]

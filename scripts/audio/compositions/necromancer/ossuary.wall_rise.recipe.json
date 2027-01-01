@@ -1,0 +1,99 @@
+{
+ "spell": "ossuary.wall_rise",
+ "kind": "hit",
+ "target_lufs": -12,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1500,
+ "fade_out_ms": 500,
+ "room": {
+  "seconds": 2.4,
+  "dark": 1500
+ },
+ "heavy": true,
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the floor bursts",
+   "path": "generated/necromancer-layers/ground-burst-2.mp3",
+   "offset_ms": 5,
+   "gain_db": 1,
+   "from_s": 0.032,
+   "to_s": 0.5,
+   "mark_s": 0.035,
+   "pitch_semitones": -5,
+   "lpf_hz": 4000,
+   "fade_in_ms": 4,
+   "fade_out_ms": 260,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "bone grinds up through it",
+   "path": "generated/necromancer-layers/bone-rise-1.mp3",
+   "offset_ms": 0,
+   "gain_db": -1,
+   "from_s": 0.04,
+   "to_s": 0.5,
+   "mark_s": 0.04,
+   "pitch_semitones": -4,
+   "lpf_hz": 3000,
+   "fade_in_ms": 15,
+   "fade_out_ms": 160,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "body",
+   "job": "it locks at its full height",
+   "path": "generated/necromancer-layers/staves-shut-2.mp3",
+   "offset_ms": 400,
+   "gain_db": 2,
+   "from_s": 0.095,
+   "to_s": 0.42,
+   "mark_s": 0.11,
+   "pitch_semitones": -8,
+   "lpf_hz": 3000,
+   "fade_in_ms": 6,
+   "fade_out_ms": 240,
+   "room_db": -9,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "the ground answers",
+   "path": "sonniss/boom11.wav",
+   "offset_ms": 10,
+   "gain_db": -4,
+   "from_s": 0.26,
+   "to_s": 1.7,
+   "mark_s": 0.275,
+   "lpf_hz": 95,
+   "fade_in_ms": 15,
+   "fade_out_ms": 800
+  },
+  {
+   "slot": "tail",
+   "job": "earth runs off it",
+   "path": "generated/necromancer-layers/soil-soft-3.mp3",
+   "offset_ms": 600,
+   "gain_db": -9,
+   "from_s": 0.64,
+   "to_s": 1.3,
+   "mark_s": 0.655,
+   "pitch_semitones": -5,
+   "lpf_hz": 3600,
+   "fade_in_ms": 30,
+   "fade_out_ms": 400,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -19.5,
+ "weight": "heavy"
+}

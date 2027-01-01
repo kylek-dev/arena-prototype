@@ -1,0 +1,85 @@
+{
+ "spell": "soul_spike.hit-2",
+ "kind": "hit",
+ "target_lufs": -15,
+ "limiter_ceiling_db": -1.0,
+ "length_ms": 1100,
+ "fade_out_ms": 350,
+ "room": {
+  "seconds": 1.2,
+  "dark": 2400
+ },
+ "waive": {
+  "lufs": "soft, few peaks; the game sets its level"
+ },
+ "layers": [
+  {
+   "slot": "transient",
+   "job": "the spike goes in",
+   "path": "generated/necromancer-layers/spike-in-2.mp3",
+   "offset_ms": 4,
+   "gain_db": -1,
+   "from_s": 0,
+   "to_s": 0.45,
+   "mark_s": 0.0,
+   "pitch_semitones": -5,
+   "hpf_hz": 120,
+   "lpf_hz": 4200,
+   "fade_in_ms": 4,
+   "fade_out_ms": 180,
+   "room_db": -12
+  },
+  {
+   "slot": "body",
+   "job": "the ribs take it",
+   "path": "generated/necromancer-layers/rib-breach-2.mp3",
+   "offset_ms": 20,
+   "gain_db": -4,
+   "from_s": 0.11,
+   "to_s": 1.0,
+   "mark_s": 0.125,
+   "pitch_semitones": -4,
+   "lpf_hz": 4200,
+   "fade_in_ms": 8,
+   "fade_out_ms": 300,
+   "room_db": -11,
+   "waive": {
+    "mud": "another matter or moment of the same colour"
+   }
+  },
+  {
+   "slot": "sub",
+   "job": "its weight behind it",
+   "path": "sonniss/punch.wav",
+   "offset_ms": 5,
+   "gain_db": -5,
+   "from_s": 0.195,
+   "to_s": 0.42,
+   "mark_s": 0.21,
+   "pitch_semitones": -5,
+   "lpf_hz": 170,
+   "fade_in_ms": 4,
+   "fade_out_ms": 160
+  },
+  {
+   "slot": "tail",
+   "job": "soot falls out of the wound",
+   "path": "generated/necromancer-layers/dust-puff-3.mp3",
+   "offset_ms": 160,
+   "gain_db": -11,
+   "from_s": 0.18,
+   "to_s": 0.95,
+   "mark_s": 0.195,
+   "pitch_semitones": -7,
+   "lpf_hz": 3600,
+   "fade_in_ms": 40,
+   "fade_out_ms": 350,
+   "room_db": -8,
+   "waive": {
+    "spectral_centroid_hz": "a dark tail is wanted: less abrasive wins"
+   }
+  }
+ ],
+ "game_level_db": -22,
+ "weight": "medium"
+}

@@ -5,7 +5,7 @@ more). Its id, its files and older documents keep `necromancer`.
 
 **Role:** Caster · **Status:** Redesigned and playable, 2027-01-01 (the
 class redesign, [ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)); the
-new spells borrow sounds and icons, some of them looks (see [Status](#status))
+some new spells borrow sounds, icons or looks (see [Status](#status))
 **Resource:** Souls, 0–6, 3 as a round starts. Enemies with your Soulwither
 lose them to you. Held, they make you tougher or stronger by your stance;
 spent, they hit. They never fade.
@@ -38,7 +38,10 @@ numbers and wording change only with them.
   borrow the nearest older one of the class until theirs are made.
 - **Icons:** all their own (2027-01-01, waiting for the user's look) but for
   Reap, Burden and Inflict Dread, which keep older ones of the class.
-- **Sounds:** the kept spells have their own; the new ones borrow.
+- **Sounds:** all their own (the newest 2027-01-01, chosen by measurement and
+  heard by nobody yet) but for Reap, Burden and Inflict Dread, which borrow
+  older ones of the class. Each stance has its sound at the swap, Knell tolls
+  as it lands, and Ossuary is heard to rise, and to break or crumble.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
   Clutching Dead, Hollow Brand, Hush of the Grave, Funeral March, Stitch the
   Vessel and The Hollow Host. Their art and sounds are kept.
