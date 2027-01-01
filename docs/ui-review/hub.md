@@ -69,4 +69,4 @@
 
 2027-01-01: **pending human review.** A leaner frame ([ADR 0233](../decisions/0233-a-leaner-frame.md), scenario 170): flames move on the graphics card, and scenery that stands still casts its shadow in groups. The agent compared still pictures only; what is left to judge is motion: how the flames move, and whether a shadow jumps or is missing.
 
-2027-01-01: **pending human review and listening.** A load that does not stand still ([ADR 0234](../decisions/0234-a-load-that-does-not-stand-still.md), scenario 171). The agent compared what is drawn when the cover lifts and pictures of the hub; nobody has listened yet whether the audio crackles on a first visit, or watched for anything that comes late.
+2027-01-01: **pending human review and listening.** A load that does not stand still ([ADR 0234](../decisions/0234-a-load-that-does-not-stand-still.md), scenario 172). The agent compared what is drawn when the cover lifts and pictures of the hub; nobody has listened yet whether the audio crackles on a first visit, or watched for anything that comes late.

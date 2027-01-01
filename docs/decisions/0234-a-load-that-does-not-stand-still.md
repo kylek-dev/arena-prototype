@@ -1,6 +1,6 @@
 # ADR 0234: A load that does not stand still
 
-Status: proposed 2027-01-01 (built on `feat/speed-load`, over `feat/speed-frame`; waits for the user's ear and eye, scenario 171). Follows "Loading" in [ADR 0233](0233-a-leaner-frame.md). The limits of `assets/data/loading.toml` stay as they were.
+Status: proposed 2027-01-01 (built on `feat/speed-load`, over `feat/speed-frame`; waits for the user's ear and eye, scenario 172). Follows "Loading" in [ADR 0233](0233-a-leaner-frame.md). The limits of `assets/data/loading.toml` stay as they were.
 
 ## Context
 
