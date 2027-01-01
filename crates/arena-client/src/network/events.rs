@@ -70,6 +70,14 @@ pub enum Shown {
         spell: SpellId,
         effect: u8,
     },
+    /// `spell` used up an aura of its own on `target` (`AuraRemoved`, as
+    /// `Consumed`): a stance cast off is the other one taken, and shows its
+    /// emblem ([`crate::spell_vfx::on_swapped`]).
+    Consumed {
+        actor: usize,
+        target: usize,
+        spell: SpellId,
+    },
     /// `actor`'s `spell` laid an aura or a control on `target` (or
     /// refreshed one), for its visual (ADR 0122); a stealth aura shows as
     /// [`Shown::Veiled`] instead. A purge that took one shows so too.
@@ -390,6 +398,17 @@ impl Session {
                 target: local(target)?,
                 spell: spell.into(),
                 effect,
+            },
+            WireEvent::AuraRemoved {
+                actor,
+                target,
+                spell,
+                reason: WireAuraRemoval::Consumed,
+                ..
+            } => Shown::Consumed {
+                actor: local(actor)?,
+                target: local(target)?,
+                spell: spell.into(),
             },
             WireEvent::Summoned { unit, .. } => Shown::Summoned { unit: local(unit)? },
             WireEvent::Anchor {

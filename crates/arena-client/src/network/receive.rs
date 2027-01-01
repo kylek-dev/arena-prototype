@@ -384,6 +384,11 @@ pub(crate) fn network_receive(
                     spell,
                     effect,
                 } => spell_vfx::on_broken(&mut practice, target, spell, effect),
+                network::Shown::Consumed {
+                    actor,
+                    target,
+                    spell,
+                } => spell_vfx::on_swapped(&mut practice, actor, target, spell),
                 network::Shown::Transferred { from, to, link } => {
                     spell_vfx::on_transferred(&mut practice, (from, to), link);
                 }
