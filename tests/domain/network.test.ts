@@ -249,14 +249,14 @@ describe("network match identity", () => {
 
 describe("protocol corners the runtime speaks itself", () => {
   it("encodes Hello exactly as arena-protocol's golden frame", () => {
-    // arena-protocol: Hello { protocol: 59, ticket: [0xab, 0xcd], appearance: None }
-    expect([...encodeHello("abcd")]).toEqual([0, 59, 2, 0xab, 0xcd, 0, 0, 0]);
+    // arena-protocol: Hello { protocol: 60, ticket: [0xab, 0xcd], appearance: None }
+    expect([...encodeHello("abcd")]).toEqual([0, 60, 2, 0xab, 0xcd, 0, 0, 0]);
     // Hello.class (ADR 0128): Some, then the class's wire index.
     expect([...encodeHello("abcd", null, undefined, 1)]).toEqual([
-      0, 59, 2, 0xab, 0xcd, 0, 1, 1, 0,
+      0, 60, 2, 0xab, 0xcd, 0, 1, 1, 0,
     ]);
-    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 59, 2, 0xab, 0xcd, 0, 0, 0]);
-    expect(PROTOCOL_VERSION).toBe(59);
+    expect([...encodeHello("abcd", null, undefined, 256)]).toEqual([0, 60, 2, 0xab, 0xcd, 0, 0, 0]);
+    expect(PROTOCOL_VERSION).toBe(60);
     // The Rust constant and this one move together: a bump on one side
     // alone sent every page to offline practice (2026-12-21).
     expect(protocolVersions).toContain(`pub const PROTOCOL_VERSION: u16 = ${PROTOCOL_VERSION};`);
@@ -284,7 +284,7 @@ describe("protocol corners the runtime speaks itself", () => {
     const ascii = (s: string) => Array.from(s, (ch) => ch.charCodeAt(0));
     expect([...withLook]).toEqual([
       0,
-      59,
+      60,
       2,
       0xab,
       0xcd,
@@ -335,14 +335,14 @@ describe("protocol corners the runtime speaks itself", () => {
         groups: {},
         variants: {},
       }),
-    ]).toEqual([0, 59, 2, 0xab, 0xcd, 0, 0, 0]);
+    ]).toEqual([0, 60, 2, 0xab, 0xcd, 0, 0, 0]);
   });
 
   it("encodes stat points in Hello and as SetStats (protocol 56, ADR 0165)", () => {
     const build = { castSpeed: 5, crit: 20, defense: 1, ruin: 3 };
     // After the class: an option, then cast speed, crit, defense and Ruin.
     expect([...encodeHello("abcd", null, undefined, 1, build)]).toEqual([
-      0, 59, 2, 0xab, 0xcd, 0, 1, 1, 1, 5, 20, 1, 3,
+      0, 60, 2, 0xab, 0xcd, 0, 1, 1, 1, 5, 20, 1, 3,
     ]);
     expect([...encodeHello("abcd", null, undefined, null, build)].slice(-6)).toEqual([
       0, 1, 5, 20, 1, 3,

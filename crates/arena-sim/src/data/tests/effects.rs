@@ -50,6 +50,7 @@ fn shields_and_modifiers_load_into_the_rules() {
                     SpellEffect::MovementSpeed {
                         percentage: 30,
                         duration_ticks: 90,
+                        fleeing: None,
                     },
                     SpellEffect::Heal {
                         amount: 4,
@@ -1525,7 +1526,7 @@ fn spreading_and_consumes_read_and_are_checked() {
             &format!(r#"[{{ type = "Damage", amount = 10, categories = ["Poison"] }}, {consume}]"#),
             "",
         ),
-        &["`ConsumeAura` names `immunity_probe`, which deals no damage over time"],
+        &["`ConsumeAura` names `immunity_probe`, which leaves no debuff"],
     );
     // A modifier's spread change names a spreading ability.
     let toll = |change: &str, names: &str| {
@@ -1716,7 +1717,7 @@ fn control_behaviours_and_borrowed_auras_load_and_bad_ones_are_rejected() {
         &[
             "`immunity_probe`",
             "ApplyAura",
-            "own effects or a ground zone's rule",
+            "own effects, a ground zone's rule or a proc",
         ],
     );
     let on_self = r#"[{ type = "ApplyAura", ability = "blight", effect = 0 }]"#;

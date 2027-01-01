@@ -52,14 +52,15 @@ fn each(on_each: &[data::ShieldTriggerData]) -> String {
 }
 
 /// A count scaling as the file writes it (ADR 0098), or nothing.
-fn scale(scale: &Option<ScaleData>) -> String {
+fn scale(scale: &Option<ScaleData>, amount: u32) -> String {
     scale.as_ref().map_or_else(String::new, |scale| {
+        let (per_aura, max) = scale.resolve(amount);
         let auras: Vec<_> = scale.auras.iter().map(|id| quote(id)).collect();
         format!(
             ", scale: {{ perAura: {}, auras: [{}], max: {} }}",
-            scale.per_aura,
+            per_aura,
             auras.join(", "),
-            scale.max
+            max
         )
     })
 }
@@ -87,6 +88,17 @@ pub(super) fn condition(condition: &ConditionData) -> String {
         ),
         ConditionData::CasterHasAura { ability } => {
             format!("{{ type: \"CasterHasAura\", ability: {} }}", quote(ability))
+        }
+        ConditionData::CasterResource {
+            resource,
+            at_least,
+            at_most,
+        } => {
+            let most = at_most.map_or(String::new(), |most| format!(", atMost: {most}"));
+            format!(
+                "{{ type: \"CasterResource\", resource: {}, atLeast: {at_least}{most} }}",
+                quote(resource)
+            )
         }
         ConditionData::TargetStunned => "{ type: \"TargetStunned\" }".to_owned(),
         ConditionData::TargetLostControl => "{ type: \"TargetLostControl\" }".to_owned(),
@@ -142,6 +154,20 @@ fn extras(effect: &EffectData) -> String {
     } = effect
     {
         out.push_str(", nonLethal: true");
+    }
+    if let EffectData::DamageOverTime {
+        health_percent: percent @ 1..,
+        ..
+    } = effect
+    {
+        let _ = write!(out, ", healthPercent: {percent}");
+    }
+    if let EffectData::ResourceRates {
+        min_held: least @ 1..,
+        ..
+    } = effect
+    {
+        let _ = write!(out, ", minHeld: {least}");
     }
     out
 }
@@ -206,6 +232,47 @@ fn standing_field(standing: arena_sim::forced::Standing) -> &'static str {
     }
 }
 
+fn splash(splash: &arena_sim::data::SplashData) -> String {
+    let bearing = splash.bearing.as_ref().map_or_else(String::new, |ability| {
+        format!(", bearing: {}", quote(ability))
+    });
+    format!(
+        "{{ radiusMm: {}, maxTargets: {}, percent: {}{bearing} }}",
+        splash.radius_mm, splash.max_targets, splash.percent
+    )
+}
+
+/// What a buff gives each ability it names by itself (ADR 0231).
+fn changes(each: &[arena_sim::data::AbilityChangeData]) -> String {
+    let rows: Vec<_> = each
+        .iter()
+        .map(|change| {
+            let mut row = format!("{{ ability: {}", quote(&change.ability));
+            if change.instant {
+                row.push_str(", instant: true");
+            }
+            if change.amount_percent != 0 {
+                let _ = write!(row, ", amountPercent: {}", change.amount_percent);
+            }
+            if change.cost_percent != 0 {
+                let _ = write!(row, ", costPercent: {}", change.cost_percent);
+            }
+            if change.no_cooldown {
+                row.push_str(", noCooldown: true");
+            }
+            if change.no_conditions {
+                row.push_str(", noConditions: true");
+            }
+            if let Some(splash) = &change.splash {
+                let _ = write!(row, ", splash: {}", self::splash(splash));
+            }
+            row.push_str(" }");
+            row
+        })
+        .collect();
+    format!("[{}]", rows.join(", "))
+}
+
 /// When damage breaks a control (ADR 0118), as the tooltip reads it, with
 /// the share damage over time must reach (`periodicPercent`, the user's
 /// decision 2026-12-21) when it has one.
@@ -246,14 +313,17 @@ fn effect_fields(effect: &EffectData) -> String {
             format!(
                 "{{ type: \"Damage\", amount: {amount}, categories: {}{}{leech} }}",
                 categories(c.to_vec()),
-                scale(scaled)
+                scale(scaled, amount)
             )
         }
         EffectData::Heal {
             amount,
             scale: ref scaled,
             ..
-        } => format!("{{ type: \"Heal\", amount: {amount}{} }}", scale(scaled)),
+        } => format!(
+            "{{ type: \"Heal\", amount: {amount}{} }}",
+            scale(scaled, amount)
+        ),
         EffectData::DamageOverTime {
             amount,
             duration_ms,
@@ -298,9 +368,15 @@ fn effect_fields(effect: &EffectData) -> String {
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            fleeing_degrees,
             ..
         } => {
-            format!("{{ type: \"MovementSpeed\", percent: {percent}, durationMs: {duration_ms} }}")
+            let fleeing = fleeing_degrees.map_or_else(String::new, |degrees| {
+                format!(", fleeingDegrees: {degrees}")
+            });
+            format!(
+                "{{ type: \"MovementSpeed\", percent: {percent}, durationMs: {duration_ms}{fleeing} }}"
+            )
         }
         EffectData::DamageDone {
             percent,
@@ -477,12 +553,70 @@ fn effect_fields(effect: &EffectData) -> String {
             "{{ type: \"ConsumeAura\", ability: {}, percent: {percent} }}",
             quote(ability)
         ),
+        EffectData::TickAura { ref ability } => {
+            format!("{{ type: \"TickAura\", ability: {} }}", quote(ability))
+        }
+        EffectData::Stance => "{ type: \"Stance\" }".to_owned(),
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"Levels\", max: {max}, perLevel: {per_level}");
+            if let Some(ms) = duration_ms {
+                let _ = write!(out, ", durationMs: {ms}");
+            }
+            for (field, percents) in [
+                ("castSpeedPercent", cast_speed_percent),
+                ("damageDonePercent", damage_done_percent),
+                ("shieldPercent", shield_percent),
+            ] {
+                if !percents.is_empty() {
+                    let row: Vec<_> = percents.iter().map(u32::to_string).collect();
+                    let _ = write!(out, ", {field}: [{}]", row.join(", "));
+                }
+            }
+            if !top.is_empty() {
+                let _ = write!(out, ", top: {}", changes(top));
+            }
+            out.push_str(" }");
+            out
+        }
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            categories: c,
+            ref on_dispel,
+            ..
+        } => {
+            let mut out = format!("{{ type: \"Mark\", durationMs: {duration_ms}");
+            if let Some(c) = c {
+                let _ = write!(
+                    out,
+                    ", amount: {amount}, percent: {percent}, categories: {}",
+                    categories(c.to_vec())
+                );
+            }
+            if !on_dispel.is_empty() {
+                let rows: Vec<_> = on_dispel.iter().map(self::effect).collect();
+                let _ = write!(out, ", onDispel: [{}]", rows.join(", "));
+            }
+            out.push_str(" }");
+            out
+        }
         // ADR 0114: procs, ability modifiers and cooldown changes.
         EffectData::Proc {
             duration_ms,
             on,
             to,
             range_mm,
+            below_percent,
             ref abilities,
             category,
             ref units,
@@ -491,6 +625,7 @@ fn effect_fields(effect: &EffectData) -> String {
             ref while_aura,
             ref unless_aura,
             cooldown_ms,
+            chance_percent,
             once_per_unit,
             ref effects,
             ..
@@ -504,6 +639,9 @@ fn effect_fields(effect: &EffectData) -> String {
             }
             if let Some(range) = range_mm {
                 let _ = write!(out, ", rangeMm: {range}");
+            }
+            if let Some(percent) = below_percent {
+                let _ = write!(out, ", belowPercent: {percent}");
             }
             if !abilities.is_empty() {
                 let _ = write!(out, ", abilities: {}", keys(abilities));
@@ -529,6 +667,9 @@ fn effect_fields(effect: &EffectData) -> String {
             if let Some(ms) = cooldown_ms {
                 let _ = write!(out, ", cooldownMs: {ms}");
             }
+            if chance_percent < 100 {
+                let _ = write!(out, ", chancePercent: {chance_percent}");
+            }
             if once_per_unit {
                 out.push_str(", oncePerUnit: true");
             }
@@ -545,9 +686,10 @@ fn effect_fields(effect: &EffectData) -> String {
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
+            ref each,
             ..
         } => {
             let mut out = format!("{{ type: \"ModifyAbilities\", durationMs: {duration_ms}");
@@ -573,11 +715,7 @@ fn effect_fields(effect: &EffectData) -> String {
                 let _ = write!(out, ", cooldownMs: {ms}");
             }
             if let Some(splash) = splash {
-                let _ = write!(
-                    out,
-                    ", splash: {{ radiusMm: {}, maxTargets: {}, percent: {} }}",
-                    splash.radius_mm, splash.max_targets, splash.percent
-                );
+                let _ = write!(out, ", splash: {}", self::splash(splash));
             }
             if let Some(pay) = pay_health_in {
                 let _ = write!(
@@ -597,6 +735,9 @@ fn effect_fields(effect: &EffectData) -> String {
                     parts.push(format!("radiusMm: {mm}"));
                 }
                 let _ = write!(out, ", spread: {{ {} }}", parts.join(", "));
+            }
+            if !each.is_empty() {
+                let _ = write!(out, ", each: {}", changes(each));
             }
             out.push_str(" }");
             out

@@ -3,6 +3,43 @@
 
 use super::*;
 
+/// Gives living `unit` what a rule of `caster`'s rewards it with, at
+/// once: resource gains join this tick's (`gains`), and each
+/// `ApplyAura` lands the aura it names.
+pub(super) fn grant(
+    fighters: &mut [Combatant],
+    (unit, caster): (usize, usize),
+    effects: &[SpellEffect],
+    gains: &mut Vec<(usize, Resource, u32)>,
+    events: &mut Vec<ArenaEvent>,
+) {
+    if fighters[unit].health == 0 {
+        return;
+    }
+    for effect in effects {
+        match *effect {
+            SpellEffect::GainResource { resource, amount } => {
+                gains.push((unit, resource, amount));
+            }
+            SpellEffect::ApplyAura { spell, effect } => {
+                if let Some(spec) = crate::auras::aura_spec(spell, effect) {
+                    let aura = Aura {
+                        spell,
+                        effect,
+                        caster,
+                        remaining_ticks: spec.duration_ticks,
+                        amount: 0,
+                    };
+                    let landed = fighters[unit].auras.apply(aura);
+                    push_landed(events, unit, aura, landed);
+                }
+            }
+            // Validation allows nothing else.
+            _ => {}
+        }
+    }
+}
+
 impl Arena {
     /// Puts on and takes off each living fighter's threshold auras
     /// (ADR 0108): while its resource is at the threshold or above, the
@@ -77,6 +114,10 @@ impl Arena {
                     .as_slice()
                     .get(threshold.slot)
                     .is_some_and(|&value| value >= threshold.at_least);
+                let held = held
+                    && !threshold.unless_aura.is_some_and(|spell| {
+                        crate::conditions::has_aura(&fighter.auras, spell, Some(unit))
+                    });
                 let spell = threshold.spell;
                 let mine = |aura: &Aura| aura.spell == spell && aura.caster == unit;
                 if !held {
@@ -248,4 +289,80 @@ pub(super) fn break_stealth(
         });
     }
     !broken.is_empty()
+}
+
+/// One pulse of the damage over time `aura` on `target` (4p, or at once by
+/// a `TickAura`), against the state before this tick's damage.
+pub(super) fn pulse_damage(
+    pre_combat: &[Combatant],
+    tick: u64,
+    target: usize,
+    aura: &Aura,
+    events: &mut Vec<ArenaEvent>,
+    hits: &mut Vec<u16>,
+) {
+    let bearer = &pre_combat[target];
+    let immunity = bearer.auras.immunity();
+    let Some(AuraEffect::DamageOverTime { per_pulse, .. }) = aura.spec().map(|spec| spec.effect)
+    else {
+        return;
+    };
+    // The caster's damage-done auras and passives
+    // (ADR 0098) and the bearer's damage-taken auras
+    // that count the pulse (ADR 0103) scale it.
+    let categories = aura
+        .spell
+        .spell()
+        .leaves()
+        .get(usize::from(aura.effect))
+        .map_or(&[][..], |effect| match effect {
+            SpellEffect::DamageOverTime { categories, .. } => categories,
+            _ => &[],
+        });
+    // An immune bearer takes nothing (ADR 0104).
+    if immunity.refuses_damage(categories) {
+        events.push(ArenaEvent::Immune {
+            actor: aura.caster,
+            target,
+            source: Source::Periodic(aura.spell),
+        });
+        return;
+    }
+    // A finisher's damage over time holds its own
+    // pulse (ADR 0108).
+    let per_pulse = if aura.amount > 0 {
+        aura.amount
+    } else {
+        per_pulse
+    };
+    // A non-lethal pulse spares the last health
+    // (ADR 0108, Brimming); links move part of it
+    // (ADR 0113).
+    let leaf = aura.spell.spell().leaf(usize::from(aura.effect));
+    let non_lethal = leaf.non_lethal;
+    // A share of its bearer's health (ADR 0231).
+    let per_pulse = if leaf.health_percent > 0 {
+        percent_of_health(bearer.max_health(), leaf.health_percent)
+    } else {
+        per_pulse
+    };
+    land_blow(
+        pre_combat,
+        tick,
+        Landing {
+            dealer: aura.caster,
+            taker: target,
+            spell: Some(aura.spell),
+            extra: 0,
+            categories,
+            amount: per_pulse,
+            source: Source::Periodic(aura.spell),
+            roll: None,
+            spare: non_lethal.then(|| bearer.health.saturating_sub(1)),
+            modified: false,
+            zero_hits: false,
+        },
+        events,
+        hits,
+    );
 }

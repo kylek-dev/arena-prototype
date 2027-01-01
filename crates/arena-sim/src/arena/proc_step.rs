@@ -274,6 +274,65 @@ fn answers(rule: &ProcRule, what: &Happening, before: Before) -> bool {
     rule.while_aura.is_none_or(holds) && !rule.unless_aura.is_some_and(holds)
 }
 
+/// The allies this tick's damage wounds but does not fell, for the
+/// `OnAllyLow` procs of every friend of theirs (ADR 0231): which share of
+/// its health each fell below, `ally_low` asks by rule.
+fn wounded_allies(
+    fighters: &[Combatant],
+    (before, tick): (Before, u64),
+    incoming: &[u32],
+) -> Vec<Happening> {
+    let pre = before.pre_combat;
+    let mut out = Vec::new();
+    for (other, ally) in pre.iter().enumerate() {
+        let left = fighters[other].health.saturating_sub(incoming[other]);
+        if ally.unit.is_some() || left == 0 || left >= ally.health {
+            continue;
+        }
+        out.extend(
+            (0..pre.len())
+                .filter(|&bearer| {
+                    bearer != other && friendly(before.slots, bearer, other) == Some(true)
+                })
+                .map(|bearer| Happening {
+                    on: ProcTrigger::OnAllyLow,
+                    bearer,
+                    other,
+                    spell: None,
+                    source: None,
+                    dealer: bearer,
+                    amount: 0,
+                    categories: None,
+                    tick,
+                }),
+        );
+    }
+    out
+}
+
+/// Whether the wounded ally of `what` stands within `rule`'s reach of the
+/// bearer and fell below its share of health this tick, from it or above.
+fn ally_low(
+    rule: &ProcRule,
+    what: &Happening,
+    fighters: &[Combatant],
+    pre: &[Combatant],
+    incoming: &[u32],
+) -> bool {
+    let ally = &pre[what.other];
+    let line = u64::from(ally.max_health()) * u64::from(rule.below_percent);
+    let left = fighters[what.other]
+        .health
+        .saturating_sub(incoming[what.other]);
+    u64::from(ally.health) * 100 >= line
+        && u64::from(left) * 100 < line
+        && pre[what.bearer]
+            .position
+            .distance_squared(ally.position)
+            .unsigned_abs()
+            <= u64::from(rule.range_mm).pow(2)
+}
+
 /// The unit a fired proc's effects reach, if any.
 fn recipient(rule: &ProcRule, what: &Happening, before: Before, incoming: &[u32]) -> Option<usize> {
     match rule.to {
@@ -328,13 +387,14 @@ pub(super) fn fire_procs(
     if !any {
         return;
     }
-    let seen = happenings(
+    let mut seen = happenings(
         (out.events, &out.queued.hit_categories),
         &out.applications[..applications],
         fighters,
         before,
         tick,
     );
+    seen.extend(wounded_allies(fighters, (before, tick), incoming));
     for what in &seen {
         let bearer = what.bearer;
         if bearer >= fighters.len()
@@ -382,6 +442,9 @@ pub(super) fn fire_procs(
             if caster >= fighters.len() || !answers(rule, what, before) {
                 continue;
             }
+            if rule.on == ProcTrigger::OnAllyLow && !ally_low(rule, what, fighters, pre, incoming) {
+                continue;
+            }
             let ledger = &fighters[bearer].ledger;
             let same = |entry: &Entry, mark| {
                 entry.mark == mark
@@ -406,6 +469,22 @@ pub(super) fn fire_procs(
             let Some(to) = recipient(rule, what, before, incoming) else {
                 continue;
             };
+            // A roll lost leaves its internal cooldown unspent too.
+            if rule.chance_percent < 100
+                && before.rolls.percent(
+                    caster,
+                    if what.other == caster {
+                        bearer
+                    } else {
+                        what.other
+                    },
+                    spell,
+                    leaf,
+                    super::rolls::PROC_SALT,
+                ) >= rule.chance_percent
+            {
+                continue;
+            }
             // The marks first: a proc that cannot remember them does not
             // fire.
             let mut marks = Vec::new();
@@ -475,6 +554,9 @@ pub(super) fn queue_splash(
                 && friendly(before.slots, actor, unit) == Some(false)
                 && !pre[unit].untargetable()
                 && !super::hidden_from(before.slots, pre, actor, unit)
+                && splash.bearing.is_none_or(|spell| {
+                    crate::conditions::has_aura(&pre[unit].auras, spell, Some(actor))
+                })
         })
         .map(|unit| (at.distance_squared(pre[unit].position).unsigned_abs(), unit))
         .filter(|&(distance, _)| distance <= reach)

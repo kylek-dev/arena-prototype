@@ -151,6 +151,17 @@ pub enum AuraEffect {
     /// A modifier of its bearer's abilities (ADR 0114): its rules are its
     /// spell's leaf.
     Modify,
+    /// A mark (ADR 0231): `amount` plus `percent` of what its caster dealt
+    /// its bearer meanwhile (the aura's `amount`) lands as it runs out.
+    Mark {
+        amount: u32,
+        percent: u32,
+    },
+    /// A stance (ADR 0231), on until cast again.
+    Stance,
+    /// A counter (ADR 0231): its `amount` is its points; its rules are its
+    /// spell's ([`crate::levels`]).
+    Levels,
     /// A guard order's mark on the ally its caster's summons guard: the
     /// order ends once it goes.
     Guarded,
@@ -260,6 +271,9 @@ pub struct AuraSpec {
     pub polarity: Polarity,
     /// A control's behaviour (ADR 0118); `None` for any other aura.
     pub hold: Option<ControlRules>,
+    /// A slow for steps away from its caster only, within this half angle
+    /// (ADR 0231).
+    pub fleeing: Option<u16>,
 }
 impl AuraSpec {
     /// Whether damage can break this aura: a control that breaks on any
@@ -376,6 +390,13 @@ pub fn aura_spec(spell: SpellId, effect: u8) -> Option<AuraSpec> {
                         .longest_ticks
                         .saturating_add(def.leaf(index).most_step_ticks());
                 }
+                // A renewed aura keeps what it had left beside its full
+                // duration.
+                if let (Some(spec), Some(renew)) = (&mut spec, &def.renew)
+                    && effect.renews()
+                {
+                    spec.longest_ticks = spec.longest_ticks.saturating_add(renew.within_ticks);
+                }
                 table[spell.index()][index] = spec;
             }
         }
@@ -412,6 +433,10 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
     };
     let hold = match *effect {
         SpellEffect::CrowdControl { rules, .. } => Some(rules),
+        _ => None,
+    };
+    let fleeing = match *effect {
+        SpellEffect::MovementSpeed { fleeing, .. } => fleeing,
         _ => None,
     };
     let pulse = |total: u32, interval: u32| {
@@ -457,6 +482,11 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         SpellEffect::Link { rules, .. } => AuraEffect::Link(rules),
         SpellEffect::Proc { .. } => AuraEffect::Proc,
         SpellEffect::ModifyAbilities { .. } => AuraEffect::Modify,
+        SpellEffect::Mark {
+            amount, percent, ..
+        } => AuraEffect::Mark { amount, percent },
+        SpellEffect::Stance => AuraEffect::Stance,
+        SpellEffect::Levels { .. } => AuraEffect::Levels,
         SpellEffect::CommandSummons { mark: true, .. } => AuraEffect::Guarded,
         _ => return None,
     };
@@ -466,6 +496,7 @@ pub fn spec_of(effect: &SpellEffect) -> Option<AuraSpec> {
         longest_ticks,
         polarity,
         hold,
+        fleeing,
     })
 }
 
@@ -616,6 +647,16 @@ impl Auras {
         Landed::Replaced(replaced)
     }
 
+    /// The time left of the aura `aura` would refresh (the same spell
+    /// effect of the same caster), if it is held.
+    pub fn held_ticks(&self, aura: &Aura) -> Option<u32> {
+        self.iter()
+            .find(|held| {
+                held.spell == aura.spell && held.effect == aura.effect && held.caster == aura.caster
+            })
+            .map(|held| held.remaining_ticks)
+    }
+
     /// Starts `caster`'s aura from `spell`'s effect number `effect` over at
     /// `remaining_ticks` if it is held with at most `at_most` ticks left,
     /// quietly (a zone keeping its inside aura from running out, ADR
@@ -713,6 +754,26 @@ impl Auras {
         expired
     }
 
+    /// Whether `aura`, one of these, neither pulses nor counts down now:
+    /// damage over time under an immunity that pauses it (ADR 0104), or
+    /// damage its caster's own control on this bearer waits for
+    /// (`pause_own_periodic`, ADR 0231), a mark's end included.
+    pub fn pauses(&self, aura: &Aura) -> bool {
+        let periodic = match spec_effect(aura) {
+            Some(AuraEffect::DamageOverTime { .. }) => true,
+            Some(AuraEffect::Mark { amount, percent }) if amount > 0 || percent > 0 => false,
+            _ => return false,
+        };
+        (periodic && self.immunity().pause_periodic)
+            || self.iter().any(|held| {
+                held.caster == aura.caster
+                    && held
+                        .spec()
+                        .and_then(|spec| spec.hold)
+                        .is_some_and(|rules| rules.pause_own_periodic)
+            })
+    }
+
     /// Every immunity these auras hold, together (ADR 0104); nothing
     /// without one.
     pub fn immunity(&self) -> Immunity {
@@ -792,12 +853,25 @@ impl Auras {
     /// Walking speed in percent of normal: the strongest quickening plus the
     /// strongest slow, within the speed limits in combat data.
     pub fn speed_percent(&self) -> i32 {
+        self.speed_percent_when(|_, _| false)
+    }
+
+    /// [`Self::speed_percent`] for a step that `flees(caster, half_angle)`:
+    /// a slow for steps away from its caster counts only then.
+    pub fn speed_percent_when(&self, flees: impl Fn(usize, u16) -> bool) -> i32 {
         let (mut fastest, mut slowest) = (0i32, 0i32);
         for aura in self.iter() {
+            let Some(spec) = aura.spec() else { continue };
+            if spec
+                .fleeing
+                .is_some_and(|half_angle| !flees(aura.caster, half_angle))
+            {
+                continue;
+            }
             // Stealth slows like a slow (ADR 0112).
-            let change = match aura.spec().map(|spec| spec.effect) {
-                Some(AuraEffect::MovementSpeed(change)) => change,
-                Some(AuraEffect::Stealth(stealth)) => stealth.speed_percent,
+            let change = match spec.effect {
+                AuraEffect::MovementSpeed(change) => change,
+                AuraEffect::Stealth(stealth) => stealth.speed_percent,
                 _ => continue,
             };
             fastest = fastest.max(i32::from(change));
@@ -936,6 +1010,14 @@ impl Auras {
         self.rates(resource).any(|rates| rates.pause_decay)
     }
 
+    /// What `resource` keeps when a cost or decay takes `held` to `left`:
+    /// never below the highest `min_held` of its auras, unless it held less
+    /// already (ADR 0231).
+    pub fn kept(&self, resource: crate::classes::Resource, held: u32, left: u32) -> u32 {
+        let floor = self.rates(resource).map(|rates| rates.min_held).max();
+        left.max(held.min(floor.unwrap_or(0)))
+    }
+
     /// The healing-taken modifier (ADR 0103): every increase and every
     /// reduction summed, like damage taken, then clamped to the healing
     /// limits (changed by the user, 2026-12-12: they all stack).
@@ -1009,6 +1091,21 @@ impl Auras {
         })
     }
 
+    /// Adds `damage` its bearer took from `dealer` (absorbed or not) to what
+    /// that caster's marks on it remember (ADR 0231).
+    pub fn count_dealt(&mut self, dealer: usize, damage: u32) {
+        for aura in self.slots.iter_mut().flatten() {
+            if aura.caster == dealer
+                && matches!(spec_effect(aura), Some(AuraEffect::Mark { percent, .. }) if percent > 0)
+            {
+                aura.amount = aura
+                    .amount
+                    .saturating_add(damage)
+                    .min(crate::data::MAX_AMOUNT);
+            }
+        }
+    }
+
     /// Whether these auras are ones the rules could hold: packed, each a real
     /// aura effect with time no longer than its duration, cast by an actor
     /// on the roster, with no two from one caster's same spell effect.
@@ -1030,6 +1127,13 @@ impl Auras {
                     Some(AuraEffect::DamageOverTime { .. }) => {
                         aura.amount <= crate::data::MAX_AMOUNT
                     }
+                    // A mark that counts its caster's damage (ADR 0231).
+                    Some(AuraEffect::Mark { percent, .. }) if percent > 0 => {
+                        aura.amount <= crate::data::MAX_AMOUNT
+                    }
+                    // A counter holds its points (ADR 0231).
+                    Some(AuraEffect::Levels) => crate::levels::of(aura)
+                        .is_some_and(|(rules, points)| (1..=rules.most()).contains(&points)),
                     // Stealth holds the duration it was put on with (ADR
                     // 0112), at least what it has left.
                     Some(AuraEffect::Stealth(_)) => {

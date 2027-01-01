@@ -386,7 +386,8 @@ fn displacement_window() -> u64 {
     let ms = arena_sim::data::CombatData::embedded()
         .rules()
         .diminishing_returns
-        .reset_window_ms;
+        .of(arena_sim::diminishing::DrKind::Displacement)
+        .1;
     u64::from(ms) * arena_sim::TICKS_PER_SECOND / 1_000
 }
 

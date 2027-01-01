@@ -83,6 +83,31 @@ pub(super) fn validate_references(
                     ));
                 }
             }
+            // The zone damage is shared in lies on the ground (ADR 0231).
+            if let Some(share) = &ability.zone_share
+                && ability_of(&share.zone)
+                    .is_none_or(|other| other.area.as_ref().is_none_or(|area| area.zone.is_none()))
+            {
+                errors.push(format!(
+                    "{at}: `zone_share.zone` names `{}`, which leaves no ground zone",
+                    share.zone
+                ));
+            }
+            for effect in ability.leaves() {
+                if let EffectData::TickAura { ability: id } = effect
+                    && ability_of(id).is_none_or(|other| {
+                        other.passive
+                            || !other
+                                .leaves()
+                                .iter()
+                                .any(|leaf| matches!(leaf, EffectData::DamageOverTime { .. }))
+                    })
+                {
+                    errors.push(format!(
+                        "{at}: `TickAura` names `{id}`, which deals no damage over time"
+                    ));
+                }
+            }
             // What a consume takes deals damage over time (ADR 0116).
             for effect in ability.leaves() {
                 if let EffectData::ConsumeAura { ability: id, .. } = effect {
@@ -94,10 +119,10 @@ pub(super) fn validate_references(
                             if !other
                                 .leaves()
                                 .iter()
-                                .any(|leaf| matches!(leaf, EffectData::DamageOverTime { .. })) =>
+                                .any(|leaf| leaf.leaves_debuff() && leaf.lasts()) =>
                         {
                             errors.push(format!(
-                                "{at}: `ConsumeAura` names `{id}`, which deals no damage over time"
+                                "{at}: `ConsumeAura` names `{id}`, which leaves no debuff"
                             ));
                         }
                         Some(_) => {}
@@ -123,17 +148,33 @@ pub(super) fn validate_references(
                 })
                 .filter(is_apply)
                 .collect();
-            if ability
+            let placed = ability
                 .effects
                 .iter()
                 .chain(ability.completion_effects())
                 .flat_map(EffectData::leaves)
                 .filter(is_apply)
-                .count()
-                > own.len()
-            {
+                .count();
+            // A proc's own (never one that deals damage over time).
+            let fired = ability
+                .effects
+                .iter()
+                .filter_map(|effect| match effect {
+                    EffectData::Proc { effects, .. } => Some(effects),
+                    _ => None,
+                })
+                .flatten()
+                .filter(is_apply)
+                .filter(|effect| match effect {
+                    EffectData::ApplyAura { ability, effect } => ability_of(ability)
+                        .and_then(|other| other.leaves().get(usize::from(*effect)).copied())
+                        .is_none_or(|leaf| !matches!(leaf, EffectData::DamageOverTime { .. })),
+                    _ => false,
+                })
+                .count();
+            if placed > own.len() + fired {
                 errors.push(format!(
-                    "{at}: `ApplyAura` lands only from the ability's own effects or a ground zone's rule"
+                    "{at}: `ApplyAura` lands only from the ability's own effects, a ground zone's rule or a proc (there no damage over time)"
                 ));
             }
             if !own.is_empty() && ability.area.is_none() && either_side(ability.target_type) {
@@ -155,7 +196,22 @@ pub(super) fn validate_references(
                         rule.effects.iter().map(move |effect| (effect, enemies))
                     })
                 })
-                .chain(own.iter().map(|effect| (*effect, own_enemies)));
+                .chain(own.iter().map(|effect| (*effect, own_enemies)))
+                // A proc's reach its bearer or a friend unless it answers
+                // the event's other unit, a renewal's its caster.
+                .chain(ability.leaves().into_iter().flat_map(|effect| {
+                    let (fired, enemies): (&[EffectData], bool) = match effect {
+                        EffectData::Proc {
+                            effects, to, on, ..
+                        } => (
+                            effects,
+                            *to == ProcRecipient::Other && *on != ProcTrigger::OnAllyLow,
+                        ),
+                        _ => (&[], false),
+                    };
+                    fired.iter().map(move |effect| (effect, enemies))
+                }))
+                .chain(ability.rewards().into_iter().map(|effect| (effect, false)));
             for (effect, at_enemies) in given {
                 let EffectData::ApplyAura {
                     ability: ref id,
@@ -179,7 +235,12 @@ pub(super) fn validate_references(
                         | EffectData::DamageDone { .. }
                         | EffectData::DamageTaken { .. }
                         | EffectData::HealingDone { .. }
-                        | EffectData::HealingTaken { .. }),
+                        | EffectData::HealingTaken { .. }
+                        | EffectData::ResourceRates { .. }
+                        | EffectData::Mark { .. }
+                        | EffectData::ModifyAbilities {
+                            cooldown_ms: None, ..
+                        }),
                     ) if leaf.per_spent() == 0 => {
                         if leaf.leaves_debuff() != at_enemies {
                             errors.push(format!(
@@ -193,7 +254,7 @@ pub(super) fn validate_references(
                         }
                     }
                     _ => errors.push(format!(
-                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow or modifier of it (counted from 0 among its effects)"
+                        "{at}: `ApplyAura` names `{id}` effect {index}, which is no damage or healing over time, slow, mark or modifier (of abilities without `cooldown_ms`) of it (counted from 0 among its effects)"
                     )),
                 }
             }
@@ -222,15 +283,58 @@ pub(super) fn validate_references(
                             aura(id, &at, "while_aura", errors);
                         }
                     }
+                    EffectData::Levels {
+                        top, gain, lose, ..
+                    } => {
+                        for change in top {
+                            exists(&change.ability, "top", errors);
+                            if let Some(id) = bearing(change.splash.as_ref()) {
+                                aura(id, &at, "splash.bearing", errors);
+                            }
+                        }
+                        for gain in gain {
+                            match gain {
+                                LevelGainData::Kept { abilities, .. } => {
+                                    for id in abilities {
+                                        aura(id, &at, "abilities", errors);
+                                    }
+                                }
+                                LevelGainData::Vented { abilities, .. }
+                                | LevelGainData::Used { abilities } => {
+                                    for id in abilities {
+                                        exists(id, "abilities", errors);
+                                    }
+                                }
+                            }
+                        }
+                        for loss in lose {
+                            if let LevelLossData::RanOut { abilities, .. } = loss {
+                                for id in abilities {
+                                    aura(id, &at, "abilities", errors);
+                                }
+                            }
+                        }
+                    }
                     EffectData::ModifyAbilities {
                         abilities,
                         tags,
                         cooldown_ms,
                         spread,
+                        each,
+                        splash,
                         ..
                     } => {
+                        for id in bearing(splash.as_ref()).into_iter().chain(
+                            each.iter()
+                                .filter_map(|change| bearing(change.splash.as_ref())),
+                        ) {
+                            aura(id, &at, "splash.bearing", errors);
+                        }
                         for id in abilities {
                             exists(id, "abilities", errors);
+                        }
+                        for change in each {
+                            exists(&change.ability, "each", errors);
                         }
                         let mut every = classes
                             .iter()
@@ -319,8 +423,17 @@ pub(super) fn validate_references(
                     continue;
                 };
                 let at = format!("{at} `scale`");
-                check_range(scale.per_aura, 1, MAX_AMOUNT, &at, "per_aura", errors);
-                check_range(scale.max, *amount, MAX_AMOUNT, &at, "max", errors);
+                if scale.percent > 0 {
+                    check_range(scale.percent, 1, 1_000, &at, "percent", errors);
+                    if scale.per_aura > 0 {
+                        errors.push(format!("{at}: give `per_aura` or `percent`, not both"));
+                    }
+                } else {
+                    check_range(scale.per_aura, 1, MAX_AMOUNT, &at, "per_aura", errors);
+                }
+                if let Some(max) = scale.max {
+                    check_range(max, *amount, MAX_AMOUNT, &at, "max", errors);
+                }
                 if scale.auras.is_empty() {
                     errors.push(format!("{at}: `auras` is empty"));
                 }
@@ -503,6 +616,44 @@ pub(super) fn validate_references(
                             _ => {}
                         }
                     }
+                    // A passive ability of the kit that is a counter; the
+                    // resources it follows are the class's (ADR 0231).
+                    PassiveEffectData::Levels { ability } => {
+                        in_kit(ability, errors);
+                        let Some(data) = ability_of(ability) else {
+                            continue;
+                        };
+                        let Some(EffectData::Levels { gain, lose, .. }) = data.effects.first()
+                        else {
+                            errors.push(format!(
+                                "{at}: `ability` `{ability}` has no `Levels` effect"
+                            ));
+                            continue;
+                        };
+                        let gains = gain.iter().filter_map(|gain| match gain {
+                            LevelGainData::Vented {
+                                resource, at_least, ..
+                            } => Some((resource, *at_least)),
+                            _ => None,
+                        });
+                        let losses = lose.iter().filter_map(|loss| match loss {
+                            LevelLossData::Reached {
+                                resource, at_least, ..
+                            } => Some((resource, *at_least)),
+                            _ => None,
+                        });
+                        for (resource, at_least) in gains.chain(losses) {
+                            match class.resources.iter().find(|held| held.id == *resource) {
+                                Some(held) => {
+                                    check_range(at_least, 1, held.max, &at, "at_least", errors)
+                                }
+                                None => errors.push(format!(
+                                    "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                    class.id
+                                )),
+                            }
+                        }
+                    }
                     PassiveEffectData::ResourceGain { resource, gain } => {
                         match class.resources.iter().find(|held| held.id == *resource) {
                             Some(held) => validate_gain(class, held, gain, &at, errors),
@@ -513,13 +664,64 @@ pub(super) fn validate_references(
                         }
                         gain_names(gain, &at, errors);
                     }
+                    PassiveEffectData::ResourcePower {
+                        resource,
+                        every,
+                        damage_done,
+                        damage_taken,
+                        while_aura,
+                        unless_aura,
+                    } => {
+                        for (id, field) in
+                            [(while_aura, "while_aura"), (unless_aura, "unless_aura")]
+                        {
+                            if let Some(id) = id {
+                                aura(id, &at, field, errors);
+                            }
+                        }
+                        let Some(held) = class.resources.iter().find(|held| held.id == *resource)
+                        else {
+                            errors.push(format!(
+                                "{at}: `resource` `{resource}` is not a resource of class `{}`",
+                                class.id
+                            ));
+                            continue;
+                        };
+                        check_range(*every, 1, held.max, &at, "every", errors);
+                        if *damage_done == 0 && *damage_taken == 0 {
+                            errors.push(format!(
+                                "{at}: changes nothing: give `damage_done` or `damage_taken`"
+                            ));
+                        }
+                        // All of it together stays within the limits, so
+                        // the passive alone is never clamped.
+                        let steps = i64::from(held.max / (*every).max(1));
+                        let min =
+                            rules.map_or(-100, |rules| rules.modifier_limits.min_damage_percent);
+                        let max =
+                            rules.map_or(1_000, |rules| rules.modifier_limits.max_damage_percent);
+                        for (field, percent) in
+                            [("damage_done", damage_done), ("damage_taken", damage_taken)]
+                        {
+                            let full = i64::from(*percent) * steps;
+                            if !(i64::from(min)..=i64::from(max)).contains(&full) {
+                                errors.push(format!(
+                                    "{at}: `{field}` is {full}% at a full `{resource}`, must be {min} to {max}"
+                                ));
+                            }
+                        }
+                    }
                     // Checked with the units (ADR 0111).
                     PassiveEffectData::Companion { .. } => {}
                     PassiveEffectData::Threshold {
                         resource,
                         at_least,
                         ability,
+                        unless_aura,
                     } => {
+                        if let Some(id) = unless_aura {
+                            aura(id, &at, "unless_aura", errors);
+                        }
                         match class.resources.iter().find(|held| held.id == *resource) {
                             Some(held) => {
                                 check_range(*at_least, 1, held.max, &at, "at_least", errors)
@@ -585,4 +787,9 @@ pub(super) fn validate_references(
             ));
         }
     }
+}
+
+/// The aura a splash asks of whom it reaches, if it asks for one.
+fn bearing(splash: Option<&SplashData>) -> Option<&String> {
+    splash?.bearing.as_ref()
 }

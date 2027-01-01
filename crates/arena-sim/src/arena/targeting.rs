@@ -305,6 +305,7 @@ fn area_candidates(
         health: pre_combat[unit].health,
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
+        resources: conditions::ResourcesView::Fighter(&pre_combat[unit]),
     };
     (0..pre_combat.len())
         .filter(|&unit| {

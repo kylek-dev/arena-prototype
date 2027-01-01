@@ -139,8 +139,7 @@ pub(crate) fn write_dr_json(
         };
         // The whole window, for the frame's sweep: every landing restarts it.
         let window = if rate > 0.0 {
-            (f64::from(arena_sim::data::ticks(rules.reset_window_ms)) * 1000.0 / rate).round()
-                as u64
+            (f64::from(arena_sim::data::ticks(rules.of(kind).1)) * 1000.0 / rate).round() as u64
         } else {
             0
         };
@@ -225,8 +224,9 @@ pub(crate) fn write_auras_json(
             }
             None => json.push_str("null"),
         }
-        // A link lasting until broken (ADR 0113) has no clock worth showing.
-        if kind == "link" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
+        // A link lasting until broken (ADR 0113) or a stance (ADR 0231) has
+        // no clock worth showing.
+        if kind != "stealth" && spec.duration_ticks >= arena_sim::links::UNTIL_BROKEN_TICKS {
             json.push_str(r#","untimed":true"#);
         }
         json.push('}');

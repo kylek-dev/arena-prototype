@@ -208,9 +208,10 @@ export function isValidAura(value: unknown): value is Aura {
       : a.amount === undefined || a.amount === 0) &&
     (a.caster === null || (typeof a.caster === "string" && a.caster.length <= 32)) &&
     (a.dispel === undefined || a.dispel === null || DISPEL_TYPES.has(a.dispel)) &&
-    (a.untimed === undefined || (a.untimed === true && a.kind === "link")) &&
     optionalCount(a.level, 1, MAX_AURA_LEVEL) &&
     optionalCount(a.count, 0, MAX_AURA_COUNT) &&
+    (a.untimed === undefined ||
+      (a.untimed === true && (a.kind === "link" || a.kind === "modifier"))) &&
     // A buff is Magic or None (ADR 0105).
     (a.debuff || !a.dispel || a.dispel === "Magic" || a.dispel === "None")
   );

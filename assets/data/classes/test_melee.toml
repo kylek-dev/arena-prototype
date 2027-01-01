@@ -2961,6 +2961,606 @@ cast_while_moving = true
 school = "Umbral"
 effects = [{ type = "Damage", amount = 7_500, categories = ["Shadow"] }]
 
+# The class redesign's rules (ADR 0231), one fixture or two a rule; the
+# tests are arena/kit_rules_tests.rs.
+
+# Renewal (Soulwither's shape): cast again in its last 3 s it adds its 12 s
+# to the time left and gives 5 Momentum and Test Kindled.
+[[abilities]]
+id = "test_wither"
+name = "Test Wither"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+renew = { within_ms = 3_000, effects = [
+  { type = "GainResource", resource = "Momentum", amount = 5 },
+  { type = "ApplyAura", ability = "test_kindled", effect = 0 },
+] }
+effects = [{ type = "DamageOverTime", amount = 400, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_kindled"
+name = "Test Kindled"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "DamageDone", percent = 10, duration_ms = 8_000 }]
+
+# A proc with a choice (Restless Soul's and White Heat's shape): half of
+# Test Wither's pulses give Test Omen, which changes three abilities, each
+# its own way, and is spent by the first one used.
+[[abilities]]
+id = "test_omens"
+name = "Test Omens"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 60_000, on = "OnDamageDealt", abilities = ["test_wither"], chance_percent = 50, effects = [{ type = "ApplyAura", ability = "test_omen", effect = 0 }] },
+]
+
+# The same buff for the asking.
+[[abilities]]
+id = "test_omen_gift"
+name = "Test Omen Gift"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "ApplyAura", ability = "test_omen", effect = 0 }]
+
+[[abilities]]
+id = "test_omen"
+name = "Test Omen"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "ModifyAbilities", duration_ms = 8_000, consume = true, each = [
+    { ability = "test_omen_bolt", instant = true, amount_percent = 100 },
+    { ability = "test_omen_brand", no_cooldown = true, no_conditions = true },
+    { ability = "test_omen_tithe", cost_percent = -100 },
+  ] },
+]
+
+[[abilities]]
+id = "test_omen_bolt"
+name = "Test Omen Bolt"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+# Needs 60 Momentum and spends none (Searbrand's shape).
+[[abilities]]
+id = "test_omen_brand"
+name = "Test Omen Brand"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 8000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+conditions = [{ type = "CasterResource", resource = "Momentum", at_least = 60 }]
+effects = [{ type = "Damage", amount = 500, categories = ["Shadow"] }]
+
+# Stronger from 80 Momentum, read before it pays its 40 (Sun Tithe's shape).
+[[abilities]]
+id = "test_omen_tithe"
+name = "Test Omen Tithe"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Conditional", condition = { type = "CasterResource", resource = "Momentum", at_least = 80 }, then = [{ type = "Damage", amount = 1_500, categories = ["Shadow"] }], else = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }] },
+]
+
+# A mark its caster's next blow uses up (Searbrand's shape); each blow's
+# own data says what it gains.
+[[abilities]]
+id = "test_scald"
+name = "Test Scald"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [
+  { type = "Damage", amount = 300, categories = ["Shadow"] },
+  { type = "Mark", duration_ms = 6_000 },
+]
+
+# Anvil Blow's shape: a weapon blow, 1,200 more on the mark.
+[[abilities]]
+id = "test_scald_blow"
+name = "Test Scald Blow"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = "melee"
+cast_while_moving = true
+school = "Martial"
+weapon = true
+effects = [
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_scald", own = true }, then = [{ type = "Damage", amount = 2_200, categories = ["Physical"] }, { type = "ConsumeAura", ability = "test_scald" }], else = [{ type = "Damage", amount = 1_000, categories = ["Physical"] }] },
+]
+
+# Chainsweep's: everyone around, more only on the marked.
+[[abilities]]
+id = "test_scald_sweep"
+name = "Test Scald Sweep"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15_000
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Martial"
+effects = [
+  { type = "Conditional", condition = { type = "TargetHasAura", ability = "test_scald", own = true }, then = [{ type = "Damage", amount = 3_400, categories = ["Physical"] }, { type = "ConsumeAura", ability = "test_scald" }], else = [{ type = "Damage", amount = 1_900, categories = ["Physical"] }] },
+]
+
+[abilities.area]
+shape = { type = "AroundCaster", radius_mm = 12_000 }
+affects = "Enemies"
+max_targets = 3
+
+# A delayed curse (Knell's shape): after 8 s 1,500 damage and a fifth of
+# what its caster dealt the target meanwhile; dispelled, 5 Momentum.
+[[abilities]]
+id = "test_knell"
+name = "Test Knell"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+effects = [
+  { type = "Mark", duration_ms = 8_000, amount = 1_500, percent = 20, categories = ["Shadow"], on_dispel = [{ type = "GainResource", resource = "Momentum", amount = 5 }] },
+]
+
+# Values that follow a resource (ADR 0231): in Test Coldeye each 10
+# Momentum held is 3% more damage dealt, out of it 3% less taken; while
+# Test Forge Marks is up, from 81 Momentum on Test Scorch burns 1% of
+# maximum health a second (Coldstare, Boneplate and Heat's burn).
+[[passives]]
+id = "test_hoard"
+name = "Test Hoard"
+effects = [
+  { type = "ResourcePower", resource = "Momentum", every = 10, damage_done = 3, while_aura = "test_coldeye" },
+  { type = "ResourcePower", resource = "Momentum", every = 10, damage_taken = -3, while_aura = "test_boneward" },
+  { type = "Threshold", resource = "Energy", at_least = 81, ability = "test_scorch", unless_aura = "test_vigil" },
+  # Soulwither's Souls: each enemy bearing Test Rot gives 3 every 8 s.
+  { type = "ResourceGain", resource = "Momentum", gain = { trigger = "OnBearing", amount = 3, every_ms = 8_000, abilities = ["test_rot"] } },
+]
+
+# Stances: on until cast again. Test Coldeye costs 10 Momentum to put on or
+# take off.
+[[abilities]]
+id = "test_coldeye"
+name = "Test Coldeye"
+target_type = "Self"
+resource = "Momentum"
+resource_cost = 10
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+no_cancel = true
+effects = [{ type = "Stance" }]
+
+[[abilities]]
+id = "test_boneward"
+name = "Test Boneward"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+no_cancel = true
+effects = [{ type = "Stance" }]
+
+[[abilities]]
+id = "test_scorch"
+name = "Test Scorch"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "DamageOverTime", amount = 0, health_percent = 1, duration_ms = 1_000, tick_interval_ms = 1_000, categories = ["Shadow"], non_lethal = true }]
+
+# Molten Vigil's shape: Energy never falls below 80 and Test Scorch does
+# not burn.
+[[abilities]]
+id = "test_vigil"
+name = "Test Vigil"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "ResourceRates", resource = "Energy", duration_ms = 12_000, min_held = 80 }]
+
+[[abilities]]
+id = "test_vent"
+name = "Test Vent"
+target_type = "Enemy"
+resource = "Energy"
+resource_cost = 40
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 100, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_rot"
+name = "Test Rot"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Curse"
+effects = [{ type = "DamageOverTime", amount = 400, duration_ms = 12_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+# Requiem Spike's shape: a quarter more for each of the caster's curses on
+# the target.
+[[abilities]]
+id = "test_spike"
+name = "Test Spike"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"], scale = { percent = 25, auras = ["test_wither", "test_rot", "test_knell"] } }]
+
+# Marrow Shard's: one more pulse of Test Wither at once.
+[[abilities]]
+id = "test_shard"
+name = "Test Shard"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [
+  { type = "Damage", amount = 500, categories = ["Shadow"] },
+  { type = "TickAura", ability = "test_wither" },
+]
+
+# Inflict Dread's: while it holds a unit, its caster's own curses there
+# wait.
+[[abilities]]
+id = "test_dread"
+name = "Test Dread"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own_periodic = true }]
+
+# Counters that grow with play (ADR 0231): the Dirge's, Tempering's and
+# Stolen Shadow's shapes.
+[[passives]]
+id = "test_counters"
+name = "Test Counters"
+effects = [
+  { type = "Levels", ability = "test_dirge" },
+  { type = "Levels", ability = "test_temper" },
+  { type = "Levels", ability = "test_gloam" },
+]
+
+[[abilities]]
+id = "test_dirge"
+name = "Test Dirge"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", max = 5, cast_speed_percent = [4, 8, 12, 16, 20], top = [{ ability = "test_pallor", splash = { radius_mm = 10_000, max_targets = 1, percent = 100, bearing = "test_rot" } }], gain = [{ on = "Kept", abilities = ["test_rot"], every_ms = 4_000 }], lose = [{ on = "RanOut", abilities = ["test_rot"], last = true, levels = 1 }, { on = "Interrupted", levels = 1 }] }]
+
+[[abilities]]
+id = "test_temper"
+name = "Test Temper"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", max = 5, damage_done_percent = [5, 10, 15, 20, 25], shield_percent = [5, 10, 15, 20, 25], gain = [{ on = "Vented", resource = "Energy", at_least = 81, within_ms = 5_000, abilities = ["test_vent"] }], lose = [{ on = "Reached", resource = "Energy", at_least = 100, levels = 2 }] }]
+
+[[abilities]]
+id = "test_gloam"
+name = "Test Gloam"
+passive = true
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Off"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Levels", duration_ms = 20_000, max = 3, per_level = 5, damage_done_percent = [10, 20, 50], gain = [{ on = "Used", abilities = ["test_cut"] }] }]
+
+[[abilities]]
+id = "test_pallor"
+name = "Test Pallor"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 2000
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_cut"
+name = "Test Cut"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }]
+
+[[abilities]]
+id = "test_stoke"
+name = "Test Stoke"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+effects = [{ type = "GainResource", resource = "Energy", amount = 10 }]
+
+[[abilities]]
+id = "test_scute"
+name = "Test Scute"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [{ type = "Shield", amount = 1_000, duration_ms = 10_000 }]
+
+# White Heat's second way (ADR 0231): an ally near falls below 35% of its
+# health, at most once every 20 s.
+[[abilities]]
+id = "test_lookout"
+name = "Test Lookout"
+target_type = "Self"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 0
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = [
+  { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 35, range_mm = 10_000, cooldown_ms = 20_000, effects = [{ type = "GainResource", resource = "Momentum", amount = 7 }] },
+  { type = "Proc", duration_ms = 120_000, on = "OnAllyLow", below_percent = 20, range_mm = 10_000, to = "Other", effects = [{ type = "DamageTaken", percent = -10, duration_ms = 5_000 }] },
+]
+
+# Long Shadow's shape (ADR 0231): slower only running away from its caster.
+[[abilities]]
+id = "test_tether"
+name = "Test Tether"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "Magic"
+effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 12_000, fleeing_degrees = 120 }]
+
+# The Starved Ghoul's shape (ADR 0231): what its caster spends on its
+# bearer makes it bite again.
+[[abilities]]
+id = "test_maw"
+name = "Test Maw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+on_spent = { resource = "Momentum", damage = 900, categories = ["Shadow"] }
+effects = [{ type = "DamageOverTime", amount = 1_000, duration_ms = 10_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+# Soul Spike's: half its damage for others in its caster's zone.
+[[abilities]]
+id = "test_pike"
+name = "Test Pike"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 2
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+zone_share = { zone = "test_mire", percent = 50, max_targets = 3 }
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }, { type = "HealingTaken", percent = -30, duration_ms = 8_000 }]
+
+[[abilities]]
+id = "test_mire"
+name = "Test Mire"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }]
+
 # A wall across the aim (ADR 0232), the bone wall's numbers: solid after
 # 0.5 s, it stands 5 s and falls 0.2 s after 6,000 damage broke it. The circle
 # only names the point, as Test Score's does.

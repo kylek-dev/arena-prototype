@@ -386,6 +386,8 @@ pub(super) fn queue_spell_effects(
         && let Some(target) = prepared.target_id
     {
         proc_step::queue_splash(actor, spell, &prepared.spell.effects, target, before, out);
+        queue_zone_share(actor, prepared, target, before, out);
+        queue_spent_hits(actor, prepared, target, before, out);
     }
     // An area summon's minimum (ADR 0110: Reaper's Crescent's two), the
     // extras beside the first unit picked.
@@ -398,6 +400,109 @@ pub(super) fn queue_spell_effects(
             .sum();
         let missing = first.min_total.saturating_sub(total);
         raised[0].count += missing;
+    }
+}
+
+/// `zone_share` (ADR 0231): `actor`'s cast at an enemy in its own zone
+/// repeats its damage, at the share, on the others holding a place in that
+/// zone, nearest to the target first. In two such zones each reaches once.
+fn queue_zone_share(
+    actor: usize,
+    prepared: &PreparedCast,
+    target: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    let pre = before.pre_combat;
+    let Some(share) = prepared.spell.zone_share else {
+        return;
+    };
+    if friendly(before.slots, actor, target) != Some(false) {
+        return;
+    }
+    let at = pre[target].position;
+    let mut near: Vec<(u64, usize)> = (0..pre.len())
+        .filter(|&unit| {
+            unit != target
+                && pre[unit].health > 0
+                && friendly(before.slots, actor, unit) == Some(false)
+                && !pre[unit].untargetable()
+                && pre[actor]
+                    .areas
+                    .iter()
+                    .any(|area| area.spell == share.zone && area.holds(target) && area.holds(unit))
+        })
+        .map(|unit| (at.distance_squared(pre[unit].position).unsigned_abs(), unit))
+        .collect();
+    near.sort_unstable();
+    for (_, unit) in near.into_iter().take(usize::from(share.max_targets)) {
+        queue_effects_on(
+            actor,
+            prepared.spell.id,
+            (&prepared.spell.effects, 0),
+            unit,
+            Source::Spell(prepared.spell.id),
+            Before {
+                percent: share.percent,
+                ..before
+            },
+            out,
+        );
+    }
+}
+
+/// `on_spent` (ADR 0231): what `actor`'s cast at the enemy `target` paid of
+/// a resource hits it once more for each of `actor`'s auras on it that
+/// answers that resource, as a blow of the aura's ability.
+fn queue_spent_hits(
+    actor: usize,
+    prepared: &PreparedCast,
+    target: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    if friendly(before.slots, actor, target) != Some(false) {
+        return;
+    }
+    let mut answered = Vec::new();
+    for aura in before.pre_combat[target].auras.iter() {
+        if aura.caster != actor || answered.contains(&aura.spell) {
+            continue;
+        }
+        let Some(rule) = &aura.spell.spell().on_spent else {
+            continue;
+        };
+        answered.push(aura.spell);
+        let costs = prepared
+            .spell
+            .resource_costs
+            .iter()
+            .filter(|cost| cost.resource == rule.resource)
+            .fold(0u32, |sum, cost| sum.saturating_add(cost.amount));
+        let all = match prepared.spell.spend_all {
+            Some((resource, _)) if resource == rule.resource => prepared.spent,
+            _ => 0,
+        };
+        let points = costs.saturating_add(all);
+        if points == 0 {
+            continue;
+        }
+        queue_effects_on(
+            actor,
+            aura.spell,
+            // Past its own effects, so it rolls apart from them.
+            (&rule.effects, crate::auras::MAX_SPELL_EFFECTS),
+            target,
+            Source::Spell(aura.spell),
+            Before {
+                percent: points.saturating_mul(100),
+                spent: 0,
+                ambush: false,
+                fired: true,
+                ..before
+            },
+            out,
+        );
     }
 }
 
@@ -501,6 +606,7 @@ pub(super) fn queue_effects_on(
         health: pre_combat[unit].health,
         max_health: pre_combat[unit].max_health(),
         auras: &pre_combat[unit].auras,
+        resources: conditions::ResourcesView::Fighter(&pre_combat[unit]),
     };
     let bearer = &pre_combat[target];
     // Resolve the leaves to apply, each with its aura index.
@@ -557,7 +663,7 @@ pub(super) fn queue_effects_on(
     // 0114), and a splash deals its share; neither reaches what a proc
     // fires (its source is no cast of the spell).
     let modified = if !before.fired && matches!(source, Source::Spell(of) if of == spell) {
-        crate::procs::amount_percent(&caster.auras, spell)
+        crate::procs::amount_percent(&caster.auras, spell, before.cast_ticks)
     } else {
         0
     };
@@ -567,6 +673,15 @@ pub(super) fn queue_effects_on(
         let bonus = leaf.per_spent.saturating_mul(before.spent);
         // A splash copy deals only damage (ADR 0114).
         if before.percent > 0 && !matches!(effect, SpellEffect::Damage { .. }) {
+            continue;
+        }
+        // A stance cast again comes off (ADR 0231).
+        if matches!(effect, SpellEffect::Stance)
+            && conditions::has_aura(&bearer.auras, spell, Some(actor))
+        {
+            out.queued
+                .consumes
+                .push((actor, target, spell, 1u64 << (index % 64)));
             continue;
         }
         if let Some(duration) = effect.aura_duration() {
@@ -587,6 +702,8 @@ pub(super) fn queue_effects_on(
                             before.trigger,
                         )
                     });
+                    let modified =
+                        modified.saturating_add(crate::levels::shield_percent(&caster.auras));
                     crate::procs::scaled(amount.saturating_add(bonus), modified)
                         .min(crate::data::MAX_AMOUNT)
                 }
@@ -835,6 +952,25 @@ pub(super) fn queue_effects_on(
                     },
                 ));
             }
+            // A pulse at once (ADR 0231), as 4p's.
+            SpellEffect::TickAura { spell: of } => {
+                for aura in bearer
+                    .auras
+                    .iter()
+                    .filter(|aura| aura.caster == actor && aura.spell == *of)
+                {
+                    if !bearer.auras.pauses(aura) {
+                        aura_step::pulse_damage(
+                            pre_combat,
+                            before.rolls.tick,
+                            target,
+                            aura,
+                            out.events,
+                            &mut out.queued.hit_categories,
+                        );
+                    }
+                }
+            }
             SpellEffect::RefreshAura { spell: of } => {
                 out.queued.refreshes.push((target, actor, *of));
             }
@@ -964,15 +1100,29 @@ pub(super) fn queue_effects_on(
                 if counted == 0 {
                     continue;
                 }
-                let categories = of
-                    .spell()
-                    .leaves()
-                    .into_iter()
-                    .find_map(|leaf| match leaf {
-                        SpellEffect::DamageOverTime { categories, .. } => Some(&categories[..]),
+                let pulses = of.spell().leaves().into_iter().find_map(|leaf| match leaf {
+                    SpellEffect::DamageOverTime { categories, .. } => Some(&categories[..]),
+                    _ => None,
+                });
+                // A mark holds no damage (ADR 0231): the blow that uses it
+                // up is this spell's own, and one that does not land (an
+                // immunity, a parry) leaves it.
+                let Some(categories) = pulses else {
+                    let blow = def.leaves().into_iter().find_map(|leaf| match leaf {
+                        SpellEffect::Damage { categories, .. } => Some(&categories[..]),
                         _ => None,
-                    })
-                    .unwrap_or(&[]);
+                    });
+                    if blow_outcome(
+                        before,
+                        (actor, target),
+                        blow.unwrap_or(&[]),
+                        blow.is_some() && leaf.weapon,
+                    ) == Blocked::Lands
+                    {
+                        out.queued.consumes.push((actor, target, *of, counted));
+                    }
+                    continue;
+                };
                 let amount = crate::procs::scaled(
                     (left * u64::from(*percent) / 100).min(u64::from(crate::data::MAX_AMOUNT))
                         as u32,

@@ -84,11 +84,17 @@ pub fn gcd_ticks(
 /// (`crate::diminishing`, ADR 0098). A result of 0 means it does not land.
 /// The steps are `diminishing_returns.steps_percent`; later applications use
 /// the last step. Partial ticks round up. The same steps scale displacement
-/// distances.
+/// distances, unless `diminishing_returns.displacement` gives them others.
 pub fn cc_duration_ticks(rules: &CombatRules, base_ticks: u32, prior_applications: u8) -> u32 {
     let steps = &rules.diminishing_returns.steps_percent;
     let step = steps[usize::from(prior_applications).min(steps.len() - 1)];
-    (u64::from(base_ticks) * u64::from(step)).div_ceil(100) as u32
+    diminished(base_ticks, step)
+}
+
+/// `full` (ticks or millimetres) at a diminishing-returns step of `percent`,
+/// rounded up.
+pub fn diminished(full: u32, percent: u32) -> u32 {
+    (u64::from(full) * u64::from(percent)).div_ceil(100) as u32
 }
 
 pub fn damage_after_buffs(damage: u32, damage_done_bonus: u16, damage_taken_reduction: u8) -> u32 {

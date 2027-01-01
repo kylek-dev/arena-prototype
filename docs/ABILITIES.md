@@ -19,6 +19,7 @@ This page is an index: a rule is described in its section's file ([ADR 0212](dec
 | 4.5–4.7 | Shields, modifiers, immunity, parry, dispels | [abilities/effects-shields-immunity-dispels.md](abilities/effects-shields-immunity-dispels.md) |
 | 4.8, 4.9 | Movement, stealth | [abilities/effects-movement-and-stealth.md](abilities/effects-movement-and-stealth.md) |
 | 4.10–4.13 | Links, procs, channels, spreading damage over time | [abilities/effects-links-procs-channels.md](abilities/effects-links-procs-channels.md) |
+| 4.15 | Renewal, choices, counters and other class redesign rules | [abilities/effects-renewal-choices-and-counters.md](abilities/effects-renewal-choices-and-counters.md) |
 | 5–8 | Conditions, resources, casting, crowd control | [abilities/casting-and-control.md](abilities/casting-and-control.md) |
 | 9 | Validation, data version | [abilities/validation.md](abilities/validation.md) |
 | 10–13 | Examples, ownership, future, what is implemented | [abilities/status.md](abilities/status.md) |

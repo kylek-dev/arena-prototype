@@ -218,28 +218,35 @@ pub(super) fn validate_rules(rules: &CombatRules, path: &str, errors: &mut Vec<S
         errors,
     );
     let dr = &rules.diminishing_returns;
-    let steps = &dr.steps_percent;
-    if steps.is_empty() || steps.iter().any(|&step| step > 100) {
-        errors.push(format!(
-            "{path}: `diminishing_returns.steps_percent` must list percentages from 0 to 100"
-        ));
-    } else if steps.windows(2).any(|pair| pair[1] > pair[0]) || steps.last() != Some(&0) {
-        errors.push(format!(
-            "{path}: `diminishing_returns.steps_percent` must never rise and must end at 0"
-        ));
-    }
-    check_time(
-        dr.reset_window_ms,
-        true,
-        path,
-        "diminishing_returns.reset_window_ms",
-        errors,
-    );
-    if steps.len() > usize::from(u8::MAX) {
-        errors.push(format!(
-            "{path}: `diminishing_returns.steps_percent` lists more than {} steps",
-            u8::MAX
-        ));
+    let own = dr.displacement.as_ref();
+    for (field, steps, window) in
+        std::iter::once(("diminishing_returns", &dr.steps_percent, dr.reset_window_ms)).chain(
+            own.map(|own| {
+                (
+                    "diminishing_returns.displacement",
+                    &own.steps_percent,
+                    own.reset_window_ms,
+                )
+            }),
+        )
+    {
+        if steps.is_empty() || steps.iter().any(|&step| step > 100) {
+            errors.push(format!(
+                "{path}: `{field}.steps_percent` must list percentages from 0 to 100"
+            ));
+        } else if steps.windows(2).any(|pair| pair[1] > pair[0]) || steps.last() != Some(&0) {
+            errors.push(format!(
+                "{path}: `{field}.steps_percent` must never rise and must end at 0"
+            ));
+        }
+        let name = format!("{field}.reset_window_ms");
+        check_time(window, true, path, &name, errors);
+        if steps.len() > usize::from(u8::MAX) {
+            errors.push(format!(
+                "{path}: `{field}.steps_percent` lists more than {} steps",
+                u8::MAX
+            ));
+        }
     }
     for control in Control::ALL {
         if dr.kinds.of(control) == DrKind::Displacement {
@@ -586,6 +593,10 @@ pub(super) fn validate_resource_rules(
             ));
         }
         let zero = match *leaf {
+            EffectData::DamageOverTime {
+                health_percent: 1..,
+                ..
+            } => false,
             EffectData::Damage { amount, .. }
             | EffectData::Heal { amount, .. }
             | EffectData::DamageOverTime { amount, .. } => amount == 0,

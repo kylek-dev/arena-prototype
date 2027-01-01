@@ -91,6 +91,7 @@ pub use movement::*;
 mod aura_step;
 use aura_step::*;
 mod hash;
+mod level_step;
 mod resource_step;
 use hash::*;
 
@@ -505,6 +506,9 @@ mod link_tests;
 
 #[cfg(test)]
 mod proc_tests;
+
+#[cfg(test)]
+mod kit_rules_tests;
 
 #[cfg(test)]
 mod channel_tests;

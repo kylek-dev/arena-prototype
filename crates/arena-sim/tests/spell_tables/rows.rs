@@ -172,6 +172,34 @@ pub(super) fn row(
             spread.every_ms, spread.radius_mm, spread.max_hosts
         );
     }
+    // A renewal: how near its end, and what it gives the caster.
+    if let Some(renew) = &ability.renew {
+        let gives: Vec<_> = renew.effects.iter().map(effect).collect();
+        let _ = writeln!(
+            resources,
+            "    renew: {{ withinMs: {}, effects: [{}] }},",
+            renew.within_ms,
+            gives.join(", ")
+        );
+    }
+    // Further hits (ADR 0231).
+    if let Some(rule) = &ability.on_spent {
+        let _ = writeln!(
+            resources,
+            "    onSpent: {{ resource: {}, damage: {} }},",
+            quote(&rule.resource),
+            rule.damage
+        );
+    }
+    if let Some(share) = &ability.zone_share {
+        let _ = writeln!(
+            resources,
+            "    zoneShare: {{ zone: {}, percent: {}, maxTargets: {} }},",
+            quote(&share.zone),
+            share.percent,
+            share.max_targets
+        );
+    }
     // The caster's ground anchors it uses (ADR 0117).
     if let Some(rule) = &ability.anchor {
         let _ = writeln!(

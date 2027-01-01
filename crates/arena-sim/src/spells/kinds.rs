@@ -104,6 +104,13 @@ pub enum SpellCondition {
     /// The caster bears an aura of this spell.
     CasterHasAura(SpellId),
 
+    /// The caster holds `at_least` to `at_most` of a resource.
+    CasterResource {
+        resource: Resource,
+        at_least: u32,
+        at_most: u32,
+    },
+
     // Strict: exactly the threshold fails.
     TargetHealthAbove(u8),
     TargetHealthBelow(u8),
@@ -284,6 +291,9 @@ pub struct ControlRules {
     /// over time of the caster's there, with the rest of its spell's
     /// auras), so they do not break the control (Slumber Phial).
     pub cure_own_periodic: bool,
+    /// Its caster's own damage over time on the held unit waits while it
+    /// lasts (ADR 0231).
+    pub pause_own_periodic: bool,
 }
 
 impl ControlRules {

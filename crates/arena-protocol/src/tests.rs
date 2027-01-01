@@ -648,3 +648,62 @@ fn stealth_snapshot() -> (Arena, Snapshot) {
     let snapshot = Snapshot::capture(&arena, 0, events, &[true; 4]);
     (arena, snapshot)
 }
+
+/// What the class redesign's rules (ADR 0231) put on the wire, decoded as
+/// the rules sent it: a delayed curse's end, the further hit of a spending
+/// cast, counters and stances among the auras.
+#[test]
+fn the_class_redesigns_rules_cross_the_wire() {
+    let layout = arena_map::colosseum().layout;
+    let mut arena = Arena::seated(layout.clone(), &[Class::TestMelee; 2]).unwrap();
+    let mut fighters = arena.fighters().to_vec();
+    fighters[1].position = Position {
+        x: fighters[0].position.x + 1_500,
+        z: fighters[0].position.z,
+    };
+    fighters[0].resources.as_mut_slice().fill(50);
+    arena = Arena::restore(layout, 0, fighters, None).unwrap();
+    arena.set_auto_attacks(false);
+    let casts = [
+        ("test_knell", 1),
+        ("test_maw", 1),
+        ("test_pike", 1),
+        ("test_cut", 1),
+        ("test_boneward", 0),
+        ("test_rot", 1),
+    ];
+    let mut hits = Vec::new();
+    for tick in 0..600u32 {
+        let command = (tick % 50 == 0)
+            .then(|| casts.get(tick as usize / 50))
+            .flatten()
+            .map(|&(key, target)| ArenaCommand::Cast {
+                actor: 0,
+                spell: SpellId::named(key),
+                target: Some(target),
+            });
+        let events: Vec<TickEvent> = arena
+            .step(command.as_slice())
+            .iter()
+            .filter_map(WireEvent::for_spectator)
+            .map(|event| TickEvent {
+                tick: u64::from(tick),
+                event,
+            })
+            .collect();
+        hits.extend(events.iter().filter_map(|item| match item.event {
+            WireEvent::Hit { source, .. } => Some(source),
+            _ => None,
+        }));
+        let sent = ServerMessage::Snapshot(Snapshot::capture(&arena, 0, events, &[true, true]));
+        assert_eq!(ServerMessage::decode(&sent.encode()), Ok(sent), "{tick}");
+    }
+    for source in [
+        WireSource::Periodic(WireSpell::named("test_knell")),
+        WireSource::Spell(WireSpell::named("test_maw")),
+    ] {
+        assert!(hits.contains(&source), "{source:?}");
+    }
+    let held = arena.fighters()[0].auras.iter();
+    assert!(held.count() >= 2, "a stance and counters");
+}

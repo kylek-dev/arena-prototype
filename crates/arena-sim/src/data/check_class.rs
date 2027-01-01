@@ -58,6 +58,20 @@ pub(super) fn validate_gain(
     if let Some(every) = gain.every_pulse {
         check_range(every, 2, MAX_GAIN_PERCENT, &at, "every_pulse", errors);
     }
+    let bearing = gain.trigger == T::OnBearing;
+    field(
+        gain.every_ms.is_some(),
+        bearing,
+        bearing,
+        "every_ms",
+        errors,
+    );
+    if let Some(ms) = gain.every_ms {
+        check_time(ms, true, &at, "every_ms", errors);
+    }
+    if bearing && gain.abilities.is_empty() {
+        errors.push(format!("{at}: `OnBearing` needs `abilities`"));
+    }
     let beat = gain.trigger == T::OnBeat;
     field(gain.window_ms.is_some(), beat, beat, "window_ms", errors);
     if let Some(ms) = gain.window_ms {

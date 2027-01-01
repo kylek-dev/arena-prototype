@@ -313,23 +313,26 @@ fn done_percent(
                 .damage_bonus_percent(spell, categories)
                 .saturating_add(on_auras)
         })
-        .saturating_add(extra);
+        .saturating_add(extra)
+        .saturating_add(power_percents(from, dealer).0)
+        .saturating_add(crate::levels::damage_done_percent(&from.auras));
     from.auras.damage_done_percent_for(blow, passives)
 }
 
 /// What `from` (the fighter `dealer`) does to a wall (ADR 0232) with a blow
-/// of `amount` (of `spell`, if a spell's, and `categories`): its own damage
+/// of `amount` (of `spell` and its cast's ticks, if a spell's, and
+/// `categories`): its own damage
 /// bonuses count as on a unit with nothing on it. Never a critical hit.
 pub(super) fn blow_on_wall(
     from: &Combatant,
     dealer: usize,
-    spell: Option<SpellId>,
+    spell: Option<(SpellId, u32)>,
     categories: &[crate::spells::DamageCategory],
     amount: u32,
 ) -> u32 {
-    let (modified, passives) = spell.map_or((0, 0), |spell| {
+    let (modified, passives) = spell.map_or((0, 0), |(spell, cast_ticks)| {
         (
-            crate::procs::amount_percent(&from.auras, spell),
+            crate::procs::amount_percent(&from.auras, spell, cast_ticks),
             from.class_kit()
                 .passives
                 .damage_bonus_percent(spell, categories),
@@ -340,8 +343,11 @@ pub(super) fn blow_on_wall(
         dealer,
         // No unit: a bonus against a named one does not count.
         taker: usize::MAX,
-        spell,
+        spell: spell.map(|(spell, _)| spell),
     };
+    let passives = passives
+        .saturating_add(power_percents(from, dealer).0)
+        .saturating_add(crate::levels::damage_done_percent(&from.auras));
     let done = from.auras.damage_done_percent_for(blow, passives);
     let rules = crate::data::CombatData::embedded().rules();
     crate::formulas::ruinous_damage(
@@ -375,7 +381,28 @@ fn taken_percent(
             _ => def.damage_taken_percent,
         }
     });
+    let own = if dealer == unit {
+        own
+    } else {
+        own.saturating_add(power_percents(taker, unit).1)
+    };
     taker.auras.damage_taken_percent_for_plus(blow, own)
+}
+
+/// What `unit`'s `ResourcePower` passives change of its damage done and
+/// taken by the resources it holds (ADR 0231).
+fn power_percents(fighter: &Combatant, unit: usize) -> (i32, i32) {
+    if fighter.unit.is_some() {
+        return (0, 0);
+    }
+    fighter
+        .class_kit()
+        .powers
+        .iter()
+        .map(|power| power.percents(unit, fighter.resources.as_slice(), &fighter.auras))
+        .fold((0, 0), |(done, taken), (more, less)| {
+            (done.saturating_add(more), taken.saturating_add(less))
+        })
 }
 
 /// What a direct blow's critical strike and resilience roll from (ADR

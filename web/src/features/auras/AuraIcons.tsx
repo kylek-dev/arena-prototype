@@ -159,7 +159,7 @@ export const AuraIcon = memo(function AuraIcon({
   const effect = auraEffects(aura, also, tickRate);
   // A link lasting until broken (ADR 0113) shows no clock and no sweep.
   const untimed = aura.untimed === true;
-  const left = untimed ? "Until broken" : timeLeft(seconds);
+  const left = untimed ? (aura.kind === "link" ? "Until broken" : "Active") : timeLeft(seconds);
   const style = { "--aura-spent": `${auraSpent(aura)}%` } as CSSProperties;
   const icon = (
     <span

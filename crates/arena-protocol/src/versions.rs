@@ -239,7 +239,11 @@
 /// 59: the fair start (ADR 0201): `ClientMessage::Loaded` (variant 7), once
 ///     a connection, when the client has the match's map on the screen, and
 ///     `ServerMessage::Loading` (variant 13), who has.
-pub const PROTOCOL_VERSION: u16 = 59;
+/// 60: walls that rise in a fight (ADR 0232): `FighterState.wall` (delta
+///     mask bit 26) and the `Wall` event (variant 29); the class redesign's
+///     auras (ADR 0231), marks and counters among them, whose stage or
+///     stored damage travels in the aura's `amount`.
+pub const PROTOCOL_VERSION: u16 = 60;
 /// Bumped whenever a rules change could alter a replayed outcome.
 /// 2: rounds end in a draw after twenty minutes (`MAX_ROUND_TICKS`).
 /// 3: time-limit draws are distinct from mutual-elimination draws and round limits are explicit.
@@ -624,4 +628,7 @@ pub const PROTOCOL_VERSION: u16 = 59;
 /// 76: in the hub a body stops at the stone it faces: the forge's bay, the
 ///     mirror's niche, the gate's and the minster's fronts and the altar's
 ///     steps are walked up to their walls (ADR 0195 amended).
-pub const RULES_VERSION: u32 = 76;
+/// 77: the class redesign's rules (ADR 0231): renewal, procs with a choice,
+///     marks, delayed curses and counters with levels; walls that rise in a
+///     fight (ADR 0232).
+pub const RULES_VERSION: u32 = 77;

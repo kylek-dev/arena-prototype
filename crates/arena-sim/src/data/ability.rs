@@ -363,6 +363,54 @@ pub struct AbilityData {
     /// Misplace, Seam Collapse). Default none.
     #[serde(default)]
     pub anchor: Option<AnchorUseData>,
+    /// Cast again by the same caster while its aura has at most `within_ms`
+    /// left, it adds its full duration to the time left and gives the
+    /// caster `effects`. Default none: a recast starts the aura over.
+    #[serde(default)]
+    pub renew: Option<RenewData>,
+    /// While an enemy bears the caster's aura of this ability, what the
+    /// caster spends of a resource on casts at it hits it again (ADR
+    /// 0231). Default none.
+    #[serde(default)]
+    pub on_spent: Option<OnSpentData>,
+    /// Cast at an enemy in the caster's ground zone of another ability, its
+    /// damage reaches others in it for a share (ADR 0231). Default none.
+    #[serde(default)]
+    pub zone_share: Option<ZoneShareData>,
+}
+
+/// The further hit of `on_spent`: `damage` for each point of `resource` the
+/// caster's cast at the bearer spent, all of it one blow of the aura's
+/// ability.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OnSpentData {
+    pub resource: String,
+    pub damage: u32,
+    pub categories: DamageCategories,
+}
+
+/// Who else an ability's damage reaches (`zone_share`): up to `max_targets`
+/// other enemies in the same zone of `zone`, nearest to its target first,
+/// each for `percent` of it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneShareData {
+    pub zone: String,
+    pub percent: u32,
+    pub max_targets: u32,
+}
+
+/// A renewal: what casting an ability again in its aura's last moments
+/// gives. Cast earlier, the aura only starts over.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenewData {
+    pub within_ms: u32,
+    /// For the caster, once a cast however many units it renews on:
+    /// `GainResource` and `ApplyAura` (a buff of a passive ability).
+    #[serde(default)]
+    pub effects: Vec<EffectData>,
 }
 
 /// How a strain spreads (ADR 0116, M60). Every `every_ms` of the match
@@ -530,6 +578,17 @@ pub enum ConditionData {
     },
     /// The caster bears an aura of `ability`.
     CasterHasAura { ability: String },
+    /// The caster holds at least `at_least` (default 0) and at most
+    /// `at_most` (default no limit) of `resource` of its class. As a cast
+    /// gate it is a minimum the cast does not spend; in an effect it reads
+    /// what was held before this cast paid.
+    CasterResource {
+        resource: String,
+        #[serde(default)]
+        at_least: u32,
+        #[serde(default)]
+        at_most: Option<u32>,
+    },
     /// The target is stunned.
     TargetStunned,
     /// The target has lost control (stunned, incapacitated or feared).
@@ -628,10 +687,30 @@ pub struct ShieldTriggerData {
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScaleData {
+    #[serde(default)]
     pub per_aura: u32,
+    /// In place of `per_aura`, this percent of the amount (ADR 0231).
+    #[serde(default)]
+    pub percent: u32,
     /// Ability ids, each leaving an aura; each counts once.
     pub auras: Vec<String>,
-    pub max: u32,
+    /// Default every aura's.
+    #[serde(default)]
+    pub max: Option<u32>,
+}
+
+impl ScaleData {
+    /// What `amount` gains for each aura, and the most it reaches.
+    pub fn resolve(&self, amount: u32) -> (u32, u32) {
+        let share = u64::from(amount) * u64::from(self.percent) / 100;
+        let per = u64::from(self.per_aura) + share;
+        let all = u64::from(amount) + per * self.auras.len() as u64;
+        let most = all.min(u64::from(MAX_AMOUNT)) as u32;
+        (
+            per.min(u64::from(MAX_AMOUNT)) as u32,
+            self.max.unwrap_or(most),
+        )
+    }
 }
 
 /// A cleanse takes crowd control of its types unless its data says
@@ -711,6 +790,20 @@ impl AbilityData {
                     })
             })
         })
+    }
+
+    /// What its rules reward its caster with, beside its effects: a
+    /// renewal's `effects` and its marks' `on_dispel` (no leaves of it).
+    pub fn rewards(&self) -> Vec<&EffectData> {
+        let dispelled = self.leaves().into_iter().flat_map(|effect| match effect {
+            EffectData::Mark { on_dispel, .. } => &on_dispel[..],
+            _ => &[],
+        });
+        self.renew
+            .iter()
+            .flat_map(|renew| &renew.effects)
+            .chain(dispelled)
+            .collect()
     }
 
     /// Whether some effect of the ability leaves an aura.

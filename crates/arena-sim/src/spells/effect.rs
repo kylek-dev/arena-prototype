@@ -58,6 +58,9 @@ pub enum SpellEffect {
     MovementSpeed {
         percentage: i16,
         duration_ticks: u32,
+        /// Only for steps within this half angle of straight away from its
+        /// caster (ADR 0231).
+        fleeing: Option<u16>,
     },
 
     /// Damage this unit deals changed by `percentage` (a modifier; raised
@@ -66,6 +69,34 @@ pub enum SpellEffect {
         percentage: i16,
         duration_ticks: u32,
         filter: DamageFilter,
+    },
+
+    /// One pulse of the caster's damage over time of `spell` on the target,
+    /// at once (ADR 0231).
+    TickAura {
+        spell: SpellId,
+    },
+
+    /// A stance (ADR 0231): on until its ability is cast again.
+    Stance,
+
+    /// A counter that grows with play (ADR 0231): a passive's, held by the
+    /// arena's level step.
+    Levels {
+        duration_ticks: u32,
+        rules: Box<crate::levels::Levels>,
+    },
+
+    /// A mark (ADR 0231): nothing while it lasts; as its time runs out,
+    /// `amount` plus `percent` of the damage its caster dealt its bearer
+    /// while it lasted (the aura's own `amount` counts it), if either is
+    /// set. A dispel gives its caster `on_dispel` instead.
+    Mark {
+        duration_ticks: u32,
+        amount: u32,
+        percent: u32,
+        categories: Vec<DamageCategory>,
+        on_dispel: Vec<SpellEffect>,
     },
 
     /// Damage this unit takes changed by `percentage` (a modifier; raised
@@ -379,15 +410,34 @@ impl SpellEffect {
             | Self::Link { duration_ticks, .. }
             | Self::ResourceRates { duration_ticks, .. }
             | Self::ModifyAbilities { duration_ticks, .. }
+            | Self::Mark { duration_ticks, .. }
+            | Self::Levels { duration_ticks, .. }
             | Self::CommandSummons {
                 duration_ticks,
                 mark: true,
                 ..
             } => Some(*duration_ticks),
+            Self::Stance => Some(crate::links::UNTIL_BROKEN_TICKS),
             // A passive ability's proc leaves no aura (ADR 0114).
             Self::Proc { duration_ticks, .. } if *duration_ticks > 0 => Some(*duration_ticks),
             _ => None,
         }
+    }
+
+    /// Whether a renewal extends the aura this effect leaves: never crowd
+    /// control (it would dodge diminishing returns), a shield, or a rule
+    /// that counts its own time.
+    pub const fn renews(&self) -> bool {
+        matches!(
+            self,
+            Self::DamageOverTime { .. }
+                | Self::HealOverTime { .. }
+                | Self::MovementSpeed { .. }
+                | Self::DamageDone { .. }
+                | Self::DamageTaken { .. }
+                | Self::HealingDone { .. }
+                | Self::HealingTaken { .. }
+        )
     }
 
     /// Whether this effect moves its caster (ADR 0106): it acts once per
@@ -429,7 +479,9 @@ impl SpellEffect {
     /// for an effect without an aura).
     pub const fn polarity(&self) -> Option<Polarity> {
         Some(match self {
-            Self::DamageOverTime { .. } | Self::CrowdControl { .. } => Polarity::Debuff,
+            Self::DamageOverTime { .. } | Self::CrowdControl { .. } | Self::Mark { .. } => {
+                Polarity::Debuff
+            }
             Self::HealOverTime { .. }
             | Self::Shield { .. }
             | Self::Immunity { .. }
@@ -439,6 +491,8 @@ impl SpellEffect {
             | Self::ResourceRates { .. }
             | Self::Proc { .. }
             | Self::ModifyAbilities { .. }
+            | Self::Stance
+            | Self::Levels { .. }
             | Self::CommandSummons { mark: true, .. } => Polarity::Buff,
             Self::MovementSpeed { percentage, .. }
             | Self::DamageDone { percentage, .. }
@@ -480,7 +534,10 @@ impl SpellEffect {
             | Self::Stealth { .. }
             | Self::Link { .. }
             | Self::Proc { .. }
-            | Self::ModifyAbilities { .. } => EffectKind::Modifier,
+            | Self::ModifyAbilities { .. }
+            | Self::Stance
+            | Self::Levels { .. }
+            | Self::Mark { .. } => EffectKind::Modifier,
             _ => return None,
         })
     }
@@ -513,6 +570,7 @@ pub(super) const fn harms(effect: &SpellEffect, self_only: bool) -> bool {
     match effect {
         SpellEffect::Damage { .. }
         | SpellEffect::DamageOverTime { .. }
+        | SpellEffect::TickAura { .. }
         | SpellEffect::CrowdControl { .. }
         | SpellEffect::Interrupt { .. }
         | SpellEffect::Purge { .. }

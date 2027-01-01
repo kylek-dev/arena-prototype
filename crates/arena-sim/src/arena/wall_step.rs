@@ -154,7 +154,7 @@ fn damage_of(
             total = total.saturating_add(blow_on_wall(
                 &before.pre_combat[actor],
                 actor,
-                Some(spell),
+                Some((spell, before.cast_ticks)),
                 categories,
                 amount,
             ));

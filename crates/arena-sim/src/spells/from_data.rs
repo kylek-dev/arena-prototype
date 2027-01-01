@@ -28,6 +28,7 @@ pub(super) fn gains_from_data(
         every_percent: gain.every_percent,
         range: gain.range_mm,
         every_pulse: gain.every_pulse,
+        every_ticks: gain.every_ms.map_or(0, data::ticks),
         window: gain.window_ms.map_or(0, data::ticks),
         while_aura: gain
             .while_aura
@@ -77,7 +78,9 @@ pub(super) fn thresholds_from_data(
                 resource,
                 at_least,
                 ability,
+                unless_aura,
             } => Some(crate::resources::Threshold {
+                unless_aura: unless_aura.as_deref().and_then(|id| data.spell_id(id)),
                 slot: file
                     .resources
                     .iter()
@@ -85,6 +88,38 @@ pub(super) fn thresholds_from_data(
                     .expect("validated resource of the class"),
                 at_least: *at_least,
                 spell: data.spell_id(ability).expect("validated ability id"),
+            }),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A class's `ResourcePower` passives from validated data (ADR 0231).
+pub(super) fn powers_from_data(
+    data: &'static CombatData,
+    file: &data::ClassData,
+) -> Vec<crate::resources::Power> {
+    let spell = |id: &Option<String>| id.as_deref().and_then(|id| data.spell_id(id));
+    passive_sources(data, file)
+        .filter_map(|effect| match effect {
+            PassiveEffectData::ResourcePower {
+                resource,
+                every,
+                damage_done,
+                damage_taken,
+                while_aura,
+                unless_aura,
+            } => Some(crate::resources::Power {
+                slot: file
+                    .resources
+                    .iter()
+                    .position(|held| held.id == *resource)
+                    .expect("validated resource of the class"),
+                every: *every,
+                done: *damage_done,
+                taken: *damage_taken,
+                while_aura: spell(while_aura),
+                unless_aura: spell(unless_aura),
             }),
             _ => None,
         })
@@ -137,10 +172,12 @@ pub(super) fn passives_from_data(data: &'static CombatData, file: &data::ClassDa
             // (ADR 0108).
             PassiveEffectData::ResourceGain { .. }
             | PassiveEffectData::Threshold { .. }
+            | PassiveEffectData::ResourcePower { .. }
             | PassiveEffectData::Companion { .. }
             | PassiveEffectData::AmbushDamage { .. }
             | PassiveEffectData::AmbushUnparried
             | PassiveEffectData::TargetAurasDamage { .. }
+            | PassiveEffectData::Levels { .. }
             | PassiveEffectData::Proc { .. } => None,
         })
         .collect();
@@ -166,6 +203,15 @@ fn condition_from_data(data: &'static CombatData, condition: &ConditionData) -> 
             own: *own,
         },
         ConditionData::CasterHasAura { ability } => SpellCondition::CasterHasAura(spell(ability)),
+        ConditionData::CasterResource {
+            resource,
+            at_least,
+            at_most,
+        } => SpellCondition::CasterResource {
+            resource: Resource::from_name(resource).expect("validated resource name"),
+            at_least: *at_least,
+            at_most: at_most.unwrap_or(u32::MAX),
+        },
         ConditionData::TargetStunned => SpellCondition::TargetIsStunned,
         ConditionData::TargetLostControl => SpellCondition::TargetLostControl,
         ConditionData::TargetSlowedOrRooted => SpellCondition::TargetSlowedOrRooted,
@@ -300,6 +346,10 @@ pub(super) fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
                         }
                     ),
                     leech_percent: effect.leech_percent(),
+                    health_percent: match effect {
+                        EffectData::DamageOverTime { health_percent, .. } => *health_percent,
+                        _ => 0,
+                    },
                 }
             })
             .collect(),
@@ -374,6 +424,27 @@ pub(super) fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             radius_mm: spread.radius_mm,
             max_hosts: spread.max_hosts,
             copy_max_ticks: spread.copy_max_ms.map(data::ticks),
+        }),
+        on_spent: ability.on_spent.as_ref().map(|rule| OnSpent {
+            resource: Resource::from_name(&rule.resource).expect("validated resource"),
+            effects: vec![SpellEffect::Damage {
+                amount: rule.damage,
+                categories: rule.categories.to_vec(),
+                scale: None,
+            }],
+        }),
+        zone_share: ability.zone_share.as_ref().map(|share| ZoneShare {
+            zone: data.spell_id(&share.zone).expect("validated ability id"),
+            percent: share.percent,
+            max_targets: share.max_targets.min(u32::from(u8::MAX)) as u8,
+        }),
+        renew: ability.renew.as_ref().map(|renew| Renew {
+            within_ticks: data::ticks(renew.within_ms),
+            effects: renew
+                .effects
+                .iter()
+                .map(|effect| effect_from_data(data, effect))
+                .collect(),
         }),
         channel: ability.channel.as_ref().map(|channel| Channel {
             pulses: channel.pulses,
@@ -611,17 +682,153 @@ pub(super) fn units_from_data(data: &'static CombatData) -> Vec<UnitKit> {
         .collect()
 }
 
+/// The rules' splash from validated data.
+fn splash_from_data(data: &'static CombatData, splash: &data::SplashData) -> crate::procs::Splash {
+    crate::procs::Splash {
+        radius_mm: splash.radius_mm,
+        max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
+        percent: splash.percent,
+        bearing: splash
+            .bearing
+            .as_ref()
+            .map(|id| data.spell_id(id).expect("validated ability id")),
+    }
+}
+
+/// A choice's entries from validated data (`each`), each a rule of its one
+/// ability.
+fn changes_from_data(
+    data: &'static CombatData,
+    each: &[data::AbilityChangeData],
+    consume: bool,
+) -> Vec<crate::procs::Modify> {
+    each.iter()
+        .map(|change| crate::procs::Modify {
+            instant: change.instant,
+            amount_percent: change.amount_percent,
+            cost_percent: change.cost_percent,
+            no_cooldown: change.no_cooldown,
+            no_conditions: change.no_conditions,
+            splash: change
+                .splash
+                .as_ref()
+                .map(|splash| splash_from_data(data, splash)),
+            consume,
+            ..crate::procs::Modify::of(vec![
+                data.spell_id(&change.ability)
+                    .expect("validated ability id"),
+            ])
+        })
+        .collect()
+}
+
+/// A counter's rules from validated data (ADR 0231).
+fn levels_from_data(
+    data: &'static CombatData,
+    (max, per_level): (u32, u32),
+    (cast_speed, damage_done, shields): (&[u32], &[u32], &[u32]),
+    top: &[data::AbilityChangeData],
+    (gain, lose): (&[data::LevelGainData], &[data::LevelLossData]),
+) -> crate::levels::Levels {
+    use crate::data::{LevelGainData as G, LevelLossData as L, ticks};
+    use crate::levels::{Gain, Loss, LossEvent};
+    let spells = |ids: &[String]| -> Vec<SpellId> {
+        ids.iter()
+            .map(|id| data.spell_id(id).expect("validated ability id"))
+            .collect()
+    };
+    let resource = |id: &str| Resource::from_name(id).expect("validated resource");
+    let each = changes_from_data(data, top, false);
+    crate::levels::Levels {
+        max,
+        per_level,
+        cast_speed: cast_speed.to_vec(),
+        damage_done: damage_done.to_vec(),
+        shields: shields.to_vec(),
+        top: (!each.is_empty()).then(|| {
+            let named = each
+                .iter()
+                .flat_map(|entry| entry.abilities.clone())
+                .collect();
+            crate::procs::Modify {
+                each,
+                ..crate::procs::Modify::of(named)
+            }
+        }),
+        gain: gain
+            .iter()
+            .map(|gain| match gain {
+                G::Kept {
+                    abilities,
+                    every_ms,
+                } => Gain::Kept {
+                    abilities: spells(abilities),
+                    every_ticks: ticks(*every_ms),
+                },
+                G::Vented {
+                    resource: id,
+                    at_least,
+                    within_ms,
+                    abilities,
+                } => Gain::Vented {
+                    resource: resource(id),
+                    at_least: *at_least,
+                    within_ticks: ticks(*within_ms),
+                    abilities: spells(abilities),
+                },
+                G::Used { abilities } => Gain::Used {
+                    abilities: spells(abilities),
+                },
+            })
+            .collect(),
+        lose: lose
+            .iter()
+            .map(|loss| match loss {
+                L::RanOut {
+                    abilities,
+                    last,
+                    levels,
+                } => Loss {
+                    on: LossEvent::RanOut {
+                        abilities: spells(abilities),
+                        last: *last,
+                    },
+                    levels: *levels,
+                },
+                L::Interrupted { levels } => Loss {
+                    on: LossEvent::Interrupted,
+                    levels: *levels,
+                },
+                L::Reached {
+                    resource: id,
+                    at_least,
+                    levels,
+                } => Loss {
+                    on: LossEvent::Reached {
+                        resource: resource(id),
+                        at_least: *at_least,
+                    },
+                    levels: *levels,
+                },
+            })
+            .collect(),
+    }
+}
+
 fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffect {
     use crate::data::ticks;
-    let scale = |scale: &Option<ScaleData>| {
-        scale.as_ref().map(|scale| AmountScale {
-            per_aura: scale.per_aura,
-            auras: scale
-                .auras
-                .iter()
-                .map(|id| data.spell_id(id).expect("validated ability id"))
-                .collect(),
-            max: scale.max,
+    let scale = |scale: &Option<ScaleData>, amount: u32| {
+        scale.as_ref().map(|scale| {
+            let (per_aura, max) = scale.resolve(amount);
+            AmountScale {
+                per_aura,
+                auras: scale
+                    .auras
+                    .iter()
+                    .map(|id| data.spell_id(id).expect("validated ability id"))
+                    .collect(),
+                max,
+            }
         })
     };
     match *effect {
@@ -633,7 +840,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         } => SpellEffect::Damage {
             amount,
             categories: categories.to_vec(),
-            scale: scale(scaled),
+            scale: scale(scaled, amount),
         },
         EffectData::Heal {
             amount,
@@ -641,7 +848,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             ..
         } => SpellEffect::Heal {
             amount,
-            scale: scale(scaled),
+            scale: scale(scaled, amount),
         },
         EffectData::DamageOverTime {
             amount,
@@ -687,10 +894,12 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
         EffectData::MovementSpeed {
             percent,
             duration_ms,
+            fleeing_degrees,
             ..
         } => SpellEffect::MovementSpeed {
             percentage: percent as i16,
             duration_ticks: ticks(duration_ms),
+            fleeing: fleeing_degrees.map(crate::area::half_angle_from_degrees),
         },
         EffectData::DamageDone {
             percent,
@@ -853,6 +1062,47 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             spell: data.spell_id(ability).expect("validated ability id"),
             percent,
         },
+        EffectData::TickAura { ref ability } => SpellEffect::TickAura {
+            spell: data.spell_id(ability).expect("validated ability id"),
+        },
+        EffectData::Stance => SpellEffect::Stance,
+        EffectData::Levels {
+            duration_ms,
+            max,
+            per_level,
+            ref cast_speed_percent,
+            ref damage_done_percent,
+            ref shield_percent,
+            ref top,
+            ref gain,
+            ref lose,
+        } => SpellEffect::Levels {
+            duration_ticks: duration_ms.map_or(crate::links::UNTIL_BROKEN_TICKS, ticks),
+            rules: Box::new(levels_from_data(
+                data,
+                (max, per_level),
+                (cast_speed_percent, damage_done_percent, shield_percent),
+                top,
+                (gain, lose),
+            )),
+        },
+        EffectData::Mark {
+            duration_ms,
+            amount,
+            percent,
+            ref categories,
+            ref on_dispel,
+            ..
+        } => SpellEffect::Mark {
+            duration_ticks: ticks(duration_ms),
+            amount,
+            percent,
+            categories: categories.map_or(Vec::new(), |categories| categories.to_vec()),
+            on_dispel: on_dispel
+                .iter()
+                .map(|effect| effect_from_data(data, effect))
+                .collect(),
+        },
         EffectData::GainResource {
             ref resource,
             amount,
@@ -866,12 +1116,14 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             gain_percent,
             regen_percent,
             pause_decay,
+            min_held,
             ..
         } => SpellEffect::ResourceRates {
             rates: crate::resources::Rates {
                 resource: Resource::from_name(resource).expect("validated resource name"),
                 gain_percent: gain_percent as i16,
                 regen_percent: regen_percent as i16,
+                min_held,
                 pause_decay,
             },
             duration_ticks: ticks(duration_ms),
@@ -963,6 +1215,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             on,
             to,
             range_mm,
+            below_percent,
             ref abilities,
             category,
             ref units,
@@ -971,6 +1224,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             ref while_aura,
             ref unless_aura,
             cooldown_ms,
+            chance_percent,
             once_per_unit,
             ref effects,
             ..
@@ -982,6 +1236,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     on,
                     to,
                     range_mm: range_mm.unwrap_or(0),
+                    below_percent: below_percent.unwrap_or(0),
                     abilities: abilities.iter().map(spell).collect(),
                     category,
                     units: units.iter().map(|unit| summon_of(data, unit)).collect(),
@@ -990,6 +1245,7 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     while_aura: while_aura.as_ref().map(spell),
                     unless_aura: unless_aura.as_ref().map(spell),
                     cooldown_ticks: cooldown_ms.map_or(0, ticks),
+                    chance_percent: chance_percent.min(100) as u8,
                     once_per_unit,
                     effects: effects
                         .iter()
@@ -1007,10 +1263,11 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
             amount_percent,
             cost_percent,
             cooldown_ms,
-            splash,
+            ref splash,
             ref pay_health_in,
             spread,
             consume,
+            ref each,
             ..
         } => {
             // Tags name every ability carrying one (ADR 0114).
@@ -1029,21 +1286,19 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     named.push(spell);
                 }
             }
+            let each = changes_from_data(data, each, consume);
+            named.extend(each.iter().flat_map(|entry| &entry.abilities));
             SpellEffect::ModifyAbilities {
                 duration_ticks: ticks(duration_ms),
                 modify: crate::procs::Modify {
                     abilities: named,
-                    all: abilities.is_empty() && tags.is_empty(),
+                    all: abilities.is_empty() && tags.is_empty() && each.is_empty(),
                     resource: resource.as_deref().and_then(Resource::from_name),
                     instant,
                     amount_percent,
                     cost_percent,
                     cooldown_ticks: cooldown_ms.map(ticks),
-                    splash: splash.map(|splash| crate::procs::Splash {
-                        radius_mm: splash.radius_mm,
-                        max_targets: splash.max_targets.min(u32::from(u8::MAX)) as u8,
-                        percent: splash.percent,
-                    }),
+                    splash: splash.as_ref().map(|splash| splash_from_data(data, splash)),
                     pay_health_in: pay_health_in.as_ref().and_then(|pay| {
                         Resource::from_name(&pay.resource)
                             .map(|resource| (resource, pay.per_percent))
@@ -1051,6 +1306,9 @@ fn effect_from_data(data: &'static CombatData, effect: &EffectData) -> SpellEffe
                     spread_every_ticks: spread.and_then(|spread| spread.every_ms).map(ticks),
                     spread_radius_mm: spread.and_then(|spread| spread.radius_mm),
                     consume,
+                    no_cooldown: false,
+                    no_conditions: false,
+                    each,
                 },
             }
         }

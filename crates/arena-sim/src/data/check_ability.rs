@@ -255,6 +255,32 @@ pub(super) fn validate_ability(
             ));
         }
     }
+    // A condition on a resource reads one of the caster's class.
+    let mut named = Vec::new();
+    for condition in ability
+        .conditions
+        .iter()
+        .chain(ability.area.iter().flat_map(|area| &area.filters))
+        .chain(
+            ability
+                .effects
+                .iter()
+                .chain(ability.completion_effects())
+                .filter_map(|effect| match effect {
+                    EffectData::Conditional { condition, .. } => Some(condition),
+                    _ => None,
+                }),
+        )
+    {
+        condition_resources(condition, &mut named);
+    }
+    for resource in named {
+        if !holds_resource(class, resource) {
+            errors.push(format!(
+                "{at}: a `CasterResource` condition names `{resource}`, which is not a resource of the ability's class"
+            ));
+        }
+    }
     match &ability.area {
         Some(area) => validate_area(ability, area, rules, &at, errors),
         None if ability.target_type == TargetType::Ground => errors.push(format!(
@@ -282,6 +308,17 @@ pub(super) fn validate_ability(
     validate_ability_rules(ability, &at, errors);
     validate_channel(class, ability, rules, &at, errors);
     validate_spread(ability, rules, &at, errors);
+    validate_renew(ability, &at, errors);
+    validate_shared_hits(class, ability, rules, &at, errors);
+    for effect in ability.rewards() {
+        if let EffectData::GainResource { resource, .. } = effect
+            && !holds_resource(class, resource)
+        {
+            errors.push(format!(
+                "{at}: `resource` `{resource}` is not a resource of the ability's class"
+            ));
+        }
+    }
     let side = ability.area.as_ref().map(|area| area.affects);
     for (index, effect) in ability.effects.iter().enumerate() {
         let at = format!("{at} effect {}", index + 1);
@@ -808,9 +845,10 @@ fn validate_lingering(
                 | EffectData::Teleport { .. }
                 | EffectData::TeleportTarget { .. }
                 | EffectData::Swap { .. }
+                | EffectData::TickAura { .. }
                 | EffectData::ConsumeAura { .. } => {
                     errors.push(format!(
-                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `BreakShields`, `ConsumeAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
+                        "{at}: a zone rule holds plain effects (no `Conditional`, `Interrupt`, `Shield`, `GainResource`, `Immunity`, `Parry`, `Cleanse`, `Purge`, `BreakShields`, `ConsumeAura`, `TickAura`, or a move of the caster or teleport; `Knockback` and `Pull` are allowed)"
                     ));
                     continue;
                 }
@@ -945,6 +983,124 @@ fn validate_spread(
         errors.push(format!(
             "{at}: a spreading ability leaves no crowd control (each jump would count toward diminishing returns)"
         ));
+    }
+}
+
+/// Whether `class` holds `resource`; a shared ability has no class, so
+/// none.
+pub(super) fn holds_resource(class: Option<&ClassData>, resource: &str) -> bool {
+    class.is_some_and(|class| class.resources.iter().any(|held| held.id == resource))
+}
+
+/// Checks `on_spent` and `zone_share` (ADR 0231); the zone they name in
+/// [`validate_references`].
+fn validate_shared_hits(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if let Some(rule) = &ability.on_spent {
+        check_range(rule.damage, 1, MAX_AMOUNT, at, "on_spent.damage", errors);
+        if !holds_resource(class, &rule.resource) {
+            errors.push(format!(
+                "{at}: `on_spent.resource` `{}` is not a resource of the ability's class",
+                rule.resource
+            ));
+        }
+        if ability.target_type != TargetType::Enemy || !ability.leaves_aura() {
+            errors.push(format!(
+                "{at}: `on_spent` is for an `Enemy` ability that leaves an aura"
+            ));
+        }
+    }
+    if let Some(share) = &ability.zone_share {
+        let most = rules.map_or(MAX_UNIT_CAP, |rules| rules.area_caps.damage.into());
+        check_range(share.percent, 1, 100, at, "zone_share.percent", errors);
+        check_range(
+            share.max_targets,
+            1,
+            most,
+            at,
+            "zone_share.max_targets",
+            errors,
+        );
+        let damages = ability
+            .leaves()
+            .iter()
+            .any(|effect| matches!(effect, EffectData::Damage { .. }));
+        if ability.target_type != TargetType::Enemy
+            || ability.area.is_some()
+            || ability.channel.is_some()
+            || !damages
+        {
+            errors.push(format!(
+                "{at}: `zone_share` is for an `Enemy` ability with `Damage`, without an area or channel"
+            ));
+        }
+    }
+}
+
+/// Checks a renewal: a window shorter than every aura it renews, on an
+/// ability whose cast itself leaves one, and a reward of gains and buffs.
+fn validate_renew(ability: &AbilityData, at: &str, errors: &mut Vec<String>) {
+    let Some(renew) = &ability.renew else {
+        return;
+    };
+    check_time(renew.within_ms, true, at, "renew.within_ms", errors);
+    let renewed: Vec<u32> = ability
+        .leaves()
+        .into_iter()
+        .filter_map(EffectData::renewed_ms)
+        .collect();
+    if renewed.is_empty() {
+        errors.push(format!(
+            "{at}: `renew` needs an effect that lasts and can be renewed (damage or healing over time, a slow or a modifier)"
+        ));
+    }
+    if renewed.iter().any(|&ms| ms <= renew.within_ms) {
+        errors.push(format!(
+            "{at}: `renew.within_ms` must be below the aura's `duration_ms`, or every recast renews it"
+        ));
+    }
+    if ability.passive
+        || ability.channel.is_some()
+        || ability.spread.is_some()
+        || ability
+            .area
+            .as_ref()
+            .is_some_and(|area| area.delay_ms > 0 || area.zone.is_some())
+    {
+        errors.push(format!(
+            "{at}: `renew` is for an ability whose cast lands its auras at once (no passive, channel, `spread`, telegraph or zone)"
+        ));
+    }
+    check_rewards(&renew.effects, at, "renew.effects", errors);
+}
+
+/// Checks what a rule rewards its caster with (`field`: a renewal's
+/// `effects`, a mark's `on_dispel`): gains and buffs, few enough. Their
+/// resources are the class's ([`validate_ability`]), their auras checked
+/// in [`validate_references`].
+pub(super) fn check_rewards(
+    effects: &[EffectData],
+    at: &str,
+    field: &str,
+    errors: &mut Vec<String>,
+) {
+    if effects.len() > crate::auras::MAX_SPELL_EFFECTS {
+        errors.push(format!("{at}: `{field}` lists too many"));
+    }
+    for (index, effect) in effects.iter().enumerate() {
+        let at = format!("{at} `{field}` {}", index + 1);
+        match effect {
+            EffectData::GainResource { amount, .. } => {
+                check_range(*amount, 1, MAX_AMOUNT, &at, "amount", errors);
+            }
+            EffectData::ApplyAura { .. } => {}
+            _ => errors.push(format!("{at}: only `GainResource` or `ApplyAura`")),
+        }
     }
 }
 
