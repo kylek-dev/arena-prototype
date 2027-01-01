@@ -264,8 +264,9 @@ fn the_shipped_texture_and_shapes_hold_what_the_looks_name() {
     }
     // Small enough for the web build: the 512 px layers come to under 3.85 MB.
     // The rough glass ones are busy all over and pack worst. The shapes are
-    // 0.47 MB since the Necromancer's hands, ribs and cloth (ADR 0226).
-    assert!(png.len() < 3_850_000 && glb.len() < 610_000);
+    // 0.47 MB since the Necromancer's hands, ribs and cloth (ADR 0226), and
+    // 0.76 with its two emblems and its candles, flat-faced iron and wax.
+    assert!(png.len() < 3_850_000 && glb.len() < 770_000);
 }
 
 #[test]
