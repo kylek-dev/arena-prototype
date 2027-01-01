@@ -553,12 +553,7 @@
   --bar-color: var(--pal-gold-3);
   --spark: var(--pal-gold-6);
 }
-/* Suffering (the Necromancer) is a deep grave violet; its Souls beneath
-   are spectral teal, as its souls are drawn (ADR 0127). */
-:is(.resource-track, .second-resource-track)[data-resource="Suffering"] {
-  --bar-color: var(--pal-arcane-3);
-  --spark: var(--pal-arcane-5);
-}
+/* Souls (the Necromancer) are spectral teal, as they are drawn (ADR 0127). */
 :is(.resource-track, .second-resource-track)[data-resource="Souls"] {
   --bar-color: var(--pal-teal-4);
   --spark: var(--pal-teal-5);

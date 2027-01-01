@@ -216,7 +216,7 @@ describe("tab targeting", () => {
         {
           actor: 7,
           tag: "Summon7",
-          kind: "ghoul",
+          kind: "test_ghoul",
           owner: 1,
           x: 0,
           z: -2000,

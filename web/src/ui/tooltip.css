@@ -269,9 +269,6 @@
 .tooltip-facts dd[data-resource="Zeal"] {
   --tone: var(--pal-gold-4);
 }
-.tooltip-facts dd[data-resource="Suffering"] {
-  --tone: var(--pal-arcane-5);
-}
 .tooltip-facts dd[data-resource="Souls"] {
   --tone: var(--pal-teal-4);
 }

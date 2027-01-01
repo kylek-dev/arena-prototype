@@ -966,7 +966,11 @@ const SUMMED: Record<string, (e: Effect) => number | undefined> = {
   damage: (e) => (e.type === "Damage" ? e.amount : undefined),
   heal: (e) => (e.type === "Heal" ? e.amount : undefined),
   total: (e) =>
-    e.type === "DamageOverTime" || e.type === "HealOverTime" ? e.amount * pulsesOf(e) : undefined,
+    e.type === "DamageOverTime" || e.type === "HealOverTime"
+      ? e.amount * pulsesOf(e)
+      : e.type === "Mark"
+        ? e.amount || undefined
+        : undefined,
 };
 
 /** Every placeholder name a template may use (ADR 0121; the loader's list
@@ -1290,7 +1294,7 @@ export type SpellFact = { readonly label: string; readonly value: string };
 export function costText(spell: SpellRow): string {
   const parts: string[] = [];
   if (spell.cost > 0 && spell.resource !== "None")
-    parts.push(`${formatAmount(spell.cost)} ${resourceLabel(spell.resource)}`);
+    parts.push(amountOf(spell.cost, spell.resource));
   if (spell.healthCost) parts.push(`${formatAmount(spell.healthCost)} health`);
   if (spell.spendAll)
     parts.push(

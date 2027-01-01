@@ -84,7 +84,7 @@ it("only a pool the class spends down alerts when low: Energy does, an empty Mom
     ["gladiator", "Momentum"],
     ["sunwarden", "Zeal"],
     ["riftcaller", "Flux"],
-    ["necromancer", "Suffering"],
+    ["necromancer", "Souls"],
     ["bloodbinder", "Blood"],
     ["tidesinger", "Cadence"],
     ["wildkeeper", "LifeEssence"],

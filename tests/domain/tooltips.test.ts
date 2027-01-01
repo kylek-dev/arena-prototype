@@ -295,6 +295,15 @@ describe("the template filler", () => {
       ],
     });
     expect(fillTooltip("{total}, {per_tick} {each}", hot)).toBe("15, 5 each second");
+    // A delayed curse's own damage, by its bare name and by its number.
+    const knell = spell({
+      effects: [
+        { type: "Mark", amount: 1500, percent: 20, durationMs: 8000, categories: ["Shadow"] },
+      ],
+    });
+    expect(fillTooltip("{total}, {total.1}, {percent}", knell)).toBe("1,500, 1,500, 20%");
+    const plain = spell({ effects: [{ type: "Mark", durationMs: 8000 }] });
+    expect(() => fillTooltip("{total}", plain)).toThrow(/no value/);
     const slow = spell({
       effects: [{ type: "MovementSpeed", percent: -35, durationMs: 4000 }],
     });
@@ -758,16 +767,16 @@ describe("the template filler", () => {
   });
 
   it("reads summons' numbers, a telegraph's delay and a branch's control time (Necromancer step f)", () => {
-    // A Ghoul of the registry: a guard share and a cap Gravetide raises.
-    const ghoul = UNITS.find((unit) => unit.id === "ghoul");
+    // The melee fixture's Ghoul: a guard share and a cap Test Command raises.
+    const ghoul = UNITS.find((unit) => unit.id === "test_ghoul");
     expect(ghoul?.guard?.percent).toBeGreaterThan(0);
     const raise = ghoul?.capRaisedBy?.[0];
-    expect(raise?.ability).toBe("gravetide");
+    expect(raise?.ability).toBe("test_command");
     const row = spell({
-      class: "necromancer",
-      summons: { unit: "ghoul", atLeast: 0, consume: 3 },
+      class: "test_melee",
+      summons: { unit: "test_ghoul", atLeast: 0, consume: 3 },
       area: {
-        shape: { type: "AroundSummon", unit: "ghoul", radiusMm: 5000 },
+        shape: { type: "AroundSummon", unit: "test_ghoul", radiusMm: 5000 },
         affects: "Enemies",
         maxTargets: 3,
         delayMs: 500,
@@ -775,7 +784,7 @@ describe("the template filler", () => {
       effects: [
         {
           type: "Summon",
-          unit: "ghoul",
+          unit: "test_ghoul",
           count: 2,
           at: "Target",
           cost: { resource: "Souls", amount: 1 },
@@ -783,7 +792,7 @@ describe("the template filler", () => {
         },
         {
           type: "CommandSummons",
-          unit: "ghoul",
+          unit: "test_ghoul",
           order: "Guard",
           durationMs: 8000,
           swingPercent: 50,
@@ -793,7 +802,7 @@ describe("the template filler", () => {
         },
         {
           type: "Conditional",
-          condition: { type: "SummonWithin", unit: "ghoul", withinMm: 5000 },
+          condition: { type: "SummonWithin", unit: "test_ghoul", withinMm: 5000 },
           then: [
             {
               type: "ApplyCC",
@@ -823,16 +832,16 @@ describe("the template filler", () => {
     ).toBe(
       `3, 0.5 seconds, 2, 2, 1 Soul, 2, 50%, 4 m, 5 m, ${ghoul?.guard?.percent}%, 3 seconds, 2.5 seconds`,
     );
-    expect(fillTooltip("{cap_raise}", spell({ id: "gravetide", class: "necromancer" }))).toBe(
+    expect(fillTooltip("{cap_raise}", spell({ id: "test_command", class: "test_melee" }))).toBe(
       String(raise?.add),
     );
     // Two Souls read plural; every-summon consumption reads "all".
     const paid = spell({
-      summons: { unit: "ghoul", atLeast: 0, consume: "all" },
+      summons: { unit: "test_ghoul", atLeast: 0, consume: "all" },
       effects: [
         {
           type: "Summon",
-          unit: "ghoul",
+          unit: "test_ghoul",
           count: 1,
           at: "Caster",
           cost: { resource: "Souls", amount: 2 },
@@ -1576,6 +1585,7 @@ describe("descriptions and facts", () => {
       value: "30 Energy",
     });
     expect(costText(spell({ healthCost: 3000, resource: "None", cost: 0 }))).toBe("3,000 health");
+    expect(costText(spell({ resource: "Souls", cost: 1 }))).toBe("1 Soul");
     expect(costText(spell({ spendAll: { resource: "Momentum", min: 3 } }))).toBe(
       "7 Mana + all Momentum (at least 3)",
     );

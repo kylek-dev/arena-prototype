@@ -155,7 +155,7 @@ it("a resource the class never uses shows no second bar: the Test kit's Toxicity
 it("every shipped class with a second resource uses it, so its frame shows the bar", () => {
   const shown = CLASSES.filter((row) => row.resources.length >= 2 && row.id !== "test");
   expect(shown.map((row) => row.id)).toEqual(
-    expect.arrayContaining(["nightblade", "necromancer", "plaguedoctor"]),
+    expect.arrayContaining(["nightblade", "plaguedoctor"]),
   );
   for (const row of shown)
     expect([row.id, classUses(row.id, row.resources[1].id)]).toEqual([row.id, true]);
@@ -501,10 +501,10 @@ it("a spend mark needs a beat on the resource and a cost inside the pool", () =>
   expect(spendMark("a", "Lilt", 100, classes, spells)).toEqual({ min: 15, percent: 15 });
   expect(spendMark("a", "Lilt", 50, classes, spells)).toEqual({ min: 15, percent: 30 });
   // No beat: no mark (the Gladiator's Momentum, the Necromancer's
-  // Suffering stay bare).
+  // Souls stay bare).
   expect(spendMark("b", "Lilt", 100, classes, spells)).toBeNull();
   expect(spendMark("gladiator", "Momentum", 100)).toBeNull();
-  expect(spendMark("necromancer", "Suffering", 100)).toBeNull();
+  expect(spendMark("necromancer", "Souls", 6)).toBeNull();
   // The whole pool, no pool, or another resource: none.
   expect(spendMark("c", "Lilt", 100, classes, spells)).toBeNull();
   expect(spendMark("a", "Lilt", 0, classes, spells)).toBeNull();
