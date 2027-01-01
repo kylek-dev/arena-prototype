@@ -311,41 +311,34 @@ meant "in melee" with a fixed 3 or 4 m now read the hammer's reach.
 
 ## The Necromancer
 
-`assets/data/bots/necromancer.toml`, from its gameplay loop and guide; its
-proof opponent is the Sunwarden (melee to peel, slow and fear, Ember Mend
-to interrupt, Hobbling Chain's slow to march out of, and Magic shields and
-buffs for Rend the Ward; the Gladiator has nothing it may purge).
-Sealed Phylactery below 25% in combat (usable while stunned, so before
-Break Free), then a hold while sealed; Break Free; Hush of the Grave on any
-cast past 467 ms. The army first: Gravetide once Soulwither is on the
-target in combat; Unleash the Starved with two Ghouls or more; Clutching
-Dead on a free target with a Ghoul within 5 m of it (the longer stun);
-Reaper's Crescent with an enemy in its cone and two Souls; Requiem Spike
-into a control; Carrion Bloom with a Ghoul within 4 m of the target and
-another left. Defence: Ossuary Mantle below 60% in combat with two Ghouls
-to eat, or below 40% with none; Grave Wardens on an ally below 50%; Choir
-of the Unburied below 70% with an enemy in its wail on a free target, or
-with two enemies in it; Ashen Flight below 60% with an enemy within 5 m
-and the wail spent; Stitch the Vessel below 55% on a free target or below
-35%; Funeral March when snared. Rend the Ward on a target bearing a buff
-it takes;
-Requiem Spike on its own Soulwither once the Crescent cools; Dread
-Visitation on the other enemy while it is free without Soulwither (from 30
-Suffering), or on a melee target within 5 m below 65% with the wail
-spent; Gravemire on a free target within 12 m; Rend the Ward on any
-other enemy bearing one; Soulwither on the target, then the other enemy; Hollow
-Brand on a target without it; Weight of Years on a free target within 15 m
-without it; Requiem Spike from 70 Suffering; Pallid Bolt as the builder.
+`assets/data/bots/necromancer.toml`, from its gameplay loop (the class
+redesign, ADR 0231); its proof opponent is the Sunwarden. Break Free. The
+big moment: Sealed Phylactery below 40%, or with Knell on the target and the
+Ghoul ready; Unleash the Starved into Knell with two Souls; Inflict Dread on
+the other enemy while sealed, or on a near enemy it slowed below 65% with
+the Choir spent. Defense: Choir of the Unburied below 70% with an enemy
+around it, or with two; Wall of Flesh below 65% or on an ally below 55%;
+Ashen Flight below 60% with an enemy within 5 m and the Choir spent; Ossuary
+at the feet of a target beyond 8 m, below 55%. The stance: Boneplate below
+35%, Coldstare above 70%, each with three Souls. Kept up: Soulwither on the
+target, then the other enemy, put on and renewed in its last 3 seconds
+(`TargetRenewable`); Rend the Ward on any enemy with a buff it takes; Burden
+below 70% on a free target within 12 m. Then Knell on the cursed target;
+Requiem Spike with both curses up, or while Knell cools; Restless Soul on
+Reap or Burden when hurt, else on Pallid Bolt; Gravemire; Soul Spike into
+Knell or the Ghoul's target, from 5 Souls, or to keep the wound on; Reap
+below 75%; Marrow Shards into Knell or with all three back; Pallid Bolt as
+the filler.
 
 ## The PlagueDoctor
 
 `assets/data/bots/plaguedoctor.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer (a caster with casts to needle, Ghouls
-that close to melee for Resin Bloom, Choke Spores and Censer Vault, curses
-and roots for Purging Salts and Quicksilver Tonic, Magic buffs and shields
-for Lye Wash, and summons that carry strains). Mithridate below 35% in
+proof opponents are the Necromancer (casts to needle, curses, a Magic
+shield for Lye Wash) and the Wildkeeper (a hound that closes in, roots and
+slows for Purging Salts and Quicksilver Tonic). Mithridate below 35% in
 combat; Break Free; Throat Needle on any cast past 467 ms, Choke Spores on
-one while the needle cools, or with two enemies in its cone. Defence: Waxed
+one while the needle cools, with two enemies in its cloud, or with one in it
+below 45%. Defence: Waxed
 Coat below 70% in combat; Purging Salts on itself, then an ally, when
 afflicted; Quicksilver Tonic when snared with an enemy within 8 m, or with
 the salts spent or under 25 Mana; Resin Bloom
@@ -409,10 +402,9 @@ every burst rule had cast nothing else at the policy's 24 m.
 ## The Wildkeeper
 
 `assets/data/bots/wildkeeper.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer alone (decided 2026-12-14, proposed): a
-caster with casts to bark at, Ghouls that close in to throw back and howl
-at, Magic shields and buffs for Gnaw Away, roots and slows to draw out,
-and stuns and fears to break. Every ability fires against it in 1v1 and
+proof opponents are the Necromancer (casts to bark at, a Magic shield for
+Gnaw Away, slows and fears), the Gladiator (a melee to throw back and howl
+at) and the Riftcaller (a caster that keeps its distance). Every ability fires against it in 1v1 and
 2v2 (Stand Over on the keeper itself in 1v1). A hold while sunk in the
 roots comes first (a per-ability breakdown found Stand Over pressed into
 the sink's refusal 119 times in 32 1v1 matches); Stand Over itself below
@@ -442,8 +434,8 @@ attack input, as the filler.
 ## The Bloodbinder
 
 `assets/data/bots/bloodbinder.toml`, from its gameplay loop and guide; its
-proof opponent is the Necromancer (Ghouls to peel, casts to Curdle, a slow
-to clear and pressure on the partner for the saves). Every health-cost rule
+proof opponents are the Necromancer (casts to Curdle, a slow to clear,
+pressure on the partner for the saves) and the Gladiator (a melee to peel). Every health-cost rule
 is gated on its own health (`HealthAbove`), so it never pays itself into
 kill range, and none spends health with nobody to heal: Communion of Blood
 wants a bond, Crimson Font a hurt ally (in 1v1 neither fires; the proof

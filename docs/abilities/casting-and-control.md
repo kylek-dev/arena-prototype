@@ -53,8 +53,7 @@ Proposed resource identifiers:
 | `Mana` | Spellcasting and healing |
 | `Energy` | Fast-paced abilities |
 | `Rage` | Warrior-style combat |
-| `Pain` | Necromancer abilities |
-| `Souls` | Secondary Necromancer resource |
+| `Souls` | Necromancer abilities |
 | `Momentum` | Gladiator abilities |
 | `Blood` | Bloodbinder abilities |
 | `LifeEssence` | Wildkeeper abilities |

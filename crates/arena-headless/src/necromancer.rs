@@ -237,6 +237,8 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
         Step::Cast("rend_the_ward") if !holds(opponent, "bulwark") => None,
         Step::Cast("choir_of_the_unburied") if opponent.auras.controls().has(Control::Fear) => None,
         Step::Cast("ashen_flight") if !holds(me, "thornbind") => None,
+        // Wall of Flesh once hurt, so Reap has something to heal.
+        Step::Cast("wall_of_flesh") if me.health == me.max_health() => None,
         Step::Cast(key) => own(key).or_else(filler),
         Step::Finish => {
             if !holds(opponent, "soulwither")
@@ -255,7 +257,7 @@ fn press(arena: &Arena, step: Step) -> Option<(ArenaCommand, bool)> {
 
 /// The opponent's command this tick, if any, for the script's `current`
 /// step: Bulwark for Rend the Ward, Quell against Inflict Dread, Thornbind
-/// for Ashen Flight, Mend below half health until the finish.
+/// for Ashen Flight, Pulse before Wall of Flesh, Mend below half health until the finish.
 fn opponent_acts(arena: &Arena, current: Option<Step>) -> Option<ArenaCommand> {
     let (me, opponent) = (&arena.fighters()[ME], &arena.fighters()[FOE]);
     if opponent.active_cast.is_some() {
@@ -278,6 +280,7 @@ fn opponent_acts(arena: &Arena, current: Option<Step>) -> Option<ArenaCommand> {
         _ if dreads => cast("quell", ME),
         Some(Step::Cast("rend_the_ward")) if !holds(opponent, "bulwark") => cast("bulwark", FOE),
         Some(Step::Cast("ashen_flight")) if !holds(me, "thornbind") => cast("thornbind", ME),
+        Some(Step::Cast("wall_of_flesh")) if me.health == me.max_health() => cast("pulse", ME),
         _ => None,
     };
     wanted.or_else(|| {
@@ -369,7 +372,7 @@ pub fn run(layout: &Layout) -> Result<NecromancerReport, String> {
         if pressed.is_none() {
             report.torn += souls(&arena.fighters()[ME]).saturating_sub(souls(&before[ME]));
         }
-        observe(&mut report, &arena, &events, tick);
+        observe(&mut report, &events, tick);
     }
     report.hash = arena.state_hash();
     Ok(report)
@@ -422,7 +425,7 @@ fn record(
 
 /// What every tick shows: the blows as they land, the fears, the Quell, the
 /// death.
-fn observe(report: &mut NecromancerReport, arena: &Arena, events: &[ArenaEvent], tick: u64) {
+fn observe(report: &mut NecromancerReport, events: &[ArenaEvent], tick: u64) {
     let first = |slot: &mut u32, damage: u32| {
         if *slot == 0 {
             *slot = damage;

@@ -58,6 +58,9 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// (decided 2026-12-14, proposed): a caster with casts to bark at, Ghouls
 /// that close in to throw back and howl at, Magic buffs and shields for
 /// Gnaw Away, roots and slows to draw out, and stuns and fears to break.
+/// Since the Necromancer's redesign (ADR 0231) it has no Ghouls to close in
+/// and no roots, so three more classes meet a second or third opponent that
+/// does: the Gladiator, the Wildkeeper or the Riftcaller.
 pub const PROOFS: [(Class, &[Class]); 9] = [
     (Class::Gladiator, &[Class::Gladiator, Class::DEFAULT]),
     (
@@ -66,10 +69,16 @@ pub const PROOFS: [(Class, &[Class]); 9] = [
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
     (Class::Necromancer, &[Class::Sunwarden]),
-    (Class::PlagueDoctor, &[Class::Necromancer]),
+    (
+        Class::PlagueDoctor,
+        &[Class::Necromancer, Class::Wildkeeper],
+    ),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
-    (Class::Wildkeeper, &[Class::Necromancer]),
-    (Class::Bloodbinder, &[Class::Necromancer]),
+    (
+        Class::Wildkeeper,
+        &[Class::Necromancer, Class::Gladiator, Class::Riftcaller],
+    ),
+    (Class::Bloodbinder, &[Class::Necromancer, Class::Gladiator]),
     (Class::Tidesinger, &[Class::Necromancer, Class::Nightblade]),
 ];
 

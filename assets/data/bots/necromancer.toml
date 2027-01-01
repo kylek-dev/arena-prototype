@@ -46,8 +46,8 @@ when = [
   { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
 ]
 
-# Sealed, nobody interrupts the fear: the other enemy (the healer) first,
-# or the melee on it when hurt.
+# Sealed, nobody interrupts the fear: the other enemy (the healer). Sealed
+# or not, a near enemy it slowed, when hurt and the Choir is spent.
 [[rules]]
 ability = "inflict_dread"
 on = "OtherEnemy"
@@ -60,8 +60,10 @@ when = [
 [[rules]]
 ability = "inflict_dread"
 when = [
-  { type = "HasAura", ability = "sealed_phylactery" },
-  { type = "HealthBelow", percent = 50 },
+  { type = "HealthBelow", percent = 65 },
+  { type = "TargetWithin", mm = 12_000 },
+  { type = "Cooling", ability = "choir_of_the_unburied" },
+  { type = "TargetHasAura", ability = "burden" },
   { type = "TargetFree" },
   { type = "TargetNotImmune" },
 ]
@@ -169,6 +171,18 @@ ability = "rend_the_ward"
 on = "AnyEnemy"
 when = [{ type = "TargetPurgeable" }]
 
+# Burden a free target closing in on a hurt Necromancer.
+[[rules]]
+ability = "burden"
+when = [
+  { type = "TargetLacksAura", ability = "burden" },
+  { type = "TargetNotImmune" },
+  { type = "TargetFree" },
+  { type = "HealthBelow", percent = 70 },
+  { type = "TargetWithin", mm = 12_000 },
+  { type = "ResourceAtLeast", resource = "Souls", amount = 1 },
+]
+
 # ---- Knell and what fills it ---------------------------------------------
 
 [[rules]]
@@ -246,18 +260,6 @@ when = [
 [[rules]]
 ability = "reap"
 when = [{ type = "HealthBelow", percent = 75 }]
-
-# Burden a free target closing in.
-[[rules]]
-ability = "burden"
-when = [
-  { type = "TargetLacksAura", ability = "burden" },
-  { type = "TargetNotImmune" },
-  { type = "TargetFree" },
-  { type = "HealthBelow", percent = 80 },
-  { type = "TargetWithin", mm = 15_000 },
-  { type = "ResourceAtLeast", resource = "Souls", amount = 2 },
-]
 
 # Marrow Shards into Knell, and one whenever all three are back.
 [[rules]]

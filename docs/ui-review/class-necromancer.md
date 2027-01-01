@@ -1,5 +1,12 @@
 # UI review: Necromancer
 
+2027-01-01: **pending human review.** The redesigned kit ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md), scenario 170), not yet seen in a browser by anyone.
+
+- **Borrowed looks, sounds and icons:** Knell, Soul Spike, Marrow Shard, Reap, Burden, Inflict Dread, Wall of Flesh, Ossuary and Coldstare wear those of older Necromancer spells until their own are made. Is any of them misleading meanwhile? Marrow Shard and Pallid Bolt fly alike, as do Soul Spike and Requiem Spike.
+- **Souls as the only bar:** six Souls on the main resource bar. Easy to count?
+- **The stance:** only Coldstare shows an icon; without it you are in Boneplate. Clear enough?
+- **Tooltips and guide:** every text is new.
+
 2026-12-31: **outfit accepted by the user, on the female and the male, once it was playable; which pieces they looked at in the game was not said.** The starting set Gravekeeper on both human bodies, finished and worn with `?gear=necromancer` ([ADR 0228](../decisions/0228-a-long-coat-hangs-in-a-net.md), scenario 166). Not yet seen by the user: how the coat moves in the game, and the icons.
 
 - **The circlet under the hair:** the user picked this from pictures of a trial (version A). The finished one, shown before and after on each of the ten hairstyles: "headbands look good" (2026-12-31, from pictures). With the shag cut the fringe covers most of it; on the short crop the band lies over the hair.

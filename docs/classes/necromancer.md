@@ -442,14 +442,14 @@ real rules, averaged over 20 seeds.
 
 | Play | Damage a second | Of full |
 |---|---|---|
-| Everything, Soulwither renewed in time, in Coldstare | 3,803 | 100% |
-| Everything, Soulwither only once it ran out | 3,306 | 86% |
-| Everything, on the move | 2,721 | 71% |
+| Everything, Soulwither renewed in time, in Coldstare | 3,784 | 100% |
+| Everything, Soulwither only once it ran out | 3,294 | 87% |
+| Everything, on the move | 2,720 | 71% |
 | Soulwither, Pallid Bolt, Soul Spike | 2,492 | 65% |
-| Soulwither, Pallid Bolt, Requiem Spike | 2,129 | 55% |
+| Soulwither, Pallid Bolt, Requiem Spike | 2,129 | 56% |
 | Soulwither, Pallid Bolt | 1,918 | 50% |
 
-Both aims are met as of 2027-01-01. Nobody dodges, hides, heals or
+Few buttons land in the aim; moving is 4 points under it (2027-01-01). Nobody dodges, hides, heals or
 interrupts here; a real fight deals less.
 
 ## Strengths, weaknesses and counterplay

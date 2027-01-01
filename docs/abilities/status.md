@@ -2,19 +2,18 @@
 
 ## 10. Example Ability Interactions
 
-### 10.1 Necromancer — Soulwither
+### 10.1 Necromancer: Soulwither
 
 - Applies a Shadow damage-over-time effect.
 - Deals damage every 2 seconds for 12 seconds.
-- Generates one Soul per tick.
+- Tears out a Soul every 8 seconds; renewed in its last 3 seconds it loses no time and gives one more.
 - Souls can be spent on other abilities.
 
-### 10.2 Necromancer — Reaper's Crescent
+### 10.2 Necromancer: Reap
 
-- Sweeps a spectral scythe in a cone.
-- Damages valid enemies hit by the cone.
-- Consumes Souls to summon Ghouls.
-- Summons one Ghoul per enemy hit, up to three per activation.
+- Costs a Soul and hits one enemy close by.
+- Heals the caster for the damage it dealt.
+- Restless Soul, a proc, can make it free.
 
 ### 10.3 Gladiator — Decapitate
 

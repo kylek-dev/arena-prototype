@@ -65,6 +65,16 @@ when = [
   { type = "ResourceAtLeast", resource = "Mana", amount = 30 },
 ]
 
+# One enemy in them is enough when hurt (no class brings a pack of summons
+# since the Necromancer's redesign).
+[[rules]]
+ability = "choke_spores"
+when = [
+  { type = "HealthBelow", percent = 45 },
+  { type = "EnemiesWithin", range_of = "choke_spores", at_least = 1 },
+  { type = "TargetFree" },
+]
+
 # Waxed Coat when hurt in combat (off the global cooldown).
 [[rules]]
 ability = "waxed_coat"
