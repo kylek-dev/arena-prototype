@@ -143,6 +143,7 @@ impl Arena {
                     &[],
                     (actor, spell),
                     self.tick,
+                    &mut crate::walls::Looks::default(),
                 )
             }),
         };

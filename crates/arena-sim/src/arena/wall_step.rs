@@ -10,7 +10,7 @@ use crate::arena::{Arena, BODY_RADIUS, Position};
 use crate::casting::GroundContext;
 use crate::map::{Barrier, Layout};
 use crate::spells::{SpellEffect, SpellId};
-use crate::walls::{self, Wall};
+use crate::walls::{self, Looks, Wall};
 
 /// Damage one tick's blows do to a wall, in the order they land.
 #[derive(Clone, Copy, Debug)]
@@ -31,6 +31,7 @@ pub(super) fn fits(
     (actor, spell): (usize, SpellId),
     point: Position,
     tick: u64,
+    looks: &mut Looks,
 ) -> Option<Wall> {
     let caster = fighters.get(actor)?;
     if caster.wall.is_some() {
@@ -56,12 +57,14 @@ pub(super) fn fits(
         point,
         (&units, &posts),
         tick,
+        looks,
     )
 }
 
 /// `seen`, the ground point of a cast of `spell`, as no open floor where the
 /// spell raises a wall that does not fit there. Looked at last: only for a
-/// point in the spell's reach and sight.
+/// point in the spell's reach and sight, within the `looks` this tick's casts
+/// share.
 pub(super) fn checked(
     seen: GroundContext,
     fighters: &[Combatant],
@@ -69,6 +72,7 @@ pub(super) fn checked(
     pending: &[(usize, Wall)],
     (actor, spell): (usize, SpellId),
     tick: u64,
+    looks: &mut Looks,
 ) -> GroundContext {
     // A cast its cooldown refuses anyway is not worth the look: pressing it
     // over and over costs the server nothing.
@@ -83,7 +87,16 @@ pub(super) fn checked(
     GroundContext {
         on_floor: seen.on_floor
             && (!raises
-                || fits(fighters, world, pending, (actor, spell), seen.point, tick).is_some()),
+                || fits(
+                    fighters,
+                    world,
+                    pending,
+                    (actor, spell),
+                    seen.point,
+                    tick,
+                    looks,
+                )
+                .is_some()),
         ..seen
     }
 }
@@ -267,6 +280,9 @@ pub(super) fn raise(
         (actor, spell),
         point,
         before.rolls.tick,
+        // Its own, not the tick's: it was checked, and its cooldown keeps it
+        // rare.
+        &mut Looks::default(),
     );
     out.queued.walls.extend(wall.map(|wall| (actor, wall)));
 }
@@ -390,6 +406,7 @@ impl Arena {
             (actor, spell),
             point,
             self.tick,
+            &mut Looks::default(),
         )
         .map(|wall| wall.barrier(actor))
     }

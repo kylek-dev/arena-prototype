@@ -5,7 +5,9 @@
 
 use super::*;
 use crate::map::{Barrier, Pillar, fixture};
-use crate::walls::{self, Wall, WallRule};
+use crate::walls::{self, LEAST_LOOKS, Looks, MAX_LOOKS, TICK_LOOKS, Wall, WallRule};
+
+mod moves;
 
 const NORTH: u16 = 0;
 const SOUTH: u16 = 0x8000;
@@ -374,6 +376,7 @@ fn it_never_shuts_part_of_the_floor_off() {
             point,
             (&[from], &[]),
             0,
+            &mut Looks::default(),
         )
     };
     // In the only doorway, across it: the two halves would part.
@@ -667,6 +670,88 @@ fn a_restore_refuses_a_wall_the_rules_never_make() {
     }
 }
 
+/// However many ask for a place that takes the longest look, and however
+/// often, a tick's looks at the floor stay bounded, by count; and the wall
+/// of someone on ordinary ground still rises beside them.
+#[test]
+fn a_tick_of_refused_places_takes_a_bounded_look() {
+    let layout = doorway();
+    let caster = p(0, 12_000);
+    let ask = |point: Position, looks: &mut Looks| {
+        walls::place(
+            &layout,
+            &[],
+            spell(),
+            (caster, NORTH),
+            point,
+            (&[caster], &[]),
+            0,
+            looks,
+        )
+    };
+    // One in the only doorway floods both halves for a way round.
+    let mut looks = Looks::default();
+    assert_eq!(ask(p(0, 0), &mut looks), None);
+    assert_eq!(looks.taken(), MAX_LOOKS);
+    let casts = crate::arena::MAX_ROSTER;
+    for _ in 1..casts {
+        assert_eq!(ask(p(0, 0), &mut looks), None);
+    }
+    assert!(looks.taken() <= TICK_LOOKS + casts * LEAST_LOOKS);
+    let before = looks.taken();
+    assert!(ask(p(0, 8_000), &mut looks).is_some());
+    assert!(looks.taken() - before <= LEAST_LOOKS);
+    // The same on the next tick, so a replay refuses the same.
+    let mut again = Looks::default();
+    for _ in 0..casts {
+        ask(p(0, 0), &mut again);
+    }
+    assert_eq!(again.taken(), before);
+
+    // In the arena: five press the doorway, the sixth has open ground.
+    let mut arena = Arena::seated(layout, &[Class::TestMelee; 6]).unwrap();
+    arena.set_auto_attacks(false);
+    for (actor, fighter) in arena.fighters.iter_mut().enumerate() {
+        fighter.position = p(actor as i32 * 300, 12_000);
+    }
+    for _ in 0..3 {
+        let casts: Vec<_> = (0..6)
+            .map(|actor| ArenaCommand::CastAt {
+                actor,
+                spell: spell(),
+                point: if actor < 5 { p(0, 0) } else { p(0, 8_000) },
+            })
+            .collect();
+        let events = arena.step(&casts);
+        assert!((0..5).all(|actor| arena.fighters[actor].wall.is_none()));
+        assert!(arena.fighters[5].wall.is_some(), "{events:?}");
+    }
+}
+
+/// A crowd on the line costs a look or two a body, never a search each.
+#[test]
+fn a_crowd_on_its_line_is_cheap_to_look_at() {
+    let layout = fixture();
+    let count = |crowd: usize| {
+        let units = vec![p(100, 50); crowd];
+        let mut looks = Looks::default();
+        let wall = walls::place(
+            &layout,
+            &[],
+            spell(),
+            (p(0, 10_000), NORTH),
+            p(0, 0),
+            (&units, &[]),
+            0,
+            &mut looks,
+        );
+        assert!(wall.is_some());
+        looks.taken()
+    };
+    let bodies = crate::arena::MAX_ROSTER;
+    assert!(count(bodies) - count(0) <= bodies * 30);
+}
+
 /// What six walls cost: a tick of a full 3v3 with one wall each, and one
 /// placing. Run with `--ignored --nocapture` in release.
 #[test]
@@ -723,25 +808,89 @@ fn measure_six_walls() {
             p(i % 100, 0),
             (&[], &[]),
             0,
+            &mut Looks::default(),
         ));
     }
     println!("a placing: {:?}", begin.elapsed() / 1_000);
     // The hub's floor is the largest and the fullest.
     let plaza = crate::hub::plaza();
     let (mut slowest, mut tried, mut rose) = (std::time::Duration::ZERO, 0, 0);
-    for x in (-60_000..60_000).step_by(3_000) {
-        for z in (-60_000..60_000).step_by(3_000) {
+    let (mut rising, mut refused) = (Vec::new(), Vec::new());
+    let mut worst = (p(0, 0), p(0, 0));
+    for x in (-90_000..90_000).step_by(1_500) {
+        for z in (-90_000..90_000).step_by(1_500) {
             for from in [p(x, z + 6_000), p(x + 6_000, z)] {
                 if plaza.walkable(p(x, z)) {
+                    let mut looks = Looks::default();
                     let begin = Instant::now();
-                    let wall =
-                        walls::place(&plaza, &[], spell(), (from, NORTH), p(x, z), (&[], &[]), 0);
-                    slowest = slowest.max(begin.elapsed());
+                    let wall = walls::place(
+                        &plaza,
+                        &[],
+                        spell(),
+                        (from, NORTH),
+                        p(x, z),
+                        (&[], &[]),
+                        0,
+                        &mut looks,
+                    );
+                    let took = begin.elapsed();
+                    if took > slowest {
+                        slowest = took;
+                        worst = (from, p(x, z));
+                    }
                     tried += 1;
                     rose += u32::from(wall.is_some());
+                    if wall.is_some() {
+                        rising.push(looks.taken());
+                    } else {
+                        refused.push(looks.taken());
+                    }
                 }
             }
         }
     }
     println!("the hub: {rose} of {tried} rose, slowest {slowest:?}");
+    // Every player of a full hub at a place refused after the longest look,
+    // and everyone there on one spot of a rising line.
+    let mut looks = Looks::default();
+    let begin = Instant::now();
+    for _ in 0..HUB_PLAYER_CAP {
+        let (from, to) = ((worst.0, NORTH), worst.1);
+        walls::place(&plaza, &[], spell(), from, to, (&[], &[]), 0, &mut looks);
+    }
+    println!(
+        "{HUB_PLAYER_CAP} refused in one tick: {:?}, {} looks",
+        begin.elapsed(),
+        looks.taken()
+    );
+    let wall = walls::place(
+        &plaza,
+        &[],
+        spell(),
+        (p(0, 20_000), NORTH),
+        p(0, 14_000),
+        (&[], &[]),
+        0,
+        &mut Looks::default(),
+    );
+    if let Some(wall) = wall {
+        let begin = Instant::now();
+        for _ in 0..crate::arena::MAX_ROSTER {
+            std::hint::black_box(walls::way_out(&plaza, &[wall.barrier(0)], wall.centre, 0));
+        }
+        println!("a crowd eased for one tick: {:?}", begin.elapsed());
+    }
+    for (name, mut looks) in [("rose", rising), ("refused", refused)] {
+        looks.sort();
+        let at = |percent: usize| looks[(looks.len() - 1) * percent / 100];
+        println!(
+            "looks where it {name}: {} half, {} 90%, {} 95%, {} 99%, {} most; {} over the least",
+            at(50),
+            at(90),
+            at(95),
+            at(99),
+            at(100),
+            looks.iter().filter(|&&n| n > LEAST_LOOKS).count(),
+        );
+    }
 }

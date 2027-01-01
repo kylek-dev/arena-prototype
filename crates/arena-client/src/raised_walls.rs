@@ -5,7 +5,12 @@
 //! outline lies on the floor where it would stand, as trimmed by what it
 //! meets; where it does not fit there is none, and the reticle is ember.
 //! Presentation only: the walls are the server's state.
-use arena_sim::{arena::Arena, map::Barrier, walls};
+use arena_sim::{
+    arena::{Arena, Position},
+    map::Barrier,
+    spells::SpellId,
+    walls,
+};
 use bevy::{
     light::{NotShadowCaster, NotShadowReceiver},
     prelude::*,
@@ -115,12 +120,38 @@ pub(crate) fn spawn(
     });
 }
 
+/// The aimed wall as last worked out, and what it was worked out from: the
+/// tick, the spell, the point, and where the caster stands and faces. Looking
+/// for room reads the floor all round the place, so it is asked again only
+/// when one of these changed, not every frame.
+#[derive(Default)]
+pub(crate) struct Aimed {
+    of: Option<(u64, SpellId, Position, Position, u16)>,
+    slab: Option<Slab>,
+}
+
+impl Aimed {
+    fn at(&mut self, arena: &Arena, spell: SpellId, point: Position) -> Option<Slab> {
+        let rule = walls::rule_of(spell)?;
+        let caster = &arena.fighters()[0];
+        let of = Some((arena.tick(), spell, point, caster.position, caster.facing));
+        if self.of != of {
+            self.of = of;
+            self.slab = arena
+                .wall_at(0, spell, point)
+                .map(|barrier| slab(&barrier, rule.height, 1.0));
+        }
+        self.slab
+    }
+}
+
 /// Puts a slab at each wall and the outline where the aimed one would
 /// stand, spawning slabs as more are needed and hiding those not in use.
 pub(crate) fn place(
     practice: Res<Practice>,
     ground: Option<Res<Ground>>,
     assets: Option<ResMut<WallAssets>>,
+    mut last: Local<Aimed>,
     mut commands: Commands,
     mut parts: Query<(&WallPart, &mut Transform, &mut Visibility)>,
 ) {
@@ -130,10 +161,8 @@ pub(crate) fn place(
     let ground = ground::under(ground);
     let slabs = slabs(&practice.arena);
     let aimed = practice.aim.spell().and_then(|spell| {
-        let (point, placeable) = practice.aim_point?;
-        let rule = walls::rule_of(spell).filter(|_| placeable)?;
-        let barrier = practice.arena.wall_at(0, spell, point)?;
-        Some(slab(&barrier, rule.height, 1.0))
+        let (point, _) = practice.aim_point.filter(|&(_, placeable)| placeable)?;
+        last.at(&practice.arena, spell, point)
     });
     for (part, mut transform, mut visibility) in &mut parts {
         let (shown, height) = match part {
@@ -174,9 +203,8 @@ pub(crate) fn place(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arena_sim::arena::{ArenaCommand, Position};
+    use arena_sim::arena::ArenaCommand;
     use arena_sim::classes::Class;
-    use arena_sim::spells::SpellId;
 
     fn raised(from: Position, point: Position) -> Arena {
         let layout = arena_map::colosseum().layout;
@@ -219,6 +247,31 @@ mod tests {
                 assert!(near < 0.01, "{from:?}: {near} m off at {corner}");
             }
         }
+    }
+
+    #[test]
+    fn the_outline_follows_the_aim_and_the_arena() {
+        let layout = arena_map::colosseum().layout;
+        let mut arena = Arena::seated(layout, &[Class::TestMelee; 2]).unwrap();
+        let mut fighters = arena.fighters().to_vec();
+        fighters[0].position = Position { x: 0, z: 9_000 };
+        assert!(arena.restore_in_place(0, &fighters, None));
+        let spell = SpellId::named("test_wall");
+        let mut last = Aimed::default();
+        let fresh = |arena: &Arena, point| Aimed::default().at(arena, spell, point);
+        let (near, far) = (Position { x: 0, z: 4_000 }, Position { x: 0, z: 1_000 });
+        for point in [near, near, far, near] {
+            let shown = last.at(&arena, spell, point);
+            assert!(shown.is_some());
+            assert_eq!(shown, fresh(&arena, point));
+        }
+        // Its own wall raised: no second one.
+        arena.step(&[ArenaCommand::CastAt {
+            actor: 0,
+            spell,
+            point: far,
+        }]);
+        assert_eq!(last.at(&arena, spell, near), None);
     }
 
     #[test]

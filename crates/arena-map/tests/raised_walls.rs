@@ -10,7 +10,7 @@ use arena_sim::area::facing_direction;
 use arena_sim::arena::{BODY_RADIUS, Position};
 use arena_sim::map::{Barrier, Layout};
 use arena_sim::spells::SpellId;
-use arena_sim::walls;
+use arena_sim::walls::{self, Looks};
 
 const CELL: i32 = 200;
 
@@ -73,6 +73,7 @@ fn nowhere_on_any_arena_map_does_one_shut_anyone_in() {
         assert_eq!(whole, 1, "{}", built_in.id);
         let (mut tried, mut risen, mut short, mut stuck) = (0u32, 0u32, 0u32, 0u32);
         let mut times: Vec<Duration> = Vec::new();
+        let (mut rising, mut most) = (Vec::new(), 0);
         for point in grid(layout, 3_000).filter(|&p| layout.walkable(p)) {
             for turn in 0..8u16 {
                 let aim = turn * 0x1000;
@@ -82,13 +83,25 @@ fn nowhere_on_any_arena_map_does_one_shut_anyone_in() {
                     z: point.z - (dz * 6_000 / 16_384) as i32,
                 };
                 tried += 1;
+                let mut looks = Looks::default();
                 let begin = Instant::now();
-                let wall = walls::place(layout, &[], spell, (from, aim), point, (&[], &[]), 0);
+                let wall = walls::place(
+                    layout,
+                    &[],
+                    spell,
+                    (from, aim),
+                    point,
+                    (&[], &[]),
+                    0,
+                    &mut looks,
+                );
                 times.push(begin.elapsed());
+                most = looks.taken().max(most);
                 let Some(wall) = wall else {
                     continue;
                 };
                 risen += 1;
+                rising.push(looks.taken());
                 let barrier = wall.barrier(0);
                 let length = wall.half_length * 2;
                 assert!(length >= rule.min_width - 1 && length <= rule.width);
@@ -126,6 +139,14 @@ fn nowhere_on_any_arena_map_does_one_shut_anyone_in() {
                 }
             }
         }
+        rising.sort();
+        println!(
+            "{}: {} looks for half of those that rose, {} for 99%, {} at most; {most} at most for any",
+            built_in.id,
+            rising[rising.len() / 2],
+            rising[rising.len() * 99 / 100],
+            rising[rising.len() - 1],
+        );
         times.sort();
         println!(
             "{}: {tried} tried, {risen} rose ({short} trimmed), {stuck} bodies with no way out; a placing {:?}, 99% under {:?}, slowest {:?}",

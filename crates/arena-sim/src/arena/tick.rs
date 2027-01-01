@@ -366,6 +366,8 @@ impl Arena {
         let pre_combat = &pre_combat[..count];
 
         let mut queued = Queued::default();
+        // What looking for room for this tick's walls may cost (ADR 0232).
+        let mut wall_looks = crate::walls::Looks::default();
         // Every heal of this tick's casts (an area heal one per ally it
         // reaches, ADR 0100) and every healing-over-time pulse, in order.
         let mut heals: Vec<QueuedHeal> = Vec::new();
@@ -939,6 +941,7 @@ impl Arena {
                         &queued.walls,
                         (actor, spell),
                         self.tick,
+                        &mut wall_looks,
                     )
                 }),
             };

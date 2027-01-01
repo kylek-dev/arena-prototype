@@ -705,6 +705,54 @@ impl Layout {
         self.regions_iter().any(|region| region.contains(p)) && !self.in_obstacle(p, feet)
     }
 
+    /// The map as anything within `area` meets it, with `walls` standing on
+    /// it: whatever is too far off to matter to a body there is left out, so
+    /// many looks at one place do not each read a whole town.
+    pub(crate) fn near(&self, area: Rect, walls: &[Barrier]) -> Self {
+        let meets = |other: Rect, margin: i32| {
+            let other = other.shrunk(-margin);
+            area.min.x <= other.max.x
+                && area.max.x >= other.min.x
+                && area.min.z <= other.max.z
+                && area.max.z >= other.min.z
+        };
+        let around = |center: Position, half_x: i32, half_z: i32| Rect {
+            min: Position {
+                x: center.x - half_x,
+                z: center.z - half_z,
+            },
+            max: Position {
+                x: center.x + half_x,
+                z: center.z + half_z,
+            },
+        };
+        fn kept<T: Clone>(all: &[T], keep: impl Fn(&T) -> bool) -> Vec<T> {
+            all.iter().filter(|one| keep(one)).cloned().collect()
+        }
+        Self {
+            half_x: self.half_x,
+            half_z: self.half_z,
+            pillars: kept(&self.pillars, |pillar| {
+                meets(
+                    around(pillar.center, pillar.half_x, pillar.half_z),
+                    BODY_RADIUS,
+                )
+            }),
+            rooms: kept(&self.rooms, |room| {
+                meets(self.room_rect(room), ROOM_OVERLAP + BODY_RADIUS)
+            }),
+            areas: kept(&self.areas, |area| meets(*area, 0)),
+            blocks: kept(&self.blocks, |block| meets(block.rect, BODY_RADIUS)),
+            rounds: kept(&self.rounds, |round| {
+                meets(
+                    around(round.center, round.radius, round.radius),
+                    BODY_RADIUS,
+                )
+            }),
+            risen: kept(walls, |wall| meets(wall.bounds(), BODY_RADIUS)),
+        }
+    }
+
     /// The smallest rectangle around every part of the floor.
     pub fn floor_bounds(&self) -> Rect {
         self.regions_iter().fold(

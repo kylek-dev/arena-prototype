@@ -17,12 +17,12 @@
 //!
 //! [`place`] decides where one fits. Integers only, no clocks.
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 
 use crate::area::{QUARTER_TURN, UNIT, facing_direction};
 use crate::arena::{BODY_RADIUS, Combatant, Position, binary_atan2, ground_point_in_bounds};
 use crate::forced::{along, distance};
-use crate::map::{Barrier, Layout};
+use crate::map::{Barrier, Layout, Rect};
 use crate::spells::{SpellEffect, SpellId};
 
 /// Widest wall the loader accepts, in millimetres.
@@ -39,9 +39,15 @@ const TRIM_STEP_MM: i32 = 100;
 /// Cell of the grid that asks whether the floor stays in one piece: under a
 /// tick's walk, so what is joined on it can be walked.
 const CELL_MM: i32 = 200;
-/// Cells looked at before a place is refused as cutting the floor in two: a
-/// wall that leaves a way round finds it in far fewer.
-const MAX_CELLS: usize = 12_000;
+/// Side, in cells, of the tiles [`cuts_off`] reads the map by.
+const TILE_CELLS: i32 = 16;
+/// Looks at the floor one placing may take ([`Looks`]). One that needs more
+/// is refused: a wall that leaves a way round finds it in far fewer.
+pub const MAX_LOOKS: usize = 8_000;
+/// Looks all of one tick's placings share.
+pub const TICK_LOOKS: usize = 2 * MAX_LOOKS;
+/// Looks a placing may always take, whatever others of its tick took.
+pub const LEAST_LOOKS: usize = 1_000;
 /// How far [`way_out`] looks.
 const MAX_WAY_OUT_MM: i32 = 3_000;
 
@@ -144,6 +150,58 @@ impl Wall {
     }
 }
 
+/// The looks at the floor one tick's placings may still take between them: a
+/// count, not a time, so every run refuses the same ones. Casts refused for
+/// their place cost their caster nothing and can come every tick from every
+/// player, so what they cost the server is bounded here. The first ones take
+/// what they need, up to [`MAX_LOOKS`] each; with the tick's share gone, each
+/// still has [`LEAST_LOOKS`], so nobody's presses stop another's wall on
+/// ordinary ground.
+#[derive(Clone, Copy, Debug)]
+pub struct Looks {
+    shared: usize,
+    /// How many this placing may still take.
+    left: usize,
+    taken: usize,
+}
+
+impl Default for Looks {
+    fn default() -> Self {
+        Self {
+            shared: TICK_LOOKS,
+            left: 0,
+            taken: 0,
+        }
+    }
+}
+
+impl Looks {
+    /// How many were taken so far, by every placing.
+    pub const fn taken(&self) -> usize {
+        self.taken
+    }
+
+    fn begin(&mut self) {
+        self.left = self.shared.clamp(LEAST_LOOKS, MAX_LOOKS);
+    }
+
+    /// Takes one look, if the placing has any left.
+    fn take(&mut self) -> bool {
+        if self.left == 0 {
+            return false;
+        }
+        self.left -= 1;
+        self.taken += 1;
+        self.shared = self.shared.saturating_sub(1);
+        true
+    }
+}
+
+/// The square reaching `reach` each way from `p`.
+fn square(p: Position, reach: i32) -> Rect {
+    Rect { min: p, max: p }.shrunk(-reach)
+}
+
 /// The walls of `fighters` that stand on `tick`, in actor order.
 pub fn standing(fighters: &[Combatant], tick: u64) -> impl Iterator<Item = Barrier> + '_ {
     all(fighters)
@@ -177,7 +235,8 @@ pub fn set_standing(layout: &mut Layout, fighters: &[Combatant], tick: u64) {
 /// that cannot be moved), and one on a unit with no way out of it.
 ///
 /// `layout` is the map's (walls on it are not read), `others` the walls
-/// already there, rising ones too, `units` where the living stand.
+/// already there, rising ones too, `units` where the living stand. A place
+/// that takes more than `looks` has left is refused.
 pub fn place(
     layout: &Layout,
     others: &[Barrier],
@@ -186,8 +245,10 @@ pub fn place(
     point: Position,
     (units, posts): (&[Position], &[Position]),
     tick: u64,
+    looks: &mut Looks,
 ) -> Option<Wall> {
     let rule = rule_of(spell)?;
+    looks.begin();
     let aim = if from == point {
         facing
     } else {
@@ -197,12 +258,13 @@ pub fn place(
         )
     };
     let side = facing_direction(aim.wrapping_add(QUARTER_TURN));
+    let half = (rule.width / 2) as i32;
+    let here = layout.near(square(point, half), others);
     let bare =
-        |p: Position| layout.bare_floor(p) && !others.iter().any(|other| other.contains(p, 0));
+        |p: Position| here.bare_floor(p) && !here.risen.iter().any(|other| other.contains(p, 0));
     if !bare(point) {
         return None;
     }
-    let half = (rule.width / 2) as i32;
     // How far each half runs: up to what it meets.
     let run = |way: i64| {
         let mut reach = 0;
@@ -243,15 +305,13 @@ pub fn place(
         .filter(|other| other.blocks_walking)
         .copied()
         .collect();
-    if cuts_off(layout, &walls, &barrier) {
+    if cuts_off(layout, &walls, &barrier, looks) {
         return None;
     }
     walls.push(barrier);
     units
         .iter()
-        .all(|&unit| {
-            !barrier.contains(unit, BODY_RADIUS) || way_out(layout, &walls, unit, 0).is_some()
-        })
+        .all(|&unit| !barrier.contains(unit, BODY_RADIUS) || gets_out(layout, &walls, unit, looks))
         .then_some(wall)
 }
 
@@ -324,15 +384,27 @@ impl Grid {
 /// The floor was whole before, so a cut shows right beside the wall: every
 /// open cell around it spreads over a grid, all at once, until they have all
 /// met (not cut) or one patch has nowhere left to go (cut off). The work is
-/// that of the way round or of the small side, never of the whole map.
-fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
+/// that of the way round or of the small side, never of the whole map; with
+/// no `looks` left it counts as cut off.
+fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier, looks: &mut Looks) -> bool {
     let centre = |(x, z): (i32, i32)| Position {
         x: x * CELL_MM,
         z: z * CELL_MM,
     };
-    let open = |cell| {
-        let p = centre(cell);
-        layout.open_floor(p, 0) && !walls.iter().any(|wall| wall.contains(p, BODY_RADIUS))
+    // The map near each tile of cells looked at, read once a tile.
+    let mut tiles: HashMap<(i32, i32), Layout> = HashMap::new();
+    let mut open = |(x, z): (i32, i32)| {
+        let tile = (x.div_euclid(TILE_CELLS), z.div_euclid(TILE_CELLS));
+        let last = TILE_CELLS - 1;
+        let near = tiles.entry(tile).or_insert_with(|| {
+            let least = (tile.0 * TILE_CELLS, tile.1 * TILE_CELLS);
+            let area = Rect {
+                min: centre(least),
+                max: centre((least.0 + last, least.1 + last)),
+            };
+            layout.near(area, walls)
+        });
+        near.walkable(centre((x, z)))
     };
     let taken = |cell| new.contains(centre(cell), BODY_RADIUS);
 
@@ -348,7 +420,6 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
     let mut waiting: Vec<usize> = Vec::new();
     let mut beside: Vec<bool> = Vec::new();
     let mut grid = Grid::over(layout);
-    let mut seen = 0usize;
     let mut queue: VecDeque<(i32, i32)> = VecDeque::new();
 
     let reach = BODY_RADIUS + 2 * CELL_MM;
@@ -363,9 +434,14 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
     for x in span(xs) {
         for z in span(zs) {
             let cell = (x, z);
-            if new.contains(centre(cell), reach) && !taken(cell) && open(cell) {
+            if !new.contains(centre(cell), reach) || taken(cell) {
+                continue;
+            }
+            if !looks.take() {
+                return true;
+            }
+            if open(cell) {
                 grid.set(cell, Cell::Patch(parents.len()));
-                seen += 1;
                 parents.push(parents.len());
                 waiting.push(1);
                 beside.push(false);
@@ -396,6 +472,7 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
                 }
                 Cell::Closed => {}
                 Cell::Taken => beside[mine] = true,
+                Cell::Unknown if !looks.take() => return true,
                 Cell::Unknown if !open(next) => grid.set(next, Cell::Closed),
                 Cell::Unknown if taken(next) => {
                     grid.set(next, Cell::Taken);
@@ -403,7 +480,6 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
                 }
                 Cell::Unknown => {
                     grid.set(next, Cell::Patch(mine));
-                    seen += 1;
                     waiting[mine] += 1;
                     queue.push_back(next);
                 }
@@ -418,11 +494,85 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
             }
             patches -= 1;
         }
-        if seen > MAX_CELLS {
-            return true;
-        }
     }
     false
+}
+
+/// The straight ways a body at `p`, its feet at `feet`, may leave the walls
+/// it stands in by.
+struct Ways {
+    near: Layout,
+    /// Those of the walls it stands in.
+    inside: Vec<Barrier>,
+    from: Position,
+    feet: i32,
+    /// Straight off a face first.
+    directions: Vec<(i64, i64)>,
+}
+
+/// What a step along a way finds.
+enum Step {
+    /// Clear floor: out.
+    Out,
+    /// Still in a wall it began in, over open floor.
+    Within,
+    /// The map or another wall: this way is none.
+    Shut,
+}
+
+impl Ways {
+    const TURNS: u16 = 32;
+    const STEP_MM: i32 = 50;
+
+    /// `None` for a body that stands in no wall.
+    fn of(layout: &Layout, walls: &[Barrier], from: Position, feet: i32) -> Option<Self> {
+        let inside: Vec<Barrier> = walls
+            .iter()
+            .filter(|wall| wall.blocks_walking && wall.contains(from, BODY_RADIUS))
+            .copied()
+            .collect();
+        // Start from its faces, so the way straight off one is among those
+        // tried.
+        let [_, a, b, _] = inside.first()?.corners;
+        let face = binary_atan2(
+            i64::from(a.z) - i64::from(b.z),
+            i64::from(b.x) - i64::from(a.x),
+        );
+        let directions = (0..Self::TURNS)
+            .map(|turn| facing_direction(face.wrapping_add(turn * (u16::MAX / Self::TURNS + 1))))
+            .collect();
+        Some(Self {
+            near: layout.near(square(from, MAX_WAY_OUT_MM), walls),
+            inside,
+            from,
+            feet,
+            directions,
+        })
+    }
+
+    fn reaches() -> impl Iterator<Item = i32> {
+        (Self::STEP_MM..=MAX_WAY_OUT_MM).step_by(Self::STEP_MM as usize)
+    }
+
+    fn step(&self, direction: (i64, i64), reach: i32) -> (Position, Step) {
+        let q = along(self.from, direction, i64::from(reach));
+        let mut met = self
+            .near
+            .risen
+            .iter()
+            .filter(|wall| wall.blocks_walking && wall.contains(q, BODY_RADIUS))
+            .peekable();
+        let found = if !self.near.open_floor(q, self.feet) {
+            Step::Shut
+        } else if met.peek().is_none() {
+            Step::Out
+        } else if met.all(|wall| self.inside.contains(wall)) {
+            Step::Within
+        } else {
+            Step::Shut
+        };
+        (q, found)
+    }
 }
 
 /// The nearest place to `p` clear of `walls` that a body there, its feet at
@@ -431,45 +581,44 @@ fn cuts_off(layout: &Layout, walls: &[Barrier], new: &Barrier) -> bool {
 /// with no way within [`MAX_WAY_OUT_MM`]. It reads nothing but the walls, the
 /// map and the body, so a client finds the same way for its own fighter.
 pub fn way_out(layout: &Layout, walls: &[Barrier], p: Position, feet: i32) -> Option<Position> {
-    const TURNS: u16 = 32;
-    const STEP_MM: i32 = 50;
-    let clear = |q: Position, except: &dyn Fn(&Barrier) -> bool| {
-        layout.open_floor(q, feet)
-            && !walls
-                .iter()
-                .any(|wall| wall.blocks_walking && !except(wall) && wall.contains(q, BODY_RADIUS))
-    };
-    let inside = |wall: &Barrier| wall.contains(p, BODY_RADIUS);
-    let first = walls
-        .iter()
-        .find(|wall| wall.blocks_walking && inside(wall));
-    let Some(first) = first else {
+    let Some(ways) = Ways::of(layout, walls, p, feet) else {
         return Some(p);
     };
-    // Start from its faces, so the way straight off one is among those tried.
-    let [_, a, b, _] = first.corners;
-    let face = binary_atan2(
-        i64::from(a.z) - i64::from(b.z),
-        i64::from(b.x) - i64::from(a.x),
-    );
-    let directions: Vec<(i64, i64)> = (0..TURNS)
-        .map(|turn| facing_direction(face.wrapping_add(turn * (u16::MAX / TURNS + 1))))
-        .collect();
-    let mut open = vec![true; directions.len()];
-    for reach in (STEP_MM..=MAX_WAY_OUT_MM).step_by(STEP_MM as usize) {
-        for (direction, open) in directions.iter().zip(&mut open) {
+    let mut open = vec![true; ways.directions.len()];
+    for reach in Ways::reaches() {
+        for (direction, open) in ways.directions.iter().zip(&mut open) {
             if !*open {
                 continue;
             }
-            let q = along(p, *direction, i64::from(reach));
-            if clear(q, &|_| false) {
-                return Some(q);
+            match ways.step(*direction, reach) {
+                (q, Step::Out) => return Some(q),
+                (_, Step::Within) => {}
+                (_, Step::Shut) => *open = false,
             }
-            // The map or another wall ends this way.
-            *open = clear(q, &inside);
         }
     }
     None
+}
+
+/// Whether a body standing at `p` has a [`way_out`]: one way after another,
+/// as the first is nearly always one. `false` with no `looks` left.
+fn gets_out(layout: &Layout, walls: &[Barrier], p: Position, looks: &mut Looks) -> bool {
+    let Some(ways) = Ways::of(layout, walls, p, 0) else {
+        return true;
+    };
+    for &direction in &ways.directions {
+        for reach in Ways::reaches() {
+            if !looks.take() {
+                return false;
+            }
+            match ways.step(direction, reach).1 {
+                Step::Out => return true,
+                Step::Within => {}
+                Step::Shut => break,
+            }
+        }
+    }
+    false
 }
 
 /// Where a body at `p` is after one tick of being moved out of the walls it

@@ -22,17 +22,26 @@ Across the line from the caster to the point. Each half is cut short where it me
 
 - less than `min_width_mm` is left;
 - it would cut any part of the floor off from the rest. This is asked of the floor, not of the people on it, so nobody can be shut in by walking into a pocket while it rises. Doorways and the mouths of start rooms are refused by this rule;
-- it would stand on a hub's practice post, or someone on its line would have no way out.
+- it would stand on a hub's practice post, or someone on its line would have no way out;
+- finding that out takes more looks at the floor than it may have (next).
 
 It is also refused before the gates open.
 
 The reticle asks the same question, so it is ember where the cast would be refused.
+
+**The search is bounded by a count.** A refused cast costs its caster nothing, so a changed client can send one every tick, and many clients can at once. Each placing may take 8,000 looks at the floor (one look: can a body stand on this spot), and is refused when they run out. All placings of one tick share 16,000; once those are gone, each still has 1,000, so nobody's presses stop another's wall on ordinary ground. It is a count, never a time, so a replay refuses the same places. A client may accept a place the server refuses only when other casts of that tick used up the share: the cast is then refused, and nobody is moved. In the arena sweep no wall that rose needed more than 413 looks; over the hub the most was 6,873. A look reads only the part of the map near it, not the whole town.
 
 ### People on the line are moved out
 
 Chosen over refusing the cast: with a refusal, an enemy could stop the wall by standing in the way, and the caster could not use it in a melee, where it is needed most.
 
 From halfway through the rise, whoever stands on the line is moved a little each tick toward the nearest free spot, and is clear of it on the last tick before it is solid. The first half is left alone so that clients know of the wall before it moves anyone. It counts as no move of the unit's own: it interrupts no cast, and a root does not stop it. It reads only the walls, the map and that one unit, so a client works out the same for its own fighter.
+
+### Teleports and other moves
+
+They meet a wall as they meet a pillar. A teleport to a point needs the point open and in sight. One forward, behind or beside a unit, or in front of the caster stops at the wall's face, on the side it came from. A swap needs its partner in sight. An anchor is reached wherever it lies, as behind a pillar.
+
+A wall may rise over a place a pillar cannot: an anchor, or where someone is about to land. Whoever lands in it is moved out to open floor in the same tick if it stands. If it still rises, they are moved out before it stands. One move comes after that step: the teleport to a companion when an aura ends. If it lands on the line in the very last tick of the rise, it is put right on the next tick.
 
 ### Breaking it
 
@@ -47,7 +56,8 @@ The amount is the blow's own, with its dealer's bonuses. A wall is never struck 
 ## What it costs
 
 - **A tick**: about 1 µs more with six walls than with none (6 to 8 µs for a 3v3 tick, release build).
-- **A placing**: about 40 µs, 0.4 ms at worst over both arena maps (release build, a quiet machine). On the hub's crowded floor the worst place tried took 12 ms, one that would cut off a large part of it. It is only looked at when the spell is ready, so pressing it during its cooldown costs nothing; pressing it over and over at a refused place does cost that.
+- **A placing**: about 40 µs, PLACE_ARENA at worst over both arena maps, and 0.34 ms at worst over the hub's floor, refused or not (release build). Twenty hub players all refused at its worst place on one tick take about 2 ms together. It is only looked at when the spell is ready.
+- **The client**: while the spell is aimed, one look for the reticle each frame, and one for the outline each tick or move of the cursor.
 - **The wire**: about 20 bytes when it rises or is struck, nothing while it stands. The largest hub snapshot is now 32,036 of 32,768 bytes; the next field for every player needs that limit looked at.
 
 ## Limits
