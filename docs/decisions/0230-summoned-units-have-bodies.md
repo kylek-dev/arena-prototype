@@ -22,6 +22,10 @@ A summoned unit was drawn as the plain figure in its team's color, scaled down. 
 - **No team color on the body**, as for players: the mark at the feet and the name plate tell the side.
 - **Its looks fit the body.** The black cloth and the two bare bone arms at its hole are gone: its own hands come first. It never had a light in its eyes in ADR 0226's looks, and has none now.
 
+## Amendment, 2027-01-01: a body an aura brings along
+
+Since the class redesign the Ghoul of Unleash the Starved is damage over time and no unit, so nothing was drawn of it. A look may now name a unit's model (`brings`), and the client draws that body beside whoever bears the look's aura (`unit_body/brought.rs`): one for each caster, out of walls and of its bearer, gone with the aura. It is no fighter, so it has no name plate and cannot be picked or run into. Its bearer hidden, it is hidden; it comes up on a side chosen from where the caster is only if the viewer sees the caster. Its file loads with the class, and a tiny one is drawn under the floor for 3 seconds so that the first cast does not wait. Pending the user's review.
+
 ## Cost
 
 11,936 triangles in one part, 0.8 MB, with three 1024 px textures (2.9 MB as compressed copies, of which 0.8 MB is enough to show them; 1.0 MB as the JPEGs a browser without them loads). At the game camera 2048 px looked the same.

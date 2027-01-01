@@ -1,181 +1,134 @@
 # >>> Necromancer self
 
-# Sealed Phylactery: the life goes in and the lid shuts. The body stands
-# stock still inside staves of old bone shut round it like a bud, and
-# between them the candle that is the life goes on burning.
+# Sealed Phylactery: the life is sealed in. Black grave wax runs over the
+# breast and out along the limbs and sets in plates; in the cracks between
+# them the candle that is the life goes on burning, dull. Nothing stands
+# round the body and nothing holds it: its caster goes on casting.
 [fx.sealed-phylactery]
 role = "defensive"
 tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
-cast = { flash = ["nx-shut", "nx-shut-dust", "nx-knock", "nx-lit"], flash_ms = 700, shake = 0.12 }
-aura = { emit = ["nx-casket", "nx-smoke", "nx-tallow", "nx-wax"], still = true }
-aura_end = { emit = ["nx-burst", "nx-break", "nx-break-bits", "nx-break-dust", "nx-out"], duration_ms = 1000 }
+cast = { flash = ["nx-set", "nx-drops", "nx-lit"], flash_ms = 700, shake = 0.08 }
+aura = { emit = ["nx-smoke", "nx-tallow", "nx-drip"] }
+aura_end = { emit = ["nx-break", "nx-break-bits", "nx-break-dust", "nx-out"], duration_ms = 1000 }
+skin = { regions = ["chest", "abdomen", "trunks", "arms", "neck", "armor"], pattern = "crust", color = "obsidian-6", deep = "obsidian-3", edge = "sand-6", cover = 0.9, opacity = 1.0, scale = 5.0, gloss = 0.45, dust = 0.0, glow = 1.9, pulse = [0.35, 0.35], lift = 0.008, spread_ms = 700, fade_ms = 500, from = "chest" }
 
-# Bone slams shut from all sides.
-[emitters.nx-shut]
-kind = "particles"
-sprite = "verdict"
-mesh = "bone"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-burst = 16
-shape = "sphere"
-radius = 1.25
-direction = "in"
-life = [0.22, 0.3]
-speed = [4.0, 4.8]
-gravity = 0.0
-drag = 0.0
-spin = [-9, 9]
-size = [0.5]
-size_jitter = 0.35
-at = "chest"
-
-[emitters.nx-shut-dust]
+# Soot goes up as it sets.
+[emitters.nx-set]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-color = ["obsidian-8"]
-hot = "obsidian-11"
+color = ["obsidian-1"]
+hot = "obsidian-7"
 wash = 0.6
 brightness = [1.0]
 dissolve = [0, 0.2, 0.8]
 alpha = [0.95, 0.7, 0]
-burst = 26
+burst = 18
 shape = "sphere"
-radius = 0.4
-direction = "out"
-life = [0.4, 0.75]
-speed = [1.0, 3.0]
-drag = 3.0
-size = [0.24, 0.6]
+radius = 0.3
+direction = "up"
+cone = 50.0
+life = [0.5, 0.95]
+speed = [0.4, 1.5]
+drag = 2.4
+size = [0.2, 0.5]
 size_jitter = 0.3
 at = "chest"
-delay_ms = 210
 
-[emitters.nx-knock]
+[emitters.nx-drops]
 kind = "particles"
 sprite = "verdict"
-mesh = "sliver"
+mesh = "chunk"
 blend = "alpha"
 solid = true
-facet = 0.2
-burst = 20
+facet = 0.5
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 12
 shape = "sphere"
-radius = 0.35
-direction = "out"
-life = [0.06, 0.16]
-speed = [1, 9]
-drag = 4
-spin = [-20, 20]
-size = [0.2, 0.07]
-size_jitter = 0.8
-color = ["sand-7"]
-hot = "white"
-brightness = [5, 2]
-alpha = [1]
+radius = 0.3
+direction = "down"
+cone = 70.0
+life = [0.35, 0.6]
+speed = [0.6, 2.0]
+gravity = 9.8
+spin = [-6, 6]
+size = [0.09]
+size_jitter = 0.6
 at = "chest"
-delay_ms = 210
 
 [emitters.nx-lit]
 kind = "light"
-size = [4.6]
+size = [4.0]
 color = ["sand-6"]
-brightness = [1.0, 0.35, 0]
-life = [0.45, 0.45]
-offset = [0, 0.3, 1.0]
+brightness = [0.35, 0.15, 0]
+life = [0.6, 0.6]
+offset = [0, 0.3, 0.9]
 at = "chest"
-delay_ms = 200
 
-# Shut. It drips and smoulders; little else moves.
-[emitters.nx-casket]
-kind = "mesh"
-mesh = "casket"
-sprite = "verdict"
-blend = "alpha"
-solid = true
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "feet"
-life = [5, 5]
-size = [1.0]
-
+# A snuffed wick's thread of smoke off the shoulders, the light of the wick, and wax that drips.
 [emitters.nx-smoke]
 kind = "particles"
 sprite = "smoke-puff"
 blend = "alpha"
-color = ["obsidian-8"]
-hot = "obsidian-11"
+color = ["obsidian-1"]
+hot = "obsidian-7"
 wash = 0.6
 brightness = [1.0]
 dissolve = [0, 0.2, 0.8]
-alpha = [0, 0.6, 0.35, 0]
+alpha = [0, 0.6, 0.4, 0]
 burst = 0
 shape = "sphere"
-radius = 0.06
+radius = 0.2
 direction = "up"
+cone = 8.0
 life = [0.8, 1.3]
 speed = [0.35, 0.7]
 drag = 0.3
 size = [0.08, 0.3]
 size_jitter = 0.3
-at = "head"
-rate = 5
-offset = [0, 0.16, 0]
-cone = 8.0
+at = "chest"
+offset = [0, 0.25, -0.05]
+rate = 8
 
 [emitters.nx-tallow]
 kind = "light"
-size = [3.4]
+size = [2.8]
 color = ["sand-6"]
-brightness = [0.22, 0.3, 0.2, 0.22]
+brightness = [0.07, 0.11, 0.06, 0.07]
 life = [2.2, 2.2]
-offset = [0, 0.1, 0.8]
+offset = [0, 0.1, 0.7]
 at = "chest"
 
-[emitters.nx-wax]
+[emitters.nx-drip]
 kind = "particles"
-sprite = "gobs"
-blend = "alpha"
-at = "feet"
-align = "ground"
-offset = [0, 0.03, 0]
-color = ["obsidian-10"]
-hot = "sand-8"
-brightness = [1.0]
-alpha = [0, 1, 1, 0]
-rate = 5
-shape = "disc"
-radius = 0.3
-life = [1.4, 2.0]
-size = [0.24, 0.34]
-size_jitter = 0.4
-
-# It is broken from inside.
-[emitters.nx-burst]
-kind = "mesh"
-mesh = "casket"
 sprite = "verdict"
+mesh = "chunk"
 blend = "alpha"
-solid = false
-facet = 1.0
-color = ["sand-7"]
-hot = "sand-8"
-brightness = [0.8]
-alpha = [1]
-at = "feet"
-life = [0.4, 0.4]
-size = [1.0, 1.25]
-dissolve = [0.1, 0.6, 1.0]
-crumble = true
+solid = true
+facet = 0.5
+color = ["obsidian-1"]
+hot = "obsidian-7"
+brightness = [1.1]
+alpha = [1, 1, 1, 0]
+burst = 0
+rate = 6
+shape = "sphere"
+radius = 0.3
+direction = "down"
+cone = 10.0
+life = [0.45, 0.6]
+speed = [0.1, 0.3]
+gravity = 7.0
+spin = [-3, 3]
+size = [0.05]
+size_jitter = 0.5
+at = "chest"
+offset = [0, -0.1, 0]
 
+# The seal cracks and falls off in pieces.
 [emitters.nx-break]
 kind = "particles"
 sprite = "verdict"
@@ -183,8 +136,8 @@ mesh = "chunk"
 blend = "alpha"
 solid = true
 facet = 0.7
-color = ["obsidian-9"]
-hot = "sand-8"
+color = ["obsidian-1"]
+hot = "obsidian-8"
 brightness = [1.0]
 alpha = [1, 1, 1, 0]
 burst = 26
@@ -196,7 +149,7 @@ life = [0.6, 0.9]
 speed = [1.6, 4.2]
 gravity = 9.8
 spin = [-9, 9]
-size = [0.17]
+size = [0.12]
 size_jitter = 0.6
 at = "chest"
 
@@ -207,8 +160,8 @@ mesh = "sliver"
 blend = "alpha"
 solid = true
 facet = 0.9
-color = ["obsidian-8"]
-hot = "sand-8"
+color = ["obsidian-2"]
+hot = "obsidian-9"
 brightness = [1.1]
 alpha = [1, 1, 1, 0]
 burst = 24
@@ -220,7 +173,7 @@ speed = [1.6, 4.6]
 gravity = 9.8
 drag = 0.6
 spin = [-12, 12]
-size = [0.19]
+size = [0.12]
 size_jitter = 0.6
 at = "chest"
 
