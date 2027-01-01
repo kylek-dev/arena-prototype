@@ -248,7 +248,7 @@ it("tells apart auras that show something different", () => {
 
 it("redraws a lit icon only when it lights and when its tenth changes", () => {
   const icon = (remainingTicks: number, renewable = true) => ({
-    aura: aura({ remainingTicks, durationTicks: 360, caster: "Player" }),
+    aura: aura({ spell: "test_wither", remainingTicks, durationTicks: 360, caster: "Player" }),
     tickRate: 30,
     renewable,
   });

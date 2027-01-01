@@ -193,6 +193,38 @@ fn held(arena: &Arena, actor: usize, resource: Resource) -> u32 {
     arena.fighters[actor].resources.as_slice()[slot(resource)]
 }
 
+/// A delayed curse's share of damage dealt before (ADR 0231) moves over a
+/// bond like the rest, and no one's modifiers change it.
+#[test]
+fn a_bond_moves_a_delayed_curses_share_unchanged() {
+    let mut arena = fixture_match(2);
+    cast(&mut arena, 1, "test_knell", 2);
+    cast(&mut arena, 0, "test_kinbond", 2);
+    for (bearer, key, amount) in [
+        (2, "test_knell", 10_000),
+        (2, "mark_of_ruin", 0),
+        (0, "mark_of_ruin", 0),
+    ] {
+        arena.fighters[bearer].auras.apply(Aura {
+            spell: spell(key),
+            effect: 0,
+            caster: 1,
+            remaining_ticks: 1,
+            amount,
+        });
+    }
+    let events: Vec<_> = (0..3).flat_map(|_| arena.step(&[])).collect();
+    let percent = redirect_percent("test_kinbond");
+    let (own, share) = (percent_of(1_500, percent), percent_of(2_000, percent));
+    // 20% more of its own damage on each; the share as it was.
+    assert_eq!(dealt(&events, 1, 0), own * 6 / 5 + share);
+    assert_eq!(dealt(&events, 1, 2), (1_500 - own) * 6 / 5 + 2_000 - share);
+    assert_eq!(
+        moved(&events),
+        vec![(1, 2, 0, own + share, Transfer::Redirected)]
+    );
+}
+
 #[test]
 fn a_bond_moves_a_share_of_each_blow_to_its_caster_before_the_allys_reductions() {
     let mut arena = fixture_match(2);

@@ -54,5 +54,43 @@
     "amount": 4500,
     "caster": "Opponent1",
     "dispel": "Magic"
+  },
+  {
+    "spell": "test_temper",
+    "kind": "modifier",
+    "control": null,
+    "debuff": false,
+    "remainingTicks": 0,
+    "durationTicks": 37800,
+    "amount": 0,
+    "caster": "Opponent1",
+    "dispel": "None",
+    "untimed": true,
+    "level": 3
+  },
+  {
+    "spell": "test_gloam",
+    "kind": "modifier",
+    "control": null,
+    "debuff": false,
+    "remainingTicks": 500,
+    "durationTicks": 600,
+    "amount": 0,
+    "caster": "Opponent1",
+    "dispel": "None",
+    "level": 1,
+    "count": 2
+  },
+  {
+    "spell": "test_gloam",
+    "kind": "modifier",
+    "control": null,
+    "debuff": false,
+    "remainingTicks": 500,
+    "durationTicks": 600,
+    "amount": 0,
+    "caster": "Player",
+    "dispel": "None",
+    "count": 4
   }
 ]

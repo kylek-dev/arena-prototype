@@ -1271,7 +1271,8 @@ impl Arena {
                         );
                     }
                     // A mark's end (ADR 0231), on its last tick: its own
-                    // damage and its share of what its caster dealt.
+                    // damage and its share of what its caster dealt, which
+                    // already held the modifiers of its time.
                     Some(AuraEffect::Mark { amount, percent })
                         if aura.remaining_ticks == 0
                             && (amount > 0 || percent > 0)
@@ -1300,9 +1301,8 @@ impl Arena {
                                 spell: Some(aura.spell),
                                 extra: 0,
                                 categories,
-                                amount: (u64::from(amount) + share)
-                                    .min(u64::from(crate::data::MAX_AMOUNT))
-                                    as u32,
+                                amount,
+                                settled: share.min(u64::from(crate::data::MAX_AMOUNT)) as u32,
                                 source: Source::Periodic(aura.spell),
                                 roll: None,
                                 spare: None,
@@ -1544,6 +1544,7 @@ impl Arena {
                                 extra: 0,
                                 categories: swing,
                                 amount: damage,
+                                settled: 0,
                                 source: Source::AutoAttack,
                                 roll: Some(Roll::Swing(rolls)),
                                 spare: None,

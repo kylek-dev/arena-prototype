@@ -1477,7 +1477,9 @@ pub(super) fn validate_each(
 }
 
 /// Most levels a counter has, and most uses a level takes (ADR 0231).
-const MAX_LEVELS: u32 = 10;
+/// What an aura icon's corner shows (`MAX_AURA_LEVEL` in
+/// `web/src/domain/units/auras.ts`).
+const MAX_LEVELS: u32 = 9;
 const MAX_LEVEL_USES: u32 = 20;
 
 /// Checks a splash's reach, count and share.

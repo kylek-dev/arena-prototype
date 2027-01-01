@@ -58,7 +58,7 @@ afterEach(() => {
 it("shows the player's own effects on a plate and lights the last seconds", () => {
   const { container } = render(<Nameplates />);
   const show = (remainingTicks: number) =>
-    act(() => nameplateScene.set(scene([aura({ remainingTicks }), theirs])));
+    act(() => nameplateScene.set(scene([aura({ spell: "test_wither", remainingTicks }), theirs])));
   show(200);
   expect(lit(container)).toEqual([false]);
   show(89);
@@ -92,18 +92,21 @@ it("turns them off and on in the nameplate settings", () => {
   expect(icons(container)).toHaveLength(1);
 });
 
-it("lights only the player's own effects, and only on the target frame", () => {
-  const state = scene([aura(), theirs]);
+it("lights only the player's own effects, and only on the target and focus frames", () => {
+  const own = aura({ spell: "test_wither" });
+  const fear = aura({ spell: "dread", kind: "control", control: "fear" });
+  const state = scene([own, fear, { ...own, caster: "Team1" }]);
   const unit = state.roster![1];
   engine.set(state);
-  const frame = (role: "target" | "opponent") =>
+  const frame = (role: "target" | "focus" | "opponent") =>
     render(
       <Tooltip.Provider>
         <UnitAuras role={role} unit={unit} editing={false} />
       </Tooltip.Provider>,
     ).container;
-  expect(lit(frame("target"))).toEqual([true, false]);
-  expect(lit(frame("opponent"))).toEqual([false, false]);
+  for (const role of ["target", "focus"] as const)
+    expect(lit(frame(role)), role).toEqual([false, true, false]);
+  expect(lit(frame("opponent"))).toEqual([false, false, false]);
 });
 
 it("writes an aura's number in the corner and says it", () => {

@@ -464,6 +464,48 @@ fn a_blow_at_an_enemy_behind_it_strikes_it_until_it_breaks() {
     assert!(hit(&cast(&mut arena, 1, "test_strike", 0)));
 }
 
+/// A counter's level and what a stance makes of a held resource raise a
+/// blow on a wall as they raise one on a unit (ADR 0231), together.
+#[test]
+fn counters_and_held_resources_raise_a_blow_on_it() {
+    use crate::{auras::Aura, classes::Resource};
+    let slot = crate::spells::class_kit(Class::TestMelee)
+        .slot(Resource::Momentum)
+        .unwrap();
+    let blow = |level: u32, stance: bool, held: u32| {
+        let mut arena = fixture_match(1, &[(0, 10_000), (0, -8_000)]);
+        arena.fighters[1].facing = SOUTH;
+        stand(&mut arena, 0, (0, 2_000));
+        let mut put = |key: &str, amount: u32| {
+            arena.fighters[1].auras.apply(Aura {
+                spell: SpellId::named(key),
+                effect: 0,
+                caster: 1,
+                remaining_ticks: 600,
+                amount,
+            });
+        };
+        if level > 0 {
+            put("test_temper", level);
+        }
+        if stance {
+            put("test_coldeye", 0);
+        }
+        arena.fighters[1].resources.as_mut_slice()[slot] = held;
+        let events = cast(&mut arena, 1, "test_shard", 0);
+        match changes(&events)[..] {
+            [WallChange::Struck { by: 1, amount }, ..] => amount,
+            ref other => panic!("the wall takes it: {other:?}"),
+        }
+    };
+    let damage = spell_damage("test_shard");
+    assert_eq!(blow(0, false, 50), damage, "held without the stance");
+    assert_eq!(blow(3, false, 0), damage * 115 / 100, "the third level");
+    assert_eq!(blow(0, true, 50), damage * 115 / 100, "five whole tens");
+    assert_eq!(blow(0, true, 9), damage, "no whole ten");
+    assert_eq!(blow(3, true, 50), damage * 130 / 100, "they add up");
+}
+
 fn spell_damage(name: &str) -> u32 {
     SpellId::named(name)
         .spell()
