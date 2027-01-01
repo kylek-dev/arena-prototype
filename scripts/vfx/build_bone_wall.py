@@ -11,7 +11,8 @@ baked back on. Writes
 
 - `assets/vfx/bone-wall.glb`: for each segment (`a`, `b`) a mesh whole
   (`a-0`), cracked (`a-1`) and broken open (`a-2`), and the pieces it falls
-  into (`a-p00`...), all in the segment's own space: along x, up y, its foot
+  into (`a-p00`...), and two loose bones (`bone-long`, `bone-rib`) for its
+  joins and its top; the segments and pieces all in the segment's own space: along x, up y, its foot
   sunk a little under the floor;
 - `assets/vfx/bone-wall.json`: each segment's width, and its pieces' middles;
 - `assets/textures/scenery/bone-wall.jpg` and `bone-wall-normal.jpg`: the two
@@ -401,6 +402,62 @@ def damaged(obj, name, width, bites, rng):
     return other
 
 
+# A clean long bone of the first segment on the sheet, for loose ones: from
+# one knuckle to the other, and across (u, u, v, v).
+SHAFT = (228 / 2576, 356 / 2576, 1 - 289 / 1070, 1 - 264 / 1070)
+# Half width along a long bone, its knuckles at both ends, and along a rib.
+LONG = [(0.0, 0.055), (0.05, 0.085), (0.12, 0.06), (0.25, 0.036), (0.6, 0.033), (0.86, 0.052), (0.95, 0.078), (1.0, 0.05)]
+# The same long bone with fewer rows, for the many in a broken side.
+COARSE = [(0.0, 0.07), (0.1, 0.085), (0.28, 0.042), (0.72, 0.04), (0.92, 0.08), (1.0, 0.055)]
+RIB = [(0.0, 0.045), (0.06, 0.036), (0.3, 0.028), (0.6, 0.027), (0.85, 0.022), (1.0, 0.008)]
+
+
+def bone(bm, start, way, length, rng, curve=0.0, shape=LONG, around=6):
+    """Adds one loose bone from `start` along `way`."""
+    uv = bm.loops.layers.uv.active
+    way = way.normalized()
+    side = way.orthogonal().normalized()
+    other = way.cross(side)
+    turn, low = rng.random() * math.tau, rng.uniform(0.0, 0.1)
+    bend = side * math.cos(turn) + other * math.sin(turn)
+    rows = []
+    for t, girth in shape:
+        middle = start + way * (length * t) + bend * (curve * length * 4 * t * (1 - t))
+        rough = [girth * length * rng.uniform(0.86, 1.14) for _ in range(around)]
+        rows.append([bm.verts.new(middle + side * (math.cos(math.tau * i / around) * rough[i])
+                                  + other * (math.sin(math.tau * i / around) * rough[i] * 0.85)) for i in range(around)])
+    u0, u1, v0, v1 = SHAFT
+
+    def face(corners):
+        made = bm.faces.new([vert for vert, _, _ in corners])
+        made.smooth = True
+        for loop, (_, t, i) in zip(made.loops, corners):
+            across = low + (0.9 - low) * (1 - abs(2 * i / around - 1))
+            loop[uv].uv = (u0 + (u1 - u0) * t, v0 + (v1 - v0) * across)
+
+    for k in range(len(rows) - 1):
+        t, n = shape[k][0], shape[k + 1][0]
+        for i in range(around):
+            j = (i + 1) % around
+            face([(rows[k][i], t, i), (rows[k][j], t, i + 1), (rows[k + 1][j], n, i + 1), (rows[k + 1][i], n, i)])
+    face([(rows[0][i], 0.02, i) for i in reversed(range(around))])
+    face([(rows[-1][i], 0.98, i) for i in range(around)])
+
+
+def loose(name, rng, **shape):
+    """A bone by itself, a metre long about its middle, along x."""
+    bm = bmesh.new()
+    bm.loops.layers.uv.new("UVMap")
+    bone(bm, Vector((-0.5, 0, 0)), Vector((1, 0, 0)), 1.0, rng, **shape)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    made = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(made)
+    return made
+
+
 def cut(bm, point, normal, rng):
     """What lies before the plane, closed with a face of earth."""
     half = bm.copy()
@@ -447,6 +504,26 @@ def cut(bm, point, normal, rng):
     return half
 
 
+def strewn(bm, sides, rng):
+    """Bones broken off in each broken side of a piece, so none is flat."""
+    for point, normal in sides:
+        across = normal.orthogonal().normalized()
+        other = normal.cross(across)
+        near = [v.co - point for v in bm.verts if abs((v.co - point).dot(normal)) < 0.03]
+        if len(near) < 3:
+            continue
+        spans = [(min(d.dot(way) for d in near), max(d.dot(way) for d in near)) for way in (across, other)]
+        for n in range(4):
+            share = ((n % 2 + rng.uniform(0.25, 0.75)) / 2, (n // 2 + rng.uniform(0.25, 0.75)) / 2)
+            at = point + sum((way * (low + (high - low) * part)
+                              for way, (low, high), part in zip((across, other), spans, share)), Vector())
+            way = (across * rng.uniform(-1, 1) + other * rng.uniform(-1, 1)).normalized()
+            way = (way + normal * rng.uniform(-0.1, 0.45)).normalized()
+            length = rng.uniform(0.38, 0.62)
+            bone(bm, at + normal * rng.uniform(0.02, 0.07) - way * length * 0.5, way, length, rng,
+                 curve=rng.choice((0.0, 0.0, 0.15)), shape=COARSE, around=4)
+
+
 def pieces(obj, letter, width, rng):
     """The segment in a dozen: three stacks, each broken four times across."""
     whole = bmesh.new()
@@ -457,23 +534,25 @@ def pieces(obj, letter, width, rng):
         way = Vector(axis) + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.25, 0.25), rng.uniform(-0.3, 0.3)))
         return way.normalized()
 
-    stacks, rest = [], whole
+    # Each with the planes it was broken along.
+    stacks, rest, sides = [], whole, []
     for share in (-1 / 6, 1 / 6):
         at, way = Vector((width * share + rng.uniform(-0.1, 0.1), 0, 1.5)), tilted((1, 0, 0))
-        stacks.append(cut(rest, at, way, rng))
-        rest = cut(rest, at, -way, rng)
-    stacks.append(rest)
-    for stack in stacks:
+        stacks.append((cut(rest, at, way, rng), [*sides, (at, way)]))
+        rest, sides = cut(rest, at, -way, rng), [(at, -way)]
+    stacks.append((rest, sides))
+    for stack, sides in stacks:
+        below = []
         for up in (0.75, 1.45, 2.2):
             at, way = Vector((0, 0, up + rng.uniform(-0.18, 0.18))), tilted((0, 0, 1))
-            lower = cut(stack, at, way, rng)
-            stack = cut(stack, at, -way, rng)
-            made.append(lower)
-        made.append(stack)
+            made.append((cut(stack, at, way, rng), [*sides, *below, (at, way)]))
+            stack, below = cut(stack, at, -way, rng), [(at, -way)]
+        made.append((stack, [*sides, *below]))
     out = []
-    for bm in made:
+    for bm, sides in made:
         if len(bm.faces) < 12:
             continue
+        strewn(bm, sides, rng)
         name = f"{letter}-p{len(out):02d}"
         mesh = bpy.data.meshes.new(name)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
@@ -521,6 +600,8 @@ def main():
         broken, middles = pieces(whole, letter, width, rng)
         built += broken
         data["segments"].append({"width": round(width, 3), "pieces": middles})
+    rng = random.Random(44)
+    built += [loose("bone-long", rng), loose("bone-rib", rng, curve=0.22, shape=RIB)]
     write_textures(bakes)
     DATA.write_text(json.dumps(data, indent=1) + "\n")
     for obj in bpy.context.scene.objects:
