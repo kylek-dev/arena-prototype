@@ -64,8 +64,7 @@ function Arrival() {
         alt=""
         draggable={false}
       />
-      <div className="loading-panel">
-        <span className="loading-brand">Arena Prototype</span>
+      <div className="hub-arrival-bar">
         <h1>Entering the hub</h1>
         <ProgressBar
           progress={cold ? arrivalProgress(download, scene) : hubProgress(scene)}
