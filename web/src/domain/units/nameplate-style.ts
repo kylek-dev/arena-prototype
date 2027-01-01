@@ -18,6 +18,8 @@ export type NameplateStyle = {
   enlargeTarget: boolean;
   /** Other plates fade while there is a target. */
   fadeOthers: boolean;
+  /** The player's own buffs and debuffs show over each plate. */
+  ownAuras: boolean;
 };
 export const NAMEPLATE_SCALE = { min: 0.6, max: 1.6, step: 0.05 } as const;
 export const DEFAULT_NAMEPLATE_STYLE: NameplateStyle = {
@@ -28,6 +30,7 @@ export const DEFAULT_NAMEPLATE_STYLE: NameplateStyle = {
   target: "orbit",
   enlargeTarget: false,
   fadeOthers: false,
+  ownAuras: true,
 };
 /** Each colour choice's bar and spark, from the closed palette. */
 export const PLATE_COLORS: Record<

@@ -75,6 +75,7 @@ describe("nameplate stacking", () => {
       target: "orbit",
       enlargeTarget: false,
       fadeOthers: false,
+      ownAuras: true,
     });
     const { nameplateStyle: _, ...old } = defaultConfig();
     // A profile from before the setting overlaps, as it did (ADR 0202).
@@ -93,6 +94,7 @@ describe("nameplate stacking", () => {
           target: "glow",
           enlargeTarget: true,
           fadeOthers: "yes",
+          ownAuras: false,
         },
       }).nameplateStyle,
     ).toEqual({
@@ -103,6 +105,7 @@ describe("nameplate stacking", () => {
       target: "glow",
       enlargeTarget: true,
       fadeOthers: false,
+      ownAuras: false,
     });
   });
 });

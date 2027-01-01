@@ -6,6 +6,7 @@
 import type { Snapshot } from "../src/bridge/snapshot";
 import type { Config } from "../src/domain/preferences/schema";
 import type { LinkState } from "../src/domain/network";
+import { iconImage, SPELLS as LOOKS } from "../src/domain/abilities/catalog";
 import { SPELLS, UNITS } from "../src/generated/spells.js";
 import { browserAccount } from "../src/runtime/account";
 import { accountService } from "../src/state/account";
@@ -64,6 +65,39 @@ const SLOTS: Record<string, unknown>[] = [
   { cooldown: 0.6, maxCooldown: 1.5 },
 ];
 
+/** The player's own effects at every point of their time, a spell with
+ * stages among them, and another player's that no nameplate shows. */
+const own = (spell: string, kind: string, left: number, lasts: number, more: object = {}) => ({
+  spell,
+  kind,
+  control: null,
+  debuff: kind !== "healOverTime" && kind !== "shield",
+  remainingTicks: Math.round(left * 30) - 1,
+  durationTicks: lasts * 30,
+  caster: "Player",
+  dispel: null,
+  ...more,
+});
+const OWN_EFFECTS: Record<string, object[]> = {
+  Opponent1: [
+    own("hobble", "movement", 7, 8),
+    own("slagburn", "damageOverTime", 9, 12),
+    own("slagburn", "modifier", 9, 12),
+    own("hollow_rend", "damageOverTime", 2.4, 12),
+    own("clout", "control", 2.1, 4, { control: "stun" }),
+    own("blight", "damageOverTime", 5, 18, { caster: "Team1" }),
+  ],
+  Opponent2: [
+    own("soulwither", "damageOverTime", 2.8, 12),
+    own("wasting_ague", "damageOverTime", 11, 12, { level: 2, count: 4 }),
+  ],
+  Team1: [
+    own("vital_offering", "healOverTime", 1.6, 10),
+    own("breakwater_veil", "shield", 6, 10, { amount: 2400 }),
+  ],
+  Team2: [own("vital_offering", "healOverTime", 8, 10)],
+};
+
 const companion = UNITS.find((row) => row.regrowMs !== undefined);
 
 /** The match with what `show` asks of the snapshot. */
@@ -89,6 +123,17 @@ export function scene(show: ReadonlySet<string>, raw: object, config: Config, cl
           },
         ];
       }),
+    );
+  }
+  if (show.has("plates")) {
+    next.roster = next.roster.map((unit) => ({
+      ...unit,
+      ...(OWN_EFFECTS[unit.tag] ? { auras: OWN_EFFECTS[unit.tag] } : {}),
+    }));
+    next.target = { ...(next.target as object), auras: OWN_EFFECTS.Opponent1 };
+    // No spell has stages yet: one borrows three pictures.
+    LOOKS.wasting_ague.levelIcons = ["wasting-ague", "plague-bell", "carrion-bloom"].map((name) =>
+      iconImage(name),
     );
   }
   if (show.has("warning")) next.tick = 36_000 - 40 * 30;
