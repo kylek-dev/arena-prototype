@@ -448,7 +448,7 @@ effects = [{ type = "Shield", amount = 6_000, duration_ms = 12_000 }]
 id = "ossuary"
 name = "Ossuary"
 icon_id = "ossuary"
-vfx_id = "clutching-dead"
+vfx_id = "ossuary"
 tooltip = "Raises a wall of bone, 8 m wide, that nobody can walk or see through. It takes 0.5 seconds to rise, stands for 5 seconds and breaks after 6,000 damage. Turn it with the mouse wheel while aiming."
 target_type = "Ground"
 resource = "None"

@@ -10,6 +10,7 @@ mod appearance;
 mod arena_scene;
 mod audio;
 mod bond_tether;
+mod bone_wall;
 pub mod builder;
 mod camera;
 mod camera_shake;

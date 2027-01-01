@@ -135,6 +135,8 @@ pub(crate) fn build(
             crate::weapon_glow::shed(&mut fx, registry, wake, (dt, now), feet);
         }
     }
+    vfx.walls.follow(&practice.arena, dt);
+    vfx.walls.play(registry, &view, &mut fx, dt);
     for &tongue in &vfx.tongues {
         fx.tongue(tongue);
     }

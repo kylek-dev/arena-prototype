@@ -1,7 +1,7 @@
 //! Walls that rise in a fight (ADR 0232), drawn plainly: a dark bone-grey
 //! slab the size of the box the rules stop bodies at, coming up out of the
-//! floor while it rises and sinking back as it crumbles. A stand-in until
-//! the spell has its own look. While a spell that raises one is aimed, its
+//! floor while it rises and sinking back as it crumbles. It is for a spell
+//! whose look has no wall of its own; Ossuary's is drawn by `bone_wall`. While a spell that raises one is aimed, its
 //! outline lies on the floor where it would stand, as trimmed by what it
 //! meets; where it does not fit there is none, and the reticle is ember.
 //! Presentation only: the walls are the server's state.
@@ -48,10 +48,17 @@ fn slab(barrier: &Barrier, height: u32, out: f32) -> Slab {
     }
 }
 
-/// Every wall of `arena`, rising, standing or crumbling.
+/// The whole of `owner`'s `wall`.
+pub(crate) fn slab_of(owner: usize, wall: &walls::Wall) -> Slab {
+    slab(&wall.barrier(owner), wall.rule().height, 1.0)
+}
+
+/// Every wall of `arena` without a look of its own, rising, standing or
+/// crumbling.
 pub(crate) fn slabs(arena: &Arena) -> Vec<Slab> {
     let now = arena.tick();
     walls::all(arena.fighters())
+        .filter(|(_, wall)| !crate::bone_wall::is_bone(wall.spell))
         .map(|(owner, wall)| {
             let rule = wall.rule();
             let share = |left: u64, of: u32| (left as f32 / of.max(1) as f32).clamp(0.0, 1.0);

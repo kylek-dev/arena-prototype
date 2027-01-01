@@ -310,6 +310,8 @@ pub(crate) struct Effects {
     pub(crate) rifts: crate::anchor_markers::Rifts,
     /// The openings and endings of the lasting looks (ADR 0132).
     pub(crate) edges: edges::Edges,
+    /// The raised walls with a look of their own ([`super::walls`]).
+    pub(crate) walls: super::walls::Walls,
     /// What was drawn since the sounds last listened (ADR 0135).
     pub(crate) moments: Vec<crate::audio::Moment>,
     /// The skins on the bodies now (ADR 0171).
@@ -469,6 +471,7 @@ impl Effects {
             fx: Fx::new(limits.particles, limits.fx_sprites, limits.fx_meshes),
             rifts: Default::default(),
             edges: edges::Edges::new(limits.impacts),
+            walls: super::walls::Walls::default(),
             skins: Vec::new(),
             tongues: Vec::new(),
             moments: Vec::new(),

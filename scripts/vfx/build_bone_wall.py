@@ -458,6 +458,39 @@ def loose(name, rng, **shape):
     return made
 
 
+def heap(name, rng):
+    """A metre of earth broken up along the foot: along x, its back at z 0
+    in the wall, its torn front lying out on the floor."""
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new("UVMap")
+    u0, along, up = earthen(rng, 1.3)
+    rows, steps = [], 15
+    for i in range(steps + 1):
+        x = i / steps
+        ends = min(1.0, 4.0 * min(x, 1 - x) + 0.25)
+        out, high = rng.uniform(0.07, 0.24) * ends, rng.uniform(0.06, 0.22) * ends
+        jog = rng.uniform(-0.02, 0.02)
+        rows.append([bm.verts.new((x * 1.24 - 0.62 + jog * k, -y, z)) for k, (y, z) in enumerate((
+            (-0.06, high), (out * 0.35, high * rng.uniform(0.7, 1.0)), (out * 0.75, high * rng.uniform(0.2, 0.6)), (out, -0.03)))])
+    for i in range(steps):
+        for k in range(3):
+            face = bm.faces.new((rows[i][k], rows[i][k + 1], rows[i + 1][k + 1], rows[i + 1][k]))
+            for loop in face.loops:
+                x, y, z = loop.vert.co
+                loop[uv].uv = (u0 + (x + 0.62) * along, min((0.3 + y) * up, EARTH * 0.98))
+    bm.normal_update()
+    if sum(face.normal.z for face in bm.faces) < 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    # Broken clods, each face its own.
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    made = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(made)
+    return made
+
+
 def cut(bm, point, normal, rng):
     """What lies before the plane, closed with a face of earth."""
     half = bm.copy()
@@ -601,7 +634,8 @@ def main():
         built += broken
         data["segments"].append({"width": round(width, 3), "pieces": middles})
     rng = random.Random(44)
-    built += [loose("bone-long", rng), loose("bone-rib", rng, curve=0.22, shape=RIB)]
+    built += [loose("bone-long", rng), loose("bone-rib", rng, curve=0.22, shape=RIB),
+              heap("earth", rng)]
     write_textures(bakes)
     DATA.write_text(json.dumps(data, indent=1) + "\n")
     for obj in bpy.context.scene.objects:

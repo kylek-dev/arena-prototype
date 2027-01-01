@@ -472,6 +472,7 @@ pub(crate) struct Company<'w, 's> {
     kits: Option<Res<'w, crate::character::KitCache>>,
     instances: Query<'w, 's, &'static crate::appearance::KitInstance>,
     effects: Option<Res<'w, crate::spell_vfx::fx::Layers>>,
+    wall: Option<Res<'w, crate::bone_wall::BoneWall>>,
 }
 
 impl Company<'_, '_> {
@@ -487,9 +488,10 @@ impl Company<'_, '_> {
         session.is_some_and(|session| !session.is_hub())
     }
 
-    /// Bodies and layers of the effects that are in, of all. Before a match
+    /// Bodies, layers of the effects and parts of the wall of bone that are
+    /// in, of all. Before a match
     /// has told who fights in it, one more that is not.
-    fn progress(&self) -> (usize, usize) {
+    fn progress(&self, server: &AssetServer) -> (usize, usize) {
         let session = self.net.as_ref().and_then(|net| net.session.as_ref());
         let unknown = session.is_some_and(|session| !session.stands());
         let (dressed, people) = match (&self.practice, &self.desired) {
@@ -506,7 +508,11 @@ impl Company<'_, '_> {
             }
             _ => (0, 0),
         };
-        (dressed + made, people + layers + usize::from(unknown))
+        let (walls, of_walls) = (self.wall.as_ref()).map_or((0, 0), |wall| wall.progress(server));
+        (
+            dressed + made + walls,
+            people + layers + of_walls + usize::from(unknown),
+        )
     }
 }
 
@@ -543,7 +549,7 @@ pub(crate) fn update(
     let (textures_loaded, textures_total) = textures.progress();
     let (props_loaded, props_total) = props.progress(&server);
     let (models_loaded, models_total) = scene_models.progress(&server);
-    let (company_loaded, company_total) = company.progress();
+    let (company_loaded, company_total) = company.progress(&server);
     let in_match = company.in_match();
     state.note_company(
         in_match.then_some((company_loaded, company_total)),

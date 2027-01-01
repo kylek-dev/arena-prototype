@@ -834,9 +834,9 @@ at = "chest"
 # The toll.
 [emitters.kn-flash]
 kind = "light"
-size = [7.5]
+size = [6.5]
 color = ["sand-7"]
-brightness = [2.4, 0.6, 0]
+brightness = [1.6, 0.4, 0]
 life = [0.3, 0.3]
 offset = [0, 0.3, 0.9]
 
@@ -1333,3 +1333,326 @@ brightness = [0.8, 0.2, 0]
 life = [0.25, 0.25]
 offset = [0, 0.2, -0.9]
 delay_ms = 190
+# Ossuary: the floor breaks open along a line and a packed wall of bone is
+# driven up through it (drawn by `bone_wall`; here only what it throws). Each
+# time it shows more damage chips and dust leave it, and at its end it comes
+# down in splinters and dust. No light, no circle: it says "no way through".
+[fx.ossuary]
+role = "utility"
+tint = { core = "obsidian-12", glow = "teal-2", accent = "sand-7" }
+clip = "cast"
+cast = { flash = ["os-fist", "os-fist-dust"], flash_ms = 420, shake = 0.12 }
+wall_rise = { emit = ["os-crack", "os-clods", "os-clods-late", "os-chips", "os-roll", "os-dust"], duration_ms = 900 }
+wall_hurt = { emit = ["os-hurt-chips", "os-hurt-crumbs", "os-hurt-dust"], duration_ms = 500 }
+wall_fall = { emit = ["os-fall-chips", "os-fall-crumbs", "os-fall-dust", "os-fall-roll"], duration_ms = 500 }
+
+[emitters.os-fist]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "obsidian-11"
+brightness = [1.0]
+alpha = [1, 1, 0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.15, 0.12]
+size_jitter = 0.55
+burst = 9
+shape = "sphere"
+radius = 0.08
+direction = "down"
+cone = 50.0
+life = [0.3, 0.55]
+speed = [0.3, 1.2]
+at = "hand"
+
+[emitters.os-fist-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["obsidian-8"]
+hot = "obsidian-11"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.9, 0.65, 0]
+drag = 3.0
+size = [0.18, 0.4]
+size_jitter = 0.3
+burst = 5
+shape = "sphere"
+radius = 0.08
+direction = "down"
+cone = 60.0
+life = [0.4, 0.6]
+speed = [0.2, 0.8]
+at = "hand"
+
+[emitters.os-crack]
+kind = "sprite"
+sprite = "cleft"
+blend = "alpha"
+align = "path"
+color = ["obsidian-1"]
+hot = "obsidian-6"
+brightness = [1.0]
+alpha = [1, 1, 0]
+size = [2.4]
+life = [0.9, 0.9]
+
+[emitters.os-clods]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "sand-3"
+brightness = [1.0]
+alpha = [1, 1, 0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.34, 0.26]
+size_jitter = 0.55
+burst = 110
+shape = "line"
+radius = 0.2
+direction = "up"
+cone = 42.0
+life = [0.35, 0.75]
+speed = [2.4, 6.4]
+
+[emitters.os-clods-late]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "sand-3"
+brightness = [1.0]
+alpha = [1, 1, 0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.28, 0.22]
+size_jitter = 0.55
+burst = 70
+shape = "line"
+radius = 0.3
+direction = "up"
+cone = 60.0
+life = [0.35, 0.7]
+speed = [1.2, 3.8]
+delay_ms = 160
+
+[emitters.os-chips]
+kind = "particles"
+sprite = "verdict"
+mesh = "splinter"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["sand-4"]
+hot = "sand-6"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+gravity = 12.0
+drag = 0.6
+spin = [-9, 9]
+size = [0.5]
+size_jitter = 0.6
+burst = 30
+shape = "line"
+radius = 0.2
+direction = "up"
+cone = 40.0
+life = [0.4, 0.8]
+speed = [2.5, 6.5]
+delay_ms = 60
+
+[emitters.os-roll]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["sand-2"]
+hot = "sand-4"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [1, 0.75, 0]
+burst = 110
+shape = "line"
+radius = 0.35
+direction = "out"
+life = [0.5, 0.9]
+speed = [0.8, 2.4]
+drag = 3.0
+size = [0.45, 0.6]
+size_jitter = 0.3
+
+[emitters.os-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["sand-2"]
+hot = "sand-4"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.9, 0.65, 0]
+drag = 3.0
+size = [0.4, 0.6]
+size_jitter = 0.3
+burst = 0
+rate = 320
+emit_ms = 380
+shape = "line"
+radius = 0.3
+direction = "up"
+cone = 60.0
+life = [0.4, 0.7]
+speed = [1.0, 3.4]
+
+[emitters.os-hurt-chips]
+kind = "particles"
+sprite = "verdict"
+mesh = "splinter"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["sand-4"]
+hot = "sand-6"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+gravity = 12.0
+drag = 0.6
+spin = [-12, 12]
+size = [0.55]
+size_jitter = 0.6
+burst = 14
+shape = "line"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.7]
+speed = [1.5, 5.0]
+
+[emitters.os-hurt-crumbs]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "sand-3"
+brightness = [1.0]
+alpha = [1, 1, 0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.26, 0.2]
+size_jitter = 0.55
+burst = 26
+shape = "line"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.7]
+speed = [0.8, 3.0]
+
+[emitters.os-hurt-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["sand-2"]
+hot = "sand-4"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.9, 0.65, 0]
+drag = 3.0
+size = [0.5, 0.6]
+size_jitter = 0.3
+burst = 40
+shape = "line"
+radius = 0.3
+direction = "out"
+life = [0.3, 0.6]
+speed = [0.5, 2.0]
+
+[emitters.os-fall-chips]
+kind = "particles"
+sprite = "verdict"
+mesh = "splinter"
+blend = "alpha"
+solid = true
+facet = 0.9
+color = ["sand-4"]
+hot = "sand-6"
+brightness = [0.8]
+alpha = [1, 1, 1, 0]
+gravity = 12.0
+drag = 0.6
+spin = [-12, 12]
+size = [0.55]
+size_jitter = 0.6
+burst = 34
+shape = "line"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.85]
+speed = [1.0, 6.0]
+
+[emitters.os-fall-crumbs]
+kind = "particles"
+sprite = "stones"
+blend = "alpha"
+color = ["obsidian-3"]
+hot = "sand-3"
+brightness = [1.0]
+alpha = [1, 1, 0]
+gravity = 9.8
+spin = [-5, 5]
+size = [0.3, 0.24]
+size_jitter = 0.55
+burst = 46
+shape = "line"
+radius = 0.3
+direction = "out"
+life = [0.4, 0.8]
+speed = [0.8, 4.0]
+
+[emitters.os-fall-dust]
+kind = "particles"
+sprite = "smoke-puff"
+blend = "alpha"
+color = ["sand-2"]
+hot = "sand-4"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [0.8, 0.55, 0]
+drag = 3.0
+size = [0.6, 0.6]
+size_jitter = 0.3
+burst = 110
+shape = "line"
+radius = 0.4
+direction = "out"
+life = [0.45, 1.0]
+speed = [0.3, 1.8]
+
+[emitters.os-fall-roll]
+kind = "particles"
+sprite = "dust-roll"
+blend = "alpha"
+color = ["sand-2"]
+hot = "sand-4"
+wash = 0.6
+brightness = [1.0]
+dissolve = [0, 0.2, 0.8]
+alpha = [1, 0.75, 0]
+drag = 3.0
+size = [0.6, 0.6]
+size_jitter = 0.3
+burst = 60
+shape = "line"
+radius = 0.4
+direction = "down"
+cone = 70.0
+life = [0.45, 0.9]
+speed = [0.6, 2.4]
+delay_ms = 180
+

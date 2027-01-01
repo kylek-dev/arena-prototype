@@ -9,7 +9,7 @@ use arena_sim::data::{CombatData, PassiveEffectData};
 use arena_sim::spells::{SpellCondition, SpellEffect, SpellId, SpellTarget, SpellType};
 use bevy::prelude::*;
 
-use crate::vfx_lab::{Entry, Staging, fight, horde};
+use crate::vfx_lab::{Entry, Staging, fight, horde, walls};
 use crate::{Orbit, Practice};
 
 /// Seconds after its seating that a loop whose cast raised a mirror sends
@@ -539,6 +539,11 @@ pub(super) fn cast(practice: &mut Practice, entry: &Entry, staging: Staging) {
     match entry.spell.definition().target {
         SpellTarget::Ground => {
             let enemy = practice.arena.fighters()[1].position;
+            if arena_sim::walls::rule_of(entry.spell).is_some() {
+                let (point, turn) = walls::aimed(enemy, staging);
+                practice.cast_at = Some((entry.spell, point, turn));
+                return;
+            }
             // An anchor beside the enemy, not inside it.
             let aside = if opens(entry.spell).is_some() {
                 BESIDE_MM
@@ -576,11 +581,14 @@ fn foe_casts(practice: &mut Practice, spell: SpellId, staging: Staging) {
         target: Some(target),
     };
     let action = match spell.definition().target {
-        SpellTarget::Ground => CastAction::CastAt {
-            spell,
-            point: practice.arena.fighters()[struck].position,
-            turn: 0,
-        },
+        SpellTarget::Ground => {
+            let at = practice.arena.fighters()[struck].position;
+            let (point, turn) = match arena_sim::walls::rule_of(spell) {
+                Some(_) => walls::aimed(at, staging),
+                None => (at, 0),
+            };
+            CastAction::CastAt { spell, point, turn }
+        }
         SpellTarget::FriendlyNotSelf => cast(3),
         SpellTarget::Friendly | SpellTarget::SelfTarget | SpellTarget::NoTarget => cast(caster),
         _ => cast(struck),

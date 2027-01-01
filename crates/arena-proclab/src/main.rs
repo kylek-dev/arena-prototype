@@ -208,6 +208,12 @@ impl Options {
                 "--female-struck" => options.staging.female_struck = true,
                 "--ally" => options.staging.ally = true,
                 "--plain" => options.staging.plain = true,
+                "--wall-turn" => options.staging.wall.turn = number(&flag, &value()),
+                "--wall-length" => {
+                    options.staging.wall.length_mm =
+                        Some((number(&flag, &value()).clamp(3.0, 8.0) * 1000.0) as u32);
+                }
+                "--walls" => options.staging.wall.two = true,
                 "--hits" => options.staging.hits = true,
                 "--fps" => film.fps = number(&flag, &value()).clamp(1.0, 240.0),
                 "--from" => film.from = number(&flag, &value()),
@@ -224,6 +230,9 @@ impl Options {
                         "impact" => View::Impact,
                         "around" => View::Around,
                         "orbit" => View::Orbit,
+                        "wall" => View::Wall,
+                        "wall-end" => View::WallEnd,
+                        "wall-behind" => View::WallBehind,
                         "orbit-caster" => View::OrbitCaster,
                         "orbit-ally" => View::OrbitAlly,
                         "front" => View::Front,
@@ -233,7 +242,7 @@ impl Options {
                         "blade" => View::Blade,
                         "across" => View::Across,
                         other => usage(&format!(
-                            "--camera game|close|impact|around|orbit|orbit-caster|orbit-ally|front|side|back|face|blade|across, not `{other}`"
+                            "--camera game|close|impact|around|orbit|orbit-caster|orbit-ally|front|side|back|face|blade|across|wall|wall-end|wall-behind, not `{other}`"
                         )),
                     }
                 }
