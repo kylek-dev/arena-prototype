@@ -28,8 +28,8 @@ numbers and wording change only with them.
 - **Bots:** [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml).
 - **Looks:** Wall of Flesh, Soul Spike and Unleash the Starved with its Ghoul
   are accepted (the user, 2027-01-01). Coldstare and Boneplate show nothing on
-  the body, only an icon over the head at the swap. Sealed Phylactery's look
-  was refused and waits for a new idea. The other new spells
+  the body, only an emblem over the head at the swap; the emblems and Sealed
+  Phylactery's candles wait for the user's look. The other new spells
   borrow the nearest older one of the class until theirs are made.
 - **Sounds and icons:** the kept spells have their own; the new ones borrow.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
@@ -77,9 +77,10 @@ that are gone, as the record of looks to reuse.
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
 | Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
 | Soul Spike | a thin black spike | soul matter, soot, a pale thread | long as an arm | thrown at once; goes in and is gone; soot leaves the back |
-| Coldstare, Boneplate | nothing on the body | none | over the head | the icon of the stance taken, for 1.5 s |
+| Coldstare taken | a narrowed eye over the head | black iron, cold pale light in the slit, smoke | about 70 cm, over the head | the arm goes up; it snaps in, hangs, rises a little, breaks to ash: 1.3 s; nothing stays on the body |
+| Boneplate taken | a cracked grave slab over the head | worn stone, riveted iron, tallow light behind | about 70 cm, over the head | the same |
 | Wall of Flesh | dead flesh grown over the body | pallid flesh, rags | all but the head | scraps slap on; it grows out from the chest; drops off in lumps |
-| Sealed Phylactery | a body sealed in black wax | wax, tallow light, smoke | all but the head and legs | runs out from the breast; light burns in its cracks; cracks and falls off |
+| Sealed Phylactery | grave candles burning down on both shoulders | tallow, small live flames, thin smoke | three a side, up to 27 cm | stuck on in run wax; how tall they are is the time left; they gutter, smoke and crumble, also when it ends early |
 | Ossuary Mantle | bone armor standing off the body | bone | trunk and shoulders | servants fall to soot; bones fly in; they drop off |
 | Stitch the Vessel | strips winding on | linen, thread | the trunk | six strips, one after another, crossing; pulled shut; a seam fades |
 | Ashen Flight | a body of ash | ash | the 14 m way | falls to a heap; ash tears off head, breast and legs along the way; is a body again |

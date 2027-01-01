@@ -3,10 +3,10 @@
 2027-01-01: **pending human review.** The Ghoul of Unleash the Starved is back, and the big bones are gone, both asked for by the user after playing the redesigned kit. Seen by agents in films of the native renderer on the male body in the starting outfit, not in a browser.
 
 - **The Ghoul:** it climbs out beside the target, keeps up with it and claws at each bite. Can you see it from where you play? Does it get in the way of seeing its victim?
-- **Which stance is on?** Nothing on the body: its icon at the top right, and over the head for a moment at each swap, on enemies too. Dust and cold air were tried and refused (the user, 2027-01-01). Big enough to catch in a fight?
+- **Which stance was taken?** Nothing on the body. At each swap an emblem stands over the head for 1.3 s, on enemies too: a narrowed iron eye for Coldstare, a cracked grave slab for Boneplate. Told apart at once in a fight? It stands square to the body, so from the side it is thin. Does the name plate get in its way?
 - **Wall of Flesh:** dead flesh over all that is worn, rags as it falls off. Does it read as a shield?
 - **Soul Spike and Requiem Spike:** thin, black and at once; a nail after a long cast. Is the nail small enough now?
-- **Sealed Phylactery:** black wax with light in its cracks. Too dark?
+- **Sealed Phylactery:** three tallow candles on each shoulder, burning down over its 10 s (the black wax was refused). Can you read the time left from them? Long hair hides the inner ones from behind. Right on every starting outfit?
 
 2027-01-01: **pending human review.** The redesigned kit ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md), scenario 170), not yet seen in a browser by anyone.
 
