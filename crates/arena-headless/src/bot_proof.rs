@@ -34,7 +34,9 @@ pub const PROOF_SEEDS: [u64; 5] = [1, 2, 3, 4, 50];
 /// melee diver with slows and a cleansable wound, so every answer in its
 /// kit has something to answer. The Necromancer's is the
 /// Sunwarden: melee to peel, slow and fear, and Magic shields and buffs for
-/// Rend the Ward to take (the Gladiator has none it may purge). The
+/// Rend the Ward to take (the Gladiator has none it may purge), with the
+/// default class beside it, whose casts Hush of the Grave stops (the
+/// Sunwarden's spells are all instant since ADR 0231). The
 /// PlagueDoctor's is the Necromancer: casts for Throat Needle and Choke
 /// Spores, Magic shields and buffs (Ossuary Mantle, Gravetide, Funeral
 /// March) for Lye Wash, Magic roots and Curse slows for Purging Salts and
@@ -63,7 +65,7 @@ pub const PROOFS: [(Class, &[Class]); 9] = [
         &[Class::Nightblade, Class::Gladiator, Class::DEFAULT],
     ),
     (Class::Sunwarden, &[Class::Nightblade]),
-    (Class::Necromancer, &[Class::Sunwarden]),
+    (Class::Necromancer, &[Class::Sunwarden, Class::DEFAULT]),
     (Class::PlagueDoctor, &[Class::Necromancer]),
     (Class::Riftcaller, &[Class::Sunwarden, Class::DEFAULT]),
     (Class::Wildkeeper, &[Class::Necromancer]),

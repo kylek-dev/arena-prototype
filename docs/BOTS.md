@@ -186,7 +186,7 @@ fail without one).
 | `EnemyUnitWithin` | `within_mm` | An enemy summon or companion stands within. |
 | `SummonsAtLeast` | `unit`, `count` (1 to the unit's cap with every raise) | The bot has at least that many living summons of `unit`, a unit of its own class's `[[units]]` ("at least two Ghouls"). |
 | `TargetPurgeable` | | The target bears a buff the rule's own purge takes, by that ability's types and tiers (Rend the Ward's shield or Magic buff); the rule's ability must purge. |
-| `TargetAuraEnding` | `ability`, `within_ms` | The target bears the bot's own aura of it and the longest has at most this left: time to renew it ([ADR 0231](decisions/0231-rules-for-the-class-redesign.md)). |
+| `TargetAuraEnding` | `ability`, `within_ms` | The target bears the bot's own aura of it and the longest has at most this left: time to renew it ([ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md)). |
 | `TargetNotImmune` | | None of what the rule's ability does to its target is refused by the target's immunities, read from that ability's data: its damage (all damage, or one of its categories), the debuffs it leaves (crowd control, roots and slows, every harmful effect) and its knockbacks, pulls and teleports. Keeps a slow-keeping rule (`TargetLacksAura` of its own slow) from firing into an immunity to slows every global cooldown. The rule's ability must deal damage, leave a debuff or move its target. |
 | `SummonNearTarget` | `unit`, `within_mm` | One of the bot's living `unit`s stands within that distance of the rule's target, centre to centre (Clutching Dead's Ghoul beside the target). |
 | `AnchorsAtLeast` / `AnchorsBelow` | `anchor`, `count` (1 to the anchor's cap with every raise) | The bot holds at least / fewer than that many idle anchors of `anchor`, a kind of its own class's `[[anchors]]` (the Riftcaller's Tears); a flaring one (Seam Collapse's) is spent and does not count. |
@@ -281,7 +281,7 @@ builder, and on an enemy summon in reach.
 ## The Sunwarden
 
 `assets/data/bots/sunwarden.toml`, for the kit of
-[ADR 0231](decisions/0231-rules-for-the-class-redesign.md); its proof opponent
+[ADR 0231](decisions/0231-nine-classes-nine-ways-to-fight.md); its proof opponent
 is the Nightblade (a melee diver with a cleansable wound). Break Free;
 Slagskin below 60% in combat. Unshackle a snared ally, or itself when snared
 and out of hammer reach; Sun Tithe an ally below 65% or itself below 50%; Burn

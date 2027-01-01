@@ -14,7 +14,8 @@ Implemented in slice 1.1 ([ADR 0098](../decisions/0098-diminishing-returns-condi
 | `CasterResource` | `resource` (of the class), `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster holds that much of it. As a cast gate it is a minimum the cast does not spend; in an effect it reads what was held before the cast paid |
 | `TargetStunned` | — | The target is stunned |
 | `TargetLostControl` | — | The target is stunned, incapacitated or feared |
-| `TargetSlowedOrRooted` | — | The target is rooted or slowed (a negative movement speed aura; a stealth's own slower walk is none). Chainsweep's larger Zeal |
+| `CastTargetHasAura` | `ability` | The unit the cast names bears the caster's own aura of `ability`, whichever unit of the area is struck: Chainsweep burns everyone in front when its target has the brand ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). Only a `Conditional`'s own condition, on an ability cast at a unit acting as it lands |
+| `TargetSlowedOrRooted` | — | The target is rooted or slowed (a negative movement speed aura; a stealth's own slower walk is none). No shipped kit asks it now |
 | `CasterStealthed` | — | The caster is stealthed (§4.9): a cast gate for an ability usable only from stealth (refused `InvalidTarget` on the wire otherwise), or a branch |
 | `CasterBehind` | — | The caster stands in the target's rear half (its facing's back 180°, the side line in front) as the tick began. Not a cast gate. Dusk Verdict's bonus |
 | `CasterSummons` | `unit`, `at_least` (default 0), `at_most` (default none; one of them is needed) | The caster has `at_least` to `at_most` living units of that kind (§4.4); `at_most = 0` is "has none". Not a cast gate |

@@ -1,6 +1,6 @@
 # Ability data: renewal, choices, counters and other rules of the class redesign (§4.15)
 
-The rules the redesigned kits are written with ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). No shipped kit uses them yet; each has a fixture in `assets/data/classes/test_melee.toml` and tests in `crates/arena-sim/src/arena/kit_rules_tests.rs`. Several give a buff kept as a `passive = true` ability of its own, so it has one icon however many things put it on: `ApplyAura` names it, from an ability's own effects, a proc (never damage over time there) or a renewal.
+The rules the redesigned kits are written with ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)). The Sunwarden's kit is written with them (`assets/data/classes/sunwarden.toml`); each has a fixture in `assets/data/classes/test_melee.toml` and tests in `crates/arena-sim/src/arena/kit_rules_tests.rs`. Several give a buff kept as a `passive = true` ability of its own, so it has one icon however many things put it on: `ApplyAura` names it, from an ability's own effects, a proc (never damage over time there) or a renewal.
 
 ### Renewal
 
@@ -92,7 +92,7 @@ effects = [{ type = "ApplyCC", category = "Fear", duration_ms = 6_000, pause_own
 `Levels` is the only effect of a `passive` ability, put in force by the class passive `Levels { ability }`. Its buff shows while it has any level; nobody can cancel or dispel it, and it ends with its bearer. The tick counts it last: losses, then gains.
 
 - **What a level gives**: `cast_speed_percent`, `damage_done_percent` and `shield_percent` are lists with one number for each level (the whole at that level, not a step). Cast speed shortens casts and the global cooldown as the build's does. At `max`, `top` changes abilities as `each` does.
-- **What raises it** (`gain`): `Kept { abilities, every_ms }`, a level for every `every_ms` in which some enemy always bore one of those auras (a gap starts the time over); `Vented { resource, at_least, within_ms, abilities }`, a level for using one of them within that time of the resource rising to `at_least`, once for each rise; `Used { abilities }`, one of the `per_level` uses a level takes.
+- **What raises it** (`gain`): `Kept { abilities, every_ms }`, a level for every `every_ms` in which some enemy always bore one of those auras (a gap starts the time over); `Vented { resource, at_least, within_ms, abilities }`, a level for using one of them (a cast that took some of the resource: one made free does not count) within that time of the resource rising to `at_least`, once for each rise; `Used { abilities }`, one of the `per_level` uses a level takes.
 - **What lowers it** (`lose`, each by `levels`): `RanOut { abilities, last }`, such an aura ran out of time on an enemy (`last`: and no other enemy bears one; a dispel or a death costs nothing); `Interrupted`; `Reached { resource, at_least }`, the resource rose to it.
 - **`duration_ms`**: all levels go that long after the last gain. Left out, they stay.
 - A `splash` may say `bearing = "ability"`: it reaches only enemies with the caster's own aura of it.

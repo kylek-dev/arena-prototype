@@ -45,27 +45,21 @@ export type SpellKey =
   | "pall_of_night"
   | "anvil_blow"
   | "chainsweep"
-  | "searbrand"
-  | "molten_vigil"
   | "crucible_blow"
-  | "sundown"
-  | "chainbite"
-  | "anvilfall"
-  | "kiln_flash"
-  | "shackle_wrap"
-  | "hobbling_chain"
-  | "chain_haul"
-  | "slagskin"
-  | "tempered_hide"
-  | "ember_mend"
-  | "chainvault"
-  | "kindled_stride"
+  | "searbrand"
   | "slagburn"
-  | "scour"
-  | "burn_clean"
-  | "rescue_chain"
-  | "hearthring"
+  | "thrown_hammer"
+  | "sundown"
+  | "long_shadow"
   | "sun_tithe"
+  | "unshackle"
+  | "anvilfall"
+  | "burn_clean"
+  | "slagskin"
+  | "molten_vigil"
+  | "overheat"
+  | "tempering"
+  | "white_heat_flare"
   | "white_heat"
   | "pallid_bolt"
   | "soulwither"
@@ -444,7 +438,7 @@ export interface AbilityChange {
 export type SpellCondition =
   | { readonly type: "TargetHealthAbove" | "TargetHealthBelow"; readonly percent: number }
   | { readonly type: "TargetHasAura" | "TargetLacksAura"; readonly ability: SpellKey; readonly own: boolean }
-  | { readonly type: "CasterHasAura"; readonly ability: SpellKey }
+  | { readonly type: "CasterHasAura" | "CastTargetHasAura"; readonly ability: SpellKey }
   | { readonly type: "TargetStunned" | "TargetLostControl" | "TargetSlowedOrRooted" }
   /* Stealth (ADR 0112): the caster is stealthed; the caster stands in the
    * target's rear half (not a cast gate). */
@@ -1141,8 +1135,9 @@ export type ResourceRow = {
    * 0108): each hit taken under Grit, for example. Tooltips name them
    * (`{aura_gain}`, ADR 0121). */
   readonly auraGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
-  /** Gains as one of its class's abilities is cast (`OnSpellCompleted`
-   * naming it, ADR 0108): Score the Air's 10 Flux. Tooltips name them
+  /** Gains as one of its class's abilities is cast or strikes
+   * (`OnSpellCompleted` or `OnHit` naming it, ADR 0108): Score the Air's
+   * 10 Flux, Anvil Blow's Heat. Tooltips name them
    * (`{cast_gain}`, ADR 0121). */
   readonly castGains?: readonly { readonly ability: SpellKey; readonly amount: number }[];
   /** Gains as each pulse of one of its class's heals over time restores

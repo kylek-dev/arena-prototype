@@ -1,7 +1,7 @@
 # Sunwarden
 
 **Role:** Melee · **Status:** Redesigned 2026-12-31 from the list the user
-approved ([ADR 0231](../decisions/0231-rules-for-the-class-redesign.md)):
+approved ([ADR 0231](../decisions/0231-nine-classes-nine-ways-to-fight.md)):
 14 spells, was 22. Built as rules; looks, sounds and icons of the new spells
 are borrowed for now (see [Status](#status)).
 **Resource:** Heat, 0–100, starts each round at 0. Every blow that lands adds

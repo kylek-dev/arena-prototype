@@ -525,7 +525,7 @@ fn a_unit_turns_to_and_from_the_player_even_frozen() {
     let index = zone
         .units
         .iter()
-        .position(|unit| unit.name == "8 m")
+        .position(|unit| unit.name == "20 m")
         .unwrap();
     let (actor, facing) = (zone.units[index].actor, zone.units[index].facing);
     let held = Cheats {

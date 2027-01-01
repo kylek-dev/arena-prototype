@@ -156,9 +156,9 @@ describe("a layout saved before the default of ADR 0202", () => {
   });
 
   it("switches classes and back at its own places", () => {
-    const sunwarden = switchClassBars(validateConfig(saved), "sunwarden");
-    expect(sunwarden.bars.map((bar) => bar.layout.y)).toEqual([0.92, 0.92, 0.8]);
-    expect(switchClassBars(sunwarden, "test").bars).toEqual(bars);
+    const bloodbinder = switchClassBars(validateConfig(saved), "bloodbinder");
+    expect(bloodbinder.bars.map((bar) => bar.layout.y)).toEqual([0.92, 0.92, 0.8]);
+    expect(switchClassBars(bloodbinder, "test").bars).toEqual(bars);
   });
 
   it("stands where it stood, and a default place becomes plain on a move", () => {

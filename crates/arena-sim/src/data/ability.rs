@@ -594,8 +594,7 @@ pub enum ConditionData {
     /// The target has lost control (stunned, incapacitated or feared).
     TargetLostControl,
     /// The target is rooted or slowed (a negative `MovementSpeed` aura;
-    /// stealth's own slower walk is no slow): Chainsweep's larger Zeal
-    /// gain (Sunwarden step a).
+    /// stealth's own slower walk is no slow).
     TargetSlowedOrRooted,
     /// The caster has at least `at_least` (default 0) and at most
     /// `at_most` (default no limit) living `unit`s (ADR 0110): `at_most =
