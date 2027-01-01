@@ -224,9 +224,9 @@
     - **Edges.** At High, stand still and look at fighters, hair, capes, leaves and banners before the sky and before a wall: no flicker, no missing edge.
     - **Light.** Go close to the fires, lamps and the forge: their light on the stone, on metal and on your armor is what it was. Then play a match in two arenas and look at the same things there.
 
-### Scenario 170
+### Scenario 175
 
-170. **A leaner frame (pending human review, [ADR 0233](../decisions/0233-a-leaner-frame.md), no rules change):** make the shipping build and open the page in the WebGPU build and in the WebGL2 one, beside the version before. Nothing may look different. Look at three things in motion. The hub's braziers, candles and forge: flames rise, sway and cool to red, and sparks drift up, as before. Shadows of walls, pillars, railings and benches, in the hub and in practice: none is missing, and none jumps in the first seconds after you arrive or as you walk. Then go from the hub to practice and back: the shadows are right each time.
+175. **A leaner frame (pending human review, [ADR 0233](../decisions/0233-a-leaner-frame.md), no rules change):** make the shipping build and open the page in the WebGPU build and in the WebGL2 one, beside the version before. Nothing may look different. Look at three things in motion. The hub's braziers, candles and forge: flames rise, sway and cool to red, and sparks drift up, as before. Shadows of walls, pillars, railings and benches, in the hub and in practice: none is missing, and none jumps in the first seconds after you arrive or as you walk. Then go from the hub to practice and back: the shadows are right each time.
 
 ### Scenario 172
 
