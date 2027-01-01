@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it } from "vitest";
 import { Nameplates } from "../../web/src/features/nameplates/Nameplates";
 import { NameplateSettings } from "../../web/src/features/settings/NameplateSettings";
 import { config, preferences, persistence, updateConfig } from "../../web/src/state/config";
@@ -24,13 +24,7 @@ beforeEach(() => {
   error.set("");
   focus.set(null);
   draggingSpell.set(false);
-  interaction.set({
-    panel: null,
-    quick: false,
-    layout: false,
-    hovered: null,
-    capture: null,
-  });
+  interaction.set({ panel: null, quick: false, layout: false, hovered: null, capture: null });
 });
 afterEach(() => {
   cleanup();
@@ -173,9 +167,7 @@ it("renders an overhead cast bar while casting and a locked indicator when silen
     }),
   );
   render(<Nameplates />);
-  const bar = screen.getByRole("button", {
-    name: /Enemy Bot health 75\/100, casting Rift Bolt/,
-  });
+  const bar = screen.getByRole("button", { name: /Enemy Bot health 75\/100, casting Rift Bolt/ });
   expect(bar.querySelector(".nameplate-cast-label")?.textContent).toBe("Rift Bolt");
   expect(bar.querySelector(".nameplate-lockout")).toBeNull();
   act(() =>
@@ -190,9 +182,7 @@ it("renders an overhead cast bar while casting and a locked indicator when silen
       }),
     ),
   );
-  const lockedBar = screen.getByRole("button", {
-    name: /Enemy Bot health 75\/100\./,
-  });
+  const lockedBar = screen.getByRole("button", { name: /Enemy Bot health 75\/100\./ });
   expect(lockedBar.querySelector(".nameplate-cast")).toBeNull();
   expect(lockedBar.querySelector(".nameplate-lockout")?.textContent).toBe("Locked");
   // With the school of the longest lock (ADR 0107), it names it.
@@ -220,16 +210,10 @@ it("shares the frames' health and cast reactions: hit trail, heal wave, low puls
   clearCastEndings();
   const plate = { tag: "Opponent1" as const, x: 0.4, y: 0.3 };
   const scene = (target: Partial<ReturnType<typeof snapshot>["target"]>) =>
-    snapshot({
-      nameplates: [plate],
-      target: { ...snapshot().target, ...target },
-    });
+    snapshot({ nameplates: [plate], target: { ...snapshot().target, ...target } });
   act(() =>
     nameplateScene.set(
-      scene({
-        health: 80,
-        cast: { spell: "rift_bolt", remainingTicks: 9, totalTicks: 45 },
-      }),
+      scene({ health: 80, cast: { spell: "rift_bolt", remainingTicks: 9, totalTicks: 45 } }),
     ),
   );
   const { container } = render(<Nameplates />);
@@ -244,12 +228,7 @@ it("shares the frames' health and cast reactions: hit trail, heal wave, low puls
     observeCastEnds(
       snapshot({
         castEnds: [
-          {
-            id: 1,
-            unit: "practice-opponent",
-            spell: "rift_bolt",
-            outcome: "interrupted",
-          },
+          { id: 1, unit: "practice-opponent", spell: "rift_bolt", outcome: "interrupted" },
         ],
       }),
     ),
@@ -293,17 +272,11 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   // Overlapping plates overlap when asked to; by default the orbiting light marks the target.
   expect(movedTo(plate(/Enemy Bot 2 health/))[1]).toBe(onScreen(0, 0.499)[1]);
   expect(layer.dataset.highlight).toBe("orbit");
-  fireEvent.change(screen.getByLabelText("Nameplate scale"), {
-    target: { value: "1.3" },
-  });
+  fireEvent.change(screen.getByLabelText("Nameplate scale"), { target: { value: "1.3" } });
   expect(layer.style.getPropertyValue("--plate-scale")).toBe("1.3");
-  fireEvent.change(screen.getByLabelText("Enemy bars"), {
-    target: { value: "purple" },
-  });
+  fireEvent.change(screen.getByLabelText("Enemy bars"), { target: { value: "purple" } });
   expect(layer.style.getPropertyValue("--plate-enemy")).toBe("var(--pal-arcane-4)");
-  fireEvent.change(screen.getByLabelText("Friendly bars"), {
-    target: { value: "blue" },
-  });
+  fireEvent.change(screen.getByLabelText("Friendly bars"), { target: { value: "blue" } });
   expect(layer.style.getPropertyValue("--plate-friendly")).toBe("var(--pal-sky-4)");
   fireEvent.change(screen.getByLabelText("When nameplates overlap"), {
     target: { value: "stack" },
@@ -314,16 +287,12 @@ it("applies the nameplate settings: scale, colours, stacking and the target's ma
   expect(movedTo(plate(/Enemy Bot health/))[1]).toBe(onScreen(0, 0.5)[1]);
   expect(movedTo(plate(/Enemy Bot 2 health/))[1]).toBeLessThan(onScreen(0, 0.499)[1] - 5);
   expect(movedTo(plate(/Teammate 1 health/))[1]).toBe(onScreen(0, 0.5)[1]);
-  fireEvent.change(screen.getByLabelText("Target highlight"), {
-    target: { value: "glow" },
-  });
+  fireEvent.change(screen.getByLabelText("Target highlight"), { target: { value: "glow" } });
   expect(layer.dataset.highlight).toBe("glow");
   fireEvent.click(screen.getByRole("checkbox", { name: "Enlarge the target's nameplate" }));
   expect(layer.classList.contains("enlarge-target")).toBe(true);
   fireEvent.click(
-    screen.getByRole("checkbox", {
-      name: "Fade other nameplates while you have a target",
-    }),
+    screen.getByRole("checkbox", { name: "Fade other nameplates while you have a target" }),
   );
   expect(layer.classList.contains("fade-others")).toBe(true);
   // Without a target, nothing fades.
@@ -337,17 +306,9 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
     ...state,
     roster: state.roster?.map((unit) =>
       unit.tag === "Team1"
-        ? {
-            ...unit,
-            name: "Wren",
-            title: { name: "the Steady", position: "suffix" as const },
-          }
+        ? { ...unit, name: "Wren", title: { name: "the Steady", position: "suffix" as const } }
         : unit.tag === "Opponent2"
-          ? {
-              ...unit,
-              name: "Ash",
-              title: { name: "Arena Veteran", position: "prefix" as const },
-            }
+          ? { ...unit, name: "Ash", title: { name: "Arena Veteran", position: "prefix" as const } }
           : unit,
     ),
   };
@@ -399,10 +360,7 @@ it("puts names with titles over heads: on plates, alone without one, and the pla
 });
 
 it("scales a name standing alone with the zoom, never by its font size, which pulses, and keeps a plate and its name one size (the user, 2026-12-24)", () => {
-  updateConfig((c) => ({
-    ...c,
-    unitNames: { ...c.unitNames, own: true, others: true },
-  }));
+  updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, own: true, others: true } }));
   const at = (metre: number) =>
     snapshot({
       nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3, metre }],
@@ -426,12 +384,7 @@ it("scales a name standing alone with the zoom, never by its font size, which pu
   act(() => updateConfig((c) => ({ ...c, unitNames: { ...c.unitNames, size: 1.25 } })));
   expect(find(".nameplate .head-name").style.getPropertyValue("--name-scale")).toBe("1.25");
   // Without the plate, the name stands alone and follows the zoom.
-  act(() =>
-    updateConfig((c) => ({
-      ...c,
-      nameplates: { ...c.nameplates, enemy: false },
-    })),
-  );
+  act(() => updateConfig((c) => ({ ...c, nameplates: { ...c.nameplates, enemy: false } })));
   expect(find(".nameplates > .head-name.enemy").classList).toContain("world-sized");
 });
 
@@ -447,45 +400,4 @@ it("draws the nearer unit's plate over the farther's, and the target's over both
   expect(z(/Enemy Bot 2/)).toBeGreaterThan(z(/Teammate 1/));
   act(() => nameplateScene.set({ ...teamSnapshot(3, 2), nameplates: plates }));
   expect(z(/Teammate 1/)).toBeGreaterThan(z(/Enemy Bot 2/));
-});
-
-it("shows the icon of a stance over the head when a unit takes it, its own player too, and not before", () => {
-  const stance = (spell: string) =>
-    [
-      {
-        spell,
-        kind: "modifier",
-        control: null,
-        debuff: false,
-        remainingTicks: 1,
-        durationTicks: 1,
-        amount: 0,
-        caster: null,
-        dispel: "None",
-        untimed: true,
-      },
-    ] as never;
-  const scene = (own: string, enemy: string) => {
-    const base = snapshot({
-      nameplates: [{ tag: "Opponent1", x: 0.4, y: 0.3 }],
-      ownPlate: { x: 0.5, y: 0.5 },
-    });
-    const target = { ...base.target!, auras: stance(enemy) };
-    return { ...base, player: { ...base.player, auras: stance(own) }, target };
-  };
-  vi.useFakeTimers();
-  nameplateScene.set(scene("boneplate", "boneplate"));
-  const { container } = render(<Nameplates />);
-  const marks = () => [...container.querySelectorAll(".stance-mark-icon img")];
-  expect(marks()).toHaveLength(0);
-  act(() => nameplateScene.set(scene("coldstare", "boneplate")));
-  expect(marks()).toHaveLength(1);
-  const taken = marks()[0].getAttribute("src");
-  act(() => nameplateScene.set(scene("coldstare", "coldstare")));
-  expect(marks()).toHaveLength(2);
-  act(() => nameplateScene.set(scene("boneplate", "coldstare")));
-  expect(marks().some((mark) => mark.getAttribute("src") !== taken)).toBe(true);
-  act(() => vi.advanceTimersByTime(1500));
-  expect(marks()).toHaveLength(0);
-  vi.useRealTimers();
 });

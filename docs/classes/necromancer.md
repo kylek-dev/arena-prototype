@@ -333,8 +333,8 @@ here. Amounts are against the 30,000 reference pool.
 ### Coldstare
 
 - **Category:** Stance
-- **Cast:** instant · **Cooldown:** none · **GCD:** normal
-- **Cost:** 1 Soul
+- **Cast:** instant · **Cooldown:** 3 s · **GCD:** off
+- **Cost:** none
 - **Range / target:** Self
 - **Area:** single target
 - **Effects:** swaps the stance. Boneplate, in which you start: each Soul you
@@ -452,14 +452,15 @@ real rules, averaged over 20 seeds.
 
 | Play | Damage a second | Of full |
 |---|---|---|
-| Everything, Soulwither renewed in time, in Coldstare | 3,784 | 100% |
-| Everything, Soulwither only once it ran out | 3,294 | 87% |
-| Everything, on the move | 2,720 | 71% |
-| Soulwither, Pallid Bolt, Soul Spike | 2,492 | 65% |
-| Soulwither, Pallid Bolt, Requiem Spike | 2,129 | 56% |
-| Soulwither, Pallid Bolt | 1,918 | 50% |
+| Everything, Soulwither renewed in time | 3,956 | 100% |
+| Everything, Soulwither only once it ran out | 3,427 | 86% |
+| Everything, on the move | 2,823 | 71% |
+| Soulwither, Pallid Bolt, Soul Spike | 2,530 | 63% |
+| Soulwither, Pallid Bolt, Requiem Spike | 2,449 | 61% |
+| Soulwither, Pallid Bolt | 2,190 | 55% |
 
-Few buttons land in the aim; moving is 4 points under it (2027-01-01). Nobody dodges, hides, heals or
+All of it in Coldstare. Few buttons land in the aim; moving is 4 points under it
+(2027-01-01, after the swap became free). Nobody dodges, hides, heals or
 interrupts here; a real fight deals less.
 
 ## Strengths, weaknesses and counterplay
@@ -481,9 +482,9 @@ a voice of the Dirge.
 
 ## Open questions
 
-- The ranges, the length of Wall of Flesh, the pulse of Soulwither, and
-  that the swap of stance takes the global cooldown are proposed (the
-  header of the class file).
+- The ranges, the length of Wall of Flesh, the pulse of Soulwither and the 3
+  seconds between two swaps of stance are proposed (the header of the class
+  file).
 - Should Choir of the Unburied pause your curses too? The approved list says
   it only for Inflict Dread, so an enemy with Soulwither leaves the Choir at
   its second pulse, after about 4 s of the 8.

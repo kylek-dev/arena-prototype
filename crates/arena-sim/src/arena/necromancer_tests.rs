@@ -321,26 +321,25 @@ fn each_soul_held_guards_in_boneplate_and_strikes_in_coldstare() {
     replays(&arena, 30);
 }
 
-/// A swap costs a Soul each way, is refused without one, and cannot be had
-/// for nothing by canceling the buff.
+/// A swap is free and holds nothing up (the user, 2027-01-01), but not at
+/// every blow: its own cooldown stands between two, and canceling the buff
+/// is no way round it.
 #[test]
-fn a_swap_of_stance_is_never_free() {
+fn a_swap_of_stance_is_free_and_at_once_but_not_at_every_blow() {
     let mut arena = duel(1);
+    set_souls(&mut arena, 0);
     press(&mut arena, 0, "coldstare", 0);
     assert!(holds(&arena, 0, "coldstare"));
-    assert_eq!(souls(&arena), 2);
     assert!(!crate::auras::cancellable(spell("coldstare"), 0));
+    assert_eq!(arena.fighters[0].gcd_remaining, 0, "no global cooldown");
+    let events = press(&mut arena, 0, "coldstare", 0);
+    assert_eq!(rejected(&events), Some(Rejection::Cooldown));
+    for _ in 0..3 * crate::TICKS_PER_SECOND {
+        arena.step(&[]);
+    }
     press(&mut arena, 0, "coldstare", 0);
     assert!(!holds(&arena, 0, "coldstare"));
-    assert_eq!(souls(&arena), 1);
-    set_souls(&mut arena, 0);
-    let events = press(&mut arena, 0, "coldstare", 0);
-    assert_eq!(rejected(&events), Some(Rejection::NotEnoughResource));
-    assert!(!holds(&arena, 0, "coldstare"));
-    // Restless Soul frees Reap and Burden, not the swap.
-    loosen(&mut arena);
-    let events = press(&mut arena, 0, "coldstare", 0);
-    assert_eq!(rejected(&events), Some(Rejection::NotEnoughResource));
+    assert_eq!(souls(&arena), 0);
 }
 
 // ---- Damage -------------------------------------------------------------------
@@ -1252,7 +1251,7 @@ fn damage_a_second(play: Play) -> u64 {
 }
 
 /// A minute of damage with the real rules (the user's aim: a few buttons do
-/// 50–75% of full play, moving about 75%). Run with `--nocapture` for the
+/// 50–75% of full play, moving about 75%), all in Coldstare: the swap is free. Run with `--nocapture` for the
 /// numbers docs/classes/necromancer.md lists; the bounds only catch a
 /// retune that changes how the kit plays.
 #[test]
@@ -1271,16 +1270,21 @@ fn a_minute_on_a_still_target() {
         percent
     };
     println!("everything: {full} a second");
-    let two = share(play("Soulwither, Pallid Bolt", &[], false, false));
+    let two = share(play(
+        "Soulwither, Pallid Bolt",
+        &["coldstare"],
+        false,
+        false,
+    ));
     let three = share(play(
         "Soulwither, Pallid Bolt, Soul Spike",
-        &["soul_spike"],
+        &["coldstare", "soul_spike"],
         false,
         false,
     ));
     let spike = share(play(
         "Soulwither, Pallid Bolt, Requiem Spike",
-        &["requiem_spike"],
+        &["coldstare", "requiem_spike"],
         false,
         false,
     ));

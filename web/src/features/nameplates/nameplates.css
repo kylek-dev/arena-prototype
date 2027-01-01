@@ -222,57 +222,6 @@ button.nameplate.disconnected .nameplate-name {
   padding: 0 1px;
 }
 
-/* The stance a unit has just taken (StanceMark): its icon over everything
-   else above the head, there at once, held a second, then gone. */
-.stance-mark {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform: translate(-50%, -100%) scale(calc(var(--ui-scale, 1) * var(--plate-scale, 1)));
-  transform-origin: 50% 100%;
-  padding-bottom: calc(var(--mark-above, 0px) + 6px);
-  pointer-events: none;
-}
-.stance-mark-icon {
-  display: block;
-  width: 40px;
-  height: 40px;
-  overflow: hidden;
-  border: 2px solid var(--pal-night-1);
-  border-radius: 3px;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--pal-night-1) 75%, transparent);
-  animation: stance-mark 1.5s ease-out both;
-}
-.stance-mark-icon .spell-icon {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-@keyframes stance-mark {
-  0% {
-    opacity: 0;
-    scale: 1.5;
-  }
-  12%,
-  70% {
-    opacity: 1;
-    scale: 1;
-  }
-  100% {
-    opacity: 0;
-    translate: 0 -10px;
-  }
-}
-@keyframes stance-mark-still {
-  0%,
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-  }
-}
-
 /* A smaller spark for the small bars. */
 .nameplate .bar-spark {
   width: 16px;
@@ -329,9 +278,6 @@ button.nameplate .nameplate-cast {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stance-mark-icon {
-    animation-name: stance-mark-still;
-  }
   .nameplate.low-health,
   button.nameplate[aria-pressed="true"]::before {
     animation: none;

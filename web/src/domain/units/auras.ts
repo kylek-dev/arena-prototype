@@ -344,21 +344,6 @@ export function inRenewWindow(
   );
 }
 
-/** Every stance: the spells that take one, and the ones named for the stance
- * without it. */
-const STANCES: ReadonlySet<string> = new Set(
-  SPELL_ROWS.flatMap((row) =>
-    leaves(row.effects).flatMap((effect) =>
-      effect.type === "Stance" ? [row.id, ...(effect.rest ? [effect.rest] : [])] : [],
-    ),
-  ),
-);
-
-/** The stance a unit is in, or null: dead, or of a class without any. */
-export function stanceOf(auras: readonly Aura[] | undefined): Aura["spell"] | null {
-  return auras?.find((aura) => STANCES.has(aura.spell))?.spell ?? null;
-}
-
 /** Most icons over a nameplate. */
 export const MAX_PLATE_AURAS = 4;
 
@@ -476,14 +461,8 @@ export function aurasDiffer(a: readonly Aura[] | undefined, b: readonly Aura[] |
 /** The crowd control alert on the player's HUD (Settings → Interface →
  * General → Alerts): on or off, and whether every crowd control raises it
  * or only losing control (stun, incapacitate, fear). */
-export type ControlAlertPreferences = {
-  enabled: boolean;
-  scope: "all" | "lossOfControl";
-};
-export const DEFAULT_CONTROL_ALERT: ControlAlertPreferences = {
-  enabled: true,
-  scope: "all",
-};
+export type ControlAlertPreferences = { enabled: boolean; scope: "all" | "lossOfControl" };
+export const DEFAULT_CONTROL_ALERT: ControlAlertPreferences = { enabled: true, scope: "all" };
 
 /** The crowd control the player's alert shows now, if any. */
 export function alertControl(

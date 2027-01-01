@@ -513,7 +513,7 @@ Necromancer: 18 spells, was 21
 Souls are the only resource. You start with 3 and can hold 6. Each enemy with your curse loses one to you every 8 seconds. Suffering is gone.
 
 Spell	What it does	Cost and wait	Look
-Stance: Boneplate or Coldstare	Boneplate: each Soul you hold means 3% less damage taken. Coldstare: each Soul you hold means 3% more damage dealt	Swapping costs 1 Soul	New
+Stance: Boneplate or Coldstare	Boneplate: each Soul you hold means 3% less damage taken. Coldstare: each Soul you hold means 3% more damage dealt	Swapping is free, every 3 seconds (the user, 2027-01-01)	New
 Soulwither	Curse. 6,000 damage over 12 seconds, and tears out a Soul every 8 seconds. Renewed in its last 3 seconds, it tears out one more	Instant	Kept
 Pallid Bolt	1,800 damage, and 20% more if your Soulwither is on the target	1.5-second cast	Kept
 Requiem Spike	4,400 damage, and 25% more for each of your curses on the target	2-second cast, 10 seconds	Kept

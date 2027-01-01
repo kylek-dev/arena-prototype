@@ -124,7 +124,6 @@ ability = "coldstare"
 when = [
   { type = "HasAura", ability = "coldstare" },
   { type = "HealthBelow", percent = 35 },
-  { type = "ResourceAtLeast", resource = "Souls", amount = 3 },
 ]
 
 [[rules]]
@@ -132,7 +131,6 @@ ability = "coldstare"
 when = [
   { type = "LacksAura", ability = "coldstare" },
   { type = "HealthAbove", percent = 70 },
-  { type = "ResourceAtLeast", resource = "Souls", amount = 3 },
 ]
 
 # ---- Kept up ------------------------------------------------------------

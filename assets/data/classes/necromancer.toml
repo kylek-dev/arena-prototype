@@ -11,7 +11,7 @@
 # - Soulwither keeps its pulse every 2 s, six in all;
 # - Reap strikes one enemy, so what it pays counts for the Ghoul;
 # - Wall of Flesh lasts 12 s, as Ossuary Mantle did;
-# - the swap of stance is on the global cooldown;
+# - the swap of stance waits 3 seconds for the next one;
 # - Souls do not fade out of combat (holding them is worth something);
 # - a Dirge voice is lost for every enemy Soulwither runs out on.
 #
@@ -401,9 +401,11 @@ effects = [{ type = "Purge", types = ["Magic"], priority = ["Shields", "HealsOve
 # ---- Defense and the stance ---------------------------------------------
 
 # Boneplate is the stance without this buff, Coldstare the one with it; the
-# numbers are Ledger of Souls'. A swap costs a Soul either way, so the buff
-# cannot be canceled for free. `boneplate` (below) is only what is shown
-# while Coldstare is off: one of the two icons is always there.
+# numbers are Ledger of Souls'. A swap is free and off the global cooldown
+# (the user, 2027-01-01: it felt slow and need not cost a Soul); its 3 seconds
+# keep a macro from swapping round every blow, so the buff cannot be
+# canceled. `boneplate` (below) is only what is shown while Coldstare is off:
+# one of the two icons is always there.
 [[abilities]]
 id = "coldstare"
 name = "Coldstare"
@@ -411,11 +413,11 @@ icon_id = "gravetide"
 vfx_id = "coldstare"
 tooltip = "Swaps between Boneplate and Coldstare. In Boneplate, each Soul you hold means 3% less damage taken. In Coldstare, each Soul you hold means 3% more damage dealt."
 target_type = "Self"
-resource = "Souls"
-resource_cost = 1
+resource = "None"
+resource_cost = 0
 cast_time_ms = 0
-cooldown_ms = 0
-gcd = "Normal"
+cooldown_ms = 3_000
+gcd = "Off"
 range_mm = 0
 cast_while_moving = true
 school = "Necromancy"

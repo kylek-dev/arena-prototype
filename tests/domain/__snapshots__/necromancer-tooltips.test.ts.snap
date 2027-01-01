@@ -59,9 +59,9 @@ exports[`the Necromancer's tooltips > fill every ability of its kit from the dat
   },
   "Coldstare": {
     "facts": [
-      "Cost: 1 Soul",
-      "Cast: Instant",
-      "Cooldown: None",
+      "Cost: None",
+      "Cast: Instant, off the global cooldown",
+      "Cooldown: 3 s",
       "Range: Self",
       "School: Necromancy",
       "Dispel: Cannot be dispelled",
