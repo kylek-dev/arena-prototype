@@ -149,11 +149,11 @@ impl WireSource {
                     _ => false,
                 }) || (!heal && SpellId::from(spell).spell().on_spent.is_some())
                     || (heal
-                    && SpellId::from(spell)
-                        .spell()
-                        .leaf_rules
-                        .iter()
-                        .any(|leaf| leaf.leech_percent > 0))
+                        && SpellId::from(spell)
+                            .spell()
+                            .leaf_rules
+                            .iter()
+                            .any(|leaf| leaf.leech_percent > 0))
             }
             // Damage or healing over time, or a zone's `Tick` rule hitting or
             // healing (ADR 0102).

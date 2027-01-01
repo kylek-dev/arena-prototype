@@ -224,8 +224,8 @@ fn bearing_gains(fighters: &mut [Combatant], slots: &[Slot]) -> Vec<crate::resou
                     crate::conditions::has_aura(&fighters[other].auras, spell, Some(unit))
                 })
             };
-            for other in 0..fighters.len() {
-                if fighters[other].health == 0
+            for (other, fighter) in fighters.iter().enumerate() {
+                if fighter.health == 0
                     || friendly(slots, unit, other) != Some(false)
                     || !bears(other)
                 {

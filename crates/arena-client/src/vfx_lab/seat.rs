@@ -155,7 +155,11 @@ pub(crate) fn seat(
                         resource: of,
                         at_least,
                         ability,
-                    } if *of == resource.id && ability != entry.spell.key() => Some(*at_least),
+                        // A stance held from 0 up is no look to keep away.
+                        ..
+                    } if *of == resource.id && *at_least > 0 && ability != entry.spell.key() => {
+                        Some(*at_least)
+                    }
                     _ => None,
                 })
                 .min();
