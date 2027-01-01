@@ -58,6 +58,7 @@ pub(crate) struct Settings {
     sharpen_kib_per_frame_webgl2: usize,
     mesh_slab_start_mib: u64,
     mesh_slab_growth: f64,
+    pipelines_at_once: u32,
     pipeline_variants_per_frame: usize,
     pipeline_variant_rest_frames: u32,
 }
@@ -78,6 +79,12 @@ impl Settings {
             return Err(format!(
                 "pipeline_variant_rest_frames must be at most 60, not {}",
                 settings.pipeline_variant_rest_frames
+            ));
+        }
+        if settings.pipelines_at_once > 16 {
+            return Err(format!(
+                "pipelines_at_once must be at most 16, not {}",
+                settings.pipelines_at_once
             ));
         }
         if !(1..=256).contains(&settings.mesh_slab_start_mib) {
@@ -121,6 +128,12 @@ impl Settings {
             self.pipeline_variants_per_frame,
             self.pipeline_variant_rest_frames,
         ))
+    }
+
+    /// Render pipelines the browser compiles beside the frames at once while
+    /// a loading screen is up; 0 compiles each as it comes.
+    pub(crate) fn pipelines_at_once(&self) -> u32 {
+        self.pipelines_at_once
     }
 
     /// Texture bytes a frame may send to the GPU, or `None` for no limit.

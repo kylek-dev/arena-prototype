@@ -4,6 +4,7 @@ import { characterKits } from "../state/appearance";
 import { engineDownload } from "../state/session";
 import { recordPhase } from "../runtime/diagnostics";
 import { rememberDeviceFacts } from "./device-facts";
+import { pipelinesBesideFrames } from "./pipelines";
 import { steadyShaders } from "./steady-shaders";
 export async function loadEngine() {
   if (!("WebAssembly" in window)) throw new Error("This browser cannot run the game.");
@@ -28,6 +29,8 @@ export async function loadEngine() {
   if (renderer === "webgpu") {
     rememberDeviceFacts();
     steadyShaders();
+    // Asked by the engine (`platform/browser.rs`).
+    (globalThis as { arenaPipelines?: object }).arenaPipelines = pipelinesBesideFrames();
   }
   // The engine that takes changed Rust code while it runs (ADR 0216), where
   // scripts/live-code.sh has one; like live data only on Vite's dev server.

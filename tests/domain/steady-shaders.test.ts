@@ -24,7 +24,13 @@ describe("shader modules in a fixed order (ADR 0234)", () => {
   });
 
   it("leaves alone what it cannot read", () => {
-    const texts = ["fn a() {} // }", "/* { */ fn a() {}", "fn a() { }}", "fn a() {", "fn a() {} oops"];
+    const texts = [
+      "fn a() {} // }",
+      "/* { */ fn a() {}",
+      "fn a() { }}",
+      "fn a() {",
+      "fn a() {} oops",
+    ];
     for (const text of texts) expect(inFixedOrder(text)).toBe(text);
   });
 
