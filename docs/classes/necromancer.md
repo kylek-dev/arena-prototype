@@ -31,8 +31,10 @@ numbers and wording change only with them.
 - **Bots:** [`assets/data/bots/necromancer.toml`](../../assets/data/bots/necromancer.toml).
 - **Looks:** Wall of Flesh, Soul Spike and Unleash the Starved with its Ghoul
   are accepted (the user, 2027-01-01). Coldstare and Boneplate show nothing on
-  the body, only an emblem over the head at the swap; the emblems and Sealed
-  Phylactery's candles wait for the user's look. The other new spells
+  the body, only an emblem over the head at the swap; how they
+  show and Sealed Phylactery's candles are accepted (the user, 2027-01-01).
+  The emblems themselves were made again the same day from two pictures the
+  user made, and wait for the user's look. The other new spells
   borrow the nearest older one of the class until theirs are made.
 - **Sounds and icons:** the kept spells have their own; the new ones borrow.
 - **Gone:** Suffering, every pet, Gravetide, Carrion Bloom, Grave Wardens,
@@ -52,6 +54,7 @@ teal light: the Tidesinger's):
 - **Breath, ash and dust**: many small clouds that sink. Nothing glows green.
 - **Tallow light**: dull, the color of a candle, deep inside things. It is
   the class's one light: bright for a moment on a blow, dim on what lasts.
+  Only the stance emblems have their own: ice blue and ember.
 
 The dead are seen by what they do: hands of real shape break the floor and
 hold. A curse sits on the body where it acts, faint enough to live with for
@@ -80,8 +83,8 @@ that are gone, as the record of looks to reuse.
 | Weight of Years | legs set in clay | clay | feet to hip | climbs the legs; sheds lumps; cracks off |
 | Gravemire | one field of broken ground | slabs, soil, dead hands | its 7 m circle | the floor breaks up; hands come out of its cracks; they hold the shins while it roots; clay stays on the feet while it slows |
 | Soul Spike | a thin black spike | soul matter, soot, a pale thread | long as an arm | thrown at once; goes in and is gone; soot leaves the back |
-| Coldstare taken | a narrowed eye over the head | black iron, cold pale light in the slit, smoke | about 70 cm, over the head | the arm goes up; it snaps in, hangs, rises a little, breaks to ash: 1.3 s; nothing stays on the body |
-| Boneplate taken | a cracked grave slab over the head | worn stone, riveted iron, tallow light behind | about 70 cm, over the head | the same |
+| Coldstare taken | an open eye over the head | bronze with violet and blue enamel, frost, an ice-blue slit iris that glows; cold blue light, smoke | about 70 cm, over the head | the arm goes up; it snaps in, hangs, rises a little, breaks to ash: 1.3 s; nothing stays on the body |
+| Boneplate taken | a round shield of bones over the head | bone, bronze bands, red leather, a glowing ember crack; amber light, smoke | about 70 cm, over the head | the same |
 | Wall of Flesh | dead flesh grown over the body | pallid flesh, rags | all but the head | scraps slap on; it grows out from the chest; drops off in lumps |
 | Sealed Phylactery | grave candles burning down on both shoulders | tallow, small live flames, thin smoke | three a side, up to 27 cm | stuck on in run wax; how tall they are is the time left; they gutter, smoke and crumble, also when it ends early |
 | Ossuary Mantle | bone armor standing off the body | bone | trunk and shoulders | servants fall to soot; bones fly in; they drop off |
