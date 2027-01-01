@@ -91,6 +91,15 @@ pub(super) fn validate_effect(
             blocks_sight,
         } => {
             use crate::walls;
+            let own = ability
+                .effects
+                .iter()
+                .filter(|own| matches!(own, EffectData::RaiseWall { .. }));
+            if own.clone().count() != 1 || !own.into_iter().any(|own| std::ptr::eq(own, effect)) {
+                errors.push(format!(
+                    "{at}: `RaiseWall` goes once, among the ability's own `effects`"
+                ));
+            }
             if ability.target_type != TargetType::Ground
                 || ability.cast_time_ms != 0
                 || ability.channel.is_some()

@@ -1752,3 +1752,72 @@ fn flask_area(effect: &str) -> String {
         r#"{{ shape = {{ type = "AtPoint", radius_mm = 6_000 }}, affects = "Enemies", max_targets = 3, zone = {{ duration_ms = 6_000, interval_ms = 1_000, rules = [{{ when = "Tick", effects = [{effect}] }}] }} }}"#
     )
 }
+
+/// A raised wall (ADR 0232): one, of an instant ground ability, that fits
+/// its own limits and is gone before the next.
+#[test]
+fn raised_walls_are_checked() {
+    const WALL: &str = r#"
+[[abilities]]
+id = "rampart"
+name = "Rampart"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 45_000
+gcd = "Normal"
+range_mm = 20_000
+cast_while_moving = true
+school = "Nature"
+effects = [{ type = "RaiseWall", width_mm = 8_000, min_width_mm = 3_000, thickness_mm = 600, height_mm = 3_000, rise_ms = 500, duration_ms = 5_000, crumble_ms = 200, health = 6_000 }]
+area = { shape = { type = "AtPoint", radius_mm = 1_000 }, affects = "Allies", max_targets = 1 }
+"#;
+    let data = with_ability(WALL).expect("a wall loads");
+    drop(data);
+    // A hedge: sight only, nothing breaks it.
+    let hedge = WALL.replace("crumble_ms = 200, health = 6_000", "blocks_walking = false");
+    with_ability(&hedge).expect("a hedge loads");
+    let (open, rest) = WALL.split_once("effects = [").unwrap();
+    let wall = rest.split_once("}]").unwrap().0.to_owned() + "}";
+    let twice = format!("{open}effects = [{wall}, {rest}");
+    for (bad, words) in [
+        (
+            WALL.replace("cast_time_ms = 0", "cast_time_ms = 1_000"),
+            "instant",
+        ),
+        (
+            WALL.replace("cooldown_ms = 45_000", "cooldown_ms = 5_500"),
+            "cooldown_ms",
+        ),
+        (
+            WALL.replace("min_width_mm = 3_000", "min_width_mm = 9_000"),
+            "min_width_mm",
+        ),
+        (
+            WALL.replace("width_mm = 8_000", "width_mm = 80_000"),
+            "width_mm",
+        ),
+        (
+            WALL.replace("height_mm = 3_000", "height_mm = 1_000"),
+            "height_mm",
+        ),
+        (WALL.replace("rise_ms = 500", "rise_ms = 510"), "rise_ms"),
+        (WALL.replace("crumble_ms = 200, ", ""), "crumble_ms"),
+        (
+            hedge.replace(
+                "blocks_walking = false",
+                "blocks_walking = false, blocks_sight = false",
+            ),
+            "blocks walking, sight or both",
+        ),
+        (twice, "once"),
+    ] {
+        assert_ne!(bad, WALL);
+        let errors = with_ability(&bad).expect_err(words).join("\n");
+        assert!(
+            errors.contains("rampart") && errors.contains(words),
+            "{words}: {errors}"
+        );
+    }
+}

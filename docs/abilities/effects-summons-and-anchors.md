@@ -80,3 +80,26 @@ effects = [{ type = "TeleportTarget", to = "Anchor" }, { type = "ApplyCC", categ
 anchor = { kind = "tear", pick = "All", consume = true }
 area = { shape = { type = "AroundAnchors", radius_mm = 5_000 }, affects = "Enemies", max_targets = 3, delay_ms = 400 }
 ```
+
+## Walls that rise (`RaiseWall`)
+
+[ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md), proposed. An instant `Ground` ability raises a thin wall across its caster's aim. While it stands it is an obstacle like a pillar, for both teams. Its area only names the point, as for an anchor.
+
+```toml
+target_type = "Ground"
+cast_time_ms = 0
+cooldown_ms = 45_000
+effects = [{ type = "RaiseWall", width_mm = 8_000, min_width_mm = 3_000, thickness_mm = 600, height_mm = 3_000, rise_ms = 500, duration_ms = 5_000, crumble_ms = 200, health = 6_000 }]
+area = { shape = { type = "AtPoint", radius_mm = 1_000 }, affects = "Allies", max_targets = 1 }
+```
+
+| Field | Meaning |
+|---|---|
+| `width_mm`, `min_width_mm` | Its full width, 1,000 to 20,000, and the least it may be trimmed to. It is cut short at pillars, other walls and the floor's edge |
+| `thickness_mm`, `height_mm` | 100 to 2,000, and 1,600 to 10,000. The height is for its look: it stops bodies at every height |
+| `rise_ms` | Until it is over the wall stops and hides nothing. It is also the notice clients get, so keep it at 400 or more |
+| `duration_ms` | How long it stands once solid. `cooldown_ms` must be longer than both together |
+| `health`, `crumble_ms` | Damage that breaks it, and how long it still stands then. `health = 0` (the default) is a wall nothing breaks; otherwise `crumble_ms` must be above 0 |
+| `blocks_walking`, `blocks_sight` | Both `true` by default; at least one must be |
+
+The cast is refused (`InvalidPoint`) where too little of it fits, where it would cut off any part of the floor, and while the caster's last wall is there. Whoever stands on its line is moved out as it rises. Enemies of its owner break it with area damage, and with blows aimed at someone it hides.

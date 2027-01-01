@@ -2,6 +2,8 @@
 
 ## Versioning
 
+**Waiting for a number** (on the class redesign's branch, [ADR 0232](../decisions/0232-walls-that-rise-in-a-fight.md)): `FighterState.wall`, an `Option` after `stats` (`spell`, `x`, `z`, `aim: u16`, `half_length: u32`, `solid_at: u64`, `ends_at: u64`, `health: u32`; the two ticks are the match's own, not countdowns), delta mask bit 26 (only when it changed), sent to everyone, a hidden owner's included; and the event `Wall` (29). The layout changed, so a new number is needed before it ships.
+
 `PROTOCOL_VERSION` (currently 59: `Loaded` and `Loading`, a match waits for its players to load the map ([ADR 0201](../decisions/0201-one-map-at-a-time.md));
 58: a look's `brow_color` and `muscle` ([ADR 0181](../decisions/0181-regular-colours-brow-colour-and-muscle.md));
 57: the rejection and the interrupt reason `NotFacing`, each last ([ADR 0167](../decisions/0167-melee-needs-facing.md));

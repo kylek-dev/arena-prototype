@@ -64,6 +64,7 @@ mod props;
 mod proving;
 mod publish;
 mod quick_shading;
+mod raised_walls;
 mod relay_thread;
 mod render_counts;
 mod scene_setup;

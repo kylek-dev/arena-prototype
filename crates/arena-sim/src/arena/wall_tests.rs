@@ -727,4 +727,22 @@ fn measure_six_walls() {
         ));
     }
     println!("a placing: {:?}", begin.elapsed() / 1_000);
+    // The hub's floor is the largest and the fullest.
+    let plaza = crate::hub::plaza();
+    let (mut slowest, mut tried, mut rose) = (std::time::Duration::ZERO, 0, 0);
+    for x in (-60_000..60_000).step_by(3_000) {
+        for z in (-60_000..60_000).step_by(3_000) {
+            for from in [p(x, z + 6_000), p(x + 6_000, z)] {
+                if plaza.walkable(p(x, z)) {
+                    let begin = Instant::now();
+                    let wall =
+                        walls::place(&plaza, &[], spell(), (from, NORTH), p(x, z), (&[], &[]), 0);
+                    slowest = slowest.max(begin.elapsed());
+                    tried += 1;
+                    rose += u32::from(wall.is_some());
+                }
+            }
+        }
+    }
+    println!("the hub: {rose} of {tried} rose, slowest {slowest:?}");
 }
