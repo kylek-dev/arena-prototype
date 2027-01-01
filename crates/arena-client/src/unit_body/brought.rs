@@ -465,6 +465,7 @@ pub(crate) fn follow(
 }
 
 /// Wires a body's animation player to its kind's graph.
+#[allow(clippy::too_many_arguments)]
 fn on_ready(
     ready: On<WorldInstanceReady>,
     mut commands: Commands,

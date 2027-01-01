@@ -112,6 +112,7 @@ fn teach(
 }
 
 /// Marks what fighters wear, once per material, and follows the page.
+#[allow(clippy::type_complexity)]
 fn wear(
     light: Res<CharacterLight>,
     mut materials: ResMut<Assets<StandardMaterial>>,

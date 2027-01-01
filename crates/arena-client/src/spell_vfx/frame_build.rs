@@ -199,6 +199,7 @@ fn fx_aura(
 /// with the bearer's weapon hand at `palm` ([`Drawn::palm`]), its `eyes`
 /// ([`Drawn::eyes`]), and what shows only
 /// while it holds its bearer when `holds`.
+#[allow(clippy::type_complexity)]
 fn fx_aura_in(
     fx: &mut Fx,
     registry: &Registry,
