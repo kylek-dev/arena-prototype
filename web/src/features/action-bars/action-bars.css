@@ -219,15 +219,33 @@
 /* A proc ready (the user's request of 2026-12-21: Arterial Surge's Vein
    Hook): a buff the next cast spends. The slot glows and pulses in the accent
    around and inside the icon, so it is seen from the corner of the eye;
-   still under a lockout's or an unusable state's rim. Proposed, pending
-   human review. */
-.overlay-theme .action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) {
+   still under a lockout's or an unusable state's rim, but kept while only
+   the global cooldown or a cast is in the way (`data-waits`). */
+.overlay-theme
+  .action-slot[data-proc="true"]:not([data-locked="true"]):is(
+    :not([data-unusable]),
+    [data-unusable="unavailable"][data-waits="true"]
+  ) {
   --slot-ring: var(--pal-gold-6);
   --slot-ring-width: 2px;
   animation: proc-glow 0.9s ease-in-out infinite alternate;
 }
-.action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) .spell-icon {
+.action-slot[data-proc="true"]:not([data-locked="true"]):is(
+    :not([data-unusable]),
+    [data-unusable="unavailable"][data-waits="true"]
+  )
+  .spell-icon {
   filter: brightness(1.25) saturate(1.15);
+}
+/* The global cooldown's sweep passes over a lit slot without hiding it (the
+   user's request of 2027-01-01). */
+.action-slot[data-proc="true"][data-waits="true"] .cooldown {
+  background: conic-gradient(
+    from 0deg,
+    transparent calc(var(--cooldown-sweep, 0deg) - 3deg),
+    color-mix(in srgb, var(--pal-gold-6) 60%, transparent) var(--cooldown-sweep, 0deg),
+    color-mix(in srgb, var(--pal-obsidian-1) 42%, transparent) 0deg
+  );
 }
 @keyframes proc-glow {
   from {
@@ -242,7 +260,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .overlay-theme .action-slot[data-proc="true"]:not([data-locked="true"]):not([data-unusable]) {
+  .overlay-theme
+    .action-slot[data-proc="true"]:not([data-locked="true"]):is(
+      :not([data-unusable]),
+      [data-unusable="unavailable"][data-waits="true"]
+    ) {
     animation: none;
     box-shadow:
       0 0 10px 3px var(--pal-gold-5),

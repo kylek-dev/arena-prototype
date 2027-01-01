@@ -107,6 +107,7 @@ export function ActionSlot({ slot, number }: { slot: Slot; number: number }) {
         data-locked={lockout !== null ? "true" : undefined}
         data-modified={view.modified ? "true" : undefined}
         data-proc={view.proc ? "true" : undefined}
+        data-waits={view.waits ? "true" : undefined}
         data-recharging={recharging ? "true" : undefined}
         data-toggled={toggled ? "true" : undefined}
         // A rite drags as itself (its spell only shows in the preview).

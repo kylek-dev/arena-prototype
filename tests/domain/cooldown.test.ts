@@ -8,7 +8,7 @@ import { defaultConfig, validateConfig } from "../../web/src/domain/preferences/
 import { needsImmediateDelivery } from "../../web/src/bridge/snapshot";
 import { createCooldownAnimator } from "../../web/src/runtime/cooldown-animation";
 import { createStore } from "../../web/src/state/store";
-import { canActivate, spellRecharge } from "../../web/src/domain/abilities/catalog";
+import { canActivate, onlyWaits, spellRecharge } from "../../web/src/domain/abilities/catalog";
 import { snapshot } from "../ui/fixtures";
 
 describe("cooldown presentation timeline", () => {
@@ -172,5 +172,30 @@ describe("a charge coming back (the user's request of 2026-12-21)", () => {
       spellRecharge(charged({ cooldown: 5, charges: 0, recharge: 5, maxRecharge: 30 }), "pulse"),
     ).toBeNull();
     expect(spellRecharge(charged({}), "pulse")).toBeNull();
+  });
+});
+
+describe("a lit spell while the player is busy", () => {
+  const at = (gcdRemaining: number, spell: object) => {
+    const base = snapshot();
+    const pulse = { ...base.spells?.pulse, lockout: 0, status: "Ready", ...spell };
+    return {
+      ...base,
+      tickRate: 30,
+      player: { ...base.player, gcdRemaining },
+      spells: { ...base.spells, pulse },
+    } as typeof base;
+  };
+
+  it("only waits under the global cooldown or the player's own cast", () => {
+    expect(onlyWaits(at(30, { cooldown: 1, status: "On cooldown" }), "pulse")).toBe(true);
+    expect(onlyWaits(at(0, { cooldown: 0, status: "Casting" }), "pulse")).toBe(true);
+  });
+
+  it("does not under its own longer cooldown, a lockout, a lack, or when ready", () => {
+    expect(onlyWaits(at(30, { cooldown: 6, status: "On cooldown" }), "pulse")).toBe(false);
+    expect(onlyWaits(at(30, { cooldown: 1, lockout: 3 }), "pulse")).toBe(false);
+    expect(onlyWaits(at(0, { cooldown: 0, status: "Out of range" }), "pulse")).toBe(false);
+    expect(onlyWaits(at(0, { cooldown: 0 }), "pulse")).toBe(false);
   });
 });
