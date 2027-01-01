@@ -167,7 +167,7 @@ fn before_wall(view: View, (at, turn, half): (Vec3, u16, f32), clock: f32) -> Tr
         }
         _ => (Vec3::new(-1.5, 0.0, 5.5), 1.9),
     };
-    let out = Quat::from_rotation_y(-turn) * out;
+    let out = Quat::from_rotation_y(turn) * out;
     Transform::from_translation(at + out + Vec3::Y * up).looking_at(at + Vec3::Y * 1.5, Vec3::Y)
 }
 

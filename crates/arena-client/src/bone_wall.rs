@@ -475,13 +475,13 @@ fn strip() -> Mesh {
         asset::RenderAssetUsages,
         mesh::{Indices, PrimitiveTopology},
     };
-    const ALONG: [(f32, f32); 4] = [(-0.5, 0.0), (-0.42, 1.0), (0.42, 1.0), (0.5, 0.0)];
+    const ALONG: [(f32, f32); 4] = [(-0.5, 0.0), (-0.43, 1.0), (0.43, 1.0), (0.5, 0.0)];
     const ACROSS: [(f32, f32); 6] = [
         (-0.5, 0.0),
-        (-0.33, 0.35),
-        (-0.15, 1.0),
-        (0.15, 1.0),
-        (0.33, 0.35),
+        (-0.37, 0.4),
+        (-0.24, 1.0),
+        (0.24, 1.0),
+        (0.37, 0.4),
         (0.5, 0.0),
     ];
     let corners = ALONG.iter().flat_map(|&(x, a)| {
@@ -512,7 +512,7 @@ fn tint(standing: &Standing, slab: &Slab) -> Vec3 {
         None => standing.up / standing.rise(),
     };
     let share = share.clamp(0.0, 1.0);
-    Vec3::new(slab.size.x + 0.9, 1.0, (slab.size.z + 1.3) * share)
+    Vec3::new(slab.size.x + 1.5, 1.0, (slab.size.z + 1.5) * share)
 }
 
 /// Asks for the model once a map or the Proving Ground is, and draws every
