@@ -139,7 +139,7 @@ pub(crate) fn write_dr_json(
         };
         // The whole window, for the frame's sweep: every landing restarts it.
         let window = if rate > 0.0 {
-            (f64::from(arena_sim::data::ticks(rules.reset_window_ms)) * 1000.0 / rate).round()
+            (f64::from(arena_sim::data::ticks(rules.of(kind).1)) * 1000.0 / rate).round()
                 as u64
         } else {
             0

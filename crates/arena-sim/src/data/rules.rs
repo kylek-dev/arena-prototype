@@ -414,6 +414,29 @@ pub struct DiminishingReturns {
     pub reset_window_ms: u32,
     /// The DR kind each crowd control counts towards (ADR 0098).
     pub kinds: ControlKinds,
+    /// Steps and a window of its own for being moved by enemies (ADR
+    /// 0231); left out, it follows those above.
+    #[serde(default)]
+    pub displacement: Option<KindReturns>,
+}
+
+/// One DR kind's own steps and window ([`DiminishingReturns`]).
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct KindReturns {
+    pub steps_percent: Vec<u32>,
+    pub reset_window_ms: u32,
+}
+
+impl DiminishingReturns {
+    /// The steps `kind` takes, and how long after its last application its
+    /// window resets, milliseconds.
+    pub fn of(&self, kind: DrKind) -> (&[u32], u32) {
+        match (&self.displacement, kind) {
+            (Some(own), DrKind::Displacement) => (&own.steps_percent, own.reset_window_ms),
+            _ => (&self.steps_percent, self.reset_window_ms),
+        }
+    }
 }
 
 /// The DR kind of each crowd control: controls given the same kind share

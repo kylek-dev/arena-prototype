@@ -381,3 +381,40 @@ fn hits_that_hits_add_load_and_bad_ones_are_rejected() {
     refused(&share(blow, "rift_bolt", 9), "`zone_share.max_targets`");
     refused(&share(WOUND, "rift_bolt", 3), "with `Damage`");
 }
+
+/// Being moved may have steps and a window of its own; today's data keeps
+/// the general ones.
+#[test]
+fn displacement_steps_load_and_bad_ones_are_rejected() {
+    use crate::diminishing::DrKind;
+    const WINDOW: &str = "reset_window_ms = 20_000\n";
+    let with = |own: &str| format!("{WINDOW}displacement = {own}\n");
+    let own = with("{ steps_percent = [100, 0], reset_window_ms = 15_000 }");
+    let data = load(&edit(FIXTURE_COMBAT, WINDOW, &own), FIXTURE_CLASSES).expect("own steps load");
+    let dr = &data.rules().diminishing_returns;
+    assert_eq!(dr.of(DrKind::Displacement), (&[100, 0][..], 15_000));
+    assert_eq!(dr.of(DrKind::Stun), (&dr.steps_percent[..], 20_000));
+    for (own, words) in [
+        (
+            "{ steps_percent = [100, 50], reset_window_ms = 15_000 }",
+            "must end at 0",
+        ),
+        (
+            "{ steps_percent = [], reset_window_ms = 15_000 }",
+            "must list percentages",
+        ),
+        (
+            "{ steps_percent = [100, 0], reset_window_ms = 0 }",
+            "must be above 0",
+        ),
+    ] {
+        let errors = with_rules(WINDOW, &with(own));
+        assert_error(&errors, &["`diminishing_returns.displacement.", words]);
+    }
+    let live = &CombatData::embedded().rules().diminishing_returns;
+    assert_eq!(live.displacement, None, "switched on with the new kits");
+    assert_eq!(
+        live.of(DrKind::Displacement),
+        (&live.steps_percent[..], live.reset_window_ms)
+    );
+}

@@ -138,3 +138,11 @@ effects = [{ type = "DamageOverTime", amount = 6_000, duration_ms = 6_000, tick_
 # Soul Spike.
 zone_share = { zone = "gravemire", percent = 50, max_targets = 3 }
 ```
+
+### Moved once, then left standing
+
+`diminishing_returns.displacement` in `combat.toml` gives the `Displacement` kind its own steps and window. With the line below, after an enemy has moved a unit no enemy moves it again for 15 s; a refused move does not put that off. A unit's own moves and its allies' are not counted and not stopped. The line stands commented out until the new kits come.
+
+```toml
+displacement = { steps_percent = [100, 0], reset_window_ms = 15_000 }
+```

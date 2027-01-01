@@ -315,10 +315,11 @@ pub fn check(report: &AnchorsReport) -> Result<(), String> {
         ));
     }
     // The rift moved enemy 1 first: the pull is its second displacement.
-    let steps = &arena_sim::data::CombatData::embedded()
+    let steps = arena_sim::data::CombatData::embedded()
         .rules()
         .diminishing_returns
-        .steps_percent;
+        .of(arena_sim::diminishing::DrKind::Displacement)
+        .0;
     let share = i32::try_from(steps[1.min(steps.len() - 1)]).unwrap_or(0);
     let pulled = (BETWEEN.0 + (LAST.0 - BETWEEN.0) * share / 100, LAST.1);
     if report.collapse_hits != 1 || report.pulled_to != pulled || share == 0 {

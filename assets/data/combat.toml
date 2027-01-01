@@ -96,6 +96,10 @@ proc_chance_percent = 30
 steps_percent = [100, 50, 0]
 # The window resets this long after the last application.
 reset_window_ms = 20_000
+# Being moved by enemies follows the steps above. The class redesign (ADR
+# 0231) gives it its own, switched on with the new kits: moved once, then
+# not again for 15 s.
+# displacement = { steps_percent = [100, 0], reset_window_ms = 15_000 }
 
 # The DR kind each crowd control counts towards: controls given the same
 # kind share one counter. Every control is its own kind (TEMPLATE.md: "per
