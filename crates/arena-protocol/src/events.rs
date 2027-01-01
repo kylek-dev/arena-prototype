@@ -126,7 +126,8 @@ impl WireSource {
     /// a direct hit damages (`heal` false) or heals (`heal` true, which a
     /// direct-hit spell with a leech also does, rules 48), a
     /// periodic pulse deals damage or healing over time, or comes from a
-    /// zone's `Tick` rule that damages or heals (ADR 0102). An auto attack
+    /// zone's `Tick` rule that damages or heals (ADR 0102), or is a delayed
+    /// curse's end; an aura's `on_spent` hits directly (ADR 0231). An auto attack
     /// only damages, and only from an actor whose class has a weapon
     /// (`armed`, ADR 0099).
     pub(super) fn is_valid(self, heal: bool, armed: bool) -> bool {
@@ -146,7 +147,8 @@ impl WireSource {
                     SpellEffect::Damage { .. } => !heal,
                     SpellEffect::Heal { .. } => heal,
                     _ => false,
-                }) || (heal
+                }) || (!heal && SpellId::from(spell).spell().on_spent.is_some())
+                    || (heal
                     && SpellId::from(spell)
                         .spell()
                         .leaf_rules
@@ -159,6 +161,9 @@ impl WireSource {
                 does(spell, |effect, heal| match effect {
                     SpellEffect::DamageOverTime { .. } => !heal,
                     SpellEffect::HealOverTime { .. } => heal,
+                    SpellEffect::Mark {
+                        amount, percent, ..
+                    } => !heal && (*amount > 0 || *percent > 0),
                     _ => false,
                 }) || SpellId::from(spell)
                     .spell()

@@ -123,3 +123,18 @@ effects = [{ type = "Proc", on = "OnAllyLow", below_percent = 35, range_mm = 20_
 ```toml
 effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 12_000, fleeing_degrees = 120 }]
 ```
+
+### Hits that other hits add
+
+Two fields of an ability, beside its `effects`:
+
+- **`on_spent = { resource, damage, categories }`** on an `Enemy` ability that leaves an aura: while an enemy bears the caster's aura of it, each point of `resource` the caster's own cast at that enemy pays (a finisher's, all it spent) deals `damage` more. It is one blow of the aura's ability for the whole sum, so it shows under its name. A free cast adds nothing, nor does a cast at someone else, an area or a channel.
+- **`zone_share = { zone, percent, max_targets }`** on an `Enemy` ability with `Damage`: cast at an enemy holding a place in the caster's ground zone of `zone`, its damage also reaches the others there at `percent`. Conditions are judged on each. Only damage is shared, never its other effects. `max_targets` is within `area_caps.damage`; the share is not held to area damage's shortest cooldown, since the zone is its limit.
+
+```toml
+# Unleash the Starved: the Ghoul is a curse of 6 s that nobody can target.
+on_spent = { resource = "Souls", damage = 900, categories = ["Shadow"] }
+effects = [{ type = "DamageOverTime", amount = 6_000, duration_ms = 6_000, tick_interval_ms = 1_000, categories = ["Shadow"] }]
+# Soul Spike.
+zone_share = { zone = "gravemire", percent = 50, max_targets = 3 }
+```

@@ -351,3 +351,33 @@ fn slows_on_running_away_load_and_bad_ones_are_rejected() {
     refused(&slow(-40, 360), "`fleeing_degrees`");
     refused(&slow(40, 120), "`fleeing_degrees` is for a slow");
 }
+
+#[test]
+fn hits_that_hits_add_load_and_bad_ones_are_rejected() {
+    let gnaw = |rule: &str| enemy_ability(WOUND, &format!("on_spent = {{ {rule} }}\n"));
+    with_ability(&gnaw(
+        r#"resource = "Mana", damage = 9, categories = ["Shadow"]"#,
+    ))
+    .expect("the rule loads");
+    refused(
+        &gnaw(r#"resource = "Souls", damage = 9, categories = ["Shadow"]"#),
+        "is not a resource of the ability's class",
+    );
+    let blow = r#"[{ type = "Damage", amount = 9, categories = ["Shadow"] }]"#;
+    refused(
+        &enemy_ability(
+            blow,
+            "on_spent = { resource = \"Mana\", damage = 9, categories = [\"Shadow\"] }\n",
+        ),
+        "that leaves an aura",
+    );
+    let share = |effects: &str, zone: &str, most: u32| {
+        enemy_ability(
+            effects,
+            &format!("zone_share = {{ zone = \"{zone}\", percent = 50, max_targets = {most} }}\n"),
+        )
+    };
+    refused(&share(blow, "rift_bolt", 3), "which leaves no ground zone");
+    refused(&share(blow, "rift_bolt", 9), "`zone_share.max_targets`");
+    refused(&share(WOUND, "rift_bolt", 3), "with `Damage`");
+}

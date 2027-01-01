@@ -368,6 +368,37 @@ pub struct AbilityData {
     /// caster `effects`. Default none: a recast starts the aura over.
     #[serde(default)]
     pub renew: Option<RenewData>,
+    /// While an enemy bears the caster's aura of this ability, what the
+    /// caster spends of a resource on casts at it hits it again (ADR
+    /// 0231). Default none.
+    #[serde(default)]
+    pub on_spent: Option<OnSpentData>,
+    /// Cast at an enemy in the caster's ground zone of another ability, its
+    /// damage reaches others in it for a share (ADR 0231). Default none.
+    #[serde(default)]
+    pub zone_share: Option<ZoneShareData>,
+}
+
+/// The further hit of `on_spent`: `damage` for each point of `resource` the
+/// caster's cast at the bearer spent, all of it one blow of the aura's
+/// ability.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OnSpentData {
+    pub resource: String,
+    pub damage: u32,
+    pub categories: DamageCategories,
+}
+
+/// Who else an ability's damage reaches (`zone_share`): up to `max_targets`
+/// other enemies in the same zone of `zone`, nearest to its target first,
+/// each for `percent` of it.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoneShareData {
+    pub zone: String,
+    pub percent: u32,
+    pub max_targets: u32,
 }
 
 /// A renewal: what casting an ability again in its aura's last moments

@@ -978,3 +978,77 @@ fn a_slow_on_running_away_holds_only_steps_away_from_its_caster() {
     // Its caster is not slowed.
     assert_eq!(stride(&arena, 0, 0, 1_000, 32_768), full);
 }
+
+// Hits that other hits add.
+
+#[test]
+fn what_is_spent_on_the_bearer_of_an_aura_makes_it_hit_again() {
+    let mut arena = arena_of(2);
+    set(&mut arena, 0, Resource::Momentum, 100);
+    // Nothing without the aura, or on someone else.
+    let events = cast(&mut arena, 0, "test_pike", 1);
+    assert!(dealt(&events, "test_maw", 1).is_empty());
+    cast(&mut arena, 0, "test_maw", 1);
+    let events = cast(&mut arena, 0, "test_pike", 3);
+    assert!(dealt(&events, "test_maw", 1).is_empty());
+    assert!(dealt(&events, "test_maw", 3).is_empty());
+    // Two points, 900 each, in one blow; a free spell adds nothing.
+    let events = cast(&mut arena, 0, "test_pike", 1);
+    assert_eq!(dealt(&events, "test_maw", 1), [1_800]);
+    let events = cast(&mut arena, 0, "test_cut", 1);
+    assert!(dealt(&events, "test_maw", 1).is_empty());
+    // An ally's spending is not the caster's.
+    set(&mut arena, 2, Resource::Momentum, 50);
+    let events = cast(&mut arena, 2, "test_pike", 1);
+    assert!(dealt(&events, "test_maw", 1).is_empty());
+    // A finisher counts all it spent: more than the 30,000 left to lose.
+    set(&mut arena, 0, Resource::Momentum, 43);
+    arena.fighters[1].health = arena.fighters[1].max_health();
+    let events = cast(&mut arena, 0, "test_sever", 1);
+    assert_eq!(dealt(&events, "test_maw", 1).len(), 1);
+    assert_eq!(arena.fighters[1].health, 0);
+    // Nobody can buy a bite with a refused cast.
+    let mut arena = arena_of(1);
+    cast(&mut arena, 0, "test_maw", 1);
+    let events = press(&mut arena, 0, "test_pike", 1);
+    assert!(refusal(&events).is_some());
+    assert!(dealt(&events, "test_maw", 1).is_empty());
+}
+
+#[test]
+fn a_hit_in_the_casters_zone_reaches_the_others_there_for_a_share() {
+    let mut arena = arena_of(3);
+    // Enemies 1 and 3 stand in it, 5 far off, and friends beside them.
+    arena.fighters[5].position.x -= 12_000;
+    let point = arena.fighters[3].position;
+    let pike = |arena: &mut Arena, target: usize| {
+        set(arena, 0, Resource::Momentum, 10);
+        let events = cast(arena, 0, "test_pike", target);
+        [1, 2, 3, 5].map(|unit| dealt(&events, "test_pike", unit))
+    };
+    assert_eq!(pike(&mut arena, 1), [vec![1_000], vec![], vec![], vec![]]);
+    arena.fighters[0].gcd_remaining = 0;
+    let events = arena.step(&[ArenaCommand::CastAt {
+        actor: 0,
+        spell: spell("test_mire"),
+        point,
+    }]);
+    assert_eq!(refusal(&events), None);
+    idle(&mut arena, 2);
+    assert_eq!(
+        pike(&mut arena, 1),
+        [vec![1_000], vec![], vec![500], vec![]]
+    );
+    // Damage only: the wound is the target's alone.
+    assert!(aura(&arena, 1, "test_pike", 0).is_some());
+    assert!(aura(&arena, 3, "test_pike", 0).is_none());
+    replays(&arena, 20);
+    // At someone outside it nothing is shared; nor in a friend's zone.
+    assert_eq!(pike(&mut arena, 5), [vec![], vec![], vec![], vec![1_000]]);
+    set(&mut arena, 2, Resource::Momentum, 10);
+    let events = cast(&mut arena, 2, "test_pike", 1);
+    assert!(dealt(&events, "test_pike", 3).is_empty());
+    // It ends with the zone.
+    idle(&mut arena, ticks(6_000));
+    assert_eq!(pike(&mut arena, 1), [vec![1_000], vec![], vec![], vec![]]);
+}

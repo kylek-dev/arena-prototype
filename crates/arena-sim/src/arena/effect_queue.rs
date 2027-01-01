@@ -362,6 +362,8 @@ pub(super) fn queue_spell_effects(
         && let Some(target) = prepared.target_id
     {
         proc_step::queue_splash(actor, spell, &prepared.spell.effects, target, before, out);
+        queue_zone_share(actor, prepared, target, before, out);
+        queue_spent_hits(actor, prepared, target, before, out);
     }
     // An area summon's minimum (ADR 0110: Reaper's Crescent's two), the
     // extras beside the first unit picked.
@@ -374,6 +376,109 @@ pub(super) fn queue_spell_effects(
             .sum();
         let missing = first.min_total.saturating_sub(total);
         raised[0].count += missing;
+    }
+}
+
+/// `zone_share` (ADR 0231): `actor`'s cast at an enemy in its own zone
+/// repeats its damage, at the share, on the others holding a place in that
+/// zone, nearest to the target first. In two such zones each reaches once.
+fn queue_zone_share(
+    actor: usize,
+    prepared: &PreparedCast,
+    target: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    let pre = before.pre_combat;
+    let Some(share) = prepared.spell.zone_share else {
+        return;
+    };
+    if friendly(before.slots, actor, target) != Some(false) {
+        return;
+    }
+    let at = pre[target].position;
+    let mut near: Vec<(u64, usize)> = (0..pre.len())
+        .filter(|&unit| {
+            unit != target
+                && pre[unit].health > 0
+                && friendly(before.slots, actor, unit) == Some(false)
+                && !pre[unit].untargetable()
+                && pre[actor]
+                    .areas
+                    .iter()
+                    .any(|area| area.spell == share.zone && area.holds(target) && area.holds(unit))
+        })
+        .map(|unit| (at.distance_squared(pre[unit].position).unsigned_abs(), unit))
+        .collect();
+    near.sort_unstable();
+    for (_, unit) in near.into_iter().take(usize::from(share.max_targets)) {
+        queue_effects_on(
+            actor,
+            prepared.spell.id,
+            (&prepared.spell.effects, 0),
+            unit,
+            Source::Spell(prepared.spell.id),
+            Before {
+                percent: share.percent,
+                ..before
+            },
+            out,
+        );
+    }
+}
+
+/// `on_spent` (ADR 0231): what `actor`'s cast at the enemy `target` paid of
+/// a resource hits it once more for each of `actor`'s auras on it that
+/// answers that resource, as a blow of the aura's ability.
+fn queue_spent_hits(
+    actor: usize,
+    prepared: &PreparedCast,
+    target: usize,
+    before: Before,
+    out: &mut Outcome,
+) {
+    if friendly(before.slots, actor, target) != Some(false) {
+        return;
+    }
+    let mut answered = Vec::new();
+    for aura in before.pre_combat[target].auras.iter() {
+        if aura.caster != actor || answered.contains(&aura.spell) {
+            continue;
+        }
+        let Some(rule) = &aura.spell.spell().on_spent else {
+            continue;
+        };
+        answered.push(aura.spell);
+        let costs = prepared
+            .spell
+            .resource_costs
+            .iter()
+            .filter(|cost| cost.resource == rule.resource)
+            .fold(0u32, |sum, cost| sum.saturating_add(cost.amount));
+        let all = match prepared.spell.spend_all {
+            Some((resource, _)) if resource == rule.resource => prepared.spent,
+            _ => 0,
+        };
+        let points = costs.saturating_add(all);
+        if points == 0 {
+            continue;
+        }
+        queue_effects_on(
+            actor,
+            aura.spell,
+            // Past its own effects, so it rolls apart from them.
+            (&rule.effects, crate::auras::MAX_SPELL_EFFECTS),
+            target,
+            Source::Spell(aura.spell),
+            Before {
+                percent: points.saturating_mul(100),
+                spent: 0,
+                ambush: false,
+                fired: true,
+                ..before
+            },
+            out,
+        );
     }
 }
 

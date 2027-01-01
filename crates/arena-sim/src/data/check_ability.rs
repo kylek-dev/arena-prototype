@@ -309,6 +309,7 @@ pub(super) fn validate_ability(
     validate_channel(class, ability, rules, &at, errors);
     validate_spread(ability, rules, &at, errors);
     validate_renew(ability, &at, errors);
+    validate_shared_hits(class, ability, rules, &at, errors);
     for effect in ability.rewards() {
         if let EffectData::GainResource { resource, .. } = effect
             && !holds_resource(class, resource)
@@ -989,6 +990,56 @@ fn validate_spread(
 /// none.
 pub(super) fn holds_resource(class: Option<&ClassData>, resource: &str) -> bool {
     class.is_some_and(|class| class.resources.iter().any(|held| held.id == resource))
+}
+
+/// Checks `on_spent` and `zone_share` (ADR 0231); the zone they name in
+/// [`validate_references`].
+fn validate_shared_hits(
+    class: Option<&ClassData>,
+    ability: &AbilityData,
+    rules: Option<&CombatRules>,
+    at: &str,
+    errors: &mut Vec<String>,
+) {
+    if let Some(rule) = &ability.on_spent {
+        check_range(rule.damage, 1, MAX_AMOUNT, at, "on_spent.damage", errors);
+        if !holds_resource(class, &rule.resource) {
+            errors.push(format!(
+                "{at}: `on_spent.resource` `{}` is not a resource of the ability's class",
+                rule.resource
+            ));
+        }
+        if ability.target_type != TargetType::Enemy || !ability.leaves_aura() {
+            errors.push(format!(
+                "{at}: `on_spent` is for an `Enemy` ability that leaves an aura"
+            ));
+        }
+    }
+    if let Some(share) = &ability.zone_share {
+        let most = rules.map_or(MAX_UNIT_CAP, |rules| rules.area_caps.damage.into());
+        check_range(share.percent, 1, 100, at, "zone_share.percent", errors);
+        check_range(
+            share.max_targets,
+            1,
+            most,
+            at,
+            "zone_share.max_targets",
+            errors,
+        );
+        let damages = ability
+            .leaves()
+            .iter()
+            .any(|effect| matches!(effect, EffectData::Damage { .. }));
+        if ability.target_type != TargetType::Enemy
+            || ability.area.is_some()
+            || ability.channel.is_some()
+            || !damages
+        {
+            errors.push(format!(
+                "{at}: `zone_share` is for an `Enemy` ability with `Damage`, without an area or channel"
+            ));
+        }
+    }
 }
 
 /// Checks a renewal: a window shorter than every aura it renews, on an

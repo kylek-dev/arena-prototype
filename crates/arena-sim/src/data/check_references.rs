@@ -83,6 +83,16 @@ pub(super) fn validate_references(
                     ));
                 }
             }
+            // The zone damage is shared in lies on the ground (ADR 0231).
+            if let Some(share) = &ability.zone_share
+                && ability_of(&share.zone)
+                    .is_none_or(|other| other.area.as_ref().is_none_or(|area| area.zone.is_none()))
+            {
+                errors.push(format!(
+                    "{at}: `zone_share.zone` names `{}`, which leaves no ground zone",
+                    share.zone
+                ));
+            }
             for effect in ability.leaves() {
                 if let EffectData::TickAura { ability: id } = effect
                     && ability_of(id).is_none_or(|other| {

@@ -634,6 +634,12 @@ export type SpellRow = {{
   /** Cast again while its aura has at most `withinMs` left, it adds its
    * full duration to that and gives the caster `effects`. */
   readonly renew?: {{ readonly withinMs: number; readonly effects: readonly SpellEffectData[] }};
+  /** While its aura is on an enemy, each point of `resource` its caster
+   * spends on that enemy hits it again for `damage` (ADR 0231). */
+  readonly onSpent?: {{ readonly resource: string; readonly damage: number }};
+  /** Cast at an enemy in the caster's ground zone of `zone`, its damage
+   * also reaches others in it at `percent` (ADR 0231). */
+  readonly zoneShare?: {{ readonly zone: SpellKey; readonly percent: number; readonly maxTargets: number }};
   /** Uses the caster's ground anchors of `kind` (ADR 0117): the newest or
    * all of them within `withinMm` (0: any) of the caster or the target,
    * closing those used with `consume`, refused without one if `required`. */

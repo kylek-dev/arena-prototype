@@ -3498,3 +3498,65 @@ cast_while_moving = true
 school = "Umbral"
 dispel = "Magic"
 effects = [{ type = "MovementSpeed", percent = -40, duration_ms = 12_000, fleeing_degrees = 120 }]
+
+# The Starved Ghoul's shape (ADR 0231): what its caster spends on its
+# bearer makes it bite again.
+[[abilities]]
+id = "test_maw"
+name = "Test Maw"
+target_type = "Enemy"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+on_spent = { resource = "Momentum", damage = 900, categories = ["Shadow"] }
+effects = [{ type = "DamageOverTime", amount = 1_000, duration_ms = 10_000, tick_interval_ms = 2_000, categories = ["Shadow"] }]
+
+# Soul Spike's: half its damage for others in its caster's zone.
+[[abilities]]
+id = "test_pike"
+name = "Test Pike"
+target_type = "Enemy"
+resource = "Momentum"
+resource_cost = 2
+cast_time_ms = 0
+cooldown_ms = 0
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+zone_share = { zone = "test_mire", percent = 50, max_targets = 3 }
+effects = [{ type = "Damage", amount = 1_000, categories = ["Shadow"] }, { type = "HealingTaken", percent = -30, duration_ms = 8_000 }]
+
+[[abilities]]
+id = "test_mire"
+name = "Test Mire"
+target_type = "Ground"
+resource = "None"
+resource_cost = 0
+cast_time_ms = 0
+cooldown_ms = 15000
+gcd = "Normal"
+range_mm = 30_000
+cast_while_moving = true
+school = "Umbral"
+dispel = "None"
+effects = []
+
+[abilities.area]
+shape = { type = "AtPoint", radius_mm = 4_000 }
+affects = "Enemies"
+max_targets = 3
+
+[abilities.area.zone]
+duration_ms = 6_000
+
+[[abilities.area.zone.rules]]
+when = "Inside"
+effects = [{ type = "MovementSpeed", percent = -30, duration_ms = 1_000 }]

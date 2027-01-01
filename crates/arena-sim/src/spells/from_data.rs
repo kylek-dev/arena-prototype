@@ -425,6 +425,19 @@ pub(super) fn spell_from_data(data: &'static CombatData, id: SpellId) -> Spell {
             max_hosts: spread.max_hosts,
             copy_max_ticks: spread.copy_max_ms.map(data::ticks),
         }),
+        on_spent: ability.on_spent.as_ref().map(|rule| OnSpent {
+            resource: Resource::from_name(&rule.resource).expect("validated resource"),
+            effects: vec![SpellEffect::Damage {
+                amount: rule.damage,
+                categories: rule.categories.to_vec(),
+                scale: None,
+            }],
+        }),
+        zone_share: ability.zone_share.as_ref().map(|share| ZoneShare {
+            zone: data.spell_id(&share.zone).expect("validated ability id"),
+            percent: share.percent,
+            max_targets: share.max_targets.min(u32::from(u8::MAX)) as u8,
+        }),
         renew: ability.renew.as_ref().map(|renew| Renew {
             within_ticks: data::ticks(renew.within_ms),
             effects: renew

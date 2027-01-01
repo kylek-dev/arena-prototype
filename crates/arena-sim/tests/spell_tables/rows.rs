@@ -182,6 +182,24 @@ pub(super) fn row(
             gives.join(", ")
         );
     }
+    // Further hits (ADR 0231).
+    if let Some(rule) = &ability.on_spent {
+        let _ = writeln!(
+            resources,
+            "    onSpent: {{ resource: {}, damage: {} }},",
+            quote(&rule.resource),
+            rule.damage
+        );
+    }
+    if let Some(share) = &ability.zone_share {
+        let _ = writeln!(
+            resources,
+            "    zoneShare: {{ zone: {}, percent: {}, maxTargets: {} }},",
+            quote(&share.zone),
+            share.percent,
+            share.max_targets
+        );
+    }
     // The caster's ground anchors it uses (ADR 0117).
     if let Some(rule) = &ability.anchor {
         let _ = writeln!(

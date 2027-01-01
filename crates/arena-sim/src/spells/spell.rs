@@ -107,7 +107,28 @@ pub struct Spell {
     pub anchor: Option<crate::anchors::AnchorUse>,
     /// What casting it again in its aura's last ticks gives.
     pub renew: Option<Renew>,
+    /// The hit that spending on its aura's bearer adds.
+    pub on_spent: Option<OnSpent>,
+    /// The ground zone its damage is shared in.
+    pub zone_share: Option<ZoneShare>,
     pub effects: Vec<SpellEffect>,
+}
+
+/// A hit for what its caster spends on a bearer of the spell's aura (data
+/// `on_spent`, ADR 0231): `effects` is its one `Damage`, for one point.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OnSpent {
+    pub resource: Resource,
+    pub effects: Vec<SpellEffect>,
+}
+
+/// A share of a spell's damage for others in its caster's zone of `zone`
+/// (data `zone_share`, ADR 0231).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ZoneShare {
+    pub zone: SpellId,
+    pub percent: u32,
+    pub max_targets: u8,
 }
 
 /// A renewal, from data `renew`: a recast at an aura of it with at most
@@ -494,6 +515,8 @@ impl Spell {
             spread: None,
             anchor: None,
             renew: None,
+            on_spent: None,
+            zone_share: None,
 
             can_cast_while_moving: false,
             school: None,
