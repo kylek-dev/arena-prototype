@@ -196,6 +196,32 @@ button.nameplate.disconnected .nameplate-name {
   color: var(--pal-ember-6);
 }
 
+/* The player's own effects on the unit, over its name: small icons of the
+   aura rows (auras.css) with their seconds, centred. Above, so they never
+   meet the health bar or the cast bar under it. The pointer goes through
+   them to the arena. */
+.nameplate-auras {
+  --aura-size: 22px;
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--plate-top) + 1px);
+  display: flex;
+  gap: 3px;
+  translate: -50% 0;
+  pointer-events: none;
+}
+.nameplate-auras .aura-icon {
+  gap: 1px;
+  pointer-events: none;
+}
+.nameplate-auras .aura-face {
+  border-width: 1px;
+}
+.nameplate-auras .aura-count {
+  min-width: 1em;
+  padding: 0 1px;
+}
+
 /* A smaller spark for the small bars. */
 .nameplate .bar-spark {
   width: 16px;

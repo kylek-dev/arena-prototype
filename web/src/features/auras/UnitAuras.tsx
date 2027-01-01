@@ -44,6 +44,9 @@ export function UnitAuras({
     // Practice: everyone but the player is the enemy.
     return !!s && unit.id !== s.player.id;
   });
+  // The player's own effects on the target light up when it is time to renew
+  // them; a spectator has none.
+  const renewOwn = useStore(engine, (s) => role === "target" && !editing && !s?.spectating);
   const split = useSplitAuras();
   const side = role === "opponent" ? "end" : "start";
   const align = { debuffs: useIconAlign("debuffs", side), buffs: useIconAlign("buffs", side) };
@@ -70,6 +73,7 @@ export function UnitAuras({
             showTime={large}
             tooltips={!editing}
             hostile={hostile}
+            renewOwn={renewOwn}
           />
         </FramePart>
       )}
@@ -84,6 +88,7 @@ export function UnitAuras({
             showTime={large}
             tooltips={!editing}
             hostile={hostile}
+            renewOwn={renewOwn}
           />
         </FramePart>
       )}

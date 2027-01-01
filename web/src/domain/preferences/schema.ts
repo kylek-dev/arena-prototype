@@ -306,6 +306,7 @@ function cleanNameplateStyle(
     target: oneOf(r.target, ["orbit", "glow", "none"], d.target),
     enlargeTarget: bool(r.enlargeTarget, d.enlargeTarget),
     fadeOthers: bool(r.fadeOthers, d.fadeOthers),
+    ownAuras: bool(r.ownAuras, d.ownAuras),
   };
 }
 function cleanAlert(v: unknown, d: Alert): Alert {

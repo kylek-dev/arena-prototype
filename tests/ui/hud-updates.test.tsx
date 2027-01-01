@@ -101,6 +101,20 @@ const STORY: [string, Snapshot | null][] = [
       },
     }),
   ],
+  [
+    "the player's own debuff in its last seconds",
+    state({
+      tick: 42,
+      unit: { 1: { auras: [aura({ remainingTicks: 89, caster: "Player", level: 1, count: 2 })] } },
+    }),
+  ],
+  [
+    "a stage on",
+    state({
+      tick: 42,
+      unit: { 1: { auras: [aura({ remainingTicks: 89, caster: "Player", level: 2, count: 0 })] } },
+    }),
+  ],
   ["a cooldown starts", state({ tick: 43, spell: { cooldown: 8, status: "On cooldown" } })],
   ["it runs", state({ tick: 60, spell: { cooldown: 7.4, status: "On cooldown" } })],
   [
@@ -222,11 +236,46 @@ it("tells apart auras that show something different", () => {
     icon({ debuff: false }),
     icon({}, { tickRate: 15 }),
     icon({}, { showTime: false }),
+    icon({ level: 1 }),
+    icon({ count: 3 }),
+    icon({}, { also: [aura({ kind: "modifier", level: 2 })] }),
     icon({}, { onCancel: cancel }),
     icon({}, { also: [aura({ kind: "movement" })] }),
     icon({}, { dispel: { label: "Poison", edge: "poison", type: "Poison" } }),
   ])
     expect(sameIcon(icon({}), other)).toBe(false);
+});
+
+it("redraws a lit icon only when it lights and when its tenth changes", () => {
+  const icon = (remainingTicks: number, renewable = true) => ({
+    aura: aura({ remainingTicks, durationTicks: 360, caster: "Player" }),
+    tickRate: 30,
+    renewable,
+  });
+  expect(sameIcon(icon(90), icon(89)), "the window opens").toBe(false);
+  expect(sameIcon(icon(86), icon(85)), "the same tenth").toBe(true);
+  expect(sameIcon(icon(60), icon(60, false)), "another's effect never lights").toBe(false);
+  expect(sameIcon(icon(200), icon(200, false)), "no difference before").toBe(true);
+});
+
+it("leaves the icons on a nameplate alone while the plate moves", () => {
+  const { container } = render(<Nameplates />);
+  const at = (tick: number, left: number, x: number) => ({
+    ...state({
+      tick,
+      unit: { 1: { auras: [aura({ remainingTicks: left, caster: "Player" })] } },
+    }),
+    nameplates: [{ tag: "Opponent1" as const, x, y: 0.5 }],
+  });
+  act(() => nameplateScene.set(at(10, 290, 0.4)));
+  const row = container.querySelector(".nameplate-auras") as Element;
+  expect(row.querySelectorAll(".aura-icon")).toHaveLength(1);
+  const watch = new MutationObserver(() => {});
+  watch.observe(row, { subtree: true, childList: true, attributes: true, characterData: true });
+  act(() => nameplateScene.set(at(11, 289, 0.41)));
+  act(() => nameplateScene.set(at(12, 288, 0.42)));
+  expect(watch.takeRecords()).toEqual([]);
+  watch.disconnect();
 });
 
 it("reads a slot with no engine, and finds an icon once for all", () => {
