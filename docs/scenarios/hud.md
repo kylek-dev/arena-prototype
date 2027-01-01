@@ -120,4 +120,4 @@
 
 ### Scenario 174
 
-174. **Loading screens (pending human review, the user's art of 2027-01-01):** enter the hub: the picture of the hub fills the screen and the gargoyle bar fills low on it; the fill stays inside the frame's opening from 0 to 100%, slanted ends included. Try a narrow and a tall window. The first loading screen and an arena's have the same bar on their dark page.
+174. **Loading screens (pending human review, the user's art of 2027-01-01):** enter the hub: the picture of the hub fills the screen and the gargoyle bar fills low on it from the press of Enter the game until you stand there, one bar all the way; the fill stays inside the frame's opening from 0 to 100%, slanted ends included. Try a narrow and a tall window. The first loading screen and an arena's have the same bar on their dark page.

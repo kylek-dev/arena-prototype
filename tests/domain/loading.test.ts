@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { arenaProgress, hubProgress, percent } from "../../web/src/domain/loading";
+import { arenaProgress, arrivalProgress, hubProgress, percent } from "../../web/src/domain/loading";
 
 // Both loading screens fill one bar from real progress (2026-12-12).
 
@@ -50,4 +50,24 @@ it("fills the hub's bar from the town's models, then its sweep", () => {
   expect(sweep.value).toBeCloseTo(0.925);
   expect(hubProgress(town({ loaded: 40, ready: true })).value).toBe(1);
   expect([0, 0.004, 0.425, 1, 2].map(percent)).toEqual([0, 0, 43, 100, 100]);
+});
+
+it("runs one bar through the game's start and the town on the way to the hub", () => {
+  const ready = { phase: "ready", ready: true };
+  const town = (loaded: number, done = false) => ({
+    hub: true,
+    startup: { ...ready, hub: { ready: done, loaded, total: 10 } },
+  });
+  const steps = [
+    arrivalProgress(null, null),
+    arrivalProgress({ loaded: 5, total: 10 }, null),
+    arrivalProgress(null, { startup: { phase: "assets", ready: false, loaded: 5, total: 10 } }),
+    // The game has started and the hub has not answered yet.
+    arrivalProgress(null, { startup: ready }),
+    arrivalProgress(null, town(5)),
+    arrivalProgress(null, town(10, true)),
+  ].map((step) => step.value);
+  expect(steps[0]).toBe(0);
+  expect(steps.at(-1)).toBe(1);
+  expect([...steps].sort((a, b) => a - b)).toEqual(steps);
 });
